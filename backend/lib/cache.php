@@ -57,9 +57,37 @@ function cache_backup_hit(int $ttl): ?array
     if (!is_file($f)) return null;
     // a finished day's backup answer saved while that day was still running: short life only (cache_ttl_for_file)
     if (cache_ttl(BACKUP_CACHE_TTL) > BACKUP_CACHE_TTL && cache_ttl_for_file(BACKUP_CACHE_TTL, (int)filemtime($f)) === BACKUP_CACHE_TTL) $ttl = BACKUP_CACHE_TTL;
-    if ((time() - filemtime($f)) >= $ttl) return null;
     $j = json_decode((string)@file_get_contents($f), true);
-    return (is_array($j) && isset($j['b']) && is_string($j['b'])) ? $j : null;
+    if (!is_array($j) || !isset($j['b']) || !is_string($j['b'])) return null;
+    // 29-11-2026: an answer whose backup (or last-good snapshot) stops INSIDE the period asked holds only part of it —
+    // short life only, however late it was saved. (Line 2, 28-11: the line was off at 00:07, its 18:07 snapshot (1,447 pcs)
+    // was kept as the whole day for 7 days and the screen showed 1,447 instead of 1,872.)
+    if ($ttl > BACKUP_CACHE_TTL && !cache_backup_covers((string)($j['h'] ?? ''))) $ttl = BACKUP_CACHE_TTL;
+    if ((time() - filemtime($f)) >= $ttl) return null;
+    return $j;
+}
+
+/** The last day the request asks for (endDate / end / date), or ''. */
+function cache_period_end(): string
+{
+    foreach (['endDate', 'end', 'date'] as $k) {
+        if (!empty($_GET[$k]) && is_string($_GET[$k]) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET[$k])) return $_GET[$k];
+    }
+    return '';
+}
+
+/** True when every backup / snapshot named in the X-EMS-Backup value reaches past the last day asked (holds all of it). */
+function cache_backup_covers(string $h): bool
+{
+    $end = cache_period_end();
+    if ($end === '') return false;
+    $u = json_decode($h, true);
+    if (!is_array($u) || !$u) return false;
+    foreach ($u as $i) {
+        $d = substr((string)($i['upTo'] ?? ''), 0, 10);
+        if ($d === '' || $d <= $end) return false;
+    }
+    return true;
 }
 
 function cache_backup_store(string $body): void

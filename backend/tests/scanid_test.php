@@ -38,5 +38,13 @@ ok('bounds of a finished day have an upper limit', [$b[0] > 101 && $b[0] <= 105,
 $b = scan_id_bounds_from($p, 100, 201, '2026-10-22', '2026-10-24', '2026-10-24');
 ok('a range that reaches today has no upper limit (new scans keep coming)', $b[1], null);
 
+// 29-11-2026: the upper id limit of a finished period sits SCANID_LATE_DAYS after its end (late-written scans still count)
+ok('yesterday: no upper limit', scan_id_hi_day('2026-11-28', '2026-11-29'), null);
+ok('a day 31 days back: still no upper limit', scan_id_hi_day('2026-10-29', '2026-11-29'), null);
+ok('July: limit = 32 days after the end', scan_id_hi_day('2026-07-07', '2026-11-29'), '2026-08-08');
+$L = table([10 => '2026-07-01 09:00:00', 11 => '2026-07-08 09:00:00', 12 => '2026-07-01 23:00:00', 13 => '2026-07-20 09:00:00', 14 => '2026-09-01 09:00:00']);
+$c = 0; $pL = prober($L, $c);
+$hi = scan_id_search($pL, 10, 14, scan_id_hi_day('2026-07-07', '2026-11-29') . ' 00:00:00');
+ok('a 1-Jul scan written after 8-Jul is inside the week 1–7 Jul', 12 < $hi, true);
 echo $fail ? "\n$fail FAILED\n" : "\nALL OK\n";
 exit($fail ? 1 : 0);

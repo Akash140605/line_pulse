@@ -61,7 +61,7 @@ ok('station setup kept: code, type, RTY off, no rework, lines 1 and 3, defects, 
 ok('an old name that is another station is dropped; the own name is not an old name', $q['aliases'] === ['LQC (line quality check)'], $q['aliases']);
 ok('unknown type → inline; switched off kept', $c['station'][1]['type'] === 'inline' && $c['station'][1]['active'] === false, $c['station'][1]);
 ok('targets: 97.5 kept, 20 → 50 (lowest)', $c['quality'] === ['fpyTarget' => 97.5, 'rtyTarget' => 50.0], $c['quality']);
-ok('targets kept when not sent', ole_clean_reasons($R4)['quality'] === ['fpyTarget' => 98.0, 'rtyTarget' => 97.0]);
+ok('targets kept when not sent', ole_clean_reasons($R4)['quality'] === ['fpyTarget' => 96.7, 'rtyTarget' => 97.0]);   // 28-11-2026: stage FPY target 96.7 %
 $e = ole_clean(['date' => '2026-11-04', 'line' => 1, 'hour' => 10, 'rejects' => [['station' => 'lqc (line quality check)', 'model' => 'WT70', 'reason' => 'Leak', 'qty' => 1]]], $c);
 ok('an entry under the old station name is saved under the new name', $e['rejects'][0]['station'] === 'Line QC', $e['rejects'][0]);
 ok('defaults have the stage codes', array_column($r['station'], 'code') === ['HVIR', 'LEAK', 'FUNC', 'FRONT', 'PREFINAL', 'FINAL']);

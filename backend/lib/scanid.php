@@ -14,6 +14,21 @@ require_once __DIR__ . '/clock.php';
 const SCANID_RANGE = true;
 
 /**
+ * 29-11-2026: scans written LATE (a scanner PC whose clock was behind: Line 2, July 2026 — 1-Jul showed 1,852 pcs in the
+ * month view and 1,673 in the week view) carry an older ScanDate than their ScanId suggests. The upper id limit of a
+ * finished period is therefore taken SCANID_LATE_DAYS after its end (the ScanDate filter still decides what counts);
+ * a period that ends less than that before today gets no upper limit at all.
+ */
+const SCANID_LATE_DAYS = 31;
+
+/** Day whose first scan is the upper id limit of a period ending $end, or null (no upper limit). */
+function scan_id_hi_day(string $end, string $today): ?string
+{
+    $d = date('Y-m-d', strtotime($end . ' +' . (SCANID_LATE_DAYS + 1) . ' day'));
+    return $d < $today ? $d : null;
+}
+
+/**
  * First id at which ScanDate >= $boundary ('Y-m-d H:i:s'), or $maxId + 1 when no such row.
  * $probe(int $id) returns [firstIdAtOrAfter, 'Y-m-d H:i:s'] or null when no row has ScanId >= $id.
  */
@@ -63,7 +78,8 @@ function with_scan_ids(PDO $pdo, array $range, string $lineKey = ''): array
         $today = ems_today();   // DB ka din, PC ki ghadi nahi
         $first = fn(string $day) => scan_id_cached($pdo, $key, $day, fn() => scan_id_search($probe, $minId, $maxId, $day . ' 00:00:00'), $maxId);
         $range['idLo'] = $first($range['startDate']);
-        $range['idHi'] = $range['endDate'] < $today ? $first(date('Y-m-d', strtotime($range['endDate'] . ' +1 day'))) : null;
+        $hiDay = scan_id_hi_day($range['endDate'], $today);   // 29-11-2026: late-written scans are not cut off
+        $range['idHi'] = $hiDay !== null ? $first($hiDay) : null;
     } catch (Throwable $e) {
         unset($range['idLo'], $range['idHi']);
     }

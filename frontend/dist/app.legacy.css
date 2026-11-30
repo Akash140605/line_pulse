@@ -6842,3 +6842,9 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 
 /* 30-11-2026: Availability one view — no blank space: every reason / department listed (card scrolls inside), a larger ring */
 @media (min-width: 1280px) and (min-height: 700px) { .lp-adash .lp-ad-dept svg[aria-label="Share chart"] { width: 168px !important; height: 168px !important; } }
+
+/* 30-11-2026: KPI card number always on ONE line — the font follows the card width (9 cards in a row on a small screen) */
+.lp-pbi .lp-tile { container-type: inline-size; }
+.lp-pbi .lp-tile > div:nth-child(2).font-mono { white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important;
+  font-size: min(calc(28px * var(--fs, 1)), calc(100cqw / 4.7)) !important; line-height: 1.15 !important; }
+.lp-pbi .lp-tile > div:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -93,7 +93,7 @@ function StatusBar({ title }) {
       <div className="lp-status-side flex h-full shrink-0 items-center gap-2 border-r border-white/15 px-4">
         <i className={`h-2 w-2 rounded-full ${off.length ? 'bg-[#FFC000]' : 'bg-[#22C55E]'}`} />{off.length ? `Line ${off.join(", ")} on backup copy` : 'System online · live'}
       </div>
-      <div className="min-w-0 flex-1 truncate px-4">Dixon – {plants.length ? plants.join(' · ') : 'EMS'} {plants.length > 1 ? 'Plants' : 'Plant'} | {title}</div>
+      <div className="min-w-0 flex-1 truncate px-4">Dixon – {plants.length ? plants.join(' · ') : 'MES'} {plants.length > 1 ? 'Plants' : 'Plant'} | {title}</div>
       <div className="shrink-0 px-4 tabular-nums">Last Updated: {dayText(at).replace(/^\w+, /, '')}, {clock(at).toLowerCase()} <span className="ml-1 font-bold">● Live Data</span></div>
     </footer>,
     document.body,
@@ -103,10 +103,10 @@ function StatusBar({ title }) {
 export default function Header({ onRefresh, loading, title, extra }) {
   const [busy] = useBusy();
   const plants = plantCodes();
-  const base = String(title || 'Dixon EMS').split(' · ')[0];
+  const base = String(title || 'Dixon MES').split(' · ')[0];
   // the plant efficiency page reads as the plant's own heading: "C8 Plant Efficiency — Assembly Lines"
-  const name = base === 'Plant Efficiency' ? `${plants.length === 1 ? `${plants[0]} ` : ''}Plant Efficiency — Assembly Lines` : title || 'Dixon EMS';
-  const path = [plants.length === 1 ? `${plants[0]} Plant` : 'Dixon EMS', pathOf(base), base].filter(Boolean);
+  const name = base === 'Plant Efficiency' ? `${plants.length === 1 ? `${plants[0]} ` : ''}Plant Efficiency — Assembly Lines` : title || 'Dixon MES';
+  const path = [plants.length === 1 ? `${plants[0]} Plant` : 'Dixon MES', pathOf(base), base].filter(Boolean);
   const refreshing = loading || busy;
   useEffect(() => { document.body.classList.add('lp-has-status'); return () => document.body.classList.remove('lp-has-status'); }, []);
   return (

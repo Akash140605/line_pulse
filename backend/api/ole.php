@@ -31,7 +31,7 @@
  * POST { action:'day', date, line, off:true|false, reason, note }   whole-day planned stop of one line on one day
  *        (same logins as save): that line-day is left out of OLE (no time, no OLE), so a closed day does not lower the month
  * POST { action:'kpi', date, line, osd, bom, otPlan, otUnplan, wo7, trc3, wip7, dismantle, note }   (19-11-2026) what the
- *        SAWM KPI report needs that Dixon EMS cannot know — OS&D value, BOM value, OT man-hours, open work orders, TRC / WIP
+ *        SAWM KPI report needs that Dixon MES cannot know — OS&D value, BOM value, OT man-hours, open work orders, TRC / WIP
  *        lying, dismantled pieces — one row per line and day (page "KPI entry"; all empty = removed). GET returns kpi: { "date|line": {...} }
  * Kept in backend/data — the line databases are not touched.
  */
@@ -393,10 +393,10 @@ function ole_plan_row($r): ?array
 }
 
 $body = store_begin();
-if ($body === null && isset($_GET['plan'])) {   // 30-11-2026: the assembly plan of one day — the admin only
+if ($body === null && isset($_GET['plan'])) {   // 30-11-2026: the assembly plan of one day — admin and management (read)
     $d = (string)$_GET['plan'];
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) store_fail(400, 'plan must be YYYY-MM-DD');
-    $isAdm = $me && ($me['role'] ?? '') === 'admin';
+    $isAdm = $me && in_array(($me['role'] ?? ''), ['admin', 'management'], true);   // 30-11-2026: management sees the plan box too (entry stays with the admin)
     $p = $isAdm ? (store_read('ole_plan', ['plans' => []])['plans'][$d] ?? null) : null;
     store_send(json_encode(['plan' => $p], JSON_UNESCAPED_UNICODE));
     exit;

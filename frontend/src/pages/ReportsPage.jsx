@@ -171,7 +171,7 @@ export default function ReportsPage() {
     if (rep.cust) { downloadXlsx(buildXlsx(custSheets(custD || {})), `Customer_wise_production_${monthLabel(made?.from || today)}${made?.from?.slice(0, 7) !== made?.to?.slice(0, 7) ? ` to ${monthLabel(made?.to)}` : ''}.xlsx`); return; }
     if (rep.mis) { if (misD) downloadXlsx(buildXlsx(misSheets(misD, rwkData)), misFileName(made.to)); return; }
     if (rep.rwk) { downloadXlsx(buildXlsx([reworkXlsxSheet(rwkData || { rows: [], hours: [], totals: { total: 0, rs: 0, hours: {} } })]), `Hourly rework data ${made?.from} to ${made?.to}.xlsx`); return; }
-    downloadXlsx(buildXlsx([tableSheet(rep, rows, cols, title, `Dixon EMS · made ${dmy(today)} · ${rows.length} rows`)]), `${fileBase}.xlsx`);
+    downloadXlsx(buildXlsx([tableSheet(rep, rows, cols, title, `Dixon MES · made ${dmy(today)} · ${rows.length} rows`)]), `${fileBase}.xlsx`);
   };
   const csv = () => {
     const q = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };

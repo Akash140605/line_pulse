@@ -1,6 +1,6 @@
 /**
  * 28-11-2026: Import the plant's rework sheet (Line Rejection MIS) into the Quality entries — admin only.
- * Paste the sheet or choose the file → a check per day and line (rows, pieces, dismantled; "already in Dixon EMS" days are
+ * Paste the sheet or choose the file → a check per day and line (rows, pieces, dismantled; "already in Dixon MES" days are
  * left as they are) → Import. Saved with the normal Quality entry save (part 'quality': the loss part of the hour stays).
  */
 import React, { useRef, useState } from 'react';
@@ -49,7 +49,7 @@ export default function ReworkImport({ onClose, onDone }) {
   const skip = plan ? plan.days.filter((d) => d.skip) : [];
   const th = 'border-b border-slate-300 bg-[#DCE6F2] px-2 py-1 text-left text-fs-12 font-bold text-[#1F3864]';
   return (
-    <MesDrawer title="Import rework sheet (MIS)" sub="the plant's Line Rejection sheet → Quality entries · only the days without rework in Dixon EMS" icon={FileUp} onClose={onClose} label="Import rework sheet" method="center" width={64}>
+    <MesDrawer title="Import rework sheet (MIS)" sub="the plant's Line Rejection sheet → Quality entries · only the days without rework in Dixon MES" icon={FileUp} onClose={onClose} label="Import rework sheet" method="center" width={64}>
       <div className="grid gap-3 p-4" data-testid="ri-dialog">
         <div className="flex flex-wrap items-center gap-2">
           <input ref={fileRef} type="file" accept=".xlsx,.csv,.txt,.tsv" className="hidden" onChange={onFile} aria-label="Rework sheet file" />
@@ -65,7 +65,7 @@ export default function ReworkImport({ onClose, onDone }) {
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-fs-13" data-testid="ri-summary">
               <span><b className="font-mono">{nf(plan.items.length)}</b> rows · <b className="font-mono">{nf(plan.items.reduce((a, i) => a + i.total, 0))}</b> pcs in the sheet</span>
               <span className="text-emerald-700"><b className="font-mono">{nf(add.length)}</b> day-lines to add · <b className="font-mono">{nf(add.reduce((a, d) => a + d.pcs, 0))}</b> pcs</span>
-              <span className="text-slate-600"><b className="font-mono">{nf(skip.length)}</b> day-lines already in Dixon EMS — left as they are</span>
+              <span className="text-slate-600"><b className="font-mono">{nf(skip.length)}</b> day-lines already in Dixon MES — left as they are</span>
               {plan.bad.length > 0 && <span className="text-amber-700" title={plan.bad.map((b) => `row ${b.row}: ${b.why}`).join('\n')}><b className="font-mono">{plan.bad.length}</b> rows not read (hover)</span>}
             </div>
             <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: "42vh" }}>
@@ -75,7 +75,7 @@ export default function ReworkImport({ onClose, onDone }) {
                   <tr key={`${d.date}|${d.line}`} className={`border-b border-slate-100 ${d.skip ? 'text-slate-400' : ''}`} data-testid="ri-day">
                     <td className="px-2 py-1 font-mono">{dmy(d.date)}</td><td className="px-2 py-1">Line {d.line}</td>
                     <td className="px-2 py-1 text-right font-mono">{nf(d.rows)}</td><td className="px-2 py-1 text-right font-mono font-bold">{nf(d.pcs)}</td><td className="px-2 py-1 text-right font-mono">{d.dism ? nf(d.dism) : ''}</td>
-                    <td className="px-2 py-1">{d.skip ? <span className="text-fs-12 font-semibold">already in Dixon EMS — skipped</span> : <span className="text-fs-12 font-bold text-emerald-700">will be added</span>}</td>
+                    <td className="px-2 py-1">{d.skip ? <span className="text-fs-12 font-semibold">already in Dixon MES — skipped</span> : <span className="text-fs-12 font-bold text-emerald-700">will be added</span>}</td>
                   </tr>))}</tbody>
               </table>
             </div>
@@ -85,7 +85,7 @@ export default function ReworkImport({ onClose, onDone }) {
             </div>
           </>
         )}
-        <p className="text-fs-12 text-slate-500">Stage, model, category, department, defect, root cause and action are kept as in the sheet; ACTION "Dismental" marks the pieces dismantled. A day and line that already has rework written in Dixon EMS is never changed (no double count).</p>
+        <p className="text-fs-12 text-slate-500">Stage, model, category, department, defect, root cause and action are kept as in the sheet; ACTION "Dismental" marks the pieces dismantled. A day and line that already has rework written in Dixon MES is never changed (no double count).</p>
       </div>
     </MesDrawer>
   );

@@ -4,14 +4,14 @@ import { api } from '../api';
 import { device } from './ActivityLog';
 
 /**
- * Setup → Security (25-11-2026, admin). The API answers only Dixon EMS open in a browser (backend lib/security.php):
- * a program that copies the data is refused. Here the admin sees which PCs use Dixon EMS and what was refused, blocks a
+ * Setup → Security (25-11-2026, admin). The API answers only Dixon MES open in a browser (backend lib/security.php):
+ * a program that copies the data is refused. Here the admin sees which PCs use Dixon MES and what was refused, blocks a
  * PC, and locks a login (a TV login to its TV, the admin login to the admin PC) to its PCs.
  */
 const card = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm';
 const inp = 'h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-fs-13 font-semibold text-slate-900';
 const btn = 'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-fs-13 font-bold';
-const WHY = { 'no-page': 'Not from a Dixon EMS page (script / program)', blocked: 'PC blocked', locked: 'Login used on another PC', 'too-many': 'Too many requests in a minute', ok: '', 'security settings': 'Security settings changed' };
+const WHY = { 'no-page': 'Not from a Dixon MES page (script / program)', blocked: 'PC blocked', locked: 'Login used on another PC', 'too-many': 'Too many requests in a minute', ok: '', 'security settings': 'Security settings changed' };
 const EV = { refused: ['Refused', 'bg-red-100 text-red-800'], login: ['Login', 'bg-emerald-100 text-emerald-800'], change: ['Changed', 'bg-blue-100 text-blue-800'] };
 const ROLE = { admin: 'Admin', management: 'Office', tv: 'TV' };
 // 25-11-2026: "remote" = the remote access door (Cloudflare tunnel, read only from outside the plant)
@@ -70,11 +70,11 @@ export default function SecurityPanel() {
         <div className="flex flex-wrap items-start gap-3">
           <ShieldCheck size={28} className="text-emerald-700" aria-hidden />
           <div className="min-w-0 flex-1">
-            <h2 className="text-fs-18 font-extrabold text-slate-900" style={{ margin: 0 }}>Security · who may read Dixon EMS data</h2>
+            <h2 className="text-fs-18 font-extrabold text-slate-900" style={{ margin: 0 }}>Security · who may read Dixon MES data</h2>
             <ul className="mt-1 list-disc pl-5 text-fs-13 leading-relaxed text-slate-700">
-              <li>The data is given only to <b>Dixon EMS open in a browser</b> of this server — a script or program that calls the API directly is refused.</li>
+              <li>The data is given only to <b>Dixon MES open in a browser</b> of this server — a script or program that calls the API directly is refused.</li>
               <li>An office login (admin / management) works only on the PC it logged in on; its key copied to another PC is refused.</li>
-              <li>No data without a login (always on) · at most 900 requests a minute per PC · web pages of Dixon EMS carry the browser security headers.</li>
+              <li>No data without a login (always on) · at most 900 requests a minute per PC · web pages of Dixon MES carry the browser security headers.</li>
               <li>Block a PC below, or lock a login to its own PCs (a TV login to its TV) — then nobody can use that login anywhere else. "This PC" adds the PC you are on. A new password ends every other login of that user at once.</li>
             </ul>
             <div className="mt-1 text-fs-12 text-slate-500">This PC: <b className="font-mono">{d.you}</b></div>
@@ -88,7 +88,7 @@ export default function SecurityPanel() {
       <AlertsCard />
       <MailCard />
       <section className={card} aria-label="PCs">
-        <h3 className="mb-2 text-fs-15 font-extrabold text-[#1F3864]" style={{ margin: 0 }}>PCs that used Dixon EMS (last {d.log.length} events)</h3>
+        <h3 className="mb-2 text-fs-15 font-extrabold text-[#1F3864]" style={{ margin: 0 }}>PCs that used Dixon MES (last {d.log.length} events)</h3>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-fs-13" data-testid="sec-pcs">
             <thead><tr className="bg-[#DCE6F2] text-left text-[#1F3864]"><th className="px-2 py-1.5">PC (IP)</th><th className="px-2 py-1.5">Logins used</th><th className="px-2 py-1.5">Browser</th><th className="px-2 py-1.5 text-right">Refused</th><th className="px-2 py-1.5">Why</th><th className="px-2 py-1.5">Last</th><th className="px-2 py-1.5" /></tr></thead>

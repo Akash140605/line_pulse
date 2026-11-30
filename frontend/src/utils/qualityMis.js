@@ -1,10 +1,10 @@
 /**
- * 25-11-2026: Quality MIS — the plant's "Quality_MIS" workbook, the sheets Dixon EMS can fill from its own data:
+ * 25-11-2026: Quality MIS — the plant's "Quality_MIS" workbook, the sheets Dixon MES can fill from its own data:
  *   IPQC(Daily)              every line: defect qty, production and defect % of every day of the period (+ the total)
  *   Daily Top Defect Action  every day and line: its top defects with category, root cause, action, responsibility, status
  *   Summary                  every line: its defects, most first (sum of the period)
  *   Hrly. Rework data(ipqc)  the rework + rejection rows hour by hour (utils/reworkReport.js, the same as its own report)
- * LAR / LRN (incoming quality) are not in Dixon EMS: those sheets are not made.
+ * LAR / LRN (incoming quality) are not in Dixon MES: those sheets are not made.
  * W = reworkSheet(...) rows, R = oleRange (production), rca = RCA register { 'date|line|kind|reason': rec }.
  */
 import { reworkXlsxSheet, lineName } from './reworkReport';

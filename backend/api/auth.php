@@ -32,7 +32,7 @@ $body = store_begin();
 header('Cache-Control: no-store');
 $tok = (string)($_SERVER['HTTP_X_EMS_AUTH'] ?? '');
 $me = $tok !== '' ? auth_token_check($tok) : null;
-sec_check($me);   // 25-11-2026: Dixon EMS page only, blocked PCs, logins locked to their PCs (lib/security.php)
+sec_check($me);   // 25-11-2026: Dixon MES page only, blocked PCs, logins locked to their PCs (lib/security.php)
 
 if ($body === null) {
     if (!$me) auth_fail(401, 'Please log in.');
@@ -74,7 +74,7 @@ if ($body === null) {
 $action = (string)($body['action'] ?? '');
 $ip = store_client_ip();   // 25-11-2026: the visitor's own address (remote door: Cloudflare's, never 127.0.0.1)
 // from outside the plant only a login and a log out — users, passwords, security, mail: only on the plant network
-if (store_remote() && !in_array($action, ['login', 'logout'], true)) auth_fail(403, 'From outside the plant Dixon EMS is read only.');
+if (store_remote() && !in_array($action, ['login', 'logout'], true)) auth_fail(403, 'From outside the plant Dixon MES is read only.');
 try {
     if ($action === 'login') {
         // 20-11-2026: every login (and every failed one) goes to the activity log — never the password (lib/activity.php)
@@ -213,7 +213,7 @@ try {
         if ($me['role'] !== 'admin') auth_fail(403, 'Only the admin can do this.');
         if ($action === 'alertsRead') { alert_mark_read(array_map('strval', (array)($body['ids'] ?? [])), !empty($body['all'])); echo json_encode(['ok' => true]); exit; }
         if ($action === 'mailSave') { $pub = mail_save($body); sec_note('change', 'alert e-mail settings', (string)$me['user'], (string)$me['role']); echo json_encode(['ok' => true, 'mail' => $pub]); exit; }
-        try { mail_send(mail_conf(), 'Dixon EMS: test alert', "This is a test of the Dixon EMS security alerts.\r\nSent by {$me['user']} at " . alert_time() . ".\r\n"); }
+        try { mail_send(mail_conf(), 'Dixon MES: test alert', "This is a test of the Dixon MES security alerts.\r\nSent by {$me['user']} at " . alert_time() . ".\r\n"); }
         catch (Throwable $e) { echo json_encode(['ok' => false, 'error' => $e->getMessage()]); exit; }
         echo json_encode(['ok' => true]); exit;
     }

@@ -154,7 +154,7 @@ export function plantBrief(ctx) {
 
 /** Plain-text plant report for WhatsApp / mail. */
 export function plantText(b, ctx) {
-  const L = [`Dixon EMS — AI analysis · All lines · ${ctx.focus}`, '', b.headline, `Plant health: ${b.score}/100 (${b.grade})`, '', 'LINES'];
+  const L = [`Dixon MES — AI analysis · All lines · ${ctx.focus}`, '', b.headline, `Plant health: ${b.score}/100 (${b.grade})`, '', 'LINES'];
   for (const r of b.rows) {
     if (r.status === 'offline') { L.push(`• ${r.name}: offline`); continue; }
     const d = r.dl;

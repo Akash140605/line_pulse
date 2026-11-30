@@ -6873,7 +6873,8 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 
 /* 30-11-2026: login — Dixon tagline under the logo, a bigger Live chip, a semi-automatic (twin tub) machine in 3D */
 .lp-login-tagline { font-size: 13px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: rgba(224, 242, 254, .92); }
-.lp-login-livechip .lp-login-live { width: 11px; height: 11px; }
+.lp-login-livechip .lp-login-live { width: 15px; height: 15px; }
+.lp-login-livechip { font-size: clamp(17px, 1.5vw, 22px) !important; padding: 10px 20px !important; gap: 12px !important; letter-spacing: .08em; border-width: 2px; }
 .lp-wm-wrap { width: 250px; }
 .lp-wm.lp-wm-semi { width: 200px; height: 150px; margin-top: 46px; transform: rotateX(calc(-26deg + var(--ty, 0) * -8deg)) rotateY(calc(-30deg + var(--tx, 0) * 18deg)); }
 .lp-wm-semi .lp-wm-front { border-radius: 10px; }

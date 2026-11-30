@@ -57,7 +57,7 @@ function printAccess(list, by) {
       ${a.reports.length ? `<h3>Reports it can download (${a.reports.length})</h3><p>${a.reports.map(esc).join(' · ')}</p>` : '<h3>Reports</h3><p>None</p>'}
       ${a.linePages.length ? `<h3>Line dashboards (Line 1–4 at the top, read only)</h3><p>${a.linePages.map(esc).join(' · ')}</p>` : ''}
     </section>`;
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Dixon EMS — access of logins</title><style>
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Dixon MES — access of logins</title><style>
     body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:18px;font-size:12px}
     h1{font-size:18px;margin:0 0 2px;color:#1F3864} .sub{color:#475569;margin-bottom:12px}
     section{border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;margin:0 0 12px;page-break-inside:avoid}
@@ -66,7 +66,7 @@ function printAccess(list, by) {
     table{border-collapse:collapse;width:100%} .kv th{text-align:left;background:#f1f5f9;width:16%;padding:3px 6px;border:1px solid #e2e8f0} .kv td{padding:3px 6px;border:1px solid #e2e8f0}
     .list th{background:#DCE6F2;text-align:left;padding:3px 6px;border:1px solid #cbd5e1} .list td{padding:2px 6px;border:1px solid #e2e8f0}
     @media print{body{margin:8mm}}
-  </style></head><body><h1>Dixon EMS — who may open what</h1><div class="sub">${list.length} login${list.length > 1 ? 's' : ''} · printed ${when}${by ? ` by ${esc(by)}` : ''}</div>${list.map(block).join('')}</body></html>`;
+  </style></head><body><h1>Dixon MES — who may open what</h1><div class="sub">${list.length} login${list.length > 1 ? 's' : ''} · printed ${when}${by ? ` by ${esc(by)}` : ''}</div>${list.map(block).join('')}</body></html>`;
   const w = window.open('', '_blank', 'width=900,height=700');
   if (!w) return false;
   w.document.open(); w.document.write(html); w.document.close();
@@ -120,7 +120,7 @@ export default function AccessPanel({ ui, save, me }) {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="flex items-center gap-2 text-fs-17 font-extrabold text-slate-900" style={{ margin: 0 }}><KeyRound size={20} className="text-[#1F3864]" aria-hidden /> Who may open what</h2>
           <span className="text-fs-13 text-slate-600">tick the logins, then print (or save as PDF from the print window)</span>
-          <button type="button" data-testid="access-print" disabled={!chosen.length} onClick={() => { if (!printAccess(chosen, me?.display || me?.user)) setErr('The print window was blocked by the browser — allow pop-ups for Dixon EMS.'); }}
+          <button type="button" data-testid="access-print" disabled={!chosen.length} onClick={() => { if (!printAccess(chosen, me?.display || me?.user)) setErr('The print window was blocked by the browser — allow pop-ups for Dixon MES.'); }}
             className={`${btn} ml-auto border-[#1F3864] bg-[#1F3864] text-white hover:bg-blue-900 disabled:opacity-50`}><Printer size={15} aria-hidden /> Print {chosen.length} login{chosen.length === 1 ? '' : 's'}</button>
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">

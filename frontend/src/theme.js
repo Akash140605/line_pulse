@@ -1,5 +1,5 @@
 /**
- * The look of Dixon EMS in one place — every screen follows these rules. The admin sets colours, fonts and text size
+ * The look of Dixon MES in one place — every screen follows these rules. The admin sets colours, fonts and text size
  * once in Setup → Theme (utils/themeEngine.js); the default is the standard navy blue (#0B3A74, sidebar #0B2545).
  *
  * Colour code

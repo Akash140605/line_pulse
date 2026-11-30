@@ -378,6 +378,6 @@ function ui_welcome($w): array
     return [
         'on' => array_key_exists('on', $w) ? (bool)$w['on'] : true,
         'title' => $t($w['title'] ?? '', 80, '{greeting}, {name}'),
-        'text' => $t($w['text'] ?? '', 240, 'Welcome to Dixon EMS. Please review the notifications for your lines.'),
+        'text' => $t($w['text'] ?? '', 240, 'Welcome to Dixon MES. Please review the notifications for your lines.'),
     ];
 }

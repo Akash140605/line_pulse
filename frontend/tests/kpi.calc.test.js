@@ -1,4 +1,4 @@
-// SAWM KPI report (src/utils/kpiReport.js): the plant's KPI workbook made from Dixon EMS data (18-11-2026).
+// SAWM KPI report (src/utils/kpiReport.js): the plant's KPI workbook made from Dixon MES data (18-11-2026).
 import { describe, it, expect } from 'vitest';
 import { kpiDays, buildKpiXlsx, kpiFileName, stageOf, KPI_STAGES } from '../src/utils/kpiReport';
 

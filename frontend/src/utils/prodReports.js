@@ -142,7 +142,7 @@ export function dprSheets(data) {
     }
     rows.push([]);
     rows.push([{ v: 'Line incharge Sign.:', s: 'hprNote' }, { v: '', s: 'hprNote' }, { v: '', s: 'hprNote' }, { v: '', s: 'hprNote' }, { v: '', s: 'hprNote' }, { v: 'Quality incharge Sign.:', s: 'hprNote' }]);
-    rows.push([{ v: `Pieces and serial numbers from the good scans of Line ${d.line} on ${dmy(d.date)} (Dixon EMS). Yellow: fill by hand.`, s: 'hprNote' }]);
+    rows.push([{ v: `Pieces and serial numbers from the good scans of Line ${d.line} on ${dmy(d.date)} (Dixon MES). Yellow: fill by hand.`, s: 'hprNote' }]);
     return { name, cols: [7, 16, 24, 10, 22, 22, 12, 16].map((width) => ({ width })), rows, merges, freezeRow: 3 };
   });
 }
@@ -163,7 +163,7 @@ export function dprPrintHtml(data) {
       <tbody>${body || '<tr><td colspan="8" class="c">No serial numbers on this day</td></tr>'}
       <tr class="tot"><td></td><td colspan="5">Total Qty.</td><td class="c">${n(d.total)}</td><td></td></tr></tbody></table>${d.repeat > 0 ? `<p style="font-size:11px;margin:4px 0">Good scans on the line: ${n(d.scans)} — ${n(d.repeat)} serial number(s) scanned again, counted once here.</p>` : ''}
       <div class="sign"><span>Line incharge Sign.: ____________________</span><span>Quality incharge Sign.: ____________________</span></div>
-      <p class="note">Pieces and serial numbers from the good scans of Line ${esc(d.line)} on ${dmy(d.date)} (Dixon EMS). Plan QTY and remarks: fill by hand.</p>
+      <p class="note">Pieces and serial numbers from the good scans of Line ${esc(d.line)} on ${dmy(d.date)} (Dixon MES). Plan QTY and remarks: fill by hand.</p>
     </section>`;
   }).join('');
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Daily Production Report</title><style>
@@ -299,7 +299,7 @@ export function custSheets(data, { lineName = (l) => `Line-${l}` } = {}) {
   S.push([{ v: '', s: 'hprTotal' }, { f: lines.length ? `SUM(B${l0 + 1}:B${lz})` : '0', v: lines.reduce((a, l) => a + l.total, 0), s: 'hprTotal' }, { v: 'Total', s: 'hprTotal' },
     ...dates.map((d, i) => ({ f: lines.length ? `SUM(${L(D0 + i)}${l0 + 1}:${L(D0 + i)}${lz})` : '0', v: lines.reduce((a, l) => a + (l.byDate[d] || 0), 0), s: 'hprTotal' }))]);
   S.push([]);
-  S.push([{ v: 'Pieces from the good scans of the lines (Dixon EMS). Plan and Backlog: fill on each customer\'s sheet (yellow); Bal. to Produce = Plan + Backlog − Total. AVERAGE counts the days with pieces (empty days are left out).', s: 'hprNote' }]);
+  S.push([{ v: 'Pieces from the good scans of the lines (Dixon MES). Plan and Backlog: fill on each customer\'s sheet (yellow); Bal. to Produce = Plan + Backlog − Total. AVERAGE counts the days with pieces (empty days are left out).', s: 'hprNote' }]);
   const summary = { name: 'Summery', merges: ['A1:B1'], cols: [9, 24, 10, ...dates.map(() => 7), 10, 10, 10, 13].map((width) => ({ width })), rows: S, freezeRow: 2, freezeCol: 3,
     links: customers.map((c, i) => ({ ref: `B${3 + i}`, to: `${q(custRef[i])}!A1`, tip: `Open ${c.name} — its models` })) };
   return [summary, ...custSheetsOut];

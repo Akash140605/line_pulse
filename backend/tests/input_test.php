@@ -12,7 +12,7 @@ function ok($n, $pass, $detail = '') { global $fail; if (!$pass) $fail++; echo (
 $port = 18000 + random_int(0, 999);
 $root = realpath(__DIR__ . '/..');
 // 25-11-2026: a temporary data folder (never the real logins, never the SQL settings database) and a router that
-// points the API at it; a test login is made there, then the API is called as Dixon EMS in the browser calls it.
+// points the API at it; a test login is made there, then the API is called as Dixon MES in the browser calls it.
 $dir = sys_get_temp_dir() . '/ems_input_test_' . getmypid();
 @mkdir($dir, 0775, true);
 $GLOBALS['EMS_STORE_DIR'] = $dir; $GLOBALS['EMS_APPDB_OFF'] = true;
@@ -41,7 +41,7 @@ function call(int $port, string $path, array $h = [], ?string $post = null): arr
 
 // security first: no page, another site, no login
 [$st] = call($port, 'analytics.php?line=2&startDate=2026-10-01&endDate=2026-10-02');
-ok('no Dixon EMS page (a script) → 403', $st === 403, "HTTP $st");
+ok('no Dixon MES page (a script) → 403', $st === 403, "HTTP $st");
 [$st, , , $acao] = call($port, 'analytics.php?line=2&startDate=2026-10-01&endDate=2026-10-02', ['Origin' => 'http://evil.example', 'Referer' => 'http://evil.example/']);
 ok('another site → 403, no CORS answer', $st === 403 && $acao === '', "HTTP $st ACAO '$acao'");
 [$st] = call($port, 'analytics.php?line=2&startDate=2026-10-01&endDate=2026-10-02', ['Referer' => $APP]);

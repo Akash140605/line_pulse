@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../lib/clock.php';   // India time zone (php.ini says Europe/Berlin)
 require_once __DIR__ . '/../lib/auth.php';
-// 25-11-2026 security: the clock needs no login (the login page asks it), but only a Dixon EMS page gets it — a
+// 25-11-2026 security: the clock needs no login (the login page asks it), but only a Dixon MES page gets it — a
 // program, a blocked PC or a flood is refused before the database is asked (lib/security.php)
 auth_cors();
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(204); exit; }

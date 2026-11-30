@@ -128,7 +128,7 @@ describe('day report', () => {
   });
   it('plain text report', () => {
     const t = briefText(b, ctxPast);
-    expect(t).toMatch(/^Dixon EMS — AI analysis · Line 2 · 2026-10-23/);
+    expect(t).toMatch(/^Dixon MES — AI analysis · Line 2 · 2026-10-23/);
     expect(t).toMatch(/WHAT TO DO\n1\./);
   });
 });

@@ -1,5 +1,5 @@
 ﻿<#
-  Dixon EMS - complete backup (24-11-2026)
+  Dixon MES - complete backup (24-11-2026)
 
   Full      : all production data of every line (the local backup copies EMS_Backup_Line<N> on this PC, which hold
               everything since the first copy) + the software's own database + the complete software, in one zip.
@@ -213,7 +213,7 @@ $offlinePart
 # ───────────────────────── run ─────────────────────────
 $script:savedDbs = @()
 $t0 = Get-Date
-Log "Dixon EMS $Mode backup -> $root"
+Log "Dixon MES $Mode backup -> $root"
 try {
   if ($Mode -eq 'Full') {
     if (-not $SkipSync) {
@@ -305,7 +305,7 @@ try {
   Copy-Software (Join-Path $root '3_Software\ems-dashboard')
   Write-Setup (Join-Path $root '4_Setup')
   Write-Readme (Join-Path $root 'README_FIRST.txt')
-  (@("Dixon EMS $Mode backup  $(Get-Date -Format 'dd-MM-yyyy HH:mm')  PC $env:COMPUTERNAME", '') + $manifest) | Set-Content -Path (Join-Path $root 'manifest.txt') -Encoding UTF8
+  (@("Dixon MES $Mode backup  $(Get-Date -Format 'dd-MM-yyyy HH:mm')  PC $env:COMPUTERNAME", '') + $manifest) | Set-Content -Path (Join-Path $root 'manifest.txt') -Encoding UTF8
 
   Log 'Making the zip ...'
   $zip = "$root.zip"

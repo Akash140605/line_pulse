@@ -118,7 +118,7 @@ function LoginPage() {
           <form onSubmit={submit} aria-label="Login" className="lp-login-form rounded-2xl border border-slate-200 bg-white/90 p-6 shadow-[0_20px_60px_-20px_rgba(31,56,100,.35)] backdrop-blur sm:p-8">
             <div className="mb-5 flex items-center gap-3">
               <span className="grid h-11 w-11 place-items-center text-white shadow-md" style={{ borderRadius: 12, background: 'linear-gradient(135deg,#1F3864,#2E75B6)' }}><ShieldCheck size={22} aria-hidden /></span>
-              <div><h1 className="text-fs-24 font-extrabold leading-tight text-dixon-ink">Welcome back</h1><p className="text-fs-14 text-slate-600">Sign in to Dixon EMS</p></div>
+              <div><h1 className="text-fs-24 font-extrabold leading-tight text-dixon-ink">Welcome back</h1><p className="text-fs-14 text-slate-600">Sign in to Dixon MES</p></div>
             </div>
             <label className="block text-fs-14 font-semibold text-slate-800" htmlFor="login-user">User ID</label>
             <div className="relative mt-1">
@@ -139,7 +139,7 @@ function LoginPage() {
             <p className="mt-4 text-center text-fs-13 text-slate-500">You stay signed in on this device for 7 days. Forgot your password? Ask the administrator.</p>
           </form>
           </div>
-          <p className="mt-4 text-center text-fs-12 text-slate-400">Dixon EMS</p>
+          <p className="mt-4 text-center text-fs-12 text-slate-400">Dixon MES</p>
         </div>
       </div>
     </div>

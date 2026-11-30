@@ -1,8 +1,8 @@
 <?php
 /**
- * API security (25-11-2026). The API answers only Dixon EMS open in a browser of the plant — not a program that copies
+ * API security (25-11-2026). The API answers only Dixon MES open in a browser of the plant — not a program that copies
  * the data (a script on another PC polled the live lines with a TV login and no page around it):
- *   1. the request must come from a Dixon EMS page: its Origin / Referer is this server (any port), or this PC itself;
+ *   1. the request must come from a Dixon MES page: its Origin / Referer is this server (any port), or this PC itself;
  *      a request with neither (curl, a Python / Node script) or from another site is refused (403)
  *   2. a PC the admin blocked (Setup → Security: IP address, or a range as 192.168.3.*) is refused
  *   3. a login the admin locked to its PCs (a TV login to its TV, the admin login to the admin PC) works only from those
@@ -60,7 +60,7 @@ function sec_ip_in(string $ip, array $list): bool
     return false;
 }
 
-/** the request comes from a Dixon EMS page (this server's address on any port, or this PC itself) */
+/** the request comes from a Dixon MES page (this server's address on any port, or this PC itself) */
 function sec_from_app(): bool
 {
     if (PHP_SAPI === 'cli') return true;
@@ -117,7 +117,7 @@ function sec_check(?array $me, string $loginUser = ''): void
     if (!sec_rate_ok($ip)) { sec_note('refused', 'too-many', (string)$user); auth_fail(429, 'Too many requests from this PC. Wait a minute.'); }
     // 25-11-2026: "remote" in the blocked list closes the remote door for everybody
     if (sec_ip_in($ip, $c['block']) || (store_remote() && in_array('remote', $c['block'], true))) { sec_note('refused', 'blocked', (string)$user); auth_fail(403, 'This PC is blocked by the admin.'); }
-    if (!sec_from_app()) { sec_note('refused', 'no-page', (string)$user); auth_fail(403, 'Direct API calls are not allowed — open Dixon EMS in the browser.'); }
+    if (!sec_from_app()) { sec_note('refused', 'no-page', (string)$user); auth_fail(403, 'Direct API calls are not allowed — open Dixon MES in the browser.'); }
     $lock = $c['lock'][strtolower((string)$user)] ?? [];
     // a locked login works from outside only when its list says "remote" too (read only there)
     if ($user !== '' && $lock && !(store_remote() ? in_array('remote', $lock, true) : sec_ip_in($ip, $lock))) { sec_note('refused', 'locked', (string)$user); auth_fail(403, 'This login works only on its own PC. Ask the admin.'); }

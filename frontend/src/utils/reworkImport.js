@@ -2,7 +2,7 @@
  * 28-11-2026: the plant's rework sheet (Line Rejection MIS) into the hourly Quality entries.
  *   SR. NO. | DATE | Stage | Line | BRAND | MODEL | Category | Department | DEFECT DESCRIPTION | ROOT CAUSE | ACTION | Total
  *   | 09-10 | 10-11 | … | 20-21 | INR (Rs)
- * Every row → one rework row in each hour that has pieces. A day and line that already has rework in Dixon EMS is left
+ * Every row → one rework row in each hour that has pieces. A day and line that already has rework in Dixon MES is left
  * as it is (no double count) — only empty days are filled. ACTION "Dismental / dismantle" = the pieces were dismantled.
  * Nothing here writes: planImport() gives the entries; the page saves them with the normal Quality entry save.
  */
@@ -61,7 +61,7 @@ export function parseMis(rows) {
 }
 
 /**
- * items + the entries Dixon EMS already has → { save: [entries for ole.php save, part 'quality'], days: [{ date, line, rows, pcs, dism, skip }] }
+ * items + the entries Dixon MES already has → { save: [entries for ole.php save, part 'quality'], days: [{ date, line, rows, pcs, dism, skip }] }
  * A day and line with any rework already written is skipped whole. The hour keeps its rejection rows and note.
  */
 export function planImport(items, entries) {

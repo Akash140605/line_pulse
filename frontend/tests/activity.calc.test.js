@@ -17,7 +17,7 @@ describe('activity log: how an event reads', () => {
     expect(areaOf({ ev: 'download', title: 'Reports', file: 'SAWM KPI 2026-11-01_2026-11-25.xlsx', range: '01-11-2026 – 25-11-2026', line: 'all' }))
       .toBe('Reports · SAWM KPI 2026-11-01_2026-11-25.xlsx · 01-11-2026 – 25-11-2026 · all lines');
   });
-  it('where: the part of Dixon EMS that changed, the page opened (with its line)', () => {
+  it('where: the part of Dixon MES that changed, the page opened (with its line)', () => {
     expect(areaOf({ ev: 'change', api: 'ole.php', action: 'save' })).toBe('Loss / quality entry');
     expect(areaOf({ ev: 'change', api: 'ole.php', action: 'setup' })).toBe('Morning entry');
     expect(areaOf({ ev: 'change', api: 'line_settings.php', action: 'targets' })).toBe('Line targets');

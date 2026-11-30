@@ -549,7 +549,7 @@ function FormulaTab({ t, lines, settings, group = '', period = '', rtyTarget = 9
   const tone = { 'Cycle time': '#7C3AED', Availability: '#2563EB', Performance: '#D97706', Quality: '#059669', OLE: '#1F3864' };
   return (
     <section id="ov-formulas" className="lp-anchor rounded-[3px] border border-[#BFBFBF] bg-white" style={{ boxShadow: "0 1px 2px rgba(15,23,42,.06)" }} aria-label="Formulas" data-testid="ov-formulas">
-      <div className="lp-print-only px-3 pt-2"><div className="text-fs-18 font-extrabold text-dixon-navy">Dixon EMS · Plant Efficiency formulas</div><div className="text-fs-12 text-slate-600">{group}{period ? ` · ${period}` : ''} · printed {new Date().toLocaleString('en-IN')}</div></div>
+      <div className="lp-print-only px-3 pt-2"><div className="text-fs-18 font-extrabold text-dixon-navy">Dixon MES · Plant Efficiency formulas</div><div className="text-fs-12 text-slate-600">{group}{period ? ` · ${period}` : ''} · printed {new Date().toLocaleString('en-IN')}</div></div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 px-3 py-2">
         <h3 className="lp-caps border-l-4 border-dixon-navy pl-2 text-fs-15 font-extrabold tracking-wide text-dixon-navy">Formulas — how each number is worked out</h3>
         <span className="text-fs-12 text-slate-500">{group}{period ? ` · ${period}` : ''} · with this period&apos;s own figures · cycle time only from the Model master</span>

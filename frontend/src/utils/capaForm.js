@@ -188,7 +188,7 @@ function drawForm(ctx, F, page, pages, size, grow = 0) {   // grow: extra height
 
 function drawFoot(ctx, F, note) {
   textIn(ctx, `${F.foot}${note ? `  ·  ${note}` : ''}`, M, PH - M + 4, PW - 2 * M - 150, { size: 7.5, color: '#555' });
-  textIn(ctx, 'Dixon EMS', PW - M - 150, PH - M + 4, 150, { size: 7.5, color: '#555', align: 'right' });
+  textIn(ctx, 'Dixon MES', PW - M - 150, PH - M + 4, 150, { size: 7.5, color: '#555', align: 'right' });
 }
 
 /** evidence photos: 2 × 2 on a page, each fitted in its cell with its file name */
@@ -268,7 +268,7 @@ export function pdfFromJpegs(jpgs, title = 'CAPA') {
   const kids = jpgs.map((_, i) => `${4 + i * 3} 0 R`).join(' ');
   obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
   obj(2, () => add(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
-  obj(3, () => add(`<< /Title (${String(title).replace(/[()\\]/g, '')}) /Producer (Dixon EMS) >>`));
+  obj(3, () => add(`<< /Title (${String(title).replace(/[()\\]/g, '')}) /Producer (Dixon MES) >>`));
   jpgs.forEach((j, i) => {
     const p = 4 + i * 3, c = p + 1, im = p + 2;
     obj(p, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im${i} ${im} 0 R >> >> /Contents ${c} 0 R >>`));

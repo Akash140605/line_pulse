@@ -1,7 +1,7 @@
 import { activityNote } from '../api';
 
 /**
- * 25-11-2026: every file Dixon EMS gives (Excel, CSV, PDF, the screen as Excel, the CAPA form …) is written to the
+ * 25-11-2026: every file Dixon MES gives (Excel, CSV, PDF, the screen as Excel, the CAPA form …) is written to the
  * activity log: which report (the page open), which file, of which days and lines (Setup → Activity log). Many
  * downloads by one login in a short time raise a security alert for the admin (backend api/activity.php).
  * One hook for all of them: a link with "download" that is clicked (by the user or by the code).

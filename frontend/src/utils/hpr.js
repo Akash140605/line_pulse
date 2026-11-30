@@ -303,7 +303,7 @@ function hprSheet(day, { rate, otX, otFrom, name }) {
   else put(3, 4, { v: 'No lost time with a reason', s: 'hprNote' });
   put(2, 7, { v: `Hourly Production Report · ${day.date.slice(8, 10)}-${day.date.slice(5, 7)}-${day.date.slice(0, 4)}`, s: 'hprTitle' });
   put(3, 7, { v: 'I/T = working minutes ÷ Tgt × Gap (negative = time lost). Loss ₹ = C7 × I/T ÷ 60 × M/P (× C9 from C8). Yellow cells can be changed.', s: 'hprNote' });
-  put(4, 7, { v: 'Made by Dixon EMS from the line scans, the morning entry, the loss entries and the RCA.', s: 'hprNote' });
+  put(4, 7, { v: 'Made by Dixon MES from the line scans, the morning entry, the loss entries and the RCA.', s: 'hprNote' });
 
   const rows = [];
   for (let i = 1; i < grid.length; i++) rows[i - 1] = (grid[i] || []).map((c) => c ?? null);

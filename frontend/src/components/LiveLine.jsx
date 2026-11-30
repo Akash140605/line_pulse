@@ -635,14 +635,13 @@ function DayPlanBar({ p, small = false }) {
   return (
     <div data-testid="day-plan" className={`lp-dayplan shrink-0 flex flex-col rounded-lg border border-white/15 bg-white/[.07] ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 104 : 116 }}
       title={`Assembly plan of the day: ${nfI(p.plan)} pcs · made ${nfI(p.made)} · ${nfI(p.left)} to go`}>
-      <div className="shrink-0 text-center"><span className="text-fs-11 font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap">Day plan</span></div>
+      <div className="shrink-0 text-center"><span className="text-fs-11 font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap">Today plan</span></div>
       <div className="mt-1 flex shrink-0 justify-center gap-1.5 font-mono text-fs-12 leading-none"><span className="text-center font-bold text-slate-300" style={{ width: '38%' }}>{nfI(p.plan)}</span><span className="text-center font-extrabold text-white" style={{ width: '38%' }}>{nfI(p.made)}</span></div>
       <div className="relative mt-0.5 flex min-h-0 flex-1 items-end justify-center gap-1.5">
         <div className="rounded-t" style={{ width: '38%', height: '100%', background: TARGET_GREY }} />
         <div className="rounded-t transition-all duration-500" style={{ width: '38%', height: `${hMade}%`, background: col }} />
       </div>
       <div className="mt-0.5 flex shrink-0 justify-center gap-1.5 font-mono text-fs-10 font-bold leading-none text-sky-100"><span className="text-center" style={{ width: '38%' }}>Plan</span><span className="text-center" style={{ width: '38%' }}>Actual</span></div>
-      {p.end != null && <div className="shrink-0 text-center text-fs-11 font-bold leading-tight whitespace-nowrap" style={{ color: p.over > 0 ? '#DC2626' : '#059669' }} title="By its Model master cycle times the plan is finished at this time (lunch and tea breaks out)">Plan ends {`${String(Math.floor((Math.round(p.end) % 1440) / 60)).padStart(2, '0')}:${String(Math.round(p.end) % 60).padStart(2, '0')}`}</div>}
     </div>
   );
 }
@@ -969,7 +968,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
 }
 
 /** TV: every model made today with its pieces, biggest first; the running model is marked. */
-function TvModels({ list, running, total, sm = false, cols = 1 }) {
+function TvModels({ list, running, total, sm = false, cols = 1, fit = false, maxH = null }) {   // fit (30-11-2026): only as high as its rows, small heading
   // fits: the rows as they are. More models than fit: the list rolls slowly upwards (and round again), nothing is cut off.
   // roll only when the rows really do not fit in the space the card gives (measured, so a bigger card shows more rows)
   const boxRef = useRef(null);
@@ -1065,14 +1064,14 @@ function TvModels({ list, running, total, sm = false, cols = 1 }) {
     );
   };
   return (
-    <div className={`rounded-xl bg-white/[.07] border border-white/10 min-w-0 min-h-0 overflow-hidden flex flex-col ${sm ? 'px-1.5 py-1' : 'px-3 py-2'}`} aria-label="Models today">
+    <div className={`rounded-xl bg-white/[.07] border border-white/10 min-w-0 min-h-0 overflow-hidden flex flex-col ${sm ? 'px-1.5 py-1' : fit ? 'px-2.5 py-1.5' : 'px-3 py-2'}`} style={maxH ? { maxHeight: maxH } : undefined} aria-label="Models today">
       <div className={`flex ${sm ? 'flex-nowrap' : 'flex-wrap'} items-baseline justify-between gap-x-2 shrink-0`}>
-        <span className={`${sm ? 'text-fs-13' : 'text-fs-18'} leading-tight font-extrabold uppercase tracking-wide text-white/90 whitespace-nowrap`}>{sm ? 'Models' : 'Models today'}</span>
+        <span className={`${sm || fit ? 'text-fs-13' : 'text-fs-18'} leading-tight font-extrabold uppercase tracking-wide text-white/90 whitespace-nowrap`}>{sm ? 'Models' : fit ? `Models today · ${list.length}` : 'Models today'}</span>
       </div>
-      <div ref={boxRef} className={`relative min-h-0 overflow-hidden ${clipNow ? '' : 'flex-1'} ${sm ? 'mt-0.5' : 'mt-1.5'}`} style={clipNow ? { height: clipNow } : undefined}>
+      <div ref={boxRef} className={`relative min-h-0 overflow-hidden ${clipNow ? '' : 'flex-1'} ${sm || fit ? 'mt-0.5' : 'mt-1.5'}`} style={clipNow ? { height: clipNow } : undefined}>
         {!list.length && <div className={`${sm ? 'text-fs-11' : 'text-fs-18'} font-semibold text-slate-300`}>No pieces yet</div>}
         {list.length > 0 && (
-          <ul ref={listRef} className={`${cols > 1 ? 'grid grid-cols-2' : 'flex flex-col'} ${sm ? 'gap-[3px]' : 'gap-1.5'}`} style={roll ? { transform: `translateY(-${offset}px)`, transition: anim ? 'transform .7s ease' : 'none' } : undefined}>
+          <ul ref={listRef} className={`${cols > 1 ? 'grid' : 'flex flex-col'} ${sm ? 'gap-[3px]' : 'gap-1.5'}`} style={{ ...(cols > 1 ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: 10 } : null), ...(roll ? { transform: `translateY(-${offset}px)`, transition: anim ? 'transform .7s ease' : 'none' } : null) }}>
             {list.map((m, i) => row(m, `a${i}`))}
             {/* second copy: the roll continues without a jump */}
             {roll && list.map((m, i) => <React.Fragment key={`b${i}`}>{React.cloneElement(row(m, `b${i}`), { 'aria-hidden': true })}</React.Fragment>)}
@@ -1525,8 +1524,8 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             {!tall && <TvModels sm list={modelsToday} running={model} total={total} />}
           </div>
           {/* 30-11-2026: the models in two columns and a lower strip (was a third of the card) — the hour bars get the room */}
-          {tall && <div className="min-h-0 grid grid-cols-1 grid-rows-1" style={{ flex: '0.5 1 0%' }}><TvModels list={modelsToday} running={model} total={total} cols={wbox.w > 520 ? 2 : 1} /></div>}
-          <div className={`${tall ? 'lp-bars-tall' : 'flex-1'} min-h-0 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0`} style={wideLow ? { flex: '1.2 1 0%' } : tall ? { flex: '1.7 1 0%' } : undefined}>
+          {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels fit maxH={Math.max(84, Math.round(wbox.h * 0.27))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} /></div>}
+          <div className={`${tall ? 'lp-bars-tall' : 'flex-1'} min-h-0 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0`} style={wideLow ? { flex: '1.2 1 0%' } : tall ? { flex: '1 1 0%' } : undefined}>
             <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} std />
           </div>
         </div>

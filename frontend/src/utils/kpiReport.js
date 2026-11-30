@@ -1,13 +1,13 @@
 /**
- * SAWM KPI report — the plant's own "SAWM_KPI_Report" workbook, made from Dixon EMS data in the same design
+ * SAWM KPI report — the plant's own "SAWM_KPI_Report" workbook, made from Dixon MES data in the same design
  * (fonts, borders, colours, number formats, widths and panes are copied from the plant file, see kpiTemplate.js).
  *
  *   Summary      every day: FA-01 … FA-04 — SAP location, Production plan / actual, UPH, UPPH, RTY, OS&D, OT, WO, TRC, WIP
  *   FTY & RTY    every day and line that made pieces: defects per stage, stage FPY = 1 − defects ÷ production, RTY = Π FPY
  *   1, 2, 3 …    one sheet per day: model by model per line, then the PKG and SMT blocks of the plant file
  *
- * Dixon EMS fills what it has: plan, actual, UPH, UPPH (M/P of the morning entry), RTY and loss reasons.
- * OS&D, BOM value, OT, open work orders, TRC / WIP lying, dismantle, PKG and SMT are not in Dixon EMS: those cells stay
+ * Dixon MES fills what it has: plan, actual, UPH, UPPH (M/P of the morning entry), RTY and loss reasons.
+ * OS&D, BOM value, OT, open work orders, TRC / WIP lying, dismantle, PKG and SMT are not in Dixon MES: those cells stay
  * blank (their total formulas stay, as in the plant file).
  *
  * Plan of a model = the line screen's hour plan (buildTargetDay) shared over the hour's models by their pieces; an hour

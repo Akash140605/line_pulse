@@ -255,7 +255,7 @@ export function KpiDaySheet({ K, ids }) {
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-fs-12 text-slate-500">UPPH = UPH ÷ manpower of the Morning entry · UPPH "Installed" is not kept in Dixon EMS · OS&amp;D, OT, WO, TRC, WIP and BOM come from the KPI entry.</p>
+          <p className="mt-2 text-fs-12 text-slate-500">UPPH = UPH ÷ manpower of the Morning entry · UPPH "Installed" is not kept in Dixon MES · OS&amp;D, OT, WO, TRC, WIP and BOM come from the KPI entry.</p>
         </>)}
       </>)}
     </section>

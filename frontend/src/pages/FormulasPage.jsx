@@ -313,7 +313,7 @@ export default function FormulasPage({ takt = null, outlier = null, minQty = nul
   return (
     <div className={`lp-fx flex flex-col gap-3${only ? ' lp-fx-printing' : ''}`} role="region" aria-label="How it is calculated">
       <div className="lp-print-only">
-        <div className="lp-fx-ph-t">Dixon EMS — How it is calculated{only && only !== 'all' ? ` · ${shown[0]?.title || ''}` : ''}</div>
+        <div className="lp-fx-ph-t">Dixon MES — How it is calculated{only && only !== 'all' ? ` · ${shown[0]?.title || ''}` : ''}</div>
         <div className="lp-fx-ph-s">{line ? `Line ${line}` : `Lines ${lines.join(', ')}`} · printed {stamp}{window.__LP_BUILD__ ? ` · build ${window.__LP_BUILD__}` : ''} · formulas as set by the admin at print time</div>
       </div>
       <div className="no-print flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">

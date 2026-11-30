@@ -429,7 +429,7 @@ export function brief(ctx) {
 /** Plain-text version of the report (copy to WhatsApp / mail). */
 export function briefText(b, ctx) {
   if (!b) return '';
-  const L = [`Dixon EMS — AI analysis · Line ${ctx.line} · ${ctx.focusDate}`, '', b.headline];
+  const L = [`Dixon MES — AI analysis · Line ${ctx.line} · ${ctx.focusDate}`, '', b.headline];
   if (b.score != null) L.push(`Line health: ${b.score}/100 (${b.grade})`);
   for (const s of b.sections) { L.push('', s.title.toUpperCase()); s.points.forEach((p) => L.push(`• ${p}`)); }
   const top = b.alerts.filter((a) => a.level === 'bad' || a.level === 'warn').slice(0, 6);

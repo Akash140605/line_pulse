@@ -38,6 +38,9 @@ export function stageLookup(stations = []) {
  * production, defects (rejection + rework), dismantle (KPI entry, else the pieces marked dismantled on the quality rows), defects per stage, stage FPY = 1 − defects ÷ production,
  * RTY = Π stage FPY. rows(oleRange days) → [{ date, line, label, qty, defects, dismantle, stages[6], fpy[6], rty }]
  */
+/** the Part category (IQC) of a quality row */
+export const isPartCat = (c) => /^part$/i.test(String(c || '').trim());
+
 export function ftyRows(days, ids, stations = [], kpi = {}) {
   const st = stageLookup(stations);
   const out = [];
@@ -50,7 +53,8 @@ export function ftyRows(days, ids, stations = [], kpi = {}) {
     const stages = [0, 0, 0, 0, 0, 0]; let defects = 0; let dis = 0;
     for (const r of rows) {
       const e = r.e || normEntry(r.entry);
-      for (const x of [...(e.rejects || []), ...(e.rework || [])]) { const n = Number(x.qty) || 0; defects += n; dis += Number(x.dismantle) || 0; const s = st(x.station); if (s != null) stages[s] += n; }
+      // 30-11-2026: "Dismantle" of the plant's FPY sheet = the PART (IQC) defects of the day (checked on 6, 13 and 14 Nov)
+      for (const x of [...(e.rejects || []), ...(e.rework || [])]) { const n = Number(x.qty) || 0; defects += n; if (isPartCat(x.cat)) dis += n; const s = st(x.station); if (s != null) stages[s] += n; }
     }
     const fpy = stages.map((n) => 1 - n / qty);
     const k = KPI_LINES.find((x) => x.line === String(l));

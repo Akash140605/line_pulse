@@ -319,7 +319,7 @@ function FtyTable({ rows, rtyT, target }) {
   const p2d = (v) => (v == null ? '—' : `${(v * 100).toFixed(2)}%`);
   return (
     <section className={card} aria-label="Stage wise FPY and RTY" data-testid="qd-fty">
-      <Title right={`stage FPY = 1 − stage defects ÷ production · RTY = product of the 6 stage FPYs · target ${target}%`}>Stage wise FPY &amp; RTY · day by day</Title>
+      <Title right={`stage FPY = 1 − stage defects ÷ production · Dismantle = Part (IQC) defects · RTY = product of the 6 stage FPYs · target ${target}%`}>Stage wise FPY &amp; RTY · day by day</Title>
       {!days.length ? <Empty /> : (
         <div className="max-h-[560px] overflow-auto">
           {/* fixed widths (as the sheet): the whole table fits a 1366 px screen; a long header word breaks like in Excel */}
@@ -337,7 +337,7 @@ function FtyTable({ rows, rtyT, target }) {
                 <th rowSpan={2} style={HS} className={H}>Line prod.</th>
                 <th rowSpan={2} style={HS} className={H}>Total prod.</th>
                 <th rowSpan={2} style={HS} className={H}>Defect</th>
-                <th rowSpan={2} style={HS} className={H}>Dism.</th>
+                <th rowSpan={2} style={HS} className={H} title="Dismantle — the Part (IQC) defects of the day, as the plant FPY sheet">Dismantle</th>
                 <th colSpan={6} style={HS} className={H}>STAGES</th>
                 <th colSpan={6} style={HS} className={H}>STAGE WISE FPY (%)</th>
                 <th rowSpan={2} className={H} style={{ ...HS, background: '#C55A11' }}>Target</th>

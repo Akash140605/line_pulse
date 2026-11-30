@@ -99,5 +99,8 @@ foreach ([['line' => 0, 'model' => 'X'], ['line' => 2, 'model' => ''], ['line' =
     try { ole_plan_row($bad); ok('bad plan row refused ' . json_encode($bad), false); }
     catch (InvalidArgumentException $x) { ok('bad plan row refused ' . json_encode($bad), true); }
 }
+// 30-11-2026: cost rates of the lines (Loss in ₹)
+$c = ole_cost_lines(['1' => ['men' => '42', 'manHour' => 95.555, 'piece' => -3, 'rework' => 'x', 'reject' => 2500], '0' => ['men' => 5], 'abc' => ['men' => 5], '12' => 'bad', '100' => ['men' => 1]]);
+ok('cost rates: only lines 1–99, numbers ≥ 0, two decimals, the rest 0', $c === ['1' => ['men' => 42.0, 'manHour' => 95.56, 'piece' => 0.0, 'rework' => 0.0, 'dismantle' => 0.0, 'reject' => 2500.0], '12' => ['men' => 0.0, 'manHour' => 0.0, 'piece' => 0.0, 'rework' => 0.0, 'dismantle' => 0.0, 'reject' => 0.0]], $c);
 echo $fail ? "ole_test: $fail FAILED\n" : "ole_test: ALL OK\n";
 exit($fail ? 1 : 0);

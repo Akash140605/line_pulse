@@ -41,8 +41,8 @@ export const HOUR_CLOSE = '#FB8C00';
 export const HOUR_BAD = '#DC2626';
 const NO_TONE = { bg: '#F1F5F9', fg: '#334155' };
 // 26-11-2026: the % chip in a deep shade of its band (white text readable on every screen and TV)
-const CHIP = { '#16A34A': '#15803D', '#D97706': '#B45309', '#DC2626': '#B91C1C' };   // 27-11-2026: the % as coloured text (no chip)
-const SOFT = { ok: { bg: '#E7F8EE', fg: '#0F172A', edge: '#16A34A' }, close: { bg: '#FEF6E4', fg: '#0F172A', edge: '#D97706' }, bad: { bg: '#FDECEC', fg: '#0F172A', edge: '#DC2626' } };   // 27-11-2026: calmer tints, dark numbers
+const CHIP = { '#16A34A': '#14532D', '#D97706': '#7C2D12', '#DC2626': '#7F1D1D' };   // 30-11-2026: darker % on the stronger fills   // 27-11-2026: the % as coloured text (no chip)
+const SOFT = { ok: { bg: '#A7E8BF', fg: '#0B1220', edge: '#16A34A' }, close: { bg: '#FCD98A', fg: '#0B1220', edge: '#D97706' }, bad: { bg: '#F9AFAF', fg: '#0B1220', edge: '#DC2626' } };   // 30-11-2026: clearer fills (the pale tints were hard to tell apart)   // 27-11-2026: calmer tints, dark numbers
 const closeFrom = () => { const v = Number(savedUi()?.management?.oneView?.amberFrom); return v > 0 ? v / 100 : 0.9; };
 function planTone(ratio, close) {
   if (!(ratio > 0)) return NO_TONE;
@@ -286,7 +286,9 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
       // 23-11-2026 (2): head 38 px + the total rows (24 px each, they stay at the bottom) + every hour row; rows down to 22 px so
       // a whole shift fits on the screen without scrolling
       const nFoot = el.querySelectorAll('tfoot tr').length || 4;   // total rows under the hours
-      const row = Math.max(22, Math.min(54, Math.floor((avail - 38 - nFoot * 24 - 4) / Math.max(1, rowSpec.length)) - 2));   // a row draws 2 px taller than --hm-row
+      // 30-11-2026: the head and the total rows as they are really drawn (the head is 46 px, not 38 — the last hours fell off the screen)
+      const headH = el.querySelector('thead')?.offsetHeight || 46, footH = el.querySelector('tfoot')?.offsetHeight || nFoot * 24;
+      const row = Math.max(20, Math.min(54, Math.floor((avail - headH - footH - 6) / Math.max(1, rowSpec.length)) - 2));   // a row draws 2 px taller than --hm-row
       setFit((f) => (f.row === row && f.max === avail ? f : { row, max: avail }));
     };
     go();

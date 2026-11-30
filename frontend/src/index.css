@@ -233,7 +233,7 @@ html.lp-mes {
 /* the status bar at the bottom (PC): the page keeps 28 px free for it; the sidebar stops above it */
 body.lp-has-status .lp-main { padding-bottom: 40px; }
 @media (min-width: 768px) { body.lp-has-status .lp-side { height: calc(100vh - 28px); } }
-.lp-status-side { width: 208px; }
+.lp-status-side { width: 164px; }   /* 30-11-2026: as wide as the sidebar */
 @media (max-width: 1100px) { .lp-status-side { width: auto; } }
 
 /* ── sidebar of the C8 MES menu: white, logo + tagline, "Search pages", folder groups with a count and a chevron,

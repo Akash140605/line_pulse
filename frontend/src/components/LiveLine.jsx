@@ -887,11 +887,11 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                   // 26-11-2026: an hour too narrow for the target and the made number side by side (2 cards a row on a laptop):
                   // one number only — the pieces made, centred over the hour above the taller bar, never wider than the hour.
                   // The target still shows as the grey bar and in the hour's popup. (Numbers ran into the next hour's.)
-                  const one = both && !split && S < (String(t).length * 0.6 * FT + String(main).length * 0.6 * FM + 12);
+                  const one = both && !split && S < (String(t).length * 0.6 * FT + String(main).length * 0.6 * FM + 12) && !(fitHours && S >= 38);   // 30-11-2026 (big 2-line card): from 38 px both numbers stay level over their bars (smaller), not upright
                   const oneFs = Math.max(9, Math.min(FM, (S - 3) / (0.6 * String(main).length)));
                   const clash = !one && both && hit(lab(0, t, FT), lab(1, main, FM));
-                  const tIn = clash && main > t && px(t) >= FT + 6;
-                  const mIn = clash && main <= t && px(main) >= FM + 6;
+                  const tIn = clash && !fitHours && main > t && px(t) >= FT + 6;   // fitHours: both numbers stay over their own bars (smaller), never inside
+                  const mIn = clash && !fitHours && main <= t && px(main) >= FM + 6;
                   // the no-target number: over its bar; if it would touch the made number, upright inside its bar (when tall enough)
                   const FC = (small ? 12.5 : 13) * fsK, cwM = String(main).length * 0.6 * FC + 4;   // the made number's chip (inside its bar)
                   // 24-11-2026: a number inside a narrow bar never spills over the next bar — smaller font to fit the bar (+ its gap)
@@ -997,7 +997,6 @@ function TvModels({ list, running, total, sm = false, cols: colsIn = 1, fit = fa
       const avail = maxH && box.parentElement ? maxH - (box.offsetTop - box.parentElement.offsetTop) - 8
         : box.parentElement ? box.parentElement.clientHeight - (box.offsetTop - box.parentElement.offsetTop) - (sm ? 4 : 8) : box.clientHeight;
       const over = h > avail + 1;
-      if (fit && over && tight < 2) { setTight(tight + 1); return; }
       if (over && !dense && list.length <= 3) { setDense(true); return; }   // try compact rows first, then roll
       setRoll(over); setAvailH(avail);
       if (over && firsts.length) {
@@ -1041,7 +1040,7 @@ function TvModels({ list, running, total, sm = false, cols: colsIn = 1, fit = fa
   const smBig = false;
   const fitRow = (m, k) => {
     const on = running && m.name === running;
-    const [fName, fQty, pad] = [[15, 19, 5], [13, 16, 3], [12, 14, 2]][tight];
+    const [fName, fQty, pad] = [14, 17, 3];   // 30-11-2026: ONE standard tile size, whatever the number of models (the strip gets the room; beyond its limit the rows roll)
     const share = total > 0 ? Math.round((m.qty / total) * 100) : null;
     return (
       <li key={k} data-testid="model-tile" className={`lp-mrow relative overflow-hidden rounded-md shrink-0 ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} style={{ padding: `${pad}px 8px` }} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs${share != null ? ` (${share}% of today)` : ''}`}>
@@ -1557,7 +1556,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             {!tall && <TvModels sm list={modelsToday} running={model} total={total} />}
           </div>
           {/* 30-11-2026: the models in two columns and a lower strip (was a third of the card) — the hour bars get the room */}
-          {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels fit maxH={Math.max(96, Math.round(wbox.h * 0.34))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} /></div>}
+          {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels fit maxH={Math.max(96, Math.round(wbox.h * 0.38))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} /></div>}
           <div className={`${tall ? 'lp-bars-tall' : 'flex-1'} min-h-0 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0`} style={wideLow ? { flex: '1.2 1 0%' } : tall ? { flex: '1 1 0%' } : undefined}>
             <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} fitHours={tall} std />
           </div>

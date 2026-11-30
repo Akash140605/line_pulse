@@ -6183,7 +6183,7 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 /* 24-11-2026: page names on one line in the menu (a long custom name ends with "…", its tooltip shows it whole) */
 .lp-mes .lp-side .lp-side-item { min-height: 32px; font-size: 13.5px; }
 .lp-mes .lp-side .lp-side-item .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-@media (min-width: 1101px) { .lp-status-side { width: 208px; } }   /* 24-11-2026: as wide as the menu */
+@media (min-width: 1101px) { .lp-status-side { width: 164px; } }   /* 24-11-2026: as wide as the menu */
 
 /* 24-11-2026: sidebar refresh — lighter sections (no boxes), small caps folder titles, a filled active page, pill counts */
 .lp-mes .lp-side { background: linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 100%) !important; }

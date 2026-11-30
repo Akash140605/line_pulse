@@ -392,6 +392,24 @@ function ole_plan_row($r): ?array
             'code' => ole_txt($r['code'] ?? '', 40), 'model' => $model, 'backlog' => $backlog, 'fresh' => $fresh, 'plan' => $plan];
 }
 
+/** 30-11-2026: the cost rates of one line (Loss in ₹ dashboard): people on the line, ₹ per man-hour, ₹ a piece earns,
+ *  ₹ per reworked / dismantled / rejected piece. Numbers ≥ 0; anything else is 0. */
+function ole_cost_line($r): array
+{
+    $r = is_array($r) ? $r : [];
+    $n = fn(string $k, float $max) => isset($r[$k]) && is_numeric($r[$k]) ? round(max(0, min($max, (float)$r[$k])), 2) : 0.0;
+    return ['men' => $n('men', 5000), 'manHour' => $n('manHour', 100000), 'piece' => $n('piece', 10000000),
+            'rework' => $n('rework', 10000000), 'dismantle' => $n('dismantle', 10000000), 'reject' => $n('reject', 10000000)];
+}
+/** the cost rates as sent: line number → rates (lines 1 … 99 only) */
+function ole_cost_lines($in): array
+{
+    $out = [];
+    foreach ((is_array($in) ? $in : []) as $l => $r) { if (!preg_match('/^[1-9]\d?$/', (string)$l)) continue; $out[(string)$l] = ole_cost_line($r); }
+    ksort($out, SORT_NUMERIC);
+    return $out;
+}
+
 $body = store_begin();
 if ($body === null && isset($_GET['plan'])) {   // 30-11-2026: the assembly plan of one day — admin and management (read)
     $d = (string)$_GET['plan'];
@@ -399,6 +417,12 @@ if ($body === null && isset($_GET['plan'])) {   // 30-11-2026: the assembly plan
     $isAdm = $me && in_array(($me['role'] ?? ''), ['admin', 'management'], true);   // 30-11-2026: management sees the plan box too (entry stays with the admin)
     $p = $isAdm ? (store_read('ole_plan', ['plans' => []])['plans'][$d] ?? null) : null;
     store_send(json_encode(['plan' => $p], JSON_UNESCAPED_UNICODE));
+    exit;
+}
+if ($body === null && isset($_GET['cost'])) {   // 30-11-2026: the cost rates — money figures: admin and management only
+    $ok = $me && in_array(($me['role'] ?? ''), ['admin', 'management'], true);
+    $c = $ok ? store_read('ole_cost', ['lines' => []]) : null;
+    store_send(json_encode(['cost' => $c ? ['lines' => (object)ole_cost_lines($c['lines'] ?? []), 'by' => (string)($c['by'] ?? ''), 'at' => (string)($c['at'] ?? '')] : null], JSON_UNESCAPED_UNICODE));
     exit;
 }
 if ($body === null) {
@@ -450,6 +474,14 @@ try {
         $plan = $rows && empty($body['clear']) ? ['date' => $date, 'rows' => $rows, 'by' => (string)($me['user'] ?? 'admin'), 'at' => ems_now()] : null;
         store_update('ole_plan', function (array $d) use ($date, $plan) { $l = $d['plans'] ?? []; if ($plan) $l[$date] = $plan; else unset($l[$date]); ksort($l); return ['plans' => $l]; }, ['plans' => []]);
         store_send(json_encode(['ok' => true, 'plan' => $plan], JSON_UNESCAPED_UNICODE));
+        exit;
+    }
+    if ($action === 'cost') {   // 30-11-2026: the cost rates of the lines (admin)
+        if (!$isAdmin) store_fail(403, 'Only the admin can change the cost rates.');
+        $lines = ole_cost_lines($body['lines'] ?? []);
+        $c = ['lines' => $lines, 'by' => (string)($me['user'] ?? 'admin'), 'at' => ems_now()];
+        store_update('ole_cost', fn(array $d) => $c, ['lines' => []]);
+        store_send(json_encode(['ok' => true, 'cost' => ['lines' => (object)$lines, 'by' => $c['by'], 'at' => $c['at']]], JSON_UNESCAPED_UNICODE));
         exit;
     }
     if ($action === 'reasons') {

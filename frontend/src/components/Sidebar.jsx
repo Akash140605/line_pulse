@@ -11,6 +11,7 @@ export const PAGES = [
   { id: 'oleview', label: 'Plant Efficiency', icon: Gauge, color: 'text-sky-300' },
   { id: 'oleformula', label: 'Efficiency formulas', icon: Sigma, color: 'text-sky-300' },
   { id: 'adash', label: 'Availability dashboard', icon: Timer, color: 'text-sky-300' },
+  { id: 'lossrs', label: 'Loss in ₹', icon: TrendingUp, color: 'text-sky-300' },
   { id: 'pdash', label: 'Performance dashboard', icon: TrendingUp, color: 'text-sky-300' },
   { id: 'olea', label: 'Availability', icon: Timer, color: 'text-sky-300' },
   { id: 'olep', label: 'Performance', icon: TrendingUp, color: 'text-sky-300' },
@@ -159,7 +160,7 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
       {/* Desktop / tablet sidebar — the C8 MES menu: logo, search, folder groups with a count, pages on a tree line */}
       <aside
         // 26-11-2026: 184 px open — short names in their folder keep every name whole on one line · 25-11-2026 (admin): slimmer — 180 px open, 56 px folded (a long name ends in … and shows whole on hover)
-        style={{ width: collapsed ? 56 : 168 }}   // 30-11-2026: 168 px open (was 184)
+        style={{ width: collapsed ? 56 : 164 }}   // 30-11-2026: 168 px open (was 184)
         className="lp-side hidden md:flex shrink-0 flex-col sticky top-0 h-screen z-40 transition-all duration-200"
       >
         <div className={`lp-side-logo flex shrink-0 items-center ${collapsed ? 'justify-center px-2' : 'px-4'}`}>

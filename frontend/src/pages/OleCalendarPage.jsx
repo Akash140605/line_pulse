@@ -287,7 +287,7 @@ export default function OleCalendarPage() {
           ))}
         </div>
       )}
-      <div className="flex items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <button type="button" onClick={() => move(-1)} aria-label="Previous month" className={arr}><ChevronLeft size={16} /></button>
         <span className={lab}>Month:</span>
         <select aria-label="Month" value={m} onChange={(e) => { setYm(`${y}-${pad(e.target.value)}`); setPick(null); }} className={`${sel} min-w-[7.5rem]`}>

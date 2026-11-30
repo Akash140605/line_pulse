@@ -116,7 +116,7 @@ export default function CapaRegisterPage() {
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h3 className="lp-caps border-l-4 border-dixon-navy pl-2 text-fs-15 font-extrabold tracking-wide text-dixon-navy">Corrective &amp; preventive action plans</h3>
               <span className="text-fs-13 text-slate-600">{nf(rows.length)} shown</span>
-              <div className="ml-auto flex flex-wrap items-center gap-2">
+              <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2" style={{ maxWidth: '100%' }}>
                 <select className={fieldCls} value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Department" style={{ minWidth: 170 }}>
                   <option value="all">All departments</option>{depts.map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>

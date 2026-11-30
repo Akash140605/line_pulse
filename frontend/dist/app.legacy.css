@@ -6899,3 +6899,8 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .lp-flatgrid { gap: 3px; }
 .lp-flat { border-radius: 0 !important; box-shadow: none !important; }
 .lp-flat :is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-md) { border-radius: 0 !important; }
+@media (max-width: 767px) {
+  .lp-seg { max-width: 100%; min-width: 0; flex-shrink: 1 !important; overflow-x: auto !important; scrollbar-width: none; }
+  .lp-seg::-webkit-scrollbar { display: none; }
+  .lp-seg > button { flex: 0 0 auto; }
+}

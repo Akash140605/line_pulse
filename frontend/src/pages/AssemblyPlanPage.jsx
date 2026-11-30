@@ -85,7 +85,7 @@ export default function AssemblyPlanPage() {
   const lineIds = LINE_IDS.map(Number);
 
   return (
-    <div className="flex flex-col gap-3" aria-label="Assembly plan">
+    <div className="flex min-w-0 flex-col gap-3" style={{ maxWidth: '100%' }} aria-label="Assembly plan">
       <section className={`${card} flex flex-wrap items-center gap-2 p-3`}>
         <ClipboardList size={20} className="text-dixon-navy" aria-hidden="true" />
         <label className="flex items-center gap-2 text-fs-13 font-bold text-slate-700">Plan date
@@ -134,7 +134,7 @@ export default function AssemblyPlanPage() {
         <div className="rounded-lg border-2 border-dixon-navy bg-slate-50 px-3 py-2"><div className="text-fs-12 font-bold uppercase text-dixon-navy">Grand total</div><div className="font-mono text-fs-22 font-extrabold text-dixon-navy" data-testid="ap-total-all">{nf(T.all.plan)}</div><div className="text-fs-12 text-slate-600">backlog {nf(T.all.backlog)} · fresh {nf(T.all.fresh)}</div></div>
       </section>
 
-      <section className={`${card} overflow-x-auto`}>
+      <section className={`${card} relative min-w-0 overflow-x-auto`} style={{ maxWidth: '100%' }} data-testid="ap-table-box">
         <table className="w-full border-collapse" style={{ minWidth: 1180 }} aria-label="Assembly plan rows">
           <thead><tr>
             <th className={th} style={{ width: 104 }}>Line</th><th className={th} style={{ width: 120 }}>Customer</th><th className={th} style={{ width: 100 }}>Segment</th><th className={th} style={{ width: 190 }}>Model code</th><th className={th}>Model</th>

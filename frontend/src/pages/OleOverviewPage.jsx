@@ -430,7 +430,7 @@ function Trend({ data, small = false, title, label, gid }) {
     <section className={`${card} px-4 ${small ? 'py-2' : 'py-3'}`} aria-label={label}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className={`lp-caps border-l-4 border-dixon-navy pl-2 font-extrabold tracking-wide text-dixon-navy ${small ? 'text-fs-16' : 'text-fs-20'}`}>{title}</h3>
-        <div role="tablist" aria-label="Trend of" className="flex overflow-hidden rounded-md border border-slate-300">
+        <div role="tablist" aria-label="Trend of" className="lp-seg flex overflow-hidden rounded-md border border-slate-300">
           {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={m === k} onClick={() => setM(k)} className={`h-8 border-r border-slate-300 px-3 text-fs-13 font-bold last:border-r-0 ${m === k ? 'bg-[#1F3864] text-white' : 'bg-white text-[#1F3864] hover:bg-slate-50'}`}>{l}</button>)}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 text-fs-13 font-semibold text-slate-600">

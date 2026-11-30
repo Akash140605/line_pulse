@@ -75,6 +75,19 @@ export default function TunnelPage() {
           </div>
         </section>
 
+        <section className={card} style={{ borderLeft: `5px solid ${t.remoteWrite ? '#D97706' : '#94A3B8'}` }}>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-fs-16 font-extrabold text-dixon-navy" data-testid="tunnel-rw-state">Through the tunnel: {t.remoteWrite ? 'full work — entries can be saved' : 'read only'}</h3>
+              <p className="mt-0.5 text-fs-13 font-semibold text-slate-600">{t.remoteWrite
+                ? 'Anyone who has the address AND a login can save entries, RCA, plans and settings from anywhere. Users, passwords, security and this page stay inside the plant. Every change is in the activity log, marked "(remote)".'
+                : 'A visitor through the tunnel can look at everything his login allows, but cannot save. Switch on to work from outside the plant.'}</p>
+            </div>
+            <button type="button" disabled={!!busy} data-testid="tunnel-rw" aria-pressed={!!t.remoteWrite} onClick={() => act('rw', { action: 'remoteWrite', on: !t.remoteWrite }, t.remoteWrite ? 'Read only again through the tunnel.' : 'Saving through the tunnel is allowed now.')}
+              className={`${btn} ${t.remoteWrite ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100' : 'bg-amber-600 text-white hover:bg-amber-700'}`}>{t.remoteWrite ? 'Make it read only' : 'Allow saving'}</button>
+          </div>
+        </section>
+
         <section className={card}>
           <h3 className="text-fs-16 font-extrabold text-dixon-navy">Named tunnel — the same address always</h3>
           <p className="mt-1 text-fs-13 font-semibold text-slate-600">A quick tunnel gets a new random address at every start and Cloudflare may close it at any time. A named tunnel belongs to the plant's own Cloudflare account and keeps its address. Once, in the Cloudflare dashboard:</p>
@@ -95,7 +108,7 @@ export default function TunnelPage() {
             <span className="text-fs-12 font-semibold text-slate-500">The token stays on this PC (backend/data), is never shown again and is not sent back to any browser.</span>
           </div>
         </section>
-        <p className="text-fs-12 font-semibold text-slate-500">Through the tunnel Dixon MES is read only (as before), and this page can only be changed from inside the plant.</p>
+        <p className="text-fs-12 font-semibold text-slate-500">This page can only be changed from inside the plant.</p>
       </>}
     </div>
   );

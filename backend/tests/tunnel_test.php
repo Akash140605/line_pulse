@@ -37,5 +37,8 @@ ok('a quick tunnel started outside the panel: counted as another one, its addres
 $s = tunnel_status_of(['mode' => 'quick', 'startedAt' => 'x'], [], true, 'https://mine.trycloudflare.com', true, 'http://localhost:8090', 'other.trycloudflare.com', 1);
 ok('own tunnel and another one: the address is the own one', $s['url'] === 'https://mine.trycloudflare.com' && $s['ours'] && $s['others'] === 1, $s);
 ok('a process number that is not a number is never alive', !tunnel_pid_alive('abc') && !tunnel_pid_alive(-5) && !tunnel_pid_alive(0));
+ok('remote door, saving switched off: only login / log out and activity notes', store_remote_may_post('auth.php', false) && store_remote_may_post('activity.php', false) && !store_remote_may_post('ole.php', false) && !store_remote_may_post('rca.php', false));
+ok('remote door, saving switched on: the app\'s data may be saved', store_remote_may_post('ole.php', true) && store_remote_may_post('rca.php', true) && store_remote_may_post('files.php', true));
+ok('the tunnel itself is never managed from outside', !store_remote_may_post('tunnel.php', true) && !store_remote_may_post('tunnel.php', false));
 echo $fail ? "tunnel_test: $fail FAILED\n" : "tunnel_test: ALL OK\n";
 exit($fail ? 1 : 0);

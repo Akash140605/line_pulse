@@ -267,6 +267,23 @@ function loss_clean(array $e): array
  * SetEnv LP_REMOTE 1) behind the Cloudflare tunnel. A browser cannot set this (it is an Apache variable, not a header).
  */
 function store_remote(): bool { return !empty($_SERVER['LP_REMOTE']) || !empty($_SERVER['REDIRECT_LP_REMOTE']); }
+/**
+ * 30-11-2026: may a visitor from outside the plant (remote door / tunnel) also SAVE? Off unless the admin switched it on
+ * (Remote access page, from inside the plant). The pure rule is store_remote_may_post(): the tunnel's own management and
+ * everything that is not the app's data stay inside the plant whatever the switch says.
+ */
+function store_remote_write(): bool
+{
+    static $on = null;
+    if ($on === null) { try { $on = !empty(store_read('tunnel', [])['remoteWrite']); } catch (Throwable $e) { $on = false; } }
+    return $on;
+}
+function store_remote_may_post(string $script, bool $writeOn): bool
+{
+    if (in_array($script, ['auth.php', 'activity.php'], true)) return true;   // a login / log out and the activity notes: always
+    if ($script === 'tunnel.php') return false;                               // the tunnel is managed from inside the plant only
+    return $writeOn;
+}
 
 /** the address of the PC that sent the request: through the remote door the visitor's own address (Cloudflare tells it), never 127.0.0.1 */
 function store_client_ip(): string
@@ -310,7 +327,8 @@ function store_begin(): ?array
     if ($m === 'GET') return null;
     if ($m !== 'POST') store_fail(405, 'Only GET and POST');
     // 25-11-2026: from outside the plant (remote door) Dixon MES is read only — only a login / log out and the activity notes
-    if (store_remote()) { if (!in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), ['auth.php', 'activity.php'], true)) store_fail(403, 'From outside the plant Dixon MES is read only.'); }
+    // 30-11-2026: … unless the admin allowed saving through the remote door (store_remote_write)
+    if (store_remote()) { if (!store_remote_may_post(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), store_remote_write())) store_fail(403, 'From outside the plant Dixon MES is read only.'); }
     elseif (!store_private_ip(store_client_ip())) store_fail(403, 'Changes are accepted only from the plant network');
     if (!store_origin_ok($origin)) store_fail(403, 'Changes are accepted only from the dashboard');
     if (($_SERVER['HTTP_X_EMS_WRITE'] ?? '') !== '1') store_fail(403, 'Missing X-EMS-Write header');

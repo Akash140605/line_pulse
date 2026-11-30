@@ -101,7 +101,8 @@ function tunnel_status_of(array $st, array $sec, bool $running, ?string $log, bo
         'startedAt' => $ours ? (string)($st['startedAt'] ?? '') : '', 'by' => $ours ? (string)($st['by'] ?? '') : '',
         'hostname' => $host, 'hasToken' => tunnel_token_ok($sec['token'] ?? null), 'target' => $target,
         'stoppedAt' => (string)($st['stoppedAt'] ?? ''),
-        'keep' => !empty($st['keep'])];   // 30-11-2026: started from the panel = kept running (the watchdog task restarts it within a minute)
+        'keep' => !empty($st['keep']),
+        'remoteWrite' => !empty($st['remoteWrite'])];   // visitors through the tunnel may also save (else read only)   // 30-11-2026: started from the panel = kept running (the watchdog task restarts it within a minute)
 }
 
 function tunnel_status(): array

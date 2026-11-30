@@ -7,6 +7,7 @@
  *   POST {action:'stop'}        → stop it
  *   POST {action:'named', hostname, token?} → save the named tunnel's address and (when given) its token
  *   POST {action:'forget'}      → delete the saved token
+ *   POST {action:'remoteWrite', on} → visitors through the tunnel may also save (else read only)
  */
 require_once __DIR__ . '/../lib/clock.php';
 require_once __DIR__ . '/../lib/auth.php';
@@ -34,6 +35,9 @@ if ($action === 'start') {
     if ($tok !== '' && !tunnel_token_ok($tok)) store_fail(400, 'That does not look like a Cloudflare tunnel token (one long word, copied whole).');
     store_update('tunnel', fn(array $d) => ['hostname' => $host] + $d, []);
     if ($tok !== '') store_update('tunnel_secret', fn(array $d) => ['token' => $tok, 'at' => ems_now(), 'by' => $by], []);
+} elseif ($action === 'remoteWrite') {   // 30-11-2026: may a visitor through the tunnel also save?
+    $on = !empty($body['on']);
+    store_update('tunnel', fn(array $d) => ['remoteWrite' => $on] + $d, []);
 } elseif ($action === 'forget') {
     store_update('tunnel_secret', fn(array $d) => [], []);
 } else store_fail(400, 'Unknown action');

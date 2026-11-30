@@ -642,11 +642,13 @@ function DayPlanBar({ p, small = false }) {
         <div className="rounded-t transition-all duration-500" style={{ width: '38%', height: `${hMade}%`, background: col }} />
       </div>
       <div className="mt-0.5 flex shrink-0 justify-center gap-1.5 font-mono text-fs-10 font-bold leading-none text-sky-100"><span className="text-center" style={{ width: '38%' }}>Plan</span><span className="text-center" style={{ width: '38%' }}>Actual</span></div>
+      {/* 30-11-2026: how much of the day's plan is made */}
+      <div data-testid="day-plan-pct" className="mt-0.5 shrink-0 text-center font-mono text-fs-13 font-extrabold leading-tight whitespace-nowrap" style={{ color: p.made >= p.plan ? '#059669' : '#1F3864' }} title="Actual ÷ plan of the day">{Math.round((p.made / p.plan) * 100)}% <span className="font-sans text-fs-10 font-bold">achieved</span></div>
     </div>
   );
 }
 
-export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph = null, hint = '', hourTargets = null, hourNoTarget = null, small = false, std = false, shiftFrom = 9, shiftTo = 21, dayPlan = null }) {
+export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph = null, hint = '', hourTargets = null, hourNoTarget = null, small = false, std = false, shiftFrom = 9, shiftTo = 21, dayPlan = null, fitHours = false }) {   // fitHours (30-11-2026, the big 2-line card): the hours share the width by what they show — hours still to come stay narrow
   // std (24-11-2026, the page; on the TV too since 24-11-2026 13:30): target standard grey, actual green / orange / red by % achieved,
   // pieces of a model without a cycle time on top of the actual bar (light blue) instead of a bar of their own
   const TGTc = std ? TARGET_GREY : TGT;
@@ -718,7 +720,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
   // phones: even so too little room → each hour keeps the room it needs and the hours scroll sideways (opened at the hour
   // now running); computer screens and TVs have the room, so there nothing scrolls
   const scroll = box.w > 0 && !box.tv && (small ? kNeed < 0.7 : slotW < 36 && box.w + 1 < needW);   // a TV cannot be scrolled
-  const byNeed = small && !scroll;
+  const byNeed = (small || fitHours) && !scroll;
   const tight = scroll || small || slotW < 60;
   const slotOf = (r) => (scroll ? minW(r) : byNeed ? minW(r) * kNeed : slotW * (small && isFut(r) ? 0.45 : 1));
   const barAreaH = Math.max(0, box.h - (small ? 36 : 30));   // the hour label and the % under each bar
@@ -951,7 +953,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                 })()}
                 {hourTargets && (() => { const t = tg(r.hour); const p = t ? ((r.quantity - ntOf(r)) / t) * 100 : null; const col = p == null ? null : p >= 100 ? PERF.ok : p >= PERF_AMBER ? PERF.watch : PERF.bad;
                   const pc = std && p != null ? achText(achColor(r.quantity - ntOf(r), t)) : null;
-                  if (outOfShift(r.hour) && t == null && r.quantity > 0 && ntOf(r) < r.quantity && !(nowHour != null && r.hour > nowHour)) return <span className={`mx-auto mt-0.5 rounded px-1 font-extrabold leading-tight text-white ${small ? 'text-fs-11' : 'text-fs-10'}`} style={{ background: EXTRA_C }} title="Extra hour: made outside the shift (no target)">{slotOf(r) < 36 ? 'EX' : 'EXTRA'}</span>;
+                  if (outOfShift(r.hour) && t == null && r.quantity > 0 && ntOf(r) < r.quantity && !(nowHour != null && r.hour > nowHour)) return <span className={`mx-auto mt-0.5 rounded px-1 font-extrabold leading-tight text-white ${small ? 'text-fs-11' : 'text-fs-10'}`} style={{ background: EXTRA_C }} title="Extra hour: made outside the shift (no target)">{slotOf(r) < 50 ? 'EX' : 'EXTRA'}</span>;
                   return <span className={`${small ? 'text-fs-14' : 'text-fs-12'} font-mono font-extrabold mt-0.5 leading-none text-center`} style={{ color: pc || (col ? 'var(--tv-pct, #CBD5E1)' : 'transparent') }} data-ach={pc || undefined}>{p != null ? `${p < 100 ? Math.floor(p) : Math.round(p)}%` : '·'}</span>; })()}
               </button>
             );
@@ -1052,7 +1054,7 @@ function TvModels({ list, running, total, sm = false, cols: colsIn = 1, fit = fa
           </span>
           <span className="shrink-0 whitespace-nowrap leading-none">
             <span className="font-mono tabular-nums font-extrabold text-white" style={{ fontSize: fQty }}>{m.qty.toLocaleString('en-IN')}</span><span className="ml-0.5 font-bold text-sky-200" style={{ fontSize: 10 }}>pcs</span>
-            {share != null && <span className="ml-1.5 inline-block text-right font-mono tabular-nums font-bold text-sky-200" style={{ fontSize: 11, minWidth: 28 }}>{share}%</span>}
+            {share != null && <span className="ml-1.5 inline-block text-right font-mono tabular-nums font-bold text-sky-200" style={{ fontSize: 11, minWidth: 28 }}>{share < 1 ? '<1' : share}%</span>}
           </span>
         </div>
       </li>
@@ -1422,10 +1424,11 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
     <section ref={cardRef} className={`rounded-2xl overflow-hidden border border-dixon-navy shadow-lg lp-tv-bg text-white min-w-0 ${compact || tv ? 'h-full flex flex-col' : ''}`}
       style={accent ? { borderTop: `4px solid ${accent}` } : undefined}>
       <style>{STYLE}</style>
-      <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 shrink-0 ${compact ? 'px-3 pt-2' : tv ? 'px-5 pt-3 pb-1' : 'px-5 pt-4'}`}>
-        <div className="min-w-[210px] flex-1">
+      <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 shrink-0 ${compact ? (wall && !tvWall ? 'px-3 pt-1' : 'px-3 pt-2') : tv ? 'px-5 pt-3 pb-1' : 'px-5 pt-4'}`}>
+        {/* 30-11-2026: the page's wall card — name, date and hour on ONE line (the strip above already names the lines) */}
+        <div className={compact && wall && !tvWall ? 'min-w-0 flex flex-1 items-baseline gap-2' : 'min-w-[210px] flex-1'}>
           <h2 className={`${compact ? 'text-lg' : tv ? 'text-fs-42 leading-none' : 'text-xl sm:text-2xl'} font-extrabold tracking-tight leading-tight`}>{title}</h2>
-          <p className={`${compact ? 'text-fs-13' : tv ? 'text-fs-24 mt-1 font-semibold' : 'text-fs-16'} text-sky-100 font-medium ${tv ? 'truncate' : 'lp-clamp2'}`}>
+          <p className={`${compact ? 'text-fs-13' : tv ? 'text-fs-24 mt-1 font-semibold' : 'text-fs-16'} text-sky-100 font-medium ${tv ? 'truncate' : compact && wall && !tvWall ? 'min-w-0 truncate' : 'lp-clamp2'}`}>
             {fmtDate(focusDate)} · {hourLabel ? `Hour ${hourLabel}` : 'No production hour'}{model && !tv && !wall ? ` · ${company ? `${company} · ` : ''}${model}` : ''}
           </p>
           {offline && (
@@ -1524,7 +1527,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                 const cycAch = Number(targetCycle) > 0 && cyc > 0 ? Math.round((Number(targetCycle) / cyc) * 1000) / 10 : null;
                 const rows = [
                   ['Today', dayTarget > 0 ? Math.round(dayTarget) : '—', shown, achDay == null ? null : Number(achDay), todayHint],
-                  ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, H.hour, hourTarget != null && targetPph > 0 ? `of ${Math.round(targetPph)}` : null],   // 30-11-2026: the target so far starts at 0 every hour — the whole hour's target under it
+                  ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, H.hour, null],   // 30-11-2026: the target so far starts at 0 every hour — the whole hour's target under it
                   ['Cycle', tcTxt || '—', fmtSeconds(cyc), cycAch, tcTxt ? `${H.cycle}\nAchieved = target cycle ÷ actual cycle` : 'No target cycle for this model yet — set it in Line target method / Standard cycle time'],
                 ];
                 const rowH = Math.max(18, (hWall - 6) / 3.9);
@@ -1541,7 +1544,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                     {rows.map(([lab, t, a, c, hint, sub], r) => (
                       <React.Fragment key={lab}>
                         <span title={hint} className={`flex items-center px-1.5 font-extrabold uppercase tracking-wide leading-none text-sky-100 whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(hz * 1.05)}>{lab}</span>
-                        <span title={hint} className={`flex items-center justify-center font-mono font-bold tabular-nums leading-none text-sky-100 whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(vz * 0.92)}>{sub ? <span className="flex flex-col items-center leading-none"><span>{t}</span><span data-testid="hour-full-target" className="mt-0.5 font-sans font-bold text-slate-300" style={fz(Math.max(9, vz * 0.42))}>{sub}</span></span> : t}</span>
+                        <span title={hint} className={`flex items-center justify-center font-mono font-bold tabular-nums leading-none text-sky-100 whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(vz * 0.92)}>{sub ? <span className="flex items-baseline gap-1 leading-none" title="Target so far / target of the whole hour"><span>{t}</span><span data-testid="hour-full-target" className="font-bold text-slate-300" style={fz(Math.max(10, vz * 0.58))}>{sub}</span></span> : t}</span>
                         <span title={hint} className={`flex items-center justify-center font-mono font-extrabold tabular-nums leading-none text-white whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(vz)}>{a}</span>
                         <span title={hint} className={`flex items-center justify-center ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="font-mono font-bold text-sky-100" style={fz(vz * 0.8)}>—</span> : pill(c)}</span>
                       </React.Fragment>
@@ -1556,7 +1559,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
           {/* 30-11-2026: the models in two columns and a lower strip (was a third of the card) — the hour bars get the room */}
           {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels fit maxH={Math.max(96, Math.round(wbox.h * 0.34))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} /></div>}
           <div className={`${tall ? 'lp-bars-tall' : 'flex-1'} min-h-0 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0`} style={wideLow ? { flex: '1.2 1 0%' } : tall ? { flex: '1 1 0%' } : undefined}>
-            <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} std />
+            <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} fitHours={tall} std />
           </div>
         </div>
       ) : compact ? (

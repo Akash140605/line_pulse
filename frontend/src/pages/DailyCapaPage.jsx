@@ -243,6 +243,8 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                         <select aria-label={`Row ${i + 1} category`} disabled={!can} value={r.cat || ''} title={RCA_CAT_HINT[r.cat] || ''} onChange={(e) => set(k, 'cat', e.target.value)} className={inp}>
                           {RCA_CATS.map((c) => <option key={c} value={c}>{c}</option>)}
                         </select></label>
+                      <label className="lp-capa-lbl">Responsible department
+                        <input aria-label={`Row ${i + 1} department`} disabled readOnly value={t.dept || 'Not set'} title="The department of this defect / reason — from the loss entry and the department rules" className={inp} /></label>
                       <label className="lp-capa-lbl">Responsibility
                         <input aria-label={`Row ${i + 1} responsibility`} disabled={!can} maxLength={60} value={r.owner || ''} onChange={(e) => set(k, 'owner', e.target.value)} placeholder="Name" title={r.from?.owner || ''} className={`${inp} ${r.from?.owner ? 'lp-autofill' : ''} ${miss.includes('responsibility') ? 'lp-capa-miss' : ''}`} />
                         {r.from?.owner && <span className="text-fs-10 font-normal text-slate-500">{r.from.owner}</span>}</label>
@@ -293,7 +295,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
             <div className="lp-capa-bar no-print">
               <button type="button" disabled={busy || !dirty.length} onClick={save} data-testid="capa-save" className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-blue-800 px-4 text-fs-14 font-bold text-white hover:bg-blue-900 disabled:opacity-50"><Save size={16} />Save sheet{dirty.length ? ` (${dirty.length})` : ''}</button>
               {msg && <span role="status" className={`text-fs-13 font-semibold ${msg.bad ? 'text-red-700' : 'text-emerald-700'}`}>{msg.text}</span>}
-              <span className="ml-auto text-fs-12 text-slate-500">Saved as the RCA of each {kind === 'rework' ? 'defect' : 'reason'} — the RCA dashboard and the CAPA register show it too.</span>
+              <span className="ml-auto text-fs-12 text-slate-500">Saved as the RCA of each {kind === 'rework' ? 'defect' : 'reason'} — the RCA dashboard shows it too. <button type="button" data-testid="capa-open-register" onClick={() => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page: 'capatrack' } }))} className="font-bold text-blue-800 underline">Open the CAPA register</button></span>
             </div>
           </section>
         )}

@@ -159,7 +159,7 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
       {/* Desktop / tablet sidebar — the C8 MES menu: logo, search, folder groups with a count, pages on a tree line */}
       <aside
         // 26-11-2026: 184 px open — short names in their folder keep every name whole on one line · 25-11-2026 (admin): slimmer — 180 px open, 56 px folded (a long name ends in … and shows whole on hover)
-        style={{ width: collapsed ? 56 : 184 }}
+        style={{ width: collapsed ? 56 : 168 }}   // 30-11-2026: 168 px open (was 184)
         className="lp-side hidden md:flex shrink-0 flex-col sticky top-0 h-screen z-40 transition-all duration-200"
       >
         <div className={`lp-side-logo flex shrink-0 items-center ${collapsed ? 'justify-center px-2' : 'px-4'}`}>

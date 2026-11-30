@@ -47,7 +47,7 @@ export default function TunnelPage() {
             <div className="min-w-0 flex-1">
               <div className="text-fs-18 font-extrabold text-slate-900" data-testid="tunnel-state">{run ? 'Tunnel is running' : 'Tunnel is stopped'}{run && t.mode ? <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-bold uppercase text-slate-700">{t.mode === 'named' ? 'named' : 'quick'}</span> : null}</div>
               <div className="text-fs-13 font-semibold text-slate-600">
-                {!t.installed ? 'cloudflared is not installed on this PC.' : run ? (t.ours ? `Started ${t.startedAt}${t.by ? ` by ${t.by}` : ''} · reaches ${t.target}` : 'Started outside this page — its address is not known here. Stop it and start it from here to see the address.') : `Dixon MES can be opened from outside the plant only while the tunnel runs.${t.stoppedAt ? ` Last stopped ${t.stoppedAt}.` : ''}`}
+                {!t.installed ? 'cloudflared is not installed on this PC.' : run ? (t.ours ? `Started ${t.startedAt}${t.by ? ` by ${t.by}` : ''} · reaches ${t.target}` : (t.url ? 'Started outside this page (on the PC itself).' : 'Started outside this page — its address is not known here.')) : `Dixon MES can be opened from outside the plant only while the tunnel runs.${t.stoppedAt ? ` Last stopped ${t.stoppedAt}.` : ''}`}
               </div>
             </div>
             <button type="button" onClick={load} className={`${btn} border border-slate-300 bg-white text-slate-700 hover:bg-slate-100`} aria-label="Read the status again"><RefreshCw size={15} aria-hidden="true" /> Refresh</button>
@@ -60,6 +60,7 @@ export default function TunnelPage() {
             </div>)}
           {run && !t.url && t.ours && t.mode === 'quick' && <p className="mt-2 text-fs-13 font-semibold text-amber-800">The address is being made — it shows here in a few seconds.</p>}
           {run && !t.url && t.ours && t.mode === 'named' && <p className="mt-2 text-fs-13 font-semibold text-slate-600">Fill the address of the named tunnel below to show it here.</p>}
+          <p className="mt-2 text-fs-13 font-semibold text-slate-600" data-testid="tunnel-keep">{t.keep ? 'Kept running: if the tunnel stops by itself (or the PC restarts) it is started again within a minute. "Stop tunnel" switches that off.' : 'Not kept running: a tunnel started here is watched and restarted by itself; one stopped with the button stays stopped.'}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {!run && <button type="button" disabled={!!busy || !t.installed} data-testid="tunnel-start-quick" onClick={() => act('quick', { action: 'start', mode: 'quick' }, 'Quick tunnel started.')} className={`${btn} bg-blue-800 text-white hover:bg-blue-900`}><Play size={15} aria-hidden="true" /> {busy === 'quick' ? 'Starting…' : 'Start quick tunnel'}</button>}
             {!run && <button type="button" disabled={!!busy || !t.installed || !t.hasToken} data-testid="tunnel-start-named" title={t.hasToken ? 'Start the named tunnel (same address always)' : 'Save the token of the named tunnel below first'} onClick={() => act('named', { action: 'start', mode: 'named' }, 'Named tunnel started.')} className={`${btn} bg-emerald-700 text-white hover:bg-emerald-800`}><Play size={15} aria-hidden="true" /> {busy === 'named' ? 'Starting…' : 'Start named tunnel'}</button>}

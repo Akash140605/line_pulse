@@ -27,5 +27,13 @@ $s = tunnel_status_of(['mode' => 'quick', 'startedAt' => 'x'], [], true, 'a http
 ok('quick tunnel started here: address from its log', $s['url'] === 'https://quiet-river.trycloudflare.com' && $s['mode'] === 'quick');
 $s = tunnel_status_of(['mode' => 'quick'], [], true, 'https://old.trycloudflare.com', true, 'http://localhost:8080');
 ok('a cloudflared started outside the panel: running, but no mode and no address claimed', $s['running'] && !$s['ours'] && $s['mode'] === null && $s['url'] === null, $s);
+ok('watchdog: off unless started from the panel', tunnel_keep_plan([], [], false) === 'off' && tunnel_keep_plan(['keep' => false, 'mode' => 'quick'], [], false) === 'off');
+ok('watchdog: running → nothing to do', tunnel_keep_plan(['keep' => true, 'mode' => 'quick'], [], true) === 'running');
+ok('watchdog: stopped by itself → quick again', tunnel_keep_plan(['keep' => true, 'mode' => 'quick'], [], false) === 'start-quick');
+ok('watchdog: named with its token → named again; without the token → quick', tunnel_keep_plan(['keep' => true, 'mode' => 'named'], ['token' => $t], false) === 'start-named' && tunnel_keep_plan(['keep' => true, 'mode' => 'named'], [], false) === 'start-quick');
+ok('address from the tunnel\'s own status port', tunnel_host_from_status('{"hostname":"Santa-Oregon-Test.trycloudflare.com"}') === 'santa-oregon-test.trycloudflare.com');
+ok('anything else on that port is not an address', tunnel_host_from_status('{"hostname":"evil.example.com"}') === null && tunnel_host_from_status('{"hostname":""}') === null && tunnel_host_from_status('not json') === null && tunnel_host_from_status('{"hostname":"a.trycloudflare.com/x"}') === null);
+$s = tunnel_status_of([], [], true, null, true, 'http://localhost:8080', 'santa-oregon-test.trycloudflare.com');
+ok('a quick tunnel started outside the panel still shows its address', $s['url'] === 'https://santa-oregon-test.trycloudflare.com' && $s['mode'] === 'quick' && $s['ours'] === false, $s);
 echo $fail ? "tunnel_test: $fail FAILED\n" : "tunnel_test: ALL OK\n";
 exit($fail ? 1 : 0);

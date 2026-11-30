@@ -69,7 +69,7 @@ function tunnel_running(): bool
 }
 
 /** what the admin panel shows, from the saved state — never the token itself (pure: the tests call it with made-up values) */
-function tunnel_status_of(array $st, array $sec, bool $running, ?string $log, bool $installed, string $target): array
+function tunnel_status_of(array $st, array $sec, bool $running, ?string $log, bool $installed, string $target, ?string $liveHost = null): array
 {
     $mode = in_array(($st['mode'] ?? ''), ['quick', 'named'], true) ? $st['mode'] : null;
     $ours = $running && $mode !== null && !empty($st['startedAt']);   // false: a cloudflared started outside the panel (its address is not known here)
@@ -77,10 +77,14 @@ function tunnel_status_of(array $st, array $sec, bool $running, ?string $log, bo
     $url = null;
     if ($ours && $mode === 'quick' && $log !== null) $url = tunnel_url_from_log($log);
     if ($ours && $mode === 'named' && $host !== '') $url = 'https://' . $host;
-    return ['installed' => $installed, 'running' => $running, 'mode' => $ours ? $mode : null, 'url' => $url, 'ours' => $ours,
+    // a quick tunnel says its own address on its local status port — also one that was started outside the panel
+    $live = $running && $url === null && $liveHost !== null && $liveHost !== '';
+    if ($live) $url = 'https://' . $liveHost;
+    return ['installed' => $installed, 'running' => $running, 'mode' => $ours ? $mode : ($live ? 'quick' : null), 'url' => $url, 'ours' => $ours,
         'startedAt' => $ours ? (string)($st['startedAt'] ?? '') : '', 'by' => $ours ? (string)($st['by'] ?? '') : '',
         'hostname' => $host, 'hasToken' => tunnel_token_ok($sec['token'] ?? null), 'target' => $target,
-        'stoppedAt' => (string)($st['stoppedAt'] ?? '')];
+        'stoppedAt' => (string)($st['stoppedAt'] ?? ''),
+        'keep' => !empty($st['keep'])];   // 30-11-2026: started from the panel = kept running (the watchdog task restarts it within a minute)
 }
 
 function tunnel_status(): array
@@ -89,7 +93,28 @@ function tunnel_status(): array
     $running = tunnel_running();
     $log = null;
     if ($running && ($st['mode'] ?? '') === 'quick') { $l = @file_get_contents(tunnel_log_path(), false, null, 0, 400000); $log = $l === false ? null : $l; }
-    return tunnel_status_of($st, store_read('tunnel_secret', []), $running, $log, tunnel_exe() !== null, tunnel_target());
+    $s = tunnel_status_of($st, store_read('tunnel_secret', []), $running, $log, tunnel_exe() !== null, tunnel_target());
+    if ($running && $s['url'] === null) $s = tunnel_status_of($st, store_read('tunnel_secret', []), $running, $log, $s['installed'], $s['target'], tunnel_live_host());
+    return $s;
+}
+
+/** the host name in the answer of cloudflared's local status port (/quicktunnel): {"hostname":"x.trycloudflare.com"} — else null */
+function tunnel_host_from_status(string $json): ?string
+{
+    $j = json_decode($json, true);
+    $h = is_array($j) ? strtolower(trim((string)($j['hostname'] ?? ''))) : '';
+    return preg_match('/\A[a-z0-9-]{3,80}\.trycloudflare\.com\z/', $h) ? $h : null;
+}
+
+/** ask the running quick tunnel for its address (this PC only: 127.0.0.1, cloudflared's status ports 20241–20245) */
+function tunnel_live_host(): ?string
+{
+    $ctx = stream_context_create(['http' => ['timeout' => 0.5, 'ignore_errors' => true]]);
+    for ($p = 20241; $p <= 20245; $p++) {
+        $r = @file_get_contents("http://127.0.0.1:$p/quicktunnel", false, $ctx, 0, 2000);
+        if (is_string($r) && ($h = tunnel_host_from_status($r))) return $h;
+    }
+    return null;
 }
 
 /** start cloudflared in the background (Windows: start /B). Returns an error text or null. */
@@ -109,7 +134,7 @@ function tunnel_start(string $mode, string $by): ?string
     if (stripos(PHP_OS_FAMILY, 'Windows') === 0) @pclose(@popen('start "" /B ' . escapeshellarg($exe) . ' ' . $args . ' >NUL 2>&1', 'r'));
     else @exec(escapeshellarg($exe) . ' ' . $args . ' >/dev/null 2>&1 &');
     putenv('TUNNEL_TOKEN');
-    store_update('tunnel', fn(array $d) => ['mode' => $mode, 'startedAt' => function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'), 'by' => $by] + $d, []);
+    store_update('tunnel', fn(array $d) => ['mode' => $mode, 'startedAt' => function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'), 'by' => $by, 'keep' => true] + $d, []);
     return null;
 }
 
@@ -118,5 +143,17 @@ function tunnel_stop(): void
 {
     if (stripos(PHP_OS_FAMILY, 'Windows') === 0) @shell_exec('taskkill /F /IM cloudflared.exe 2>NUL');
     else @shell_exec('pkill -x cloudflared 2>/dev/null');
-    store_update('tunnel', function (array $d) { unset($d['startedAt'], $d['by']); $d['stoppedAt'] = function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'); return $d; }, []);
+    store_update('tunnel', function (array $d) { unset($d['startedAt'], $d['by']); $d['keep'] = false; $d['stoppedAt'] = function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'); return $d; }, []);
+}
+
+/**
+ * The watchdog (backend/admin/tunnel_keep.php, run every minute by a Windows scheduled task): a tunnel that was started
+ * from the panel and has stopped by itself is started again — the named one when its token is saved, else a quick one.
+ * A tunnel stopped with the Stop button stays stopped. Returns what it did.
+ */
+function tunnel_keep_plan(array $st, array $sec, bool $running): string
+{
+    if (empty($st['keep'])) return 'off';
+    if ($running) return 'running';
+    return ($st['mode'] ?? '') === 'named' && tunnel_token_ok($sec['token'] ?? null) ? 'start-named' : 'start-quick';
 }

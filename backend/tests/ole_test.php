@@ -91,5 +91,13 @@ foreach ([['end' => '08:00'], ['lunchStart' => '08:00', 'lunchEnd' => '08:30'], 
     try { ole_clean_setup(array_merge(['date' => '2026-11-16', 'line' => 1, 'start' => '09:00', 'end' => '21:00'], $bad)); ok('bad morning entry refused ' . json_encode($bad), false); }
     catch (InvalidArgumentException $x) { ok('bad morning entry refused ' . json_encode($bad), true); }
 }
+// 30-11-2026: the assembly plan row (line, customer, segment, model code, model, backlog + fresh = plan)
+$p = ole_plan_row(['line' => '1', 'customer' => ' Voltas ', 'segment' => 'T2B2', 'code' => '1VS004', 'model' => 'WTT90UDX/BKGR4KGTD', 'backlog' => '', 'fresh' => '500', 'plan' => '']);
+ok('plan row: an empty plan is backlog + fresh', $p === ['line' => 1, 'customer' => 'Voltas', 'segment' => 'T2B2', 'code' => '1VS004', 'model' => 'WTT90UDX/BKGR4KGTD', 'backlog' => 0, 'fresh' => 500, 'plan' => 500], $p);
+ok('plan row: the plan as written wins', ole_plan_row(['line' => 4, 'model' => 'WTT70DLIM5', 'backlog' => 150, 'fresh' => 1451, 'plan' => 1601])['plan'] === 1601);
+foreach ([['line' => 0, 'model' => 'X'], ['line' => 2, 'model' => ''], ['line' => 2, 'model' => 'X', 'fresh' => -5], ['line' => 2, 'model' => 'X', 'plan' => 'abc']] as $bad) {
+    try { ole_plan_row($bad); ok('bad plan row refused ' . json_encode($bad), false); }
+    catch (InvalidArgumentException $x) { ok('bad plan row refused ' . json_encode($bad), true); }
+}
 echo $fail ? "ole_test: $fail FAILED\n" : "ole_test: ALL OK\n";
 exit($fail ? 1 : 0);

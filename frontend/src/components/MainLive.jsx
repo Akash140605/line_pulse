@@ -15,6 +15,8 @@ import { withMasterFallback } from '../utils/targetMethods';
 import useDaySetups from '../hooks/useDaySetups';
 import { workSecInHour, hourSpanLabel, SHIFT_PLANT, realCycleSec, runCycleOf, shiftOfDay } from '../utils/shift';
 import { serverNow } from '../utils/serverTime';
+import { useAuth } from './AuthGate';
+import { dayPlanOf } from '../utils/assemblyPlan';
 
 const LIVE_MS = 10000; // every 10 s (the server keeps a 4 s shared copy for several viewers)
 const pad = (n) => String(n).padStart(2, '0');
@@ -88,6 +90,17 @@ export default function MainLive({ tv = false }) {
   const headSlot = useHeaderSlot();   // the light filter row of the page header (wide screens)
   const wide = useMediaQuery('(min-width: 1024px)');   // big screens: the short management card (same as TV), phones: stacked card
   const [data, setData] = useState(null);
+  // 30-11-2026: the day's assembly plan — the admin only, never on the TV (read with the day, then every minute)
+  const isAdmin = useAuth()?.role === 'admin';
+  const [asmPlan, setAsmPlan] = useState(null);
+  const planDay = !tv && isAdmin ? data?.focus || null : null;
+  useEffect(() => {
+    if (!planDay) { setAsmPlan(null); return undefined; }
+    let off = false;
+    const read = () => api.olePlan(planDay).then((r) => { if (!off) setAsmPlan(r?.plan?.date === planDay ? r.plan : null); }).catch(() => {});
+    read(); const id = setInterval(read, 60000);
+    return () => { off = true; clearInterval(id); };
+  }, [planDay]);
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
   const [live, setLive] = useState(true);
@@ -343,6 +356,7 @@ export default function MainLive({ tv = false }) {
               avgCycle={realCycleSec(ls.shift, l.firstScan, l.lastScan, l.total) ?? l.avgCycle} hours={l.hours} hourModels={l.hourModels} nowHour={h}
               targetPph={tc ? pphOf(tc) : null} targetCycle={tc} hourTarget={hourTarget} currentCycle={null} modelCycle={l.backup ? null : runCycleOf(ls.shift, l.running)} run={l.backup ? null : l.running}
               lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchTotal } : null}
+              dayPlan={asmPlan && ls.shift ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift, nowMin: tMin }) : null}
               hourTargets={hourTargets} hourNoTarget={plan?.noTarget || null} active={live && !l.backup && !oldDay} oldDay={oldDay && !l.backup ? data.focus : null} refreshing={loading} updated={updated} focusDate={l.backup ? (l.day || data.focus) : data.focus} intervalSec={LIVE_MS / 1000} />
             </div>
           );

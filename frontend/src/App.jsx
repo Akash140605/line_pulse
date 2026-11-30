@@ -85,6 +85,7 @@ const MainModelsPage = lazy(() => import('./pages/MainModelsPage'));
 const TargetCheckPage = lazy(() => import('./pages/TargetCheckPage'));
 const LineTargetsPage = lazy(() => import('./pages/LineTargetsPage'));
 const MethodPlanPage = lazy(() => import('./pages/MethodPlanPage'));
+const AssemblyPlanPage = lazy(() => import('./pages/AssemblyPlanPage'));
 const OlePage = lazy(() => import('./pages/OlePage'));
 const LossEntryPage = lazy(() => import('./pages/LossEntryPage'));
 const QualityEntryPage = lazy(() => import('./pages/LossEntryPage').then((m) => ({ default: m.QualityEntryPage })));
@@ -140,7 +141,7 @@ function PhoneFold({ summary, children }) {
     </div>
   );
 }
-const OWN_PERIOD_PAGES = ['capaday', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
+const OWN_PERIOD_PAGES = ['capaday', 'asmplan', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
 
 const PANEL_TITLES = {
   trend: 'Daily production trend',
@@ -160,7 +161,7 @@ const todayStr = () => serverToday();   // DB server ka din (is PC ki ghadi gala
 
 /* ───────────── Main view: all four lines together ───────────── */
 // pages that work for all lines together; the others (hourly, takt, spread …) need one line, so Main does not list them
-const MAIN_PAGE_IDS = ['capaday', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
+const MAIN_PAGE_IDS = ['capaday', 'asmplan', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
 // one-line pages the admin also opens from Main: the line's own page with Line 1–4 buttons above it (like management)
 const MAIN_LINE_PAGES = ['hourly'];
 // Main pages without their own line buttons keep the Line 1–4 / Main switch in the header; the others pick lines on the page
@@ -251,6 +252,9 @@ function MainView({ line, onLineChange, ui }) {
           )}
           {page === 'methodplan' && (
             <ErrorBoundary key="methodplan"><Suspense fallback={PAGE_FALLBACK}><MethodPlanPage canEdit /></Suspense></ErrorBoundary>
+          )}
+          {page === 'asmplan' && (
+            <ErrorBoundary key="asmplan"><Suspense fallback={PAGE_FALLBACK}><AssemblyPlanPage /></Suspense></ErrorBoundary>
           )}
           {page === 'ole' && (
             <ErrorBoundary key="ole"><Suspense fallback={PAGE_FALLBACK}><OlePage /></Suspense></ErrorBoundary>
@@ -712,6 +716,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'targetcheck' && <TargetCheckPage fixedLine={String(line)} canEdit={!readOnly} />}
               {page === 'linetargets' && <LineTargetsPage canEdit={!readOnly} />}
               {page === 'methodplan' && !readOnly && <MethodPlanPage canEdit />}
+              {page === 'asmplan' && !readOnly && <AssemblyPlanPage />}
             </Suspense></ErrorBoundary>
           )}
 

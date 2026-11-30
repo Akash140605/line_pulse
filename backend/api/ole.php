@@ -373,7 +373,34 @@ function ole_clean(array $e, array $reasons): array
     return $out;
 }
 
+/** 30-11-2026: one row of the day's assembly plan (line, customer, segment, model code, model, backlog + fresh = plan). */
+function ole_plan_row($r): ?array
+{
+    if (!is_array($r)) return null;
+    $ln = (int)($r['line'] ?? 0);
+    if ($ln < 1 || $ln > 20) throw new InvalidArgumentException('Every plan row needs its line (1 to 20)');
+    $num = function ($v, string $what): int {
+        if ($v === null || $v === '') return 0;
+        if (!is_numeric($v) || (float)$v < 0 || (float)$v > 100000) throw new InvalidArgumentException("$what must be a number from 0 to 100000");
+        return (int)round((float)$v);
+    };
+    $model = ole_txt($r['model'] ?? '', 80);
+    if ($model === '') throw new InvalidArgumentException('Every plan row needs its model');
+    $backlog = $num($r['backlog'] ?? 0, 'Backlog'); $fresh = $num($r['fresh'] ?? 0, 'Fresh');
+    $plan = ($r['plan'] ?? '') === '' || ($r['plan'] ?? null) === null ? $backlog + $fresh : $num($r['plan'], 'Plan');
+    return ['line' => $ln, 'customer' => ole_txt($r['customer'] ?? '', 40), 'segment' => ole_txt($r['segment'] ?? '', 20),
+            'code' => ole_txt($r['code'] ?? '', 40), 'model' => $model, 'backlog' => $backlog, 'fresh' => $fresh, 'plan' => $plan];
+}
+
 $body = store_begin();
+if ($body === null && isset($_GET['plan'])) {   // 30-11-2026: the assembly plan of one day — the admin only
+    $d = (string)$_GET['plan'];
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) store_fail(400, 'plan must be YYYY-MM-DD');
+    $isAdm = $me && ($me['role'] ?? '') === 'admin';
+    $p = $isAdm ? (store_read('ole_plan', ['plans' => []])['plans'][$d] ?? null) : null;
+    store_send(json_encode(['plan' => $p], JSON_UNESCAPED_UNICODE));
+    exit;
+}
 if ($body === null) {
     $ymd = '/^\d{4}-\d{2}-\d{2}$/';
     $start = $_GET['start'] ?? '0000-01-01'; $end = $_GET['end'] ?? '9999-12-31';
@@ -412,6 +439,19 @@ if ($body === null) {
 $isAdmin = $me && ($me['role'] ?? '') === 'admin';
 try {
     $action = (string)($body['action'] ?? '');
+    if ($action === 'plan') {   // 30-11-2026: the day's assembly plan (admin): rows replace that day's plan; clear removes it
+        if (!$isAdmin) store_fail(403, 'Only the admin can enter the assembly plan.');
+        $date = (string)($body['date'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) store_fail(400, 'date is needed');
+        $in = $body['rows'] ?? [];
+        if (!is_array($in) || count($in) > 300) store_fail(400, 'At most 300 plan rows a day');
+        $rows = [];
+        foreach ($in as $r) { $x = ole_plan_row($r); if ($x) $rows[] = $x; }
+        $plan = $rows && empty($body['clear']) ? ['date' => $date, 'rows' => $rows, 'by' => (string)($me['user'] ?? 'admin'), 'at' => ems_now()] : null;
+        store_update('ole_plan', function (array $d) use ($date, $plan) { $l = $d['plans'] ?? []; if ($plan) $l[$date] = $plan; else unset($l[$date]); ksort($l); return ['plans' => $l]; }, ['plans' => []]);
+        store_send(json_encode(['ok' => true, 'plan' => $plan], JSON_UNESCAPED_UNICODE));
+        exit;
+    }
     if ($action === 'reasons') {
         if (!$isAdmin) store_fail(403, 'Only the admin can change the reason list.');
         $r = ole_clean_reasons((array)($body['reasons'] ?? []));

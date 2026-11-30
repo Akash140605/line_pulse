@@ -348,6 +348,9 @@ export const api = {
   /** Morning entry of one line on one day (manpower, start, lunch, tea breaks, close; clear: true removes it). */
   saveOleSetup: (su) => post('ole.php', {}, { action: 'setup', ...su }),
   saveOleKpi: (row) => post('ole.php', {}, { action: 'kpi', ...row }),
+  // 30-11-2026: the day's assembly plan (admin)
+  olePlan: (date, opts) => get('ole.php', { plan: date }, { noCache: true, ...opts }),
+  saveOlePlan: (p) => post('ole.php', {}, { action: 'plan', ...p }),
   /** RCA of losses (one reason of one kind on one line and day): admin or a login of that department. */
   saveRca: (items) => post('ole.php', {}, { action: 'rca', items }),
   // 27-11-2026: RCAs saved by mistake go to the archive (never deleted) and can be put back

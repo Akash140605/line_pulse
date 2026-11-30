@@ -624,7 +624,34 @@ const EXTRA_C = '#8B5CF6';   // 26-11-2026: extra hour (outside the shift)
  */
 /* No dashed target line on the cards (every screen, TV too): the Hour and Cycle tiles carry the target. */
 const NO_TGT = ACTUAL;   // pieces of a model without a target: the colour of an hour without a target (light blue, no stripes)
-export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph = null, hint = '', hourTargets = null, hourNoTarget = null, small = false, std = false, shiftFrom = 9, shiftTo = 21 }) {
+/**
+ * 30-11-2026: the day's assembly plan after the hour bars (admin only, never on the TV): the plan of the line, the pieces
+ * made, the dashed mark of what should be made by this time, and made ÷ should-be as the %.
+ */
+function DayPlanBar({ p, small = false }) {
+  const nfI = (v) => Number(v || 0).toLocaleString('en-IN');
+  const pct = p.pct == null ? null : Math.round(p.pct * 100);
+  const col = pct == null ? '#94A3B8' : achColor(p.made, p.should, '#60A5FA');
+  const hMade = Math.max(p.made > 0 ? 2 : 0, Math.min(100, (p.made / p.plan) * 100));
+  const hShould = Math.min(100, (p.should / p.plan) * 100);
+  return (
+    <div data-testid="day-plan" className={`lp-dayplan shrink-0 flex flex-col rounded-lg border border-white/15 bg-white/[.07] ${small ? 'w-[124px] px-1.5 py-1' : 'w-[150px] px-2 py-1.5'}`}
+      title={`Assembly plan of the day: ${nfI(p.plan)} pcs · made ${nfI(p.made)} · should be ${nfI(p.should)} by now (${Math.round(p.share * 100)}% of the working time over) · ${nfI(p.left)} to go`}>
+      <div className="flex items-baseline justify-between gap-1 shrink-0"><span className="text-fs-11 font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap">Day plan</span><span className="font-mono text-fs-14 font-extrabold leading-none" style={{ color: achText(col) }}>{pct == null ? '—' : `${pct}%`}</span></div>
+      <div className="mt-1 flex shrink-0 justify-center gap-1.5 font-mono text-fs-12 leading-none"><span className="text-center font-bold text-slate-300" style={{ width: '38%' }}>{nfI(p.plan)}</span><span className="text-center font-extrabold text-white" style={{ width: '38%' }}>{nfI(p.made)}</span></div>
+      <div className="relative mt-0.5 flex min-h-0 flex-1 items-end justify-center gap-1.5">
+        <div className="rounded-t" style={{ width: '38%', height: '100%', background: TARGET_GREY }} />
+        <div className="rounded-t transition-all duration-500" style={{ width: '38%', height: `${hMade}%`, background: col }} />
+        {/* what should be made by now: a dashed line across both bars */}
+        <div className="pointer-events-none absolute inset-x-0" style={{ bottom: `${hShould}%`, borderTop: '2px dashed #D97706' }} aria-hidden />
+      </div>
+      <div className="mt-0.5 flex shrink-0 justify-center gap-1.5 font-mono text-fs-10 font-bold leading-none text-sky-100"><span className="text-center" style={{ width: '38%' }}>Plan</span><span className="text-center" style={{ width: '38%' }}>Actual</span></div>
+      <div className="mt-1 shrink-0 text-center text-fs-11 font-extrabold leading-tight whitespace-nowrap" style={{ color: '#D97706' }}>By now {nfI(p.should)}</div>
+    </div>
+  );
+}
+
+export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph = null, hint = '', hourTargets = null, hourNoTarget = null, small = false, std = false, shiftFrom = 9, shiftTo = 21, dayPlan = null }) {
   // std (24-11-2026, the page; on the TV too since 24-11-2026 13:30): target standard grey, actual green / orange / red by % achieved,
   // pieces of a model without a cycle time on top of the actual bar (light blue) instead of a bar of their own
   const TGTc = std ? TARGET_GREY : TGT;
@@ -721,7 +748,8 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
   const fade = scroll ? `linear-gradient(to right, ${edge.l ? 'transparent 0, #000 10px' : '#000 0'}, ${edge.r ? '#000 calc(100% - 14px), transparent 100%' : '#000 100%'})` : undefined;
 
   return (
-    <div className="h-full min-h-0 flex flex-col">
+    <div className="h-full min-h-0 flex gap-2">
+    <div className="h-full min-h-0 min-w-0 flex-1 flex flex-col">
       <div className="flex items-center justify-between mb-1 shrink-0">
         <div className={`${small ? 'text-fs-14' : 'text-fs-12'} font-bold uppercase tracking-wide text-sky-100 cursor-help whitespace-nowrap`} title={hint || undefined}>{small ? 'By hour' : 'Output by hour (pcs)'}{hint && <span className="ml-1 normal-case font-normal text-sky-200/80" aria-hidden>ⓘ</span>}</div>
         {hourTargets && (
@@ -936,6 +964,8 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
         </div>
         </div>
       </div>
+    </div>
+    {dayPlan && <DayPlanBar p={dayPlan} small={small} />}
     </div>
   );
 }
@@ -1156,7 +1186,7 @@ function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
  */
 export default function LiveLine({ total, hourLabel, hourQty, model, company, avgCycle, hours, nowHour, active, refreshing, updated, focusDate, intervalSec = 5,
   title = 'Live Production Line', accent = null, compact = false, hourModels = null, paused = false, onResume = null,
-  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false}) {
+  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false, dayPlan = null}) {
   // the running model's segment (and capacity) from the Model master, shown with the model on the TV and the live card
   const mRow = useMasterRow(model ? { model, company } : null);
   const segment = [mRow?.segment, mRow?.capacity].filter(Boolean).join(' · ');
@@ -1432,7 +1462,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             <div className="grid grid-cols-2 grid-rows-2 gap-2 min-h-0">{tilesTv}</div>
           </div>
           <div className="flex-[0.8] min-h-0 rounded-xl bg-white/[.07] border border-white/10 px-3.5 py-3 lp-tvbars">
-            <HourBars hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hourTargets={hourTargets} hourNoTarget={hourNoTarget} std />
+            <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hourTargets={hourTargets} hourNoTarget={hourNoTarget} std />
           </div>
         </div>
       ) : compact && wall ? (
@@ -1498,7 +1528,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
           </div>
           {tall && <div className="flex-[0.95] min-h-0 grid grid-cols-1 grid-rows-1"><TvModels list={modelsToday} running={model} total={total} cols={wbox.w > 760 ? 2 : 1} /></div>}
           <div className={`${tall ? 'flex-[1.25]' : 'flex-1'} min-h-0 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0`} style={wideLow ? { flex: '1.2 1 0%' } : undefined}>
-            <HourBars hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} std />
+            <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} std />
           </div>
         </div>
       ) : compact ? (
@@ -1516,7 +1546,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             <div className="grid grid-cols-4 sm:grid-cols-2 gap-1 content-center">{tiles}</div>
           </div>
           <div className="flex-1 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0 min-h-[150px]">
-            <HourBars hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small std />
+            <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small std />
           </div>
         </div>
       ) : (
@@ -1571,7 +1601,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
           </div>
           {/* output by hour across the full width of the card: the whole shift, target next to actual (andon colours) */}
           <div className="xl:col-span-2 rounded-xl bg-white/[.07] border border-white/10 px-3.5 py-3 h-64">
-            <HourBars hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} std />
+            <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} std />
           </div>
         </div>
       )}

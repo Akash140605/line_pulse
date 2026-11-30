@@ -1,0 +1,56 @@
+import { describe, it, expect } from 'vitest';
+import { parsePlan, planTotals, lineOf, shiftDoneShare, dayPlanOf } from '../src/utils/assemblyPlan';
+
+const SHEET = [
+  '\tAssembly Plan 30.11.2026',
+  'Line\tCustomer\tSegment\tModel Code\tModel\tBacklog\tFresh\tPlan',
+  'L-1\tVoltas\tT2B2\t1VS004WTT90KGT01\tWTT90UDX/BKGR4KGTD\t\t500\t500',
+  'L-1\tVoltas\tT11B11\t1VS0041118BKPT01\tWTT18UEA/BKSSDG5PTDA\t100\t115\t215',
+  'L-1\tVoltas\tT9B9\t1VS0040975SS14P1\tWTT75UEAS/OK4S1S1W03E\t87\t0\t87',
+  'Total\t\t\t\t\t187\t615\t802',
+  'L-2\tVoltas\tT7B7\t1VS0040712GTBK01\tWTT12UEA/BKSSDG5GTDA\t98\t\t98',
+  'L-4\tVoltas\tT9B9\t1VS00409DLIM5K01\tWTT70DLIM5\t150\t1451\t1,601',
+  'Grand Total\t\t\t\t\t\t\t7,214',
+].join('\n');
+const shift = { start: '09:00', end: '21:00', lunchStart: '13:00', lunchEnd: '13:30', breaks: [] };
+
+describe('assembly plan', () => {
+  it('line names', () => { expect([lineOf('L-1'), lineOf('Line 2'), lineOf('line-3 (C3)'), lineOf(4), lineOf('Total'), lineOf('')]).toEqual([1, 2, 3, 4, null, null]); });
+  it('reads the pasted sheet, without the title, header and total rows', () => {
+    const { rows, bad } = parsePlan(SHEET);
+    expect(bad).toEqual([]);
+    expect(rows.length).toBe(5);
+    expect(rows[0]).toEqual({ line: 1, customer: 'Voltas', segment: 'T2B2', code: '1VS004WTT90KGT01', model: 'WTT90UDX/BKGR4KGTD', backlog: 0, fresh: 500, plan: 500 });
+    expect(rows[4].plan).toBe(1601);
+  });
+  it('an empty Plan is backlog + fresh', () => { expect(parsePlan('L-3\tSamsung\tT7B8\tX\tWT90C4260GG\t131\t20\t').rows[0].plan).toBe(151); });
+  it('a row without a line is reported', () => { expect(parsePlan('Voltas\tT2B2\tcode\tmodel\t1\t2\t3').bad.length).toBe(1); });
+  it('the columns follow the header, wherever the table starts; a line that differs from its block is marked', () => {
+    const t = ['\t\tAssembly Plan', '\tLine\tCustomer\tSegment\tModel Code\tModel\tBacklog\tFresh\tPlan',
+      '\tL-1\tVoltas\tT2B2\tA\tM1\t\t500\t500', '\tL-1\tVoltas\tT1B2\tB\tM2\t\t600\t600', '\tL-2\tSharp\tT9B9\tC\tM3\t\t102\t102', '\tL-1\tVoltas\tT9B9\tD\tM4\t13\t190\t203', '\tTotal\t\t\t\t\t13\t1392\t1405'].join('\n');
+    const { rows, bad } = parsePlan(t);
+    expect(bad).toEqual([]);
+    expect(rows.map((r) => [r.line, r.model, r.plan, r.odd])).toEqual([[1, 'M1', 500, undefined], [1, 'M2', 600, undefined], [2, 'M3', 102, 1], [1, 'M4', 203, undefined]]);
+  });
+  it('totals by line and for the plant', () => {
+    const t = planTotals(parsePlan(SHEET).rows);
+    expect(t.lines[1]).toEqual({ backlog: 187, fresh: 615, plan: 802, models: 3 });
+    expect(t.all.plan).toBe(802 + 98 + 1601);
+  });
+  it('share of the working time over (lunch out)', () => {
+    expect(shiftDoneShare(shift, 9 * 60)).toBe(0);
+    expect(shiftDoneShare(shift, 21 * 60)).toBe(1);
+    expect(shiftDoneShare(shift, 13 * 60 + 15)).toBeCloseTo(240 / 690, 5);   // 4 h worked of 11.5 h
+    expect(shiftDoneShare(shift, 8 * 60)).toBe(0);
+  });
+  it('plan, should-be by now and the percent of a line', () => {
+    const rows = parsePlan(SHEET).rows;
+    const d = dayPlanOf({ rows, line: 1, made: 300, shift, nowMin: 13 * 60 });
+    expect(d.plan).toBe(802);
+    expect(d.should).toBe(Math.round(802 * 240 / 690));
+    expect(d.pct).toBeCloseTo(300 / d.should, 5);
+    expect(d.left).toBe(502);
+    expect(dayPlanOf({ rows, line: 3, made: 10, shift, nowMin: 600 })).toBe(null);
+    expect(dayPlanOf({ rows, line: 2, made: 98, shift, nowMin: null }).pct).toBe(1);
+  });
+});

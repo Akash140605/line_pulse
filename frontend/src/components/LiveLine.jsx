@@ -698,7 +698,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
     return () => ro.disconnect();
   }, []);
   const tgtPct = targetPph ? (targetPph / max) * 82 : null;   // same scale as the bars
-  const models = sel != null ? (hourModels || []).filter((m) => m.hour === sel).sort((a, b) => b.qty - a.qty) : [];
+  const models = sel != null ? (hourModels || []).filter((m) => m.hour === sel).sort((a, b) => (a.first && b.first ? String(a.first).localeCompare(String(b.first)) : 0) || b.qty - a.qty) : [];   // 30-11-2026: in the order they ran in the hour (first scan), else most pieces first
   const selQty = sel != null ? q.get(sel) || 0 : 0;
   const selIdx = rows.findIndex((r) => r.hour === sel);
   const popRight = selIdx >= 0 && selIdx < rows.length / 2; // popup opens on the opposite side so the picked bar stays visible
@@ -765,8 +765,12 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
         <div className={`${small ? 'text-fs-14' : 'text-fs-12'} font-bold uppercase tracking-wide text-sky-100 cursor-help whitespace-nowrap`} title={hint || undefined}>{small ? 'By hour' : 'Output by hour (pcs)'}{hint && <span className="ml-1 normal-case font-normal text-sky-200/80" aria-hidden>ⓘ</span>}</div>
         {hourTargets && (
           <div className={`flex flex-wrap items-center justify-end ${small ? 'gap-x-2.5 text-fs-13 lp-legend-sm' : 'gap-x-4 gap-y-1 text-fs-12'} font-bold text-sky-100`} aria-label="Legend">
+            {/* 30-11-2026: what the bar colours mean, small, beside the legend (the big cards only) */}
+            {std && fitHours && <span data-testid="bar-colour-key" className="inline-flex items-center gap-2 font-semibold text-slate-300" style={{ fontSize: 11 }}>
+              {[[ACH_GREEN, '100%+'], [ACH_ORANGE, `${ACH_ORANGE_FROM}–99%`], [ACH_RED, `<${ACH_ORANGE_FROM}%`], [EXTRA_C, 'extra hr']].map(([c, t]) => <span key={t} className="inline-flex items-center gap-1 whitespace-nowrap"><i className="inline-block rounded-sm" style={{ width: 8, height: 8, background: c }} aria-hidden />{t}</span>)}
+            </span>}
             <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: TGTc }} aria-hidden />Target</span>
-            {std
+            {std && fitHours ? null : std
               ? <span className="inline-flex items-center gap-1.5" title={`Actual: green when the target is met, orange ${ACH_ORANGE_FROM}–99 %, red below ${ACH_ORANGE_FROM} %`}><span className="inline-flex gap-px" aria-hidden><i className="inline-block h-3 w-1.5" style={{ background: ACH_GREEN, borderRadius: "2px 0 0 2px" }} /><i className="inline-block h-3 w-1.5" style={{ background: ACH_ORANGE }} /><i className="inline-block h-3 w-1.5" style={{ background: ACH_RED, borderRadius: "0 2px 2px 0" }} /></span>Actual</span>
               : <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: MET }} aria-hidden />Actual</span>}
             {anyNt && <span className="inline-flex items-center gap-1.5" title={std ? 'Pieces of a model without a cycle time (not in the Model master): light blue on top of the actual bar, not counted against the target' : 'Pieces of a model without a cycle time (not in the Model master): their own light-blue bar, not counted against the target'}><i className="inline-block h-3 w-4 rounded-sm" style={{ background: std ? NO_CYCLE : NO_TGT }} aria-hidden />No cycle time</span>}
@@ -985,9 +989,55 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
 }
 
 /** TV: every model made today with its pieces, biggest first; the running model is marked. */
+/** 30-11-2026: one model of the day in a drawer on the right — pieces, share, when it ran, hour by hour. */
+function ModelDayDrawer({ name, list, hourModels, total, running, lineName, date, onClose, onRunning }) {
+  const m = (list || []).find((x) => x.name === name);
+  const rows = (hourModels || []).filter((x) => x.model === name && Number(x.qty) > 0).sort((a, b) => a.hour - b.hour);
+  useEffect(() => { const f = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [onClose]);
+  if (!m) return null;
+  const p2 = (n) => String(n).padStart(2, '0');
+  const top = Math.max(1, ...rows.map((r) => Number(r.qty) || 0));
+  const first = rows[0], last = rows[rows.length - 1];
+  const stat = (k, v) => <div key={k} style={{ border: '1px solid #E2E8F0', borderRadius: 8, padding: '6px 10px', background: '#F8FAFC' }}><div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#64748B' }}>{k}</div><div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 18, fontWeight: 800, color: '#0F172A' }}>{v}</div></div>;
+  // on <body>: the live page's wrapper is a containing block of its own, a fixed layer inside it would not cover the screen
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={`Model ${name} today`} data-testid="model-day-drawer" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(15,23,42,.35)', display: 'flex', justifyContent: 'flex-end' }}>
+      <aside style={{ width: 'min(420px, 100%)', height: '100%', overflowY: 'auto', background: '#fff', color: '#0F172A', boxShadow: '-8px 0 24px rgba(15,23,42,.25)', padding: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.05em', color: '#1D4ED8' }}>{m.company || 'Model'}{name === running ? ' · running now' : ''}</div>
+            <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 20, fontWeight: 800, overflowWrap: 'anywhere', lineHeight: 1.2 }}>{name}</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: '#64748B' }}>{lineName}{date ? ` · ${fmtDate(date)}` : ''}</div>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" style={{ border: '1px solid #CBD5E1', borderRadius: 6, padding: '2px 10px', fontWeight: 800, background: '#fff', cursor: 'pointer' }}>✕</button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}>
+          {stat('Pieces today', m.qty.toLocaleString('en-IN'))}
+          {stat('Share of the line', total > 0 ? `${((m.qty / total) * 100).toFixed(1)}%` : '—')}
+          {stat('First made', first ? (first.first ? String(first.first).slice(0, 5) : `${p2(first.hour)}:00 hour`) : '—')}
+          {stat('Hours it ran in', rows.length || '—')}
+          {stat('Best hour', rows.length ? `${top} pcs` : '—')}
+          {stat('Last hour', last ? `${p2(last.hour)}–${p2(last.hour + 1)}` : '—')}
+        </div>
+        <div style={{ marginTop: 14, fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569' }}>Hour by hour</div>
+        {!rows.length && <p style={{ fontSize: 13, color: '#64748B' }}>No hour detail for this model.</p>}
+        {rows.map((r) => (
+          <div key={r.hour} data-testid="model-day-hour" style={{ display: 'grid', gridTemplateColumns: '92px 1fr 56px', alignItems: 'center', gap: 8, padding: '4px 0', borderBottom: '1px solid #F1F5F9', fontSize: 13 }}>
+            <span style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 700 }}>{p2(r.hour)}:00–{p2(r.hour + 1)}:00</span>
+            <span style={{ height: 10, borderRadius: 3, background: '#E2E8F0', overflow: 'hidden' }} title={r.first ? `first piece at ${r.first}` : undefined}><span style={{ display: 'block', height: '100%', width: `${(Number(r.qty) / top) * 100}%`, background: '#2E75B6' }} /></span>
+            <b style={{ fontFamily: 'ui-monospace, monospace', textAlign: 'right' }}>{Number(r.qty).toLocaleString('en-IN')}</b>
+          </div>))}
+        {name === running && <button type="button" onClick={onRunning} style={{ marginTop: 14, width: '100%', border: 0, borderRadius: 8, padding: '8px 12px', background: '#1F3864', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>Cycle and target of the running model</button>}
+      </aside>
+    </div>, document.body);
+}
+
 // 30-11-2026: the fit strip is ALWAYS the same — 3 rows of one tile size, whatever the number of models (more: the rows roll; fewer: the room stays)
 const FIT_ROWS = 3, FIT_ROW_H = 26, FIT_BOX = FIT_ROWS * FIT_ROW_H + (FIT_ROWS - 1) * 4;
-function TvModels({ list, running, total, sm = false, cols: colsIn = 1, fit = false, maxH = null }) {   // fit (30-11-2026): only as high as its rows, small heading
+function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, fit = false, maxH = null, onPick = null }) {
+  // fit: in the order the models ran today (first one first); the other strips keep biggest first
+  const list = useMemo(() => (fit && list0.some((m) => m.seq != null) ? [...list0].sort((a, b) => String(a.seq ?? '99').localeCompare(String(b.seq ?? '99'))) : list0), [list0, fit]);   // fit (30-11-2026): only as high as its rows, small heading
   // fits: the rows as they are. More models than fit: the list rolls slowly upwards (and round again), nothing is cut off.
   // roll only when the rows really do not fit in the space the card gives (measured, so a bigger card shows more rows)
   const boxRef = useRef(null);
@@ -1060,9 +1110,8 @@ function TvModels({ list, running, total, sm = false, cols: colsIn = 1, fit = fa
     const [fName, fQty, pad] = [14, 17, 3];   // 30-11-2026: ONE standard tile size, whatever the number of models (the strip gets the room; beyond its limit the rows roll)
     const share = total > 0 ? Math.round((m.qty / total) * 100) : null;
     return (
-      <li key={k} data-testid="model-tile" className={`lp-mrow relative overflow-hidden rounded-md shrink-0 ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} style={{ padding: `0 8px`, height: FIT_ROW_H, display: 'flex', alignItems: 'center' }} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs${share != null ? ` (${share}% of today)` : ''}`}>
-        {/* the model's share of the biggest one: a soft fill behind the row */}
-        <div aria-hidden className="absolute inset-y-0 left-0" style={{ width: `${(m.qty / top) * 100}%`, background: on ? 'linear-gradient(90deg,rgba(56,189,248,.24),rgba(52,211,153,.24))' : 'linear-gradient(90deg,rgba(46,117,182,.15),rgba(125,211,252,.15))' }} />
+      <li key={k} data-testid="model-tile" role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick ? () => onPick(m.name) : undefined} onKeyDown={onPick ? (e) => e.key === 'Enter' && onPick(m.name) : undefined}
+        className={`lp-mrow relative overflow-hidden rounded-md shrink-0 ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} style={{ padding: `0 8px`, height: FIT_ROW_H, display: 'flex', alignItems: 'center', cursor: onPick ? 'pointer' : undefined }} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs${share != null ? ` (${share}% of today)` : ''}`}>
         <div className="relative flex w-full items-baseline gap-1.5 min-w-0">
           <span className="min-w-0 flex-1 truncate leading-tight">
             {m.company && <span className="mr-1 font-sans font-extrabold uppercase tracking-wide text-sky-300" style={{ fontSize: fName - 4 }}>{m.company}</span>}
@@ -1070,7 +1119,6 @@ function TvModels({ list, running, total, sm = false, cols: colsIn = 1, fit = fa
           </span>
           <span className="shrink-0 whitespace-nowrap leading-none">
             <span className="font-mono tabular-nums font-extrabold text-white" style={{ fontSize: fQty }}>{m.qty.toLocaleString('en-IN')}</span><span className="ml-0.5 font-bold text-sky-200" style={{ fontSize: 10 }}>pcs</span>
-            {share != null && <span className="ml-1.5 inline-block text-right font-mono tabular-nums font-bold text-sky-200" style={{ fontSize: 11, minWidth: 28 }}>{share < 1 ? '<1' : share}%</span>}
           </span>
         </div>
       </li>
@@ -1236,6 +1284,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   const mRow = useMasterRow(model ? { model, company } : null);
   const segment = [mRow?.segment, mRow?.capacity].filter(Boolean).join(' · ');
   const [showModel, setShowModel] = useState(false);   // the running model's details (click on the model or its cycle)
+  const [pickM, setPickM] = useState(null);   // 30-11-2026: a model tile clicked → its day in a side drawer
   const uid = `lp${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   // management TV wall: the card measures itself — a tall card (1 or 2 lines on the screen) gets a stacked layout, and
   // every number grows with the card (k), so no space stays empty whatever the TV and however many lines are chosen
@@ -1377,8 +1426,10 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
     const co = (m) => m.company || m.companyTitle || (modelCompany && m.mmId != null ? modelCompany[String(m.mmId)] : '') || '';
     const add = (m, q) => {
       if (!m.model || !(q > 0)) return;
-      const o = by.get(m.model) || { name: m.model, company: '', qty: 0 };
+      const o = by.get(m.model) || { name: m.model, company: '', qty: 0, seq: null };
       o.qty += q; if (!o.company) o.company = co(m);
+      // 30-11-2026: when the model first ran today (hour, then its first scan in that hour) — the strip lists the models in that order
+      if (m.hour != null) { const k = `${String(m.hour).padStart(2, '0')}:${m.first || '99:99:99'}`; if (o.seq == null || k < o.seq) o.seq = k; }
       by.set(m.model, o);
     };
     if (hourModels?.length) for (const m of hourModels) add(m, Number(m.qty) || 0);
@@ -1436,12 +1487,13 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
 
   return (
     <>
+    {pickM && <ModelDayDrawer name={pickM} list={modelsToday} hourModels={hourModels} total={total} running={model} lineName={title} date={focusDate} onClose={() => setPickM(null)} onRunning={() => { setPickM(null); setShowModel(true); }} />}
     {showModel && <ModelDetails model={model} company={company} mRow={mRow} target={targetCycle} cycle={cyc} run={run} onClose={() => setShowModel(false)} />}
     <section ref={cardRef} className={`rounded-2xl overflow-hidden border border-dixon-navy shadow-lg lp-tv-bg text-white min-w-0 ${compact || tv ? 'h-full flex flex-col' : ''} ${compact && wall && !tvWall ? 'lp-flat' : ''}`}
       style={accent ? { borderTop: `4px solid ${accent}` } : undefined}>
       <style>{STYLE}</style>
       {/* 30-11-2026: noHead — the page's strip above names the line, its day, hour and state; the card starts with its numbers (kept when the line is offline / paused / on an old day) */}
-      <div hidden={!!(noHead && !offline && !oldDay && !(paused && onResume))} className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 shrink-0 ${compact ? (wall && !tvWall ? 'px-3 pt-1' : 'px-3 pt-2') : tv ? 'px-5 pt-3 pb-1' : 'px-5 pt-4'}`}>
+      <div style={noHead && !offline && !oldDay && !(paused && onResume) ? { display: 'none' } : undefined} className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 shrink-0 ${compact ? (wall && !tvWall ? 'px-3 pt-1' : 'px-3 pt-2') : tv ? 'px-5 pt-3 pb-1' : 'px-5 pt-4'}`}>
         {/* 30-11-2026: the page's wall card — name, date and hour on ONE line (the strip above already names the lines) */}
         <div className={compact && wall && !tvWall ? 'min-w-0 flex flex-1 items-baseline gap-2' : 'min-w-[210px] flex-1'}>
           <h2 className={`${compact ? 'text-lg' : tv ? 'text-fs-42 leading-none' : 'text-xl sm:text-2xl'} font-extrabold tracking-tight leading-tight`}>{title}</h2>
@@ -1574,7 +1626,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             {!tall && <TvModels sm list={modelsToday} running={model} total={total} />}
           </div>
           {/* 30-11-2026: the models in two columns and a lower strip (was a third of the card) — the hour bars get the room */}
-          {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels fit maxH={Math.max(96, Math.round(wbox.h * 0.38))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} /></div>}
+          {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels fit maxH={Math.max(96, Math.round(wbox.h * 0.38))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} onPick={setPickM} /></div>}
           <div className={`${tall ? 'lp-bars-tall' : 'flex-1'} min-h-0 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0`} style={wideLow ? { flex: '1.2 1 0%' } : tall ? { flex: '1 1 0%' } : undefined}>
             <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} fitHours={tall} std />
           </div>

@@ -462,7 +462,10 @@ try {
         if (!is_array($in) || count($in) > 300) store_fail(400, 'At most 300 plan rows a day');
         $rows = [];
         foreach ($in as $r) { $x = ole_plan_row($r); if ($x) $rows[] = $x; }
-        $plan = $rows && empty($body['clear']) ? ['date' => $date, 'rows' => $rows, 'by' => (string)($me['user'] ?? 'admin'), 'at' => ems_now()] : null;
+        // 30-11-2026: the sheet's own total of each line (optional): line 1–99 → pieces
+        $tot = [];
+        foreach ((is_array($body['totals'] ?? null) ? $body['totals'] : []) as $l => $v) { if (preg_match('/^[1-9]\d?$/', (string)$l) && is_numeric($v) && (int)$v > 0 && (int)$v <= 1000000) $tot[(string)$l] = (int)$v; }
+        $plan = $rows && empty($body['clear']) ? ['date' => $date, 'rows' => $rows, 'by' => (string)($me['user'] ?? 'admin'), 'at' => ems_now()] + ($tot ? ['totals' => (object)$tot] : []) : null;
         store_update('ole_plan', function (array $d) use ($date, $plan) { $l = $d['plans'] ?? []; if ($plan) $l[$date] = $plan; else unset($l[$date]); ksort($l); return ['plans' => $l]; }, ['plans' => []]);
         store_send(json_encode(['ok' => true, 'plan' => $plan], JSON_UNESCAPED_UNICODE));
         exit;

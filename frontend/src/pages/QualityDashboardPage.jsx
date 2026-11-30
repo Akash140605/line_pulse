@@ -219,7 +219,7 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
           {pick && <PickDrawer pick={pick} sheet={sheet || []} onClose={() => setPick(null)} group={group} period={periodText} />}
           {S && stage && <StageDrawer S={S} sheet={sheet || []} stations={stations} pick={stage} setPick={setStage} onClose={() => setStage(null)} fpyT={fpyT} group={group} period={periodText} ids={IDS.map(String)} />}
 
-          {/* 27-11-2026: Day by day (defect %) taken off (as asked) */}
+          {/* 27-11-2026: Day by day (defect %) taken off (as asked) · 30-11-2026: the drawer's Hour of the day and Day by day too */}
           <div className="grid grid-cols-1 gap-3">
             <section className={card} aria-label="Lines">
               <Title right={worstText(Q.worstLine, lineName)}>Line by line</Title>
@@ -588,10 +588,8 @@ function StageDrawer({ S, sheet, stations, pick, setPick, onClose, fpyT, group, 
                   </tbody>
                 </table>
               </div>
-              <div className={box}><div className={h4}>Hour of the day</div><Cols list={d.hours} label={(h, short) => (short ? p2(h) : hourCol(h))} testid="qd-sd-hours" /></div>
             </div>
             <div className="grid gap-2.5 lg:grid-cols-2">
-              {d.days.length > 1 && <div className={box}><div className={h4}>Day by day</div><Cols list={d.days} label={(k, short) => (short ? k.slice(8, 10) : dmy(k))} /></div>}
               <div className={box}>
                 <div className={h4}>Category · station</div>
                 <div className="flex flex-wrap gap-1">

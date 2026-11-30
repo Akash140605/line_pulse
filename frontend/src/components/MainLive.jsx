@@ -88,6 +88,9 @@ export function OfflineToday({ l, tv, accent = '#64748B' }) {
 
 /** tv = TV mode: only the strip and the four line cards (no chart below). */
 export default function MainLive({ tv = false }) {
+  // 30-11-2026: two lines on a wide page — the cards reach from under the strip to the status bar (no band above or below)
+  const gridRef = useRef(null);
+  const [fillH, setFillH] = useState(0);
   const headSlot = useHeaderSlot();   // the light filter row of the page header (wide screens)
   const wide = useMediaQuery('(min-width: 1024px)');   // big screens: the short management card (same as TV), phones: stacked card
   const [data, setData] = useState(null);
@@ -178,6 +181,23 @@ export default function MainLive({ tv = false }) {
   const showAll = () => { setSel(LINE_IDS); try { localStorage.removeItem('ems.mainLines'); } catch { /* storage blocked */ } };
   const shown = lines.filter((l) => sel.includes(String(l.line)));
   const n = shown.length;
+  useEffect(() => {
+    if (tv || n !== 2 || typeof window === 'undefined') { setFillH(0); return undefined; }
+    const go = () => {
+      const el = gridRef.current; if (!el || window.innerWidth < 1024) { setFillH(0); return; }
+      const bar = document.querySelector('.lp-status')?.getBoundingClientRect().height || 0;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      const h = Math.floor(window.innerHeight - top - bar - 4);
+      const x = h >= 420 ? h : 0;
+      // the page's CSS sets the row height with !important — so does this
+      if (x) el.style.setProperty('grid-auto-rows', `${x}px`, 'important'); else el.style.removeProperty('grid-auto-rows');
+      setFillH((v) => (v === x ? v : x));
+    };
+    go();
+    window.addEventListener('resize', go);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(go) : null; ro?.observe(document.body);
+    return () => { window.removeEventListener('resize', go); ro?.disconnect(); };
+  }, [tv, n, wide]);
   const single = n === 1;
   // lines shown from the local backup (server offline) are an older day: not part of today's total
   const grand = lines.reduce((s, l) => s + (l.backup && (l.day || '') !== data?.today ? 0 : (l.total || 0)), 0);   // an offline line counts when its saved data is of today
@@ -319,7 +339,8 @@ export default function MainLive({ tv = false }) {
         ? `flex-1 min-h-0 grid gap-2 ${n === 1 ? 'grid-cols-1 grid-rows-1' : n === 2 ? 'grid-cols-2 grid-rows-1' : 'grid-cols-2 grid-rows-2'}`
         // 26-11-2026: responsive — two cards a row only where each card is wide enough for every hour's target and made
           // number side by side (≥ 1800 px); a laptop gets one line card a row, full width
-          : `grid grid-cols-1 lp-flatgrid ${n === 1 ? '' : n === 2 ? 'lp-live-2 lp-live-2h' : 'lp-live-2'}`}>
+          : `grid grid-cols-1 lp-flatgrid ${n === 1 ? '' : n === 2 ? 'lp-live-2 lp-live-2h' : 'lp-live-2'}`}
+        ref={gridRef} style={!tv ? { marginTop: 0 } : undefined}>
         {shown.map((l, i) => {
           const span = n === 3 && i === 2 ? (tv ? 'col-span-2' : 'lp-live-wide') : '';
           if (!l.ok) {
@@ -361,7 +382,7 @@ export default function MainLive({ tv = false }) {
               avgCycle={realCycleSec(ls.shift, l.firstScan, l.lastScan, l.total) ?? l.avgCycle} hours={l.hours} hourModels={l.hourModels} nowHour={h}
               targetPph={tc ? pphOf(tc) : null} targetCycle={tc} hourTarget={hourTarget} currentCycle={null} modelCycle={l.backup ? null : runCycleOf(ls.shift, l.running)} run={l.backup ? null : l.running}
               lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchTotal } : null}
-              dayPlan={asmPlan ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift || SHIFT_PLANT, nowMin: tMin }) : null}
+              dayPlan={asmPlan ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift || SHIFT_PLANT, nowMin: tMin, totals: asmPlan.totals }) : null}
               hourTargets={hourTargets} hourNoTarget={plan?.noTarget || null} active={live && !l.backup && !oldDay} oldDay={oldDay && !l.backup ? data.focus : null} refreshing={loading} updated={updated} focusDate={l.backup ? (l.day || data.focus) : data.focus} intervalSec={LIVE_MS / 1000} />
             </div>
           );

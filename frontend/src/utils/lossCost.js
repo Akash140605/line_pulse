@@ -1,5 +1,6 @@
 import { availDash, perfDash } from './factorDash';
 import { lossRs } from './lossan';
+import { oleSum, normEntry } from './ole';
 
 /**
  * 30-11-2026: every loss of the lines in rupees, on one page ("Loss in ₹") — by the plant's HPR formula.
@@ -60,6 +61,7 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
   const ids = (ids0 || []).map(String);
   const rw = reworkRate(cost), rate = Number(hpr.rate ?? 65);
   const depts = new Map(), reasons = new Map();
+  const slow = new Map(), defects = new Map(), stages = new Map();   // 30-11-2026: who and why of the performance and the quality loss too
   const lines = ids.map((l) => {
     const A = availDash(R, [l]), P = perfDash(R, [l]);
     const T = lineTimeRs(R, l, setups, hpr);
@@ -72,14 +74,31 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
     for (const r of A.reasons) { const o = reasons.get(r.name) || { name: r.name, dept: r.dept, min: 0, rs: 0 }; o.min += r.min; o.rs += r.min * perMin; reasons.set(r.name, o); }
     const nw = Math.max(0, (A.total.idle || 0) - (A.total.written || 0));
     if (nw > 0) { const o = depts.get('Not written') || { name: 'Not written', min: 0, rs: 0 }; o.min += nw; o.rs += nw * perMin; depts.set('Not written', o); }
+    // performance: the models that ran slower than their standard cycle — their lost minutes at the line's ₹ per speed-loss minute
+    const perMinP = T.speedMin > 0 ? T.perfRs / T.speedMin : 0;
+    for (const m of P.slow || []) { const k = `${m.model}|${l}`; const x = slow.get(k) || { name: m.model, line: l, company: m.company || '', min: 0, rs: 0 }; x.min += m.lostMin || 0; x.rs += (m.lostMin || 0) * perMinP; slow.set(k, x); }
+    // quality: the reworked pieces by defect and by stage (as entered on the Quality entry)
+    for (const d of R?.days || []) for (const r of d.byLine?.[l]?.rows || []) {
+      if (r.future || r.closed) continue;
+      const e = r.e || normEntry(r.entry);
+      for (const x of e.rework || []) {
+        const q = Number(x.qty) || 0; if (!q) continue;
+        const dn = x.reason || 'Not given', sn = x.station || 'Not given';
+        const a = defects.get(dn) || { name: dn, qty: 0, rs: 0 }; a.qty += q; a.rs += q * rw; defects.set(dn, a);
+        const b = stages.get(sn) || { name: sn, qty: 0, rs: 0 }; b.qty += q; b.rs += q * rw; stages.set(sn, b);
+      }
+    }
+    const o = oleSum((R?.days || []).map((d) => d.byLine?.[l]?.total));   // 30-11-2026: the line's OLE and its three factors of the period
     const days = T.days.map((d) => ({ ...d, qualRs: d.rework * rw, lossRs: d.availRs + d.perfRs + d.rework * rw }));
-    return { line: l, ...T, days, rework, stdSec, qualRs, lossRs: T.availRs + T.perfRs + qualRs, lostPcs, qty: P.total.qty || 0 };
+    return { line: l, ...T, days, rework, stdSec, qualRs, lossRs: T.availRs + T.perfRs + qualRs, lostPcs, qty: P.total.qty || 0, A: o.A ?? null, P: o.P ?? null, Q: o.Q ?? null, ole: o.ole ?? null };
   });
+  const O = oleSum((R?.days || []).flatMap((d) => ids.map((l) => d.byLine?.[l]?.total)));
   const sum = (k) => lines.reduce((a, x) => a + (x[k] || 0), 0);
   const anyPcs = lines.some((x) => x.lostPcs != null);
   const total = { availRs: sum('availRs'), perfRs: sum('perfRs'), qualRs: sum('qualRs'), lossRs: sum('lossRs'), idleMin: sum('idleMin'), speedMin: sum('speedMin'),
-    rework: sum('rework'), noMpMin: sum('noMpMin'), estMin: sum('estMin'), lostPcs: anyPcs ? sum('lostPcs') : null, qty: sum('qty') };
+    rework: sum('rework'), noMpMin: sum('noMpMin'), estMin: sum('estMin'), lostPcs: anyPcs ? sum('lostPcs') : null, qty: sum('qty'), A: O.A ?? null, P: O.P ?? null, Q: O.Q ?? null, ole: O.ole ?? null };
   return { lines, total, rate, reworkRs: rw, otFrom: hpr.otFrom ?? '18:00', otX: Number(hpr.otX ?? 2),
+    slow: [...slow.values()].sort((a, b) => b.rs - a.rs || b.min - a.min), defects: [...defects.values()].sort((a, b) => b.qty - a.qty), stages: [...stages.values()].sort((a, b) => b.qty - a.qty),
     depts: [...depts.values()].sort((a, b) => b.rs - a.rs || b.min - a.min), reasons: [...reasons.values()].sort((a, b) => b.rs - a.rs || b.min - a.min) };
 }
 

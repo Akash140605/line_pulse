@@ -54,7 +54,7 @@ $co = [
 ];
 $C = live_from_rows($co, 1.0, 22.0);
 ok('company of the last scan (trimmed)', [$C['model'], $C['mmId'], $C['company']], ['WT70', 7, 'SAMSUNG']);
-ok('hourModels carry mmId + company', $C['hourModels'][0], ['hour' => 9, 'model' => 'WT70', 'qty' => 4, 'mmId' => 7, 'company' => 'SAMSUNG']);
+ok('hourModels carry mmId + company + the first scan time of the model in the hour', $C['hourModels'][0], ['hour' => 9, 'model' => 'WT70', 'qty' => 4, 'mmId' => 7, 'company' => 'SAMSUNG', 'first' => '09:00:00']);
 ok('running model: qty, first / last scan', [$C['running']['qty'], $C['running']['firstScan'], $C['running']['lastScan']], [4, '2026-10-24 09:00:00', '2026-10-24 09:00:42']);
 ok('running model: own average cycle (14+16+12)/3', $C['running']['avgCycle'], 14.0);
 ok('running model: current cycle = median of its last gaps', $C['running']['currentCycle'], 14.0);

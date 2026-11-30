@@ -55,6 +55,7 @@ function live_from_rows(array $rows, float $cmin, float $cmax): array
 {
     $out = ['total' => 0, 'hours' => [], 'hourModels' => [], 'lastScan' => null, 'firstScan' => null, 'lastHour' => null, 'model' => null,
             'mmId' => null, 'company' => null, 'avgCycle' => null, 'running' => null];
+    $hmFirst = [];   // 30-11-2026: first scan of a model in an hour — the order the models ran in
     $hours = []; $hm = []; $meta = []; $byModel = []; $last = null; $first = null; $seq = [];
     foreach ($rows as $r) {
         [$id, $t, $mm, $model, $ok] = $r;
@@ -64,6 +65,7 @@ function live_from_rows(array $rows, float $cmin, float $cmax): array
         $out['total']++;
         $hours[$h] = ($hours[$h] ?? 0) + 1;
         $hm[$h][$name] = ($hm[$h][$name] ?? 0) + 1;
+        if (!isset($hmFirst[$h][$name]) || $t < $hmFirst[$h][$name]) $hmFirst[$h][$name] = $t;
         $meta[$name] = ['mmId' => $mm === null ? null : (int)$mm, 'company' => $co ?: null];
         $byModel[(int)$mm][] = [$t, $id];
         $seq[] = [$t, $id, $mm === null ? null : (int)$mm];
@@ -76,7 +78,7 @@ function live_from_rows(array $rows, float $cmin, float $cmax): array
     foreach ($hm as $h => $models) {
         uksort($models, fn($a, $b) => ($models[$b] <=> $models[$a]) ?: strcmp((string)$a, (string)$b));
         foreach ($models as $name => $q) $out['hourModels'][] = ['hour' => $h, 'model' => (string)$name, 'qty' => $q,
-            'mmId' => $meta[$name]['mmId'] ?? null, 'company' => $meta[$name]['company'] ?? null];
+            'mmId' => $meta[$name]['mmId'] ?? null, 'company' => $meta[$name]['company'] ?? null, 'first' => substr((string)($hmFirst[$h][$name] ?? ''), 11, 8)];
     }
     if ($last) {
         $out['firstScan'] = $first === null ? null : substr($first, 0, 19);

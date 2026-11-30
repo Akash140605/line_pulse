@@ -19,6 +19,8 @@ import { RCA_CATS, RCA_CAT_HINT, guessRcaCat, deptOfRow } from '../utils/deptRul
 import { nf, dmy, card, StatusChip, useOleLines, useOleData } from '../components/OleParts';
 import { exportPanel } from '../utils/domExcel';
 import { addDaysYmd } from '../utils/rcaEffect';
+import { capaHead, capaPdf, capaFileName, downloadBlob } from '../utils/capaForm';
+import useUiSettings from '../hooks/useUiSettings';
 
 const RTY_MIN = 0.97;
 // 27-11-2026: why-why on the sheet too — 3 at least, '+ Why' up to 7 (as the CAPA form)
@@ -125,7 +127,16 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
   const set = (k, field, v) => setF((o) => ({ ...o, [k]: { ...o[k], [field]: v, dirty: true, auto: false, from: { ...(o[k]?.from || {}), [field]: undefined } } }));
   const [openK, setOpenK] = useState(() => new Set());   // 30-11-2026: the rows whose RCA form is open (the table above stays as the summary)
   useEffect(() => { setOpenK(new Set()); }, [date, line, kind]);
-  const toggleOpen = (k) => setOpenK((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const toggleOpen = (k) => setOpenK((o) => (o.has(k) ? new Set() : new Set([k])));   // one form at a time, in a pop-up over the table
+  // 30-11-2026: the CAPA form as PDF (the register's form) — one saved RCA, or all saved ones of the day
+  const { ui: uiSet } = useUiSettings();
+  const [pdfBusy, setPdfBusy] = useState('');
+  const pdfOf = async (list, name, key) => {
+    setPdfBusy(key); setMsg(null);
+    try { downloadBlob(await capaPdf(list, capaHead(uiSet?.capa), api.fileUrl), name); }
+    catch (e) { setMsg({ bad: true, text: `PDF could not be made: ${e.message}` }); } finally { setPdfBusy(''); }
+  };
+  const savedRecs = top.map((t) => { const k = rcaKey(t), x = D.ent.rca?.[k]; return x ? { key: k, ...x } : null; }).filter(Boolean);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const sameDept = (a, b) => deptName(a).toLowerCase() === deptName(b).toLowerCase();
@@ -179,6 +190,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
         </div>
         <div className="ml-auto flex gap-2 no-print">
           <button type="button" onClick={() => window.print()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100"><Printer size={15} />Print</button>
+          <button type="button" data-testid="capa-pdf-all" disabled={!savedRecs.length || !!pdfBusy} onClick={() => pdfOf(savedRecs.slice(0, 40), `CAPA_${date}_Line${line}.pdf`, 'all')} title={savedRecs.length ? `The CAPA form of the ${savedRecs.length} saved RCA of this day as one PDF` : 'No RCA saved yet for this day'} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"><FileSpreadsheet size={15} />{pdfBusy === 'all' ? 'Making…' : 'PDF'}</button>
           <button type="button" onClick={() => exportPanel(bodyRef.current, title, `Line ${line} · ${dmy(date)}`)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100"><FileSpreadsheet size={15} />Excel</button>
         </div>
       </HeaderBar>
@@ -210,7 +222,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
             <div className="no-print overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
               <table className="w-full border-collapse text-fs-13" data-testid="capa-list">
                 <thead><tr className="bg-slate-50 text-left text-fs-12 font-extrabold text-slate-700">
-                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', 'Written at the entry', 'RCA', ''].map((h, i) => <th key={i} className="whitespace-nowrap border-b border-slate-200 px-2 py-1.5">{h}</th>)}
+                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', 'Written at the entry', 'Root cause', 'Corrective action', 'Responsibility', 'RCA', ''].map((h, i) => <th key={i} className="whitespace-nowrap border-b border-slate-200 px-2 py-1.5">{h}</th>)}
                 </tr></thead>
                 <tbody>{top.map((t, i) => {
                   const k = rcaKey(t), r = f[k] || {}, isOpen = openK.has(k);
@@ -226,12 +238,21 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                       <td className={`${c} font-mono`}>{[...t.models.entries()].sort((a, b) => b[1] - a[1]).map(([m, v]) => <div key={m} className="whitespace-nowrap">{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
                       <td className={`${c} font-mono`}>{[...t.hours.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => <div key={h} className="whitespace-nowrap">{hh(h)} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
                       <td className={`${c} text-slate-700`} style={{ minWidth: 150 }}>{[tidy(t.cause), tidy(t.action)].filter(Boolean).join(' → ') || <span className="text-slate-400">—</span>}</td>
+                      <td className={c} style={{ minWidth: 150, maxWidth: 260 }}>{tidy(r.rootCause) || <span className="text-slate-400">—</span>}</td>
+                      <td className={c} style={{ minWidth: 150, maxWidth: 260 }}>{tidy(r.action) || <span className="text-slate-400">—</span>}</td>
+                      <td className={`${c} whitespace-nowrap`}>{tidy(r.owner) || <span className="text-slate-400">—</span>}{r.targetDate ? <div className="font-mono text-fs-12 text-slate-500">{dmy(r.targetDate)}</div> : null}</td>
                       <td className={c}><span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-fs-12 font-bold ${state[1]}`}>{state[0]}</span></td>
-                      <td className={`${c} text-right`}><button type="button" data-testid="capa-start" aria-expanded={isOpen} onClick={() => toggleOpen(k)} className={`whitespace-nowrap rounded-md px-2.5 py-1 text-fs-13 font-bold ${isOpen ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{isOpen ? 'Close' : r.saved ? 'Open RCA' : canWrite(t) ? 'Start RCA' : 'View'}</button></td>
+                      <td className={`${c} text-right`}><button type="button" data-testid="capa-start" aria-expanded={isOpen} onClick={() => toggleOpen(k)} className={`whitespace-nowrap rounded-md px-2.5 py-1 text-fs-13 font-bold ${isOpen ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{isOpen ? 'Close' : r.saved ? 'Open RCA' : canWrite(t) ? 'Start RCA' : 'View'}</button>
+                        {D.ent.rca?.[k] && <button type="button" data-testid="capa-pdf" disabled={!!pdfBusy} onClick={() => pdfOf([{ key: k, ...D.ent.rca[k] }], capaFileName({ key: k, ...D.ent.rca[k] }), k)} title="The CAPA form of this RCA as PDF" className="ml-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === k ? '…' : 'PDF'}</button>}</td>
                     </tr>);
                 })}</tbody>
               </table>
             </div>
+            {/* 30-11-2026: the form of the row opens as a pop-up over the table (the summary stays where it is) */}
+            {openK.size > 0 && (
+            <div className="no-print" role="dialog" aria-modal="true" aria-label="RCA form" data-testid="capa-popup" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpenK(new Set()); }}
+              style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(15,23,42,.5)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '6vh 16px 16px', overflowY: 'auto' }}>
+              <div style={{ width: 'min(1180px, 100%)' }}>
             {top.map((t, i) => {
               const k = rcaKey(t), r = f[k] || {}, can = canWrite(t);
               if (!openK.has(k)) return null;
@@ -308,6 +329,13 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                 </article>
               );
             })}
+                <div className="mt-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
+                  <button type="button" disabled={busy || !dirty.length} onClick={save} data-testid="capa-popup-save" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-800 px-4 text-fs-14 font-bold text-white hover:bg-blue-900 disabled:opacity-50"><Save size={16} /> Save</button>
+                  {msg && <span role="status" className={`text-fs-13 font-semibold ${msg.bad ? 'text-red-700' : 'text-emerald-700'}`}>{msg.text}</span>}
+                  <button type="button" onClick={() => setOpenK(new Set())} data-testid="capa-popup-close" className="ml-auto h-9 rounded-lg border border-slate-300 bg-white px-4 text-fs-14 font-bold text-slate-700 hover:bg-slate-100">Close</button>
+                </div>
+              </div>
+            </div>)}
             {/* the same sheet as one table — for Print and Excel */}
             <table className="lp-print-only w-full border-collapse" aria-label="Daily CAPA sheet">
               <thead><tr>{['#', kind === 'rework' ? 'Defect' : 'Reason', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', 'Department', '6M', 'Why-why', 'Root cause', 'Corrective action', 'Preventive action', 'Responsibility', 'Target date', 'Status'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>

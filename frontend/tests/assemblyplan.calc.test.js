@@ -72,4 +72,10 @@ describe('assembly plan', () => {
     expect(S2.over).toBe(1570 - 1260);
     expect(planSchedule({ rows, line: 3, shift }).end).toBe(null);
   });
+  it('the sheet total of a line, when given, is the plan of the line', () => {
+    const rows = [{ line: 1, plan: 500 }, { line: 1, plan: 600 }, { line: 2, plan: 100 }];
+    expect(dayPlanOf({ rows, line: 1, made: 300, shift }).plan).toBe(1100);
+    expect(dayPlanOf({ rows, line: 1, made: 300, shift, totals: { 1: 1935, 2: 2115 } }).plan).toBe(1935);
+    expect(dayPlanOf({ rows, line: 2, made: 0, shift, totals: { 1: 1935 } }).plan).toBe(100);
+  });
 });

@@ -92,8 +92,11 @@ export function shiftDoneShare(shift, nowMin = null) {
  * The line's day plan against what is made: plan = the line's plan total; should = the plan × the share of the working
  * time over so far (a finished day: the whole plan); pct = made ÷ should; dayPct = made ÷ plan.
  */
-export function dayPlanOf({ rows = [], line, made = 0, shift, nowMin = null }) {
-  const plan = rows.filter((r) => Number(r.line) === Number(line)).reduce((a, r) => a + (Number(r.plan) || 0), 0);
+export function dayPlanOf({ rows = [], line, made = 0, shift, nowMin = null, totals = null }) {
+  // 30-11-2026: the sheet's own Total of the line (when it was entered with the plan) is the plan of the line — the sheet
+  // groups its rows in blocks, a row's line label can differ from its block; without it: the rows of the line added
+  const sheet = Number(totals?.[String(line)] ?? totals?.[Number(line)]);
+  const plan = sheet > 0 ? sheet : rows.filter((r) => Number(r.line) === Number(line)).reduce((a, r) => a + (Number(r.plan) || 0), 0);
   if (!plan) return null;
   const share = nowMin == null ? 1 : shiftDoneShare(shift, nowMin);
   const should = Math.round(plan * share);

@@ -1,67 +1,73 @@
 import { availDash, perfDash } from './factorDash';
+import { lossRs } from './lossan';
 
 /**
- * 30-11-2026: every loss of the lines in rupees, on one page ("Loss in ₹").
+ * 30-11-2026: every loss of the lines in rupees, on one page ("Loss in ₹") — by the plant's HPR formula.
  *
- * Rates of a line (admin): men = people on the line, manHour = ₹ per man-hour, piece = ₹ a good piece earns,
- * rework / dismantle / reject = ₹ per reworked / dismantled / rejected piece.
+ *   ₹ of lost time = minutes ÷ 60 × manpower of that line and day (Morning entry) × ₹ per man-hour (Setup → HPR, 65)
+ *                    × the overtime factor of the HPR for hours from the overtime time on (idle time; lossan.lossRs)
+ *   Availability ₹ = the idle time of every hour, costed so
+ *   Performance ₹  = the speed loss of every day (run time beyond the standard cycle), costed so (no overtime factor:
+ *                    the speed loss is a figure of the day, not of an hour)
+ *   Quality ₹      = reworked pieces × ₹ per rework (55 unless the admin sets another)
+ *   Loss ₹         = the three added
+ *   Pieces not made = (idle + speed-loss seconds) ÷ standard cycle — a count, shown beside
  *
- *   Availability ₹ = idle hours × men × ₹ per man-hour            (the people were paid, the line stood)
- *   Performance ₹  = speed-loss hours × men × ₹ per man-hour      (run time beyond the standard cycle)
- *   Quality ₹      = reworked (passed) × ₹ rework + dismantled × ₹ dismantle + rejected × ₹ reject
- *   Loss ₹         = the three added (money really spent)
- *   Lost pieces    = (idle + speed-loss seconds) ÷ standard cycle;  Not earned ₹ = lost pieces × ₹ a piece — shown beside,
- *                    never added to Loss ₹ (it is the sale that did not happen, not money spent)
+ * A line-day without a Morning entry has no manpower: its hours count, its ₹ is not known (noMpMin).
  */
-export const COST_FIELDS = [
-  ['men', 'People on line', 'people working on the line'],
-  ['manHour', '₹ / man-hour', 'cost of one person for one hour'],
-  ['piece', '₹ / piece', 'what one good piece earns (for the pieces not made)'],
-  ['rework', '₹ / rework', 'cost of reworking one piece that then passed'],
-  ['dismantle', '₹ / dismantle', 'cost of one piece opened up'],
-  ['reject', '₹ / reject', 'cost of one rejected piece'],
-];
-const ZERO = { men: 0, manHour: 0, piece: 0, rework: 0, dismantle: 0, reject: 0 };
+export const DEFAULT_REWORK_RS = 55;
 const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
-export const costOf = (rates, line) => { const r = rates?.lines?.[String(line)] || {}; return Object.fromEntries(Object.keys(ZERO).map((k) => [k, num(r[k])])); };
+export const reworkRate = (cost) => (cost && Number.isFinite(Number(cost.rework)) && Number(cost.rework) >= 0 && cost.rework !== '' && cost.rework != null ? Number(cost.rework) : DEFAULT_REWORK_RS);
+const mpOf = (setups, date, line) => { const v = setups?.[`${date}|${line}`]?.mp; return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); };
 
-/** one line's figures from its hours and its rates */
-export function lineCost({ line, idleMin = 0, speedMin = 0, stdSec = null, rework = 0, dismantle = 0, rejects = 0, rates }) {
-  const c = costOf(rates, line);
-  const hourRate = c.men * c.manHour;   // ₹ the line costs an hour in people
-  const availRs = (num(idleMin) / 60) * hourRate, perfRs = (num(speedMin) / 60) * hourRate;
-  const passed = Math.max(0, num(rework) - num(dismantle));
-  const reworkRs = passed * c.rework, dismantleRs = num(dismantle) * c.dismantle, rejectRs = num(rejects) * c.reject;
-  const qualRs = reworkRs + dismantleRs + rejectRs;
-  const lostPcs = stdSec > 0 ? Math.round(((num(idleMin) + num(speedMin)) * 60) / stdSec) : null;
-  return { line: String(line), c, hourRate, idleMin: num(idleMin), speedMin: num(speedMin), stdSec: stdSec > 0 ? stdSec : null,
-    passed, dismantle: num(dismantle), rejects: num(rejects), availRs, perfRs, reworkRs, dismantleRs, rejectRs, qualRs,
-    lossRs: availRs + perfRs + qualRs, lostPcs, notEarnedRs: lostPcs == null ? null : lostPcs * c.piece,
-    noTimeRate: !(hourRate > 0), noQualRate: !(c.rework > 0 || c.dismantle > 0 || c.reject > 0), noPieceRate: !(c.piece > 0) };
+/** idle and speed loss of one line in ₹: day by day, hour by hour → { availRs, perfRs, idleMin, speedMin, noMpMin, manHours, days } */
+export function lineTimeRs(R, line, setups, hpr) {
+  const l = String(line);
+  let availRs = 0, perfRs = 0, idleMin = 0, speedMin = 0, noMpMin = 0, idleCosted = 0, mpDays = 0, mpSum = 0;
+  for (const d of R?.days || []) {
+    const B = d.byLine?.[l]; if (!B) continue;
+    const mp = mpOf(setups, d.date, l);
+    let dayIdle = 0;
+    for (const r of B.rows || []) {
+      if (r.future || r.closed) continue;
+      const m = num(r.lossMin); if (!m) continue;
+      dayIdle += m;
+      const v = lossRs(m, mp, r.hour, hpr);
+      if (v == null) noMpMin += m; else { availRs += v; idleCosted += m; }
+    }
+    const sp = num(B.total?.speedMin);
+    if (sp) { const v = lossRs(sp, mp, 0, { ...hpr, otFrom: '' }); if (v == null) noMpMin += sp; else perfRs += v; }
+    idleMin += dayIdle; speedMin += sp;
+    if (mp != null && (dayIdle || sp || num(B.total?.qty))) { mpDays += 1; mpSum += mp; }
+  }
+  return { availRs, perfRs, idleMin, speedMin, noMpMin, idleCosted, avgMp: mpDays ? mpSum / mpDays : null };
 }
 
 /** the whole page: lines, total, idle ₹ by department and by reason */
-export function lossCost(R, ids0, rates) {
+export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
   const ids = (ids0 || []).map(String);
+  const rw = reworkRate(cost), rate = Number(hpr.rate ?? 65);
   const depts = new Map(), reasons = new Map();
   const lines = ids.map((l) => {
     const A = availDash(R, [l]), P = perfDash(R, [l]);
-    const x = lineCost({ line: l, idleMin: A.total.idle, speedMin: P.total.speed, stdSec: P.total.std, rework: P.total.rework, dismantle: P.total.dismantle, rejects: P.total.rejects, rates });
-    x.qty = P.total.qty || 0;
-    // idle time written with a reason: its ₹ by department and by reason (the idle time nobody wrote stays "Not written")
-    for (const d of A.depts) { const o = depts.get(d.name) || { name: d.name, min: 0, rs: 0 }; o.min += d.min; o.rs += (d.min / 60) * x.hourRate; depts.set(d.name, o); }
-    for (const r of A.reasons) { const o = reasons.get(r.name) || { name: r.name, dept: r.dept, min: 0, rs: 0 }; o.min += r.min; o.rs += (r.min / 60) * x.hourRate; reasons.set(r.name, o); }
+    const T = lineTimeRs(R, l, setups, hpr);
+    const rework = num(P.total.rework), stdSec = P.total.std > 0 ? P.total.std : null;
+    const qualRs = rework * rw;
+    const lostPcs = stdSec ? Math.round(((T.idleMin + T.speedMin) * 60) / stdSec) : null;
+    // the ₹ of an idle minute of this line on average (the written reasons: their minutes × this)
+    const perMin = T.idleCosted > 0 ? T.availRs / T.idleCosted : 0;
+    for (const d of A.depts) { const o = depts.get(d.name) || { name: d.name, min: 0, rs: 0 }; o.min += d.min; o.rs += d.min * perMin; depts.set(d.name, o); }
+    for (const r of A.reasons) { const o = reasons.get(r.name) || { name: r.name, dept: r.dept, min: 0, rs: 0 }; o.min += r.min; o.rs += r.min * perMin; reasons.set(r.name, o); }
     const nw = Math.max(0, (A.total.idle || 0) - (A.total.written || 0));
-    if (nw > 0) { const o = depts.get('Not written') || { name: 'Not written', min: 0, rs: 0 }; o.min += nw; o.rs += (nw / 60) * x.hourRate; depts.set('Not written', o); }
-    return x;
+    if (nw > 0) { const o = depts.get('Not written') || { name: 'Not written', min: 0, rs: 0 }; o.min += nw; o.rs += nw * perMin; depts.set('Not written', o); }
+    return { line: l, ...T, rework, stdSec, qualRs, lossRs: T.availRs + T.perfRs + qualRs, lostPcs, qty: P.total.qty || 0 };
   });
   const sum = (k) => lines.reduce((a, x) => a + (x[k] || 0), 0);
   const anyPcs = lines.some((x) => x.lostPcs != null);
-  const total = { availRs: sum('availRs'), perfRs: sum('perfRs'), qualRs: sum('qualRs'), reworkRs: sum('reworkRs'), dismantleRs: sum('dismantleRs'), rejectRs: sum('rejectRs'),
-    lossRs: sum('lossRs'), idleMin: sum('idleMin'), speedMin: sum('speedMin'), passed: sum('passed'), dismantle: sum('dismantle'), rejects: sum('rejects'),
-    lostPcs: anyPcs ? sum('lostPcs') : null, notEarnedRs: anyPcs ? sum('notEarnedRs') : null, qty: sum('qty') };
-  return { lines, total, depts: [...depts.values()].sort((a, b) => b.rs - a.rs || b.min - a.min), reasons: [...reasons.values()].sort((a, b) => b.rs - a.rs || b.min - a.min),
-    noRates: lines.filter((x) => x.noTimeRate && x.noQualRate).map((x) => x.line) };
+  const total = { availRs: sum('availRs'), perfRs: sum('perfRs'), qualRs: sum('qualRs'), lossRs: sum('lossRs'), idleMin: sum('idleMin'), speedMin: sum('speedMin'),
+    rework: sum('rework'), noMpMin: sum('noMpMin'), lostPcs: anyPcs ? sum('lostPcs') : null, qty: sum('qty') };
+  return { lines, total, rate, reworkRs: rw, otFrom: hpr.otFrom ?? '18:00', otX: Number(hpr.otX ?? 2),
+    depts: [...depts.values()].sort((a, b) => b.rs - a.rs || b.min - a.min), reasons: [...reasons.values()].sort((a, b) => b.rs - a.rs || b.min - a.min) };
 }
 
 /** ₹ in the Indian way: ₹ 1,23,456 — lakhs / crores short for a KPI card */

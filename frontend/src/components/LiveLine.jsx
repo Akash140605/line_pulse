@@ -887,11 +887,12 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                   // 26-11-2026: an hour too narrow for the target and the made number side by side (2 cards a row on a laptop):
                   // one number only — the pieces made, centred over the hour above the taller bar, never wider than the hour.
                   // The target still shows as the grey bar and in the hour's popup. (Numbers ran into the next hour's.)
-                  const one = both && !split && S < (String(t).length * 0.6 * FT + String(main).length * 0.6 * FM + 12) && !(fitHours && S >= 38);   // 30-11-2026 (big 2-line card): from 38 px both numbers stay level over their bars (smaller), not upright
+                  const narrow = both && !split && S < (String(t).length * 0.6 * FT + String(main).length * 0.6 * FM + 12);
+                  const one = narrow && S < 34;   // 30-11-2026 (big 2-line card): from 38 px both numbers stay level over their bars (smaller), not upright
                   const oneFs = Math.max(9, Math.min(FM, (S - 3) / (0.6 * String(main).length)));
                   const clash = !one && both && hit(lab(0, t, FT), lab(1, main, FM));
-                  const tIn = clash && !fitHours && main > t && px(t) >= FT + 6;   // fitHours: both numbers stay over their own bars (smaller), never inside
-                  const mIn = clash && !fitHours && main <= t && px(main) >= FM + 6;
+                  const tIn = clash && !narrow && main > t && px(t) >= FT + 6;   // fitHours: both numbers stay over their own bars (smaller), never inside
+                  const mIn = clash && !narrow && main <= t && px(main) >= FM + 6;
                   // the no-target number: over its bar; if it would touch the made number, upright inside its bar (when tall enough)
                   const FC = (small ? 12.5 : 13) * fsK, cwM = String(main).length * 0.6 * FC + 4;   // the made number's chip (inside its bar)
                   // 24-11-2026: a number inside a narrow bar never spills over the next bar — smaller font to fit the bar (+ its gap)
@@ -970,6 +971,8 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
 }
 
 /** TV: every model made today with its pieces, biggest first; the running model is marked. */
+// 30-11-2026: the fit strip is ALWAYS the same — 3 rows of one tile size, whatever the number of models (more: the rows roll; fewer: the room stays)
+const FIT_ROWS = 3, FIT_ROW_H = 26, FIT_BOX = FIT_ROWS * FIT_ROW_H + (FIT_ROWS - 1) * 4;
 function TvModels({ list, running, total, sm = false, cols: colsIn = 1, fit = false, maxH = null }) {   // fit (30-11-2026): only as high as its rows, small heading
   // fits: the rows as they are. More models than fit: the list rolls slowly upwards (and round again), nothing is cut off.
   // roll only when the rows really do not fit in the space the card gives (measured, so a bigger card shows more rows)
@@ -994,7 +997,7 @@ function TvModels({ list, running, total, sm = false, cols: colsIn = 1, fit = fa
       const h = firsts.reduce((a, el) => a + el.offsetHeight, 0) + Math.max(0, firsts.length - 1) * g;
       // fit (maxH): the room comes from the fixed limit, never from the strip's own height — its height follows the rows it shows,
       // so measuring itself made it shrink row by row and jump back (30-11-2026)
-      const avail = maxH && box.parentElement ? maxH - (box.offsetTop - box.parentElement.offsetTop) - 8
+      const avail = fit ? FIT_BOX : maxH && box.parentElement ? maxH - (box.offsetTop - box.parentElement.offsetTop) - 8
         : box.parentElement ? box.parentElement.clientHeight - (box.offsetTop - box.parentElement.offsetTop) - (sm ? 4 : 8) : box.clientHeight;
       const over = h > avail + 1;
       if (over && !dense && list.length <= 3) { setDense(true); return; }   // try compact rows first, then roll
@@ -1043,10 +1046,10 @@ function TvModels({ list, running, total, sm = false, cols: colsIn = 1, fit = fa
     const [fName, fQty, pad] = [14, 17, 3];   // 30-11-2026: ONE standard tile size, whatever the number of models (the strip gets the room; beyond its limit the rows roll)
     const share = total > 0 ? Math.round((m.qty / total) * 100) : null;
     return (
-      <li key={k} data-testid="model-tile" className={`lp-mrow relative overflow-hidden rounded-md shrink-0 ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} style={{ padding: `${pad}px 8px` }} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs${share != null ? ` (${share}% of today)` : ''}`}>
+      <li key={k} data-testid="model-tile" className={`lp-mrow relative overflow-hidden rounded-md shrink-0 ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} style={{ padding: `0 8px`, height: FIT_ROW_H, display: 'flex', alignItems: 'center' }} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs${share != null ? ` (${share}% of today)` : ''}`}>
         {/* the model's share of the biggest one: a soft fill behind the row */}
         <div aria-hidden className="absolute inset-y-0 left-0" style={{ width: `${(m.qty / top) * 100}%`, background: on ? 'linear-gradient(90deg,rgba(56,189,248,.24),rgba(52,211,153,.24))' : 'linear-gradient(90deg,rgba(46,117,182,.15),rgba(125,211,252,.15))' }} />
-        <div className="relative flex items-baseline gap-1.5 min-w-0">
+        <div className="relative flex w-full items-baseline gap-1.5 min-w-0">
           <span className="min-w-0 flex-1 truncate leading-tight">
             {m.company && <span className="mr-1 font-sans font-extrabold uppercase tracking-wide text-sky-300" style={{ fontSize: fName - 4 }}>{m.company}</span>}
             <span className="font-mono font-bold text-slate-100" style={{ fontSize: fName }}>{m.name}</span>{on && <span className="lp-run-badge ml-1.5 align-middle">RUNNING</span>}
@@ -1095,11 +1098,11 @@ function TvModels({ list, running, total, sm = false, cols: colsIn = 1, fit = fa
     );
   };
   return (
-    <div className={`rounded-xl bg-white/[.07] border border-white/10 min-w-0 min-h-0 overflow-hidden flex flex-col ${sm ? 'px-1.5 py-1' : fit ? 'px-2.5 py-1.5' : 'px-3 py-2'}`} style={maxH ? { maxHeight: maxH } : undefined} aria-label="Models today">
+    <div className={`rounded-xl bg-white/[.07] border border-white/10 min-w-0 min-h-0 overflow-hidden flex flex-col ${sm ? 'px-1.5 py-1' : fit ? 'px-2.5 py-1.5' : 'px-3 py-2'}`} style={undefined} aria-label="Models today">
       <div className={`flex ${sm ? 'flex-nowrap' : 'flex-wrap'} items-baseline justify-between gap-x-2 shrink-0`}>
         <span className={`${sm || fit ? 'text-fs-13' : 'text-fs-18'} leading-tight font-extrabold uppercase tracking-wide text-white/90 whitespace-nowrap`}>{sm ? 'Models' : fit ? `Models today · ${list.length}` : 'Models today'}</span>
       </div>
-      <div ref={boxRef} className={`relative min-h-0 overflow-hidden ${clipNow ? '' : 'flex-1'} ${sm || fit ? 'mt-0.5' : 'mt-1.5'}`} style={clipNow ? { height: clipNow } : undefined}>
+      <div ref={boxRef} className={`relative min-h-0 overflow-hidden ${clipNow ? '' : 'flex-1'} ${sm || fit ? 'mt-0.5' : 'mt-1.5'}`} style={fit ? { height: FIT_BOX, flex: 'none' } : clipNow ? { height: clipNow } : undefined}>
         {!list.length && <div className={`${sm ? 'text-fs-11' : 'text-fs-18'} font-semibold text-slate-300`}>No pieces yet</div>}
         {list.length > 0 && (
           <ul ref={listRef} className={`${cols > 1 ? 'grid' : 'flex flex-col'} ${sm ? 'gap-[3px]' : fit ? 'gap-1' : 'gap-1.5'}`} style={{ ...(cols > 1 ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: 10 } : null), ...(roll ? { transform: `translateY(-${offset}px)`, transition: anim ? 'transform .7s ease' : 'none' } : null) }}>

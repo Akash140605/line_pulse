@@ -1,42 +1,44 @@
 import { describe, it, expect } from 'vitest';
-import { lineCost, costOf, rs, rsShort } from '../src/utils/lossCost';
+import { lineTimeRs, reworkRate, DEFAULT_REWORK_RS, rs, rsShort } from '../src/utils/lossCost';
 
-const rates = { lines: { 1: { men: 40, manHour: 100, piece: 500, rework: 50, dismantle: 300, reject: 2000 }, 2: { men: 0, manHour: 100 } } };
+const hpr = { rate: 65, otFrom: '18:00', otX: 2 };
+const day = (date, rows, speedMin = 0, qty = 100) => ({ date, byLine: { 1: { rows, total: { speedMin, qty } } } });
 
-describe('loss in rupees', () => {
-  it('rates of a line: missing or bad numbers are 0', () => {
-    expect(costOf(rates, 2)).toEqual({ men: 0, manHour: 100, piece: 0, rework: 0, dismantle: 0, reject: 0 });
-    expect(costOf({ lines: { 3: { men: 'x', manHour: -5 } } }, 3).men).toBe(0);
-    expect(costOf(null, 1).manHour).toBe(0);
+describe('loss in rupees (HPR formula)', () => {
+  it('rework rate: 55 unless the admin sets another (0 is a rate too)', () => {
+    expect(DEFAULT_REWORK_RS).toBe(55);
+    expect([reworkRate(null), reworkRate({}), reworkRate({ rework: 70 }), reworkRate({ rework: 0 }), reworkRate({ rework: 'x' })]).toEqual([55, 55, 70, 0, 55]);
   });
-  it('availability and performance: lost hours × people × ₹ per man-hour', () => {
-    const x = lineCost({ line: 1, idleMin: 90, speedMin: 30, stdSec: 20, rates });
-    expect(x.hourRate).toBe(4000);
-    expect(x.availRs).toBe(6000);    // 1.5 h × 40 × 100
-    expect(x.perfRs).toBe(2000);     // 0.5 h × 40 × 100
+  it('idle time: minutes ÷ 60 × manpower of the Morning entry × ₹ 65', () => {
+    const R = { days: [day('2026-11-02', [{ hour: 10, lossMin: 30 }, { hour: 11, lossMin: 30 }])] };
+    const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 40 } }, hpr);
+    expect(x.idleMin).toBe(60);
+    expect(x.availRs).toBe(2600);   // 1 h × 40 × 65
+    expect(x.noMpMin).toBe(0);
   });
-  it('quality: passed rework, dismantle and rejects at their own rate (a dismantled piece is not counted as passed rework)', () => {
-    const x = lineCost({ line: 1, rework: 10, dismantle: 4, rejects: 1, rates });
-    expect(x.passed).toBe(6);
-    expect([x.reworkRs, x.dismantleRs, x.rejectRs, x.qualRs]).toEqual([300, 1200, 2000, 3500]);
+  it('overtime hours cost the HPR overtime factor', () => {
+    const R = { days: [day('2026-11-02', [{ hour: 18, lossMin: 60 }])] };
+    expect(lineTimeRs(R, 1, { '2026-11-02|1': { mp: 10 } }, hpr).availRs).toBe(1300);   // 1 h × 10 × 65 × 2
   });
-  it('loss ₹ = the three added; pieces not made are shown beside, not added', () => {
-    const x = lineCost({ line: 1, idleMin: 90, speedMin: 30, stdSec: 20, rework: 10, dismantle: 4, rejects: 1, rates });
-    expect(x.lossRs).toBe(11500);
-    expect(x.lostPcs).toBe(360);            // 120 min × 60 ÷ 20 s
-    expect(x.notEarnedRs).toBe(180000);
+  it('speed loss of the day: no overtime factor', () => {
+    const R = { days: [day('2026-11-02', [], 120)] };
+    const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 20 } }, hpr);
+    expect(x.speedMin).toBe(120); expect(x.perfRs).toBe(2600);   // 2 h × 20 × 65
   });
-  it('no standard cycle: lost pieces not known; no rates: ₹ 0 and flagged', () => {
-    const x = lineCost({ line: 2, idleMin: 60, speedMin: 0, stdSec: null, rework: 3, rates });
-    expect(x.lostPcs).toBe(null); expect(x.notEarnedRs).toBe(null);
-    expect(x.lossRs).toBe(0);
-    expect([x.noTimeRate, x.noQualRate, x.noPieceRate]).toEqual([true, true, true]);
+  it('a day without a Morning entry: the minutes count, their ₹ is not known', () => {
+    const R = { days: [day('2026-11-02', [{ hour: 10, lossMin: 30 }], 15), day('2026-11-03', [{ hour: 10, lossMin: 60 }])] };
+    const x = lineTimeRs(R, 1, { '2026-11-03|1': { mp: 10 } }, hpr);
+    expect(x.idleMin).toBe(90); expect(x.noMpMin).toBe(45);
+    expect(x.availRs).toBe(650); expect(x.perfRs).toBe(0);
+  });
+  it('future and closed hours are left out', () => {
+    const R = { days: [day('2026-11-02', [{ hour: 10, lossMin: 30, future: true }, { hour: 11, lossMin: 30, closed: true }])] };
+    expect(lineTimeRs(R, 1, { '2026-11-02|1': { mp: 10 } }, hpr).idleMin).toBe(0);
   });
   it('rupees the Indian way', () => {
     expect(rs(123456.4)).toBe('₹ 1,23,456');
     expect(rsShort(250000)).toBe('₹ 2.50 L');
     expect(rsShort(12500000)).toBe('₹ 1.25 Cr');
-    expect(rsShort(999)).toBe('₹ 999');
     expect(rs(null)).toBe('—');
   });
 });

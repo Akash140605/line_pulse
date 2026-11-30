@@ -327,9 +327,6 @@ function FtyTable({ rows, rtyT, target }) {
   const H = 'border border-white/40 px-0.5 py-1 text-center text-fs-11 font-extrabold leading-tight text-white';
   const C = 'whitespace-nowrap border border-slate-300 px-0.5 py-[3px] text-center font-mono text-fs-12';
   const p2d = (v) => (v == null ? '—' : `${(v * 100).toFixed(2)}%`);
-  // 30-11-2026: heat scale — the most defects of a stage on one line-day, and the largest FPY loss
-  const hiN = Math.max(1, ...days.flatMap((d) => d.rows.flatMap((r) => r.stages)));
-  const hiL = Math.max(1e-9, ...days.flatMap((d) => d.rows.flatMap((r) => r.fpy.map((v) => (v == null ? 0 : 1 - v)))));
   return (
     <section className={card} aria-label="Stage wise FPY and RTY" data-testid="qd-fty">
       <Title right={`stage FPY = 1 − stage defects ÷ production · Dismantle = Part (IQC) defects · RTY = product of the 6 stage FPYs · target ${target}%`}>Stage wise FPY &amp; RTY · day by day</Title>
@@ -367,8 +364,8 @@ function FtyTable({ rows, rtyT, target }) {
                   {k === 0 && <td rowSpan={d.rows.length} className={`${C} bg-white align-middle font-extrabold`}>{nf(d.total)}</td>}
                   <td className={`${C} font-bold ${r.defects ? 'text-red-700' : 'text-slate-400'}`}>{nf(r.defects)}</td>
                   <td className={`${C} font-bold ${r.dismantle ? 'text-slate-900' : 'text-slate-400'}`}>{r.dismantle == null ? 0 : nf(r.dismantle)}</td>
-                  {r.stages.map((n, s) => <td key={`n${s}`} className={`${C} ${n ? 'font-bold text-slate-900' : ''}`} style={n ? { background: `rgba(220, 38, 38, ${(0.07 + 0.38 * Math.min(1, n / hiN)).toFixed(3)})` } : undefined}>{n || ''}</td>)}
-                  {r.fpy.map((v, s) => <td key={`f${s}`} className={`${C} ${v != null && v < 1 ? 'text-slate-900' : 'text-slate-400'}`} style={v != null && v < 1 ? { background: `rgba(217, 119, 6, ${(0.05 + 0.3 * Math.min(1, (1 - v) / hiL)).toFixed(3)})` } : undefined}>{p2d(v)}</td>)}
+                  {r.stages.map((n, s) => <td key={`n${s}`} className={`${C} ${n ? 'font-bold text-red-700' : ''}`}>{n || ''}</td>)}
+                  {r.fpy.map((v, s) => <td key={`f${s}`} className={`${C} ${v != null && v < 1 ? 'text-slate-900' : 'text-slate-400'}`}>{p2d(v)}</td>)}
                   <td className={`${C} text-slate-500`}>{Number(target).toFixed(2)}%</td>
                   <td className={C}><span className={`lp-pill ${r.rty >= rtyT ? 'lp-pill-ok' : 'lp-pill-bad'}`}>{p2d(r.rty)}</span></td>
                 </tr>
@@ -391,8 +388,6 @@ function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
   const bar = (v, t) => (v == null ? '#CBD5E1' : v >= t ? '#16A34A' : '#EB5757');
   const worst = a.fpy.map((v, i) => [v, i]).filter(([v]) => v != null && v < 1).sort((p, q) => p[0] - q[0])[0];
   const totalDef = a.stages.reduce((x, n) => x + n, 0);
-  const hiLine = Math.max(1, ...S.lines.flatMap((x) => x.stages));   // 30-11-2026: heat of the line × stage cells
-  const heat = (n, hi) => (n ? { background: `rgba(220, 38, 38, ${(0.06 + 0.3 * Math.min(1, n / hi)).toFixed(3)})` } : undefined);
   return (
     <section className={card} aria-label="Assembly stages">
       <div className="lp-vh mb-2">
@@ -435,7 +430,7 @@ function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
                 <td className="px-2 py-1.5 font-bold">{KPI_LINES.find((k) => k.line === r.line)?.label || `Line ${r.line}`}</td>
                 <td className="px-2 py-1.5 text-right font-mono">{nf(r.qty)}</td>
                 {r.fpy.map((v, i) => (
-                  <td key={i} onClick={() => onPick(i, r.line)} style={heat(r.stages[i], hiLine)} className={`cursor-pointer px-2 py-1.5 text-right font-mono hover:bg-blue-50 ${r.stages[i] ? `font-bold ${tone(v, stT)}` : 'text-slate-400'}`} title={`${r.stages[i]} pcs — click for the details`}>
+                  <td key={i} onClick={() => onPick(i, r.line)} className={`cursor-pointer px-2 py-1.5 text-right font-mono hover:bg-blue-50 ${r.stages[i] ? `font-bold ${tone(v, stT)}` : 'text-slate-400'}`} title={`${r.stages[i]} pcs — click for the details`}>
                     {r.qty ? ypc(v) : '—'}{r.stages[i] ? <span className="ml-1 text-fs-11 font-semibold text-slate-600">({r.stages[i]})</span> : null}
                   </td>
                 ))}

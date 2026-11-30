@@ -723,6 +723,20 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
   const byNeed = (small || fitHours) && !scroll;
   const tight = scroll || small || slotW < 60;
   const slotOf = (r) => (scroll ? minW(r) : byNeed ? minW(r) * kNeed : slotW * (small && isFut(r) ? 0.45 : 1));
+  // 30-11-2026: ONE number size in the whole chart — when any hour is too narrow for its two numbers at the normal size, every
+  // hour's numbers take the size that fits the narrowest one (was: big in the wide hours, small in the narrow ones)
+  const uniFs = (() => {
+    if (!hourTargets) return null;
+    let need = false, f = 99;
+    for (const r of rows) {
+      const t = tg(r.hour); if (t == null || !(r.quantity > 0) || splitOf(r)) continue;
+      const S = slotOf(r); if (S < 34) continue;
+      const tl = String(t).length, ml = String(r.quantity).length;
+      if (S < tl * 0.6 * 13 + ml * 0.6 * 14 + 12) need = true;
+      f = Math.min(f, ((Math.min(S, 150) * 0.9 - 4) / 2 + 1) / (0.62 * Math.max(tl, ml)));
+    }
+    return need ? Math.max(8.5, Math.min(12.5, f)) : null;
+  })();
   const barAreaH = Math.max(0, box.h - (small ? 36 : 30));   // the hour label and the % under each bar
   const [edge, setEdge] = useState({ l: false, r: false });   // scrolling hours: more to see on the left / right
   const onScroll = (e) => {
@@ -887,7 +901,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                   // 26-11-2026: an hour too narrow for the target and the made number side by side (2 cards a row on a laptop):
                   // one number only — the pieces made, centred over the hour above the taller bar, never wider than the hour.
                   // The target still shows as the grey bar and in the hour's popup. (Numbers ran into the next hour's.)
-                  const narrow = both && !split && S < (String(t).length * 0.6 * FT + String(main).length * 0.6 * FM + 12);
+                  const narrow = both && !split && (uniFs != null || S < (String(t).length * 0.6 * FT + String(main).length * 0.6 * FM + 12));
                   const one = narrow && S < 34;   // 30-11-2026 (big 2-line card): from 38 px both numbers stay level over their bars (smaller), not upright
                   const oneFs = Math.max(9, Math.min(FM, (S - 3) / (0.6 * String(main).length)));
                   const clash = !one && both && hit(lab(0, t, FT), lab(1, main, FM));
@@ -909,7 +923,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                       {one && <span className="pointer-events-none absolute inset-x-0 z-10 text-center font-mono font-extrabold leading-none tabular-nums tracking-tighter text-sky-100 whitespace-nowrap" data-testid="one-number" style={{ bottom: `calc(${(Math.max(t, main) / max) * TOP}% + 2px)`, fontSize: `${oneFs.toFixed(1)}px` }}>{main}</span>}
                       <div className={`h-full w-full ${split ? 'max-w-[190px]' : 'max-w-[150px]'} flex items-end justify-center ${small ? 'gap-[3px] px-[2px]' : 'gap-[5%] px-[5%]'}`}>
                         <div className="flex-1 min-w-0 h-full flex flex-col items-center justify-end" aria-label={t != null ? `Target ${t} pieces` : undefined}>
-                          {t != null && !tIn && !one && <span className={`font-mono tabular-nums leading-none mb-0.5 whitespace-nowrap ${small ? `${nf} font-bold tracking-tighter text-slate-300` : 'text-fs-14 font-bold text-slate-200'}`} style={shrink ? { fontSize: `${Math.min(FT, fitPx(0, t, 99) - 0.5).toFixed(1)}px` } : undefined} aria-label={`Target ${t}`}>{t}</span>}
+                          {t != null && !tIn && !one && <span className={`font-mono tabular-nums leading-none mb-0.5 whitespace-nowrap ${small ? `${nf} font-bold tracking-tighter text-slate-300` : 'text-fs-14 font-bold text-slate-200'}`} style={uniFs != null && !split ? { fontSize: `${uniFs.toFixed(1)}px` } : shrink ? { fontSize: `${Math.min(FT, fitPx(0, t, 99) - 0.5).toFixed(1)}px` } : undefined} aria-label={`Target ${t}`}>{t}</span>}
                           {t != null && (
                             <div className="relative w-full rounded-t" style={{ height: `${(t / max) * TOP}%`, minHeight: 3, background: TGTc }}>
                               {/* 30-11-2026: a narrow hour shows one number on top (the pieces made) — the target is written inside its grey bar, upright */}
@@ -919,7 +933,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                           )}
                         </div>
                         <div className="flex-1 min-w-0 h-full flex flex-col items-center justify-end">
-                          {!mIn && !one && <span className={`font-mono tabular-nums leading-none mb-0.5 whitespace-nowrap font-extrabold ${small ? `${rows.length > 12 || tight ? 'text-fs-13' : 'text-fs-14'} tracking-tighter` : 'text-fs-14'} ${main ? 'text-sky-100' : 'text-slate-400'}`} style={shrink ? { fontSize: `${Math.min(FM, fitPx(1, main, 99) - 0.5).toFixed(1)}px` } : undefined} aria-label={split ? `${main} pieces with a target` : undefined}>{future && !r.quantity ? '' : main}</span>}
+                          {!mIn && !one && <span className={`font-mono tabular-nums leading-none mb-0.5 whitespace-nowrap font-extrabold ${small ? `${rows.length > 12 || tight ? 'text-fs-13' : 'text-fs-14'} tracking-tighter` : 'text-fs-14'} ${main ? 'text-sky-100' : 'text-slate-400'}`} style={uniFs != null && !split ? { fontSize: `${uniFs.toFixed(1)}px` } : shrink ? { fontSize: `${Math.min(FM, fitPx(1, main, 99) - 0.5).toFixed(1)}px` } : undefined} aria-label={split ? `${main} pieces with a target` : undefined}>{future && !r.quantity ? '' : main}</span>}
                           <div className={`relative w-full rounded-t transition-all duration-500 ${on ? 'ring-2 ring-white' : ''} ${cur ? 'lp-curbar' : ''}`}
                             style={{ height: `${mPct}%`, minHeight: main > 0 ? 3 : 0, background: col }}>
                             {ntTop > 0 && <div className="absolute inset-x-0 top-0 rounded-t" style={{ height: `${ntTop}%`, minHeight: 3, background: NO_CYCLE, borderBottom: '1px solid #fff' }} data-testid="no-cycle-top" aria-label={`${nt} pieces of a model without a cycle time`} />}

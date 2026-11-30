@@ -123,6 +123,9 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
     setF((prev) => { for (const k of Object.keys(o)) if (prev[k]?.dirty && !o[k].saved) o[k] = prev[k]; return o; });
   }, [top.map((t) => rcaKey(t)).join(), D.ent.rca, lastOf]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k, field, v) => setF((o) => ({ ...o, [k]: { ...o[k], [field]: v, dirty: true, auto: false, from: { ...(o[k]?.from || {}), [field]: undefined } } }));
+  const [openK, setOpenK] = useState(() => new Set());   // 30-11-2026: the rows whose RCA form is open (the table above stays as the summary)
+  useEffect(() => { setOpenK(new Set()); }, [date, line, kind]);
+  const toggleOpen = (k) => setOpenK((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const sameDept = (a, b) => deptName(a).toLowerCase() === deptName(b).toLowerCase();
@@ -203,9 +206,35 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
 
         {top.length > 0 && (
           <section className="flex flex-col gap-2" aria-label="CAPA rows" data-testid="capa-table">
-            {/* 27-11-2026: one card per defect / reason — the facts on top, the form below (no side scrolling) */}
+            {/* 30-11-2026: the day's defects / reasons as ONE table (the summary stays on top); "Start RCA" opens the form of that row below */}
+            <div className="no-print overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+              <table className="w-full border-collapse text-fs-13" data-testid="capa-list">
+                <thead><tr className="bg-slate-50 text-left text-fs-12 font-extrabold text-slate-700">
+                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', 'Written at the entry', 'RCA', ''].map((h, i) => <th key={i} className="whitespace-nowrap border-b border-slate-200 px-2 py-1.5">{h}</th>)}
+                </tr></thead>
+                <tbody>{top.map((t, i) => {
+                  const k = rcaKey(t), r = f[k] || {}, isOpen = openK.has(k);
+                  const c = 'border-b border-slate-100 px-2 py-1.5 align-top';
+                  const state = r.dirty ? ['not saved', 'bg-amber-100 text-amber-800'] : r.saved ? [r.status === 'closed' ? 'closed' : 'RCA saved', 'bg-emerald-100 text-emerald-800'] : ['RCA pending', 'bg-slate-100 text-slate-700'];
+                  return (
+                    <tr key={k} data-testid="capa-list-row" style={isOpen ? { background: '#EFF6FF' } : undefined}>
+                      <td className={`${c} font-mono font-bold text-slate-500`}>{i + 1}</td>
+                      <td className={`${c} font-extrabold text-slate-900`}>{t.reason}</td>
+                      <td className={`${c} font-semibold`}>{t.dept}</td>
+                      <td className={`${c} font-mono font-bold text-red-700`}>{unit === 'min' ? hm(t.value) : nf(t.value)}</td>
+                      {kind === 'rework' && <><td className={`${c} font-mono font-bold text-emerald-700`}>{nf(Math.max(0, t.value - t.dis))}</td><td className={`${c} font-mono font-bold ${t.dis ? 'text-amber-700' : 'text-slate-400'}`}>{nf(t.dis)}</td><td className={c}>{[...t.stages.keys()].join(', ')}</td></>}
+                      <td className={`${c} font-mono`}>{[...t.models.entries()].sort((a, b) => b[1] - a[1]).map(([m, v]) => <div key={m} className="whitespace-nowrap">{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
+                      <td className={`${c} font-mono`}>{[...t.hours.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => <div key={h} className="whitespace-nowrap">{hh(h)} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
+                      <td className={`${c} text-slate-700`} style={{ minWidth: 150 }}>{[tidy(t.cause), tidy(t.action)].filter(Boolean).join(' → ') || <span className="text-slate-400">—</span>}</td>
+                      <td className={c}><span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-fs-12 font-bold ${state[1]}`}>{state[0]}</span></td>
+                      <td className={`${c} text-right`}><button type="button" data-testid="capa-start" aria-expanded={isOpen} onClick={() => toggleOpen(k)} className={`whitespace-nowrap rounded-md px-2.5 py-1 text-fs-13 font-bold ${isOpen ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{isOpen ? 'Close' : r.saved ? 'Open RCA' : canWrite(t) ? 'Start RCA' : 'View'}</button></td>
+                    </tr>);
+                })}</tbody>
+              </table>
+            </div>
             {top.map((t, i) => {
               const k = rcaKey(t), r = f[k] || {}, can = canWrite(t);
+              if (!openK.has(k)) return null;
               const nW = (r.whys || []).filter((w) => tidy(w)).length;
               const miss = r.dirty ? missingOf(r) : [];
               const facts = 'text-fs-11 font-bold uppercase tracking-wide text-slate-500';

@@ -362,7 +362,11 @@ function FtyTable({ rows, rtyT, target }) {
                   <td className={`${C} font-sans font-semibold text-slate-800`}>{r.label}</td>
                   <td className={C}>{nf(r.qty)}</td>
                   {k === 0 && <td rowSpan={d.rows.length} className={`${C} bg-white align-middle font-extrabold`}>{nf(d.total)}</td>}
-                  <td className={`${C} font-bold ${r.defects ? 'text-red-700' : 'text-slate-400'}`}>{nf(r.defects)}</td>
+                  {/* 30-11-2026: the defects of a day and line → its Daily CAPA sheet (RCA / CAPA of those defects) */}
+                  <td className={`${C} font-bold ${r.defects ? 'text-red-700' : 'text-slate-400'}`}>{r.defects ? (
+                    <button type="button" data-testid="qd-open-capa" title={`Open the Daily CAPA sheet of ${dmy(d.date)}, ${r.label} — RCA / CAPA of these defects`} className="font-mono font-bold text-red-700 underline decoration-dotted underline-offset-2 hover:text-red-900"
+                      onClick={() => { try { sessionStorage.setItem('lp:capa-open', JSON.stringify({ date: d.date, line: String(r.line) })); } catch { /* private mode */ } window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page: 'capaday' } })); }}>{nf(r.defects)}</button>
+                  ) : nf(r.defects)}</td>
                   <td className={`${C} font-bold ${r.dismantle ? 'text-slate-900' : 'text-slate-400'}`}>{r.dismantle == null ? 0 : nf(r.dismantle)}</td>
                   {r.stages.map((n, s) => <td key={`n${s}`} className={`${C} ${n ? 'font-bold text-red-700' : ''}`}>{n || ''}</td>)}
                   {r.fpy.map((v, s) => <td key={`f${s}`} className={`${C} ${v != null && v < 1 ? 'text-slate-900' : 'text-slate-400'}`}>{p2d(v)}</td>)}

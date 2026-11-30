@@ -42,11 +42,20 @@ function tunnel_url_from_log(string $log): ?string
     return strtolower((string)end($m[0]));
 }
 
-/** this web server as cloudflared reaches it */
-function tunnel_target(): string
+/**
+ * Where the tunnel leads: the REMOTE DOOR of this PC (Apache conf/extra/linepulse-remote.conf, 127.0.0.1:8090) — never the
+ * plant's own port. Only through the door Dixon MES is read only for the visitor, only the app and its API open (not
+ * phpMyAdmin or anything else of this XAMPP), and a login from the tunnel's address is accepted.
+ */
+const TUNNEL_DOOR_PORT = 8090;
+function tunnel_target(): string { return 'http://localhost:' . TUNNEL_DOOR_PORT; }
+/** is the remote door listening? */
+function tunnel_door_open(): bool
 {
-    $p = (int)($_SERVER['SERVER_PORT'] ?? 8080);
-    return 'http://localhost:' . ($p >= 1 && $p <= 65535 ? $p : 8080);
+    $c = @fsockopen('127.0.0.1', TUNNEL_DOOR_PORT, $e, $m, 1.0);
+    if (!$c) return false;
+    fclose($c);
+    return true;
 }
 
 /** the arguments of cloudflared for a kind of tunnel (the program path is put before them) */
@@ -58,29 +67,37 @@ function tunnel_args(string $mode, string $log, string $target): array
 
 function tunnel_log_path(): string { return store_dir() . DIRECTORY_SEPARATOR . TUNNEL_LOG; }
 
-/** is a cloudflared process running on this PC? */
-function tunnel_running(): bool
+/** how many cloudflared processes run on this PC */
+function tunnel_count(): int
 {
-    if (stripos(PHP_OS_FAMILY, 'Windows') === 0) {
-        $o = (string)@shell_exec('tasklist /FI "IMAGENAME eq cloudflared.exe" /NH 2>NUL');
-        return stripos($o, 'cloudflared.exe') !== false;
-    }
-    return trim((string)@shell_exec('pgrep -x cloudflared 2>/dev/null')) !== '';
+    if (stripos(PHP_OS_FAMILY, 'Windows') === 0) return substr_count(strtolower((string)@shell_exec('tasklist /FI "IMAGENAME eq cloudflared.exe" /NH 2>NUL')), 'cloudflared.exe');
+    return count(array_filter(explode("\n", trim((string)@shell_exec('pgrep -x cloudflared 2>/dev/null')))));
 }
+/** is THE tunnel of the panel running — the process it started (its number is kept in the store) */
+function tunnel_pid_alive($pid): bool
+{
+    $pid = (int)$pid;
+    if ($pid <= 0) return false;
+    if (stripos(PHP_OS_FAMILY, 'Windows') === 0) return stripos((string)@shell_exec('tasklist /FI "PID eq ' . $pid . '" /NH 2>NUL'), 'cloudflared.exe') !== false;
+    return trim((string)@shell_exec('ps -p ' . $pid . ' -o comm= 2>/dev/null')) === 'cloudflared';
+}
+/** the panel's own tunnel is running */
+function tunnel_running(): bool { return tunnel_pid_alive(store_read('tunnel', [])['pid'] ?? 0); }
 
 /** what the admin panel shows, from the saved state — never the token itself (pure: the tests call it with made-up values) */
-function tunnel_status_of(array $st, array $sec, bool $running, ?string $log, bool $installed, string $target, ?string $liveHost = null): array
+function tunnel_status_of(array $st, array $sec, bool $running, ?string $log, bool $installed, string $target, ?string $liveHost = null, int $others = 0): array
 {
     $mode = in_array(($st['mode'] ?? ''), ['quick', 'named'], true) ? $st['mode'] : null;
-    $ours = $running && $mode !== null && !empty($st['startedAt']);   // false: a cloudflared started outside the panel (its address is not known here)
+    $ours = $running && $mode !== null && !empty($st['startedAt']);   // the tunnel the panel started
     $host = tunnel_host_clean($st['hostname'] ?? '');
     $url = null;
     if ($ours && $mode === 'quick' && $log !== null) $url = tunnel_url_from_log($log);
     if ($ours && $mode === 'named' && $host !== '') $url = 'https://' . $host;
     // a quick tunnel says its own address on its local status port — also one that was started outside the panel
-    $live = $running && $url === null && $liveHost !== null && $liveHost !== '';
+    $live = !$ours && $others > 0 && $liveHost !== null && $liveHost !== '';
     if ($live) $url = 'https://' . $liveHost;
-    return ['installed' => $installed, 'running' => $running, 'mode' => $ours ? $mode : ($live ? 'quick' : null), 'url' => $url, 'ours' => $ours,
+    return ['installed' => $installed, 'running' => $ours || $others > 0, 'mode' => $ours ? $mode : ($live ? 'quick' : null), 'url' => $url, 'ours' => $ours,
+        'others' => $others,   // cloudflared processes on this PC that the panel did not start (e.g. one left running in a command window)
         'startedAt' => $ours ? (string)($st['startedAt'] ?? '') : '', 'by' => $ours ? (string)($st['by'] ?? '') : '',
         'hostname' => $host, 'hasToken' => tunnel_token_ok($sec['token'] ?? null), 'target' => $target,
         'stoppedAt' => (string)($st['stoppedAt'] ?? ''),
@@ -90,12 +107,13 @@ function tunnel_status_of(array $st, array $sec, bool $running, ?string $log, bo
 function tunnel_status(): array
 {
     $st = store_read('tunnel', []);
-    $running = tunnel_running();
+    $sec = store_read('tunnel_secret', []);
+    $running = tunnel_pid_alive($st['pid'] ?? 0);
+    $others = max(0, tunnel_count() - ($running ? 1 : 0));
     $log = null;
     if ($running && ($st['mode'] ?? '') === 'quick') { $l = @file_get_contents(tunnel_log_path(), false, null, 0, 400000); $log = $l === false ? null : $l; }
-    $s = tunnel_status_of($st, store_read('tunnel_secret', []), $running, $log, tunnel_exe() !== null, tunnel_target());
-    if ($running && $s['url'] === null) $s = tunnel_status_of($st, store_read('tunnel_secret', []), $running, $log, $s['installed'], $s['target'], tunnel_live_host());
-    return $s;
+    $s = tunnel_status_of($st, $sec, $running, $log, tunnel_exe() !== null, tunnel_target(), !$running && $others > 0 ? tunnel_live_host() : null, $others);
+    return $s + ['door' => tunnel_door_open()];
 }
 
 /** the host name in the answer of cloudflared's local status port (/quicktunnel): {"hostname":"x.trycloudflare.com"} — else null */
@@ -117,33 +135,49 @@ function tunnel_live_host(): ?string
     return null;
 }
 
-/** start cloudflared in the background (Windows: start /B). Returns an error text or null. */
+/**
+ * Start cloudflared in the background — no window, not tied to a command prompt (Windows: Start-Process -WindowStyle Hidden;
+ * its process number is kept so that exactly this process is watched and stopped). Returns an error text or null.
+ */
 function tunnel_start(string $mode, string $by): ?string
 {
     $exe = tunnel_exe();
     if (!$exe) return 'cloudflared is not installed on this PC.';
-    if (tunnel_running()) return 'A tunnel is already running — stop it first.';
+    if (tunnel_running()) return 'The tunnel is already running — stop it first.';
+    if (!tunnel_door_open()) return 'The remote door of this PC (port ' . TUNNEL_DOOR_PORT . ') is not open — the tunnel is only allowed to lead there.';
     if ($mode === 'named') {
         $tok = store_read('tunnel_secret', [])['token'] ?? null;
         if (!tunnel_token_ok($tok)) return 'No tunnel token saved yet — save the token of the named tunnel first.';
         putenv('TUNNEL_TOKEN=' . $tok);   // cloudflared reads it from the environment: not visible in the process list
     } else { putenv('TUNNEL_TOKEN'); $mode = 'quick'; }
     $log = tunnel_log_path();
+    $real = realpath(dirname($log)); if ($real) $log = $real . DIRECTORY_SEPARATOR . TUNNEL_LOG;
+    if (preg_match('/[\'"`$\s]/', $log) || preg_match('/[\'"`$]/', $exe)) { putenv('TUNNEL_TOKEN'); return 'The tunnel cannot be started from this folder (its path has a space or a quote).'; }
     @file_put_contents($log, '');   // a fresh log: the address read from it is the one of THIS start
-    $args = implode(' ', array_map('escapeshellarg', tunnel_args($mode, $log, tunnel_target())));
-    if (stripos(PHP_OS_FAMILY, 'Windows') === 0) @pclose(@popen('start "" /B ' . escapeshellarg($exe) . ' ' . $args . ' >NUL 2>&1', 'r'));
-    else @exec(escapeshellarg($exe) . ' ' . $args . ' >/dev/null 2>&1 &');
+    $args = tunnel_args($mode, $log, tunnel_target());
+    $pid = 0;
+    if (stripos(PHP_OS_FAMILY, 'Windows') === 0) {
+        $ps = "(Start-Process -FilePath '" . $exe . "' -ArgumentList '" . implode(' ', $args) . "' -WindowStyle Hidden -PassThru).Id";
+        $out = []; @exec('powershell -NoProfile -NonInteractive -WindowStyle Hidden -Command "' . $ps . '" 2>NUL', $out);
+        $pid = (int)trim((string)end($out));
+    } else {
+        $pid = (int)trim((string)@shell_exec(escapeshellarg($exe) . ' ' . implode(' ', array_map('escapeshellarg', $args)) . ' >/dev/null 2>&1 & echo $!'));
+    }
     putenv('TUNNEL_TOKEN');
-    store_update('tunnel', fn(array $d) => ['mode' => $mode, 'startedAt' => function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'), 'by' => $by, 'keep' => true] + $d, []);
+    if ($pid <= 0) return 'cloudflared could not be started.';
+    store_update('tunnel', fn(array $d) => ['mode' => $mode, 'pid' => $pid, 'startedAt' => function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'), 'by' => $by, 'keep' => true] + $d, []);
     return null;
 }
 
-/** stop every cloudflared on this PC */
+/** stop the panel's own tunnel (exactly its process) */
 function tunnel_stop(): void
 {
-    if (stripos(PHP_OS_FAMILY, 'Windows') === 0) @shell_exec('taskkill /F /IM cloudflared.exe 2>NUL');
-    else @shell_exec('pkill -x cloudflared 2>/dev/null');
-    store_update('tunnel', function (array $d) { unset($d['startedAt'], $d['by']); $d['keep'] = false; $d['stoppedAt'] = function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'); return $d; }, []);
+    $pid = (int)(store_read('tunnel', [])['pid'] ?? 0);
+    if ($pid > 0 && tunnel_pid_alive($pid)) {
+        if (stripos(PHP_OS_FAMILY, 'Windows') === 0) @shell_exec('taskkill /F /PID ' . $pid . ' 2>NUL');
+        else @shell_exec('kill ' . $pid . ' 2>/dev/null');
+    }
+    store_update('tunnel', function (array $d) { unset($d['startedAt'], $d['by'], $d['pid']); $d['keep'] = false; $d['stoppedAt'] = function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'); return $d; }, []);
 }
 
 /**

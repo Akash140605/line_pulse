@@ -36,7 +36,7 @@ export default function TunnelPage() {
   const copy = async () => { try { await navigator.clipboard.writeText(t.url); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* no clipboard */ } };
 
   if (!t && !err) return <div className={`${card} text-fs-14 font-semibold text-slate-600`}>Reading the tunnel status…</div>;
-  const run = !!t?.running;
+  const run = !!t?.ours;   // the tunnel this page started (another cloudflared on the PC is shown as a warning)
   return (
     <div className="flex flex-col gap-3" role="region" aria-label="Remote access" data-testid="tunnel-page" style={{ maxWidth: 980 }}>
       {err && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-fs-14 font-semibold text-red-800">{err}</div>}
@@ -47,11 +47,17 @@ export default function TunnelPage() {
             <div className="min-w-0 flex-1">
               <div className="text-fs-18 font-extrabold text-slate-900" data-testid="tunnel-state">{run ? 'Tunnel is running' : 'Tunnel is stopped'}{run && t.mode ? <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-bold uppercase text-slate-700">{t.mode === 'named' ? 'named' : 'quick'}</span> : null}</div>
               <div className="text-fs-13 font-semibold text-slate-600">
-                {!t.installed ? 'cloudflared is not installed on this PC.' : run ? (t.ours ? `Started ${t.startedAt}${t.by ? ` by ${t.by}` : ''} · reaches ${t.target}` : (t.url ? 'Started outside this page (on the PC itself).' : 'Started outside this page — its address is not known here.')) : `Dixon MES can be opened from outside the plant only while the tunnel runs.${t.stoppedAt ? ` Last stopped ${t.stoppedAt}.` : ''}`}
+                {!t.installed ? 'cloudflared is not installed on this PC.' : run ? `Runs in the background · started ${t.startedAt}${t.by ? ` by ${t.by}` : ''} · leads to the remote door (${t.target.replace('http://', '')})` : `Dixon MES can be opened from outside the plant only while the tunnel runs.${t.stoppedAt ? ` Last stopped ${t.stoppedAt}.` : ''}`}
               </div>
             </div>
             <button type="button" onClick={load} className={`${btn} border border-slate-300 bg-white text-slate-700 hover:bg-slate-100`} aria-label="Read the status again"><RefreshCw size={15} aria-hidden="true" /> Refresh</button>
           </div>
+          {t.door === false && <p role="alert" className="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">The remote door of this PC ({t.target.replace('http://', '')}) is not open — the tunnel may only lead there, so it cannot be started. Apache has to be running with its remote-door settings.</p>}
+          {t.others > 0 && (
+            <p role="alert" data-testid="tunnel-other" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 font-semibold text-amber-900">
+              {t.others === 1 ? 'Another cloudflared is' : `${t.others} other cloudflared are`} running on this PC that this page did not start (for example in a command window){!run && t.url ? <> — its address: <span className="font-mono">{t.url}</span></> : null}.
+              {' '}If it leads to the plant port (8080) instead of the remote door, logins through it are refused and it shows every site of this PC's web server. Close it on the PC; use the tunnel of this page.
+            </p>)}
           {run && t.url && (
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2">
               <span className="text-fs-12 font-extrabold uppercase text-emerald-800">Address</span>

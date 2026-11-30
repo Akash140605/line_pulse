@@ -986,7 +986,10 @@ function TvModels({ list, running, total, sm = false, cols = 1, fit = false, max
       const g = sm ? 3 : 6;
       const firsts = [...ul.children].slice(0, list.length).filter((_, i) => i % cols === 0);
       const h = firsts.reduce((a, el) => a + el.offsetHeight, 0) + Math.max(0, firsts.length - 1) * g;
-      const avail = box.parentElement ? box.parentElement.clientHeight - (box.offsetTop - box.parentElement.offsetTop) - (sm ? 4 : 8) : box.clientHeight;
+      // fit (maxH): the room comes from the fixed limit, never from the strip's own height — its height follows the rows it shows,
+      // so measuring itself made it shrink row by row and jump back (30-11-2026)
+      const avail = maxH && box.parentElement ? maxH - (box.offsetTop - box.parentElement.offsetTop) - 8
+        : box.parentElement ? box.parentElement.clientHeight - (box.offsetTop - box.parentElement.offsetTop) - (sm ? 4 : 8) : box.clientHeight;
       const over = h > avail + 1;
       if (over && !dense && list.length <= 3) { setDense(true); return; }   // try compact rows first, then roll
       setRoll(over); setAvailH(avail);
@@ -1000,7 +1003,7 @@ function TvModels({ list, running, total, sm = false, cols = 1, fit = false, max
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
     ro?.observe(box); ro?.observe(ul); if (box.parentElement) ro?.observe(box.parentElement);
     return () => ro?.disconnect();
-  }, [list.length, sm, cols, dense]);
+  }, [list.length, sm, cols, dense, maxH]);
   const rowCount = Math.ceil(list.length / cols);
   // more models than fit: one row up every 3 s (whole rows, never half a row moving), and round again
   const [step, setStep] = useState(0);

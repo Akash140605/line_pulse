@@ -109,7 +109,9 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
       // last RCA of the same reason, the owner of the department last time, and a target date a week after the day
       const L = lastOf.reason(t), from = {};
       const pick = (field, grid, last) => { if (tidy(grid)) { from[field] = 'From the loss entry'; return tidy(grid); } if (tidy(last)) { from[field] = `Last time (${dmy(L.date)}, Line ${L.line})`; return tidy(last); } return ''; };
-      const rootCause = pick('rootCause', t.cause, L?.rootCause), action = pick('action', t.action, L?.action), preventive = pick('preventive', '', L?.preventive);
+      // 30-11-2026: what the line wrote at the entry (cause seen, action taken at once) is NOT the root cause — it is shown above the
+      // form as it was written; the root cause comes out of the why-why, then its corrective and preventive action
+      const rootCause = pick('rootCause', '', L?.rootCause), action = pick('action', '', L?.action), preventive = pick('preventive', '', L?.preventive);
       let owner = pick('owner', t.owner, L?.owner);
       if (!owner) { owner = lastOf.owner(t.dept); if (owner) from.owner = `${t.dept} owner last time`; }
       const cat = t.cat && RCA_CATS.includes(t.cat) ? t.cat : L?.cat && RCA_CATS.includes(L.cat) ? (from.cat = 'Last time', L.cat) : guessRcaCat(t.reason, t.dept);
@@ -228,6 +230,13 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                       {miss.length > 0 && <div className="mt-1 text-fs-12 font-semibold text-red-700" data-testid="capa-missing">Fill: {miss.join(', ')}</div>}
                     </div>
                   </header>
+                  {(tidy(t.cause) || tidy(t.action)) && (
+                    <div data-testid="capa-entry" className="mb-2 flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-fs-13" title="Written on the line when the loss was entered — the starting point of the why-why">
+                      <span className="font-extrabold uppercase tracking-wide text-amber-800" style={{ fontSize: 11 }}>Written at the entry</span>
+                      {tidy(t.cause) && <span><span className="font-bold text-slate-500">Cause seen: </span><span className="font-semibold text-slate-900">{tidy(t.cause)}</span></span>}
+                      {tidy(t.action) && <span><span className="font-bold text-slate-500">Done at once: </span><span className="font-semibold text-slate-900">{tidy(t.action)}</span></span>}
+                      <span className="text-slate-500">→ ask why, the last why is the root cause</span>
+                    </div>)}
                   <div className="lp-capa-form">
                     <div className="lp-capa-col">
                       <label className="lp-capa-lbl">Category (6M)
@@ -258,9 +267,9 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                     </fieldset>
                     <div className="lp-capa-col">
                       {['rootCause', 'action', 'preventive'].map((fl) => (
-                        <label key={fl} className="lp-capa-lbl">{fl === 'rootCause' ? 'Root cause' : fl === 'action' ? 'Corrective action' : 'Preventive action'}
+                        <label key={fl} className="lp-capa-lbl">{fl === 'rootCause' ? 'Root cause (from the why-why)' : fl === 'action' ? 'Corrective action (on the root cause)' : 'Preventive action'}
                           <textarea aria-label={`Row ${i + 1} ${fl}`} disabled={!can} rows={2} maxLength={1000} value={r[fl] || ''} onChange={(e) => set(k, fl, e.target.value)}
-                            placeholder={fl === 'rootCause' ? 'The last why if left empty' : fl === 'action' ? 'What was done / will be done on the line' : 'So it does not come again'} title={r.from?.[fl] || ''}
+                            placeholder={fl === 'rootCause' ? 'The last why if left empty' : fl === 'action' ? 'What removes this root cause' : 'So it does not come again'} title={r.from?.[fl] || ''}
                             className={`${inp} ${r.from?.[fl] ? 'lp-autofill' : ''} ${fl === 'action' && miss.includes('corrective action') ? 'lp-capa-miss' : ''}`} />
                           {r.from?.[fl] && <span className="text-fs-10 font-normal text-slate-500">{r.from[fl]}</span>}</label>))}
                     </div>

@@ -145,9 +145,6 @@ export default function FactorDashboardPage({ factor = 'A' }) {
               <Tile name="Short / Excess" value={signed(t.short)} sub={t.short == null ? '—' : t.short < 0 ? 'pieces short of the plan' : 'pieces over the plan'} tone={t.short == null ? 'text-slate-900' : t.short < 0 ? 'text-red-700' : 'text-emerald-700'} status={t.short == null ? null : t.short < 0 ? 'bad' : 'good'} spark={<Sparkline label="Short / excess by day" values={X.days.map((d) => (d.target ? d.qty - d.target : null))} target={0} color={t.short < 0 ? '#DC2626' : '#16A34A'} />} />
               <Tile name="Cycle time" value={sec(t.act)} sub={`actual · std ${sec(t.std)}`} tone={t.act != null && t.std != null && t.act > t.std * 1.005 ? 'text-red-700' : 'text-emerald-700'} status={t.act != null && t.std != null ? (t.act > t.std * 1.005 ? 'bad' : 'good') : null} spark={<Sparkline label="Actual cycle by day" values={X.days.map((d) => d.act)} target={t.std} good="down" />} />
               <Tile name="Speed loss" value={hh(t.speed)} sub="run time beyond the std cycle" tone={t.speed >= 3 ? 'text-red-700' : 'text-slate-900'} status={t.speed >= 3 ? 'bad' : null} spark={<Sparkline label="Speed loss by day" values={X.days.map((d) => d.speed)} good="down" color="#DC2626" />} />
-              <Tile name="Good qty" value={nf(t.good)} sub={t.qty ? `${pct(t.good / t.qty)} of actual qty` : 'pcs right'} tone="text-emerald-700" />
-              <Tile name="Rework" value={nf(t.rework + t.rejects)} sub={`${nf(Math.max(0, t.rework - t.dismantle))} passed after rework${t.rejects ? ` · ${nf(t.rejects)} rejected` : ''}`} tone={t.rework + t.rejects ? 'text-red-700' : 'text-slate-900'} />
-              <Tile name="Dismantle" value={nf(t.dismantle)} sub="pieces opened up for rework" tone={t.dismantle ? 'text-red-700' : 'text-slate-900'} />
             </section>
           )}
 

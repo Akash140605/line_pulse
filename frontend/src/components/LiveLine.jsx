@@ -968,7 +968,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
 }
 
 /** TV: every model made today with its pieces, biggest first; the running model is marked. */
-function TvModels({ list, running, total, sm = false, cols = 1, fit = false, maxH = null }) {   // fit (30-11-2026): only as high as its rows, small heading
+function TvModels({ list, running, total, sm = false, cols: colsIn = 1, fit = false, maxH = null }) {   // fit (30-11-2026): only as high as its rows, small heading
   // fits: the rows as they are. More models than fit: the list rolls slowly upwards (and round again), nothing is cut off.
   // roll only when the rows really do not fit in the space the card gives (measured, so a bigger card shows more rows)
   const boxRef = useRef(null);
@@ -978,12 +978,16 @@ function TvModels({ list, running, total, sm = false, cols = 1, fit = false, max
   const [availH, setAvailH] = useState(null);   // room for the rows (rolling: the clip follows the rows now on top)
   // 27-11-2026: big rows only while every model still fits — otherwise compact rows, so all the models show at once
   const [dense, setDense] = useState(false);
+  // fit (30-11-2026): every model on the screen at once — the tiles get smaller in two steps (the full model name stays readable); only then the list rolls
+  const [tight, setTight] = useState(0);
+  useEffect(() => { setTight(0); }, [list.length, colsIn, maxH, fit]);
+  const cols = colsIn;
   useEffect(() => { setDense(false); }, [list.length, sm]);
   useEffect(() => {
     const box = boxRef.current, ul = listRef.current;
     if (!box || !ul) return undefined;
     const check = () => {
-      const g = sm ? 3 : 6;
+      const g = sm ? 3 : fit ? 4 : 6;
       const firsts = [...ul.children].slice(0, list.length).filter((_, i) => i % cols === 0);
       const h = firsts.reduce((a, el) => a + el.offsetHeight, 0) + Math.max(0, firsts.length - 1) * g;
       // fit (maxH): the room comes from the fixed limit, never from the strip's own height — its height follows the rows it shows,
@@ -991,6 +995,7 @@ function TvModels({ list, running, total, sm = false, cols = 1, fit = false, max
       const avail = maxH && box.parentElement ? maxH - (box.offsetTop - box.parentElement.offsetTop) - 8
         : box.parentElement ? box.parentElement.clientHeight - (box.offsetTop - box.parentElement.offsetTop) - (sm ? 4 : 8) : box.clientHeight;
       const over = h > avail + 1;
+      if (fit && over && tight < 2) { setTight(tight + 1); return; }
       if (over && !dense && list.length <= 3) { setDense(true); return; }   // try compact rows first, then roll
       setRoll(over); setAvailH(avail);
       if (over && firsts.length) {
@@ -1003,7 +1008,7 @@ function TvModels({ list, running, total, sm = false, cols = 1, fit = false, max
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
     ro?.observe(box); ro?.observe(ul); if (box.parentElement) ro?.observe(box.parentElement);
     return () => ro?.disconnect();
-  }, [list.length, sm, cols, dense, maxH]);
+  }, [list.length, sm, cols, dense, maxH, tight, fit]);
   const rowCount = Math.ceil(list.length / cols);
   // more models than fit: one row up every 3 s (whole rows, never half a row moving), and round again
   const [step, setStep] = useState(0);
@@ -1018,7 +1023,7 @@ function TvModels({ list, running, total, sm = false, cols = 1, fit = false, max
     const t = setTimeout(() => { setAnim(false); setStep(0); requestAnimationFrame(() => requestAnimationFrame(() => setAnim(true))); }, 800);
     return () => clearTimeout(t);
   }, [step, roll, rowCount]);
-  const gap = sm ? 3 : 6;
+  const gap = sm ? 3 : fit ? 4 : 6;
   const kids = listRef.current ? [...listRef.current.children] : [];
   let offset = 0; for (let r = 0; r < step; r++) offset += (kids[r * cols]?.offsetHeight || 0) + gap;
   // rows of different heights (a long name on two lines): cut the box to the whole rows from the one now on top
@@ -1032,7 +1037,29 @@ function TvModels({ list, running, total, sm = false, cols = 1, fit = false, max
   // 30-11-2026: ONE standard row size on every line (was bigger rows when a line had few models — the lines looked different)
   const big = false;
   const smBig = false;
+  const fitRow = (m, k) => {
+    const on = running && m.name === running;
+    const [fName, fQty, pad] = [[15, 19, 5], [13, 16, 3], [12, 14, 2]][tight];
+    const share = total > 0 ? Math.round((m.qty / total) * 100) : null;
+    return (
+      <li key={k} data-testid="model-tile" className={`lp-mrow relative overflow-hidden rounded-md shrink-0 ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} style={{ padding: `${pad}px 8px` }} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs${share != null ? ` (${share}% of today)` : ''}`}>
+        {/* the model's share of the biggest one: a soft fill behind the row */}
+        <div aria-hidden className="absolute inset-y-0 left-0" style={{ width: `${(m.qty / top) * 100}%`, background: on ? 'linear-gradient(90deg,rgba(56,189,248,.24),rgba(52,211,153,.24))' : 'linear-gradient(90deg,rgba(46,117,182,.15),rgba(125,211,252,.15))' }} />
+        <div className="relative flex items-baseline gap-1.5 min-w-0">
+          <span className="min-w-0 flex-1 truncate leading-tight">
+            {m.company && <span className="mr-1 font-sans font-extrabold uppercase tracking-wide text-sky-300" style={{ fontSize: fName - 4 }}>{m.company}</span>}
+            <span className="font-mono font-bold text-slate-100" style={{ fontSize: fName }}>{m.name}</span>{on && <span className="lp-run-badge ml-1.5 align-middle">RUNNING</span>}
+          </span>
+          <span className="shrink-0 whitespace-nowrap leading-none">
+            <span className="font-mono tabular-nums font-extrabold text-white" style={{ fontSize: fQty }}>{m.qty.toLocaleString('en-IN')}</span><span className="ml-0.5 font-bold text-sky-200" style={{ fontSize: 10 }}>pcs</span>
+            {share != null && <span className="ml-1.5 inline-block text-right font-mono tabular-nums font-bold text-sky-200" style={{ fontSize: 11, minWidth: 28 }}>{share}%</span>}
+          </span>
+        </div>
+      </li>
+    );
+  };
   const row = (m, k) => {
+    if (fit) return fitRow(m, k);
     const on = running && m.name === running;
     // 27-11-2026: a small card with several models — one line a model (company · model ... pcs · %), so more of them show at once
     if ((sm && !smBig) || (!sm && !big)) {
@@ -1074,7 +1101,7 @@ function TvModels({ list, running, total, sm = false, cols = 1, fit = false, max
       <div ref={boxRef} className={`relative min-h-0 overflow-hidden ${clipNow ? '' : 'flex-1'} ${sm || fit ? 'mt-0.5' : 'mt-1.5'}`} style={clipNow ? { height: clipNow } : undefined}>
         {!list.length && <div className={`${sm ? 'text-fs-11' : 'text-fs-18'} font-semibold text-slate-300`}>No pieces yet</div>}
         {list.length > 0 && (
-          <ul ref={listRef} className={`${cols > 1 ? 'grid' : 'flex flex-col'} ${sm ? 'gap-[3px]' : 'gap-1.5'}`} style={{ ...(cols > 1 ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: 10 } : null), ...(roll ? { transform: `translateY(-${offset}px)`, transition: anim ? 'transform .7s ease' : 'none' } : null) }}>
+          <ul ref={listRef} className={`${cols > 1 ? 'grid' : 'flex flex-col'} ${sm ? 'gap-[3px]' : fit ? 'gap-1' : 'gap-1.5'}`} style={{ ...(cols > 1 ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: 10 } : null), ...(roll ? { transform: `translateY(-${offset}px)`, transition: anim ? 'transform .7s ease' : 'none' } : null) }}>
             {list.map((m, i) => row(m, `a${i}`))}
             {/* second copy: the roll continues without a jump */}
             {roll && list.map((m, i) => <React.Fragment key={`b${i}`}>{React.cloneElement(row(m, `b${i}`), { 'aria-hidden': true })}</React.Fragment>)}
@@ -1469,7 +1496,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
         // management TV wall: animation | numbers | models today, output by hour below — fills its part of the screen.
         // tall card (1–2 lines): animation + numbers on top, models today across, output by hour below, all bigger (k)
         <div ref={wallRef} className="flex-1 min-h-0 p-2 pt-1 flex flex-col gap-1.5">
-          <div className={`min-h-0 grid gap-1.5 ${tall ? 'flex-[1.15] grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : 'flex-[1.12] grid-cols-[minmax(0,0.85fr)_minmax(0,1.1fr)_minmax(0,1fr)]'}`} style={wideLow ? { flex: '1.05 1 0%' } : undefined}>
+          <div className={`min-h-0 grid gap-1.5 ${tall ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : 'flex-[1.12] grid-cols-[minmax(0,0.85fr)_minmax(0,1.1fr)_minmax(0,1fr)]'}`} style={wideLow ? { flex: '1.05 1 0%' } : tall ? { flex: '0.8 1 0%' } : undefined}>   {/* tall (30-11-2026): the picture row lower, the models and the hour bars get the room */}
             <div className="relative min-h-0 rounded-lg bg-gradient-to-b from-blue-800/70 to-blue-950 border border-white/10 overflow-hidden flex flex-col">
               <div role="button" tabIndex={0} onClick={() => model && setShowModel(true)} onKeyDown={(e) => e.key === 'Enter' && model && setShowModel(true)} aria-label={`Details of model ${model || ''}`} className="shrink-0 cursor-pointer px-1.5 pt-1 leading-tight" title={[company, model].filter(Boolean).join(' · ')}>
                 {(company || segment) && <div className="font-extrabold uppercase tracking-wide text-sky-200 break-words" style={px(14)}>{company}{company && segment ? ' · ' : ''}{segment && <span className="text-white" aria-label={`Segment ${segment}`}>{segment}</span>}</div>}
@@ -1492,12 +1519,12 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             <div ref={tilesRef} className="lp-fit lp-tgt-table min-h-0 min-w-0 overflow-hidden rounded-lg border border-white/10 bg-white/[.07]" data-testid="today-table">
               {(() => {
                 const tWall = (wbox.w - 28) * 1.1 / 2.95 - 10;               // the tiles' room (width)
-                const hWall = tall ? ((wbox.h - 20) * 1.15) / 3.35 - 8 : wideLow ? ((wbox.h - 14) * 1.05) / 2.25 - 10 : ((wbox.h - 14) * 1.12) / 2.12 - 8;
+                const hWall = tall ? (wbox.h - 20) * 0.31 - 8 : wideLow ? ((wbox.h - 14) * 1.05) / 2.25 - 10 : ((wbox.h - 14) * 1.12) / 2.12 - 8;
                 const hourAch = hourTarget > 0 && hourShown != null ? Math.round((Number(hourShown) / hourTarget) * 1000) / 10 : null;
                 const cycAch = Number(targetCycle) > 0 && cyc > 0 ? Math.round((Number(targetCycle) / cyc) * 1000) / 10 : null;
                 const rows = [
                   ['Today', dayTarget > 0 ? Math.round(dayTarget) : '—', shown, achDay == null ? null : Number(achDay), todayHint],
-                  ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, H.hour],
+                  ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, H.hour, hourTarget != null && targetPph > 0 ? `of ${Math.round(targetPph)}` : null],   // 30-11-2026: the target so far starts at 0 every hour — the whole hour's target under it
                   ['Cycle', tcTxt || '—', fmtSeconds(cyc), cycAch, tcTxt ? `${H.cycle}\nAchieved = target cycle ÷ actual cycle` : 'No target cycle for this model yet — set it in Line target method / Standard cycle time'],
                 ];
                 const rowH = Math.max(18, (hWall - 6) / 3.9);
@@ -1511,10 +1538,10 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                   <div className="grid h-full w-full" style={{ gridTemplateColumns: 'minmax(0,1.05fr) repeat(3, minmax(0,1fr))', gridTemplateRows: `auto repeat(3, minmax(0,1fr))` }}>
                     {['', 'Target', 'Actual', 'Achieved'].map((h, i) => (
                       <span key={`h${i}`} className={`flex items-center ${i ? 'justify-center' : ''} border-b border-white/15 bg-white/10 px-1.5 py-0.5 font-bold uppercase tracking-wide leading-tight text-sky-100 whitespace-nowrap`} style={fz(hz)}>{h}</span>))}
-                    {rows.map(([lab, t, a, c, hint], r) => (
+                    {rows.map(([lab, t, a, c, hint, sub], r) => (
                       <React.Fragment key={lab}>
                         <span title={hint} className={`flex items-center px-1.5 font-extrabold uppercase tracking-wide leading-none text-sky-100 whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(hz * 1.05)}>{lab}</span>
-                        <span title={hint} className={`flex items-center justify-center font-mono font-bold tabular-nums leading-none text-sky-100 whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(vz * 0.92)}>{t}</span>
+                        <span title={hint} className={`flex items-center justify-center font-mono font-bold tabular-nums leading-none text-sky-100 whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(vz * 0.92)}>{sub ? <span className="flex flex-col items-center leading-none"><span>{t}</span><span data-testid="hour-full-target" className="mt-0.5 font-sans font-bold text-slate-300" style={fz(Math.max(9, vz * 0.42))}>{sub}</span></span> : t}</span>
                         <span title={hint} className={`flex items-center justify-center font-mono font-extrabold tabular-nums leading-none text-white whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(vz)}>{a}</span>
                         <span title={hint} className={`flex items-center justify-center ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="font-mono font-bold text-sky-100" style={fz(vz * 0.8)}>—</span> : pill(c)}</span>
                       </React.Fragment>
@@ -1527,7 +1554,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             {!tall && <TvModels sm list={modelsToday} running={model} total={total} />}
           </div>
           {/* 30-11-2026: the models in two columns and a lower strip (was a third of the card) — the hour bars get the room */}
-          {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels fit maxH={Math.max(84, Math.round(wbox.h * 0.27))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} /></div>}
+          {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels fit maxH={Math.max(96, Math.round(wbox.h * 0.34))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} /></div>}
           <div className={`${tall ? 'lp-bars-tall' : 'flex-1'} min-h-0 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0`} style={wideLow ? { flex: '1.2 1 0%' } : tall ? { flex: '1 1 0%' } : undefined}>
             <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} std />
           </div>

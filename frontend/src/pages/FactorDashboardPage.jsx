@@ -14,6 +14,7 @@ import { availDash, perfDash, modelHours } from '../utils/factorDash';
 import MesDrawer from '../components/MesDrawer';
 import { exportPanel } from '../utils/domExcel';
 import { fs } from '../theme';
+import { Sparkline, DataBar } from '../components/PbiParts';
 
 /**
  * 26-11-2026: Availability dashboard and Performance dashboard — one page each, in the look of the Quality dashboard:
@@ -33,17 +34,20 @@ const sec = (s) => (s == null ? '—' : `${Math.round(s * 10) / 10}s`);
 const signed = (v) => (v == null ? '—' : v > 0 ? `+${nf(v)}` : v < 0 ? `−${nf(-v)}` : '0');   // 27-11-2026: + / − (colour shows excess / short)
 const LineName = ({ l }) => <span className="whitespace-nowrap font-bold text-slate-900">Line {l}{plantOf(l) ? <span className="ml-1 text-fs-12 font-semibold text-slate-500">({plantOf(l)})</span> : null}</span>;
 
-function Tile({ name, value, sub, tone = 'text-slate-900', testid }) {
+// 30-11-2026: Power BI–style KPI card — status stripe, the number, the day-by-day sparkline (sub text stays hidden, as asked)
+function Tile({ name, value, sub, tone = 'text-slate-900', testid, spark = null, status = null }) {
   return (
-    <div data-testid={testid} className="lp-tile min-w-0 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm">
+    <div data-testid={testid} className={`lp-tile lp-pbi-card min-w-0 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm ${status ? `lp-st-${status}` : ''}`} title={typeof sub === 'string' ? `${name}: ${value} — ${sub}` : undefined}>
       <div className="text-fs-13 font-bold text-slate-600">{name}</div>
       <div className={`mt-1 break-words font-extrabold leading-tight tabular-nums ${typeof value === 'string' && !/\d/.test(value) && value.length > 9 ? 'text-fs-18' : 'font-mono text-fs-28'} ${tone}`} title={String(value)}>{value}</div>
-      {sub && <div className="mt-1 break-words text-fs-12 text-slate-600" title={typeof sub === 'string' ? sub : undefined}>{sub}</div>}
+      {spark}
+      {sub && <div className="lp-tsub mt-1 break-words text-fs-12 text-slate-600">{sub}</div>}
     </div>
   );
 }
+// 30-11-2026: Power BI–style visual header — the title, and what it shows in grey under it
 function Title({ children, right }) {
-  return <div className="mb-2 flex flex-wrap items-baseline gap-2"><h3 className="lp-caps border-l-4 border-dixon-navy pl-2 text-fs-15 font-extrabold tracking-wide text-dixon-navy">{children}</h3>{right && <span className="ml-auto text-fs-12 font-semibold text-slate-500">{right}</span>}</div>;
+  return <div className="lp-vh mb-2"><h3 className="lp-vh-t text-fs-15 font-extrabold text-dixon-navy">{children}</h3>{right && <div className="lp-vh-s text-fs-12 font-semibold text-slate-500">{right}</div>}</div>;
 }
 const Empty = ({ text }) => <p className="py-4 text-center text-fs-13 font-semibold text-slate-500">{text}</p>;
 
@@ -98,6 +102,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
   const ok = okFrom(factor), watch = watchFrom(factor);
   const tone = (v) => (v == null ? 'text-slate-500' : v >= ok ? 'text-emerald-700' : v >= watch ? 'text-amber-700' : 'text-red-700');
   const fill = (v) => (v == null ? '#CBD5E1' : v >= ok ? '#16A34A' : v >= watch ? '#D97706' : '#EB5757');
+  const stOf = (v) => (v == null ? null : v >= ok ? 'good' : v >= watch ? 'warn' : 'bad');   // 30-11-2026: card status stripe
   const cellBg = (v) => (v == null ? '' : v >= ok ? 'bg-emerald-50 text-emerald-800' : v >= watch ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-800');
   const periodText = oneDay ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
   const group = sel === 'all' ? groupNameOf(ALL) : `Line ${sel}`;
@@ -120,24 +125,24 @@ export default function FactorDashboardPage({ factor = 'A' }) {
       </HeaderBar>
       {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}
       {!X ? <PageLoader label="Reading the lines" sub={isA ? 'Planned time, run time, idle time' : 'Pieces, plan, cycle time'} /> : (
-        <div ref={bodyRef} className={`flex flex-col gap-3 ${isA ? 'lp-adash' : 'lp-pdash'}`}>
+        <div ref={bodyRef} className={`lp-pbi flex flex-col gap-3 ${isA ? 'lp-adash' : 'lp-pdash'}`}>
           {/* KPI tiles */}
           {isA ? (
             <section className="lp-kpis grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5" aria-label="Availability of the period">
-              <Tile testid="fd-main" name="Availability" value={pct(t.A)} sub={`Target ${(ok * 100).toFixed(0)}% · ${group}`} tone={tone(t.A)} />
-              <Tile name="Planned time" value={hh(t.planned)} sub="shift time without breaks" />
-              <Tile name="Run time" value={hh(t.run)} sub={t.planned ? `${pct(t.run / t.planned)} of planned` : '—'} />
-              <Tile name="Idle time" value={hh(t.idle)} sub={t.planned ? `${pct(t.idle / t.planned)} of planned` : '—'} tone={t.idle > 0 ? 'text-red-700' : 'text-slate-900'} />
+              <Tile testid="fd-main" name="Availability" value={pct(t.A)} sub={`Target ${(ok * 100).toFixed(0)}% · ${group}`} tone={tone(t.A)} status={stOf(t.A)} spark={<Sparkline label="Availability by day" values={X.days.map((d) => d.A)} target={ok} color={fill(t.A)} />} />
+              <Tile name="Planned time" value={hh(t.planned)} sub="shift time without breaks" spark={<Sparkline label="Planned time by day" values={X.days.map((d) => d.planned)} />} />
+              <Tile name="Run time" value={hh(t.run)} sub={t.planned ? `${pct(t.run / t.planned)} of planned` : '—'} spark={<Sparkline label="Run time by day" values={X.days.map((d) => d.run)} />} />
+              <Tile name="Idle time" value={hh(t.idle)} sub={t.planned ? `${pct(t.idle / t.planned)} of planned` : '—'} tone={t.idle > 0 ? 'text-red-700' : 'text-slate-900'} status={t.idle > 0 ? 'bad' : 'good'} spark={<Sparkline label="Idle time by day" values={X.days.map((d) => d.idle)} good="down" color="#DC2626" />} />
               <Tile name="Top reason" value={X.reasons[0]?.name || '—'} sub={X.reasons[0] ? `${hh(X.reasons[0].min)}${X.reasons[0].dept !== 'Not set' ? ` · ${X.reasons[0].dept}` : ''}` : 'no idle time written'} tone={X.reasons[0] ? 'text-red-700' : 'text-slate-900'} />
             </section>
           ) : (
             <section className="lp-kpis grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5" aria-label="Performance of the period">
-              <Tile testid="fd-main" name="Performance" value={pct(t.P)} sub={`Target ${(ok * 100).toFixed(0)}% · ${group}`} tone={tone(t.P)} />
-              <Tile name="Plan target qty" value={nf(t.target)} sub="HPR / SAWM plan" />
-              <Tile name="Actual qty" value={nf(t.qty)} sub={t.ach == null ? '—' : `${pct(t.ach)} of the plan`} tone={t.ach == null ? 'text-slate-900' : t.ach >= 1 ? 'text-emerald-700' : 'text-red-700'} />
-              <Tile name="Short / Excess" value={signed(t.short)} sub={t.short == null ? '—' : t.short < 0 ? 'pieces short of the plan' : 'pieces over the plan'} tone={t.short == null ? 'text-slate-900' : t.short < 0 ? 'text-red-700' : 'text-emerald-700'} />
-              <Tile name="Cycle time" value={sec(t.act)} sub={`actual · std ${sec(t.std)}`} tone={t.act != null && t.std != null && t.act > t.std * 1.005 ? 'text-red-700' : 'text-emerald-700'} />
-              <Tile name="Speed loss" value={hh(t.speed)} sub="run time beyond the std cycle" tone={t.speed >= 3 ? 'text-red-700' : 'text-slate-900'} />
+              <Tile testid="fd-main" name="Performance" value={pct(t.P)} sub={`Target ${(ok * 100).toFixed(0)}% · ${group}`} tone={tone(t.P)} status={stOf(t.P)} spark={<Sparkline label="Performance by day" values={X.days.map((d) => d.P)} target={ok} color={fill(t.P)} />} />
+              <Tile name="Plan target qty" value={nf(t.target)} sub="HPR / SAWM plan" spark={<Sparkline label="Plan target by day" values={X.days.map((d) => d.target)} />} />
+              <Tile name="Actual qty" value={nf(t.qty)} sub={t.ach == null ? '—' : `${pct(t.ach)} of the plan`} tone={t.ach == null ? 'text-slate-900' : t.ach >= 1 ? 'text-emerald-700' : 'text-red-700'} status={t.ach == null ? null : t.ach >= 1 ? 'good' : 'bad'} spark={<Sparkline label="Actual qty by day" values={X.days.map((d) => d.qty)} />} />
+              <Tile name="Short / Excess" value={signed(t.short)} sub={t.short == null ? '—' : t.short < 0 ? 'pieces short of the plan' : 'pieces over the plan'} tone={t.short == null ? 'text-slate-900' : t.short < 0 ? 'text-red-700' : 'text-emerald-700'} status={t.short == null ? null : t.short < 0 ? 'bad' : 'good'} spark={<Sparkline label="Short / excess by day" values={X.days.map((d) => (d.target ? d.qty - d.target : null))} target={0} color={t.short < 0 ? '#DC2626' : '#16A34A'} />} />
+              <Tile name="Cycle time" value={sec(t.act)} sub={`actual · std ${sec(t.std)}`} tone={t.act != null && t.std != null && t.act > t.std * 1.005 ? 'text-red-700' : 'text-emerald-700'} status={t.act != null && t.std != null ? (t.act > t.std * 1.005 ? 'bad' : 'good') : null} spark={<Sparkline label="Actual cycle by day" values={X.days.map((d) => d.act)} target={t.std} good="down" />} />
+              <Tile name="Speed loss" value={hh(t.speed)} sub="run time beyond the std cycle" tone={t.speed >= 3 ? 'text-red-700' : 'text-slate-900'} status={t.speed >= 3 ? 'bad' : null} spark={<Sparkline label="Speed loss by day" values={X.days.map((d) => d.speed)} good="down" color="#DC2626" />} />
               <Tile name="Good qty" value={nf(t.good)} sub={t.qty ? `${pct(t.good / t.qty)} of actual qty` : 'pcs right'} tone="text-emerald-700" />
               <Tile name="Rework" value={nf(t.rework + t.rejects)} sub={`${nf(Math.max(0, t.rework - t.dismantle))} passed after rework${t.rejects ? ` · ${nf(t.rejects)} rejected` : ''}`} tone={t.rework + t.rejects ? 'text-red-700' : 'text-slate-900'} />
               <Tile name="Dismantle" value={nf(t.dismantle)} sub="pieces opened up for rework" tone={t.dismantle ? 'text-red-700' : 'text-slate-900'} />
@@ -244,8 +249,8 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                           <td className={td}><LineName l={r.line} /></td>
                           <td className={`${td} text-right font-mono`}>{hh(r.planned)}</td>
                           <td className={`${td} text-right font-mono`}>{hh(r.run)}</td>
-                          <td className={`${td} text-right font-mono font-bold ${r.idle > 0 ? 'text-red-700' : 'text-slate-500'}`}>{hh(r.idle)}</td>
-                          <td className={`${td} text-right font-mono font-extrabold ${tone(r.A)}`}>{pct(r.A)}</td>
+                          <td className={`${td} text-right font-mono font-bold ${r.idle > 0 ? 'text-red-700' : 'text-slate-500'}`}><DataBar frac={r.idle / Math.max(1e-9, ...X.lines.map((x) => x.idle || 0))} color="#F87171">{hh(r.idle)}</DataBar></td>
+                          <td className={`${td} text-right font-mono font-extrabold ${tone(r.A)}`}><DataBar frac={r.A || 0} color={fill(r.A)}>{pct(r.A)}</DataBar></td>
                           <td className={`${td} font-semibold`}>{r.topReason || '—'}</td>
                           <td className={td}>{r.topDept && r.topDept !== 'Not set' ? r.topDept : '—'}</td>
                         </tr>
@@ -261,12 +266,12 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                           <td className={td}><LineName l={r.line} /></td>
                           <td className={`${td} text-right font-mono`}>{nf(r.target)}</td>
                           <td className={`${td} text-right font-mono font-bold`}>{nf(r.qty)}</td>
-                          <td className={`${td} whitespace-nowrap text-right font-bold ${r.short == null ? '' : r.short < 0 ? 'text-red-700' : 'text-emerald-700'}`}>{signed(r.short)}</td>
+                          <td className={`${td} whitespace-nowrap text-right font-bold ${r.short == null ? '' : r.short < 0 ? 'text-red-700' : 'text-emerald-700'}`}><DataBar diverging frac={(r.short || 0) / Math.max(1, ...X.lines.map((x) => Math.abs(x.short || 0)))}>{signed(r.short)}</DataBar></td>
                           <td className={`${td} text-right font-mono`}>{pct(r.ach)}</td>
                           <td className={`${td} text-right font-mono`}>{sec(r.std)}</td>
                           <td className={`${td} text-right font-mono ${r.act != null && r.std != null && r.act > r.std * 1.005 ? 'font-bold text-red-700' : 'text-emerald-700'}`}>{sec(r.act)}</td>
                           <td className={`${td} text-right font-mono ${r.speed >= 3 ? 'font-bold text-red-700' : 'text-slate-500'}`}>{hh(r.speed)}</td>
-                          <td className={`${td} text-right font-mono font-extrabold ${tone(r.P)}`}>{pct(r.P)}</td>
+                          <td className={`${td} text-right font-mono font-extrabold ${tone(r.P)}`}><DataBar frac={Math.min(1, r.P || 0)} color={fill(r.P)}>{pct(r.P)}</DataBar></td>
                           <td className={`${td} font-mono font-semibold`}>{r.worst || '—'}</td>
                         </tr>
                       ))}
@@ -347,7 +352,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                             <td className={`${td} text-right font-mono`}>{m.few ? `${m.qty} pcs · too few` : nf(m.target)}</td>
                             <td className={`${td} text-right font-mono font-bold`}>{nf(m.qty)}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? '—' : pct(m.ach)}</td>
-                            <td className={`${td} text-right font-mono ${m.lostMin >= 3 ? 'font-bold text-red-700' : 'text-slate-500'}`}>{m.few || m.lostMin == null ? '—' : dur(Math.max(0, m.lostMin))}</td>
+                            <td className={`${td} text-right font-mono ${m.lostMin >= 3 ? 'font-bold text-red-700' : 'text-slate-500'}`}>{m.few || m.lostMin == null ? '—' : <DataBar frac={Math.max(0, m.lostMin) / Math.max(1, ...X.models.map((x) => (x.few ? 0 : Math.max(0, x.lostMin || 0))))} color="#F87171">{dur(Math.max(0, m.lostMin))}</DataBar>}</td>
                           </tr>
                         ))}
                       </tbody>

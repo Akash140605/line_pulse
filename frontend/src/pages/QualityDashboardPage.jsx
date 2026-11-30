@@ -9,6 +9,7 @@ import { useAllLineSettings } from '../hooks/useLineSettings';
 import { oleRange, stationsFor } from '../utils/ole';
 import { reworkSheet, lineName, hourCol } from '../utils/reworkReport';
 import { masterAnyFor } from '../utils/targetMethods';
+import { Sparkline } from '../components/PbiParts';
 import { qualityDash, qualitySheets } from '../utils/qualityDash';
 import { ftyRows, stageSummary, stageDetail, KPI_STAGES, KPI_LINES } from '../utils/kpiStages';
 import MesDrawer from '../components/MesDrawer';
@@ -31,19 +32,21 @@ const yp = (v) => (v == null ? '—' : `${(v * 100).toFixed(v >= 0.9995 && v < 1
 const th = 'border-b border-slate-200 bg-slate-50 px-2 py-1.5 text-left text-fs-12 font-extrabold text-slate-700';
 const td = 'border-b border-slate-100 px-2 py-1.5';
 
-function Tile({ name, value, sub, tone = 'text-slate-900', onClick, testid }) {
+function Tile({ name, value, sub, tone = 'text-slate-900', onClick, testid, spark = null, status = null }) {
   const C = onClick ? 'button' : 'div';
   return (
-    <C type={onClick ? 'button' : undefined} onClick={onClick} data-testid={testid}
-      className={`lp-tile min-w-0 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm ${onClick ? 'lp-ed-hit cursor-pointer hover:bg-slate-50' : ''}`}>
+    <C type={onClick ? 'button' : undefined} onClick={onClick} data-testid={testid} title={typeof sub === 'string' ? `${name}: ${value} — ${sub}` : undefined}
+      className={`lp-tile min-w-0 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm ${status ? `lp-st-${status}` : ''} ${onClick ? 'lp-ed-hit cursor-pointer hover:bg-slate-50' : ''}`}>
       <div className="text-fs-13 font-bold text-slate-600">{name}</div>
       <div className={`mt-1 break-words font-extrabold leading-tight tabular-nums ${typeof value === 'string' && !/\d/.test(value) && value.length > 9 ? 'text-fs-18' : 'font-mono text-fs-28'} ${tone}`} title={String(value)}>{value}</div>   {/* 25-11-2026: a name (top stage, category) in a smaller font */}
-      {sub && <div className="mt-1 break-words text-fs-12 text-slate-600" title={typeof sub === 'string' ? sub : undefined}>{sub}</div>}
+      {spark}
+      {sub && <div className="lp-tsub mt-1 break-words text-fs-12 text-slate-600">{sub}</div>}
     </C>
   );
 }
+// 30-11-2026: Power BI–style visual header (title, grey subtitle under it)
 function Title({ children, right }) {
-  return <div className="mb-2 flex flex-wrap items-baseline gap-2"><h3 className="lp-caps border-l-4 border-dixon-navy pl-2 text-fs-15 font-extrabold tracking-wide text-dixon-navy">{children}</h3>{right && <span className="ml-auto text-fs-12 font-semibold text-slate-500">{right}</span>}</div>;
+  return <div className="lp-vh mb-2"><h3 className="lp-vh-t text-fs-15 font-extrabold text-dixon-navy">{children}</h3>{right && <div className="lp-vh-s text-fs-12 font-semibold text-slate-500">{right}</div>}</div>;
 }
 const Empty = () => <p className="py-4 text-center text-fs-13 font-semibold text-slate-500">No defect in this period.</p>;
 
@@ -155,6 +158,13 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
     const rows = ftyRows(R.days, IDS.map(String), stations, D.ent.kpi || {});
     return { rows, all: stageSummary(rows), lines: IDS.map((l) => ({ line: String(l), ...stageSummary(rows.filter((r) => r.line === String(l))) })) };
   }, [R, IDS.join(), stations, D.ent.kpi]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 30-11-2026: day by day for the sparklines of the cards (production, rejects, reject %, RTY)
+  const dayQ = useMemo(() => {
+    if (!S) return [];
+    const m = new Map();
+    for (const r of S.rows) { const o = m.get(r.date) || []; o.push(r); m.set(r.date, o); }
+    return [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([date, rs]) => { const x = stageSummary(rs); const made = rs.reduce((a, r) => a + r.qty, 0), bad = rs.reduce((a, r) => a + r.defects, 0); return { date, made, bad, good: made - bad, pct: made ? (bad / made) * 100 : null, rty: x.rty }; });
+  }, [S]);
   const qs = { ...DEFAULT_QUALITY, ...(D.ent.reasons.quality || {}) };
   const fpyT = qs.fpyTarget / 100, rtyT = qs.rtyTarget / 100;
   const limit = 100 - qs.fpyTarget;   // rework % allowed by the FPY target
@@ -187,16 +197,16 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
       </HeaderBar>
       {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}
       {!Q ? <PageLoader label="Reading the lines" sub="Production, defects, stages" /> : (
-        <div ref={bodyRef} className="flex flex-col gap-3">
+        <div ref={bodyRef} className="lp-pbi flex flex-col gap-3">
           {/* 27-11-2026: no PPM; Good Qty, Rework Passed and Dismantle beside the defects (as asked) */}
           <section className="lp-kpis grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="Quality of the period">
-            <Tile testid="qd-made" name="Total Production" value={nf(t.made)} sub={group} />
-            <Tile testid="qd-good" name="Good Qty" value={nf(Math.max(0, t.made - t.bad))} sub={t.made ? `${pc((t.made - t.bad) / t.made)} right first time` : '—'} tone="text-emerald-700" />
-            <Tile testid="qd-bad" name="Reject" value={nf(t.bad)} sub={`${nf(t.defects)} reasons`} tone={t.bad ? 'text-red-700' : 'text-slate-900'} />
+            <Tile testid="qd-made" name="Total Production" value={nf(t.made)} sub={group} spark={<Sparkline label="Production by day" values={dayQ.map((d) => d.made)} />} />
+            <Tile testid="qd-good" name="Good Qty" value={nf(Math.max(0, t.made - t.bad))} sub={t.made ? `${pc((t.made - t.bad) / t.made)} right first time` : '—'} tone="text-emerald-700" status="good" spark={<Sparkline label="Good qty by day" values={dayQ.map((d) => d.good)} color="#16A34A" />} />
+            <Tile testid="qd-bad" name="Reject" value={nf(t.bad)} sub={`${nf(t.defects)} reasons`} tone={t.bad ? 'text-red-700' : 'text-slate-900'} status={t.bad ? 'bad' : 'good'} spark={<Sparkline label="Rejects by day" values={dayQ.map((d) => d.bad)} good="down" color="#DC2626" />} />
             <Tile testid="qd-pass" name="Rework Passed" value={nf(Math.max(0, (t.rwk || 0) - (t.dismantle || 0)))} sub={`passed after rework${t.rej ? ` · ${nf(t.rej)} rejected` : ''}`} tone="text-slate-900" />
             <Tile testid="qd-dis" name="Dismantle" value={nf(t.dismantle)} sub={t.bad ? `${Math.round((t.dismantle / t.bad) * 100)}% of the rejects` : '—'} tone={t.dismantle ? 'text-red-700' : 'text-slate-900'} />
-            <Tile testid="qd-pct" name="Reject %" value={pc(t.pct)} sub={`reject ÷ production · limit ${limit.toFixed(1)}%`} tone={rateTone(t.pct)} />
-            <Tile testid="qd-rty" name="RTY (%)" value={yp(S?.all.rty ?? t.rty)} sub={`Π of the 6 stages · target ${qs.rtyTarget}%`} tone={yTone(S?.all.rty ?? t.rty, rtyT)} />
+            <Tile testid="qd-pct" name="Reject %" value={pc(t.pct)} sub={`reject ÷ production · limit ${limit.toFixed(1)}%`} tone={rateTone(t.pct)} status={t.pct == null ? null : t.pct <= limit ? 'good' : 'bad'} spark={<Sparkline label="Reject % by day" values={dayQ.map((d) => d.pct)} target={limit} good="down" color="#DC2626" />} />
+            <Tile testid="qd-rty" name="RTY (%)" value={yp(S?.all.rty ?? t.rty)} sub={`Π of the 6 stages · target ${qs.rtyTarget}%`} tone={yTone(S?.all.rty ?? t.rty, rtyT)} status={(S?.all.rty ?? t.rty) == null ? null : (S?.all.rty ?? t.rty) >= rtyT ? 'good' : 'bad'} spark={<Sparkline label="RTY by day" values={dayQ.map((d) => d.rty)} target={rtyT} color="#16A34A" />} />
           </section>
 
           {S && <StageFlow S={S} fpyT={fpyT} rtyT={rtyT} qs={qs} onPick={(idx, line = '') => setStage({ idx, line })} />}

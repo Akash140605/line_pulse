@@ -77,8 +77,8 @@ export function niceTop(max, time = false) {
   return m * e * 4;
 }
 const axisMin = (v) => (v >= 120 ? `${+(v / 60).toFixed(v % 60 ? 1 : 0)} h` : `${+v.toFixed(v < 10 && v % 1 ? 1 : 0)} min`);
-export function Pareto({ rows, fmt = nf, unit = '', color = STEEL, empty, time = false, onPick = null }) {
-  const [all, setAll] = useState(false);   // 27-11-2026: View all (was the top 10 only)
+export function Pareto({ rows, fmt = nf, unit = '', color = STEEL, empty, time = false, onPick = null, startAll = false }) {
+  const [all, setAll] = useState(startAll);   // 30-11-2026: startAll — the whole list from the start (a card that scrolls inside)   // 27-11-2026: View all (was the top 10 only)
   const nPos = rows.filter((r) => r.value > 0).length;
   const top = rows.filter((r) => r.value > 0).slice(0, all ? undefined : 10);
   if (!top.length) return <Empty>{empty}</Empty>;

@@ -102,6 +102,8 @@ export default function FactorDashboardPage({ factor = 'A' }) {
   const ok = okFrom(factor), watch = watchFrom(factor);
   const tone = (v) => (v == null ? 'text-slate-500' : v >= ok ? 'text-emerald-700' : v >= watch ? 'text-amber-700' : 'text-red-700');
   const fill = (v) => (v == null ? '#CBD5E1' : v >= ok ? '#16A34A' : v >= watch ? '#D97706' : '#EB5757');
+  // 30-11-2026: on the one-view layout (from 1280 px) the cards scroll inside — the lists show every row, no blank space
+  const oneView = typeof window !== 'undefined' && window.innerWidth >= 1280;
   const stOf = (v) => (v == null ? null : v >= ok ? 'good' : v >= watch ? 'warn' : 'bad');   // 30-11-2026: card status stripe
   const cellBg = (v) => (v == null ? '' : v >= ok ? 'bg-emerald-50 text-emerald-800' : v >= watch ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-800');
   const periodText = oneDay ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
@@ -159,11 +161,11 @@ export default function FactorDashboardPage({ factor = 'A' }) {
               <div className="lp-ad-wrap grid grid-cols-1 gap-3 xl:grid-cols-3">
                 <section className={`${card} lp-ad-reasons xl:col-span-2`} aria-label="Idle time reasons Pareto">
                   <Title right="Pareto by time lost">Idle time reasons</Title>
-                  <Pareto rows={X.reasons.map((r) => ({ label: r.name, value: r.min }))} fmt={hrs} time color="#EB5757" empty="No idle time in this period." onPick={(k) => setIdleReason(k)} />
+                  <Pareto rows={X.reasons.map((r) => ({ label: r.name, value: r.min }))} fmt={hrs} time color="#EB5757" empty="No idle time in this period." onPick={(k) => setIdleReason(k)} startAll={oneView} />
                 </section>
                 <section className={`${card} lp-ad-dept`} aria-label="Share by department">
                   <Title right="who owns the lost time">Share by department</Title>
-                  <Donut top={6} rows={withDept(depts)} fmt={hrs} centre="idle time" empty="No idle time in this period." onPick={(lab) => setDeptOpen(lab)} />
+                  <Donut top={oneView ? 0 : 6} rows={withDept(depts)} fmt={hrs} centre="idle time" empty="No idle time in this period." onPick={(lab) => setDeptOpen(lab)} />
                   {deptOpen && <DeptDrawer dept={deptOpen} rows={deptRowsOf(byDept, deptOpen)} fmt={hrs} sub={`${group} · ${periodText || ''}`} onClose={() => setDeptOpen(null)} />}
                   <NoDeptNote rows={depts} fmt={hrs} />
                 </section>

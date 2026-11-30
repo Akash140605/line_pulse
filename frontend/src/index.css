@@ -1202,3 +1202,6 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .lp-dbar-div::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #CBD5E1; }
 .lp-dbar-val { position: relative; z-index: 1; }
 @media print { .lp-dbar-fill { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* 30-11-2026: Availability one view — no blank space: every reason / department listed (card scrolls inside), a larger ring */
+@media (min-width: 1280px) and (min-height: 700px) { .lp-adash .lp-ad-dept svg[aria-label="Share chart"] { width: 168px !important; height: 168px !important; } }

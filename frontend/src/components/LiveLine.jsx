@@ -817,9 +817,10 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
               )}
               <div className="mb-1 shrink-0 text-fs-11 font-bold uppercase tracking-wide text-slate-400">Models in this hour</div>
               <div className="min-h-0 space-y-1.5 overflow-auto">
-                {models.length ? models.map((m) => (
+                {models.length ? models.map((m, mi) => (
                   <div key={m.model} className="rounded-md bg-white/10 px-1.5 py-1">
                     <div className="flex items-start gap-2 text-fs-13">
+                      <span className="shrink-0 rounded-full bg-white/15 text-center font-mono font-extrabold text-white" style={{ fontSize: 11, minWidth: 18, height: 18, lineHeight: '18px' }} title="Order the models ran in this hour">{mi + 1}</span>
                       <span className="min-w-0 flex-1 break-words font-semibold leading-tight text-slate-100">{m.company && <span className="mr-1 text-fs-11 font-extrabold uppercase text-sky-300">{m.company}</span>}{m.model}{(hourNoTarget?.[sel]?.models || []).includes(m.model) && <span className="ml-1 rounded bg-sky-400/20 px-1 text-fs-11 text-sky-200">no cycle time</span>}</span>
                       <span className="font-mono font-extrabold tabular-nums text-white">{m.qty}</span>
                       <span className="w-10 text-right font-mono text-fs-12 text-slate-300">{selQty ? Math.round((m.qty / selQty) * 100) : 0}%</span>
@@ -1113,6 +1114,8 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
       <li key={k} data-testid="model-tile" role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick ? () => onPick(m.name) : undefined} onKeyDown={onPick ? (e) => e.key === 'Enter' && onPick(m.name) : undefined}
         className={`lp-mrow relative overflow-hidden rounded-md shrink-0 ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} style={{ padding: `0 8px`, height: FIT_ROW_H, display: 'flex', alignItems: 'center', cursor: onPick ? 'pointer' : undefined }} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs${share != null ? ` (${share}% of today)` : ''}`}>
         <div className="relative flex w-full items-baseline gap-1.5 min-w-0">
+          {/* 30-11-2026: its number in the order the models ran today (1 = ran first) */}
+          <span data-testid="model-seq" className="shrink-0 self-center rounded-full bg-white/10 text-center font-mono font-extrabold text-sky-100" style={{ fontSize: 11, minWidth: 18, height: 18, lineHeight: '18px' }} title="Order the models ran in today">{list.indexOf(m) + 1}</span>
           <span className="min-w-0 flex-1 truncate leading-tight">
             {m.company && <span className="mr-1 font-sans font-extrabold uppercase tracking-wide text-sky-300" style={{ fontSize: fName - 4 }}>{m.company}</span>}
             <span className="font-mono font-bold text-slate-100" style={{ fontSize: fName }}>{m.name}</span>{on && <span className="lp-run-badge ml-1.5 align-middle">RUNNING</span>}

@@ -999,8 +999,9 @@ function TvModels({ list, running, total, sm = false, cols = 1 }) {
     if (n) clipNow = used;
   }
   const top = Math.max(1, ...list.map((m) => m.qty));
-  const big = !dense && !sm && list.length <= 3;   // few models: bigger rows, so the panel has no empty space
-  const smBig = !dense && sm && list.length <= 3;   // wall card with few models: bigger rows too
+  // 30-11-2026: ONE standard row size on every line (was bigger rows when a line had few models — the lines looked different)
+  const big = false;
+  const smBig = false;
   const row = (m, k) => {
     const on = running && m.name === running;
     // 27-11-2026: a small card with several models — one line a model (company · model ... pcs · %), so more of them show at once

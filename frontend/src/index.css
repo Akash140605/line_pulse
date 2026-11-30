@@ -1211,3 +1211,25 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .lp-pbi .lp-tile > div:nth-child(2).font-mono { white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important;
   font-size: min(calc(28px * var(--fs, 1)), calc(100cqw / 4.7)) !important; line-height: 1.15 !important; }
 .lp-pbi .lp-tile > div:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 30-11-2026: Quality dashboard — stage flow cards, RTY result card, heat cells, pills, navy sheet header */
+.lp-stcard { position: relative; overflow: hidden; border: 1px solid #E1E5EB; border-radius: 10px; background: #fff; padding: 12px 12px 9px; box-shadow: 0 1px 2px rgba(16,24,40,.05); transition: box-shadow .15s ease, border-color .15s ease, transform .15s ease; }
+.lp-stcard::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--st, #2E75B6); }
+.lp-stcard:hover { border-color: #1F3864; box-shadow: 0 6px 16px -6px rgba(16,24,40,.25); transform: translateY(-1px); }
+.lp-stcard-worst { border-color: #FCA5A5; background: linear-gradient(180deg, #FFF5F5 0%, #FFFFFF 60%); }
+.lp-stnum { display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 9999px; background: #1F3864; color: #fff; font-size: 11px; font-weight: 800; }
+.lp-stbadge { border-radius: 9999px; background: #DC2626; color: #fff; font-size: 9.5px; font-weight: 800; letter-spacing: .05em; padding: 1px 7px; }
+.lp-starrow { color: #94A3B8; flex: none; }
+.lp-rtycard { border-radius: 10px; padding: 12px 14px 10px; background: linear-gradient(135deg, #1F3864 0%, #2E75B6 100%); box-shadow: 0 6px 16px -6px rgba(31,56,100,.55); }
+.lp-rtycard.lp-rty-bad { background: linear-gradient(135deg, #7F1D1D 0%, #DC2626 100%); box-shadow: 0 6px 16px -6px rgba(153,27,27,.55); }
+.lp-rtypill { border-radius: 9999px; background: rgba(255,255,255,.2); color: #fff; font-size: 10px; font-weight: 800; padding: 1px 8px; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.lp-pill { display: inline-block; min-width: 62px; border-radius: 9999px; padding: 1px 8px; font-weight: 800; text-align: center; }
+.lp-pill-ok { background: #DCFCE7; color: #166534; }
+.lp-pill-bad { background: #FEE2E2; color: #991B1B; }
+.lp-pbi table.lp-navy-head thead th { background: #1F3864 !important; color: #fff !important; border-bottom: 1px solid rgba(255,255,255,.4) !important; }
+.lp-pbi table.lp-navy-head thead th.lp-h-target { background: #C55A11 !important; }
+.lp-pbi table.lp-navy-head thead th.lp-h-rty { background: #548235 !important; }
+.lp-pbi table.lp-navy-head tbody tr:nth-child(even) td { background: transparent; }
+.lp-pbi table.lp-navy-head tbody td { border-color: #E5E9F0 !important; }
+.lp-pbi table.lp-sttable tbody td { border-bottom: 1px solid #EEF1F5; }
+@media print { .lp-stcard, .lp-rtycard, .lp-pill { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

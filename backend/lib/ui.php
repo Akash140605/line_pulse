@@ -12,7 +12,7 @@ const UI_MGMT_IDS = ['master', 'dash', 'overview', 'live', 'summary', 'hourly', 
 const UI_MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs'];   // rejan / rwkan: Rejection / Rework analysis
 // 24-11-2026: the review pages of management — switched on once for a saved Setup older than this (mgmtV < 2); after that the admin's choice stays
 const UI_MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs'];
-const UI_ADMIN_IDS = ['overview', 'asmplan', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs'];
+const UI_ADMIN_IDS = ['overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs'];
 // targets from the data of 01-08-2026 to 31-10-2026 (fixed window, 14-11-2026); 'to' => '' = up to today
 // Menu folders (19-11-2026, as the C8 MES): every page in one folder; the admin names / orders them (Setup → Menu folders)
 const UI_FOLDER_DEFAULT = [
@@ -23,7 +23,7 @@ const UI_FOLDER_DEFAULT = [
     ['name' => 'Quality', 'ids' => ['qdash', 'oleq', 'rca', 'capaday', 'capatrack', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection']],
     ['name' => 'Analysis', 'ids' => ['ai', 'pareto', 'models', 'explorer', 'universe']],
     ['name' => 'Targets', 'ids' => ['master', 'linetargets', 'targetcheck', 'targets', 'methodplan']],
-    ['name' => 'Reports', 'ids' => ['kpidash', 'reports', 'custprod', 'serials', 'repcmp', 'formulas', 'setup']],
+    ['name' => 'Reports', 'ids' => ['kpidash', 'reports', 'custprod', 'serials', 'repcmp', 'formulas', 'setup', 'tunnel']],
 ];
 const UI_RULE_DEFAULT = ['from' => '2026-08-01', 'to' => '2026-10-31', 'add' => 3, 'cap' => 22, 'min' => 20, 'low' => 1];
 

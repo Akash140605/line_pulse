@@ -57,6 +57,7 @@ export const PAGES = [
   { id: 'hourly', label: 'Hourly analysis', icon: Clock, color: 'text-sky-300' },
   { id: 'rejection', label: 'Rejections', icon: ShieldAlert, color: 'text-sky-300' },
   { id: 'asmplan', label: 'Assembly plan', icon: ClipboardCheck, color: 'text-sky-300' },
+  { id: 'tunnel', label: 'Remote access', icon: ShieldAlert, color: 'text-sky-300' },
   { id: 'kpientry', label: 'KPI entry', icon: ClipboardCheck, color: 'text-sky-300' },
   { id: 'reports', label: 'Reports', icon: FileSpreadsheet, color: 'text-sky-300' },
   { id: 'custprod', label: 'Customer production', icon: Building2, color: 'text-sky-300' },

@@ -348,6 +348,9 @@ export const api = {
   /** Morning entry of one line on one day (manpower, start, lunch, tea breaks, close; clear: true removes it). */
   saveOleSetup: (su) => post('ole.php', {}, { action: 'setup', ...su }),
   saveOleKpi: (row) => post('ole.php', {}, { action: 'kpi', ...row }),
+  // 30-11-2026: remote access (Cloudflare tunnel) — admin
+  tunnel: (opts) => get('tunnel.php', {}, { noCache: true, ...opts }),
+  tunnelDo: (body) => post('tunnel.php', {}, body),
   // 30-11-2026: the day's assembly plan (admin)
   olePlan: (date, opts) => get('ole.php', { plan: date }, { noCache: true, ...opts }),
   saveOlePlan: (p) => post('ole.php', {}, { action: 'plan', ...p }),

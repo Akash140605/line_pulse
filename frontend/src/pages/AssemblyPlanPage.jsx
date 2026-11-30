@@ -3,7 +3,12 @@ import { ClipboardList, Plus, Trash2, Save, Upload, ClipboardPaste, AlertTriangl
 import { api, LINE_IDS } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { readSheetFile } from '../utils/sheetRead';
-import { parsePlan, parsePlanRows, planTotals } from '../utils/assemblyPlan';
+import { parsePlan, parsePlanRows, planTotals, planSchedule } from '../utils/assemblyPlan';
+import { useAllLineSettings } from '../hooks/useLineSettings';
+import useDaySetups from '../hooks/useDaySetups';
+import useMasterRow from '../hooks/useMasterRow';
+import { masterAnyFor } from '../utils/targetMethods';
+import { shiftOfDay, SHIFT_PLANT, fmtMin } from '../utils/shift';
 
 /**
  * 30-11-2026: Assembly plan (admin). The day's planning sheet — Line · Customer · Segment · Model Code · Model ·
@@ -17,6 +22,10 @@ const card = 'rounded-xl border border-slate-200 bg-white shadow-sm';
 const inp = 'h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500';
 const btn = 'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-fs-13 font-bold';
 const blank = (line = 1) => ({ line, customer: '', segment: '', code: '', model: '', backlog: '', fresh: '', plan: '' });
+const hm = (sec) => { const m = Math.round((sec || 0) / 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} m`; };
+const clock = (min) => (min == null ? '—' : `${fmtMin(((Math.round(min) % 1440) + 1440) % 1440)}${min >= 1440 ? ' (next day)' : ''}`);
+/** the Model master cycle of a plan row: by its material code first, then by the model name */
+const cycleOfRow = (r) => Number(masterAnyFor({ model: r.model, company: r.customer, modelCode: r.code })?.cycle) || null;
 const numOf = (v) => (v === '' || v == null ? 0 : Math.max(0, Math.round(Number(v) || 0)));
 
 export default function AssemblyPlanPage() {
@@ -54,6 +63,14 @@ export default function AssemblyPlanPage() {
   const planOf = (r) => (r.plan === '' || r.plan == null ? numOf(r.backlog) + numOf(r.fresh) : numOf(r.plan));
   const clean = useMemo(() => rows.filter((r) => String(r.model || '').trim()).map((r) => ({ line: Number(r.line), customer: r.customer || '', segment: r.segment || '', code: r.code || '', model: String(r.model).trim(), backlog: numOf(r.backlog), fresh: numOf(r.fresh), plan: planOf(r) })), [rows]);   // eslint-disable-line react-hooks/exhaustive-deps
   const T = useMemo(() => planTotals(clean), [clean]);
+  // 30-11-2026: by when each line finishes its plan — plan × Model master cycle, from the shift start, lunch and tea out
+  useMasterRow(null);   // keeps the Model master loaded (and this page redrawn when it arrives)
+  const settings = useAllLineSettings(LINE_IDS);
+  const daySetups = useDaySetups(date);
+  const shiftOf = (l) => shiftOfDay(daySetups, date, String(l), settings[l]?.shift) || SHIFT_PLANT;
+  const sched = {}; for (const l of LINE_IDS.map(Number)) if (T.lines[l]) sched[l] = planSchedule({ rows: clean, line: l, shift: shiftOf(l), cycleOf: cycleOfRow });
+  // every row's own time and finish clock, in the order of the table
+  const seq = {}; const timeOf = (r) => { const S = sched[Number(r.line)]; if (!S) return null; const i = (seq[r.line] = (seq[r.line] ?? -1) + 1); return S.rows[i] || null; };
   const save = async (clear = false) => {
     setBusy(clear ? 'Removing …' : 'Saving …'); setMsg(null);
     try {
@@ -103,20 +120,29 @@ export default function AssemblyPlanPage() {
 
       <section className={`${card} grid gap-2 p-3`} style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }} aria-label="Plan totals">
         {lineIds.filter((l) => T.lines[l]).map((l) => (
-          <div key={l} className="rounded-lg border border-slate-200 px-3 py-2"><div className="text-fs-12 font-bold uppercase text-slate-500">Line {l} · {T.lines[l].models} model{T.lines[l].models > 1 ? 's' : ''}</div><div className="font-mono text-fs-22 font-extrabold text-slate-900" data-testid={`ap-total-${l}`}>{nf(T.lines[l].plan)}</div><div className="text-fs-12 text-slate-600">backlog {nf(T.lines[l].backlog)} · fresh {nf(T.lines[l].fresh)}</div></div>
+          <div key={l} className="rounded-lg border border-slate-200 px-3 py-2"><div className="text-fs-12 font-bold uppercase text-slate-500">Line {l} · {T.lines[l].models} model{T.lines[l].models > 1 ? 's' : ''}</div><div className="font-mono text-fs-22 font-extrabold text-slate-900" data-testid={`ap-total-${l}`}>{nf(T.lines[l].plan)}</div><div className="text-fs-12 text-slate-600">backlog {nf(T.lines[l].backlog)} · fresh {nf(T.lines[l].fresh)}</div>
+            {sched[l]?.end != null && (
+              <div data-testid={`ap-time-${l}`} className="mt-1.5 border-t border-slate-200 pt-1.5 text-fs-12 text-slate-700" title="Plan × Model master cycle time of each model, from the shift start; lunch and tea breaks are not working time">
+                <div>Work needed <b className="font-mono text-slate-900">{hm(sched[l].sec)}</b></div>
+                <div>{clock(sched[l].start)} → done by <b className="font-mono text-fs-14 text-slate-900">{clock(sched[l].end)}</b></div>
+                <div className={`font-bold ${sched[l].over > 0 ? 'text-red-700' : 'text-emerald-700'}`}>{sched[l].over > 0 ? `${hm(sched[l].over * 60)} past the shift end (${clock(sched[l].shiftEnd)})` : `${hm(-sched[l].over * 60)} before the shift end (${clock(sched[l].shiftEnd)})`}</div>
+                {sched[l].noCycle > 0 && <div className="text-amber-700">{sched[l].noCycle} model{sched[l].noCycle > 1 ? 's' : ''} not in the Model master — the line&apos;s average cycle is used</div>}
+              </div>
+            )}
+          </div>
         ))}
         <div className="rounded-lg border-2 border-dixon-navy bg-slate-50 px-3 py-2"><div className="text-fs-12 font-bold uppercase text-dixon-navy">Grand total</div><div className="font-mono text-fs-22 font-extrabold text-dixon-navy" data-testid="ap-total-all">{nf(T.all.plan)}</div><div className="text-fs-12 text-slate-600">backlog {nf(T.all.backlog)} · fresh {nf(T.all.fresh)}</div></div>
       </section>
 
       <section className={`${card} overflow-x-auto`}>
-        <table className="w-full border-collapse" style={{ minWidth: 900 }} aria-label="Assembly plan rows">
+        <table className="w-full border-collapse" style={{ minWidth: 1180 }} aria-label="Assembly plan rows">
           <thead><tr>
             <th className={th} style={{ width: 104 }}>Line</th><th className={th} style={{ width: 120 }}>Customer</th><th className={th} style={{ width: 100 }}>Segment</th><th className={th} style={{ width: 190 }}>Model code</th><th className={th}>Model</th>
-            <th className={`${th} text-right`} style={{ width: 96 }}>Backlog</th><th className={`${th} text-right`} style={{ width: 96 }}>Fresh</th><th className={`${th} text-right`} style={{ width: 96 }}>Plan</th><th className={th} style={{ width: 44 }}><span className="sr-only">Remove</span></th>
+            <th className={`${th} text-right`} style={{ width: 96 }}>Backlog</th><th className={`${th} text-right`} style={{ width: 96 }}>Fresh</th><th className={`${th} text-right`} style={{ width: 96 }}>Plan</th><th className={`${th} text-right`} style={{ width: 70 }} title="Model master cycle time">Cycle</th><th className={`${th} text-right`} style={{ width: 92 }} title="Plan × cycle">Time</th><th className={`${th} text-right`} style={{ width: 132 }} title="When this model runs if the rows are made in this order (lunch and tea skipped)">From → to</th><th className={th} style={{ width: 44 }}><span className="sr-only">Remove</span></th>
           </tr></thead>
           <tbody>
-            {!rows.length && <tr><td colSpan={9} className="px-3 py-8 text-center text-fs-14 text-slate-500">No rows yet — paste the plan from Excel, choose the Excel file, or add the rows one by one.</td></tr>}
-            {rows.map((r, i) => (
+            {!rows.length && <tr><td colSpan={12} className="px-3 py-8 text-center text-fs-14 text-slate-500">No rows yet — paste the plan from Excel, choose the Excel file, or add the rows one by one.</td></tr>}
+            {rows.map((r, i) => { const tm = String(r.model || '').trim() && planOf(r) > 0 ? timeOf(r) : null; return (
               <tr key={i} data-testid="ap-row" className={`border-b border-slate-100 ${r.odd ? 'bg-amber-50' : ''}`}>
                 <td className="px-1.5 py-1"><select value={r.line} onChange={(e) => set(i, 'line', Number(e.target.value))} aria-label={`Line of row ${i + 1}`} className={`${inp} ${r.odd ? 'border-amber-500' : ''}`} title={r.odd ? `The other rows of this block are Line ${r.odd}` : undefined}>{lineIds.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></td>
                 <td className="px-1.5 py-1"><input value={r.customer || ''} onChange={(e) => set(i, 'customer', e.target.value)} aria-label={`Customer of row ${i + 1}`} className={inp} /></td>
@@ -126,12 +152,16 @@ export default function AssemblyPlanPage() {
                 <td className="px-1.5 py-1"><input type="number" min="0" value={r.backlog ?? ''} onChange={(e) => { set(i, 'backlog', e.target.value); set(i, 'plan', ''); }} aria-label={`Backlog of row ${i + 1}`} className={`${inp} text-right font-mono`} /></td>
                 <td className="px-1.5 py-1"><input type="number" min="0" value={r.fresh ?? ''} onChange={(e) => { set(i, 'fresh', e.target.value); set(i, 'plan', ''); }} aria-label={`Fresh of row ${i + 1}`} className={`${inp} text-right font-mono`} /></td>
                 <td className="px-1.5 py-1"><input type="number" min="0" value={r.plan === '' || r.plan == null ? planOf(r) || '' : r.plan} onChange={(e) => set(i, 'plan', e.target.value)} aria-label={`Plan of row ${i + 1}`} className={`${inp} bg-emerald-50 text-right font-mono font-extrabold`} /></td>
+                <td className={`whitespace-nowrap px-2 py-1 text-right font-mono text-fs-13 ${tm?.guessed ? 'text-amber-700' : 'text-slate-700'}`} title={tm?.guessed ? 'Not in the Model master — the line average cycle' : undefined}>{tm?.cycle ? `${Math.round(tm.cycle * 10) / 10}s${tm.guessed ? '*' : ''}` : '—'}</td>
+                <td className="whitespace-nowrap px-2 py-1 text-right font-mono text-fs-13 text-slate-700">{tm?.sec ? hm(tm.sec) : '—'}</td>
+                <td className={`whitespace-nowrap px-2 py-1 text-right font-mono text-fs-13 font-bold ${tm && tm.to > (sched[Number(r.line)]?.shiftEnd ?? 1e9) ? 'text-red-700' : 'text-slate-900'}`}>{tm?.sec ? `${clock(tm.from)} → ${clock(tm.to)}` : '—'}</td>
                 <td className="px-1 py-1 text-center"><button type="button" onClick={() => { setRows((l) => l.filter((_, j) => j !== i)); setDirty(true); }} aria-label={`Remove row ${i + 1}`} className="grid h-8 w-8 place-items-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-700"><Trash2 size={15} aria-hidden="true" /></button></td>
               </tr>
-            ))}
+            ); })}
           </tbody>
         </table>
       </section>
+      <p className="text-fs-12 text-slate-500">Time = plan × the Model master cycle time of the model; the line starts with its shift and the models run in the order of the table; lunch and tea breaks are not working time. * = model not in the Model master (the line&apos;s average cycle is used).</p>
       <p className="text-fs-12 text-slate-500">The saved plan shows on the Live lines page for the admin only — after the hour bars of each line: the day&apos;s plan, pieces made, what should be made by this time and the %. It is not shown on the TV.</p>
     </div>
   );

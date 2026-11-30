@@ -16,7 +16,8 @@ import useDaySetups from '../hooks/useDaySetups';
 import { workSecInHour, hourSpanLabel, SHIFT_PLANT, realCycleSec, runCycleOf, shiftOfDay } from '../utils/shift';
 import { serverNow } from '../utils/serverTime';
 import { useAuth } from './AuthGate';
-import { dayPlanOf } from '../utils/assemblyPlan';
+import { dayPlanOf, planSchedule } from '../utils/assemblyPlan';
+import { masterAnyFor } from '../utils/targetMethods';
 
 const LIVE_MS = 10000; // every 10 s (the server keeps a 4 s shared copy for several viewers)
 const pad = (n) => String(n).padStart(2, '0');
@@ -356,7 +357,7 @@ export default function MainLive({ tv = false }) {
               avgCycle={realCycleSec(ls.shift, l.firstScan, l.lastScan, l.total) ?? l.avgCycle} hours={l.hours} hourModels={l.hourModels} nowHour={h}
               targetPph={tc ? pphOf(tc) : null} targetCycle={tc} hourTarget={hourTarget} currentCycle={null} modelCycle={l.backup ? null : runCycleOf(ls.shift, l.running)} run={l.backup ? null : l.running}
               lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchTotal } : null}
-              dayPlan={asmPlan && ls.shift ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift, nowMin: tMin }) : null}
+              dayPlan={asmPlan && ls.shift ? (() => { const d = dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift, nowMin: tMin }); if (!d) return null; const S = planSchedule({ rows: asmPlan.rows, line: l.line, shift: ls.shift, cycleOf: (x) => Number(masterAnyFor({ model: x.model, company: x.customer, modelCode: x.code })?.cycle) || null }); return { ...d, end: S.end, over: S.over }; })() : null}
               hourTargets={hourTargets} hourNoTarget={plan?.noTarget || null} active={live && !l.backup && !oldDay} oldDay={oldDay && !l.backup ? data.focus : null} refreshing={loading} updated={updated} focusDate={l.backup ? (l.day || data.focus) : data.focus} intervalSec={LIVE_MS / 1000} />
             </div>
           );

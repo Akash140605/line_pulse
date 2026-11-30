@@ -103,9 +103,9 @@ function StatusBar({ title }) {
 export default function Header({ onRefresh, loading, title, extra }) {
   const [busy] = useBusy();
   const plants = plantCodes();
-  const base = String(title || 'Dixon Line Pulse').split(' · ')[0];
+  const base = String(title || 'Dixon EMS').split(' · ')[0];
   // the plant efficiency page reads as the plant's own heading: "C8 Plant Efficiency — Assembly Lines"
-  const name = base === 'Plant Efficiency' ? `${plants.length === 1 ? `${plants[0]} ` : ''}Plant Efficiency — Assembly Lines` : title || 'Dixon Line Pulse';
+  const name = base === 'Plant Efficiency' ? `${plants.length === 1 ? `${plants[0]} ` : ''}Plant Efficiency — Assembly Lines` : title || 'Dixon EMS';
   const path = [plants.length === 1 ? `${plants[0]} Plant` : 'Dixon EMS', pathOf(base), base].filter(Boolean);
   const refreshing = loading || busy;
   useEffect(() => { document.body.classList.add('lp-has-status'); return () => document.body.classList.remove('lp-has-status'); }, []);

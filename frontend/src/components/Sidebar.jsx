@@ -166,7 +166,7 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
           {collapsed ? <DixonMark /> : (
             <div className="min-w-0 w-full text-center leading-tight">
               <DixonLogo className="mx-auto h-[26px]" />
-              <div className="lp-side-tag mt-1 truncate">{[brand?.name && brand.name.trim().toUpperCase() !== 'DIXON' ? brand.name : '', brand?.tagline || 'Line Pulse — EMS'].filter(Boolean).join(' · ')}</div>
+              <div className="lp-side-tag mt-1 truncate">{[brand?.name && brand.name.trim().toUpperCase() !== 'DIXON' ? brand.name : '', brand?.tagline || 'The Brand Behind Brands'].filter(Boolean).join(' · ')}</div>
             </div>
           )}
         </div>

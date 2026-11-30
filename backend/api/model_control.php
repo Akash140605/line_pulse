@@ -18,7 +18,7 @@ ini_set('display_errors', '0');
 @ini_set('memory_limit', '1024M');
 
 header('Content-Type: application/json; charset=utf-8');
-// 25-11-2026: no "Access-Control-Allow-Origin: *" — auth_guard() sends it only to a Line Pulse page
+// 25-11-2026: no "Access-Control-Allow-Origin: *" — auth_guard() sends it only to a Dixon EMS page
 // CORS preflight and login: auth_guard() below
 
 function out($data, int $code = 200): void {
@@ -34,7 +34,7 @@ register_shutdown_function(function () {
     if ($e && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true) && !headers_sent()) {
         http_response_code(500);
         header('Content-Type: application/json; charset=utf-8');
-        // (no "*": the error goes to the Line Pulse page only — auth_cors already sent its header)
+        // (no "*": the error goes to the Dixon EMS page only — auth_cors already sent its header)
         echo json_encode(['error' => 'PHP fatal: ' . $e['message']]);
     }
 });

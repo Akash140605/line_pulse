@@ -64,7 +64,7 @@ describe('brief and text', () => {
   });
   it('report text', () => {
     const t = plantText(b, ctx);
-    expect(t).toMatch(/^EMS Line Pulse — AI analysis · All lines · 2026-10-27/);
+    expect(t).toMatch(/^Dixon EMS — AI analysis · All lines · 2026-10-27/);
     expect(t).toMatch(/• Line 4: offline/);
   });
 });

@@ -92,7 +92,7 @@ table{border-collapse:collapse;background:#fff;margin-bottom:16px;width:100%;max
 th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left} th{background:#e2e8f0}
 .ok{background:#dcfce7}.warn{background:#fef9c3}.bad{background:#fee2e2;font-weight:600}
 </style></head><body>
-<h1>Line Pulse — speed check (<?= h(ems_now()) ?> DB time · PC clock <?= h(date('Y-m-d H:i:s')) ?>)</h1>
+<h1>Dixon EMS — speed check (<?= h(ems_now()) ?> DB time · PC clock <?= h(date('Y-m-d H:i:s')) ?>)</h1>
 <p>Green = fast, yellow = slow, red = very slow. Screenshot this page and send it.</p>
 <table><tr><th>Setting</th><th>Value</th></tr>
 <?php foreach ($php as $k => $v): $cls = ($v === 'NO' || str_starts_with($v, 'NO ')) ? 'bad' : ''; ?>

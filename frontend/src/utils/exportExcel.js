@@ -8,7 +8,7 @@ export function buildSheets({ range, focusDate, filters, settings, summary, dail
   const sheets = {};
   const o = filters || {};
   sheets['Info'] = [
-    ['Report', 'Dixon Line Pulse — shopfloor analytics'],
+    ['Report', 'Dixon EMS — shopfloor analytics'],
     ['Date range', range ? `${range.start} to ${range.end}` : ''],
     ['Focus day', focusDate || ''],
     ['Company filter', companyName || 'All'],

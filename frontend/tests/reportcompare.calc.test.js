@@ -1,4 +1,4 @@
-// Report compare (src/utils/reportCompare.js): the plant's reports and Line Pulse's read by one reader, compared (20-11-2026).
+// Report compare (src/utils/reportCompare.js): the plant's reports and Dixon EMS's read by one reader, compared (20-11-2026).
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { readWorkbook, cellDate, xmlText } from '../src/utils/sheetRead';
@@ -99,7 +99,7 @@ describe('HPR: their layout', () => {
   });
 });
 
-describe('Line Pulse reports read back by the same reader', () => {
+describe('Dixon EMS reports read back by the same reader', () => {
   const SHIFT = { start: '09:00', end: '11:00', lunchStart: '13:00', lunchEnd: '13:30' };
   const R = { days: [{ date: '2026-11-02', byLine: { 1: { ok: true, rows: [
     { hour: 9, qty: 200, models: [{ mmId: 7, model: 'WT70', quantity: 150 }, { mmId: 8, model: 'WT80', quantity: 50 }],
@@ -153,7 +153,7 @@ describe('Line Pulse reports read back by the same reader', () => {
   });
 });
 
-describe('their KPI vs Line Pulse: the differences found', () => {
+describe('their KPI vs Dixon EMS: the differences found', () => {
   it('a different actual and a missing day', async () => {
     const theirs = parseReport(await book([T([
       ['Date', 'Line No.', 'SAP Location', 'Production', null, 'UPH', null, 'UPPH', null, 'RTY (%)'],
@@ -174,7 +174,7 @@ describe('their KPI vs Line Pulse: the differences found', () => {
     expect(st('kpi.qty', '2026-11-01', '1')).toBe('same');
     expect(st('kpi.plan', '2026-11-01', '1')).toBe('same');
     expect(st('kpi.qty', '2026-11-01', '2')).toBe('close');    // 1577 vs 1590 (0.8 %)
-    expect(st('kpi.qty', '2026-11-02', '1')).toBe('theirs');   // Line Pulse has no 02-11
+    expect(st('kpi.qty', '2026-11-02', '1')).toBe('theirs');   // Dixon EMS has no 02-11
     const S = summarize(rows);
     expect(S.byDay.find((d) => d.date === '2026-11-02').bad).toBeGreaterThan(0);
     expect(S.byMeasure.find((m) => m.measure === 'kpi.qty').sumT).toBe(2001 + 1577 + 1544);
@@ -206,7 +206,7 @@ describe('the plant files', () => {
 // ── 20-11-2026: every report type, the format check and cell by cell ──
 describe('every report of the Reports page can be compared', () => {
   const rep = (id) => REPORTS.find((r) => r.id === id);
-  const book = (id, rows) => readWorkbook(buildXlsx([tableSheet(rep(id), rows, rep(id).cols, `${rep(id).name} · test`, 'Dixon Line Pulse')]));
+  const book = (id, rows) => readWorkbook(buildXlsx([tableSheet(rep(id), rows, rep(id).cols, `${rep(id).name} · test`, 'Dixon EMS')]));
   const day = [
     { date: '2026-10-27', line: '1', qty: 1500, totalMin: 690, stopMin: 20, plannedMin: 670, lossMin: 30, actualMin: 640, stdMin: 600.5, rejects: 2, rework: 3, A: 95.5, P: 93.8, Q: 99.9, ole: 89.5, lostH: 1.2 },
     { date: '2026-10-27', line: '2', qty: 1400, totalMin: 690, stopMin: 10, plannedMin: 680, lossMin: 40, actualMin: 640, stdMin: 580, rejects: 0, rework: 1, A: 94.1, P: 90.6, Q: 100, ole: 85.3, lostH: 1.6 },
@@ -261,7 +261,7 @@ describe('every report of the Reports page can be compared', () => {
   });
   it('a file that is no known report: told so; cell by cell still reads it', async () => {
     const sheets = await book('oleDay', day);
-    expect(() => parseReport([{ name: 'x', rows: [Object.assign(['Name', 'Value'], { n: 1 }), Object.assign(['a', '1'], { n: 2 })] }])).toThrow(/not a report Line Pulse knows/);
+    expect(() => parseReport([{ name: 'x', rows: [Object.assign(['Name', 'Value'], { n: 1 }), Object.assign(['a', '1'], { n: 2 })] }])).toThrow(/not a report Dixon EMS knows/);
     const A = parseReport(sheets, { as: 'cell' });
     const B = parseReport(await book('oleDay', [{ ...day[0], qty: 1501 }, day[1]]), { as: 'cell' });
     const out = compareFacts(A.facts, B.facts);
@@ -312,7 +312,7 @@ describe('a column switched off in Reports', () => {
     const sh = sharedColumns(A, B);
     expect(sh.onlyTheirs).toEqual([]); expect(sh.onlyOurs).toEqual(['modelDay.stdMin']);
     const all = compareFacts(A.facts, B.facts);
-    expect(all.filter((x) => x.status === 'ours').map((x) => x.measure)).toEqual(['modelDay.stdMin']);   // without it: one "only in Line Pulse" per row
+    expect(all.filter((x) => x.status === 'ours').map((x) => x.measure)).toEqual(['modelDay.stdMin']);   // without it: one "only in Dixon EMS" per row
     const out = compareFacts(A.facts, B.facts, { measures: sh.measures });
     expect(out.every((x) => x.status === 'same')).toBe(true); expect(out.length).toBe(2);
     expect(sharedColumns(parseReport(await readWorkbook(buildKpiXlsx([]))), A)).toEqual({ measures: null, onlyTheirs: [], onlyOurs: [] });   // plant reports: every measure
@@ -333,7 +333,7 @@ describe('format check: the sheets and the header columns side by side', () => {
     expect(byCol.E).toMatchObject({ theirs: 'Std cycle (s)', ours: 'Std CT (s)', status: 'diff' });
     expect(byCol.F).toMatchObject({ theirs: 'Std time (min)', ours: '', status: 'theirs' });
   });
-  it('Line Pulse SAWM KPI against itself: Summary, FTY & RTY and day sheet the same; two-row headers read as "Production / Plan"', async () => {
+  it('Dixon EMS SAWM KPI against itself: Summary, FTY & RTY and day sheet the same; two-row headers read as "Production / Plan"', async () => {
     const SHIFT = { start: '09:00', end: '11:00' };
     const R = { days: [{ date: '2026-11-02', byLine: { 1: { ok: true, rows: [{ hour: 9, qty: 100, models: [{ mmId: 7, model: 'WT70', quantity: 100 }] }] } } }] };
     const P = parseReport(await readWorkbook(buildKpiXlsx(kpiDays({ R, setups: {}, targetsOf: () => ({ 7: { cycle: 20 } }), shiftOf: () => SHIFT, lines: ['1'] }))));
@@ -344,9 +344,9 @@ describe('format check: the sheets and the header columns side by side', () => {
   });
 });
 
-describe('the plant files have the layout of the Line Pulse reports', () => {
+describe('the plant files have the layout of the Dixon EMS reports', () => {
   if (!existsSync(REAL.kpi)) { it.skip('the plant KPI file is not on this computer', () => {}); return; }
-  it('SAWM KPI: the same sheets and the same header columns as the Line Pulse download', async () => {
+  it('SAWM KPI: the same sheets and the same header columns as the Dixon EMS download', async () => {
     const b = readFileSync(REAL.kpi);
     const T = parseReport(await readWorkbook(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
     const R = { days: [{ date: '2026-11-02', byLine: { 1: { ok: true, rows: [{ hour: 9, qty: 100, models: [{ mmId: 7, model: 'WT70', quantity: 100 }] }] } } }] };

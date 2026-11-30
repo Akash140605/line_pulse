@@ -263,7 +263,7 @@ function loss_clean(array $e): array
 
 /** Private / local network address? (writes are only accepted from the plant network) */
 /**
- * 25-11-2026 remote access: a request that came in through the remote door — Apache 127.0.0.1:8090 (only Line Pulse,
+ * 25-11-2026 remote access: a request that came in through the remote door — Apache 127.0.0.1:8090 (only Dixon EMS,
  * SetEnv LP_REMOTE 1) behind the Cloudflare tunnel. A browser cannot set this (it is an Apache variable, not a header).
  */
 function store_remote(): bool { return !empty($_SERVER['LP_REMOTE']) || !empty($_SERVER['REDIRECT_LP_REMOTE']); }
@@ -301,7 +301,7 @@ function store_begin(): ?array
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
     $origin = $_SERVER['HTTP_ORIGIN'] ?? null;
-    // 25-11-2026: only a Line Pulse page of this server gets the header (lib/security.php sec_from_app)
+    // 25-11-2026: only a Dixon EMS page of this server gets the header (lib/security.php sec_from_app)
     if ($origin && store_origin_ok($origin) && (!function_exists('sec_from_app') || sec_from_app())) { header('Access-Control-Allow-Origin: ' . $origin); header('Vary: Origin'); }
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
     header('Access-Control-Allow-Headers: Content-Type, X-EMS-Write, X-EMS-Auth');
@@ -309,8 +309,8 @@ function store_begin(): ?array
     if ($m === 'OPTIONS') { http_response_code(204); exit; }
     if ($m === 'GET') return null;
     if ($m !== 'POST') store_fail(405, 'Only GET and POST');
-    // 25-11-2026: from outside the plant (remote door) Line Pulse is read only — only a login / log out and the activity notes
-    if (store_remote()) { if (!in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), ['auth.php', 'activity.php'], true)) store_fail(403, 'From outside the plant Line Pulse is read only.'); }
+    // 25-11-2026: from outside the plant (remote door) Dixon EMS is read only — only a login / log out and the activity notes
+    if (store_remote()) { if (!in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), ['auth.php', 'activity.php'], true)) store_fail(403, 'From outside the plant Dixon EMS is read only.'); }
     elseif (!store_private_ip(store_client_ip())) store_fail(403, 'Changes are accepted only from the plant network');
     if (!store_origin_ok($origin)) store_fail(403, 'Changes are accepted only from the dashboard');
     if (($_SERVER['HTTP_X_EMS_WRITE'] ?? '') !== '1') store_fail(403, 'Missing X-EMS-Write header');

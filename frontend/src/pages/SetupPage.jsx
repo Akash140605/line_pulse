@@ -29,7 +29,7 @@ import { MGMT_CATALOG, KPI_LIST, normalizeUi, mgmtPages, OLE_DEFAULT, FOLDER_IDS
 const TABS = [
   ['users', 'Users & logins', Users],
   ['activity', 'Activity log', History],   // 20-11-2026: who logged in and what each login did
-  ['security', 'Security', ShieldCheck],   // 25-11-2026: only Line Pulse pages get data · blocked PCs · logins locked to their PCs · alerts
+  ['security', 'Security', ShieldCheck],   // 25-11-2026: only Dixon EMS pages get data · blocked PCs · logins locked to their PCs · alerts
   ['access', 'Access & entry', KeyRound],   // 25-11-2026: who may open what (print) · entry methods on / off
   ['mgmt', 'Management view', Eye],
   ['oneview', 'Plant overview', LayoutDashboard],

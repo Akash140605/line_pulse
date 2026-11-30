@@ -1,11 +1,11 @@
 /**
- * 20-11-2026: Report compare — the plant's own Excel reports against the same reports of Line Pulse.
+ * 20-11-2026: Report compare — the plant's own Excel reports against the same reports of Dixon EMS.
  *
- * Both sides are read the same way (readWorkbook → parseReport), so a report downloaded from Line Pulse and the plant's
+ * Both sides are read the same way (readWorkbook → parseReport), so a report downloaded from Dixon EMS and the plant's
  * file are read by one code:
  *   kpi  SAWM KPI report: Summary (date × line), FTY & RTY (date × line, the six stages), day sheets (date × line × model)
  *   hpr  HPR: one sheet per day — line summary (date × line) and the hours (date × line × hour, models in the hour);
- *        the hour target = the Tgt cells of the hour's rows (the plant file writes it once, Line Pulse per model)
+ *        the hour target = the Tgt cells of the hour's rows (the plant file writes it once, Dixon EMS per model)
  *   rwk  Hourly rework data (IPQC, "Book1"): date × line × stage × defect × model with the pieces of every hour and ₹
  *   oleDay · oleHour · modelDay · losses · targets · master — the table reports of the Reports page (one header row,
  *        one row per date · line · hour / model / reason; columns found by their label)
@@ -18,7 +18,7 @@
  *   same    difference within the rounding of the measure (pieces ±0.5, ₹ ±1, % ±0.05 …)
  *   close   small difference (2 % — % / FPY: 0.2 points)
  *   diff    more than that
- *   theirs  only in their report · ours = only in Line Pulse (a missing value against 0 counts as the same)
+ *   theirs  only in their report · ours = only in Dixon EMS (a missing value against 0 counts as the same)
  * fileChecks works their own numbers out again from their own cells (sum of the models, gap, I/T, loss ₹, FPY, RTY,
  * totals, ₹ of the rework) and lists the rows that do not add up and what the file uses (people in the loss ₹, hours of
  * the UPH, ₹ per piece). formatCheck puts the header rows (and the sheets) of the two files side by side, column by column.
@@ -328,7 +328,7 @@ function parseHpr(sheets, F, R) {
         if (model) h.models.push({ model, ach: num(r[c.ach]), row: r.n });
       } else if (model && cur && cur.line === line) {
         cur.models.push({ model, ach: num(r[c.ach]), row: r.n });
-        const t = num(r[c.tgt]); if (t != null) cur.tgt = (cur.tgt || 0) + t;   // Line Pulse writes each model's share of the hour target on its own row
+        const t = num(r[c.tgt]); if (t != null) cur.tgt = (cur.tgt || 0) + t;   // Dixon EMS writes each model's share of the hour target on its own row
       }
     }
   }
@@ -450,7 +450,7 @@ function detectTable(sheets) {
  */
 export function parseReport(sheets, { as = null } = {}) {
   const type = as || detectType(sheets || []) || detectTable(sheets || []);
-  if (!type) throw new Error('This file is not a report Line Pulse knows (SAWM KPI, HPR, hourly rework data or a table of the Reports page): no known header row was found. Choose its type — or "Any Excel — cell by cell" for two files of the same layout.');
+  if (!type) throw new Error('This file is not a report Dixon EMS knows (SAWM KPI, HPR, hourly rework data or a table of the Reports page): no known header row was found. Choose its type — or "Any Excel — cell by cell" for two files of the same layout.');
   const F = store();
   const R = { sum: [], fty: [], models: [], hours: [], ttl: [], rows: [], dateFix: [], heads: [], warn: [] };
   const table = TABLE_TYPES.find((t) => t.id === type);
@@ -508,7 +508,7 @@ const textKey = (measure, v) => {
 export const STATUS = {
   diff: { label: 'Different', order: 0 },
   theirs: { label: 'Only in their report', order: 1 },
-  ours: { label: 'Only in Line Pulse', order: 2 },
+  ours: { label: 'Only in Dixon EMS', order: 2 },
   close: { label: 'Small difference', order: 3 },
   same: { label: 'Same', order: 4 },
 };
@@ -552,7 +552,7 @@ export function sharedColumns(A, B) {
 
 /** their facts × ours → rows (one per measure · date · line · where), worst first within a day and line */
 /**
- * 23-11-2026: the plant writes its own model names ("GOD RIO 10.0 TB3 SLGR", "WT10C4260GG/TL") where Line Pulse writes the
+ * 23-11-2026: the plant writes its own model names ("GOD RIO 10.0 TB3 SLGR", "WT10C4260GG/TL") where Dixon EMS writes the
  * scanner's ("UNO 1005.0SB3SLGR", "WT10C4260GG"). On one date · line, a model found on one side only is paired with the
  * most alike model found on the other side only (same pieces, or a name that is alike enough), and compared as one.
  */
@@ -692,7 +692,7 @@ export function fileChecks(P, { rate = 65, otX = 2, otFrom = '18:00' } = {}) {
       per.push(`Line ${l}: ${top[0]} people (${top[1]} of ${ps.length} hours)${lineMp.has(l) ? ` — M/P written ${[...lineMp.get(l)].sort((x, y) => x - y).join(' / ')}` : ''}`);
       for (const p of ps) if (Math.abs(p.k - top[0]) > 0.5) bad(cRs, p.h, p.h.slot, r2(p.h.loss), r2((rate * p.h.it) / 60 * top[0] * (p.h.h * 60 >= otMin ? otX : 1)), `this row uses ${p.k} people${Math.abs(p.k - top[0] * otX) < 1 ? ` (= ${top[0]} × ${otX}: overtime counted before ${otFrom})` : ''}`);
     }
-    if (per.length) cRs.uses = `Loss ₹ = ₹${rate} × I/T ÷ 60 × a fixed number of people: ${per.join('; ')}. Line Pulse uses the M/P of the morning entry of that day.`;
+    if (per.length) cRs.uses = `Loss ₹ = ₹${rate} × I/T ÷ 60 × a fixed number of people: ${per.join('; ')}. Dixon EMS uses the M/P of the morning entry of that day.`;
     // the day summary of every line against its hours
     const cS = check('sum', 'Line summary = its hours (Tgt, Prod, Gap, I/T, Loss ₹, % Ach)');
     const cU = check('upph', 'UPPH = UPH ÷ M/P');
@@ -719,7 +719,7 @@ export function fileChecks(P, { rate = 65, otX = 2, otFrom = '18:00' } = {}) {
     }
     const cH = check('uph-hours', 'TGT UPH = Tgt ÷ hours');
     cH.checked = R.sum.filter((s) => s.uphT > 0 && s.tgt > 0).length;
-    if (hrsUsed.size) cH.uses = `TGT UPH divides the day's target by ${[...hrsUsed.entries()].sort().map(([l, m]) => `${[...m.entries()].sort((a, b) => b[1] - a[1]).map(([h]) => `${h} h`).join(' / ')} (${l})`).join(', ')} — Line Pulse divides by the working hours of the line's shift (morning entry, else the shift master).`;
+    if (hrsUsed.size) cH.uses = `TGT UPH divides the day's target by ${[...hrsUsed.entries()].sort().map(([l, m]) => `${[...m.entries()].sort((a, b) => b[1] - a[1]).map(([h]) => `${h} h`).join(' / ')} (${l})`).join(', ')} — Dixon EMS divides by the working hours of the line's shift (morning entry, else the shift master).`;
   }
   if (P.type === 'kpi') {
     const cD = check('fty-defects', 'Defect = sum of the six stages');
@@ -763,7 +763,7 @@ export function fileChecks(P, { rate = 65, otX = 2, otFrom = '18:00' } = {}) {
     }
     const cP = check('mdl-upph', 'Model UPPH = UPH ÷ manpower (the same people every day on a line)');
     cP.checked = R.models.filter((m) => m.uphT > 0 && m.upphT > 0).length;
-    if (mpUsed.size) cP.uses = `UPPH divides by ${[...mpUsed.entries()].sort().map(([l, m]) => `${[...m.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p).join(' / ')} people (${l})`).join(', ')} — Line Pulse uses the M/P of the morning entry of that day and line.`;
+    if (mpUsed.size) cP.uses = `UPPH divides by ${[...mpUsed.entries()].sort().map(([l, m]) => `${[...m.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p).join(' / ')} people (${l})`).join(', ')} — Dixon EMS uses the M/P of the morning entry of that day and line.`;
     // a day whose people differ from the line's usual number (another line's number copied?) — one row per day and line
     const seenDay = new Set();
     for (const m of R.models) {
@@ -778,7 +778,7 @@ export function fileChecks(P, { rate = 65, otX = 2, otFrom = '18:00' } = {}) {
     const cH = check('sum-hours', 'Summary UPH target = plan ÷ hours');
     const hs = new Map();
     for (const s of R.sum) if (s['kpi.uphT'] > 0 && s['kpi.plan'] > 0) { cH.checked += 1; const k = `Line ${s.line}`; const h = r2(s['kpi.plan'] / s['kpi.uphT']); const m = hs.get(k) || new Map(); m.set(h, (m.get(h) || 0) + 1); hs.set(k, m); }
-    if (hs.size) cH.uses = `Summary UPH = plan ÷ ${[...hs.entries()].sort().map(([l, m]) => `${[...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h]) => `${h} h`).join(' / ')} (${l})`).join(', ')} — Line Pulse: plan ÷ the hours the plan gave the models (pieces × std cycle).`;
+    if (hs.size) cH.uses = `Summary UPH = plan ÷ ${[...hs.entries()].sort().map(([l, m]) => `${[...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h]) => `${h} h`).join(' / ')} (${l})`).join(', ')} — Dixon EMS: plan ÷ the hours the plan gave the models (pieces × std cycle).`;
   }
   if (P.type === 'rwk') {
     const cT = check('rw-total', 'Total = sum of the hours');

@@ -273,7 +273,7 @@ export function normalizeUi(s = {}) {
     mgmtV: 2,
     folders: normalizeFolders(s.folders, Number(s.foldersV) || 1), foldersV: 2,
     targetRule: normalizeRule(s.targetRule),
-    brand: { name: text(b.name, 24, 'DIXON'), tagline: text(b.tagline, 40, 'Line Pulse — EMS'), color: BRAND_COLORS[b.color] ? b.color : 'navy' },
+    brand: { name: text(b.name, 24, 'DIXON'), tagline: text(/line\s*pulse/i.test(String(b.tagline || '')) ? '' : b.tagline, 40, 'The Brand Behind Brands')   /* 30-11-2026: the old product name saved as the tagline gives way to Dixon's own */, color: BRAND_COLORS[b.color] ? b.color : 'navy' },
     theme: normalizeTheme(s.theme, b.color && b.color !== 'navy' ? BRAND_COLORS[b.color] : null),
     hpr: normalizeHpr(s.hpr),
     ole: normalizeOle(s.ole),

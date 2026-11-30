@@ -9,7 +9,7 @@ import { serverToday } from '../utils/serverTime';
 import { KPI_LINES } from '../utils/kpiStages';
 
 /**
- * KPI entry (19-11-2026) — what the plant's SAWM KPI report needs that Line Pulse cannot read from the scans:
+ * KPI entry (19-11-2026) — what the plant's SAWM KPI report needs that Dixon EMS cannot read from the scans:
  * OS&D value, BOM value, actual OT man-hours (planned / unplanned), open work orders > 7 days, TRC lying > 3 days,
  * WIP lying > 7 days and dismantled pieces — one row per line and day (api/ole.php action 'kpi').
  * Production, plan, UPH, UPPH, RTY and the loss reasons come by themselves (Reports → SAWM KPI report).
@@ -88,7 +88,7 @@ export default function KpiEntryPage() {
         {date !== today && <button type="button" className={`${fieldCls} font-bold text-blue-700`} onClick={() => setDate(today)}>Today</button>}
         <span className="text-fs-13 font-semibold text-slate-600"><ClipboardList size={14} className="mr-1 inline align-[-2px]" aria-hidden />{dmy(date)} · {filled} of {ids.length} lines filled</span>
       </HeaderBar>
-      <p className="text-fs-14 text-slate-600">The numbers of the <b>SAWM KPI report</b> that Line Pulse cannot read from the scans. Production, plan, UPH, UPPH, RTY and loss reasons fill themselves (Reports → SAWM KPI report).</p>
+      <p className="text-fs-14 text-slate-600">The numbers of the <b>SAWM KPI report</b> that Dixon EMS cannot read from the scans. Production, plan, UPH, UPPH, RTY and loss reasons fill themselves (Reports → SAWM KPI report).</p>
       {err && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
       {rows == null ? <div className="rounded-xl border border-slate-200 bg-white py-10 text-center text-fs-14 font-semibold text-slate-600">Reading the entries…</div> : (
         <section className="overflow-hidden rounded-[3px] border border-[#BFBFBF] bg-white shadow-sm">

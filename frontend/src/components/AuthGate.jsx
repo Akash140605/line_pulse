@@ -57,22 +57,27 @@ function LoginPage() {
         {DOTS.map((d, k) => <span key={k} aria-hidden className="lp-login-dot" style={{ left: `${d.l}%`, width: d.s, height: d.s, animationDuration: `${d.d}s`, animationDelay: `-${d.w}s` }} />)}
         {/* a 3D washing machine: the drum turns, the machine floats and turns with the mouse */}
         <div aria-hidden className="lp-wm-wrap">
-          <div className="lp-wm">
+          {/* 30-11-2026: a semi-automatic (twin tub) machine — wash and spin lids on top, the knobs on the console behind */}
+          <div className="lp-wm lp-wm-semi">
+            <div className="lp-wm-console"><span className="lp-wm-knob" /><span className="lp-wm-knob" /><span className="lp-wm-knob" /><span className="lp-wm-led" /></div>
             <div className="lp-wm-side" />
-            <div className="lp-wm-top" />
+            <div className="lp-wm-top">
+              <div className="lp-wm-lid"><i className="lp-wm-swirl" /></div>
+              <div className="lp-wm-lid lp-wm-lid-spin"><i className="lp-wm-swirl lp-wm-swirl-fast" /></div>
+            </div>
             <div className="lp-wm-front">
-              <div className="lp-wm-panel"><span className="lp-wm-led" /><span className="lp-wm-knob" /><span className="lp-wm-screen">104%</span></div>
-              <div className="lp-wm-door"><div className="lp-wm-drum"><span /><span /><span /></div><div className="lp-wm-glass" /></div>
+              <div className="lp-wm-strip"><span>WASH</span><span>SPIN</span></div>
+              <div className="lp-wm-vent"><i /><i /><i /><i /></div>
             </div>
           </div>
           <div className="lp-wm-shadow" />
         </div>
-        <div className="relative z-10 flex items-center gap-3">
-          <DixonLogo white className="h-8" />
-          <span className="rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-fs-12 font-bold tracking-wide text-sky-100 backdrop-blur">Line Pulse</span>
+        <div className="relative z-10">
+          <DixonLogo white className="h-9" />
+          <div className="lp-login-tagline mt-1.5">The Brand Behind Brands</div>
         </div>
         <div className="relative z-10">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-3 py-1 text-fs-12 font-bold uppercase tracking-wider text-emerald-200">
+          <div className="lp-login-livechip inline-flex items-center gap-2.5 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-4 py-2 text-fs-16 font-extrabold uppercase tracking-wider text-emerald-200">
             <span className="lp-login-live" aria-hidden /> Live · Washing machine assembly
           </div>
           <h2 className="lp-login-h2 mt-4 text-fs-40 font-extrabold leading-[1.1]">Every line.<br /><span className="lp-login-shine">Every hour. Every piece.</span></h2>
@@ -113,7 +118,7 @@ function LoginPage() {
           <form onSubmit={submit} aria-label="Login" className="lp-login-form rounded-2xl border border-slate-200 bg-white/90 p-6 shadow-[0_20px_60px_-20px_rgba(31,56,100,.35)] backdrop-blur sm:p-8">
             <div className="mb-5 flex items-center gap-3">
               <span className="grid h-11 w-11 place-items-center text-white shadow-md" style={{ borderRadius: 12, background: 'linear-gradient(135deg,#1F3864,#2E75B6)' }}><ShieldCheck size={22} aria-hidden /></span>
-              <div><h1 className="text-fs-24 font-extrabold leading-tight text-dixon-ink">Welcome back</h1><p className="text-fs-14 text-slate-600">Sign in to Line Pulse</p></div>
+              <div><h1 className="text-fs-24 font-extrabold leading-tight text-dixon-ink">Welcome back</h1><p className="text-fs-14 text-slate-600">Sign in to Dixon EMS</p></div>
             </div>
             <label className="block text-fs-14 font-semibold text-slate-800" htmlFor="login-user">User ID</label>
             <div className="relative mt-1">
@@ -134,7 +139,7 @@ function LoginPage() {
             <p className="mt-4 text-center text-fs-13 text-slate-500">You stay signed in on this device for 7 days. Forgot your password? Ask the administrator.</p>
           </form>
           </div>
-          <p className="mt-4 text-center text-fs-12 text-slate-400">Line Pulse · Dixon EMS</p>
+          <p className="mt-4 text-center text-fs-12 text-slate-400">Dixon EMS</p>
         </div>
       </div>
     </div>

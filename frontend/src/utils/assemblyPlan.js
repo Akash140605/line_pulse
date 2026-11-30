@@ -99,3 +99,37 @@ export function dayPlanOf({ rows = [], line, made = 0, shift, nowMin = null }) {
   const should = Math.round(plan * share);
   return { plan, made: Number(made) || 0, should, share, pct: should > 0 ? (Number(made) || 0) / should : null, dayPct: (Number(made) || 0) / plan, left: Math.max(0, plan - (Number(made) || 0)) };
 }
+
+/** the clock (minutes of the day) at which `sec` seconds of working time are over, counted from fromMin — lunch and tea breaks are skipped */
+export function clockAfterWork(shift, fromMin, sec) {
+  const s = normShift(shift);
+  let t = Math.max(fromMin, s.start), rem = Math.max(0, sec) / 60;
+  for (const [a, z] of s.off) {
+    if (z <= t) continue;
+    if (t < a) { if (rem <= a - t) return t + rem; rem -= a - t; }
+    t = z;
+  }
+  return t + rem;
+}
+
+/**
+ * 30-11-2026: when the day's plan of a line is finished — the line starts with the shift (09:00), every model takes
+ * plan × its Model master cycle time, lunch and tea breaks add no pieces. cycleOf(row) → the cycle in seconds (null =
+ * not in the Model master: the line's average cycle of its other models is used and the row is marked).
+ * → { rows: [{...row, cycle, guessed, sec, from, to}], sec, start, end, shiftEnd, over (min past the shift end, < 0 = spare), noCycle }
+ */
+export function planSchedule({ rows = [], line, shift, cycleOf = () => null }) {
+  const s = normShift(shift);
+  const mine = rows.filter((r) => Number(r.line) === Number(line) && Number(r.plan) > 0);
+  const known = mine.map((r) => ({ r, c: Number(cycleOf(r)) || null }));
+  const kp = known.filter((x) => x.c).reduce((a, x) => a + x.r.plan, 0);
+  const avg = kp ? known.filter((x) => x.c).reduce((a, x) => a + x.c * x.r.plan, 0) / kp : null;
+  let t = s.start, total = 0, noCycle = 0;
+  const out = known.map(({ r, c }) => {
+    const cycle = c || avg; if (!c) noCycle += 1;
+    const sec = cycle ? r.plan * cycle : 0;
+    const from = t; t = clockAfterWork(shift, t, sec); total += sec;
+    return { ...r, cycle, guessed: !c, sec, from, to: t };
+  });
+  return { rows: out, sec: total, start: s.start, end: mine.length && (avg || kp) ? t : null, shiftEnd: s.end, over: mine.length && (avg || kp) ? Math.round(t - s.end) : null, noCycle };
+}

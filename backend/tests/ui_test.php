@@ -10,7 +10,7 @@ $onIds = array_column(array_filter($d['management']['pages'], fn($p) => $p['on']
 ok('default management pages = the default set', $onIds === $want);
 ok('default home = Dashboard', $d['management']['home'] === 'dash');
 ok('every admin page on by default', count(array_filter($d['admin']['pages'], fn($p) => $p['on'])) === count(UI_ADMIN_IDS));
-ok('default brand', $d['brand'] === ['name' => 'DIXON', 'tagline' => 'Line Pulse — EMS', 'color' => 'navy']);
+ok('default brand', $d['brand'] === ['name' => 'DIXON', 'tagline' => 'The Brand Behind Brands', 'color' => 'navy']);
 ok('one view defaults', $d['management']['oneView']['refreshSec'] === 15 && $d['management']['oneView']['amberFrom'] === 90 && $d['management']['oneView']['week'] === true);
 
 $s = ui_clean(['management' => ['pages' => [['id' => 'live', 'on' => true, 'label' => '  Floor <b>now</b> '], ['id' => 'hack', 'on' => true], ['id' => 'live', 'on' => false], ['id' => 'overview', 'on' => false]],
@@ -109,6 +109,6 @@ ok('notify: on by default, every rule with its standard groups', $nd['on'] === t
 $nx = ui_clean(['notify' => ['on' => false, 'rules' => ['lowHour' => ['on' => false, 'pct' => 20, 'to' => ['sup', 'bad'], 'users' => ['Akash', 'x y'], 'lines' => [2, 'a']], 'morning' => ['at' => '9:45'], 'rejects' => ['pcs' => 'x']]]])['notify'];
 ok('notify: limits, groups, logins and lines cleaned', $nx['on'] === false && $nx['rules']['lowHour'] === ['on' => false, 'to' => ['sup'], 'users' => ['akash'], 'lines' => ['2'], 'pct' => 50] && $nx['rules']['morning']['at'] === '09:45' && $nx['rules']['rejects']['pcs'] === 10);
 $w = ui_clean(['welcome' => ['on' => false, 'title' => '<b>Hello</b> {name}', 'text' => '']])['welcome'];
-ok('welcome: tags removed, empty text back to standard', $w['on'] === false && $w['title'] === 'bHello/b {name}' && str_starts_with($w['text'], 'Welcome to Dixon Line Pulse'));
+ok('welcome: tags removed, empty text back to standard', $w['on'] === false && $w['title'] === 'bHello/b {name}' && str_starts_with($w['text'], 'Welcome to Dixon EMS'));
 echo $fail ? "FAILED $fail\n" : "ALL OK\n";
 exit($fail ? 1 : 0);

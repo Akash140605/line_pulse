@@ -18,7 +18,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') ini_set('display_errors', '0');   // php.ini has display_errors=On: a warning would break the JSON answer (it still goes to the log)
 require_once __DIR__ . '/store.php';
 require_once __DIR__ . '/activity.php';
-require_once __DIR__ . '/security.php';   // 25-11-2026: only Line Pulse pages, blocked PCs, logins locked to their PCs   // 20-11-2026: logins and changes are written to the activity log for the admin
+require_once __DIR__ . '/security.php';   // 25-11-2026: only Dixon EMS pages, blocked PCs, logins locked to their PCs   // 20-11-2026: logins and changes are written to the activity log for the admin
 
 const AUTH_ROLES = ['admin', 'management', 'tv'];
 
@@ -164,7 +164,7 @@ function auth_cors(): void
 {
     if (headers_sent()) return;
     $origin = $_SERVER['HTTP_ORIGIN'] ?? null;
-    // 25-11-2026: no "*" any more — only a Line Pulse page of this server (another site's page cannot read the API)
+    // 25-11-2026: no "*" any more — only a Dixon EMS page of this server (another site's page cannot read the API)
     if ($origin && store_origin_ok($origin) && sec_from_app()) { header('Access-Control-Allow-Origin: ' . $origin); header('Vary: Origin'); }
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
     header('Access-Control-Allow-Headers: Content-Type, X-EMS-Write, X-EMS-Auth');
@@ -193,7 +193,7 @@ function auth_guard(string $need = 'view', bool $postOk = false): ?array
     $tok = (string)($_SERVER['HTTP_X_EMS_AUTH'] ?? '');
     $me = $tok !== '' ? auth_token_check($tok) : null;
     if ($tok !== '' && !$me) auth_fail(401, 'Your login has expired. Please log in again.');
-    sec_check($me);                                               // 25-11-2026: Line Pulse page, blocked PC, login locked to its PCs (lib/security.php)
+    sec_check($me);                                               // 25-11-2026: Dixon EMS page, blocked PC, login locked to its PCs (lib/security.php)
     if ($m === 'POST') activity_watch($me);                       // every change (also a refused one) → activity log (lib/activity.php)
     if (!$me) {
         auth_fail(401, 'Please log in.');                          // 25-11-2026: always — no data without a login (protection cannot be switched off)

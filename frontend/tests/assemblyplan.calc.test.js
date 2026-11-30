@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parsePlan, planTotals, lineOf, shiftDoneShare, dayPlanOf } from '../src/utils/assemblyPlan';
+import { parsePlan, planTotals, lineOf, shiftDoneShare, dayPlanOf, clockAfterWork, planSchedule } from '../src/utils/assemblyPlan';
 
 const SHEET = [
   '\tAssembly Plan 30.11.2026',
@@ -52,5 +52,24 @@ describe('assembly plan', () => {
     expect(d.left).toBe(502);
     expect(dayPlanOf({ rows, line: 3, made: 10, shift, nowMin: 600 })).toBe(null);
     expect(dayPlanOf({ rows, line: 2, made: 98, shift, nowMin: null }).pct).toBe(1);
+  });
+  it('the clock after some working time skips lunch and the tea break', () => {
+    const sh = { ...shift, breaks: [{ name: 'Tea', start: '18:30', end: '18:45' }] };
+    expect(clockAfterWork(sh, 540, 3600)).toBe(600);                 // 09:00 + 1 h = 10:00
+    expect(clockAfterWork(sh, 540, 4 * 3600 + 600)).toBe(13 * 60 + 40);   // 4 h 10 min of work: lunch 13:00–13:30 skipped → 13:40
+    expect(clockAfterWork(sh, 540, 9.5 * 3600)).toBe(19 * 60 + 15);  // 9.5 h of work: lunch + tea skipped → 19:15
+    expect(clockAfterWork(sh, 540, 12 * 3600)).toBe(21 * 60 + 45);   // more than the shift holds: past 21:00
+  });
+  it('the plan of a line as a schedule: every model one after the other, finish time, over the shift or not', () => {
+    const rows = [{ line: 1, model: 'A', plan: 360 }, { line: 1, model: 'B', plan: 720 }, { line: 1, model: 'C', plan: 100 }, { line: 2, model: 'D', plan: 3000 }];
+    const cyc = { A: 20, B: 20, D: 20 };
+    const S = planSchedule({ rows, line: 1, shift, cycleOf: (r) => cyc[r.model] || null });
+    expect(S.rows.map((r) => [r.model, r.from, r.to, r.guessed])).toEqual([['A', 540, 660, false], ['B', 660, 930, false], ['C', 930, 930 + 100 * 20 / 60, true]]);
+    expect(S.noCycle).toBe(1);
+    expect(S.over).toBeLessThan(0);
+    const S2 = planSchedule({ rows, line: 2, shift, cycleOf: (r) => cyc[r.model] || null });
+    expect(S2.end).toBe(540 + 1000 + 30);       // 16 h 40 min of work from 09:00, lunch skipped → 02:10 next day (1570 min)
+    expect(S2.over).toBe(1570 - 1260);
+    expect(planSchedule({ rows, line: 3, shift }).end).toBe(null);
   });
 });

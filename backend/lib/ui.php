@@ -271,7 +271,7 @@ function ui_clean(array $s): array
         'targetRule' => ui_rule($s['targetRule'] ?? null),
         'brand' => [
             'name' => ui_text($b['name'] ?? '', 24, 'DIXON'),
-            'tagline' => ui_text($b['tagline'] ?? '', 40, 'Line Pulse — EMS'),
+            'tagline' => ui_text(preg_match('/line\s*pulse/i', (string)($b['tagline'] ?? '')) ? '' : ($b['tagline'] ?? ''), 40, 'The Brand Behind Brands'),   // 30-11-2026: the old product name gives way to Dixon's tagline
             'color' => in_array($b['color'] ?? '', UI_COLORS, true) ? $b['color'] : 'navy',
         ],
         'theme' => ui_theme($s['theme'] ?? null, UI_COLOR_HEX[$b['color'] ?? ''] ?? null),
@@ -378,6 +378,6 @@ function ui_welcome($w): array
     return [
         'on' => array_key_exists('on', $w) ? (bool)$w['on'] : true,
         'title' => $t($w['title'] ?? '', 80, '{greeting}, {name}'),
-        'text' => $t($w['text'] ?? '', 240, 'Welcome to Dixon Line Pulse. Please review the notifications for your lines.'),
+        'text' => $t($w['text'] ?? '', 240, 'Welcome to Dixon EMS. Please review the notifications for your lines.'),
     ];
 }

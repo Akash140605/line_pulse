@@ -31,7 +31,7 @@
  * POST { action:'day', date, line, off:true|false, reason, note }   whole-day planned stop of one line on one day
  *        (same logins as save): that line-day is left out of OLE (no time, no OLE), so a closed day does not lower the month
  * POST { action:'kpi', date, line, osd, bom, otPlan, otUnplan, wo7, trc3, wip7, dismantle, note }   (19-11-2026) what the
- *        SAWM KPI report needs that Line Pulse cannot know — OS&D value, BOM value, OT man-hours, open work orders, TRC / WIP
+ *        SAWM KPI report needs that Dixon EMS cannot know — OS&D value, BOM value, OT man-hours, open work orders, TRC / WIP
  *        lying, dismantled pieces — one row per line and day (page "KPI entry"; all empty = removed). GET returns kpi: { "date|line": {...} }
  * Kept in backend/data — the line databases are not touched.
  */

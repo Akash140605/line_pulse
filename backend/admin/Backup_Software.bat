@@ -1,5 +1,5 @@
 @echo off
-REM Line Pulse: the complete SOFTWARE (with its settings and entries) as one zip, to run it on any PC.
+REM Dixon EMS: the complete SOFTWARE (with its settings and entries) as one zip, to run it on any PC.
 REM Output: C:\EMS_Backups\LinePulse_Software_Backup_<date>.zip
 set OUT=%~1
 if "%OUT%"=="" set OUT=C:\EMS_Backups

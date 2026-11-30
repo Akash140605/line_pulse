@@ -44,7 +44,7 @@ const AREA = {
   'auth.php': { password: 'Password', user: 'Users & logins', userremove: 'Users & logins', active: 'Users & logins', enforce: 'Server protection', tvuser: 'TV login', tvremove: 'TV login', tvlink: 'TV link' },
 };
 const ROLE = { admin: 'Admin', management: 'View / line', tv: 'TV' };
-/** where it happened: the page opened, or the part of Line Pulse that was changed */
+/** where it happened: the page opened, or the part of Dixon EMS that was changed */
 export const areaOf = (e) => (e.ev === 'error' ? `${e.title || e.page || 'Page'}${e.build ? ` · build ${e.build}` : ''}` : e.ev === 'download' ? `${e.title || 'Report'} · ${e.file || ''}${e.range ? ` · ${e.range}` : ''}${e.line && e.line !== 'all' ? ` · Line ${e.line}` : e.line === 'all' ? ' · all lines' : ''}`
   : e.ev === 'view' ? `${e.title || e.page}${e.line && e.line !== 'all' ? ` · Line ${e.line}` : ''}`
   : e.ev === 'change' ? (AREA[e.api]?.[e.action] || `${String(e.api || '').replace('.php', '')} ${e.action || ''}`.trim()) : '');
@@ -104,12 +104,12 @@ export default function ActivityLog({ user: userIn = '', onUser = null }) {
   const excel = () => {
     const h = (list) => list.map((v) => ({ v, s: 'head' }));
     const t = (v) => ({ v: v ?? '', s: 'text' }); const w = (v) => ({ v: v ?? '', s: 'wrap' }); const i = (v) => ({ v: v ?? 0, s: 'int' });
-    const sub = `Dixon Line Pulse · ${dmy(from)} to ${dmy(to)}${user ? ` · login ${user}` : ''} · ${shown.length} rows`;
+    const sub = `Dixon EMS · ${dmy(from)} to ${dmy(to)}${user ? ` · login ${user}` : ''} · ${shown.length} rows`;
     const rows = [[{ v: 'Activity log — logins and changes', s: 'title' }], [{ v: sub, s: 'subtitle' }], [],
       h(['Time', 'User ID', 'Name', 'Role', 'What happened', 'Where', 'Details', 'Status', 'PC (IP)', 'Browser']),
       ...shown.map((e) => [t(dmyt(e.time)), t(e.user || '—'), t(e.name || ''), t(ROLE[e.role] || e.role || ''), t(KIND[kindOf(e)]?.label || e.ev), t(areaOf(e)),
         w([detailOf(e), e.error ? `Error: ${e.error}` : ''].filter(Boolean).join('\n')), t(e.ev === 'change' ? String(e.status ?? '') : ''), t(e.ip || ''), t(device(e.ua))])];
-    const urows = [[{ v: 'Activity by login', s: 'title' }], [{ v: `Dixon Line Pulse · ${dmy(from)} to ${dmy(to)}`, s: 'subtitle' }], [],
+    const urows = [[{ v: 'Activity by login', s: 'title' }], [{ v: `Dixon EMS · ${dmy(from)} to ${dmy(to)}`, s: 'subtitle' }], [],
       h(['User ID', 'Name', 'Role', 'Logins', 'Last login', 'Changes', 'Refused / not saved', 'Failed logins', 'Pages opened', 'Last seen', 'PCs (IP)']),
       ...users.map((u) => [t(u.user), t(u.name), t(ROLE[u.role] || u.role), i(u.logins), t(dmyt(u.lastLogin)), i(u.changes), i(u.refused), i(u.fails), i(u.views), t(dmyt(u.lastSeen)), t((u.ips || []).join(', '))])];
     downloadXlsx(buildXlsx([

@@ -11,8 +11,8 @@ require_once __DIR__ . '/store.php';
 const ALERT_MAX = 300;
 const ALERT_QUIET = 600;   // seconds: the same alert is not repeated within 10 minutes
 const ALERT_TEXT = [
-    'no-page' => 'A program (not Line Pulse in a browser) tried to read the data',
-    'blocked' => 'A blocked PC tried to use Line Pulse',
+    'no-page' => 'A program (not Dixon EMS in a browser) tried to read the data',
+    'blocked' => 'A blocked PC tried to use Dixon EMS',
     'locked' => 'A login was used on a PC it is not allowed on',
     'too-many' => 'Too many requests from one PC (data being copied?)',
     'login-fail' => 'Many wrong passwords from one PC',
@@ -20,7 +20,7 @@ const ALERT_TEXT = [
     'bulk-download' => 'Many reports downloaded in a short time',
     'security' => 'The security settings were changed',
     'remote-login' => 'A login from outside the plant (remote access)',
-    'test' => 'Test alert from Line Pulse',
+    'test' => 'Test alert from Dixon EMS',
 ];
 
 function alert_time(): string { return function_exists('activity_now') ? activity_now() : date('Y-m-d H:i:s'); }
@@ -43,7 +43,7 @@ function alert_raise(string $kind, string $detail = '', string $user = '', ?stri
         } finally { store_unlock($lock); }
         $m = mail_conf();
         if (!empty($m['on'])) {
-            $sub = "Line Pulse security alert: {$a['text']}";
+            $sub = "Dixon EMS security alert: {$a['text']}";
             $body = "{$a['text']}\r\n\r\nTime: {$a['time']}\r\nPC (IP): {$a['ip']}\r\nLogin: " . ($a['user'] !== '' ? $a['user'] : '—') . "\r\nDetail: " . ($a['detail'] !== '' ? $a['detail'] : '—')
                 . "\r\nBrowser / program: " . ($a['ua'] !== '' ? $a['ua'] : '—') . "\r\n\r\nSetup → Security shows every alert and can block the PC.\r\n";
             try { mail_send($m, $sub, $body); } catch (Throwable $e) { /* the alert is kept even when the mail fails */ }
@@ -146,7 +146,7 @@ function mail_send(array $m, string $subject, string $body): void
         $cmd("MAIL FROM:<$from>", [250]);
         foreach ($to as $t) $cmd("RCPT TO:<$t>", [250, 251]);
         $cmd('DATA', [354]);
-        $head = 'From: Line Pulse <' . $from . ">\r\nTo: " . implode(', ', $to) . "\r\nSubject: =?UTF-8?B?" . base64_encode($subject) . "?=\r\nDate: " . date('r')
+        $head = 'From: Dixon EMS <' . $from . ">\r\nTo: " . implode(', ', $to) . "\r\nSubject: =?UTF-8?B?" . base64_encode($subject) . "?=\r\nDate: " . date('r')
             . "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n";
         $text = preg_replace('/^\./m', '..', str_replace(["\r\n", "\n"], ["\n", "\r\n"], $body));
         $cmd($head . $text . "\r\n.", [250]);

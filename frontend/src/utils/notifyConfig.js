@@ -26,7 +26,7 @@ export const NOTIFY_RULES = [
     param: { key: 'days', label: 'Alert when late by', unit: 'days or more (0 = on the due day)', kind: 'num', def: 1, min: 0, max: 30 } },
 ];
 export const RULE_BY_ID = Object.fromEntries(NOTIFY_RULES.map((r) => [r.id, r]));
-export const WELCOME_DEFAULT = { on: true, title: '{greeting}, {name}', text: 'Welcome to Dixon Line Pulse. Please review the notifications for your lines.' };
+export const WELCOME_DEFAULT = { on: true, title: '{greeting}, {name}', text: 'Welcome to Dixon EMS. Please review the notifications for your lines.' };
 
 const LOGIN_RE = /^[a-z0-9._-]{1,40}$/;
 const hm = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m && +m[1] < 24 && +m[2] < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : null; };

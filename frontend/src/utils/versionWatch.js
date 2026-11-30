@@ -21,7 +21,7 @@ export function watchVersion({ everyMs = 2 * 60 * 1000 } = {}) {
   const bar = () => {
     if (shown) return; shown = true;
     const b = document.createElement('button');
-    b.type = 'button'; b.textContent = 'New version of Line Pulse — click to refresh';
+    b.type = 'button'; b.textContent = 'New version of Dixon EMS — click to refresh';
     b.setAttribute('style', 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#0B2545;color:#fff;font:600 14px Poppins,Arial,sans-serif;padding:10px 18px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.25);border:0;cursor:pointer');
     b.onclick = () => { clearCaches(); window.location.reload(); };
     document.body.appendChild(b);

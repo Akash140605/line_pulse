@@ -18,7 +18,7 @@ import { buildXlsx, downloadXlsx, colName } from '../utils/xlsxWriter';
 
 /**
  * 20-11-2026: Report compare — import a report (the plant's SAWM KPI, HPR or hourly rework data, any table of the Reports
- * page, or any Excel cell by cell) and see where it differs from Line Pulse: Line Pulse makes the same report for the
+ * page, or any Excel cell by cell) and see where it differs from Dixon EMS: Dixon EMS makes the same report for the
  * same days (or a second Excel file is read), both are read by one reader (utils/reportCompare.js) and every number is
  * put side by side. First a preview of both files as they look in Excel and a format check (sheets and header columns
  * side by side); the checks list the rows of their file whose own numbers do not add up.
@@ -57,23 +57,23 @@ const BAD = ['diff', 'theirs', 'ours'];
 /** how each side works the numbers out (shown with the results) */
 const HOW = {
   hpr: [
-    ['Hour target', 'Their file: written in by hand (UPH target of the hour).', 'Line Pulse: the line\'s hourly plan — the target cycle of the models made in the hour, over the working minutes of the hour.'],
-    ['I/T (min)', 'Both: minutes of the slot ÷ Tgt × Gap. Their file types the minutes (60 / 45 / 30).', 'Line Pulse takes the working minutes from the shift of that day (morning entry): lunch and tea breaks out.'],
-    ['Loss ₹', 'Their file: ₹65 × I/T ÷ 60 × a fixed number of people per line (see the checks), × 2 for overtime.', 'Line Pulse: ₹ per man-hour (Setup → HPR) × I/T ÷ 60 × M/P of the morning entry, × overtime factor from the overtime time.'],
-    ['TGT UPH', 'Their file: day target ÷ hours typed in the formula.', 'Line Pulse: day target ÷ working hours of the shift.'],
+    ['Hour target', 'Their file: written in by hand (UPH target of the hour).', 'Dixon EMS: the line\'s hourly plan — the target cycle of the models made in the hour, over the working minutes of the hour.'],
+    ['I/T (min)', 'Both: minutes of the slot ÷ Tgt × Gap. Their file types the minutes (60 / 45 / 30).', 'Dixon EMS takes the working minutes from the shift of that day (morning entry): lunch and tea breaks out.'],
+    ['Loss ₹', 'Their file: ₹65 × I/T ÷ 60 × a fixed number of people per line (see the checks), × 2 for overtime.', 'Dixon EMS: ₹ per man-hour (Setup → HPR) × I/T ÷ 60 × M/P of the morning entry, × overtime factor from the overtime time.'],
+    ['TGT UPH', 'Their file: day target ÷ hours typed in the formula.', 'Dixon EMS: day target ÷ working hours of the shift.'],
   ],
   kpi: [
-    ['Plan of a model', 'Their file: from the plant\'s plan (typed in).', 'Line Pulse: the line\'s hourly plan shared over the models of the hour by their pieces.'],
-    ['UPH / UPPH', 'Their file: UPH target = 3600 ÷ cycle; UPPH ÷ a fixed number of people per line (see the checks).', 'Line Pulse: UPH target = 3600 ÷ target cycle in force that day; UPPH ÷ M/P of the morning entry.'],
+    ['Plan of a model', 'Their file: from the plant\'s plan (typed in).', 'Dixon EMS: the line\'s hourly plan shared over the models of the hour by their pieces.'],
+    ['UPH / UPPH', 'Their file: UPH target = 3600 ÷ cycle; UPPH ÷ a fixed number of people per line (see the checks).', 'Dixon EMS: UPH target = 3600 ÷ target cycle in force that day; UPPH ÷ M/P of the morning entry.'],
     ['FPY / RTY', 'Both: stage FPY = 1 − stage defects ÷ production; RTY = product of the six FPY.', 'Differences come from the defect counts (Quality entry stages) or the production.'],
   ],
   rwk: [
-    ['Pieces', 'Their file: typed per hour by IPQC.', 'Line Pulse: the rework and rejection rows of the Quality entry page, hour by hour.'],
+    ['Pieces', 'Their file: typed per hour by IPQC.', 'Dixon EMS: the rework and rejection rows of the Quality entry page, hour by hour.'],
     ['₹', 'Both: pieces × ₹55.', ''],
   ],
   cell: [['Cell by cell', 'Every cell of the same sheet and the same place (B7 against B7): a number is the same only when it is equal (a gap up to 2 % shows as a small difference); text is the same when it reads the same (capitals and extra spaces aside).', 'Use it for two files of the same layout (two versions of one report).']],
 };
-for (const t of TABLE_TYPES) HOW[t.id] = [['Columns', `Both: the columns of Reports → ${t.name}; one row per ${t.keys.join(' · ')}.`, 'Line Pulse makes the same report from its own data for the same days.']];
+for (const t of TABLE_TYPES) HOW[t.id] = [['Columns', `Both: the columns of Reports → ${t.name}; one row per ${t.keys.join(' · ')}.`, 'Dixon EMS makes the same report from its own data for the same days.']];
 
 /** the comparison as an Excel file: Summary, Differences, By day, Checks of their file */
 function compareXlsx({ type, theirName, ourName, from, to, S, rows, checks, fmt }) {
@@ -90,19 +90,19 @@ function compareXlsx({ type, theirName, ourName, from, to, S, rows, checks, fmt 
   const c = (v) => ({ v: v ?? '', s: 'hprCenter' });
   const now = serverNow();
   const made = `${dmy(serverToday())} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const sub = `Their file: ${theirName} · Line Pulse: ${ourName} · ${dmy(from)} to ${dmy(to)} · made ${made}`;
+  const sub = `Their file: ${theirName} · Dixon EMS: ${ourName} · ${dmy(from)} to ${dmy(to)} · made ${made}`;
   const sumRows = [
     [{ v: `Report compare — ${REPORT_NAMES[type]}`, s: 'title' }], [{ v: sub, s: 'subtitle' }], [],
-    head(['Compared', 'Same', 'Small difference', 'Different', 'Only in their report', 'Only in Line Pulse', 'Text (reason / dept) not the same']),
+    head(['Compared', 'Same', 'Small difference', 'Different', 'Only in their report', 'Only in Dixon EMS', 'Text (reason / dept) not the same']),
     [c(S.tiles.all), c(S.tiles.same), c(S.tiles.close), c(S.tiles.diff), c(S.tiles.theirs), c(S.tiles.ours), c(S.tiles.textDiff)], [],
-    head(['Measure', 'Compared', 'Same', 'Small difference', 'Different', 'Only theirs', 'Only Line Pulse', 'Their total', 'Line Pulse total', 'Largest difference']),
+    head(['Measure', 'Compared', 'Same', 'Small difference', 'Different', 'Only theirs', 'Only Dixon EMS', 'Their total', 'Dixon EMS total', 'Largest difference']),
     ...S.byMeasure.map((m) => [t(m.label), c(m.n), c(m.same), c(m.close), c(m.diff), c(m.theirs), c(m.ours), m.sumOk ? n(m.measure, m.sumT) : c(''), m.sumOk ? n(m.measure, m.sumO) : c(''),
-      t(m.worst ? `${[dmy(m.worst.date), L(m.worst.line), m.worst.show].filter(Boolean).join(' · ')}: theirs ${showVal(m.measure, m.worst.theirs)}, Line Pulse ${showVal(m.measure, m.worst.ours)}` : '')]),
+      t(m.worst ? `${[dmy(m.worst.date), L(m.worst.line), m.worst.show].filter(Boolean).join(' · ')}: theirs ${showVal(m.measure, m.worst.theirs)}, Dixon EMS ${showVal(m.measure, m.worst.ours)}` : '')]),
   ];
   const diffs = rows.filter((r) => r.status !== 'same');
   const difRows = [
     [{ v: `Differences — ${REPORT_NAMES[type]}`, s: 'title' }], [{ v: sub, s: 'subtitle' }], [],
-    head(['Date', 'Line', 'Where', 'Measure', 'Their report', 'Line Pulse', 'Difference', 'Difference %', 'Status']),
+    head(['Date', 'Line', 'Where', 'Measure', 'Their report', 'Dixon EMS', 'Difference', 'Difference %', 'Status']),
     ...diffs.map((r) => [c(dmy(r.date)), c(L(r.line)), t(r.show), t(MEASURES[r.measure].label), n(r.measure, r.theirs), n(r.measure, r.ours), n(r.measure, r.diff), c(r.pct == null ? '' : Math.round(r.pct * 1000) / 10), t(STATUS[r.status].label)]),
   ];
   const dayRows = [
@@ -119,13 +119,13 @@ function compareXlsx({ type, theirName, ourName, from, to, S, rows, checks, fmt 
   ];
   const sheet = (name, rs, widths, headRow) => ({ name, rows: rs, cols: widths.map((w) => ({ width: w })), freezeRow: headRow, headerRow: headRow,
     merges: [`A1:${colName(widths.length - 1)}1`, `A2:${colName(widths.length - 1)}2`] });
-  const FST = { same: 'Same', diff: 'Different text', moved: 'Moved', theirs: 'Only in their file', ours: 'Only in Line Pulse' };
+  const FST = { same: 'Same', diff: 'Different text', moved: 'Moved', theirs: 'Only in their file', ours: 'Only in Dixon EMS' };
   const fmtRows = fmt ? [
     [{ v: 'Format check — sheets and header columns side by side', s: 'title' }], [{ v: sub, s: 'subtitle' }], [],
-    head(['Sheets', 'Their file', 'Line Pulse']),
+    head(['Sheets', 'Their file', 'Dixon EMS']),
     [t('Sheets'), t(fmt.sheets.theirs.join(', ')), t(fmt.sheets.ours.join(', '))], [],
-    head(['Table', 'Column', 'Their header', 'Line Pulse header', 'Status']),
-    ...fmt.tables.flatMap((x) => (x.only ? [[t(x.table), c(''), t(x.only === 'theirs' ? '(in their file)' : ''), t(x.only === 'ours' ? '(in Line Pulse)' : ''), t(x.only === 'theirs' ? 'Only in their file' : 'Only in Line Pulse')]]
+    head(['Table', 'Column', 'Their header', 'Dixon EMS header', 'Status']),
+    ...fmt.tables.flatMap((x) => (x.only ? [[t(x.table), c(''), t(x.only === 'theirs' ? '(in their file)' : ''), t(x.only === 'ours' ? '(in Dixon EMS)' : ''), t(x.only === 'theirs' ? 'Only in their file' : 'Only in Dixon EMS')]]
       : x.cols.map((k) => [t(x.table), c(k.col), t(k.theirs), t(k.ours), t(k.status === 'moved' ? `Moved to ${k.to}` : FST[k.status])]))),
   ] : null;
   return buildXlsx([
@@ -147,7 +147,7 @@ const FMT = {
   diff: { label: 'Different text', tone: 'bg-red-100 text-red-800 ring-red-300' },
   moved: { label: 'Moved', tone: 'bg-amber-100 text-amber-800 ring-amber-300' },
   theirs: { label: 'Only in their file', tone: 'bg-orange-100 text-orange-800 ring-orange-300' },
-  ours: { label: 'Only in Line Pulse', tone: 'bg-violet-100 text-violet-800 ring-violet-300' },
+  ours: { label: 'Only in Dixon EMS', tone: 'bg-violet-100 text-violet-800 ring-violet-300' },
 };
 
 /** a file as it looks in Excel: its sheets as tabs, the first rows with column letters and row numbers, header rows marked */
@@ -205,10 +205,10 @@ const shortName = (t) => (['kpi', 'hpr'].includes(t) ? REPORT_NAMES[t].split(' �
 const sheetList = (names, days) => [names.filter((x) => !/^\d{1,2}(-\d{1,2})?$/.test(String(x).trim())).join(', '), days ? `${days} day sheet${days === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ') || '—';
 
 /** sheets and header columns of the two files side by side */
-function FormatView({ fmt, lpName = 'Line Pulse' }) {
-  if (!fmt) return <p className="p-3 text-fs-13 text-slate-500">Make the Line Pulse report (or choose the other file) to see the format check.</p>;
+function FormatView({ fmt, lpName = 'Dixon EMS' }) {
+  if (!fmt) return <p className="p-3 text-fs-13 text-slate-500">Make the Dixon EMS report (or choose the other file) to see the format check.</p>;
   const S = fmt.sheets;
-  const onlyOurs = lpName === 'Line Pulse' ? 'Only in Line Pulse' : 'Only in the other file';
+  const onlyOurs = lpName === 'Dixon EMS' ? 'Only in Dixon EMS' : 'Only in the other file';
   const lab = (st) => (st === 'ours' ? onlyOurs : FMT[st].label);
   return (
     <div className="flex flex-col gap-3" aria-label="Format check">
@@ -254,11 +254,11 @@ export default function ReportComparePage() {
   const hprSet = ui.hpr || { rate: 65, otFrom: '18:00', otX: 2 };
   const [asType, setAsType] = useState('auto');    // the type of the files: found from the headers, or chosen
   const [their, setTheir] = useState(null);       // { name, sheets, P, C, error }
-  const [mode, setMode] = useState('lp');          // 'lp' = Line Pulse makes the report now · 'file' = another Excel file
+  const [mode, setMode] = useState('lp');          // 'lp' = Dixon EMS makes the report now · 'file' = another Excel file
   const [ourFile, setOurFile] = useState(null);    // { name, sheets, P, error }
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [run, setRun] = useState(null);            // { type, from, to, n } of the Line Pulse report being made
+  const [run, setRun] = useState(null);            // { type, from, to, n } of the Dixon EMS report being made
   const [ctx, setCtx] = useState(null);
   const [made, setMade] = useState(null);          // { from, to, ourName, P, sheets, bytes, fileName } of the comparison on the screen
   const [busy, setBusy] = useState('');
@@ -315,54 +315,54 @@ export default function ReportComparePage() {
     if (has.date && (!from || !to || from > to)) { setErr('Choose the days to compare ("From" before "To").'); return; }
     if (mode === 'file' || type === 'cell') {
       if (mode !== 'file') { setErr('"Any Excel — cell by cell" compares two files: choose "Another Excel file" and the second file.'); return; }
-      if (!ourFile?.P) { setErr(ourFile ? `The second file: ${ourFile.error}` : 'Choose the second file (a report downloaded from Line Pulse, or another Excel).'); return; }
+      if (!ourFile?.P) { setErr(ourFile ? `The second file: ${ourFile.error}` : 'Choose the second file (a report downloaded from Dixon EMS, or another Excel).'); return; }
       if (ourFile.P.type !== type) { setErr(`Both files must be the same report: theirs is the ${REPORT_NAMES[type]}, the other is the ${REPORT_NAMES[ourFile.P.type]}.`); return; }
       setMade({ from: has.date ? from : '', to: has.date ? to : '9999-12-31', ourName: ourFile.name, P: ourFile.P, sheets: ourFile.sheets });
       setView('format');
       return;
     }
-    const t = has.date && to > today ? today : to;   // Line Pulse has data up to today
-    if (has.date && from > t) { setErr(`These days are after today (${dmy(today)}): Line Pulse has no data for them yet.`); return; }
-    if (has.date && daysBetween(from, t) >= MAX_DAYS) { setErr(`Line Pulse makes at most ${MAX_DAYS} days at a time — make "From" later.`); return; }
+    const t = has.date && to > today ? today : to;   // Dixon EMS has data up to today
+    if (has.date && from > t) { setErr(`These days are after today (${dmy(today)}): Dixon EMS has no data for them yet.`); return; }
+    if (has.date && daysBetween(from, t) >= MAX_DAYS) { setErr(`Dixon EMS makes at most ${MAX_DAYS} days at a time — make "From" later.`); return; }
     setMade(null); setCtx(null);
     setRun({ type, from: has.date ? from : today, to: has.date ? t : today, n: Date.now(), ole: !rep || rep.src === 'ole' });
-    setBusy(rep && rep.src !== 'ole' ? `Reading the ${rep.name} of Line Pulse…` : 'Reading the Line Pulse data of these days…');
+    setBusy(rep && rep.src !== 'ole' ? `Reading the ${rep.name} of Dixon EMS…` : 'Reading the Dixon EMS data of these days…');
   };
 
-  // Line Pulse makes the same report (in the same layout as its download) and it is read like their file
+  // Dixon EMS makes the same report (in the same layout as its download) and it is read like their file
   useEffect(() => {
     if (!run || (run.ole && !ctx)) return undefined;
     let live = true;
     (async () => {
       try {
-        setBusy(`Making the ${REPORT_NAMES[run.type]} of Line Pulse…`);
+        setBusy(`Making the ${REPORT_NAMES[run.type]} of Dixon EMS…`);
         const R0 = REPORTS.find((r) => r.id === run.type);
-        let bytes = null; let fileName = `Line Pulse ${shortName(run.type)} ${run.from} to ${run.to}.xlsx`;
+        let bytes = null; let fileName = `Dixon EMS ${shortName(run.type)} ${run.from} to ${run.to}.xlsx`;
         if (run.type === 'rwk') bytes = buildXlsx([reworkXlsxSheet(rwkDataOf(ctx, run.from, run.to) || { rows: [], hours: [], totals: { total: 0, rs: 0, hours: {} } })]);
         else if (run.type === 'kpi' || run.type === 'hpr') {
           const auto = (await loadAutoTargets(false).catch(() => null)) || {};
           const ctxL = { ...ctx, lastScans: await loadLastScans(ctx, today).catch(() => ({})) };   // 21-11-2026: last hour up to the last scan
-          if (run.type === 'kpi') { bytes = buildKpiXlsx(kpiDataOf(ctxL, auto) || []); fileName = `Line Pulse SAWM KPI ${run.from} to ${run.to}.xlsx`; }
+          if (run.type === 'kpi') { bytes = buildKpiXlsx(kpiDataOf(ctxL, auto) || []); fileName = `Dixon EMS SAWM KPI ${run.from} to ${run.to}.xlsx`; }
           else { const days = hprDataOf(ctxL, auto, hprSet) || []; bytes = days.length ? buildXlsx(buildHprSheets(days, hprSet)) : null; }
         } else if (R0) {
           const rows = R0.src === 'master' ? await loadMasterRows(ALL) : R0.src === 'targets' ? await loadTargetRows(ALL) : R0.rows({ ...ctx });
           const lines = `${ALL.length === 4 ? 'All lines' : ALL.map((l) => `Line ${l}`).join(', ')}`;
-          bytes = buildXlsx([tableSheet(R0, rows, R0.cols, `${R0.name} · ${R0.src === 'ole' ? `${dmy(run.from)} to ${dmy(run.to)} · ` : ''}${lines}`, `Dixon Line Pulse · made ${dmy(today)} · ${rows.length} rows`)]);
-          if (R0.src !== 'ole') fileName = `Line Pulse ${R0.name} ${today}.xlsx`;
+          bytes = buildXlsx([tableSheet(R0, rows, R0.cols, `${R0.name} · ${R0.src === 'ole' ? `${dmy(run.from)} to ${dmy(run.to)} · ` : ''}${lines}`, `Dixon EMS · made ${dmy(today)} · ${rows.length} rows`)]);
+          if (R0.src !== 'ole') fileName = `Dixon EMS ${R0.name} ${today}.xlsx`;
         }
         const sheets = bytes ? await readWorkbook(bytes) : [];
         const P = bytes ? parseReport(sheets, { as: run.type }) : { type: run.type, facts: new Map(), recs: { heads: [], warn: [] }, days: [], dates: null, lines: [], n: 0, sheets: [], sheetNames: [] };
         if (!live) return;
         const d = typeHas(run.type).date;
-        setMade({ from: d ? run.from : '', to: d ? run.to : '9999-12-31', ourName: `Line Pulse (made ${dmy(today)})`, P, sheets, bytes, fileName });
+        setMade({ from: d ? run.from : '', to: d ? run.to : '9999-12-31', ourName: `Dixon EMS (made ${dmy(today)})`, P, sheets, bytes, fileName });
         setView('ours');
         setBusy('');
-      } catch (e) { if (live) { setErr(`The Line Pulse report could not be made: ${e.message || e}`); setBusy(''); } }
+      } catch (e) { if (live) { setErr(`The Dixon EMS report could not be made: ${e.message || e}`); setBusy(''); } }
     })();
     return () => { live = false; };
   }, [ctx, run]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // the lines of their file only (a plant file of two lines is not compared with the other lines of Line Pulse)
+  // the lines of their file only (a plant file of two lines is not compared with the other lines of Dixon EMS)
   const cmpLines = useMemo(() => (their?.P && has.line ? their.P.lines.filter((l) => mode !== 'lp' || ALL.includes(l)) : null), [their, mode, has.line, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const shared = useMemo(() => (their?.P && made?.P ? sharedColumns(their.P, made.P) : null), [their, made]);
   const rows = useMemo(() => (their?.P && made ? compareFacts(their.P.facts, made.P.facts, { from: made.from, to: made.to, lines: cmpLines, measures: shared?.measures || null }) : null), [their, made, cmpLines, shared]);
@@ -404,9 +404,9 @@ export default function ReportComparePage() {
 
   return (
     <div className="flex flex-col gap-3" aria-label="Report compare">
-      {run?.ole && mode === 'lp' && <OleSource key={run.n} start={run.from} end={run.to} ids={ALL} onReady={(c, e) => { if (c) setCtx(c); if (e) { setErr(`Line Pulse data could not be read: ${e}`); setBusy(''); } }} />}
+      {run?.ole && mode === 'lp' && <OleSource key={run.n} start={run.from} end={run.to} ids={ALL} onReady={(c, e) => { if (c) setCtx(c); if (e) { setErr(`Dixon EMS data could not be read: ${e}`); setBusy(''); } }} />}
       <section className={card} aria-label="Reports to compare">
-        <h2 className="flex items-center gap-2 text-fs-18 font-extrabold text-slate-900"><GitCompare size={20} className="text-blue-700" aria-hidden /> Report compare — their Excel against Line Pulse</h2>
+        <h2 className="flex items-center gap-2 text-fs-18 font-extrabold text-slate-900"><GitCompare size={20} className="text-blue-700" aria-hidden /> Report compare — their Excel against Dixon EMS</h2>
         <p className="mt-1 text-fs-13 text-slate-600">Every report can be compared: the plant's SAWM KPI, HPR and hourly rework data (Book1), every table of the Reports page, or any two Excel files cell by cell. First see both files as they look in Excel and whether their format is the same, then every number side by side.</p>
         <div className="mt-3 grid gap-3 lg:grid-cols-2">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -435,7 +435,7 @@ export default function ReportComparePage() {
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
             <div className="text-fs-13 font-extrabold uppercase tracking-wide text-slate-700">2 · Compare with</div>
             <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Compare with">
-              {[['lp', 'Line Pulse (made now)'], ['file', 'Another Excel file']].map(([k, label]) => (
+              {[['lp', 'Dixon EMS (made now)'], ['file', 'Another Excel file']].map(([k, label]) => (
                 <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => { setMode(k); setMade(null); }}
                   className={`h-10 rounded-lg border px-3 text-fs-14 font-bold ${mode === k ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'}`}>{label}</button>
               ))}
@@ -444,12 +444,12 @@ export default function ReportComparePage() {
               <div className="mt-2">
                 <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-violet-300 bg-white px-3 text-fs-14 font-bold text-violet-800 hover:bg-violet-50">
                   <FileUp size={16} aria-hidden /> Choose the other file
-                  <input type="file" accept=".xlsx" aria-label="Line Pulse report (Excel)" className="sr-only" onChange={(e) => { read(e.target.files?.[0], 'ours'); e.target.value = ''; }} />
+                  <input type="file" accept=".xlsx" aria-label="Dixon EMS report (Excel)" className="sr-only" onChange={(e) => { read(e.target.files?.[0], 'ours'); e.target.value = ''; }} />
                 </label>
                 {ourFile && <div className="mt-1 text-fs-13 text-slate-800"><b>{ourFile.name}</b>{ourFile.P ? <> — {REPORT_NAMES[ourFile.P.type]}{ourFile.P.dates ? ` · ${ourFile.P.days.length} day${ourFile.P.days.length === 1 ? '' : 's'} (${dmy(ourFile.P.dates[0])} → ${dmy(ourFile.P.dates[1])})` : ''}</> : <span className="block font-semibold text-amber-800">{ourFile.error}</span>}</div>}
               </div>
             )}
-            {mode === 'lp' && <p className="mt-2 text-fs-12 text-slate-600">{type === 'cell' ? '"Any Excel — cell by cell" needs a second file: choose "Another Excel file".' : `Line Pulse makes the ${type ? REPORT_NAMES[type] : 'same report'} from its own data — exactly as Reports → download makes it${has.date ? ` (at most ${MAX_DAYS} days at a time)` : ''}.`}</p>}
+            {mode === 'lp' && <p className="mt-2 text-fs-12 text-slate-600">{type === 'cell' ? '"Any Excel — cell by cell" needs a second file: choose "Another Excel file".' : `Dixon EMS makes the ${type ? REPORT_NAMES[type] : 'same report'} from its own data — exactly as Reports → download makes it${has.date ? ` (at most ${MAX_DAYS} days at a time)` : ''}.`}</p>}
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-3">
@@ -457,8 +457,8 @@ export default function ReportComparePage() {
             <label className="text-fs-13 font-bold text-slate-700">From<input type="date" aria-label="Compare from" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inp} mt-1 block`} /></label>
             <label className="text-fs-13 font-bold text-slate-700">To<input type="date" aria-label="Compare to" value={to} onChange={(e) => setTo(e.target.value)} className={`${inp} mt-1 block`} /></label>
           </>}
-          <button type="button" onClick={compare} disabled={!their?.P || !!busy} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-blue-700 px-4 text-fs-14 font-bold text-white hover:bg-blue-800 disabled:opacity-50"><GitCompare size={16} aria-hidden /> {mode === 'lp' ? 'Make Line Pulse report & compare' : 'Compare'}</button>
-          {made?.bytes && <button type="button" onClick={() => downloadXlsx(made.bytes, made.fileName)} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-blue-600 bg-white px-3 text-fs-14 font-bold text-blue-800 hover:bg-blue-50"><Download size={16} aria-hidden /> Line Pulse file</button>}
+          <button type="button" onClick={compare} disabled={!their?.P || !!busy} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-blue-700 px-4 text-fs-14 font-bold text-white hover:bg-blue-800 disabled:opacity-50"><GitCompare size={16} aria-hidden /> {mode === 'lp' ? 'Make Dixon EMS report & compare' : 'Compare'}</button>
+          {made?.bytes && <button type="button" onClick={() => downloadXlsx(made.bytes, made.fileName)} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-blue-600 bg-white px-3 text-fs-14 font-bold text-blue-800 hover:bg-blue-50"><Download size={16} aria-hidden /> Dixon EMS file</button>}
           {S && <button type="button" onClick={download} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-emerald-600 bg-white px-3 text-fs-14 font-bold text-emerald-800 hover:bg-emerald-50"><Download size={16} aria-hidden /> Download differences (Excel)</button>}
           <span role="status" className="text-fs-13 font-semibold text-sky-800">{busy}</span>
         </div>
@@ -472,14 +472,14 @@ export default function ReportComparePage() {
             <h3 className="mr-auto flex items-center gap-2 text-fs-15 font-extrabold text-slate-900"><Eye size={18} className="text-blue-700" aria-hidden /> Preview — the files as they look in Excel</h3>
             <div className="flex overflow-hidden rounded-md border border-slate-300" role="tablist" aria-label="Preview of">
               {tabBtn('theirs', 'Their file')}
-              {tabBtn('ours', mode === 'lp' ? 'Line Pulse' : 'Other file', !!ourSide?.sheets?.length)}
+              {tabBtn('ours', mode === 'lp' ? 'Dixon EMS' : 'Other file', !!ourSide?.sheets?.length)}
               {tabBtn('format', 'Format check', !!fmt)}
             </div>
           </div>
           <div className="mt-2">
             {view === 'theirs' && <SheetPreview file={their} label="Their file" />}
-            {view === 'ours' && (ourSide?.sheets?.length ? <SheetPreview file={ourSide} label={mode === 'lp' ? 'Line Pulse' : 'Other file'} /> : <p className="p-3 text-fs-13 text-slate-500">Press "{mode === 'lp' ? 'Make Line Pulse report & compare' : 'Compare'}" to see it.</p>)}
-            {view === 'format' && <FormatView fmt={fmt} lpName={mode === 'lp' ? 'Line Pulse' : 'Other file'} />}
+            {view === 'ours' && (ourSide?.sheets?.length ? <SheetPreview file={ourSide} label={mode === 'lp' ? 'Dixon EMS' : 'Other file'} /> : <p className="p-3 text-fs-13 text-slate-500">Press "{mode === 'lp' ? 'Make Dixon EMS report & compare' : 'Compare'}" to see it.</p>)}
+            {view === 'format' && <FormatView fmt={fmt} lpName={mode === 'lp' ? 'Dixon EMS' : 'Other file'} />}
           </div>
           {fmt && view !== 'format' && (
             <button type="button" onClick={() => setView('format')} className={`mt-2 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-fs-13 font-bold ${fmt.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>
@@ -531,7 +531,7 @@ export default function ReportComparePage() {
           {has.line && cmpLines && <p className="text-fs-12 text-slate-600">Lines compared: {cmpLines.map((l) => `Line ${l}`).join(', ')} (the lines in their file).{has.date ? ' A day missing in one of the two shows as "only in …".' : ''}</p>}
           {shared && (shared.onlyTheirs.length + shared.onlyOurs.length > 0) && (
             <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-fs-12 font-semibold text-amber-900" aria-label="Columns not compared">
-              Not compared — a column only one file has (see the format check): {[...shared.onlyTheirs.map((m) => `${MEASURES[m].label} (only theirs)`), ...shared.onlyOurs.map((m) => `${MEASURES[m].label} (only ${mode === 'lp' ? 'Line Pulse' : 'the other file'})`)].join(', ')}.
+              Not compared — a column only one file has (see the format check): {[...shared.onlyTheirs.map((m) => `${MEASURES[m].label} (only theirs)`), ...shared.onlyOurs.map((m) => `${MEASURES[m].label} (only ${mode === 'lp' ? 'Dixon EMS' : 'the other file'})`)].join(', ')}.
             </p>
           )}
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7" aria-label="Compare totals">
@@ -540,13 +540,13 @@ export default function ReportComparePage() {
             {tile('close', 'Small difference (≤ 2 %)', S.tiles.close, 'text-amber-700', () => setShow('close'))}
             {tile('diff', 'Different', S.tiles.diff, 'text-red-700', () => setShow('diff'))}
             {tile('theirs', 'Only in their report', S.tiles.theirs, 'text-orange-700', () => setShow('theirs'))}
-            {tile('ours', mode === 'lp' ? 'Only in Line Pulse' : 'Only in the other file', S.tiles.ours, 'text-violet-700', () => setShow('ours'))}
+            {tile('ours', mode === 'lp' ? 'Only in Dixon EMS' : 'Only in the other file', S.tiles.ours, 'text-violet-700', () => setShow('ours'))}
             {tile('text', 'Text / wording differs', S.tiles.textDiff, 'text-slate-700', S.tiles.text ? () => setShow('text') : null)}
           </div>
 
           <div className="mt-4 overflow-x-auto">
             <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label="Compare by measure">
-              <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Measure', 'Compared', 'Same', 'Small', 'Different', 'Only theirs', mode === 'lp' ? 'Only Line Pulse' : 'Only other', 'Their total', mode === 'lp' ? 'Line Pulse total' : 'Other total', 'Largest difference'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+              <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Measure', 'Compared', 'Same', 'Small', 'Different', 'Only theirs', mode === 'lp' ? 'Only Dixon EMS' : 'Only other', 'Their total', mode === 'lp' ? 'Dixon EMS total' : 'Other total', 'Largest difference'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
               <tbody>{S.byMeasure.map((m) => {
                 const bad = m.diff + m.theirs + m.ours;
                 return (
@@ -618,7 +618,7 @@ export default function ReportComparePage() {
           </div>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label="Differences">
-              <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{[...(has.date ? ['Date'] : []), ...(has.line ? ['Line'] : []), ...(whereHead ? [whereHead] : []), ...(type === 'cell' ? [] : ['Measure']), 'Their report', mode === 'lp' ? 'Line Pulse' : 'Other file', 'Difference', '%', 'Status'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+              <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{[...(has.date ? ['Date'] : []), ...(has.line ? ['Line'] : []), ...(whereHead ? [whereHead] : []), ...(type === 'cell' ? [] : ['Measure']), 'Their report', mode === 'lp' ? 'Dixon EMS' : 'Other file', 'Difference', '%', 'Status'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
               <tbody>{shown.slice(0, limit).map((r) => (
                 <tr key={r.key} className="text-center">
                   {has.date && <td className={`${td} whitespace-nowrap`}>{dmy(r.date)}</td>}{has.line && <td className={td}>{r.line ? `L${r.line}` : ''}</td>}

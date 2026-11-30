@@ -13,34 +13,46 @@ import { lossRs } from './lossan';
  *   Loss ₹         = the three added
  *   Pieces not made = (idle + speed-loss seconds) ÷ standard cycle — a count, shown beside
  *
- * A line-day without a Morning entry has no manpower: its hours count, its ₹ is not known (noMpMin).
+ * A day without a Morning entry is costed with the line's average manpower of the period (estimated, estMin); a line
+ * with no Morning entry at all in the period has no ₹ (noMpMin).
  */
 export const DEFAULT_REWORK_RS = 55;
 const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
 export const reworkRate = (cost) => (cost && Number.isFinite(Number(cost.rework)) && Number(cost.rework) >= 0 && cost.rework !== '' && cost.rework != null ? Number(cost.rework) : DEFAULT_REWORK_RS);
 const mpOf = (setups, date, line) => { const v = setups?.[`${date}|${line}`]?.mp; return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); };
 
-/** idle and speed loss of one line in ₹: day by day, hour by hour → { availRs, perfRs, idleMin, speedMin, noMpMin, manHours, days } */
+/**
+ * idle and speed loss of one line in ₹, day by day and hour by hour.
+ * A day without a Morning entry is costed with the line's average manpower of the period's entries (estMin says how many
+ * minutes were costed so); a line with no Morning entry at all in the period has no ₹ (noMpMin).
+ * → { availRs, perfRs, idleMin, speedMin, noMpMin, estMin, idleCosted, avgMp, days: [{ date, mp, est, idleMin, availRs, speedMin, perfRs, rework, qty }] }
+ */
 export function lineTimeRs(R, line, setups, hpr) {
   const l = String(line);
-  let availRs = 0, perfRs = 0, idleMin = 0, speedMin = 0, noMpMin = 0, idleCosted = 0, mpDays = 0, mpSum = 0;
+  const known = (R?.days || []).map((d) => mpOf(setups, d.date, l)).filter((v) => v != null && v > 0);
+  const avgMp = known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
+  let availRs = 0, perfRs = 0, idleMin = 0, speedMin = 0, noMpMin = 0, estMin = 0, idleCosted = 0;
+  const days = [];
   for (const d of R?.days || []) {
     const B = d.byLine?.[l]; if (!B) continue;
-    const mp = mpOf(setups, d.date, l);
-    let dayIdle = 0;
+    const own = mpOf(setups, d.date, l);
+    const mp = own != null && own > 0 ? own : avgMp, est = !(own != null && own > 0) && avgMp != null;
+    let dIdle = 0, dAvail = 0;
     for (const r of B.rows || []) {
       if (r.future || r.closed) continue;
       const m = num(r.lossMin); if (!m) continue;
-      dayIdle += m;
+      dIdle += m;
       const v = lossRs(m, mp, r.hour, hpr);
-      if (v == null) noMpMin += m; else { availRs += v; idleCosted += m; }
+      if (v == null) noMpMin += m; else { dAvail += v; idleCosted += m; if (est) estMin += m; }
     }
     const sp = num(B.total?.speedMin);
-    if (sp) { const v = lossRs(sp, mp, 0, { ...hpr, otFrom: '' }); if (v == null) noMpMin += sp; else perfRs += v; }
-    idleMin += dayIdle; speedMin += sp;
-    if (mp != null && (dayIdle || sp || num(B.total?.qty))) { mpDays += 1; mpSum += mp; }
+    let dPerf = 0;
+    if (sp) { const v = lossRs(sp, mp, 0, { ...hpr, otFrom: '' }); if (v == null) noMpMin += sp; else { dPerf = v; if (est) estMin += sp; } }
+    availRs += dAvail; perfRs += dPerf; idleMin += dIdle; speedMin += sp;
+    const rework = num(B.total?.rework), qty = num(B.total?.qty);
+    if (dIdle || sp || rework || qty) days.push({ date: d.date, mp: mp == null ? null : mp, est, idleMin: dIdle, availRs: dAvail, speedMin: sp, perfRs: dPerf, rework, qty });
   }
-  return { availRs, perfRs, idleMin, speedMin, noMpMin, idleCosted, avgMp: mpDays ? mpSum / mpDays : null };
+  return { availRs, perfRs, idleMin, speedMin, noMpMin, estMin, idleCosted, avgMp, days };
 }
 
 /** the whole page: lines, total, idle ₹ by department and by reason */
@@ -60,12 +72,13 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
     for (const r of A.reasons) { const o = reasons.get(r.name) || { name: r.name, dept: r.dept, min: 0, rs: 0 }; o.min += r.min; o.rs += r.min * perMin; reasons.set(r.name, o); }
     const nw = Math.max(0, (A.total.idle || 0) - (A.total.written || 0));
     if (nw > 0) { const o = depts.get('Not written') || { name: 'Not written', min: 0, rs: 0 }; o.min += nw; o.rs += nw * perMin; depts.set('Not written', o); }
-    return { line: l, ...T, rework, stdSec, qualRs, lossRs: T.availRs + T.perfRs + qualRs, lostPcs, qty: P.total.qty || 0 };
+    const days = T.days.map((d) => ({ ...d, qualRs: d.rework * rw, lossRs: d.availRs + d.perfRs + d.rework * rw }));
+    return { line: l, ...T, days, rework, stdSec, qualRs, lossRs: T.availRs + T.perfRs + qualRs, lostPcs, qty: P.total.qty || 0 };
   });
   const sum = (k) => lines.reduce((a, x) => a + (x[k] || 0), 0);
   const anyPcs = lines.some((x) => x.lostPcs != null);
   const total = { availRs: sum('availRs'), perfRs: sum('perfRs'), qualRs: sum('qualRs'), lossRs: sum('lossRs'), idleMin: sum('idleMin'), speedMin: sum('speedMin'),
-    rework: sum('rework'), noMpMin: sum('noMpMin'), lostPcs: anyPcs ? sum('lostPcs') : null, qty: sum('qty') };
+    rework: sum('rework'), noMpMin: sum('noMpMin'), estMin: sum('estMin'), lostPcs: anyPcs ? sum('lostPcs') : null, qty: sum('qty') };
   return { lines, total, rate, reworkRs: rw, otFrom: hpr.otFrom ?? '18:00', otX: Number(hpr.otX ?? 2),
     depts: [...depts.values()].sort((a, b) => b.rs - a.rs || b.min - a.min), reasons: [...reasons.values()].sort((a, b) => b.rs - a.rs || b.min - a.min) };
 }

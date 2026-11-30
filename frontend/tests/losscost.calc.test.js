@@ -25,11 +25,18 @@ describe('loss in rupees (HPR formula)', () => {
     const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 20 } }, hpr);
     expect(x.speedMin).toBe(120); expect(x.perfRs).toBe(2600);   // 2 h × 20 × 65
   });
-  it('a day without a Morning entry: the minutes count, their ₹ is not known', () => {
+  it('a day without a Morning entry is costed with the line\'s average manpower of the period (estimated)', () => {
     const R = { days: [day('2026-11-02', [{ hour: 10, lossMin: 30 }], 15), day('2026-11-03', [{ hour: 10, lossMin: 60 }])] };
     const x = lineTimeRs(R, 1, { '2026-11-03|1': { mp: 10 } }, hpr);
-    expect(x.idleMin).toBe(90); expect(x.noMpMin).toBe(45);
-    expect(x.availRs).toBe(650); expect(x.perfRs).toBe(0);
+    expect(x.idleMin).toBe(90); expect(x.noMpMin).toBe(0); expect(x.estMin).toBe(45);
+    expect(x.availRs).toBe(975);     // (0.5 h + 1 h) × 10 × 65
+    expect(x.perfRs).toBe(162.5);    // 0.25 h × 10 × 65
+    expect(x.days.map((d) => [d.date, d.mp, d.est])).toEqual([['2026-11-02', 10, true], ['2026-11-03', 10, false]]);
+  });
+  it('no Morning entry at all in the period: hours count, no ₹', () => {
+    const R = { days: [day('2026-11-02', [{ hour: 10, lossMin: 30 }], 15)] };
+    const x = lineTimeRs(R, 1, {}, hpr);
+    expect([x.availRs, x.perfRs, x.noMpMin, x.estMin, x.avgMp]).toEqual([0, 0, 45, 0, null]);
   });
   it('future and closed hours are left out', () => {
     const R = { days: [day('2026-11-02', [{ hour: 10, lossMin: 30, future: true }, { hour: 11, lossMin: 30, closed: true }])] };

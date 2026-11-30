@@ -1231,7 +1231,7 @@ function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
  */
 export default function LiveLine({ total, hourLabel, hourQty, model, company, avgCycle, hours, nowHour, active, refreshing, updated, focusDate, intervalSec = 5,
   title = 'Live Production Line', accent = null, compact = false, hourModels = null, paused = false, onResume = null,
-  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false, dayPlan = null}) {
+  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null}) {
   // the running model's segment (and capacity) from the Model master, shown with the model on the TV and the live card
   const mRow = useMasterRow(model ? { model, company } : null);
   const segment = [mRow?.segment, mRow?.capacity].filter(Boolean).join(' · ');
@@ -1437,10 +1437,11 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   return (
     <>
     {showModel && <ModelDetails model={model} company={company} mRow={mRow} target={targetCycle} cycle={cyc} run={run} onClose={() => setShowModel(false)} />}
-    <section ref={cardRef} className={`rounded-2xl overflow-hidden border border-dixon-navy shadow-lg lp-tv-bg text-white min-w-0 ${compact || tv ? 'h-full flex flex-col' : ''}`}
+    <section ref={cardRef} className={`rounded-2xl overflow-hidden border border-dixon-navy shadow-lg lp-tv-bg text-white min-w-0 ${compact || tv ? 'h-full flex flex-col' : ''} ${compact && wall && !tvWall ? 'lp-flat' : ''}`}
       style={accent ? { borderTop: `4px solid ${accent}` } : undefined}>
       <style>{STYLE}</style>
-      <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 shrink-0 ${compact ? (wall && !tvWall ? 'px-3 pt-1' : 'px-3 pt-2') : tv ? 'px-5 pt-3 pb-1' : 'px-5 pt-4'}`}>
+      {/* 30-11-2026: noHead — the page's strip above names the line, its day, hour and state; the card starts with its numbers (kept when the line is offline / paused / on an old day) */}
+      <div hidden={!!(noHead && !offline && !oldDay && !(paused && onResume))} className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 shrink-0 ${compact ? (wall && !tvWall ? 'px-3 pt-1' : 'px-3 pt-2') : tv ? 'px-5 pt-3 pb-1' : 'px-5 pt-4'}`}>
         {/* 30-11-2026: the page's wall card — name, date and hour on ONE line (the strip above already names the lines) */}
         <div className={compact && wall && !tvWall ? 'min-w-0 flex flex-1 items-baseline gap-2' : 'min-w-[210px] flex-1'}>
           <h2 className={`${compact ? 'text-lg' : tv ? 'text-fs-42 leading-none' : 'text-xl sm:text-2xl'} font-extrabold tracking-tight leading-tight`}>{title}</h2>
@@ -1514,7 +1515,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
       ) : compact && wall ? (
         // management TV wall: animation | numbers | models today, output by hour below — fills its part of the screen.
         // tall card (1–2 lines): animation + numbers on top, models today across, output by hour below, all bigger (k)
-        <div ref={wallRef} className="flex-1 min-h-0 p-2 pt-1 flex flex-col gap-1.5">
+        <div ref={wallRef} className={`flex-1 min-h-0 flex flex-col ${tvWall ? 'p-2 pt-1 gap-1.5' : ''}`} style={tvWall ? undefined : { padding: 2, gap: 2 }}>
           <div className={`min-h-0 grid gap-1.5 ${tall ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : 'flex-[1.12] grid-cols-[minmax(0,0.85fr)_minmax(0,1.1fr)_minmax(0,1fr)]'}`} style={wideLow ? { flex: '1.05 1 0%' } : tall ? { flex: '0.8 1 0%' } : undefined}>   {/* tall (30-11-2026): the picture row lower, the models and the hour bars get the room */}
             <div className="relative min-h-0 rounded-lg bg-gradient-to-b from-blue-800/70 to-blue-950 border border-white/10 overflow-hidden flex flex-col">
               <div role="button" tabIndex={0} onClick={() => model && setShowModel(true)} onKeyDown={(e) => e.key === 'Enter' && model && setShowModel(true)} aria-label={`Details of model ${model || ''}`} className="shrink-0 cursor-pointer px-1.5 pt-1 leading-tight" title={[company, model].filter(Boolean).join(' · ')}>
@@ -1555,8 +1556,8 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                 const pill = (v) => { const bg = v >= 100 ? '#059669' : v >= 90 ? '#D97706' : '#DC2626'; return <span className="rounded-full px-1.5 py-[1px] font-mono font-extrabold tabular-nums leading-none whitespace-nowrap" style={{ ...fz(vz * 0.82), background: bg, color: '#fff' }}>{v}%</span>; };
                 return (
                   <div className="grid h-full w-full" style={{ gridTemplateColumns: 'minmax(0,1.05fr) repeat(3, minmax(0,1fr))', gridTemplateRows: `auto repeat(3, minmax(0,1fr))` }}>
-                    {['', 'Target', 'Actual', 'Achieved'].map((h, i) => (
-                      <span key={`h${i}`} className={`flex items-center ${i ? 'justify-center' : ''} border-b border-white/15 bg-white/10 px-1.5 py-0.5 font-bold uppercase tracking-wide leading-tight text-sky-100 whitespace-nowrap`} style={fz(hz)}>{h}</span>))}
+                    {[noHead ? title : '', 'Target', 'Actual', 'Achieved'].map((h, i) => (
+                      <span key={`h${i}`} data-testid={i ? undefined : 'card-line-name'} className={`flex items-center ${i ? 'justify-center font-bold text-sky-100' : 'font-extrabold text-white'} border-b border-white/15 bg-white/10 px-1.5 py-0.5 uppercase tracking-wide leading-tight whitespace-nowrap`} style={i ? fz(hz) : { ...fz(hz * 1.25), borderLeft: accent && noHead ? `4px solid ${accent}` : undefined }}>{h}</span>))}   {/* 30-11-2026: without the header row the line's name sits in the table's corner */}
                     {rows.map(([lab, t, a, c, hint, sub], r) => (
                       <React.Fragment key={lab}>
                         <span title={hint} className={`flex items-center px-1.5 font-extrabold uppercase tracking-wide leading-none text-sky-100 whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(hz * 1.05)}>{lab}</span>

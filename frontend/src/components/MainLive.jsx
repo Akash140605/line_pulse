@@ -232,12 +232,16 @@ export default function MainLive({ tv = false }) {
             return (
               <button type="button" key={l.line} aria-pressed={on} onClick={() => toggleLine(String(l.line))} title={on ? `Hide ${l.name}` : `Show ${l.name}`}
                 className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[3px] border bg-white px-2 text-fs-13 font-semibold ${on ? 'border-[#BFBFBF] text-[#1F3864]' : 'border-slate-200 text-slate-400'}`} style={{ borderLeft: `4px solid ${LINE_COLOR[l.line] || '#64748b'}` }}>
+                {/* 30-11-2026: the line's state on its chip (the cards have no header row on the wide page) */}
+                <span aria-hidden className={`h-2 w-2 rounded-full ${l.ok && !old ? (live ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400') : 'bg-red-600'}`} />
                 {l.name} <b className={`font-mono tabular-nums ${l.ok && !old ? '' : 'text-red-700'}`}>{l.ok && !old ? nf(l.total) : 'offline'}</b>
               </button>
             );
           })}
           {lines.length > 0 && sel.length < LINE_IDS.length && <button type="button" onClick={showAll} className="h-8 rounded-[3px] border border-[#BFBFBF] bg-white px-2.5 text-fs-13 font-bold text-[#1F4E79] hover:bg-[#EAF2FB]">Show all</button>}
           {data?.focus && data.focus !== data.today && <span className="whitespace-nowrap text-fs-13 font-bold text-[#1F3864]">Day {fmtDate(data?.focus)}</span>}
+          {(() => { const hs = lines.filter((l) => l.ok && l.lastHour != null).map((l) => l.lastHour); if (!hs.length || !data?.focus) return null; const h = Math.max(...hs); const p = (n) => String(n).padStart(2, '0');
+            return <span data-testid="live-day-hour" className="whitespace-nowrap text-fs-13 font-semibold text-slate-600">{fmtDate(data.focus)} · Hour {p(h)}–{p(h + 1)}</span>; })()}
           {oldDay && <span className="rounded bg-amber-500 px-2 py-0.5 text-fs-12 font-extrabold text-white" role="note">No scans today ({fmtDate(data?.today)})</span>}
           <button type="button" onClick={() => setLive((v) => !v)} title={live ? 'Pause the live update' : 'Resume the live update'}
             className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-2.5 text-fs-13 font-extrabold ${live ? STATUS_LIGHT[status] : 'border-slate-300 bg-slate-100 text-slate-700'}`} role="status">
@@ -315,7 +319,7 @@ export default function MainLive({ tv = false }) {
         ? `flex-1 min-h-0 grid gap-2 ${n === 1 ? 'grid-cols-1 grid-rows-1' : n === 2 ? 'grid-cols-2 grid-rows-1' : 'grid-cols-2 grid-rows-2'}`
         // 26-11-2026: responsive — two cards a row only where each card is wide enough for every hour's target and made
           // number side by side (≥ 1800 px); a laptop gets one line card a row, full width
-          : `grid gap-2 grid-cols-1 ${n === 1 ? '' : n === 2 ? 'lp-live-2 lp-live-2h' : 'lp-live-2'}`}>
+          : `grid grid-cols-1 lp-flatgrid ${n === 1 ? '' : n === 2 ? 'lp-live-2 lp-live-2h' : 'lp-live-2'}`}>
         {shown.map((l, i) => {
           const span = n === 3 && i === 2 ? (tv ? 'col-span-2' : 'lp-live-wide') : '';
           if (!l.ok) {
@@ -352,7 +356,7 @@ export default function MainLive({ tv = false }) {
           if (hourTarget != null && h != null && plan?.noTarget?.[h]) hourTarget = hourTargets?.[h] ?? null;
           return (
             <div key={l.line} className={`min-h-0 min-w-0 h-full ${span}`}>
-            <LiveLine title={l.name} offline={l.backup || null} lag={l.lag || null} accent={COLORS[l.line]} compact={!single} wall={!single && (tv || wide)} tv={single && tv} tvWall={!!tv}
+            <LiveLine title={l.name} offline={l.backup || null} lag={l.lag || null} accent={COLORS[l.line]} compact={!single} wall={!single && (tv || wide)} tv={single && tv} tvWall={!!tv} noHead={!tv && !!headSlot && !single && wide}
               total={l.total} hourLabel={h != null ? hourSpanLabel(ls.shift, h) : ''} hourQty={hq} model={l.model} company={l.company || l.running?.company}
               avgCycle={realCycleSec(ls.shift, l.firstScan, l.lastScan, l.total) ?? l.avgCycle} hours={l.hours} hourModels={l.hourModels} nowHour={h}
               targetPph={tc ? pphOf(tc) : null} targetCycle={tc} hourTarget={hourTarget} currentCycle={null} modelCycle={l.backup ? null : runCycleOf(ls.shift, l.running)} run={l.backup ? null : l.running}

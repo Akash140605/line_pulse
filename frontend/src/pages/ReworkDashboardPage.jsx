@@ -77,6 +77,12 @@ export default function ReworkDashboardPage() {
   const total = rows.reduce((a, r) => a + r.total, 0);
   const money = rows.reduce((a, r) => a + r.rs, 0);
   const dis = rows.reduce((a, r) => a + r.dismantle, 0);
+  // 01-12-2026: how many of the pieces were rejected (not reworked) — the tile says so, as Plant Efficiency splits them
+  const rejN = useMemo(() => {
+    if (!D.al && !Object.keys(D.ent.entries || {}).length) return 0;
+    const R = reworkSheet({ entries: D.ent.entries || {}, start: range.start, end: range.end, ids: IDS, stations: D.ent.reasons?.station || [], kinds: ['reject'], rate: RWK_RATE }).rows;
+    return (pick ? R.filter((r) => (r[pick.field] || 'Not given') === pick.key) : R).reduce((x, r) => x + r.total, 0);
+  }, [D.al, D.ent, range.start, range.end, IDS.join(), pick]); // eslint-disable-line react-hooks/exhaustive-deps
   const by = (f) => groupRows(rows, f);
   const defects = by('defect'), stages = by('stage'), cats = by('cat'), models = by('model'), lines = by('lineName');
   const hours = (S?.hours || []).map((h) => ({ k: hourCol(h), n: rows.reduce((a, r) => a + (r.hours[h] || 0), 0) }));
@@ -113,7 +119,7 @@ export default function ReworkDashboardPage() {
             </div>
           )}
           <section className="lp-kpis grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6" aria-label="Rework totals">
-            <Tile testid="rw-total" name={`${word} pcs`} value={nf(total)} sub={`${rows.length} entries`} tone={total ? 'text-red-700' : 'text-slate-900'} />
+            <Tile testid="rw-total" name={rejN ? `${word} + rejected pcs` : `${word} pcs`} value={nf(total)} sub={rejN ? `${nf(total - rejN)} rework · ${nf(rejN)} rejected` : `${rows.length} entries`} tone={total ? 'text-red-700' : 'text-slate-900'} />
             <Tile testid="rw-rs" name="Loss (INR)" value={rs(money)} sub={`₹${RWK_RATE} per piece`} />
             <Tile testid="rw-dis" name="Dismantled" value={nf(dis)} sub={total ? `${Math.round((dis / total) * 100)}% of the pieces` : '—'} tone={dis ? 'text-red-700' : 'text-slate-900'} />
             <Tile testid="rw-defects" name="Defect types" value={nf(defects.length)} sub={defects[0] ? `Top: ${defects[0].key}` : '—'} />

@@ -7,7 +7,7 @@ import { KpiPanel, StageFpyHost } from '../components/OleApq';
 import { PageLoader } from '../components/Loader';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, lossSummary, normEntry, modelTimeOfHour, okFrom, watchFrom, hm, oleConfig, planTargetOf, goodOf } from '../utils/ole';
+import { oleRange, oleSum, lossSummary, normEntry, modelTimeOfHour, okFrom, watchFrom, hm, oleConfig, planTargetOf, goodOf, hm2 } from '../utils/ole';
 import { api } from '../api';
 import { LINE_COLOR, nf, dmy, useOleLines, groupNameOf, useOleData, band, bandInk, inkOf, companyOf } from '../components/OleParts';
 import { useHeaderSlot } from './CleanDashboardPage';
@@ -416,7 +416,7 @@ export default function OleCalendarPage() {
                     : ['Rework', nf(T.rework || 0), T.qty ? `${Math.round(((T.rework || 0) / T.qty) * 1000) / 10}% of production` : '0% of production', '#C00000'],
                   ['Good', nf(goodOf(T)), 'qty OK', '#006100'],
                   ['Available', hms(T.plannedMin), 'planned time', '#1F3864'],
-                  ['Down time', hms(T.lossMin), T.plannedMin ? `${Math.round((T.lossMin / T.plannedMin) * 1000) / 10}% of planned` : '0% of planned', '#C00000'],
+                  ['Down time', hm2(Math.max(0, T.lossMin || 0)), T.plannedMin ? `${Math.round((T.lossMin / T.plannedMin) * 1000) / 10}% of planned` : '0% of planned', '#C00000'],
                 ].map(([k, v, sub, c]) => (
                   <div key={k} className="min-w-0 px-3 py-1.5">
                     <div className="text-[11px] font-bold tracking-[0.08em] text-[#555] lp-caps">{k}</div>

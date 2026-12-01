@@ -9,6 +9,7 @@ import { takeOleDrill } from '../utils/drillLink';
 import HeaderBar, { useHeaderSlot } from '../components/HeaderBar';
 
 import { ct1 } from '../utils/ct';
+import { useLastScans } from '../hooks/useLastScans';
 /*
  * OLE drill-down (18-11-2026): OLE of the period → one factor (Availability / Performance / Quality) → line → day → hour
  * → model → its entries. Every level shows A · P · Q · OLE and the loss of the chosen factor, worst first, and the reasons
@@ -72,8 +73,12 @@ export default function OleDrillPage() {
   const [path, setPath] = useState({ f: open0?.f || 'P', line: open0?.line && ALL.includes(String(open0.line)) ? String(open0.line) : null, date: null, hour: null, model: null });
   const settings = useAllLineSettings(ALL);
   const D = useOleData({ start: range.start, end: range.end, ids: ALL, pollEntries: true });
-  const R = useMemo(() => (D.al ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: ALL }) : null),
+  const R0 = useMemo(() => (D.al ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: ALL }) : null),
     [D.al, D.ent, settings, range.start, range.end, today, D.endMin, ALL]);
+  // 01-12-2026: finished days end at the line's last scan, as on Plant Efficiency (the same A · P · OLE on every page)
+  const lastScans = useLastScans({ R: R0, ids: ALL, today });
+  const R = useMemo(() => (R0 && Object.keys(lastScans).length ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: ALL, lastScans }) : R0), [R0, lastScans]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const f = path.f;
   const F = FACTORS[f];
   const set = (p) => setPath((x) => ({ ...x, ...p }));

@@ -6,12 +6,13 @@ import { ChevronRight, X } from 'lucide-react';
 import { PageLoader } from '../components/Loader';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, issuesOf, groupIssues, rcaStatus, needsRca, lossSummary, hoursOf, okFrom, watchFrom, hm, goodOf } from '../utils/ole';
+import { oleRange, oleSum, issuesOf, groupIssues, rcaStatus, needsRca, lossSummary, hoursOf, okFrom, watchFrom, hm, goodOf, hm2 } from '../utils/ole';
 import { LINE_COLOR, nf, dmy, p2, useOleLines, groupNameOf, useOleData, Gauge, band } from '../components/OleParts';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { openLossAnalysis } from '../utils/drillLink';
 
 import { useSharedState } from '../utils/sharedFilter';
+import { useLastScans } from '../hooks/useLastScans';
 /*
  * Dashboard — the clean management view.
  *   No production or model lists: only the measures, each with HOW it is worked out, and a click on any of them opens
@@ -105,7 +106,7 @@ function LineCard({ l, t, pendingN, sel, selLine, onPick }) {
         </div>
       </div>
       <div className="mt-auto grid grid-cols-4 border-t border-slate-200 bg-slate-50/60">
-        {[['lost', 'Lost time', hms(lost(t)), lost(t) > 0], ['loss', 'Idle time', hms(t.lossMin), t.lossMin > 0], t.rejects > 0 ? ['rej', 'Rejection', `${nf(t.rejects)} pcs`, true] : ['rej', 'Rework', `${nf(t.rework || 0)} pcs`, (t.rework || 0) > 0], ['rca', 'RCA open', nf(pendingN), pendingN > 0]].map(([id, label, value, warn]) => (
+        {[['lost', 'Lost time', hms(lost(t)), lost(t) > 0], ['loss', 'Idle time', hm2(Math.max(0, t.lossMin || 0)), t.lossMin > 0], t.rejects > 0 ? ['rej', 'Rejection', `${nf(t.rejects)} pcs`, true] : ['rej', 'Rework', `${nf(t.rework || 0)} pcs`, (t.rework || 0) > 0], ['rca', 'RCA open', nf(pendingN), pendingN > 0]].map(([id, label, value, warn]) => (
           <button key={id} type="button" onClick={() => pick(id)} aria-pressed={on(id)} aria-label={`Line ${l} ${label} ${value} — show details`}
             className={`flex min-w-0 flex-col border-r border-slate-200 px-2 py-1.5 text-left transition last:border-r-0 ${hl(id)}`}>
             <span className="truncate text-fs-11 font-bold text-slate-500">{label}</span>
@@ -126,8 +127,8 @@ const COLS = {
   A: [['Planned time', (t) => hms(t.plannedMin)], ['Down time', (t) => hms(t.lossMin), (t) => (t.lossMin ? 'text-red-700' : '')], ['Run time', (t) => hms(t.actualMin)], ['Availability', (t) => pc(t.A), (t) => `font-extrabold ${tone(t.A)}`]],
   P: [['Qty', (t) => nf(t.qty)], ['Std time', (t) => hms(t.stdSec / 60)], ['Run time', (t) => hms(t.actualMin)], ['Slow running', (t) => hms(t.speedMin), (t) => (t.speedMin ? 'text-red-700' : '')], ['Performance', (t) => pc(t.P), (t) => `font-extrabold ${tone(t.P)}`]],
   Q: [['Made', (t) => nf(t.qty)], ['Rejected', (t) => nf(t.rejects), (t) => (t.rejects ? 'text-red-700' : '')], ['Reworked', (t) => nf(t.rework || 0)], ['Good', (t) => nf(goodOf(t))], ['Quality', (t) => pc(t.Q), (t) => `font-extrabold ${tone(t.Q)}`]],
-  lost: [['Idle time', (t) => hms(t.lossMin)], ['Slow running', (t) => hms(t.speedMin)], ['Lost time', (t) => hms(lost(t)), () => 'font-extrabold text-red-700']],
-  loss: [['Idle time', (t) => hms(t.lossMin), (t) => (t.lossMin ? 'font-extrabold text-red-700' : '')], ['Planned time', (t) => hms(t.plannedMin)]],
+  lost: [['Idle time', (t) => hm2(Math.max(0, t.lossMin || 0))], ['Slow running', (t) => hms(t.speedMin)], ['Lost time', (t) => hms(lost(t)), () => 'font-extrabold text-red-700']],
+  loss: [['Idle time', (t) => hm2(Math.max(0, t.lossMin || 0)), (t) => (t.lossMin ? 'font-extrabold text-red-700' : '')], ['Planned time', (t) => hms(t.plannedMin)]],
   stop: [['Planned stop', (t) => hms(t.stopMin), () => 'font-extrabold'], ['Shift time', (t) => hms(t.totalMin)]],
   rej: [['Made', (t) => nf(t.qty)], ['Rejected', (t) => nf(t.rejects), (t) => (t.rejects ? 'font-extrabold text-red-700' : '')], ['Rework', (t) => nf(t.rework)]],
 };
@@ -283,8 +284,12 @@ export default function CleanDashboardPage({ onOpen = () => {}, canOpen = [] }) 
   const oneDay = range.start === range.end;
   const settings = useAllLineSettings(IDS);
   const D = useOleData({ start: range.start, end: range.end, ids: IDS, pollEntries: true });
-  const R = useMemo(() => (D.al ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: IDS }) : null),
+  const R0 = useMemo(() => (D.al ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: IDS }) : null),
     [D.al, settings, D.ent.entries, D.ent.days, range.start, range.end, today, D.endMin, IDS]);
+  // 01-12-2026: finished days end at the line's last scan, as on Plant Efficiency (the same A · P · OLE on every page)
+  const lastScans = useLastScans({ R: R0, ids: IDS, today });
+  const R = useMemo(() => (R0 && Object.keys(lastScans).length ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: IDS, lastScans }) : R0), [R0, lastScans]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const T = R?.total || oleSum([]);
   const day = oneDay ? (R?.days.find((d) => d.date === range.start) || null) : null;
   const group = groupNameOf(IDS);

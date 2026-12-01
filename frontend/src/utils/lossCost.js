@@ -15,7 +15,7 @@ import { oleSum, normEntry } from './ole';
  *   Availability ₹ = idle minutes ÷ 60 × manpower × ₹   (the man-hours the line stood — the same idle time costs the same)
  *   Performance ₹  = ₹ of lost time − Availability ₹    (lost while running; minus = ran faster than the target and made
  *                    up idle time) — so A ₹ and P ₹ follow A % and P % of the OLE
- *   Quality ₹      = reworked pieces × ₹ per rework (55 unless the admin sets another)
+ *   Quality ₹      = reworked + rejected pieces × ₹ per piece (55 unless the admin sets another) — the pieces the Quality % loses
  *   Loss ₹         = the three added = ₹ of lost time + Quality ₹
  *   Pieces not made = (idle + speed-loss seconds) ÷ standard cycle — a count, shown beside
  *
@@ -67,7 +67,7 @@ export function lineTimeRs(R, line, setups, hpr, fixed = null, std = null) {
       if (hp > 0) { plan += hp; plannedRun += pm; }
     }
     const sp = num(B.total?.speedMin);
-    const rework = num(B.total?.rework), qty = num(B.total?.qty);
+    const rework = num(B.total?.rework) + num(B.total?.rejects), qty = num(B.total?.qty);   // 01-12-2026: rework + rejected, as the Quality % counts them
     // 01-12-2026 (plant): the loss by the UPPH gap. An hour that made nothing has no plan of its own — the day's target
     // covers it at the pace of the hours that ran, so a stopped hour is a loss too.
     const dTarget = plan > 0 && plannedRun > 0 ? plan * (planned / plannedRun) : 0;
@@ -105,7 +105,7 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
   const lines = ids.map((l) => {
     const A = availDash(R, [l]), P = perfDash(R, [l]);
     const T = lineTimeRs(R, l, setups, hpr, frozenOf(cost, l), stdMpOf(cost, l));
-    const rework = num(P.total.rework), stdSec = P.total.std > 0 ? P.total.std : null;
+    const rework = num(P.total.rework) + num(P.total.rejects), stdSec = P.total.std > 0 ? P.total.std : null;
     const qualRs = rework * rw;
     const lostPcs = stdSec ? Math.round(((T.idleMin + T.speedMin) * 60) / stdSec) : null;
     // the ₹ of an idle minute of this line on average (the written reasons: their minutes × this)
@@ -121,7 +121,7 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
     for (const d of R?.days || []) for (const r of d.byLine?.[l]?.rows || []) {
       if (r.future || r.closed) continue;
       const e = r.e || normEntry(r.entry);
-      for (const x of e.rework || []) {
+      for (const x of [...(e.rework || []), ...(e.rejects || [])]) {   // 01-12-2026: rejected pieces too
         const q = Number(x.qty) || 0; if (!q) continue;
         const dn = x.reason || 'Not given', sn = x.station || 'Not given';
         const a = defects.get(dn) || { name: dn, qty: 0, rs: 0 }; a.qty += q; a.rs += q * rw; defects.set(dn, a);
@@ -197,6 +197,6 @@ export function lossTree({ total, depts = [], reasons = [], slow = [], stageDef 
   return [
     { key: 'A', name: 'Availability · idle time', rs: total.availRs || 0, qty: total.idleMin || 0, unit: 'min', rows: A },
     { key: 'P', name: pRs >= 0 ? 'Performance · lost while running' : 'Performance · ran faster than the target (gain)', rs: pRs, qty: pMin, unit: 'min', rows: P },
-    { key: 'Q', name: 'Quality · rework', rs: total.qualRs || 0, qty: total.rework || 0, unit: 'pcs', rows: Q },
+    { key: 'Q', name: 'Quality · rework + rejected', rs: total.qualRs || 0, qty: total.rework || 0, unit: 'pcs', rows: Q },
   ];
 }

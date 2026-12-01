@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, CalendarDays, Factory } from 'lucide-react';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, hm, okFrom, watchFrom, modelPerf, planTargetOf } from '../utils/ole';
+import { oleRange, oleSum, hm, okFrom, watchFrom, modelPerf, planTargetOf, hm2 } from '../utils/ole';
 import MesDrawer from '../components/MesDrawer';
 import { LINE_COLOR, nf, useOleLines, groupNameOf, useOleData, band, plantOf, plantsText, companyOf } from '../components/OleParts';
 import HeaderBar, { segGroup, segBtn, arrowBtn, fieldCls } from '../components/HeaderBar';
@@ -288,7 +288,7 @@ export default function OleMonthlyPage() {
                     <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                     <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
                     <YAxis allowDecimals={false} tickFormatter={(v) => `${v} h`} tick={tick()} tickLine={false} axisLine={false} width={50} />
-                    <Tooltip {...tipProps} content={<MonthTip rows={(r) => [['Idle time', hrs(r.t.lossMin), COL.A], ['Slow running', hrs(r.t.speedMin), COL.P], ['Lost time', hrs((r.t.lossMin || 0) + (r.t.speedMin || 0))]]} />} />
+                    <Tooltip {...tipProps} content={<MonthTip rows={(r) => [['Idle time', hm2(Math.max(0, r.t.lossMin || 0)), COL.A], ['Slow running', hrs(r.t.speedMin), COL.P], ['Lost time', hrs((r.t.lossMin || 0) + (r.t.speedMin || 0))]]} />} />
                     <Bar dataKey="idleH" name="Idle time" stackId="t" fill={COL.A} stroke="#fff" strokeWidth={1} maxBarSize={48} isAnimationActive={false} />
                     <Bar dataKey="slowH" name="Slow running" stackId="t" fill={COL.P} stroke="#fff" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false} />
                   </BarChart>
@@ -345,7 +345,7 @@ export default function OleMonthlyPage() {
                             <td className={`px-3 text-right font-mono font-bold ${r.target ? (r.qty >= r.target ? 'text-emerald-700' : 'text-red-700') : ''}`}>{r.target ? `${Math.round((r.qty / r.target) * 1000) / 10}%` : '—'}</td>
                             {['A', 'P', 'Q', 'ole'].map((k) => <td key={k} className={`px-3 text-right font-mono font-bold ${r.on ? cellTone(r.t[k]) : ''}`}>{r.on ? pc(r.t[k]) : '—'}</td>)}
                             <td className={`whitespace-nowrap px-3 text-right font-mono font-semibold ${d == null ? '' : d >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>{d == null ? '—' : pts(d)}</td>
-                            <td className="whitespace-nowrap px-3 text-right font-mono">{r.run ? hrs(r.t.lossMin) : '—'}</td>
+                            <td className="whitespace-nowrap px-3 text-right font-mono">{r.run ? hm2(Math.max(0, r.t.lossMin || 0)) : '—'}</td>
                             <td className="whitespace-nowrap px-3 text-right font-mono">{r.run ? hrs(r.t.speedMin) : '—'}</td>
                             <td className="px-3 text-right font-mono">{r.rej == null ? '—' : `${r.rej}%`}</td>
                           </tr>
@@ -361,7 +361,7 @@ export default function OleMonthlyPage() {
                         <td className="px-3 text-right font-mono">{(T.Praw ?? T.P) > 0 ? `${Math.round((T.Praw ?? T.P) * 1000) / 10}%` : '—'}</td>
                         {['A', 'P', 'Q', 'ole'].map((k) => <td key={k} className={`px-3 text-right font-mono ${cellTone(T[k])}`}>{pc(T[k])}</td>)}
                         <td className="px-3 text-right font-mono">—</td>
-                        <td className="whitespace-nowrap px-3 text-right font-mono">{hrs(T.lossMin)}</td>
+                        <td className="whitespace-nowrap px-3 text-right font-mono">{hm2(Math.max(0, T.lossMin || 0))}</td>
                         <td className="whitespace-nowrap px-3 text-right font-mono">{hrs(T.speedMin)}</td>
                         <td className="px-3 text-right font-mono">{T.qty ? `${Math.round((T.rejects / T.qty) * 1000) / 10}%` : '—'}</td>
                       </tr>

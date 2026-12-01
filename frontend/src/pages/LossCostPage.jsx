@@ -7,7 +7,7 @@ import { serverToday } from '../utils/serverTime';
 import { nf, dmy, useOleData, useOleLines, groupNameOf, plantOf } from '../components/OleParts';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { useLastScans } from '../hooks/useLastScans';
-import { oleRange } from '../utils/ole';
+import { oleRange, hm2 } from '../utils/ole';
 import { lossCost, reworkRate, rs, rsShort, FREEZE_MP } from '../utils/lossCost';
 import useUiSettings from '../hooks/useUiSettings';
 import { exportPanel } from '../utils/domExcel';
@@ -37,7 +37,7 @@ const DAY_TIP = {
   'Idle time': 'Minutes the line stood (as on the Availability dashboard)',
   'Availability ₹': 'Idle min ÷ 60 × manpower × ₹ per man-hour: the man-hours the line stood',
   'Performance ₹': 'Time loss ₹ − Availability ₹: lost while the line ran (minus: it ran faster than the target and made up idle time)',
-  'Rework pcs': 'Reworked pieces (Quality entry)', 'Quality ₹': 'Rework pieces × ₹ per piece', 'Loss ₹': 'Time loss ₹ + Quality ₹',
+  'Rework pcs': 'Reworked + rejected pieces (Quality entry) — the pieces the Quality % loses', 'Quality ₹': 'Rework + rejected pieces × ₹ per piece', 'Loss ₹': 'Time loss ₹ + Quality ₹',
 };
 const minus = (v) => (v != null && Math.round(v) < 0 ? { color: '#047857' } : undefined);   // a gain (more made than the target) in green
 const pc = (v) => (v == null || !Number.isFinite(v) ? '—' : `${(v * 100).toFixed(1)}%`);
@@ -151,9 +151,9 @@ export default function LossCostPage() {
             </div>)}
           <section className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }} aria-label="Loss of the period in rupees">
             <Kpi testid="lc-total" name="Total loss · OLE" value={rsShort(t.lossRs)} sub={`${group} · ${periodText}`} color={C.T} factor={t.ole} />
-            <Kpi testid="lc-avail" name="Availability" value={rsShort(t.availRs)} sub={`${hrs(t.idleMin)} idle time`} color={C.A} share={share(t.availRs)} factor={t.A} />
+            <Kpi testid="lc-avail" name="Availability" value={rsShort(t.availRs)} sub={`${hm2(t.idleMin)} idle time`} color={C.A} share={share(t.availRs)} factor={t.A} />
             <Kpi testid="lc-perf" name="Performance" value={rsShort(t.perfRs)} sub={t.perfRs < 0 ? `ran faster than the target: a gain of ${hrs(-t.perfMin)}` : `${hrs(t.perfMin)} lost while running`} color={C.P} share={share(t.perfRs)} factor={t.P} />
-            <Kpi testid="lc-qual" name="Quality" value={rsShort(t.qualRs)} sub={`${nf(t.rework)} rework × ₹ ${nf(X.reworkRs)}`} color={C.Q} share={share(t.qualRs)} factor={t.Q} />
+            <Kpi testid="lc-qual" name="Quality" value={rsShort(t.qualRs)} sub={`${nf(t.rework)} rework + rejected × ₹ ${nf(X.reworkRs)}`} color={C.Q} share={share(t.qualRs)} factor={t.Q} />
           </section>
           {stack.length > 0 && (
             <div className="flex h-5 w-full overflow-hidden rounded-md" role="img" aria-label="Share of the loss: availability, performance, quality" data-testid="lc-stack">

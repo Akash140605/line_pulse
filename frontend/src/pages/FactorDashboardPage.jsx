@@ -8,7 +8,7 @@ import { serverToday } from '../utils/serverTime';
 import { nf, dmy, p2, useOleData, useOleLines, groupNameOf, companyOf, CompanyCell, plantOf } from '../components/OleParts';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { useLastScans } from '../hooks/useLastScans';
-import { oleRange, okFrom, watchFrom, hm } from '../utils/ole';
+import { oleRange, okFrom, watchFrom, hm, hm2 } from '../utils/ole';
 import { Pareto, Donut, DeptDrawer, withDept, NoDeptNote, deptRowsOf } from './OleFocusPage';
 import { availDash, perfDash, modelHours, filterPerfModels, PERF_MODEL_F0 } from '../utils/factorDash';
 import MesDrawer from '../components/MesDrawer';
@@ -29,7 +29,7 @@ const tick = () => ({ fontSize: fs(12), fill: '#334155' });
 const th = 'border-b border-slate-200 bg-slate-50 px-2 py-1.5 text-left text-fs-12 font-extrabold text-slate-700';
 const td = 'border-b border-slate-100 px-2 py-1.5';
 const pct = (v, d = 1) => (v == null ? '—' : `${(v * 100).toFixed(d)}%`);
-const hh = (min) => (min == null ? '—' : `${(min / 60).toFixed(1)} h`);
+const hh = (min) => (min == null ? '—' : `${(Math.round(min / 6) / 10).toFixed(1)} h`);   // 01-12-2026: rounded as Plant Efficiency rounds (10.45 h → 10.5 h)
 // under an hour in minutes (a slow model loses minutes, not hours)
 const dur = (min) => (min == null ? '—' : min < 60 ? `${Math.round(min)} min` : `${(min / 60).toFixed(1)} h`);
 const sec = (s) => (s == null ? '—' : `${ct1(s)}s`);   // 01-12-2026: always one digit after the point (24.0s)
@@ -162,7 +162,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
               <Tile testid="fd-main" name="Availability" value={pct(t.A)} sub={`Target ${(ok * 100).toFixed(0)}% · ${group}`} tone={tone(t.A)} status={stOf(t.A)} spark={<Sparkline label="Availability by day" values={X.days.map((d) => d.A)} target={ok} color={fill(t.A)} />} />
               <Tile name="Planned time" value={hh(t.planned)} sub="shift time without breaks" spark={<Sparkline label="Planned time by day" values={X.days.map((d) => d.planned)} />} />
               <Tile name="Run time" value={hh(t.run)} sub={t.planned ? `${pct(t.run / t.planned)} of planned` : '—'} spark={<Sparkline label="Run time by day" values={X.days.map((d) => d.run)} />} />
-              <Tile name="Idle time" value={hh(t.idle)} sub={t.planned ? `${pct(t.idle / t.planned)} of planned` : '—'} tone={t.idle > 0 ? 'text-red-700' : 'text-slate-900'} status={t.idle > 0 ? 'bad' : 'good'} spark={<Sparkline label="Idle time by day" values={X.days.map((d) => d.idle)} good="down" color="#DC2626" />} />
+              <Tile name="Idle time" value={hm2(t.idle)} sub={t.planned ? `${pct(t.idle / t.planned)} of planned` : '—'} tone={t.idle > 0 ? 'text-red-700' : 'text-slate-900'} status={t.idle > 0 ? 'bad' : 'good'} spark={<Sparkline label="Idle time by day" values={X.days.map((d) => d.idle)} good="down" color="#DC2626" />} />
               <Tile name="Top reason" value={X.reasons[0]?.name || '—'} sub={X.reasons[0] ? `${hh(X.reasons[0].min)}${X.reasons[0].dept !== 'Not set' ? ` · ${X.reasons[0].dept}` : ''}` : 'no idle time written'} tone={X.reasons[0] ? 'text-red-700' : 'text-slate-900'} />
             </section>
           ) : (
@@ -258,7 +258,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                           <td className={td}><LineName l={r.line} /></td>
                           <td className={`${td} text-right font-mono`}>{hh(r.planned)}</td>
                           <td className={`${td} text-right font-mono`}>{hh(r.run)}</td>
-                          <td className={`${td} text-right font-mono font-bold ${r.idle > 0 ? 'text-red-700' : 'text-slate-500'}`}><DataBar frac={r.idle / Math.max(1e-9, ...X.lines.map((x) => x.idle || 0))} color="#F87171">{hh(r.idle)}</DataBar></td>
+                          <td className={`${td} text-right font-mono font-bold ${r.idle > 0 ? 'text-red-700' : 'text-slate-500'}`}><DataBar frac={r.idle / Math.max(1e-9, ...X.lines.map((x) => x.idle || 0))} color="#F87171">{hm2(r.idle)}</DataBar></td>
                           <td className={`${td} text-right font-mono font-extrabold ${tone(r.A)}`}><DataBar frac={r.A || 0} color={fill(r.A)}>{pct(r.A)}</DataBar></td>
                           <td className={`${td} font-semibold`}>{r.topReason || '—'}</td>
                           <td className={td}>{r.topDept && r.topDept !== 'Not set' ? r.topDept : '—'}</td>

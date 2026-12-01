@@ -16,20 +16,37 @@ describe('loss in rupees (UPPH gap)', () => {
     const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 40 } }, hpr);
     expect(x.mh).toBe(80); expect(x.target).toBe(250);
     expect(Math.round(x.tgtUpph * 1000) / 1000).toBe(3.125); expect(x.achUpph).toBe(2.5);
-    expect(Math.round(x.availRs + x.perfRs)).toBe(1040);   // (3.125 − 2.5) × 80 ÷ 3.125 × 65
-    expect(Math.round(x.availRs)).toBe(1040); expect(x.perfRs).toBe(0);   // all the lost minutes were idle time
+    expect(Math.round(x.availRs + x.perfRs)).toBe(1040);   // (3.125 − 2.5) × 80 ÷ 3.125 × 65 = (250 − 200) ÷ 3.125 × 65
+    // 01-12-2026: Availability = the man-hours the line stood: 60 idle min ÷ 60 × 40 people × ₹ 65; Performance = the rest of the
+    // gap — minus: in the hour it ran it made 200 against a run-time target of 125 (it made up 36 of the 60 idle minutes)
+    expect(Math.round(x.availRs)).toBe(2600); expect(Math.round(x.perfRs)).toBe(-1560); expect(Math.round(x.perfMin)).toBe(-36);
     expect(x.idleMin).toBe(60); expect(x.noMpMin).toBe(0);
   });
-  it('the gap is split as the lost minutes: idle time → Availability, slow running → Performance', () => {
+  it('Availability = idle minutes ÷ 60 × manpower × ₹; Performance = the rest of the gap (lost while running)', () => {
     const R = { days: [day('2026-11-02', hrs([[10, 60, 100, 15]]), 45, 50)] };
     const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 20 } }, hpr);
     expect(Math.round(x.availRs + x.perfRs)).toBe(650);    // 20 man-hours × 50 % × 65
-    expect(Math.round(x.availRs)).toBe(163); expect(Math.round(x.perfRs)).toBe(488);   // 15 : 45 minutes
+    expect(Math.round(x.availRs)).toBe(325); expect(Math.round(x.perfRs)).toBe(325);   // 15 min × 20 people × 65 ÷ 60 · 650 − 325
+    expect(Math.round(x.perfMin)).toBe(15);   // the same ₹ as line minutes
+    // the same idle time costs the same, whatever was made
+    const y = lineTimeRs({ days: [day('2026-11-02', hrs([[10, 60, 100, 15]]), 0, 70)] }, 1, { '2026-11-02|1': { mp: 20 } }, hpr);
+    expect(Math.round(y.availRs)).toBe(325); expect(Math.round(y.availRs + y.perfRs)).toBe(390);   // 20 × 30 % × 65
   });
-  it('made the target or more: no loss (never negative); no overtime factor', () => {
+  it('made more than the target: a gain (minus), so the days add up to the period; no overtime factor', () => {
     const R = { days: [day('2026-11-02', hrs([[18, 60, 100, 0]]), 0, 120)] };
     const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 10 } }, hpr);
-    expect(x.availRs + x.perfRs).toBe(0); expect(x.achUpph).toBe(12);
+    expect(Math.round(x.availRs + x.perfRs)).toBe(-130); expect(x.availRs).toBe(0); expect(x.achUpph).toBe(12);   // (100 − 120) ÷ 10 × 65
+    expect(Math.round(x.days[0].timeRs)).toBe(-130);
+  });
+  it("the period's UPPH only from days with both man-hours and a target", () => {
+    const R = { days: [day('2026-11-02', hrs([[10, 60, 100, 0]]), 0, 80), day('2026-11-03', [{ hour: 10, plannedMin: 0 }], 0, 500)] };
+    const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 10 }, '2026-11-03|1': { mp: 10 } }, hpr);
+    expect([x.mh, x.target, x.made]).toEqual([10, 100, 80]); expect(x.achUpph).toBe(8);   // not (80 + 500) ÷ 10
+  });
+  it('no target that day: only the idle time is costed', () => {
+    const R = { days: [day('2026-11-02', [{ hour: 10, plannedMin: 60, lossMin: 30 }], 0, 40)] };
+    const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 10 } }, hpr);
+    expect(Math.round(x.availRs)).toBe(325); expect(x.perfRs).toBe(0); expect(Math.round(x.days[0].timeRs)).toBe(325);
   });
   it('an hour that made nothing has no plan of its own: the day target covers it at the pace of the other hours', () => {
     const R = { days: [day('2026-11-02', [...hrs([[10, 60, 100, 0]]), { hour: 11, plannedMin: 60, lossMin: 60 }], 0, 100)] };
@@ -77,8 +94,8 @@ describe('loss in rupees (UPPH gap)', () => {
     const R = { days: [day('2026-11-02', [{ hour: 10, lossMin: 30, future: true }, { hour: 11, lossMin: 30, closed: true }])] };
     expect(lineTimeRs(R, 1, { '2026-11-02|1': { mp: 10 } }, hpr).idleMin).toBe(0);
   });
-  it('rupees the Indian way', () => {
-    expect(rs(123456.4)).toBe('₹ 1,23,456');
+  it('rupees the Indian way; a gain with a minus in front', () => {
+    expect(rs(123456.4)).toBe('₹ 1,23,456'); expect(rs(-1560.4)).toBe('−₹ 1,560'); expect(rsShort(-250000)).toBe('−₹ 2.50 L');
     expect(rsShort(250000)).toBe('₹ 2.50 L');
     expect(rsShort(12500000)).toBe('₹ 1.25 Cr');
     expect(rs(null)).toBe('—');
@@ -87,7 +104,7 @@ describe('loss in rupees (UPPH gap)', () => {
 
 // 01-12-2026: the bifurcation — every level adds up to the one above it
 describe('loss bifurcation tree', () => {
-  const total = { availRs: 6000, perfRs: 3000, qualRs: 1100, idleMin: 120, speedMin: 90, rework: 20 };
+  const total = { availRs: 6000, perfRs: 3000, qualRs: 1100, idleMin: 120, speedMin: 90, perfMin: 45, rework: 20 };
   const T = lossTree({ total,
     depts: [{ name: 'Prod', min: 60 }, { name: 'Maint', min: 40 }],
     reasons: [{ name: 'Model change', dept: 'Prod', min: 45 }, { name: 'Motor jam', dept: 'Maint', min: 40 }],
@@ -101,9 +118,13 @@ describe('loss bifurcation tree', () => {
     const prod = A.rows[0]; expect(sum(prod.rows)).toBe(3000);
     expect(prod.rows.map((r) => [r.name, r.qty, Math.round(r.rs)])).toEqual([['Model change', 45, 2250], ['Other / not written', 15, 750]]);
   });
-  it('performance: the slow models and the rest of the speed loss add up to it', () => {
-    const P = T[1]; expect(sum(P.rows)).toBe(3000);
-    expect(P.rows.map((r) => [r.name, r.qty, Math.round(r.rs)])).toEqual([['WTT90 · L1', 30, 1000], ['WTT75 · L2', 30, 1000], ['Other slow running', 30, 1000]]);
+  it('performance: the slow models and the rest of the speed loss share its ₹ and its minutes (both add up to it)', () => {
+    const P = T[1]; expect(sum(P.rows)).toBe(3000); expect(P.qty).toBe(45);
+    expect(P.rows.map((r) => [r.name, r.qty, Math.round(r.rs)])).toEqual([['WTT90 · L1', 15, 1000], ['WTT75 · L2', 15, 1000], ['Other slow running', 15, 1000]]);
+  });
+  it('a period that made up time (performance minus) has no performance rows', () => {
+    const t = lossTree({ total: { availRs: 5000, perfRs: -800, qualRs: 0, idleMin: 60, speedMin: 20, perfMin: -10, rework: 0 }, slow: [{ name: 'WTT90', line: '1', min: 20 }] });
+    expect(t[1].rs).toBe(-800); expect(t[1].rows).toEqual([]); expect(t[1].name).toMatch(/ran faster/);
   });
   it('quality: stage → defect, pieces without a stage are their own row', () => {
     const Q = T[2]; expect(sum(Q.rows)).toBe(1100);

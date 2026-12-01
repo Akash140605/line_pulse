@@ -9,10 +9,14 @@ import { oleSum, normEntry } from './ole';
  *   man-hours      = manpower of that line and day (Morning entry) × the hours the line was planned to work
  *   Target UPPH    = target pieces ÷ man-hours · Actual UPPH = pieces made ÷ man-hours
  *   ₹ of lost time = (Target UPPH − Actual UPPH) × man-hours ÷ Target UPPH × ₹ per man-hour (Setup → HPR, 65)
- *                  = man-hours × (1 − made ÷ target) × ₹ per man-hour      (never below 0)
- *   Availability ₹ / Performance ₹ = that ₹ split as the lost minutes: idle time / slow running
+ *                  = (target − made) ÷ Target UPPH × ₹ = man-hours × (1 − made ÷ target) × ₹
+ *                    minus on a day that made more than its target (a gain), so the days add up to the period's UPPH
+ *   01-12-2026 (plant, "calculations proper") — the split no longer follows the speed-loss minutes (another yardstick):
+ *   Availability ₹ = idle minutes ÷ 60 × manpower × ₹   (the man-hours the line stood — the same idle time costs the same)
+ *   Performance ₹  = ₹ of lost time − Availability ₹    (lost while running; minus = ran faster than the target and made
+ *                    up idle time) — so A ₹ and P ₹ follow A % and P % of the OLE
  *   Quality ₹      = reworked pieces × ₹ per rework (55 unless the admin sets another)
- *   Loss ₹         = the three added
+ *   Loss ₹         = the three added = ₹ of lost time + Quality ₹
  *   Pieces not made = (idle + speed-loss seconds) ÷ standard cycle — a count, shown beside
  *
  * A day without a Morning entry is costed with the line's average manpower of the period (estimated, estMin); a line
@@ -37,13 +41,14 @@ const mpOf = (setups, date, line) => { const v = setups?.[`${date}|${line}`]?.mp
  * idle and speed loss of one line in ₹, day by day and hour by hour.
  * A day without a Morning entry is costed with the line's average manpower of the period's entries (estMin says how many
  * minutes were costed so); a line with no Morning entry at all in the period has no ₹ (noMpMin).
- * → { availRs, perfRs, idleMin, speedMin, noMpMin, estMin, idleCosted, avgMp, days: [{ date, mp, est, idleMin, availRs, speedMin, perfRs, rework, qty }] }
+ * → { availRs, perfRs, idleMin, speedMin, perfMin, noMpMin, estMin, idleCosted, avgMp, days: [{ date, mp, est, idleMin, availRs, speedMin, perfRs, perfMin, rework, qty }] }
+ *   perfMin: the Performance ₹ as line minutes (₹ ÷ rate ÷ manpower) — minus when the line made up time
  */
 export function lineTimeRs(R, line, setups, hpr, fixed = null, std = null) {
   const l = String(line);
   const known = fixed > 0 ? [fixed] : (R?.days || []).map((d) => mpOf(setups, d.date, l)).filter((v) => v != null && v > 0);
   const avgMp = known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
-  let availRs = 0, perfRs = 0, idleMin = 0, speedMin = 0, noMpMin = 0, estMin = 0, idleCosted = 0;
+  let availRs = 0, perfRs = 0, idleMin = 0, speedMin = 0, perfMin = 0, noMpMin = 0, estMin = 0, idleCosted = 0;
   const days = [];
   const rate = Number(hpr?.rate ?? 65);
   let mh = 0, target = 0, made = 0;
@@ -69,22 +74,25 @@ export function lineTimeRs(R, line, setups, hpr, fixed = null, std = null) {
     const hours = planned / 60;
     const dMh = mp != null && mp > 0 ? mp * hours : null;
     const tgtUpph = dMh > 0 && dTarget > 0 ? dTarget / dMh : null, achUpph = dMh > 0 ? qty / dMh : null;
-    const gap = dTarget > 0 ? Math.max(0, 1 - qty / dTarget) : 0;
-    const timeRs = dMh != null ? dMh * gap * rate : null;
-    let dAvail = 0, dPerf = 0;
+    const gap = dTarget > 0 ? 1 - qty / dTarget : 0;   // minus: more made than the target
+    let timeRs = dMh != null ? dMh * gap * rate : null;
+    let dAvail = 0, dPerf = 0, dPerfMin = 0;
     if (timeRs == null) noMpMin += dIdle + sp;
     else {
-      const share = dIdle + sp > 0 ? dIdle / (dIdle + sp) : 0;   // the gap split as the lost minutes: idle time → Availability, slow running → Performance
-      dAvail = timeRs * share; dPerf = timeRs - dAvail;
+      // 01-12-2026: Availability = the man-hours the line stood; Performance = the rest of the gap (lost — or, minus, made up — while running)
+      dAvail = (dIdle / 60) * mp * rate;
+      if (dTarget > 0) dPerf = timeRs - dAvail; else timeRs = dAvail;   // no target that day: only the idle time is costed
+      dPerfMin = (dPerf / rate / mp) * 60;   // the same as line minutes (Availability: the idle minutes)
       idleCosted += dIdle; if (est) estMin += dIdle + sp;
-      mh += dMh; target += dTarget; made += qty;
+      // the period's UPPH only from days with both man-hours and a target (pieces of a day without them inflated Ach UPPH)
+      if (dMh > 0 && dTarget > 0) { mh += dMh; target += dTarget; made += qty; }
     }
-    availRs += dAvail; perfRs += dPerf; idleMin += dIdle; speedMin += sp;
+    availRs += dAvail; perfRs += dPerf; idleMin += dIdle; speedMin += sp; perfMin += dPerfMin;
     if (dIdle || sp || rework || qty) days.push({ date: d.date, mp: mp == null ? null : mp, est, std: est && std > 0, hours, mh: dMh, target: dTarget ? Math.round(dTarget) : null, tgtUpph, achUpph, timeRs,
-      idleMin: dIdle, availRs: dAvail, speedMin: sp, perfRs: dPerf, rework, qty });
+      idleMin: dIdle, availRs: dAvail, speedMin: sp, perfRs: dPerf, perfMin: dPerfMin, rework, qty });
   }
   const tgtUpph = mh > 0 && target > 0 ? target / mh : null, achUpph = mh > 0 ? made / mh : null;
-  return { availRs, perfRs, idleMin, speedMin, noMpMin, estMin, idleCosted, avgMp, days, mh, target: Math.round(target), tgtUpph, achUpph };
+  return { availRs, perfRs, idleMin, speedMin, perfMin, noMpMin, estMin, idleCosted, avgMp, days, mh, target: Math.round(target), made, tgtUpph, achUpph };
 }
 
 /** the whole page: lines, total, idle ₹ by department and by reason */
@@ -107,7 +115,7 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
     const nw = Math.max(0, (A.total.idle || 0) - (A.total.written || 0));
     if (nw > 0) { const o = depts.get('Not written') || { name: 'Not written', min: 0, rs: 0 }; o.min += nw; o.rs += nw * perMin; depts.set('Not written', o); }
     // performance: the models that ran slower than their standard cycle — their lost minutes at the line's ₹ per speed-loss minute
-    const perMinP = T.speedMin > 0 ? T.perfRs / T.speedMin : 0;
+    const perMinP = T.speedMin > 0 && T.perfRs > 0 ? T.perfRs / T.speedMin : 0;   // a line that made up time has no performance ₹ to share
     for (const m of P.slow || []) { const k = `${m.model}|${l}`; const x = slow.get(k) || { name: m.model, line: l, company: m.company || '', min: 0, rs: 0 }; x.min += m.lostMin || 0; x.rs += (m.lostMin || 0) * perMinP; slow.set(k, x); }
     // quality: the reworked pieces by defect and by stage (as entered on the Quality entry)
     for (const d of R?.days || []) for (const r of d.byLine?.[l]?.rows || []) {
@@ -128,9 +136,9 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
   const O = oleSum((R?.days || []).flatMap((d) => ids.map((l) => d.byLine?.[l]?.total)));
   const sum = (k) => lines.reduce((a, x) => a + (x[k] || 0), 0);
   const anyPcs = lines.some((x) => x.lostPcs != null);
-  const tMh = sum('mh'), tTarget = sum('target'), tMade = lines.reduce((a, x) => a + (x.mh > 0 ? x.days.reduce((p, d) => p + (d.mh > 0 ? d.qty : 0), 0) : 0), 0);
+  const tMh = sum('mh'), tTarget = sum('target'), tMade = sum('made');   // the same days as each line's UPPH
   const total = { mh: tMh, target: tTarget, tgtUpph: tMh > 0 && tTarget > 0 ? tTarget / tMh : null, achUpph: tMh > 0 ? tMade / tMh : null, availRs: sum('availRs'), perfRs: sum('perfRs'), qualRs: sum('qualRs'), lossRs: sum('lossRs'), idleMin: sum('idleMin'), speedMin: sum('speedMin'),
-    rework: sum('rework'), noMpMin: sum('noMpMin'), estMin: sum('estMin'), lostPcs: anyPcs ? sum('lostPcs') : null, qty: sum('qty'), A: O.A ?? null, P: O.P ?? null, Q: O.Q ?? null, ole: O.ole ?? null };
+    rework: sum('rework'), perfMin: sum('perfMin'), noMpMin: sum('noMpMin'), estMin: sum('estMin'), lostPcs: anyPcs ? sum('lostPcs') : null, qty: sum('qty'), A: O.A ?? null, P: O.P ?? null, Q: O.Q ?? null, ole: O.ole ?? null };
   const tree = lossTree({ total, depts: [...depts.values()], reasons: [...reasons.values()], slow: [...slow.values()], stageDef, rw });
   return { lines, total, rate, reworkRs: rw, frozen: frozenMp(cost), stdMp: Object.fromEntries(ids.map((l) => [l, stdMpOf(cost, l)])), tree, otFrom: hpr.otFrom ?? '18:00', otX: Number(hpr.otX ?? 2),
     slow: [...slow.values()].sort((a, b) => b.rs - a.rs || b.min - a.min), defects: [...defects.values()].sort((a, b) => b.qty - a.qty), stages: [...stages.values()].sort((a, b) => b.qty - a.qty),
@@ -138,8 +146,8 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
 }
 
 /** ₹ in the Indian way: ₹ 1,23,456 — lakhs / crores short for a KPI card */
-export const rs = (v) => (v == null || !Number.isFinite(v) ? '—' : `₹ ${Math.round(v).toLocaleString('en-IN')}`);
-export const rsShort = (v) => { if (v == null || !Number.isFinite(v)) return '—'; const a = Math.abs(v); return a >= 1e7 ? `₹ ${(v / 1e7).toFixed(2)} Cr` : a >= 1e5 ? `₹ ${(v / 1e5).toFixed(2)} L` : rs(v); };
+export const rs = (v) => { if (v == null || !Number.isFinite(v)) return '—'; const r = Math.round(v); return `${r < 0 ? '−' : ''}₹ ${Math.abs(r).toLocaleString('en-IN')}`; };   // 01-12-2026: a gain as "−₹ 1,234"
+export const rsShort = (v) => { if (v == null || !Number.isFinite(v)) return '—'; const a = Math.abs(v), m = v < 0 ? '−' : ''; return a >= 1e7 ? `${m}₹ ${(a / 1e7).toFixed(2)} Cr` : a >= 1e5 ? `${m}₹ ${(a / 1e5).toFixed(2)} L` : rs(v); };
 
 /**
  * 01-12-2026: UPPH and the UPPH-gap loss of a line so far today (Live lines) — the same formula as the Loss in ₹ page.
@@ -172,12 +180,15 @@ export function lossTree({ total, depts = [], reasons = [], slow = [], stageDef 
   const idleSum = dRows.reduce((a, r) => a + r.qty, 0);
   if ((total.idleMin || 0) - idleSum > 0.5) dRows.push({ name: 'Not written', qty: total.idleMin - idleSum, kids: [] });
   const A = share(dRows, total.availRs || 0).map((d) => ({ name: d.name, qty: d.qty, rs: d.rs, rows: share(d.kids, d.rs) }));
-  // Performance: the slow models, the rest of the speed loss as its own row
-  const mRows = slow.filter((m) => m.min > 0).map((m) => ({ name: m.line ? `${m.name} · L${m.line}` : m.name, qty: m.min, kids: [] }));
+  // Performance (01-12-2026): the ₹ lost while running, as line minutes — shared among the slow models by their minutes
+  // below their standard cycle (the rest: "Other slow running"); a period that made up time (minus) has no rows
+  const pRs = total.perfRs || 0, pMin = total.perfMin ?? 0;
+  const mRows = slow.filter((m) => m.min > 0).map((m) => ({ name: m.line ? `${m.name} · L${m.line}` : m.name, qty: m.min }));
   const mSum = mRows.reduce((a, r) => a + r.qty, 0);
-  if ((total.speedMin || 0) - mSum > 0.5) mRows.push({ name: 'Other slow running', qty: total.speedMin - mSum, kids: [] });
-  if (!mRows.length && (total.perfRs || 0) > 0) mRows.push({ name: 'Short of the target (no idle time written, no slow model)', qty: 1, kids: [] });
-  const P = share(mRows, total.perfRs || 0).map((d) => ({ name: d.name, qty: d.qty, rs: d.rs, rows: [] }));
+  if ((total.speedMin || 0) - mSum > 0.5) mRows.push({ name: 'Other slow running', qty: total.speedMin - mSum });
+  if (!mRows.length) mRows.push({ name: 'Short of the target while running (no slow model found)', qty: 1 });
+  const qSum = mRows.reduce((a, r) => a + r.qty, 0);
+  const P = pRs > 0 ? mRows.map((r) => ({ name: r.name, qty: (pMin * r.qty) / qSum, rs: (pRs * r.qty) / qSum, rows: [] })).sort((a, b) => b.rs - a.rs) : [];
   // Quality: stage → defect
   const sRows = [...stageDef.entries()].map(([name, defs]) => ({ name, qty: [...defs.values()].reduce((a, b) => a + b, 0), kids: [...defs.entries()].map(([dn, q]) => ({ name: dn, qty: q })) }));
   const sSum = sRows.reduce((a, r) => a + r.qty, 0);
@@ -185,7 +196,7 @@ export function lossTree({ total, depts = [], reasons = [], slow = [], stageDef 
   const Q = share(sRows, total.qualRs || 0).map((d) => ({ name: d.name, qty: d.qty, rs: d.rs, rows: share(d.kids, d.rs) }));
   return [
     { key: 'A', name: 'Availability · idle time', rs: total.availRs || 0, qty: total.idleMin || 0, unit: 'min', rows: A },
-    { key: 'P', name: 'Performance · slow running', rs: total.perfRs || 0, qty: Math.max(total.speedMin || 0, mSum), unit: 'min', rows: P },
+    { key: 'P', name: pRs >= 0 ? 'Performance · lost while running' : 'Performance · ran faster than the target (gain)', rs: pRs, qty: pMin, unit: 'min', rows: P },
     { key: 'Q', name: 'Quality · rework', rs: total.qualRs || 0, qty: total.rework || 0, unit: 'pcs', rows: Q },
   ];
 }

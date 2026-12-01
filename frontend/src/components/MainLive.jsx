@@ -360,6 +360,9 @@ export default function MainLive({ tv = false }) {
             return <div key={l.line} className={`min-h-0 h-full ${span}`}><OfflineToday l={l} tv={tv} accent={COLORS[l.line]} /></div>;
           }
           const h = l.lastHour;
+          // 01-12-2026 (plant): a line that made nothing yet today — "now" for its hour chart is the plant's hour (the other
+          // lines'), so the hours still to come stay empty (it showed 0 over every hour up to 20:00)
+          const hBars = h ?? (() => { const hs = lines.filter((x) => x.ok && x.lastHour != null).map((x) => x.lastHour); return hs.length ? Math.max(...hs) : null; })();
           const hqAll = h != null ? (l.hours.find((x) => x.hour === h)?.quantity ?? 0) : null;
           const ls0 = settings[l.line] || {};
           // 27-11-2026: a model of today with no target in the line's set takes the master's (Method D) — Line 3 / 4 never blank
@@ -406,7 +409,7 @@ export default function MainLive({ tv = false }) {
             <div key={l.line} className={`min-h-0 min-w-0 h-full ${span}`}>
             <LiveLine fitGroup={single ? null : 'live-wall'} title={l.name} offline={l.backup || null} lag={l.lag || null} accent={COLORS[l.line]} compact={!single} wall={!single && (tv || wide)} tv={single && tv} tvWall={!!tv} noHead={!tv && !!headSlot && !single && wide}
               total={l.total} hourLabel={h != null ? hourSpanLabel(ls.shift, h) : ''} hourQty={hq} model={l.model} company={l.company || l.running?.company}
-              avgCycle={realCycleSec(ls.shift, l.firstScan, l.lastScan, l.total) ?? l.avgCycle} hours={l.hours} hourModels={l.hourModels} nowHour={h}
+              avgCycle={realCycleSec(ls.shift, l.firstScan, l.lastScan, l.total) ?? l.avgCycle} hours={l.hours} hourModels={l.hourModels} nowHour={h} barsHour={hBars}
               targetPph={tc ? pphOf(tc) : null} targetCycle={tc} hourTarget={hourTarget} currentCycle={null} modelCycle={l.backup ? null : runCycleOf(ls.shift, l.running)} run={l.backup ? null : l.running}
               upph={upph} lineId={l.line} offTimes={[ls.shift?.lunchStart && ls.shift?.lunchEnd ? { start: ls.shift.lunchStart, end: ls.shift.lunchEnd } : null, ...(ls.shift?.breaks || [])].filter((b) => b && b.start && b.end)}
               lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchTotal } : null}

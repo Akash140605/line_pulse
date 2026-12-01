@@ -655,11 +655,14 @@ function DayPlanBar({ p, small = false }) {
   const nfI = (v) => Number(v || 0).toLocaleString('en-IN');
   const col = '#16A34A';   // 30-11-2026: plan and actual only (no %, no by-now line)
   const hMade = Math.max(p.made > 0 ? 2 : 0, Math.min(100, (p.made / p.plan) * 100));
+  const colPx = 0.38 * ((small ? 104 : 116) - (small ? 12 : 16));   // the room over one bar
+  const numFs = Math.max(8, Math.min(small ? 12 : 13, colPx / (0.62 * Math.max(nfI(p.plan).length, nfI(p.made).length))));
   return (
     <div data-testid="day-plan" className={`lp-dayplan lp-tile shrink-0 flex flex-col ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 104 : 116 }}
       title={`Assembly plan of the day: ${nfI(p.plan)} pcs · made ${nfI(p.made)} · ${nfI(p.left)} to go`}>
       <div className="shrink-0 text-center"><span className="text-fs-11 font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap">Today plan</span></div>
-      <div className="mt-1 flex shrink-0 justify-center gap-1.5 font-mono text-fs-12 leading-none"><span className="text-center font-bold text-slate-300" style={{ width: '38%' }}>{nfI(p.plan)}</span><span className="text-center font-extrabold text-white" style={{ width: '38%' }}>{nfI(p.made)}</span></div>
+      {/* 01-12-2026 (plant): "2,232" and "1,054" ran into each other ("2,2321,054") — each number fits the width over its bar */}
+      <div className="mt-1 flex shrink-0 justify-center gap-1.5 font-mono leading-none" style={{ fontSize: numFs }}><span className="text-center font-bold text-slate-300 whitespace-nowrap" style={{ width: '38%' }}>{nfI(p.plan)}</span><span className="text-center font-extrabold text-white whitespace-nowrap" style={{ width: '38%' }}>{nfI(p.made)}</span></div>
       <div className="relative mt-0.5 flex min-h-0 flex-1 items-end justify-center gap-1.5">
         <div className="lp-bar rounded-t" style={{ width: '38%', height: '100%', background: TARGET_GREY }} />
         <div className="lp-bar rounded-t transition-all duration-500" style={{ width: '38%', height: `${hMade}%`, background: col }} />
@@ -990,7 +993,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                   );
                 })() : (
                 <div className="relative flex-1 min-h-0 w-full flex flex-col items-center justify-end">
-                  <span className={`relative font-mono tabular-nums leading-none mb-0.5 ${dense ? 'text-fs-11' : 'text-fs-13'} ${r.quantity ? (cur ? 'text-slate-300 font-extrabold' : 'text-sky-100 font-bold') : 'text-slate-400'}`}>{r.quantity}</span>
+                  <span className={`relative font-mono tabular-nums leading-none mb-0.5 ${dense ? 'text-fs-11' : 'text-fs-13'} ${r.quantity ? (cur ? 'text-slate-300 font-extrabold' : 'text-sky-100 font-bold') : 'text-slate-400'}`}>{fut ? '' : r.quantity}</span>
                   <div className={`w-full rounded-t transition-all duration-500 ${on ? 'bg-white' : cur ? 'bg-slate-400 shadow-[0_0_12px_rgba(251,191,36,.8)]' : 'bg-sky-400/70 group-hover:bg-sky-300'}`}
                     style={{ height: `${pct}%`, minHeight: r.quantity > 0 ? 3 : 0 }} />
                 </div>
@@ -1360,7 +1363,7 @@ function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
  * Props: total, hourLabel, hourQty, model, avgCycle, hours, nowHour, active, refreshing, updated, focusDate, intervalSec
  * title (card heading), accent (top border colour), compact (fills its grid cell: used for the 2×2 "all lines" screen), hourModels.
  */
-export default function LiveLine({ total, hourLabel, hourQty, model, company, avgCycle, hours, nowHour, active, refreshing, updated, focusDate, intervalSec = 5,
+export default function LiveLine({ total, hourLabel, hourQty, model, company, avgCycle, hours, nowHour, barsHour = null, active, refreshing, updated, focusDate, intervalSec = 5,
   title = 'Live Production Line', accent = null, compact = false, hourModels = null, paused = false, onResume = null,
   targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null, upph = null, fitGroup = null}) {
   const [showCyc, setShowCyc] = useState(false);   // 01-12-2026: the Model cycle time row opens its scan-by-scan drill-down
@@ -1673,7 +1676,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             <div className="grid grid-cols-2 grid-rows-2 gap-2 min-h-0">{tilesTv}</div>
           </div>
           <div className="flex-[0.8] min-h-0 rounded-xl bg-white/[.07] border border-white/10 px-3.5 py-3 lp-tvbars">
-            <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hourTargets={hourTargets} hourNoTarget={hourNoTarget} std />
+            <HourBars dayPlan={dayPlan} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hourTargets={hourTargets} hourNoTarget={hourNoTarget} std />
           </div>
         </div>
       ) : compact && wall ? (
@@ -1707,13 +1710,13 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                 const fz = (n) => ({ fontSize: `calc(${Math.round(n)}px * var(--fs-tv, 1) * var(--fit, 1))` });
                 const pill = (v) => { const bg = v >= 100 ? '#059669' : v >= 90 ? '#D97706' : '#DC2626'; return <span className="rounded-full px-1.5 py-[1px] font-mono font-extrabold tabular-nums leading-none whitespace-nowrap" style={{ ...fz(vz * 0.82), background: bg, color: '#fff' }}>{v}%</span>; };
                 return (
-                  <div className="grid h-full w-full" style={{ gridTemplateColumns: 'minmax(0,1.05fr) repeat(3, minmax(0,1fr))', gridTemplateRows: `auto repeat(3, minmax(0,1fr))` }}>
+                  <div className="grid h-full w-full" style={{ gridTemplateColumns: 'minmax(0,1.15fr) repeat(3, minmax(0,1fr))', gridTemplateRows: `auto repeat(3, minmax(0,1fr))` }}>
                     {[noHead ? title : '', 'Target', 'Actual', 'Achieved'].map((h, i) => (
                       <span key={`h${i}`} data-testid={i ? undefined : 'card-line-name'} className={`flex items-center ${i ? 'justify-center font-bold text-sky-100' : 'font-extrabold text-white'} border-b border-white/15 bg-white/10 px-1.5 py-0.5 uppercase tracking-wide leading-tight whitespace-nowrap`} style={i ? fz(hz) : { ...fz(hz * 1.25), borderLeft: accent && noHead ? `4px solid ${accent}` : undefined }}>{h}</span>))}   {/* 30-11-2026: without the header row the line's name sits in the table's corner */}
                     {rows.map(([lab, t, a, c, hint, sub], r) => (
                       <React.Fragment key={lab}>
                         <span title={hint} data-testid={r === 2 ? 'cycle-row' : undefined} role={r === 2 && openCyc ? 'button' : undefined} tabIndex={r === 2 && openCyc ? 0 : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} onKeyDown={r === 2 && openCyc ? (e) => e.key === 'Enter' && openCyc() : undefined}
-                          className={`flex items-center px-1.5 font-extrabold uppercase tracking-wide text-sky-100 ${r === 2 ? 'leading-tight' : 'leading-none whitespace-nowrap'} ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ ...fz(r === 2 ? hz * 0.92 : hz * 1.05), cursor: r === 2 && openCyc ? 'pointer' : undefined }}>{r === 2 ? <span>Model<br />cycle time</span> : lab}</span>
+                          className={`flex items-center px-1.5 font-extrabold uppercase tracking-wide text-sky-100 ${r === 2 ? 'leading-tight' : 'leading-none whitespace-nowrap'} ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ ...fz(r === 2 ? hz * 0.86 : hz * 1.05), cursor: r === 2 && openCyc ? 'pointer' : undefined }}>{r === 2 ? <span style={{ whiteSpace: 'nowrap' }}>Model<br />cycle time</span> : lab}</span>
                         <span title={hint} className={`flex items-center justify-center font-mono font-bold tabular-nums leading-none text-sky-100 whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(vz * 0.92)}>{sub ? <span className="flex items-baseline gap-1 leading-none" title="Target so far / target of the whole hour"><span>{t}</span><span data-testid="hour-full-target" className="font-bold text-slate-300" style={fz(Math.max(10, vz * 0.58))}>{sub}</span></span> : t}</span>
                         <span title={r === 2 && openCyc ? 'Click: scan by scan' : hint} data-testid={r === 2 ? 'cycle-actual' : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} className={`flex items-center justify-center font-mono font-extrabold tabular-nums leading-none text-white whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ ...fz(vz), cursor: r === 2 && openCyc ? 'pointer' : undefined, textDecoration: r === 2 && openCyc && cyc > 0 ? 'underline dotted' : undefined, textUnderlineOffset: 4 }}>{a}</span>
                         <span title={hint} className={`flex items-center justify-center ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="font-mono font-bold text-sky-100" style={fz(vz * 0.8)}>—</span> : pill(c)}</span>
@@ -1733,7 +1736,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
               <span>M/P <b className="font-mono text-white">{upph.mp}</b>{upph.stdUsed ? ' std.' : ''}</span>
             </span>)} fit maxH={Math.max(96, Math.round(wbox.h * 0.38))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} onPick={setPickM} /></div>}
           <div className={`${tall ? 'lp-bars-tall' : 'flex-1'} min-h-0 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0`} style={wideLow ? { flex: '1.2 1 0%' } : tall ? { flex: '1 1 0%' } : undefined}>
-            <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} fitHours={tall} std fitGroup={shareOn} />
+            <HourBars dayPlan={dayPlan} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} fitHours={tall} std fitGroup={shareOn} />
           </div>
         </div>
       ) : compact ? (
@@ -1751,7 +1754,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             <div className="grid grid-cols-4 sm:grid-cols-2 gap-1 content-center">{tiles}</div>
           </div>
           <div className="flex-1 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0 min-h-[150px]">
-            <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small std />
+            <HourBars dayPlan={dayPlan} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small std />
           </div>
         </div>
       ) : (
@@ -1806,7 +1809,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
           </div>
           {/* output by hour across the full width of the card: the whole shift, target next to actual (andon colours) */}
           <div className="xl:col-span-2 rounded-xl bg-white/[.07] border border-white/10 px-3.5 py-3 h-64">
-            <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} std />
+            <HourBars dayPlan={dayPlan} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} std />
           </div>
         </div>
       )}

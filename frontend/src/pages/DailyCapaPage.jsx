@@ -8,6 +8,7 @@
  * CAPA register see it). Cause / action typed on the rework grid start the row.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Save, Printer, FileSpreadsheet, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import HeaderBar, { fieldCls } from '../components/HeaderBar';
 import { api } from '../api';
@@ -251,7 +252,8 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
               </table>
             </div>
             {/* 30-11-2026: the form of the row opens as a pop-up over the table (the summary stays where it is) */}
-            {openK.size > 0 && (
+            {/* 01-12-2026: drawn on the page body — inside the page a moving / clipped parent cut the pop-up to the table's height */}
+            {openK.size > 0 && createPortal(
             <div className="no-print" role="dialog" aria-modal="true" aria-label="RCA form" data-testid="capa-popup" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpenK(new Set()); }}
               style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(15,23,42,.5)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '6vh 16px 16px', overflowY: 'auto' }}>
               <div style={{ width: 'min(1180px, 100%)' }}>
@@ -337,7 +339,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                   <button type="button" onClick={() => setOpenK(new Set())} data-testid="capa-popup-close" className="ml-auto h-9 rounded-lg border border-slate-300 bg-white px-4 text-fs-14 font-bold text-slate-700 hover:bg-slate-100">Close</button>
                 </div>
               </div>
-            </div>)}
+            </div>, document.body)}
             {/* the same sheet as one table — for Print and Excel */}
             <table className="lp-print-only w-full border-collapse" aria-label="Daily CAPA sheet">
               <thead><tr>{['#', kind === 'rework' ? 'Defect' : 'Reason', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', 'Department', '6M', 'Why-why', 'Root cause', 'Corrective action', 'Preventive action', 'Responsibility', 'Target date', 'Status'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>

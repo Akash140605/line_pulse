@@ -404,7 +404,7 @@ export default function MainLive({ tv = false }) {
           }
           return (
             <div key={l.line} className={`min-h-0 min-w-0 h-full ${span}`}>
-            <LiveLine title={l.name} offline={l.backup || null} lag={l.lag || null} accent={COLORS[l.line]} compact={!single} wall={!single && (tv || wide)} tv={single && tv} tvWall={!!tv} noHead={!tv && !!headSlot && !single && wide}
+            <LiveLine fitGroup={single ? null : 'live-wall'} title={l.name} offline={l.backup || null} lag={l.lag || null} accent={COLORS[l.line]} compact={!single} wall={!single && (tv || wide)} tv={single && tv} tvWall={!!tv} noHead={!tv && !!headSlot && !single && wide}
               total={l.total} hourLabel={h != null ? hourSpanLabel(ls.shift, h) : ''} hourQty={hq} model={l.model} company={l.company || l.running?.company}
               avgCycle={realCycleSec(ls.shift, l.firstScan, l.lastScan, l.total) ?? l.avgCycle} hours={l.hours} hourModels={l.hourModels} nowHour={h}
               targetPph={tc ? pphOf(tc) : null} targetCycle={tc} hourTarget={hourTarget} currentCycle={null} modelCycle={l.backup ? null : runCycleOf(ls.shift, l.running)} run={l.backup ? null : l.running}

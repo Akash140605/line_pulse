@@ -51,7 +51,10 @@ export function cycleDrill(scans, { from = null, target = null, breaks = [], slo
   const worst = rows.filter((r) => r.band === 'stop' || r.band === 'minor').sort((a, b) => b.work - a.work).slice(0, 10);
   // the runs: first scan, last scan, pieces, time and cycle of each
   const R = [];
-  for (const r of rows) { if (r.start) R.push({ run: r.run, from: r.at, to: r.at, n: 1, sec: 0 }); else { const o = R[R.length - 1]; o.to = r.at; o.n += 1; o.sec += r.work; } }
-  const runList = R.map((o) => ({ ...o, cycle: o.n > 1 ? o.sec / (o.n - 1) : null }));
-  return { rows, n: list.length, nGaps, runs: run, runList, spanSec, breakSec, workSec, cycle: nGaps > 0 ? workSec / nGaps : null, yard: T, usedTarget: Number(target) > 0, bands, slots, worst };
+  for (const r of rows) { if (r.start) R.push({ run: r.run, from: r.at, to: r.at, fromSec: r.sec, toSec: r.sec, n: 1, sec: 0, breakSec: 0 }); else { const o = R[R.length - 1]; o.to = r.at; o.toSec = r.sec; o.n += 1; o.sec += r.work; o.breakSec += r.gap - r.work; } }
+  // 01-12-2026 (plant): the numbers add up on screen — a run of n pieces has n − 1 gaps; Cycle = Time ÷ Gaps
+  const runList = R.map((o) => ({ ...o, gaps: o.n - 1, cycle: o.n > 1 ? o.sec / (o.n - 1) : null }));
+  // the time between the runs (the line made another model, or stood): first → last scan = time on the model + breaks + this
+  const betweenSec = R.slice(1).reduce((a, o, i) => a + Math.max(0, o.fromSec - R[i].toSec), 0);
+  return { rows, n: list.length, nGaps, runs: run, runList, betweenSec, spanSec, breakSec, workSec, cycle: nGaps > 0 ? workSec / nGaps : null, yard: T, usedTarget: Number(target) > 0, bands, slots, worst };
 }

@@ -18,9 +18,15 @@ describe('CAPA form', () => {
     const F = capaRows(rec, {});
     expect([F.equip, F.date, F.hall]).toEqual(['Packing station', '24-11-2026', 'Hall 2']);
     expect(F.whys[0]).toEqual({ q: 'Why did line stop?', a: 'No box at line' });
-    // 27-11-2026: 3 whys at least (more when written); an empty question asks why on the answer before
-    expect(F.whys.length).toBe(3);
-    expect(F.whys[2]).toEqual({ q: 'Why Store late?', a: '' });
+    // 01-12-2026: only the whys answered (2 here: no empty "Why 3"); an empty question asks why on the answer before
+    expect(F.whys.length).toBe(2);
+    expect(F.whys[1]).toEqual({ q: 'Why no box?', a: 'Store late' });
+    const G = capaRows({ ...rec, whys: ['No box at line', 'Store late', 'Call missed', 'No kanban', ''], capa: { whyQ: ['', '', '', '', ''] } });
+    expect(G.whys.map((w) => w.a)).toEqual(['No box at line', 'Store late', 'Call missed', 'No kanban']);
+    expect(G.whys[3].q).toBe('Why Call missed?');
+    // a gap stays (up to the last answer); nothing answered: 3 empty rows to write by hand
+    expect(capaRows({ ...rec, whys: ['a', '', 'c', ' '] }).whys.map((w) => w.a)).toEqual(['a', '', 'c']);
+    expect(capaRows({ ...rec, whys: [] }).whys.map((w) => w.a)).toEqual(['', '', '']);
     expect(F.corrective).toEqual({ text: 'Box buffer 2 h', target: '26-11-2026', resp: 'Neeraj' });
     expect(F.preventive).toEqual({ text: 'Kanban card', target: '05-12-2026', resp: 'Store head' });
     expect(F.verify.sign).toBe('QA · 28-11-2026');

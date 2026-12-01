@@ -2,9 +2,10 @@ import useMasterRow from '../hooks/useMasterRow';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import CycleDrill from './CycleDrill';
+import { useGroupMin, fitShare, fitForget } from '../utils/fitGroup';
 import { fmtDate, fs } from '../theme';
 import { backupShort } from '../utils/backup';
-import { fmtSeconds } from '../api';
+import { api, fmtSeconds } from '../api';
 import { WEIGHT_SOURCE } from '../config/modelWeights';
 import { TARGET_GREY, ACH_GREEN, ACH_ORANGE, ACH_RED, ACH_ORANGE_FROM, NO_CYCLE, achColor, achText } from '../utils/achieve';
 
@@ -136,6 +137,9 @@ const STYLE = `
 .lp-lunchtxt{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) rotate(-90deg);white-space:nowrap;font-weight:800;letter-spacing:.04em;color:#E2E8F0;text-shadow:0 1px 2px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;line-height:1.05}
 .lp-lunchword{text-transform:uppercase;font-weight:900;letter-spacing:.08em}
 [data-tv-light] .lp-lunchtxt{color:rgb(var(--tvl-ink, 15 23 42));text-shadow:none}
+/* 01-12-2026 (plant): a thin line between the hours, so each hour's pair of bars (target · made) reads as one — in the 2 px gap, no room taken */
+.lp-hsep+.lp-hsep{box-shadow:-1.5px 0 0 0 rgba(148,163,184,.32)}
+[data-tv-light] .lp-hsep+.lp-hsep{box-shadow:-1.5px 0 0 0 rgb(var(--tvl-ink, 15 23 42) / .55)}
 .lp-inbar{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:800;font-size:10.5px;line-height:1;white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .lp-roll{animation:lpRoll 3s ease-in-out infinite}
 .lp-spin{transform-box:fill-box;transform-origin:center;animation:lpSpin 2.4s steps(12) infinite}
@@ -649,7 +653,7 @@ function DayPlanBar({ p, small = false }) {
   );
 }
 
-export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph = null, hint = '', hourTargets = null, hourNoTarget = null, small = false, std = false, shiftFrom = 9, shiftTo = 21, dayPlan = null, fitHours = false }) {   // fitHours (30-11-2026, the big 2-line card): the hours share the width by what they show — hours still to come stay narrow
+export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph = null, hint = '', hourTargets = null, hourNoTarget = null, small = false, std = false, shiftFrom = 9, shiftTo = 21, dayPlan = null, fitHours = false, fitGroup = null }) {   // fitHours (30-11-2026, the big 2-line card): the hours share the width by what they show — hours still to come stay narrow
   // std (24-11-2026, the page; on the TV too since 24-11-2026 13:30): target standard grey, actual green / orange / red by % achieved,
   // pieces of a model without a cycle time on top of the actual bar (light blue) instead of a bar of their own
   const TGTc = std ? TARGET_GREY : TGT;
@@ -726,7 +730,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
   const slotOf = (r) => (scroll ? minW(r) : byNeed ? minW(r) * kNeed : slotW * (small && isFut(r) ? 0.45 : 1));
   // 30-11-2026: ONE number size in the whole chart — when any hour is too narrow for its two numbers at the normal size, every
   // hour's numbers take the size that fits the narrowest one (was: big in the wide hours, small in the narrow ones)
-  const uniFs = (() => {
+  const uniOwn = (() => {
     if (!hourTargets) return null;
     let need = false, f = 99;
     for (const r of rows) {
@@ -738,6 +742,11 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
     }
     return need ? Math.max(8.5, Math.min(12.5, f)) : null;
   })();
+  // 01-12-2026: the cards of one screen share it — when any card has to make its numbers smaller, every card does
+  const uniG = useGroupMin(fitGroup, 'bars', uniOwn == null ? Infinity : uniOwn);
+  const uniFs = Number.isFinite(uniG) ? uniG : null;
+  // and the size class that follows the number of hours shown (a card with an extra hour had smaller numbers)
+  const manyRows = -useGroupMin(small ? fitGroup : null, 'barsN', -rows.length) > 12;
   const barAreaH = Math.max(0, box.h - (small ? 36 : 30));   // the hour label and the % under each bar
   const [edge, setEdge] = useState({ l: false, r: false });   // scrolling hours: more to see on the left / right
   const onScroll = (e) => {
@@ -874,7 +883,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
             return (
               <button key={r.hour} type="button" onClick={() => setSel(on ? null : r.hour)} aria-label={`${r.label.includes(':') ? r.label : `${r.label}:00`}, ${r.quantity} pieces${ntOf(r) ? `, ${ntOf(r)} without target` : ''}`}
                 data-cur={cur ? '1' : undefined} style={scroll ? { width: minW(r), flex: 'none', scrollSnapAlign: 'start' } : byNeed ? { flex: `${minW(r)} 1 0px` } : undefined}
-                className={`group ${scroll || byNeed ? '' : small && fut ? 'flex-[0.45]' : 'flex-1'} min-w-0 h-full flex flex-col rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300`}>
+                className={`lp-hsep group ${scroll || byNeed ? '' : small && fut ? 'flex-[0.45]' : 'flex-1'} min-w-0 h-full flex flex-col rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300`}>
                 {hourTargets ? (() => {
                   // TV: target bar (grey, outlined) and actual bar side by side, the actual coloured by % of target
                   // (andon colours: green ≥ 100 %, amber PERF_AMBER–99 %, red below; blue when the hour has no target)
@@ -894,8 +903,8 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                   // made number would touch (bars of about the same height in a narrow hour), the LOWER bar's number moves inside
                   // the top of its own bar (behind: made inside, in a chip of the bar colour; met: target inside the grey bar)
                   const px = (v) => (v / max) * (TOP / 100) * barAreaH;
-                  const nf = small ? (rows.length > 12 || tight ? 'text-fs-11' : 'text-fs-12') : 'text-fs-13';
-                  const fsK = box.fs || 1, FT = (small ? (rows.length > 12 || tight ? 11.5 : 12.5) : 13) * fsK, FM = (small ? (rows.length > 12 || tight ? 13 : 14) : 14) * fsK;
+                  const nf = small ? (manyRows || tight ? 'text-fs-11' : 'text-fs-12') : 'text-fs-13';
+                  const fsK = box.fs || 1, FT = (small ? (manyRows || tight ? 11.5 : 12.5) : 13) * fsK, FM = (small ? (manyRows || tight ? 13 : 14) : 14) * fsK;
                   const S = slotOf(r), cw = Math.min(S, split ? 190 : 150);
                   const padX = small ? 2 : 0.05 * cw, gapX = small ? 3 : 0.05 * cw;
                   const fr = split ? [1, 1, tight ? 0.7 : 1] : [1, 1];
@@ -939,7 +948,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                           )}
                         </div>
                         <div className="flex-1 min-w-0 h-full flex flex-col items-center justify-end">
-                          {!mIn && !one && <span className={`font-mono tabular-nums leading-none mb-0.5 whitespace-nowrap font-extrabold ${small ? `${rows.length > 12 || tight ? 'text-fs-13' : 'text-fs-14'} tracking-tighter` : 'text-fs-14'} ${main ? 'text-sky-100' : 'text-slate-400'}`} style={uniFs != null && !split ? { fontSize: `${uniFs.toFixed(1)}px` } : shrink ? { fontSize: `${Math.min(FM, fitPx(1, main, 99) - 0.5).toFixed(1)}px` } : undefined} aria-label={split ? `${main} pieces with a target` : undefined}>{future && !r.quantity ? '' : main}</span>}
+                          {!mIn && !one && <span className={`font-mono tabular-nums leading-none mb-0.5 whitespace-nowrap font-extrabold ${small ? `${manyRows || tight ? 'text-fs-13' : 'text-fs-14'} tracking-tighter` : 'text-fs-14'} ${main ? 'text-sky-100' : 'text-slate-400'}`} style={uniFs != null && !split ? { fontSize: `${uniFs.toFixed(1)}px` } : shrink ? { fontSize: `${Math.min(FM, fitPx(1, main, 99) - 0.5).toFixed(1)}px` } : undefined} aria-label={split ? `${main} pieces with a target` : undefined}>{future && !r.quantity ? '' : main}</span>}
                           <div className={`relative w-full rounded-t transition-all duration-500 ${on ? 'ring-2 ring-white' : ''} ${cur ? 'lp-curbar' : ''}`}
                             style={{ height: `${mPct}%`, minHeight: main > 0 ? 3 : 0, background: col }}>
                             {ntTop > 0 && <div className="absolute inset-x-0 top-0 rounded-t" style={{ height: `${ntTop}%`, minHeight: 3, background: NO_CYCLE, borderBottom: '1px solid #fff' }} data-testid="no-cycle-top" aria-label={`${nt} pieces of a model without a cycle time`} />}
@@ -990,17 +999,57 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
   );
 }
 
+const fmtGap = (g) => (g >= 60 ? `${Math.floor(g / 60)} min ${String(Math.round(g % 60)).padStart(2, '0')} s` : `${Math.round(g)} s`);
 /** TV: every model made today with its pieces, biggest first; the running model is marked. */
-/** 30-11-2026: one model of the day in a drawer on the right — pieces, share, when it ran, hour by hour. */
-function ModelDayDrawer({ name, list, hourModels, total, running, lineName, date, onClose, onRunning }) {
+/** 30-11-2026: one model of the day in a drawer on the right — pieces, hour by hour.
+ *  01-12-2026 (plant): only "Pieces today" on top; an hour opens, under it, every scan of the model in that hour —
+ *  the exact time to the second and the gap to the scan before it (api hour_detail). */
+function ModelDayDrawer({ name, list, hourModels, total, running, lineName, lineId = null, date, onClose, onRunning }) {
   const m = (list || []).find((x) => x.name === name);
   const rows = (hourModels || []).filter((x) => x.model === name && Number(x.qty) > 0).sort((a, b) => a.hour - b.hour);
+  const [openH, setOpenH] = useState(null);
+  const [scans, setScans] = useState({});   // hour → { loading } | { err } | { list }
   useEffect(() => { const f = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [onClose]);
   if (!m) return null;
   const p2 = (n) => String(n).padStart(2, '0');
   const top = Math.max(1, ...rows.map((r) => Number(r.qty) || 0));
-  const first = rows[0], last = rows[rows.length - 1];
-  const stat = (k, v) => <div key={k} style={{ border: '1px solid #E2E8F0', borderRadius: 8, padding: '6px 10px', background: '#F8FAFC' }}><div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#64748B' }}>{k}</div><div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 18, fontWeight: 800, color: '#0F172A' }}>{v}</div></div>;
+  const canScan = !!(lineId && date);
+  const pickHour = (h) => {
+    setOpenH((o) => (o === h ? null : h));
+    if (!canScan || scans[h]?.list || scans[h]?.loading) return;
+    setScans((o) => ({ ...o, [h]: { loading: true } }));
+    api.hourDetail(date, h, { line: lineId }).then((d) => {
+      const mine = (Array.isArray(d?.scans) ? d.scans : []).filter((x) => x.model === name || x.modelCode === name).sort((a, b) => String(a.scanDate).localeCompare(String(b.scanDate)));
+      setScans((o) => ({ ...o, [h]: { list: mine } }));
+    }).catch(() => setScans((o) => ({ ...o, [h]: { err: 'Could not read the scans of this hour.' } })));
+  };
+  const at = (v) => String(v || '').replace('T', ' ').slice(11, 19) || '—';
+  const scanList = (h) => {
+    const S = scans[h] || { loading: true };
+    const note = (t, c = '#64748B') => <p style={{ margin: '4px 2px 8px', fontSize: 13, fontWeight: 600, color: c }}>{t}</p>;
+    if (S.loading) return note('Reading the scans…');
+    if (S.err) return note(S.err, '#B91C1C');
+    if (!S.list.length) return note('No scan of this model in this hour.');
+    const gaps = S.list.map((x) => Number(x.cycleSeconds)).filter((g) => g > 0).sort((a, b) => a - b);
+    const mid = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null;
+    const th = { position: 'sticky', top: 0, background: '#DDEBF7', color: '#1F3864', fontSize: 12, fontWeight: 800, padding: '4px 8px', textAlign: 'left', borderBottom: '1px solid #BFBFBF' };
+    const td = { padding: '3px 8px', borderBottom: '1px solid #F1F5F9', fontFamily: 'ui-monospace, monospace' };
+    return (
+      <div data-testid="model-day-scans" style={{ margin: '2px 0 10px', border: '1px solid #CBD5E1', borderRadius: 6, overflow: 'hidden' }}>
+        <div style={{ padding: '4px 8px', fontSize: 12, fontWeight: 700, color: '#334155', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+          {S.list.length} scan{S.list.length > 1 ? 's' : ''} · first {at(S.list[0].scanDate)} · last {at(S.list[S.list.length - 1].scanDate)}</div>
+        <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead><tr><th style={{ ...th, width: 44 }}>#</th><th style={th}>Scan time</th><th style={{ ...th, textAlign: 'right' }} title="Time since the scan before it on the line">Gap</th></tr></thead>
+            <tbody>{S.list.map((x, i) => { const g = x.cycleSeconds == null ? null : Number(x.cycleSeconds); const long = g != null && mid && g > mid * 3;
+              return (
+                <tr key={x.scanId ?? i}><td style={{ ...td, color: '#94A3B8' }}>{i + 1}</td><td style={{ ...td, fontWeight: 700 }}>{at(x.scanDate)}</td>
+                  <td style={{ ...td, textAlign: 'right', fontWeight: long ? 800 : 500, color: long ? '#B91C1C' : '#334155' }} title={long ? 'Long gap: more than 3 × the usual gap of this hour' : undefined}>{g == null ? '—' : fmtGap(g)}</td></tr>); })}</tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
   // on <body>: the live page's wrapper is a containing block of its own, a fixed layer inside it would not cover the screen
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={`Model ${name} today`} data-testid="model-day-drawer" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
@@ -1014,22 +1063,27 @@ function ModelDayDrawer({ name, list, hourModels, total, running, lineName, date
           </div>
           <button type="button" onClick={onClose} aria-label="Close" style={{ border: '1px solid #CBD5E1', borderRadius: 6, padding: '2px 10px', fontWeight: 800, background: '#fff', cursor: 'pointer' }}>✕</button>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}>
-          {stat('Pieces today', m.qty.toLocaleString('en-IN'))}
-          {stat('Share of the line', total > 0 ? `${((m.qty / total) * 100).toFixed(1)}%` : '—')}
-          {stat('First made', first ? (first.first ? String(first.first).slice(0, 5) : `${p2(first.hour)}:00 hour`) : '—')}
-          {stat('Hours it ran in', rows.length || '—')}
-          {stat('Best hour', rows.length ? `${top} pcs` : '—')}
-          {stat('Last hour', last ? `${p2(last.hour)}–${p2(last.hour + 1)}` : '—')}
+        <div data-testid="model-day-pieces" style={{ marginTop: 12, border: '1px solid #E2E8F0', borderRadius: 8, padding: '6px 10px', background: '#F8FAFC' }}>
+          <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#64748B' }}>Pieces today</div>
+          <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 22, fontWeight: 800, color: '#0F172A' }}>{m.qty.toLocaleString('en-IN')}</div>
         </div>
-        <div style={{ marginTop: 14, fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569' }}>Hour by hour</div>
+        <div style={{ marginTop: 14, fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569' }}>Hour by hour{canScan ? <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 600, color: '#64748B' }}> — click an hour for its scans</span> : null}</div>
         {!rows.length && <p style={{ fontSize: 13, color: '#64748B' }}>No hour detail for this model.</p>}
-        {rows.map((r) => (
-          <div key={r.hour} data-testid="model-day-hour" style={{ display: 'grid', gridTemplateColumns: '92px 1fr 56px', alignItems: 'center', gap: 8, padding: '4px 0', borderBottom: '1px solid #F1F5F9', fontSize: 13 }}>
-            <span style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 700 }}>{p2(r.hour)}:00–{p2(r.hour + 1)}:00</span>
+        {rows.map((r) => {
+          const on = openH === r.hour;
+          const inner = <>
+            <span style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 700 }}>{canScan ? (on ? '▾ ' : '▸ ') : ''}{p2(r.hour)}:00–{p2(r.hour + 1)}:00</span>
             <span style={{ height: 10, borderRadius: 3, background: '#E2E8F0', overflow: 'hidden' }} title={r.first ? `first piece at ${r.first}` : undefined}><span style={{ display: 'block', height: '100%', width: `${(Number(r.qty) / top) * 100}%`, background: '#2E75B6' }} /></span>
-            <b style={{ fontFamily: 'ui-monospace, monospace', textAlign: 'right' }}>{Number(r.qty).toLocaleString('en-IN')}</b>
-          </div>))}
+            <b style={{ fontFamily: 'ui-monospace, monospace', textAlign: 'right' }}>{Number(r.qty).toLocaleString('en-IN')}</b></>;
+          const rowSt = { display: 'grid', gridTemplateColumns: '108px 1fr 56px', alignItems: 'center', gap: 8, padding: '4px 0', borderBottom: '1px solid #F1F5F9', fontSize: 13, width: '100%', textAlign: 'left', color: '#0F172A' };
+          return (
+            <React.Fragment key={r.hour}>
+              {canScan
+                ? <button type="button" data-testid="model-day-hour" aria-expanded={on} onClick={() => pickHour(r.hour)} title={on ? 'Hide the scans' : 'Show every scan of this hour'} style={{ ...rowSt, borderTop: 0, borderLeft: 0, borderRight: 0, background: on ? '#EFF6FF' : 'transparent', cursor: 'pointer', fontFamily: 'inherit', lineHeight: 'normal' }}>{inner}</button>
+                : <div data-testid="model-day-hour" style={rowSt}>{inner}</div>}
+              {on && scanList(r.hour)}
+            </React.Fragment>);
+        })}
         {name === running && <button type="button" onClick={onRunning} style={{ marginTop: 14, width: '100%', border: 0, borderRadius: 8, padding: '8px 12px', background: '#1F3864', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>Cycle and target of the running model</button>}
       </aside>
     </div>, document.body);
@@ -1286,7 +1340,7 @@ function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
  */
 export default function LiveLine({ total, hourLabel, hourQty, model, company, avgCycle, hours, nowHour, active, refreshing, updated, focusDate, intervalSec = 5,
   title = 'Live Production Line', accent = null, compact = false, hourModels = null, paused = false, onResume = null,
-  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null, upph = null}) {
+  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null, upph = null, fitGroup = null}) {
   const [showCyc, setShowCyc] = useState(false);   // 01-12-2026: the Model cycle time row opens its scan-by-scan drill-down
   const openCyc = model && lineId ? () => setShowCyc(true) : null;
   // the running model's segment (and capacity) from the Model master, shown with the model on the TV and the live card
@@ -1315,11 +1369,11 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   const fitTiles = (force = false) => {
     const g = tilesRef.current;
     if (!g) return;
-    const sig = `${g.clientWidth}x${g.clientHeight}|${g.textContent}`;   // measure again only when the room or the text changed
+    const sig = `${g.clientWidth}x${g.clientHeight}|${g.textContent}|${fitSig.current}`;   // measure again only when the room, the text or the shared sizes changed
     if (!force && sig === tilesSig.current) return;
     tilesSig.current = sig;
-    for (const tile of g.children) {
-      if (!(tile instanceof HTMLElement)) continue;
+    [...g.children].forEach((tile, ti) => {
+      if (!(tile instanceof HTMLElement)) return;
       let k = 1;
       for (let pass = 0; pass < 3; pass++) {
         tile.style.setProperty('--fit', String(k));
@@ -1336,8 +1390,8 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
         if (f >= 0.995) break;
         k = Math.max(0.55, k * f * 0.98);
       }
-      tile.style.setProperty('--fit', String(k));
-    }
+      fitShare(fitGroupRef.current, `${uid}|${ti}`, tile, k);   // the cards of one screen take the smallest
+    });
   };
   useLayoutEffect(() => { fitTiles(false); });
   useEffect(() => {
@@ -1352,7 +1406,11 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
     document.fonts?.ready?.then(again);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, [wall, compact, tall]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const k = Math.max(1, Math.min(2.2, tall ? wbox.w / 600 : Math.min(wbox.w / 700, wbox.h / 320)));
+  const shareOn = compact && wall ? fitGroup : null;   // 01-12-2026: the cards of one screen share their text sizes
+  const fitGroupRef = useRef(null); fitGroupRef.current = shareOn;
+  const fitSig = useRef('');
+  useEffect(() => () => fitForget(fitGroupRef.current, `${uid}|`), []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const k = useGroupMin(shareOn, 'k', Math.max(1, Math.min(2.2, tall ? wbox.w / 600 : Math.min(wbox.w / 700, wbox.h / 320))));
   const px = (n) => ({ fontSize: `calc(${Math.round(n * k)}px * var(--fs-tv, 1))` });   // × TV text size of Setup → Theme
   // Animations run only while the card is on screen and the browser tab is visible (saves CPU, keeps the page fast).
   const cardRef = useRef(null);
@@ -1493,10 +1551,32 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
     );
   })();
   const tilesTv = tv && tgtTable;
+  // 01-12-2026: the wall table — its rows and sizes worked out here, so the cards of one screen share one size
+  // (the size followed each card's own longest number: Line 1 "93.1" big, Line 2 "109.5" small)
+  const wallT = (() => {
+    const tWall = (wbox.w - 28) * 1.1 / 2.95 - 10;               // the tiles' room (width)
+    const hWall = tall ? (wbox.h - 20) * 0.31 - 8 : wideLow ? ((wbox.h - 14) * 1.05) / 2.25 - 10 : ((wbox.h - 14) * 1.12) / 2.12 - 8;
+    const hourAch = hourTarget > 0 && hourShown != null ? Math.round((Number(hourShown) / hourTarget) * 1000) / 10 : null;
+    const cycAch = Number(targetCycle) > 0 && cyc > 0 ? Math.round((Number(targetCycle) / cyc) * 1000) / 10 : null;
+    const rows = [
+      ['Today', dayTarget > 0 ? Math.round(dayTarget) : '—', shown, achDay == null ? null : Number(achDay), todayHint],
+      ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, H.hour, null],   // 30-11-2026: the target so far starts at 0 every hour — the whole hour's target under it
+      ['Model cycle time', tcTxt || '—', fmtSeconds(cyc), cycAch, tcTxt ? `${H.cycle}\nAchieved = target cycle ÷ actual cycle` : 'No target cycle for this model yet — set it in Line target method / Standard cycle time'],
+    ];
+    const rowH = Math.max(18, (hWall - 6) / 3.9);
+    const colW = (tWall - 12) / 3.4;
+    const longest = Math.max(...rows.flatMap(([, t, a, c]) => [String(t).length, String(a).length, c == null ? 1 : String(c).length]));
+    const vz = Math.max(12, Math.min(rowH * 0.62, colW / (0.64 * Math.max(3, longest))));
+    const hz = Math.max(9, Math.min(vz * 0.62, rowH * 0.45, colW / (0.62 * 8.5)));
+    return { rows, vz, hz };
+  })();
+  const vzS = useGroupMin(shareOn, 'vz', wallT.vz);
+  const hzS = useGroupMin(shareOn, 'hz', wallT.hz);
+  fitSig.current = `${Math.round(vzS * 10)}|${Math.round(hzS * 10)}`;
 
   return (
     <>
-    {pickM && <ModelDayDrawer name={pickM} list={modelsToday} hourModels={hourModels} total={total} running={model} lineName={title} date={focusDate} onClose={() => setPickM(null)} onRunning={() => { setPickM(null); setShowModel(true); }} />}
+    {pickM && <ModelDayDrawer name={pickM} list={modelsToday} hourModels={hourModels} total={total} running={model} lineName={title} lineId={lineId} date={focusDate} onClose={() => setPickM(null)} onRunning={() => { setPickM(null); setShowModel(true); }} />}
     {showCyc && <CycleDrill lineId={lineId} lineName={title} date={focusDate} model={model} company={company} run={run} target={Number(targetCycle) > 0 ? Number(targetCycle) : null} cycle={cyc} offTimes={offTimes || []} hourModels={hourModels} onClose={() => setShowCyc(false)} />}
     {showModel && <ModelDetails model={model} company={company} mRow={mRow} target={targetCycle} cycle={cyc} run={run} onClose={() => setShowModel(false)} />}
     <section ref={cardRef} className={`rounded-2xl overflow-hidden border border-dixon-navy shadow-lg lp-tv-bg text-white min-w-0 ${compact || tv ? 'h-full flex flex-col' : ''} ${compact && wall && !tvWall ? 'lp-flat' : ''}`}
@@ -1600,20 +1680,8 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             {/* 27-11-2026: Today, This hour and Cycle in one table — Target · Actual · Achieved (as asked) */}
             <div ref={tilesRef} className="lp-fit lp-tgt-table min-h-0 min-w-0 overflow-hidden rounded-lg border border-white/10 bg-white/[.07]" data-testid="today-table">
               {(() => {
-                const tWall = (wbox.w - 28) * 1.1 / 2.95 - 10;               // the tiles' room (width)
-                const hWall = tall ? (wbox.h - 20) * 0.31 - 8 : wideLow ? ((wbox.h - 14) * 1.05) / 2.25 - 10 : ((wbox.h - 14) * 1.12) / 2.12 - 8;
-                const hourAch = hourTarget > 0 && hourShown != null ? Math.round((Number(hourShown) / hourTarget) * 1000) / 10 : null;
-                const cycAch = Number(targetCycle) > 0 && cyc > 0 ? Math.round((Number(targetCycle) / cyc) * 1000) / 10 : null;
-                const rows = [
-                  ['Today', dayTarget > 0 ? Math.round(dayTarget) : '—', shown, achDay == null ? null : Number(achDay), todayHint],
-                  ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, H.hour, null],   // 30-11-2026: the target so far starts at 0 every hour — the whole hour's target under it
-                  ['Model cycle time', tcTxt || '—', fmtSeconds(cyc), cycAch, tcTxt ? `${H.cycle}\nAchieved = target cycle ÷ actual cycle` : 'No target cycle for this model yet — set it in Line target method / Standard cycle time'],
-                ];
-                const rowH = Math.max(18, (hWall - 6) / 3.9);
-                const colW = (tWall - 12) / 3.4;
-                const longest = Math.max(...rows.flatMap(([, t, a, c]) => [String(t).length, String(a).length, c == null ? 1 : String(c).length]));
-                const vz = Math.max(12, Math.min(rowH * 0.62, colW / (0.64 * Math.max(3, longest))));
-                const hz = Math.max(9, Math.min(vz * 0.62, rowH * 0.45, colW / (0.62 * 8.5)));
+                const { rows } = wallT;
+                const vz = vzS, hz = hzS;   // 01-12-2026: shared by the cards of the screen
                 const fz = (n) => ({ fontSize: `calc(${Math.round(n)}px * var(--fs-tv, 1) * var(--fit, 1))` });
                 const pill = (v) => { const bg = v >= 100 ? '#059669' : v >= 90 ? '#D97706' : '#DC2626'; return <span className="rounded-full px-1.5 py-[1px] font-mono font-extrabold tabular-nums leading-none whitespace-nowrap" style={{ ...fz(vz * 0.82), background: bg, color: '#fff' }}>{v}%</span>; };
                 return (
@@ -1643,7 +1711,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
               <span>M/P <b className="font-mono text-white">{upph.mp}</b>{upph.stdUsed ? ' std.' : ''}</span>
             </span>)} fit maxH={Math.max(96, Math.round(wbox.h * 0.38))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} onPick={setPickM} /></div>}
           <div className={`${tall ? 'lp-bars-tall' : 'flex-1'} min-h-0 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0`} style={wideLow ? { flex: '1.2 1 0%' } : tall ? { flex: '1 1 0%' } : undefined}>
-            <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} fitHours={tall} std />
+            <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} fitHours={tall} std fitGroup={shareOn} />
           </div>
         </div>
       ) : compact ? (

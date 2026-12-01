@@ -29,8 +29,11 @@ const KIND = { stop: 'Planned stoppage', loss: 'Unplanned loss', reject: 'Reject
 export function capaRows(r = {}, head = {}) {
   const c = { ...EMPTY_CAPA, ...(r.capa || {}) };
   const H = capaHead(head);
-  // 27-11-2026: as many whys as written (3 at least, 7 at most)
-  const nW = Math.min(7, Math.max(3, (c.whyQ || []).length, (r.whys || []).length));
+  // 27-11-2026: as many whys as written (7 at most)
+  // 01-12-2026 (plant): only the whys answered — up to the last answer, no empty "Why 5" after it; none answered: 3 empty
+  // rows to write by hand
+  const lastW = (r.whys || []).reduce((a, w, k) => (String(w ?? '').trim() ? k : a), -1);
+  const nW = lastW >= 0 ? Math.min(7, lastW + 1) : 3;
   const whys = Array.from({ length: nW }, (_, k) => ({ q: c.whyQ?.[k] || (k === 0 && r.whys?.[0] ? `Why did ${r.reason || 'it'} happen?` : k > 0 && r.whys?.[k - 1] ? `Why ${String(r.whys[k - 1]).replace(/[.?!]+$/, '')}?` : ''), a: r.whys?.[k] || '' }));
   return {
     head: H,
@@ -236,10 +239,10 @@ export async function capaPages(list, head, fileUrl = async () => null) {
       if (end <= PH - M - 4 || size <= 7.5) break;
       size -= 0.5;
     }
-    // room left at the bottom: the writing rows grow so the form fills the page (rows: 3 full + 5 whys × 0.6 + 2 actions + verification)
+    // room left at the bottom: the writing rows grow so the form fills the page (rows: 3 full + whys × 0.6 + 2 actions + verification)
     const room = PH - M - 10 - end;
     if (room > 8) {
-      let g = room / 9;
+      let g = room / (6 + 0.6 * F.whys.length);
       for (let k = 0; k < 4; k++) {
         ({ cv, ctx } = pageCanvas());
         end = drawForm(ctx, F, 1, pages, size, g);
@@ -302,6 +305,13 @@ export function downloadBlob(blob, name) {
   const u = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(u), 4000);
+}
+/** 01-12-2026 (plant): the CAPA form's containment action — the one saved with the RCA, else what the line did at once
+ *  (the "Done at once" of the loss / quality entry), so an RCA saved before this still prints it. */
+export function withContainment(rec, entry) {
+  const tidy = (s) => String(s ?? '').trim();
+  if (!rec || tidy(rec.capa?.correction) || !tidy(entry?.action)) return rec;
+  return { ...rec, capa: { ...(rec.capa || {}), correction: tidy(entry.action) } };
 }
 export const capaFileName = (r) => `CAPA_${r.date}_Line${r.line}_${String(r.reason || '').replace(/[^\w-]+/g, '_').slice(0, 40)}.pdf`;
 

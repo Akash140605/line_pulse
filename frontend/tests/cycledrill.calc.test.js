@@ -28,6 +28,12 @@ describe('Model cycle time drill-down', () => {
     expect(d.workSec).toBe(100); expect(d.cycle).toBe(25);          // (20 + 20) + (30 + 30) over 4 gaps — not 660 ÷ 5
     expect(d.rows.map((r) => r.start)).toEqual([true, false, false, true, false, false]);
     expect(d.runList.map((r) => [r.from, r.to, r.n, r.cycle])).toEqual([['09:00:00', '09:00:40', 3, 20], ['09:10:00', '09:11:00', 3, 30]]);
+    // 01-12-2026: it adds up — gaps = pieces − 1 per run (6 − 2 = 4), cycle = time ÷ gaps, and first → last scan (660 s)
+    // = time on the model (100 s) + between the runs (09:00:40 → 09:10:00 = 560 s)
+    expect(d.runList.map((r) => r.gaps)).toEqual([2, 2]);
+    expect(d.runList.reduce((a, r) => a + r.gaps, 0)).toBe(d.nGaps);
+    expect(d.runList.map((r) => r.sec / r.gaps)).toEqual(d.runList.map((r) => r.cycle));
+    expect(d.betweenSec).toBe(560); expect(d.workSec + d.breakSec + d.betweenSec).toBe(660);
   });
   it('no target: the middle gap is the yardstick; 10-minute slots', () => {
     const scans = []; for (let i = 0; i < 61; i += 1) scans.push({ scanDate: at(9 * 3600 + i * 30) });

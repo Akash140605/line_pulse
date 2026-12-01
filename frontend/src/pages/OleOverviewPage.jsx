@@ -6,7 +6,8 @@ import { TARGET_GREY, ACH_GREEN, achColor } from '../utils/achieve';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
 import { modelHours } from '../utils/factorDash';
-import { oleRange, oleSum, lossSummary, qualityOf, hm, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, normEntry } from '../utils/ole';
+import { oleRange, oleSum, lossSummary, qualityOf, hm, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, normEntry, goodOf } from '../utils/ole';
+import { deptOfRow } from '../utils/deptRules';
 import { openOleDrill, openOleFocus } from '../utils/drillLink';
 import { LINE_COLOR, nf, dmy, p2, useOleLines, groupNameOf, useOleData, Gauge, band, plantOf, plantsText, companyOf, CompanyCell } from '../components/OleParts';
 import { createPortal } from 'react-dom';
@@ -259,8 +260,35 @@ function hourPerf(R, line) {
     const mm = new Map();
     for (const r of rs) for (const x of r.models || []) { const q = Number(x.quantity) || 0; if (q > 0) mm.set(x.model || '—', (mm.get(x.model || '—') || 0) + q); }
     const models = [...mm.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
-    return { key: h, hour: h, extra: rs.some((r) => r.extra), days: rs.length, t, target: target > 0 ? Math.round(target) : null, qty: t.qty, models };
+    return { key: h, hour: h, extra: rs.some((r) => r.extra), days: rs.length, t, target: target > 0 ? Math.round(target) : null, qty: t.qty, models, rows: rs };
   });
+}
+/**
+ * 01-12-2026: the quality tables of some hour rows (the plant, or one line in its Quality window) — every defect with its
+ * models, the cause / action / department written on it and the pieces dismantled; every model with its pieces and rework.
+ * (23-11-2026: no separate rejection — a defect is reworked or dismantled: "rework" counts the rework + any old rejection)
+ *   Q = qualityOf(rows) → { QD, defects, models, disLine }
+ */
+function qualityTables(rows, Q) {
+  const QD = Q.rej + Q.rwk;
+  const disOf = new Map(), disModel = new Map(), disLine = new Map();   // 26 / 27-11-2026: dismantled per defect, model and line
+  const causeOf = new Map(), actionOf = new Map(), deptOf = new Map();   // 27-11-2026: cause / action written on the rework, per defect
+  const tally = (m, k, t) => { t = String(t || '').trim(); if (!t) return; const o = m.get(k) || new Map(); o.set(t, (o.get(t) || 0) + 1); m.set(k, o); };
+  const topTexts = (m, k) => [...(m.get(k) || new Map()).entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t);
+  for (const r of rows || []) {
+    const e = r.e || normEntry(r.entry);
+    for (const [list, kind] of [[e.rejects, 'Rejection'], [e.rework, 'Rework']]) for (const x of list) {
+      const k = x.reason || 'Not given', d = deptOfRow(x, kind);
+      tally(causeOf, k, x.cause); tally(actionOf, k, x.action); tally(deptOf, k, d === 'Not set' ? '' : d);
+      const n = Number(x.dismantle) || 0;
+      if (n > 0) { disOf.set(k, (disOf.get(k) || 0) + n); if (x.model) disModel.set(x.model, (disModel.get(x.model) || 0) + n); if (r.line != null) disLine.set(String(r.line), (disLine.get(String(r.line)) || 0) + n); }
+    }
+  }
+  const defects = Q.defects.filter((x) => x.rej + x.rwk > 0).map((x) => ({ key: x.name, name: x.name, rej: x.rej + x.rwk, dis: disOf.get(x.name) || 0, share: QD ? (x.rej + x.rwk) / QD : 0,
+    causes: topTexts(causeOf, x.name), actions: topTexts(actionOf, x.name), depts: topTexts(deptOf, x.name),
+    models: (x.models || []).filter((m) => m.value > 0).map((m) => ({ name: m.name, value: m.value })).sort((a, b) => b.value - a.value) }));
+  const models = Q.models.map((m) => ({ key: m.name, ...m, rej: m.rej + m.rwk, dis: disModel.get(m.name) || 0, r: m.qty ? (m.rej + m.rwk) / m.qty : null })).sort((a, b) => b.rej - a.rej);
+  return { QD, defects, models, disLine };
 }
 /** 26-11-2026: every entry behind a View All (not only the sum by reason): idle minutes ('min') or rework / rejection
  *  pieces ('qty') of the lines shown, day by day and hour by hour, with all that was written on the row */
@@ -660,18 +688,10 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
   const TQ = useMemo(() => ({ ...T, fpy: Q.fpy, rty: Q.rty, rtyN: Q.rtyCount, fpyBad: Q.rej + Q.rwk, stages: Q.stations, title: group }), [T, Q]);
   const lineTQ = useMemo(() => Object.fromEntries(IDS.map((l) => { const q = qualityOf(rowsOfLines([l]), D.ent.reasons.station || []); return [l, { ...lineT[l], fpy: q.fpy, rty: q.rty, rtyN: q.rtyCount, fpyBad: q.rej + q.rwk, stages: q.stations, title: `Line ${l}` }]; })), [lineT, R, IDS, D.ent.reasons]); // eslint-disable-line react-hooks/exhaustive-deps
   // 23-11-2026: no separate rejection — a defect is reworked or dismantled: the tables count rework (+ any old rejection)
-  const QD = Q.rej + Q.rwk;
-  // 26-11-2026: the pieces dismantled for each defect (written on its rework rows)
-  const disOf = new Map(), disModel = new Map(), disLine = new Map();   // 27-11-2026: also by model and by line
-  const causeOf = new Map(), actionOf = new Map();   // 27-11-2026: cause / action written on the rework, per defect
-  const tally = (m, k, t) => { t = String(t || '').trim(); if (!t) return; const o = m.get(k) || new Map(); o.set(t, (o.get(t) || 0) + 1); m.set(k, o); };
-  const topTexts = (m, k) => [...(m.get(k) || new Map()).entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t);
-  for (const r of rows) { const e = r.e || normEntry(r.entry); for (const x of [...e.rejects, ...e.rework]) { tally(causeOf, x.reason || 'Not given', x.cause); tally(actionOf, x.reason || 'Not given', x.action); }
-    for (const x of [...e.rejects, ...e.rework]) if (Number(x.dismantle) > 0) { const n = Number(x.dismantle); disOf.set(x.reason || 'Not given', (disOf.get(x.reason || 'Not given') || 0) + n); if (x.model) disModel.set(x.model, (disModel.get(x.model) || 0) + n); if (r.line != null) disLine.set(String(r.line), (disLine.get(String(r.line)) || 0) + n); } }
-  const defects = Q.defects.filter((x) => x.rej + x.rwk > 0).map((x) => ({ key: x.name, name: x.name, rej: x.rej + x.rwk, dis: disOf.get(x.name) || 0, share: QD ? (x.rej + x.rwk) / QD : 0, causes: topTexts(causeOf, x.name), actions: topTexts(actionOf, x.name),
-    models: (x.models || []).filter((m) => m.value > 0).map((m) => ({ name: m.name, value: m.value })).sort((a, b) => b.value - a.value) }));
+  // 01-12-2026: worked out by qualityTables (also for one line in its Quality window)
+  const { defects, models: qModels, disLine } = useMemo(() => qualityTables(rows, Q), [rows, Q]);
   const lineRej = IDS.map((l) => ({ key: l, line: l, rej: (lineT[l]?.rejects || 0) + (lineT[l]?.rework || 0), qty: lineT[l]?.qty || 0, dis: disLine.get(String(l)) || 0 })).filter((x) => x.rej > 0).map((x) => ({ ...x, r: x.qty ? x.rej / x.qty : null })).sort((a, b) => b.rej - a.rej);
-  const modelRej = Q.models.filter((m) => m.rej + m.rwk > 0).map((m) => ({ key: m.name, ...m, rej: m.rej + m.rwk, dis: disModel.get(m.name) || 0, r: m.qty ? (m.rej + m.rwk) / m.qty : null })).sort((a, b) => b.rej - a.rej);
+  const modelRej = qModels.filter((m) => m.rej > 0);
   const allView = only === 'all' && IDS.length > 1;
   const onTarget = IDS.filter((l) => lineT[l]?.ole != null && lineT[l].ole >= okFrom()).length;
   const below = IDS.filter((l) => lineT[l]?.ole != null && lineT[l].ole < okFrom()).length;
@@ -914,6 +934,48 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
             const th = oleSum(hrsL.map((x) => x.t)), tt = hrsL.reduce((a, x) => a + (x.target || 0), 0);
             const view = win.view || 'models';
             const tab = (k, l) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setWin({ ...win, view: k })} className={`h-9 border-r border-slate-300 px-4 text-fs-14 font-bold last:border-r-0 ${view === k ? 'bg-dixon-navy text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{l}</button>;
+            // 01-12-2026 (plant): opened from Availability / Performance / Quality, every tab shows only that factor — Availability:
+            // planned / run / idle time and the idle reasons · Performance: pieces against target and the cycle (no idle time,
+            // A, Q or OLE) · Quality: pieces, rework (passed + dismantled), good pieces and the defects, as the plant's Quality window
+            const fx = ['A', 'P', 'Q'].includes(win.f) ? win.f : null;
+            const lineRows = rowsOfLines([win.line]);
+            const idleOf = (rs) => lossSummary(rs, D.ent.reasons.station).reason.filter((x) => x.kind === 'Idle time' && x.unit === 'min' && x.value > 0);
+            const defectsOf = (rs) => {
+              const m = new Map();
+              for (const r of rs || []) { const e = r.e || normEntry(r.entry); for (const x of [...e.rejects, ...e.rework]) if (x.qty > 0) m.set(x.reason || 'Not given', (m.get(x.reason || 'Not given') || 0) + x.qty); }
+              return [...m.entries()].map(([name, value]) => ({ name, value })).sort((p, q) => q.value - p.value);
+            };
+            const rwOf = (t) => (t?.rework || 0) + (t?.rejects || 0);
+            const qOf = (t) => t.Q ?? (t.qty > 0 ? 1 : null);
+            const redOr0 = (n, fmt = nf) => (n > 0 ? <b className="text-red-700">{fmt(n)}</b> : <span className="text-slate-400">{fmt(0)}</span>);
+            // the idle reasons (time) or defects (pieces) of an hour / a day / a model, most first: 3, the rest on hover
+            const topCell = (items, unit, none = '') => {
+              const v = (x) => (unit === 'min' ? hr2(x.value) : `${nf(x.value)} pcs`);
+              if (!items.length) return none ? <span className="text-fs-13 font-semibold text-amber-700">{none}</span> : <span className="text-slate-400">—</span>;
+              return (
+                <span className="flex flex-col gap-0.5 py-0.5">{items.slice(0, 3).map((x) => (
+                  <span key={x.name} className="flex items-baseline justify-between gap-3 whitespace-nowrap"><span className="font-semibold">{nice(x.name)}</span><span className="text-fs-12 font-semibold text-red-700">{v(x)}</span></span>))}
+                  {items.length > 3 && <span className="text-fs-11 font-semibold text-slate-500" title={items.slice(3).map((x) => `${nice(x.name)} ${v(x)}`).join('\n')}>+{items.length - 3} more</span>}</span>);
+            };
+            const NOT_P = ['loss', 'A', 'Q', 'ole'];
+            const aCols = (first) => [first,
+              { k: 'planned', label: 'Planned Time', right: true, render: (r) => hr2(r.t.plannedMin) },
+              { k: 'run', label: 'Run Time', right: true, render: (r) => hr2(r.t.actualMin) },
+              { k: 'idle', label: 'Idle Time', right: true, render: (r) => redOr0(r.t.lossMin, hr2) },
+              { k: 'why', label: 'Idle Reasons', wrap: true, render: (r) => topCell(idleOf(r.rows), 'min', r.t.lossMin > 0 ? 'No reason written' : '') },
+              { k: 'A', label: 'Availability', right: true, render: (r) => <b className={tone(r.t.A, 'A')}>{pc1(r.t.A)}</b> }];
+            const aTotal = (k, t) => ({ [k]: 'Total', planned: hr2(t.plannedMin), run: hr2(t.actualMin), idle: hr2(t.lossMin), A: pc1(t.A) });
+            const qCols = (first) => [first,
+              { k: 'qty', label: 'Produced', right: true, render: (r) => nf(r.t.qty) },
+              { k: 'rw', label: 'Rework', right: true, render: (r) => redOr0(rwOf(r.t)) },
+              { k: 'pass', label: 'Passed', right: true, render: (r) => nf(Math.max(0, rwOf(r.t) - (r.t.dismantle || 0))) },
+              { k: 'dis', label: 'Dismantle', right: true, render: (r) => redOr0(r.t.dismantle || 0) },
+              { k: 'good', label: 'Good Qty', right: true, render: (r) => nf(goodOf(r.t)) },
+              { k: 'why', label: 'Defects', wrap: true, render: (r) => topCell(defectsOf(r.rows), 'pcs') },
+              { k: 'Q', label: 'Quality', right: true, render: (r) => <b className={tone(qOf(r.t), 'Q')}>{pc1(qOf(r.t))}</b> }];
+            const qTotal = (k, t) => ({ [k]: 'Total', qty: nf(t.qty), rw: nf(rwOf(t)), pass: nf(Math.max(0, rwOf(t) - (t.dismantle || 0))), dis: nf(t.dismantle || 0), good: nf(goodOf(t)), Q: pc1(qOf(t)) });
+            const QL = fx === 'A' || fx === 'P' ? null : qualityTables(lineRows, qualityOf(lineRows, D.ent.reasons.station || []));
+            const noProd = <p className="p-4 text-fs-14 text-slate-600">No production in this period.</p>;
             return (
               <Window title={`Line ${win.line}${plantOf(win.line) ? ` (${plantOf(win.line)})` : ''} — ${{ A: 'Availability', P: 'Performance', Q: 'Quality' }[win.f] || 'Performance'} · Reasons For The Loss`} sub={periodText} onClose={() => setWin(null)} width={85} minWidth={980}>
                 <div className="border-b border-[#BFBFBF]" aria-label={`Line ${win.line} A P Q`}><KpiPanel t={lineTQ[win.line]} zero gauge={150} only={win.f || null} onFactor={focusOk('A') || drillOk ? (k) => { setWin(null); if (focusOk(k)) openFocus(k, win.line); else openDrill(k, win.line); } : null} /></div>
@@ -923,13 +985,16 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                 {/* the line's losses of the period, reason by reason (the end of the way down: plant → line → losses) */}
                 {/* the line's days (19-11-2026): a day opens its hour-by-hour drill-down */}
                 {view === 'days' ? (() => {
-                  const ds = (R?.days || []).map((d) => ({ date: d.date, t: d.byLine[win.line]?.total || oleSum([]) })).filter((d) => d.t.qty > 0 || d.t.totalMin > 0);
+                  const ds = (R?.days || []).map((d) => ({ date: d.date, t: d.byLine[win.line]?.total || oleSum([]), rows: d.byLine[win.line]?.rows || [] })).filter((d) => d.t.qty > 0 || d.t.totalMin > 0);
                   if (!ds.length) return <p className="p-4 text-fs-14 text-slate-600">No production in this period.</p>;
                   const tg = (t) => planTargetOf(t);
                   const T2 = oleSum(ds.map((d) => d.t)), tT = ds.reduce((a, d) => a + (tg(d.t) || 0), 0);
                   const wd = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short' });
-                  return <Grid rows={ds.map((d) => ({ ...d, key: d.date }))} label={`Line ${win.line} days`} cols={[
-                    { k: 'date', label: 'Date', render: (r) => <button type="button" onClick={() => { setPickLine(win.line); setPickDay(r.date); }} className="whitespace-nowrap font-bold text-[#1F4E79] hover:underline">{dmy(r.date)} <span className="font-normal text-slate-500">{wd(r.date)}</span> ›</button> },
+                  const dateCol = { k: 'date', label: 'Date', render: (r) => <button type="button" onClick={() => { setPickLine(win.line); setPickDay(r.date); }} className="whitespace-nowrap font-bold text-[#1F4E79] hover:underline">{dmy(r.date)} <span className="font-normal text-slate-500">{wd(r.date)}</span> ›</button> };
+                  const rowsD = ds.map((d) => ({ ...d, key: d.date }));
+                  if (fx === 'A') return <Grid rows={rowsD} label={`Line ${win.line} days`} cols={aCols(dateCol)} total={aTotal('date', T2)} />;
+                  if (fx === 'Q') return <Grid rows={rowsD} label={`Line ${win.line} days`} cols={qCols(dateCol)} total={qTotal('date', T2)} />;
+                  const colsD = [dateCol,
                     { k: 'target', label: 'Target', right: true, render: (r) => (tg(r.t) == null ? '—' : nf(tg(r.t))) },
                     { k: 'qty', label: 'Actual', right: true, render: (r) => <b>{nf(r.t.qty)}</b> },
                     { k: 'short', label: 'Short / Excess', right: true, render: (r) => (tg(r.t) == null ? '—' : <b className={r.t.qty < tg(r.t) ? 'text-red-700' : 'text-emerald-700'}>{signed(r.t.qty - tg(r.t))}</b>) },
@@ -939,12 +1004,13 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     { k: 'A', label: 'A', right: true, render: (r) => <span className={tone(r.t.A, 'A')}>{pc1(r.t.A)}</span> },
                     { k: 'P', label: 'P', right: true, render: (r) => <span className={tone(r.t.P, 'P')}>{pc1(r.t.P)}</span> },
                     { k: 'Q', label: 'Q', right: true, render: (r) => <span className={tone(r.t.Q ?? (r.t.qty > 0 ? 1 : null), 'Q')}>{pc1(r.t.Q ?? (r.t.qty > 0 ? 1 : null))}</span> },
-                    { k: 'ole', label: 'OLE', right: true, render: (r) => <b className={tone(r.t.ole)}>{pc1(r.t.ole)}</b> }]}
+                    { k: 'ole', label: 'OLE', right: true, render: (r) => <b className={tone(r.t.ole)}>{pc1(r.t.ole)}</b> }];
+                  return <Grid rows={rowsD} label={`Line ${win.line} days`} cols={fx === 'P' ? colsD.filter((c) => !NOT_P.includes(c.k)) : colsD}
                     total={{ date: 'Total', target: tT ? nf(tT) : '—', qty: nf(T2.qty), short: tT ? <b className={T2.qty < tT ? 'text-red-700' : 'text-emerald-700'}>{signed(T2.qty - tT)}</b> : '—', ach: tT ? achChip(T2.qty / tT) : '—', run: hr2(T2.actualMin), loss: hr2(T2.stopMin + T2.lossMin), A: pc1(T2.A), P: pc1(T2.P), Q: pc1(T2.Q ?? (T2.qty > 0 ? 1 : null)), ole: pc1(T2.ole) }} />;
                 })() : view === 'loss' ? (() => {
                   // 27-11-2026: only the losses of the factor clicked (Availability: idle time · Performance: speed · Quality: rework / rejected); no "Kind" column
                   const LR = lossSummary((R?.days || []).flatMap((d) => d.byLine[win.line]?.rows || []), D.ent.reasons.station).reason.filter((x) => x.value > 0);
-                  const timeL = LR.filter((x) => x.kind === 'Idle time'), perfL = LR.filter((x) => x.kind === 'Performance loss'), pcsL = LR.filter((x) => x.unit !== 'min');
+                  const timeL = LR.filter((x) => x.kind === 'Idle time'), perfL = LR.filter((x) => x.kind === 'Performance loss');
                   const slowL = list.filter((x) => !x.few && ((x.lostMin || 0) >= 0.5 || (x.target != null && x.qty < x.target))).sort((a, b) => (b.lostMin || 0) - (a.lostMin || 0) || (b.target - b.qty) - (a.target - a.qty));
                   const lossTable = (rows, unit, key) => {
                     const tot = rows.reduce((a, x) => a + x.value, 0);
@@ -963,12 +1029,45 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     {slowL.length ? <Grid rows={slowL} label={`Line ${win.line} performance loss`} cols={C.linePerf.filter((c) => !['std'].includes(c.k))} onRow={(r) => setWin({ kind: 'model', row: r, back: win })} /> : none('Every model made its run-time target in this period.')}
                     {perfL.length > 0 && <div className="border-t border-[#BFBFBF]"><h4 className="px-2.5 py-1 text-mes-body font-semibold text-[#555]">Written against a model</h4>{lossTable(perfL, 'min', 'performance loss')}</div>}
                   </>);
-                  const Q = sect('Quality loss · rework and rejected', pcsL.length ? lossTable(pcsL, 'pcs', 'quality loss') : none('No rework or rejection entered for this line in this period.'));
+                  // 01-12-2026: as the plant's Quality window — cause, action, department, passed and dismantled of every defect
+                  const Q = sect('Quality loss · rework / defect reasons', QL && QL.defects.length ? (() => {
+                    const c = wide(C.defects, 'pcs'), dis = QL.defects.reduce((a, x) => a + (x.dis || 0), 0);
+                    return <Grid rows={QL.defects} label={`Line ${win.line} quality loss`} cols={[...c.slice(0, 4), { k: 'dept', label: 'Department', wrap: true, render: (r) => (r.depts.length ? textsCell(r.depts) : '—') }, ...c.slice(4)]}
+                      total={{ name: 'Total', rej: nf(QL.QD), pass: nf(Math.max(0, QL.QD - dis)), dis: nf(dis) }} />;
+                  })() : none('No rework or rejection entered for this line in this period.'));
                   return <div data-testid="line-losses">{win.f === 'A' ? A : win.f === 'P' ? P : win.f === 'Q' ? Q : <>{A}{P}{Q}</>}</div>;
-                })() : view === 'models' ? (!list.length ? <p className="p-4 text-fs-14 text-slate-600">No production in this period.</p>
+                })() : view === 'models' && fx === 'A' ? (() => {
+                  // Availability: the idle time written against each model (and what was written without one), its run time
+                  const m = new Map();
+                  const get = (name, none = false) => { let o = m.get(name); if (!o) { o = { key: none ? '~none' : name, model: name, none, run: 0, idle: 0, why: [] }; m.set(name, o); } return o; };
+                  for (const x of list) get(x.model).run += (x.actSec || 0) / 60;
+                  for (const x of idleOf(lineRows)) {
+                    let left = x.value;
+                    for (const mm of x.models || []) { const o = get(mm.name); o.idle += mm.value; o.why.push({ name: x.name, value: mm.value }); left -= mm.value; }
+                    if (left >= 0.5) { const o = get('', true); o.idle += left; o.why.push({ name: x.name, value: left }); }
+                  }
+                  const ms = [...m.values()].map((o) => ({ ...o, why: o.why.sort((p, q) => q.value - p.value) })).sort((p, q) => (p.none - q.none) || q.idle - p.idle || q.run - p.run);
+                  if (!ms.length) return noProd;
+                  const idleT = ms.reduce((a, x) => a + x.idle, 0), runT = ms.reduce((a, x) => a + x.run, 0);
+                  return <Grid rows={ms} label={`Line ${win.line} models idle time`} cols={[
+                    { k: 'company', label: 'Company', render: (r) => (r.none ? '' : <CompanyCell name={co(r.model)} />) },
+                    { k: 'model', label: 'Model', render: (r) => (r.none ? <span className="italic text-slate-500">No model written</span> : <span className="font-mono font-semibold">{r.model}</span>) },
+                    { k: 'run', label: 'Run Time', right: true, render: (r) => (r.none ? '—' : hr2(r.run)) },
+                    { k: 'idle', label: 'Idle Time', right: true, render: (r) => redOr0(r.idle, hr2) },
+                    { k: 'why', label: 'Idle Reasons', wrap: true, render: (r) => topCell(r.why, 'min') },
+                    { k: 'share', label: 'Share Of Idle', right: true, render: (r) => (idleT ? shareCell(r.idle / idleT) : '—') }]}
+                    total={{ model: 'Total', run: hr2(runT), idle: hr2(idleT) }} />;
+                })() : view === 'models' && fx === 'Q' ? (!QL.models.length ? noProd : (() => {
+                  // Quality: every model of the line with its pieces and rework (as the plant's Model-Wise Rework)
+                  const q = QL.models.reduce((a, x) => a + (x.qty || 0), 0), rj = QL.models.reduce((a, x) => a + x.rej, 0), ds2 = QL.models.reduce((a, x) => a + (x.dis || 0), 0);
+                  return <Grid rows={QL.models} label={`Line ${win.line} models rework`} cols={[C.modelRej[0], C.modelRej[1], { k: 'qty', label: 'Produced', right: true, render: (r) => nf(r.qty) }, ...C.modelRej.slice(2)]}
+                    total={{ name: 'Total', qty: nf(q), rej: nf(rj), pass: nf(Math.max(0, rj - ds2)), dis: nf(ds2), r: pc(q ? rj / q : null, 2) }} />;
+                })()) : view === 'models' ? (!list.length ? noProd
                   : <Grid rows={list} cols={C.linePerf} label={`Line ${win.line} models`} onRow={(r) => setWin({ kind: 'model', row: r, back: win })} total={{ model: 'Total', target: nf(tot.target), qty: nf(tot.qty), short: <b className={tot.qty < tot.target ? 'text-red-700' : 'text-emerald-700'}>{signed(tot.qty - tot.target)}</b>, ach: tot.target ? `${Math.round((tot.qty / tot.target) * 1000) / 10}%` : '—', lost: lostCell(tot.lost) }} />)
-                  : (!hrsL.length ? <p className="p-4 text-fs-14 text-slate-600">No production in this period.</p>
-                  : <Grid rows={hrsL} cols={C.hours} label={`Line ${win.line} hours`} total={{ hour: 'Total', target: tt ? nf(Math.round(tt)) : '—', qty: nf(th.qty), short: tt ? <b className={th.qty < tt ? 'text-red-700' : 'text-emerald-700'}>{signed(Math.round(th.qty - tt))}</b> : '—', ach: tt ? achChip(th.qty / tt) : '—', std: secText(stdCt(th)), act: secText(th.qty > 0 && th.actualMin > 0 ? (th.actualMin * 60) / th.qty : null), run: hr2(th.actualMin), loss: hr2(th.stopMin + th.lossMin), slow: th.speedMin == null ? '—' : hr2(th.speedMin), A: pc1(th.A), P: pc1(th.P), Q: pc1(th.Q ?? (th.qty > 0 ? 1 : null)), ole: pc1(th.ole) }} />)}
+                  : (!hrsL.length ? noProd
+                  : fx === 'A' ? <Grid rows={hrsL} cols={aCols(C.hours[0])} label={`Line ${win.line} hours`} total={aTotal('hour', th)} />
+                  : fx === 'Q' ? <Grid rows={hrsL} cols={qCols(C.hours[0])} label={`Line ${win.line} hours`} total={qTotal('hour', th)} />
+                  : <Grid rows={hrsL} cols={fx === 'P' ? C.hours.filter((c) => !NOT_P.includes(c.k)) : C.hours} label={`Line ${win.line} hours`} total={{ hour: 'Total', target: tt ? nf(Math.round(tt)) : '—', qty: nf(th.qty), short: tt ? <b className={th.qty < tt ? 'text-red-700' : 'text-emerald-700'}>{signed(Math.round(th.qty - tt))}</b> : '—', ach: tt ? achChip(th.qty / tt) : '—', std: secText(stdCt(th)), act: secText(th.qty > 0 && th.actualMin > 0 ? (th.actualMin * 60) / th.qty : null), run: hr2(th.actualMin), loss: hr2(th.stopMin + th.lossMin), slow: th.speedMin == null ? '—' : hr2(th.speedMin), A: pc1(th.A), P: pc1(th.P), Q: pc1(th.Q ?? (th.qty > 0 ? 1 : null)), ole: pc1(th.ole) }} />)}
               </Window>
             );
           })()}

@@ -1046,8 +1046,9 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     for (const mm of x.models || []) { const o = get(mm.name); o.idle += mm.value; o.why.push({ name: x.name, value: mm.value }); left -= mm.value; }
                     if (left >= 0.5) { const o = get('', true); o.idle += left; o.why.push({ name: x.name, value: left }); }
                   }
-                  const ms = [...m.values()].map((o) => ({ ...o, why: o.why.sort((p, q) => q.value - p.value) })).sort((p, q) => (p.none - q.none) || q.idle - p.idle || q.run - p.run);
-                  if (!ms.length) return noProd;
+                  // 01-12-2026 (plant): only the models with idle time (a model without a loss is not listed); the totals are of these rows
+                  const ms = [...m.values()].filter((o) => o.idle > 0).map((o) => ({ ...o, why: o.why.sort((p, q) => q.value - p.value) })).sort((p, q) => (p.none - q.none) || q.idle - p.idle || q.run - p.run);
+                  if (!ms.length) return <p className="p-4 text-fs-14 text-slate-600">No idle time entered for this line in this period.</p>;
                   const idleT = ms.reduce((a, x) => a + x.idle, 0), runT = ms.reduce((a, x) => a + x.run, 0);
                   return <Grid rows={ms} label={`Line ${win.line} models idle time`} cols={[
                     { k: 'company', label: 'Company', render: (r) => (r.none ? '' : <CompanyCell name={co(r.model)} />) },
@@ -1057,10 +1058,12 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     { k: 'why', label: 'Idle Reasons', wrap: true, render: (r) => topCell(r.why, 'min') },
                     { k: 'share', label: 'Share Of Idle', right: true, render: (r) => (idleT ? shareCell(r.idle / idleT) : '—') }]}
                     total={{ model: 'Total', run: hr2(runT), idle: hr2(idleT) }} />;
-                })() : view === 'models' && fx === 'Q' ? (!QL.models.length ? noProd : (() => {
-                  // Quality: every model of the line with its pieces and rework (as the plant's Model-Wise Rework)
-                  const q = QL.models.reduce((a, x) => a + (x.qty || 0), 0), rj = QL.models.reduce((a, x) => a + x.rej, 0), ds2 = QL.models.reduce((a, x) => a + (x.dis || 0), 0);
-                  return <Grid rows={QL.models} label={`Line ${win.line} models rework`} cols={[C.modelRej[0], C.modelRej[1], { k: 'qty', label: 'Produced', right: true, render: (r) => nf(r.qty) }, ...C.modelRej.slice(2)]}
+                })() : view === 'models' && fx === 'Q' ? (!QL.models.some((x) => x.rej > 0) ? <p className="p-4 text-fs-14 text-slate-600">No rework or rejection entered for this line in this period.</p> : (() => {
+                  // Quality: the models of the line with rework, their pieces and rework (as the plant's Model-Wise Rework); 01-12-2026: a
+                  // model without a loss is not listed
+                  const QM = QL.models.filter((x) => x.rej > 0);
+                  const q = QM.reduce((a, x) => a + (x.qty || 0), 0), rj = QM.reduce((a, x) => a + x.rej, 0), ds2 = QM.reduce((a, x) => a + (x.dis || 0), 0);
+                  return <Grid rows={QM} label={`Line ${win.line} models rework`} cols={[C.modelRej[0], C.modelRej[1], { k: 'qty', label: 'Produced', right: true, render: (r) => nf(r.qty) }, ...C.modelRej.slice(2)]}
                     total={{ name: 'Total', qty: nf(q), rej: nf(rj), pass: nf(Math.max(0, rj - ds2)), dis: nf(ds2), r: pc(q ? rj / q : null, 2) }} />;
                 })()) : view === 'models' ? (!list.length ? noProd
                   : <Grid rows={list} cols={C.linePerf} label={`Line ${win.line} models`} onRow={(r) => setWin({ kind: 'model', row: r, back: win })} total={{ model: 'Total', target: nf(tot.target), qty: nf(tot.qty), short: <b className={tot.qty < tot.target ? 'text-red-700' : 'text-emerald-700'}>{signed(tot.qty - tot.target)}</b>, ach: tot.target ? `${Math.round((tot.qty / tot.target) * 1000) / 10}%` : '—', lost: lostCell(tot.lost) }} />)

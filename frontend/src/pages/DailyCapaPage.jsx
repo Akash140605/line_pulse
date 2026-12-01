@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { Save, Printer, FileSpreadsheet, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import HeaderBar, { fieldCls } from '../components/HeaderBar';
 import Evidence from '../components/Evidence';
+import { capaOptions } from '../utils/capaOptions';
 import { api } from '../api';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
@@ -63,6 +64,20 @@ function topOf(rows, kind, limit = TOP) {
     }
   }
   return [...m.values()].sort((a, b) => b.value - a.value).slice(0, limit || undefined);
+}
+
+/** 01-12-2026: ready-made options under a box of the form — one click writes it (the first 4, the rest on "+ n") */
+function Opts({ items, onPick, testid, label }) {
+  const [more, setMore] = useState(false);
+  if (!items || !items.length) return null;
+  const chip = { border: '1px solid #BFDBFE', background: '#EFF6FF', color: '#1E3A8A', borderRadius: 999, padding: '1px 8px', fontSize: 12, fontWeight: 600, lineHeight: '18px', cursor: 'pointer', maxWidth: '100%', textAlign: 'left' };
+  return (
+    <div data-testid={testid} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 3 }}>
+      {label && <span style={{ fontSize: 11, fontWeight: 700, color: '#64748B' }}>{label}</span>}
+      {(more ? items : items.slice(0, 4)).map((x) => <button type="button" key={x} title={x} data-testid="capa-opt" onClick={() => onPick(x)} style={chip}>{x.length > 48 ? `${x.slice(0, 46)}…` : x}</button>)}
+      {items.length > 4 && <button type="button" onClick={() => setMore((v) => !v)} style={{ ...chip, background: '#fff', borderColor: '#CBD5E1', color: '#475569' }}>{more ? 'less' : `+ ${items.length - 4}`}</button>}
+    </div>
+  );
 }
 
 /**
@@ -344,6 +359,8 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
               const k = rcaKey(t), r = f[k] || {}, can = canWrite(t);
               if (!openK.has(k)) return null;
               const nW = (r.whys || []).filter((w) => tidy(w)).length;
+              const O = can ? capaOptions({ reason: t.reason, cat: r.cat, hist: { ...hist, ...(D.ent.rca || {}) }, dept: t.dept }) : null;
+              const addTo = (fl, x) => { const cur = tidy(r[fl]); set(k, fl, !cur ? x : cur.toLowerCase().includes(x.toLowerCase()) ? cur : `${cur}; ${x}`); };
               const miss = r.dirty ? missingOf(r) : [];
               const facts = 'text-fs-11 font-bold uppercase tracking-wide text-slate-500';
               return (
@@ -383,10 +400,13 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                       <label className="lp-capa-lbl">Responsible department
                         <input aria-label={`Row ${i + 1} department`} disabled readOnly value={t.dept || 'Not set'} title="The department of this defect / reason — from the loss entry and the department rules" className={inp} /></label>
                       <label className="lp-capa-lbl">Responsibility
-                        <input aria-label={`Row ${i + 1} responsibility`} disabled={!can} maxLength={60} value={r.owner || ''} onChange={(e) => set(k, 'owner', e.target.value)} placeholder="Name" title={r.from?.owner || ''} className={`${inp} ${r.from?.owner ? 'lp-autofill' : ''} ${miss.includes('responsibility') ? 'lp-capa-miss' : ''}`} />
+                        <input aria-label={`Row ${i + 1} responsibility`} disabled={!can} maxLength={60} value={r.owner || ''} onChange={(e) => set(k, 'owner', e.target.value)} placeholder="Name" list={`capa-owners-${i}`} title={r.from?.owner || ''} className={`${inp} ${r.from?.owner ? 'lp-autofill' : ''} ${miss.includes('responsibility') ? 'lp-capa-miss' : ''}`} />
                         {r.from?.owner && <span className="text-fs-10 font-normal text-slate-500">{r.from.owner}</span>}</label>
+                      {O && <datalist id={`capa-owners-${i}`}>{O.owners.map((x) => <option key={x} value={x} />)}</datalist>}
+                      {O && <Opts testid="capa-opt-owner" items={O.owners.filter((x) => x !== tidy(r.owner)).slice(0, 6)} onPick={(x) => set(k, 'owner', x)} />}
                       <label className="lp-capa-lbl">Target date
                         <input type="date" aria-label={`Row ${i + 1} target date`} disabled={!can} value={r.targetDate || ''} onChange={(e) => set(k, 'targetDate', e.target.value)} title={r.from?.targetDate || ''} className={`${inp} ${r.from?.targetDate ? 'lp-autofill' : ''}`} /></label>
+                      {O && <Opts testid="capa-opt-date" items={['Today', '+ 3 days', '+ 7 days', '+ 15 days']} onPick={(x) => set(k, 'targetDate', x === 'Today' ? today : addDaysYmd(today, Number(x.replace(/\D/g, ''))))} />}
                     </div>
                     <fieldset className="lp-capa-col" data-testid="capa-whys">
                       <legend className="lp-capa-lbl">Why-why <span className={`font-mono ${nW >= MIN_WHY ? 'text-emerald-700' : 'text-red-700'}`}>{nW}/{MIN_WHY}</span></legend>
@@ -403,6 +423,8 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                         {can && (r.whys || []).length > MIN_WHY && <button type="button" onClick={() => setF((o) => ({ ...o, [k]: { ...o[k], whys: o[k].whys.slice(0, -1) } }))} className="text-fs-13 font-bold text-slate-500 hover:underline">− last</button>}
                         {r.from?.whys && <span className="text-fs-10 text-slate-500">{r.from.whys}</span>}
                       </div>
+                      {O && <Opts testid="capa-opt-cause" label="Pick a cause:" items={O.causes.filter((x) => !(r.whys || []).some((w) => tidy(w).toLowerCase() === x.toLowerCase()))}
+                        onPick={(x) => setF((o) => { const ws = [...o[k].whys]; const j = ws.findIndex((w) => !tidy(w)); if (j >= 0) ws[j] = x; else if (ws.length < MAX_WHY) ws.push(x); else return o; return { ...o, [k]: { ...o[k], whys: ws, dirty: true, auto: false, from: { ...(o[k].from || {}), whys: undefined } } }; })} />}
                     </fieldset>
                     <div className="lp-capa-col">
                       {['rootCause', 'action', 'preventive'].map((fl) => (
@@ -412,6 +434,13 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                             className={`${inp} ${r.from?.[fl] ? 'lp-autofill' : ''} ${fl === 'action' && miss.includes('corrective action') ? 'lp-capa-miss' : ''}`} />
                           {r.from?.[fl] && <span className="text-fs-10 font-normal text-slate-500">{r.from[fl]}</span>}</label>))}
                     </div>
+                    {O && (
+                    <div className="lp-capa-col" data-testid="capa-options" style={{ gridColumn: '1 / -1' }}>
+                      <div className="text-fs-12 font-extrabold uppercase tracking-wide text-[#1F3864]">Options — one click writes it (change the 6M category for other options)</div>
+                      <Opts testid="capa-opt-root" label="Root cause:" items={[...(r.whys || [])].map((w) => tidy(w)).filter(Boolean).reverse().slice(0, 3).filter((x) => x !== tidy(r.rootCause))} onPick={(x) => set(k, 'rootCause', x)} />
+                      <Opts testid="capa-opt-action" label="Corrective action:" items={O.actions.filter((x) => !tidy(r.action).toLowerCase().includes(x.toLowerCase()))} onPick={(x) => addTo('action', x)} />
+                      <Opts testid="capa-opt-prev" label="Preventive action:" items={O.preventive.filter((x) => !tidy(r.preventive).toLowerCase().includes(x.toLowerCase()))} onPick={(x) => addTo('preventive', x)} />
+                    </div>)}
                   </div>
                   {/* 01-12-2026: photos before (the defect as found) and after (the correction done) — kept with the RCA, printed on its CAPA form */}
                   <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }} data-testid="capa-photos">

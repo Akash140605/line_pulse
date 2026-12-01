@@ -97,6 +97,9 @@ export default function LossCostPage() {
   useEffect(() => { let off = false; api.oleCost().then((r) => { if (!off) setRates(r?.cost || {}); }).catch((e) => { if (!off) { setRates({}); setRatesErr(e?.message || 'The cost rates could not be read.'); } }); return () => { off = true; }; }, []);
   const [showRates, setShowRates] = useState(false);
   const [open, setOpen] = useState(null);   // a line clicked → its day-by-day calculation
+  const [treeOpen, setTreeOpen] = useState(() => new Set());   // 01-12-2026: the opened rows of the bifurcation ('all' = every row)
+  const [treeMore, setTreeMore] = useState(() => new Set());
+  const toggleTree = (id) => setTreeOpen((o) => { const n = new Set(o === 'all' ? [] : o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const X = useMemo(() => (R && rates ? lossCost(R, IDS, { setups: D.ent.setup, hpr, cost: rates }) : null), [R, IDS, rates, D.ent.setup, hpr.rate, hpr.otFrom, hpr.otX]); // eslint-disable-line react-hooks/exhaustive-deps
   const bodyRef = useRef(null);
   const periodText = range.start === range.end ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
@@ -212,27 +215,49 @@ export default function LossCostPage() {
                 </table>
               </div>
             </section>
-          {/* 30-11-2026: who and why of each kind of loss, side by side — idle time, slow models, defects */}
-          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))' }}>
-            {[
-              { key: 'A', title: 'Availability · idle time', color: C.A, tid: 'lc-why-a', lists: [['By department', X.depts.slice(0, 6)], ['Top reasons', X.reasons.slice(0, 6)]], unit: (r) => hrs(r.min), none: 'No idle time written in the period.' },
-              { key: 'P', title: 'Performance · slow models', color: C.P, tid: 'lc-why-p', lists: [['Models over their standard cycle', X.slow.slice(0, 12).map((r) => ({ ...r, name: `${r.name}${X.lines.length > 1 ? ` · L${r.line}` : ''}` }))]], unit: (r) => hrs(r.min), none: 'No model ran slower than its standard cycle.' },
-              { key: 'Q', title: 'Quality · rework', color: C.Q, tid: 'lc-why-q', lists: [['By stage', X.stages.slice(0, 6)], ['Top defects', X.defects.slice(0, 6)]], unit: (r) => `${nf(r.qty)} pcs`, none: 'No rework entered in the period.' },
-            ].map((P) => (
-              <section key={P.key} className={card} aria-label={P.title} data-testid={P.tid} style={{ borderTop: `3px solid ${P.color}` }}>
-                <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">{P.title}</h3>
-                {P.lists.every(([, rows]) => !rows.length) && <p className="py-2 text-fs-13 font-semibold text-slate-500">{P.none}</p>}
-                {P.lists.map(([title, rows]) => rows.length > 0 && (() => { const mx = Math.max(1e-9, ...rows.map((r) => r.rs)); return (
-                  <div key={title} className="mb-2">
-                    <div className="mb-1 text-fs-12 font-extrabold uppercase tracking-wide text-slate-600">{title}</div>
-                    {rows.map((r) => (
-                      <div key={r.name} className="mb-1" title={`${r.name}: ${P.unit(r)} — ${rs(r.rs)}`}>
-                        <div className="flex items-baseline justify-between gap-2 text-fs-13"><span className="min-w-0 truncate font-semibold text-slate-800">{r.name}</span><span className="shrink-0 font-mono font-bold text-slate-900">{rs(r.rs)}<span className="ml-1.5 font-sans text-fs-12 font-semibold text-slate-500">{P.unit(r)}</span></span></div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${(r.rs / mx) * 100}%`, background: r.name === 'Not written' ? '#94A3B8' : P.color }} /></div>
-                      </div>))}
-                  </div>); })())}
-              </section>))}
-          </div>
+          {/* 01-12-2026: the loss bifurcated in one table — Total → kind of loss → department / model / stage → reason / defect;
+              every level adds up to the one above it (a click on a row with a ▸ opens its reasons / defects) */}
+          <section className={card} aria-label="Loss bifurcation" data-testid="lc-tree">
+            <div className="mb-1.5 flex flex-wrap items-baseline gap-x-3">
+              <h3 className="text-fs-15 font-extrabold text-dixon-navy">Loss bifurcation</h3>
+              <span className="text-fs-12 font-semibold text-slate-500">total → kind of loss → department / model / stage → reason / defect · every level adds up to the one above · click a row with ▸ for its reasons</span>
+              <button type="button" data-testid="lc-tree-all" onClick={() => setTreeOpen((o) => (o === 'all' ? new Set() : 'all'))} className="ml-auto text-fs-13 font-bold text-blue-800 hover:underline">{treeOpen === 'all' ? 'Close all' : 'Open all'}</button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-fs-13" data-testid="lc-tree-table">
+                <thead><tr><th className={`${th} text-left`}>Loss</th><th className={`${th} text-right`} style={{ width: 120 }}>Time / pieces</th><th className={`${th} text-right`} style={{ width: 130 }}>₹</th><th className={`${th} text-right`} style={{ width: 90 }}>% of total</th><th className={`${th} text-left`} style={{ width: '26%' }}>Share</th></tr></thead>
+                <tbody>
+                  <tr className="font-extrabold" style={{ background: '#1F3864', color: '#fff' }} data-testid="lc-tree-total">
+                    <td className="px-2 py-1.5">Total loss</td><td className="px-2 py-1.5 text-right font-mono">{hrs(t.idleMin + t.speedMin)} · {nf(t.rework)} pcs</td><td className="px-2 py-1.5 text-right font-mono">{rs(t.lossRs)}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td className="px-2 py-1.5" />
+                  </tr>
+                  {X.tree.map((K) => {
+                    const color = C[K.key]; const u = (q) => (K.unit === 'min' ? hrs(q) : `${nf(q)} pcs`); const pct = (v) => (t.lossRs > 0 ? `${((v / t.lossRs) * 100).toFixed(1)}%` : '—');
+                    const bar = (v, c, op = 1) => <div className="h-2 w-full overflow-hidden rounded-sm bg-slate-100"><div className="h-full" style={{ width: `${t.lossRs > 0 ? Math.min(100, (v / t.lossRs) * 100) : 0}%`, background: c, opacity: op }} /></div>;
+                    const more = treeMore.has(K.key); const rows = more ? K.rows : K.rows.slice(0, 8);
+                    return (
+                      <React.Fragment key={K.key}>
+                        <tr className="font-extrabold" data-testid={`lc-tree-${K.key}`} style={{ background: '#F1F5F9', borderTop: '2px solid #CBD5E1' }}>
+                          <td className={td} style={{ borderLeft: `5px solid ${color}` }}>{K.name}</td><td className={`${td} text-right font-mono`}>{u(K.qty)}</td><td className={`${td} text-right font-mono`}>{rs(K.rs)}</td><td className={`${td} text-right font-mono`}>{pct(K.rs)}</td><td className={td}>{bar(K.rs, color)}</td>
+                        </tr>
+                        {!K.rows.length && <tr><td className={`${td} text-slate-500`} colSpan={5} style={{ paddingLeft: 28 }}>{K.key === 'A' ? 'No idle time in the period.' : K.key === 'P' ? 'No speed loss in the period.' : 'No rework entered in the period.'}</td></tr>}
+                        {rows.map((r) => { const id = `${K.key}|${r.name}`; const isOpen = treeOpen === 'all' || treeOpen.has(id); const has = r.rows.length > 0; return (
+                          <React.Fragment key={id}>
+                            <tr data-testid="lc-tree-row" role={has ? 'button' : undefined} tabIndex={has ? 0 : undefined} aria-expanded={has ? isOpen : undefined} onClick={has ? () => toggleTree(id) : undefined} onKeyDown={has ? (e) => e.key === 'Enter' && toggleTree(id) : undefined} className={has ? 'cursor-pointer hover:bg-sky-50' : ''}>
+                              <td className={`${td} font-semibold text-slate-800`} style={{ paddingLeft: 24 }}><span className="inline-block text-slate-500" style={{ width: 16 }}>{has ? (isOpen ? '▾' : '▸') : ''}</span>{r.name}</td>
+                              <td className={`${td} text-right font-mono`}>{u(r.qty)}</td><td className={`${td} text-right font-mono font-bold text-slate-900`}>{rs(r.rs)}</td><td className={`${td} text-right font-mono`}>{pct(r.rs)}</td><td className={td}>{bar(r.rs, /^(Not written|Other|Not entered|Short of)/.test(r.name) ? '#94A3B8' : color, 0.8)}</td>
+                            </tr>
+                            {isOpen && r.rows.map((x) => (
+                              <tr key={`${id}|${x.name}`} data-testid="lc-tree-leaf" className="text-slate-700">
+                                <td className={td} style={{ paddingLeft: 58 }}>{x.name}</td><td className={`${td} text-right font-mono`}>{u(x.qty)}</td><td className={`${td} text-right font-mono`}>{rs(x.rs)}</td><td className={`${td} text-right font-mono`}>{pct(x.rs)}</td><td className={td}>{bar(x.rs, color, 0.45)}</td>
+                              </tr>))}
+                          </React.Fragment>); })}
+                        {K.rows.length > 8 && <tr><td className={td} colSpan={5} style={{ paddingLeft: 40 }}><button type="button" onClick={() => setTreeMore((o) => { const n = new Set(o); if (n.has(K.key)) n.delete(K.key); else n.add(K.key); return n; })} className="text-fs-13 font-bold text-blue-800 hover:underline">{more ? 'Show the top 8 only' : `+ ${K.rows.length - 8} more`}</button></td></tr>}
+                      </React.Fragment>);
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
           <section className={card} aria-label="How the loss is calculated" data-testid="lc-calc">
             <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">How it is calculated <span className="ml-2 text-fs-12 font-semibold text-slate-500">UPPH gap · ₹ {nf(X.rate)} per man-hour · rework ₹ {nf(X.reworkRs)} a piece</span></h3>
             <div className="overflow-x-auto">

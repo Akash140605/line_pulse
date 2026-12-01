@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lineTimeRs, reworkRate, DEFAULT_REWORK_RS, rs, rsShort, frozenMp, frozenOf, upphNow, FREEZE_MP } from '../src/utils/lossCost';
+import { lineTimeRs, reworkRate, DEFAULT_REWORK_RS, rs, rsShort, frozenMp, frozenOf, upphNow, FREEZE_MP, lossTree } from '../src/utils/lossCost';
 
 const hpr = { rate: 65, otFrom: '18:00', otX: 2 };
 const day = (date, rows, speedMin = 0, qty = 100) => ({ date, byLine: { 1: { rows, total: { speedMin, qty } } } });
@@ -73,5 +73,36 @@ describe('loss in rupees (UPPH gap)', () => {
     expect(rsShort(250000)).toBe('₹ 2.50 L');
     expect(rsShort(12500000)).toBe('₹ 1.25 Cr');
     expect(rs(null)).toBe('—');
+  });
+});
+
+// 01-12-2026: the bifurcation — every level adds up to the one above it
+describe('loss bifurcation tree', () => {
+  const total = { availRs: 6000, perfRs: 3000, qualRs: 1100, idleMin: 120, speedMin: 90, rework: 20 };
+  const T = lossTree({ total,
+    depts: [{ name: 'Prod', min: 60 }, { name: 'Maint', min: 40 }],
+    reasons: [{ name: 'Model change', dept: 'Prod', min: 45 }, { name: 'Motor jam', dept: 'Maint', min: 40 }],
+    slow: [{ name: 'WTT90', line: '1', min: 30 }, { name: 'WTT75', line: '2', min: 30 }],
+    stageDef: new Map([['LQC', new Map([['Scratch', 10], ['Dent', 5]])], ['FQC', new Map([['Leak', 3]])]]), rw: 55 });
+  const sum = (rows) => Math.round(rows.reduce((a, r) => a + r.rs, 0));
+  it('three kinds, each with its own ₹', () => { expect(T.map((x) => [x.key, x.rs])).toEqual([['A', 6000], ['P', 3000], ['Q', 1100]]); });
+  it('availability: departments add up to it; idle time not written is its own row', () => {
+    const A = T[0]; expect(sum(A.rows)).toBe(6000);
+    expect(A.rows.map((r) => [r.name, r.qty, Math.round(r.rs)])).toEqual([['Prod', 60, 3000], ['Maint', 40, 2000], ['Not written', 20, 1000]]);
+    const prod = A.rows[0]; expect(sum(prod.rows)).toBe(3000);
+    expect(prod.rows.map((r) => [r.name, r.qty, Math.round(r.rs)])).toEqual([['Model change', 45, 2250], ['Other / not written', 15, 750]]);
+  });
+  it('performance: the slow models and the rest of the speed loss add up to it', () => {
+    const P = T[1]; expect(sum(P.rows)).toBe(3000);
+    expect(P.rows.map((r) => [r.name, r.qty, Math.round(r.rs)])).toEqual([['WTT90 · L1', 30, 1000], ['WTT75 · L2', 30, 1000], ['Other slow running', 30, 1000]]);
+  });
+  it('quality: stage → defect, pieces without a stage are their own row', () => {
+    const Q = T[2]; expect(sum(Q.rows)).toBe(1100);
+    expect(Q.rows.map((r) => [r.name, r.qty, Math.round(r.rs)])).toEqual([['LQC', 15, 825], ['FQC', 3, 165], ['Not entered with a stage', 2, 110]]);
+    expect(Q.rows[0].rows.map((r) => [r.name, Math.round(r.rs)])).toEqual([['Scratch', 550], ['Dent', 275]]);
+  });
+  it('a time loss with nothing written still has a row', () => {
+    const t = lossTree({ total: { availRs: 0, perfRs: 500, qualRs: 0, idleMin: 0, speedMin: 0, rework: 0 } });
+    expect(t[1].rows.length).toBe(1); expect(Math.round(t[1].rows[0].rs)).toBe(500);
   });
 });

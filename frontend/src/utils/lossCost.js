@@ -85,7 +85,8 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
   const ids = (ids0 || []).map(String);
   const rw = reworkRate(cost), rate = Number(hpr.rate ?? 65);
   const depts = new Map(), reasons = new Map();
-  const slow = new Map(), defects = new Map(), stages = new Map();   // 30-11-2026: who and why of the performance and the quality loss too
+  const slow = new Map(), defects = new Map(), stages = new Map();
+  const stageDef = new Map();   // 01-12-2026: stage → defect → pieces (the bifurcation tree)   // 30-11-2026: who and why of the performance and the quality loss too
   const lines = ids.map((l) => {
     const A = availDash(R, [l]), P = perfDash(R, [l]);
     const T = lineTimeRs(R, l, setups, hpr, frozenOf(cost, l));
@@ -110,6 +111,7 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
         const dn = x.reason || 'Not given', sn = x.station || 'Not given';
         const a = defects.get(dn) || { name: dn, qty: 0, rs: 0 }; a.qty += q; a.rs += q * rw; defects.set(dn, a);
         const b = stages.get(sn) || { name: sn, qty: 0, rs: 0 }; b.qty += q; b.rs += q * rw; stages.set(sn, b);
+        const sd = stageDef.get(sn) || new Map(); sd.set(dn, (sd.get(dn) || 0) + q); stageDef.set(sn, sd);
       }
     }
     const o = oleSum((R?.days || []).map((d) => d.byLine?.[l]?.total));   // 30-11-2026: the line's OLE and its three factors of the period
@@ -122,7 +124,8 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
   const tMh = sum('mh'), tTarget = sum('target'), tMade = lines.reduce((a, x) => a + (x.mh > 0 ? x.days.reduce((p, d) => p + (d.mh > 0 ? d.qty : 0), 0) : 0), 0);
   const total = { mh: tMh, target: tTarget, tgtUpph: tMh > 0 && tTarget > 0 ? tTarget / tMh : null, achUpph: tMh > 0 ? tMade / tMh : null, availRs: sum('availRs'), perfRs: sum('perfRs'), qualRs: sum('qualRs'), lossRs: sum('lossRs'), idleMin: sum('idleMin'), speedMin: sum('speedMin'),
     rework: sum('rework'), noMpMin: sum('noMpMin'), estMin: sum('estMin'), lostPcs: anyPcs ? sum('lostPcs') : null, qty: sum('qty'), A: O.A ?? null, P: O.P ?? null, Q: O.Q ?? null, ole: O.ole ?? null };
-  return { lines, total, rate, reworkRs: rw, frozen: frozenMp(cost), otFrom: hpr.otFrom ?? '18:00', otX: Number(hpr.otX ?? 2),
+  const tree = lossTree({ total, depts: [...depts.values()], reasons: [...reasons.values()], slow: [...slow.values()], stageDef, rw });
+  return { lines, total, rate, reworkRs: rw, frozen: frozenMp(cost), tree, otFrom: hpr.otFrom ?? '18:00', otX: Number(hpr.otX ?? 2),
     slow: [...slow.values()].sort((a, b) => b.rs - a.rs || b.min - a.min), defects: [...defects.values()].sort((a, b) => b.qty - a.qty), stages: [...stages.values()].sort((a, b) => b.qty - a.qty),
     depts: [...depts.values()].sort((a, b) => b.rs - a.rs || b.min - a.min), reasons: [...reasons.values()].sort((a, b) => b.rs - a.rs || b.min - a.min) };
 }
@@ -141,4 +144,41 @@ export function upphNow({ made, target, hours, mp, rate = 65 }) {
   const mh = mp * hours;
   const gap = target > 0 ? Math.max(0, 1 - made / target) : 0;
   return { mh, tgtUpph: target > 0 ? target / mh : null, achUpph: made / mh, tgtUph: target > 0 ? target / hours : null, achUph: made / hours, lossRs: target > 0 ? mh * gap * rate : null };
+}
+
+/**
+ * 01-12-2026: the loss bifurcated — every level adds up to the one above it:
+ *   Total → Availability / Performance / Quality → department / model / stage → reason / defect.
+ * The ₹ of a level is shared among its rows by their minutes (pieces for quality); what the entries do not explain is its
+ * own row ("Not written", "Other slow running", "Not entered"), so nothing is lost and nothing is counted twice.
+ * → [{ key, name, rs, qty, unit, rows: [{ name, qty, rs, rows: [{ name, qty, rs }] }] }]
+ */
+export function lossTree({ total, depts = [], reasons = [], slow = [], stageDef = new Map(), rw = DEFAULT_REWORK_RS }) {
+  const share = (rows, parentRs) => { const sum = rows.reduce((a, r) => a + r.qty, 0); return rows.map((r) => ({ ...r, rs: sum > 0 ? (parentRs * r.qty) / sum : 0 })).sort((a, b) => b.rs - a.rs || b.qty - a.qty); };
+  // Availability: department → its reasons
+  const dRows = depts.filter((d) => d.min > 0).map((d) => {
+    const own = reasons.filter((r) => r.min > 0 && (r.dept || '') === d.name).map((r) => ({ name: r.name, qty: r.min }));
+    const rest = d.min - own.reduce((a, r) => a + r.qty, 0);
+    if (rest > 0.5 && own.length) own.push({ name: 'Other / not written', qty: rest });
+    return { name: d.name, qty: d.min, kids: own };
+  });
+  const idleSum = dRows.reduce((a, r) => a + r.qty, 0);
+  if ((total.idleMin || 0) - idleSum > 0.5) dRows.push({ name: 'Not written', qty: total.idleMin - idleSum, kids: [] });
+  const A = share(dRows, total.availRs || 0).map((d) => ({ name: d.name, qty: d.qty, rs: d.rs, rows: share(d.kids, d.rs) }));
+  // Performance: the slow models, the rest of the speed loss as its own row
+  const mRows = slow.filter((m) => m.min > 0).map((m) => ({ name: m.line ? `${m.name} · L${m.line}` : m.name, qty: m.min, kids: [] }));
+  const mSum = mRows.reduce((a, r) => a + r.qty, 0);
+  if ((total.speedMin || 0) - mSum > 0.5) mRows.push({ name: 'Other slow running', qty: total.speedMin - mSum, kids: [] });
+  if (!mRows.length && (total.perfRs || 0) > 0) mRows.push({ name: 'Short of the target (no idle time written, no slow model)', qty: 1, kids: [] });
+  const P = share(mRows, total.perfRs || 0).map((d) => ({ name: d.name, qty: d.qty, rs: d.rs, rows: [] }));
+  // Quality: stage → defect
+  const sRows = [...stageDef.entries()].map(([name, defs]) => ({ name, qty: [...defs.values()].reduce((a, b) => a + b, 0), kids: [...defs.entries()].map(([dn, q]) => ({ name: dn, qty: q })) }));
+  const sSum = sRows.reduce((a, r) => a + r.qty, 0);
+  if ((total.rework || 0) - sSum > 0) sRows.push({ name: 'Not entered with a stage', qty: total.rework - sSum, kids: [] });
+  const Q = share(sRows, total.qualRs || 0).map((d) => ({ name: d.name, qty: d.qty, rs: d.rs, rows: share(d.kids, d.rs) }));
+  return [
+    { key: 'A', name: 'Availability · idle time', rs: total.availRs || 0, qty: total.idleMin || 0, unit: 'min', rows: A },
+    { key: 'P', name: 'Performance · slow running', rs: total.perfRs || 0, qty: Math.max(total.speedMin || 0, mSum), unit: 'min', rows: P },
+    { key: 'Q', name: 'Quality · rework', rs: total.qualRs || 0, qty: total.rework || 0, unit: 'pcs', rows: Q },
+  ];
 }

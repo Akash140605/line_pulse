@@ -24,7 +24,9 @@ export const reworkRate = (cost) => (cost && Number.isFinite(Number(cost.rework)
 /** 01-12-2026 (plant): frozen manpower — one fixed head count per line for the loss / UPPH figures (instead of the Morning
  *  entry) until the admin switches the freeze off in Rates. */
 export const FREEZE_MP = { 1: 99, 2: 101, 3: 99, 4: 90 };
-export const frozenMp = (cost) => (cost && cost.freeze === false ? null : { ...FREEZE_MP, ...(cost?.mp || {}) });
+// 01-12-2026 (later): the calculation follows what was entered — the Morning entry's manpower; the freeze is used only when
+// the admin switches it on in Rates
+export const frozenMp = (cost) => (cost && cost.freeze === true ? { ...FREEZE_MP, ...(cost.mp || {}) } : null);
 export const frozenOf = (cost, line) => { const m = frozenMp(cost); const v = m ? Number(m[String(line)] ?? m[Number(line)]) : NaN; return Number.isFinite(v) && v > 0 ? v : null; };
 const mpOf = (setups, date, line) => { const v = setups?.[`${date}|${line}`]?.mp; return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); };
 

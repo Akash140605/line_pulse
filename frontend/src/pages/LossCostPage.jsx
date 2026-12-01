@@ -45,11 +45,11 @@ function Kpi({ name, value, sub, color, testid, share = null, factor }) {
 function Rates({ cost, rate, ids, onSaved }) {
   const [v, setV] = useState(String(reworkRate(cost)));
   // 01-12-2026: frozen manpower — one fixed head count per line for every figure of this page (and the live UPPH)
-  const [fz, setFz] = useState(cost?.freeze !== false);
+  const [fz, setFz] = useState(cost?.freeze === true);
   const [mp, setMp] = useState(() => ({ ...FREEZE_MP, ...(cost?.mp || {}) }));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
-  useEffect(() => { setV(String(reworkRate(cost))); setFz(cost?.freeze !== false); setMp({ ...FREEZE_MP, ...(cost?.mp || {}) }); }, [cost]);
+  useEffect(() => { setV(String(reworkRate(cost))); setFz(cost?.freeze === true); setMp({ ...FREEZE_MP, ...(cost?.mp || {}) }); }, [cost]);
   const save = async () => {
     setBusy(true); setMsg(null);
     try {
@@ -225,10 +225,10 @@ export default function LossCostPage() {
             </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-fs-13" data-testid="lc-tree-table">
-                <thead><tr><th className={`${th} text-left`}>Loss</th><th className={`${th} text-right`} style={{ width: 120 }}>Time / pieces</th><th className={`${th} text-right`} style={{ width: 130 }}>₹</th><th className={`${th} text-right`} style={{ width: 90 }}>% of total</th><th className={`${th} text-left`} style={{ width: '26%' }}>Share</th></tr></thead>
+                <thead><tr><th className={`${th} text-left`}>Loss</th><th className={`${th} text-right`} style={{ width: 150 }} title="Availability and Performance: lost hours · Quality: reworked pieces">Lost time (Quality: pieces)</th><th className={`${th} text-right`} style={{ width: 130 }}>₹</th><th className={`${th} text-right`} style={{ width: 90 }}>% of total</th><th className={`${th} text-left`} style={{ width: '26%' }}>Share</th></tr></thead>
                 <tbody>
                   <tr className="font-extrabold" style={{ background: '#1F3864', color: '#fff' }} data-testid="lc-tree-total">
-                    <td className="px-2 py-1.5">Total loss</td><td className="px-2 py-1.5 text-right font-mono">{hrs(t.idleMin + t.speedMin)} · {nf(t.rework)} pcs</td><td className="px-2 py-1.5 text-right font-mono">{rs(t.lossRs)}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td className="px-2 py-1.5" />
+                    <td className="px-2 py-1.5">Total loss</td><td className="px-2 py-1.5 text-right font-mono" title="Lost time: idle time + slow running. The reworked pieces are counted under Quality.">{hrs(t.idleMin + t.speedMin)}</td><td className="px-2 py-1.5 text-right font-mono">{rs(t.lossRs)}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td className="px-2 py-1.5" />
                   </tr>
                   {X.tree.map((K) => {
                     const color = C[K.key]; const u = (q) => (K.unit === 'min' ? hrs(q) : `${nf(q)} pcs`); const pct = (v) => (t.lossRs > 0 ? `${((v / t.lossRs) * 100).toFixed(1)}%` : '—');

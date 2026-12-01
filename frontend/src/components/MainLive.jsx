@@ -384,7 +384,11 @@ export default function MainLive({ tv = false }) {
           if (hourTarget != null && h != null && plan?.noTarget?.[h]) hourTarget = hourTargets?.[h] ?? null;
           // UPPH so far: the shift hours only (pieces made before / after the shift have no target and no planned hours)
           let upph = null;
-          const fmp = !tv && isAdmin && !l.backup ? frozenOf(costCfg, l.line) : null;
+          // manpower: the day's Morning entry of the line; the frozen head count only when the admin switched the freeze on
+          const entMp = Number(daySetups?.[`${focusDay}|${l.line}`]?.mp);
+          const frz = frozenOf(costCfg, l.line);
+          const fmp = !tv && isAdmin && !l.backup ? (frz || (Number.isFinite(entMp) && entMp > 0 ? entMp : null)) : null;
+          if (!tv && isAdmin && !l.backup && !fmp) upph = { none: true };   // no Morning entry yet today: say so instead of a number
           if (fmp && ls.shift && hourTargets) {
             const sh = shiftHours(ls.shift); const endH = tMin != null ? Math.floor(tMin / 60) : 99;
             let made = 0, target = 0, secs = 0;
@@ -395,7 +399,7 @@ export default function MainLive({ tv = false }) {
               secs += workSecInHour(ls.shift, hh, tMin != null && hh === endH ? tMin : null) || 0;
             }
             const u = upphNow({ made, target, hours: secs / 3600, mp: fmp, rate: mhRate });
-            if (u) upph = { ...u, mp: fmp, made, target: Math.round(target), hours: secs / 3600, rate: mhRate };
+            if (u) upph = { ...u, mp: fmp, frozen: !!frz, made, target: Math.round(target), hours: secs / 3600, rate: mhRate };
           }
           return (
             <div key={l.line} className={`min-h-0 min-w-0 h-full ${span}`}>

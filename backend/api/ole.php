@@ -406,7 +406,8 @@ function ole_cost_clean($in): array
     $mp = OLE_FREEZE_MP;
     foreach ((array)($in['mp'] ?? []) as $l => $n) if ((int)$l >= 1 && (int)$l <= 20 && is_numeric($n) && (int)$n >= 1 && (int)$n <= 1000) $mp[(string)(int)$l] = (int)$n;
     ksort($mp);
-    return ['rework' => $v, 'freeze' => array_key_exists('freeze', $in) ? !empty($in['freeze']) : true, 'mp' => $mp];
+    // 01-12-2026 (later): off unless the admin switches it on — the calculation follows the Morning entry's manpower
+    return ['rework' => $v, 'freeze' => !empty($in['freeze']), 'mp' => $mp];
 }
 
 $body = store_begin();

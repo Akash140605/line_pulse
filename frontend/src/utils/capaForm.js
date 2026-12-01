@@ -11,9 +11,12 @@ export function capaHead(h = {}) {
   return {
     company: txt(h?.company, 80, 'DIXON TECHNOLOGIES INDIA LIMITED'),
     title: txt(h?.title, 80, 'CORRECTIVE AND PREVENTIVE ACTION PLAN'),
-    docNo: txt(h?.docNo, 40, 'DIXON/MAINT/05/20'),
-    revNo: txt(h?.revNo, 10, '0'),
-    revDate: txt(h?.revDate, 20, '01-01-2020'),
+    // 01-12-2026 (plant): Doc. no. DIX/WM/PRD/03 · Effective 01.12.2026 · Rev 00 · revision date blank. The values of the
+    // form before (DIXON/MAINT/05/20, rev 0, 01-01-2020) count as "not set", so every login gets the new header.
+    docNo: (() => { const v = txt(h?.docNo, 40, ''); return !v || v === 'DIXON/MAINT/05/20' ? 'DIX/WM/PRD/03' : v; })(),
+    revNo: (() => { const v = txt(h?.revNo, 10, ''); return !v || v === '0' ? '00' : v; })(),
+    revDate: (() => { const v = txt(h?.revDate, 20, ''); return v === '01-01-2020' ? '' : v; })(),
+    effective: txt(h?.effective, 20, '01.12.2026'),
     hall: txt(h?.hall, 40, ''),
   };
 }
@@ -34,6 +37,7 @@ export function capaRows(r = {}, head = {}) {
     equip: c.equip || '',
     date: dmy(r.date),
     hall: c.hall || H.hall || '',
+    line: r.line != null && r.line !== '' ? `Line ${r.line}` : '',   // 01-12-2026: the form shows the line where it had the hall no.
     problem: c.problem || `${KIND[r.kind] || 'Loss'}: ${r.reason || ''} — Line ${r.line ?? ''}, ${dmy(r.date)}`.trim(),
     correction: c.correction || '',
     whys,
@@ -106,11 +110,12 @@ function drawHead(ctx, H, page, pages) {
   const t2 = linesH(ctx, H.title, c2 - 12, 14, true);
   textIn(ctx, H.title, x0 + c1 + 6, y0 + (h - t2) / 2, c2 - 12, { size: 14, bold: true, align: 'center' });
   const xr = x0 + c1 + c2, lw = 62;
-  ctx.beginPath(); ctx.moveTo(xr, y0 + h / 2); ctx.lineTo(xr + c3, y0 + h / 2); ctx.moveTo(xr + lw, y0); ctx.lineTo(xr + lw, y0 + h); ctx.stroke();
-  textIn(ctx, 'DOC. No', xr + 4, y0 + 6, lw - 8, { size: 9, bold: true });
-  textIn(ctx, H.docNo, xr + lw + 4, y0 + 6, c3 - lw - 8, { size: 9.5, bold: true });
-  textIn(ctx, 'PAGE NO', xr + 4, y0 + h / 2 + 6, lw - 8, { size: 9, bold: true });
-  textIn(ctx, `${String(page).padStart(2, '0')} OF ${pages}`, xr + lw + 4, y0 + h / 2 + 6, c3 - lw - 8, { size: 9.5, bold: true });
+  const rh = h / 3;
+  ctx.beginPath(); for (const k of [1, 2]) { ctx.moveTo(xr, y0 + rh * k); ctx.lineTo(xr + c3, y0 + rh * k); } ctx.moveTo(xr + lw, y0); ctx.lineTo(xr + lw, y0 + h); ctx.stroke();
+  [['DOC. No', H.docNo], ['EFFECTIVE', H.effective], ['PAGE NO', `${String(page).padStart(2, '0')} OF ${pages}`]].forEach(([l, v], k) => {
+    textIn(ctx, l, xr + 4, y0 + rh * k + 2.5, lw - 8, { size: 8.5, bold: true });
+    textIn(ctx, v, xr + lw + 4, y0 + rh * k + 2.5, c3 - lw - 8, { size: 9, bold: true });
+  });
   return y0 + h;
 }
 
@@ -124,10 +129,10 @@ function drawForm(ctx, F, page, pages, size, grow = 0) {   // grow: extra height
   box(ctx, x0, y, c1, h2); box(ctx, x0 + c1, y, c2, h2); box(ctx, x0 + c1 + c2, y, c3, h2);
   textIn(ctx, `STAGE -  ${F.equip}`, x0 + 6, y + 5, c1 - 12, { size: 10, bold: true });
   textIn(ctx, `DATE  -  ${F.date}`, x0 + 6, y + 19, c1 - 12, { size: 10, bold: true });
-  textIn(ctx, `HALL NO-  ${F.hall}`, x0 + c1 + 6, y + 11, c2 - 12, { size: 11, bold: true });
+  textIn(ctx, `LINE -  ${F.line || F.hall || ''}`, x0 + c1 + 6, y + 11, c2 - 12, { size: 11, bold: true });
   const xr = x0 + c1 + c2, a = 62, b = 30, c = 42;
   ctx.beginPath(); for (const dx of [a, a + b, a + b + c]) { ctx.moveTo(xr + dx, y); ctx.lineTo(xr + dx, y + h2); } ctx.stroke();
-  textIn(ctx, 'REVISE NO.', xr + 3, y + 11, a - 6, { size: 9, bold: true, align: 'center' });
+  textIn(ctx, 'REV.', xr + 3, y + 11, a - 6, { size: 9, bold: true, align: 'center' });
   textIn(ctx, F.head.revNo, xr + a + 2, y + 11, b - 4, { size: 10, align: 'center' });
   textIn(ctx, 'REV Date', xr + a + b + 2, y + 11, c - 4, { size: 9, bold: true, align: 'center' });
   textIn(ctx, F.head.revDate, xr + a + b + c + 2, y + 11, c3 - a - b - c - 4, { size: 9.5, align: 'center' });
@@ -143,7 +148,7 @@ function drawForm(ctx, F, page, pages, size, grow = 0) {   // grow: extra height
   };
   const band = (label) => { const h = size * 1.25 + 2 * P; box(ctx, x0, y, W, h); ctx.fillStyle = '#F2F2F2'; ctx.fillRect(x0 + 0.5, y + 0.5, W - 1, h - 1); ctx.fillStyle = '#000'; textIn(ctx, label, x0 + P, y + P, W - 2 * P, { size, bold: true }); y += h; };
   full('Identification of Problem', F.problem, 30);
-  full('Correction', F.correction, 26);
+  full('Containment action', F.correction, 26);   // 01-12-2026 (plant): was "Correction"
   band('Why- why Analysis');
   const qW = W * 0.55, ansL = 30;
   F.whys.forEach((w, k) => {

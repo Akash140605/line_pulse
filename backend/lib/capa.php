@@ -41,9 +41,12 @@ function capa_head($h): array
     return [
         'company' => $t($h['company'] ?? '', 80, 'DIXON TECHNOLOGIES INDIA LIMITED'),
         'title' => $t($h['title'] ?? '', 80, 'CORRECTIVE AND PREVENTIVE ACTION PLAN'),
-        'docNo' => $t($h['docNo'] ?? '', 40, 'DIXON/MAINT/05/20'),
-        'revNo' => $t($h['revNo'] ?? '', 10, '0'),
-        'revDate' => $t($h['revDate'] ?? '', 20, '01-01-2020'),
+        // 01-12-2026 (plant): Doc. no. DIX/WM/PRD/03 · Effective 01.12.2026 · Rev 00 · revision date blank; the header of the
+        // form before (DIXON/MAINT/05/20, rev 0, 01-01-2020) counts as not set
+        'docNo' => (function ($v) { return $v === '' || $v === 'DIXON/MAINT/05/20' ? 'DIX/WM/PRD/03' : $v; })(capa_txt($h['docNo'] ?? '', 40)),
+        'revNo' => (function ($v) { return $v === '' || $v === '0' ? '00' : $v; })(capa_txt($h['revNo'] ?? '', 10)),
+        'revDate' => (function ($v) { return $v === '01-01-2020' ? '' : $v; })(capa_txt($h['revDate'] ?? '', 20)),
+        'effective' => $t($h['effective'] ?? '', 20, '01.12.2026'),
         'hall' => capa_txt($h['hall'] ?? '', 40),
     ];
 }

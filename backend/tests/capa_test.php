@@ -15,7 +15,9 @@ ok('dates: only YYYY-MM-DD', $c['caTarget'] === '2026-11-30' && $c['paTarget'] =
 ok('implemented: yes / no / partly only', $c['implemented'] === 'yes' && capa_clean(['implemented' => 'maybe'])['implemented'] === '');
 ok('unknown fields dropped', !array_key_exists('x', $c));
 $h = capa_head(['docNo' => ' DIXON/QA/01 ', 'revNo' => '']);
-ok('form header: own doc no, defaults for the rest', $h['docNo'] === 'DIXON/QA/01' && $h['revNo'] === '0' && $h['company'] === 'DIXON TECHNOLOGIES INDIA LIMITED');
+ok('form header: own doc no, defaults for the rest', $h['docNo'] === 'DIXON/QA/01' && $h['revNo'] === '00' && $h['company'] === 'DIXON TECHNOLOGIES INDIA LIMITED');
+$h0 = capa_head(['docNo' => 'DIXON/MAINT/05/20', 'revNo' => '0', 'revDate' => '01-01-2020']);
+ok('form header 01-12-2026: DIX/WM/PRD/03 · Rev 00 · revision date blank · effective 01.12.2026 (the old header counts as not set)', $h0['docNo'] === 'DIX/WM/PRD/03' && $h0['revNo'] === '00' && $h0['revDate'] === '' && $h0['effective'] === '01.12.2026');
 ok('form header default', capa_head(null)['title'] === 'CORRECTIVE AND PREVENTIVE ACTION PLAN');
 echo $fail ? "FAILED $fail\n" : "ALL OK\n";
 exit($fail ? 1 : 0);

@@ -6905,10 +6905,22 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
   .lp-seg > button { flex: 0 0 auto; }
 }
 /* 01-12-2026: the TV (one line on the screen) — the Target / Actual / Achieved table fills its box: sizes follow the box
-   width and the screen height instead of stopping at a fixed pixel size */
-.lp-tvt-big .lp-tvt-fh { font-size: calc(min(3.6cqw, 3vh) * var(--fs-tv,1)); }
-.lp-tvt-big .lp-tvt-fl { font-size: calc(min(4.6cqw, 3.6vh) * var(--fs-tv,1)); }
-.lp-tvt-big .lp-tvt-ft { font-size: calc(min(8cqw, 6.5vh, 35cqw / var(--n, 3)) * var(--fs-tv,1)); }
-.lp-tvt-big .lp-tvt-fa { font-size: calc(min(11cqw, 8.5vh, 35cqw / var(--n, 3)) * var(--fs-tv,1)); }   /* --n = the number of characters: a 4-digit number still fits its column */
-.lp-tvt-big .lp-tvt-fp { font-size: calc(min(5.6cqw, 4.6vh) * var(--fs-tv,1)); padding: 3px 14px !important; }
-.lp-tvt-big .lp-tvt-foot { font-size: calc(min(3cqw, 2.4vh) * var(--fs-tv,1)) !important; }
+   width and the screen height instead of stopping at a fixed pixel size. Each size is written twice: first with screen
+   units (vw / vh — every TV browser knows them; the table is about 30 % of the screen wide), then with the box's own
+   units (cqw) for browsers that have them. The TV stage is drawn at a base width and scaled up (--tv-k), so a size in
+   screen units is divided by that scale. --n = the number of characters, so a 4-digit number still fits its column. */
+.lp-tvt-big .lp-tvt-fh { font-size: calc(min(calc(1.1vw / var(--tv-k, 1)), calc(3vh / var(--tv-k, 1))) * var(--fs-tv,1)); font-size: calc(min(3.6cqw, calc(3vh / var(--tv-k, 1))) * var(--fs-tv,1)); }
+.lp-tvt-big .lp-tvt-fl { font-size: calc(min(calc(1.4vw / var(--tv-k, 1)), calc(3.6vh / var(--tv-k, 1))) * var(--fs-tv,1)); font-size: calc(min(4.6cqw, calc(3.6vh / var(--tv-k, 1))) * var(--fs-tv,1)); }
+.lp-tvt-big .lp-tvt-ft { font-size: calc(min(calc(2.4vw / var(--tv-k, 1)), calc(6.5vh / var(--tv-k, 1)), calc(10.5vw / var(--tv-k, 1)) / var(--n, 3)) * var(--fs-tv,1)); font-size: calc(min(8cqw, calc(6.5vh / var(--tv-k, 1)), 35cqw / var(--n, 3)) * var(--fs-tv,1)); }
+.lp-tvt-big .lp-tvt-fa { font-size: calc(min(calc(3.3vw / var(--tv-k, 1)), calc(8.5vh / var(--tv-k, 1)), calc(10.5vw / var(--tv-k, 1)) / var(--n, 3)) * var(--fs-tv,1)); font-size: calc(min(11cqw, calc(8.5vh / var(--tv-k, 1)), 35cqw / var(--n, 3)) * var(--fs-tv,1)); }
+.lp-tvt-big .lp-tvt-fp { font-size: calc(min(calc(1.7vw / var(--tv-k, 1)), calc(4.6vh / var(--tv-k, 1))) * var(--fs-tv,1)); font-size: calc(min(5.6cqw, calc(4.6vh / var(--tv-k, 1))) * var(--fs-tv,1)); padding: 3px 14px !important; }
+.lp-tvt-big .lp-tvt-foot { font-size: calc(min(calc(0.9vw / var(--tv-k, 1)), calc(2.4vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+/* the TV's Models today list and the Qty of the running model: sizes follow the screen too */
+.lp-tvm-big .lp-tvm-title { font-size: calc(min(calc(1.5vw / var(--tv-k, 1)), calc(3.2vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+.lp-tvm-big .lp-tvm-name { font-size: calc(min(calc(1.45vw / var(--tv-k, 1)), calc(3vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+.lp-tvm-big .lp-tvm-co { font-size: calc(min(calc(0.95vw / var(--tv-k, 1)), calc(2vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+.lp-tvm-big .lp-tvm-qty { font-size: calc(min(calc(2.1vw / var(--tv-k, 1)), calc(4.2vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+.lp-tvm-big .lp-tvm-pcs { font-size: calc(min(calc(0.95vw / var(--tv-k, 1)), calc(2vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+.lp-tvm-big .lp-mrow { padding-top: calc(0.5vh / var(--tv-k, 1)) !important; padding-bottom: calc(0.5vh / var(--tv-k, 1)) !important; }
+.lp-tvq-big { font-size: calc(min(calc(1.5vw / var(--tv-k, 1)), calc(3vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+.lp-tvq-big > span { font-size: calc(min(calc(2.6vw / var(--tv-k, 1)), calc(5.2vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }

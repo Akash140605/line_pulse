@@ -8,7 +8,10 @@ const rec = { date: '2026-11-24', line: 1, kind: 'loss', reason: 'Carton box sho
 
 describe('CAPA form', () => {
   it('header: defaults and own values', () => {
-    expect(capaHead({})).toMatchObject({ company: 'DIXON TECHNOLOGIES INDIA LIMITED', title: 'CORRECTIVE AND PREVENTIVE ACTION PLAN', docNo: 'DIXON/MAINT/05/20', revNo: '0', revDate: '01-01-2020' });
+    expect(capaHead({})).toMatchObject({ company: 'DIXON TECHNOLOGIES INDIA LIMITED', title: 'CORRECTIVE AND PREVENTIVE ACTION PLAN', docNo: 'DIX/WM/PRD/03', revNo: '00', revDate: '', effective: '01.12.2026' });
+    // the header of the form before counts as not set
+    expect(capaHead({ docNo: 'DIXON/MAINT/05/20', revNo: '0', revDate: '01-01-2020' })).toMatchObject({ docNo: 'DIX/WM/PRD/03', revNo: '00', revDate: '' });
+    expect(capaHead({ revNo: '02', revDate: '05-01-2027', effective: '01.01.2027' })).toMatchObject({ revNo: '02', revDate: '05-01-2027', effective: '01.01.2027' });
     expect(capaHead({ docNo: ' QA/7 ' }).docNo).toBe('QA/7');
   });
   it('rows of the paper form from an RCA', () => {

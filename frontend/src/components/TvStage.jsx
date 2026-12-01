@@ -101,7 +101,7 @@ export default function TvStage({ base = 1280, title, onClose, children, fill = 
   const close = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* ignore */ } onClose(); };
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`TV mode — ${title}`} data-tv-look={look.theme} data-tv-style={look.style} data-tv-light={TV_LOOKS[look.theme].light ? '1' : undefined} style={lookStyle} className={`fixed inset-0 z-[200] bg-blue-950 overflow-hidden ${idle ? 'cursor-none' : ''}`}>
+    <div role="dialog" aria-modal="true" aria-label={`TV mode — ${title}`} data-tv-look={look.theme} data-tv-style={look.style} data-tv-light={TV_LOOKS[look.theme].light ? '1' : undefined} style={{ ...lookStyle, '--tv-k': scale || 1 }} className={`fixed inset-0 z-[200] bg-blue-950 overflow-hidden ${idle ? 'cursor-none' : ''}`}>
       {fill ? (
         <div className="absolute left-0 top-0" style={{ width, height: Math.max(300, (vh || 720) / (scale || 1)), transform: `scale(${scale})`, transformOrigin: 'top left' }}>
           <div ref={inner} className="h-full p-3">{children}</div>

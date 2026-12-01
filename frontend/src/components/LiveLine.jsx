@@ -1037,7 +1037,7 @@ function ModelDayDrawer({ name, list, hourModels, total, running, lineName, date
 
 // 30-11-2026: the fit strip is ALWAYS the same — 3 rows of one tile size, whatever the number of models (more: the rows roll; fewer: the room stays)
 const FIT_ROWS = 3, FIT_ROW_H = 26, FIT_BOX = FIT_ROWS * FIT_ROW_H + (FIT_ROWS - 1) * 4;
-function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, fit = false, maxH = null, onPick = null, extra = null }) {
+function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, fit = false, maxH = null, onPick = null, extra = null, tvBig = false }) {
   // fit: in the order the models ran today (first one first); the other strips keep biggest first
   const list = useMemo(() => (fit && list0.some((m) => m.seq != null) ? [...list0].sort((a, b) => String(a.seq ?? '99').localeCompare(String(b.seq ?? '99'))) : list0), [list0, fit]);   // fit (30-11-2026): only as high as its rows, small heading
   // fits: the rows as they are. More models than fit: the list rolls slowly upwards (and round again), nothing is cut off.
@@ -1139,10 +1139,10 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
         <li key={k} className={`lp-mrow rounded-md shrink-0 ${sm ? 'px-1.5 py-[1px]' : 'px-2 py-1'} ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs`}>
           <div className="flex items-baseline gap-1.5 min-w-0">
             <span className="min-w-0 flex-1 truncate leading-tight">
-              {m.company && <span className={`mr-1 font-sans font-extrabold uppercase tracking-wide text-sky-300 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>{m.company}</span>}
-              <span className={`font-mono font-bold text-slate-100 ${sm ? 'text-fs-12' : m.name.length > 18 ? 'text-fs-15' : 'text-fs-17'}`}>{m.name}</span>{on && <span className="lp-run-badge ml-1.5 align-middle">RUNNING</span>}
+              {m.company && <span className={`lp-tvm-co mr-1 font-sans font-extrabold uppercase tracking-wide text-sky-300 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>{m.company}</span>}
+              <span className={`lp-tvm-name font-mono font-bold text-slate-100 ${sm ? 'text-fs-12' : m.name.length > 18 ? 'text-fs-15' : 'text-fs-17'}`}>{m.name}</span>{on && <span className="lp-run-badge ml-1.5 align-middle">RUNNING</span>}
             </span>
-            <span className="shrink-0 whitespace-nowrap leading-none"><span className={`font-mono tabular-nums font-extrabold text-white ${sm ? 'text-fs-14' : 'text-fs-20'}`}>{m.qty.toLocaleString('en-IN')}</span><span className={`ml-0.5 font-bold text-sky-200 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>pcs</span></span>
+            <span className="shrink-0 whitespace-nowrap leading-none"><span className={`lp-tvm-qty font-mono tabular-nums font-extrabold text-white ${sm ? 'text-fs-14' : 'text-fs-20'}`}>{m.qty.toLocaleString('en-IN')}</span><span className={`lp-tvm-pcs ml-0.5 font-bold text-sky-200 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>pcs</span></span>
           </div>
           <div className={`${sm ? 'mt-px h-[2px]' : 'mt-0.5 h-1'} rounded-full bg-white/10 overflow-hidden`} aria-hidden><div className="h-full rounded-full" style={{ width: `${(m.qty / top) * 100}%`, background: on ? 'linear-gradient(90deg,#38BDF8,#34D399)' : 'linear-gradient(90deg,#2E75B6,#7DD3FC)' }} /></div>
         </li>
@@ -1166,9 +1166,9 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
     );
   };
   return (
-    <div className={`rounded-xl bg-white/[.07] border border-white/10 min-w-0 min-h-0 overflow-hidden flex flex-col ${sm ? 'px-1.5 py-1' : fit ? 'px-2.5 py-1.5' : 'px-3 py-2'}`} style={undefined} aria-label="Models today">
+    <div className={`${tvBig ? 'lp-tvm-big' : ''} rounded-xl bg-white/[.07] border border-white/10 min-w-0 min-h-0 overflow-hidden flex flex-col ${sm ? 'px-1.5 py-1' : fit ? 'px-2.5 py-1.5' : 'px-3 py-2'}`} style={undefined} aria-label="Models today">
       <div className={`flex ${sm ? 'flex-nowrap' : 'flex-wrap'} items-baseline justify-between gap-x-2 shrink-0`}>
-        <span className={`${sm || fit ? 'text-fs-13' : 'text-fs-18'} leading-tight font-extrabold uppercase tracking-wide text-white/90 whitespace-nowrap`}>{sm ? 'Models' : fit ? `Models today · ${list.length}` : 'Models today'}</span>
+        <span className={`lp-tvm-title ${sm || fit ? 'text-fs-13' : 'text-fs-18'} leading-tight font-extrabold uppercase tracking-wide text-white/90 whitespace-nowrap`}>{sm ? 'Models' : fit ? `Models today · ${list.length}` : 'Models today'}</span>
         {extra}
       </div>
       <div ref={boxRef} className={`relative min-h-0 overflow-hidden ${clipNow ? '' : 'flex-1'} ${sm || fit ? 'mt-0.5' : 'mt-1.5'}`} style={fit ? { height: FIT_BOX, flex: 'none' } : clipNow ? { height: clipNow } : undefined}>
@@ -1482,7 +1482,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
         {['', 'Target', 'Actual', 'Achieved'].map((h, i) => <span key={`h${i}`} className={`lp-tvt-h lp-tvt-fh bg-white/10 border-b border-white/15 text-sky-100 ${i ? 'lp-tvt-c' : ''}`}>{h}</span>)}
         {rows.map(([lab, t, a, c, hint], r) => (
           <React.Fragment key={lab}>
-            <span title={hint} data-testid={r === 2 ? 'cycle-row' : undefined} role={r === 2 && openCyc ? 'button' : undefined} tabIndex={r === 2 && openCyc ? 0 : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} onKeyDown={r === 2 && openCyc ? (e) => e.key === 'Enter' && openCyc() : undefined} className={`lp-tvt-lab lp-tvt-fl text-sky-100 ${r < 2 ? 'border-b border-white/10' : ''}`} style={r === 2 ? { cursor: openCyc ? 'pointer' : undefined, lineHeight: 1.05, whiteSpace: 'nowrap', fontSize: '0.88em' } : undefined}>{r === 2 ? <span>Model<br />cycle time</span> : lab}</span>
+            <span title={hint} data-testid={r === 2 ? 'cycle-row' : undefined} role={r === 2 && openCyc ? 'button' : undefined} tabIndex={r === 2 && openCyc ? 0 : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} onKeyDown={r === 2 && openCyc ? (e) => e.key === 'Enter' && openCyc() : undefined} className={`lp-tvt-lab lp-tvt-fl text-sky-100 ${r < 2 ? 'border-b border-white/10' : ''}`} style={r === 2 ? { cursor: openCyc ? 'pointer' : undefined, lineHeight: 1.05, whiteSpace: 'nowrap', fontSize: '0.88em' } : undefined}>{r === 2 ? <span style={{ whiteSpace: 'nowrap' }}>Model<br />cycle time</span> : lab}</span>
             <span title={hint} className={`lp-tvt-c lp-tvt-t lp-tvt-ft font-mono tabular-nums text-sky-300 ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ '--n': String(t).length }} data-testid={r === 0 ? 'tv-today-target' : undefined}>{t}</span>
             <span title={hint} onClick={r === 2 && openCyc ? openCyc : undefined} className={`lp-tvt-c lp-tvt-a lp-tvt-fa font-mono tabular-nums text-white ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ '--n': String(a).length, cursor: r === 2 && openCyc ? 'pointer' : undefined, textDecoration: r === 2 && openCyc && cyc > 0 ? 'underline dotted' : undefined, textUnderlineOffset: 4 }}>{a}</span>
             <span title={hint} className={`lp-tvt-c ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="lp-tvt-ft font-mono font-bold text-sky-100">—</span> : pill(c)}</span>
@@ -1561,13 +1561,13 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                   {(company || segment) && <span className="text-fs-18 font-extrabold uppercase tracking-wide text-slate-300 truncate">{company}{company && segment ? ' · ' : ''}{segment && <span className="text-sky-200" aria-label={`Segment ${segment}`}>{segment}</span>}</span>}
                   <span className={`font-mono font-extrabold text-white break-words ${(model || '').length > 22 ? 'text-fs-20' : (model || '').length > 13 ? 'text-fs-24' : 'text-fs-30'}`}>{model ? wrapCode(model) : '—'}</span>
                 </span>
-                {modelQty != null && <span className="ml-auto shrink-0 rounded-lg bg-white/10 px-3 py-1 text-fs-20 font-extrabold uppercase tracking-wide text-sky-100" aria-label={`Running model qty ${modelQty}`}>Qty <span className="font-mono text-fs-30 text-white">{modelQty.toLocaleString('en-IN')}</span></span>}
+                {modelQty != null && <span className="lp-tvq-big ml-auto shrink-0 rounded-lg bg-white/10 px-3 py-1 text-fs-20 font-extrabold uppercase tracking-wide text-sky-100" aria-label={`Running model qty ${modelQty}`}>Qty <span className="font-mono text-fs-30 text-white">{modelQty.toLocaleString('en-IN')}</span></span>}
               </div>
               <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
                 <Scene uid={uid} compact active={running} hourQty={hourShown} cartons={cartons} flashKey={last.key} deltaN={last.n} onDone={removeCarton} model={model} company={company} loaded={shown} />
               </div>
             </div>
-            <TvModels list={modelsToday} running={model} total={total} />
+            <TvModels tvBig list={modelsToday} running={model} total={total} />
             <div className="grid grid-cols-2 grid-rows-2 gap-2 min-h-0">{tilesTv}</div>
           </div>
           <div className="flex-[0.8] min-h-0 rounded-xl bg-white/[.07] border border-white/10 px-3.5 py-3 lp-tvbars">
@@ -1638,11 +1638,9 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
           </div>
           {/* 30-11-2026: the models in two columns and a lower strip (was a third of the card) — the hour bars get the room */}
           {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels extra={upph && (upph.none ? <span data-testid="live-upph-none" className="whitespace-nowrap text-fs-12 font-semibold text-sky-100" style={{ opacity: 0.8 }} title="UPH / UPPH / Loss ₹ need the manpower of today — fill the Morning entry of this line">UPPH — Morning entry not filled</span> :
-            <span data-testid="live-upph" className="whitespace-nowrap text-fs-13 font-semibold text-sky-100" title={`UPPH = pieces ÷ man-hours. Man-hours so far = ${upph.mp} people (${upph.frozen ? 'frozen manpower' : upph.stdUsed ? 'standard manpower — the Morning entry is not filled' : 'Morning entry'}) × ${upph.hours.toFixed(2)} h worked = ${upph.mh.toFixed(1)}.\nTarget ${upph.target} pcs → ${upph.tgtUpph == null ? '—' : upph.tgtUpph.toFixed(2)} · made ${upph.made} pcs → ${upph.achUpph.toFixed(2)}.\nLoss ₹ = (Tgt UPPH − Ach UPPH) × man-hours ÷ Tgt UPPH × ₹ ${upph.rate} (shift hours only).`}>
-              UPH <b className="font-mono text-white">{Math.round(upph.achUph)}</b><span className="opacity-70">/{upph.tgtUph == null ? '—' : Math.round(upph.tgtUph)}</span>
-              <span style={{ margin: '0 6px', opacity: 0.5 }}>·</span>UPPH <b className="font-mono" style={{ color: upph.tgtUpph != null && upph.achUpph < upph.tgtUpph ? '#DC2626' : '#059669' }}>{upph.achUpph.toFixed(2)}</b><span className="opacity-70">/{upph.tgtUpph == null ? '—' : upph.tgtUpph.toFixed(2)}</span>
-              <span style={{ margin: '0 6px', opacity: 0.5 }}>·</span>Loss <b className="font-mono" style={{ color: upph.lossRs > 0 ? '#DC2626' : '#059669' }}>{upph.lossRs == null ? '—' : `₹ ${Math.round(upph.lossRs).toLocaleString('en-IN')}`}</b>
-              <span className="ml-1.5 opacity-70">M/P {upph.mp}{upph.stdUsed ? ' std.' : ''}</span>
+            <span data-testid="live-upph" className="whitespace-nowrap text-fs-13 font-semibold text-sky-100" title={`Manpower of the day: ${upph.frozen ? 'frozen' : upph.stdUsed ? 'standard (the Morning entry is not filled)' : 'Morning entry'}. UPPH = pieces ÷ man-hours. Man-hours so far = ${upph.mp} people (${upph.frozen ? 'frozen manpower' : upph.stdUsed ? 'standard manpower — the Morning entry is not filled' : 'Morning entry'}) × ${upph.hours.toFixed(2)} h worked = ${upph.mh.toFixed(1)}.\nTarget ${upph.target} pcs → ${upph.tgtUpph == null ? '—' : upph.tgtUpph.toFixed(2)} · made ${upph.made} pcs → ${upph.achUpph.toFixed(2)}.\nLoss ₹ = (Tgt UPPH − Ach UPPH) × man-hours ÷ Tgt UPPH × ₹ ${upph.rate} (shift hours only).`}>
+              {/* 01-12-2026: UPH / UPPH / Loss are on the Loss in ₹ page only — the card shows the manpower of the day */}
+              <span>M/P <b className="font-mono text-white">{upph.mp}</b>{upph.stdUsed ? ' std.' : ''}</span>
             </span>)} fit maxH={Math.max(96, Math.round(wbox.h * 0.38))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} onPick={setPickM} /></div>}
           <div className={`${tall ? 'lp-bars-tall' : 'flex-1'} min-h-0 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0`} style={wideLow ? { flex: '1.2 1 0%' } : tall ? { flex: '1 1 0%' } : undefined}>
             <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} fitHours={tall} std />

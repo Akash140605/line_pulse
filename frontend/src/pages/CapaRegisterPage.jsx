@@ -75,13 +75,13 @@ export default function CapaRegisterPage() {
     catch (e) { setErr(`PDF could not be made: ${e.message}`); } finally { setPdfBusy(''); }
   };
   const excel = () => {
-    const H = ['Date', 'Line', 'Type', 'Reason', 'Department', 'Stage / fixture', 'Hall', 'Problem', 'Correction', 'Why 1', 'Why 2', 'Why 3', 'Why 4', 'Why 5', 'Root cause', 'Corrective action', 'CA target', 'CA responsibility',
+    const H = ['Date', 'Line', 'Type', 'Reason', 'Department', 'Stage / fixture', 'Hall', 'Problem', 'Containment action', 'Why 1', 'Why 2', 'Why 3', 'Why 4', 'Why 5', 'Root cause', 'Corrective action', 'CA target', 'CA responsibility',
       'Preventive action', 'PA target', 'PA responsibility', 'Status', 'Overdue', 'Implemented', 'Verified by', 'Verified on', 'Close date', 'Photos / files', 'Last saved'];
     const body = rows.map((r) => { const c = r.capa || {}; return [dmy(r.date), `Line ${r.line}`, KIND_TEXT[r.kind] || r.kind, r.reason, deptName(r.dept), c.equip || '', c.hall || '', c.problem || '', c.correction || '',
       ...[0, 1, 2, 3, 4].map((k) => [c.whyQ?.[k], r.whys?.[k]].filter(Boolean).join(' → ')), r.rootCause || '', r.action || '', dmy(c.caTarget || r.targetDate), c.caResp || r.owner || '',
       r.preventive || '', dmy(c.paTarget), c.paResp || '', r.status === 'closed' ? 'Closed' : 'Open', capaOverdue(r, today) ? 'Yes' : '', IMPL_TEXT[c.implemented || ''] || '', c.verifiedBy || '', dmy(c.verifyDate), dmy(r.closeDate),
       (r.evidence || []).length, `${r.updatedBy || ''} ${r.updatedAt || ''}`.trim()]; });
-    downloadXlsx(buildXlsx([{ name: 'CAPA register', title: `CAPA register ${dmy(from)} – ${dmy(to)}`, cols: H.map((h) => ({ width: /action|cause|Problem|Correction|Why/.test(h) ? 34 : h === 'Reason' ? 26 : 13 })),
+    downloadXlsx(buildXlsx([{ name: 'CAPA register', title: `CAPA register ${dmy(from)} – ${dmy(to)}`, cols: H.map((h) => ({ width: /action|cause|Problem|Containment|Why/.test(h) ? 34 : h === 'Reason' ? 26 : 13 })),
       rows: [H.map((v) => ({ v, s: 'hprHead' })), ...body.map((r) => r.map((v) => ({ v, s: typeof v === 'number' ? 'hprInt' : 'hprText' })))] }]), `CAPA_register_${from}_${to}.xlsx`);
   };
   const statuses = [['all', 'All', T.all], ['open', 'Open', T.open], ['overdue', 'Overdue', T.overdue], ['closed', 'Closed', T.closed], ['verified', 'Verified', T.verified]];
@@ -182,7 +182,7 @@ export default function CapaRegisterPage() {
 function HeadDialog({ head, onClose, onSave }) {
   const [h, setH] = useState(head);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
-  const F = [['company', 'Company', 80], ['title', 'Form title', 80], ['docNo', 'Doc. no', 40], ['revNo', 'Revise no.', 10], ['revDate', 'Rev. date', 20], ['hall', 'Hall no. (filled on a new form)', 40]];
+  const F = [['company', 'Company', 80], ['title', 'Form title', 80], ['docNo', 'Doc. no', 40], ['revNo', 'Revise no.', 10], ['revDate', 'Rev. date', 20], ['effective', 'Effective', 20], ['hall', 'Hall no. (filled on a new form)', 40]];
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" style={{ background: 'rgba(15,23,42,.5)' }} role="dialog" aria-modal="true" aria-label="CAPA form header">
       <div className="w-full rounded-xl bg-white p-4 shadow-xl" style={{ maxWidth: 520 }}>

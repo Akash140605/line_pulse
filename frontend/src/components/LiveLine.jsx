@@ -137,16 +137,25 @@ const STYLE = `
 .lp-lunchtxt{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) rotate(-90deg);white-space:nowrap;font-weight:800;letter-spacing:.04em;color:#E2E8F0;text-shadow:0 1px 2px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;line-height:1.05}
 .lp-lunchword{text-transform:uppercase;font-weight:900;letter-spacing:.08em}
 [data-tv-light] .lp-lunchtxt{color:rgb(var(--tvl-ink, 15 23 42));text-shadow:none}
-/* 01-12-2026 (plant): each hour's pair of bars (target · made) on its own soft card — no hard lines; the running hour's card
-   in blue, the hours still to come lighter (only colour: no room taken, the sizes stay as they are) */
-.lp-hsep{background:rgba(148,163,184,.10);border-radius:8px;transition:background-color .2s}
-.lp-hsep:hover{background:rgba(148,163,184,.18)}
-.lp-hsep[data-fut]{background:rgba(148,163,184,.045)}
-.lp-hsep[data-cur]{background:rgba(56,189,248,.14);box-shadow:inset 0 0 0 1px rgba(56,189,248,.55)}
-[data-tv-light] .lp-hsep{background:rgb(15 23 42 / .06)}
-[data-tv-light] .lp-hsep:hover{background:rgb(15 23 42 / .1)}
-[data-tv-light] .lp-hsep[data-fut]{background:rgb(15 23 42 / .028)}
-[data-tv-light] .lp-hsep[data-cur]{background:rgb(37 99 235 / .1);box-shadow:inset 0 0 0 1.5px rgb(37 99 235 / .45)}
+/* 01-12-2026 (plant): each hour's pair of bars (target · made) on its own tile — a soft card with a hairline edge, no hard lines;
+   the running hour's tile in blue, the hours still to come only outlined; the bars with round tops and a soft sheen; the % of
+   the hour in a coloured pill (colour only: no room taken, the sizes stay as they are) */
+.lp-hsep{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);border-radius:10px;transition:box-shadow .2s}
+.lp-hsep:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.24)}
+.lp-hsep[data-fut]{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.lp-hsep[data-cur]{background:linear-gradient(180deg,rgba(56,189,248,.08),rgba(56,189,248,.22));box-shadow:inset 0 0 0 1.5px rgba(56,189,248,.65)}
+[data-tv-light] .lp-hsep{background:linear-gradient(180deg,#FFFFFF 0%,#F1F5F9 100%);box-shadow:inset 0 0 0 1px rgb(15 23 42 / .08)}
+[data-tv-light] .lp-hsep:hover{box-shadow:inset 0 0 0 1px rgb(37 99 235 / .35)}
+[data-tv-light] .lp-hsep[data-fut]{background:none;box-shadow:inset 0 0 0 1px rgb(15 23 42 / .06)}
+[data-tv-light] .lp-hsep[data-cur]{background:linear-gradient(180deg,#F5F9FF 0%,#DBEAFE 100%);box-shadow:inset 0 0 0 1.5px rgb(37 99 235 / .6)}
+.lp-bar{border-top-left-radius:5px;border-top-right-radius:5px;background-image:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 45%,rgba(0,0,0,.06)) !important}
+.lp-pill{border-radius:999px;padding:1px 5px}
+.lp-pill[data-ach="#DC2626"]{color:#FCA5A5 !important}
+.lp-pill[data-ach="#F59E0B"]{color:#FCD34D !important}
+.lp-pill[data-ach="#16A34A"]{color:#86EFAC !important}
+[data-tv-light] .lp-pill[data-ach="#DC2626"]{color:#B91C1C !important}
+[data-tv-light] .lp-pill[data-ach="#F59E0B"]{color:#B45309 !important}
+[data-tv-light] .lp-pill[data-ach="#16A34A"]{color:#15803D !important}
 .lp-inbar{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:800;font-size:10.5px;line-height:1;white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .lp-roll{animation:lpRoll 3s ease-in-out infinite}
 .lp-spin{transform-box:fill-box;transform-origin:center;animation:lpSpin 2.4s steps(12) infinite}
@@ -947,7 +956,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                         <div className="flex-1 min-w-0 h-full flex flex-col items-center justify-end" aria-label={t != null ? `Target ${t} pieces` : undefined}>
                           {t != null && !tIn && !one && <span className={`font-mono tabular-nums leading-none mb-0.5 whitespace-nowrap ${small ? `${nf} font-bold tracking-tighter text-slate-300` : 'text-fs-14 font-bold text-slate-200'}`} style={uniFs != null && !split ? { fontSize: `${uniFs.toFixed(1)}px` } : shrink ? { fontSize: `${Math.min(FT, fitPx(0, t, 99) - 0.5).toFixed(1)}px` } : undefined} aria-label={`Target ${t}`}>{t}</span>}
                           {t != null && (
-                            <div className="relative w-full rounded-t" style={{ height: `${(t / max) * TOP}%`, minHeight: 3, background: TGTc }}>
+                            <div className="lp-bar relative w-full rounded-t" style={{ height: `${(t / max) * TOP}%`, minHeight: 3, background: TGTc }}>
                               {/* 30-11-2026: a narrow hour shows one number on top (the pieces made) — the target is written inside its grey bar, upright */}
                               {one && px(t) >= String(t).length * 7.5 + 8 && <span className="absolute inset-x-0 z-10 flex justify-center" style={{ top: 3 }} data-testid="target-upright" aria-label={`Target ${t}`}><span className="font-mono font-extrabold leading-none tabular-nums" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)', color: '#1C1917', fontSize: '11px' }}>{t}</span></span>}
                               {tIn && <span className={`absolute left-1/2 top-0.5 z-10 font-mono tabular-nums leading-none whitespace-nowrap ${nf} font-extrabold tracking-tighter`} style={{ transform: 'translateX(-50%)', color: '#1C1917', fontSize: `${Math.min(FT, fitPx(0, t, 99)).toFixed(1)}px` }} data-testid="target-in-bar" aria-label={`Target ${t}`}>{t}</span>}
@@ -956,7 +965,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                         </div>
                         <div className="flex-1 min-w-0 h-full flex flex-col items-center justify-end">
                           {!mIn && !one && <span className={`font-mono tabular-nums leading-none mb-0.5 whitespace-nowrap font-extrabold ${small ? `${manyRows || tight ? 'text-fs-13' : 'text-fs-14'} tracking-tighter` : 'text-fs-14'} ${main ? 'text-sky-100' : 'text-slate-400'}`} style={uniFs != null && !split ? { fontSize: `${uniFs.toFixed(1)}px` } : shrink ? { fontSize: `${Math.min(FM, fitPx(1, main, 99) - 0.5).toFixed(1)}px` } : undefined} aria-label={split ? `${main} pieces with a target` : undefined}>{future && !r.quantity ? '' : main}</span>}
-                          <div className={`relative w-full rounded-t transition-all duration-500 ${on ? 'ring-2 ring-white' : ''} ${cur ? 'lp-curbar' : ''}`}
+                          <div className={`lp-bar relative w-full rounded-t transition-all duration-500 ${on ? 'ring-2 ring-white' : ''} ${cur ? 'lp-curbar' : ''}`}
                             style={{ height: `${mPct}%`, minHeight: main > 0 ? 3 : 0, background: col }}>
                             {ntTop > 0 && <div className="absolute inset-x-0 top-0 rounded-t" style={{ height: `${ntTop}%`, minHeight: 3, background: NO_CYCLE, borderBottom: '1px solid #fff' }} data-testid="no-cycle-top" aria-label={`${nt} pieces of a model without a cycle time`} />}
                             {/* white in a chip of the bar colour, centred on the bar (a little wider than a thin bar), in every colour set
@@ -967,7 +976,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                         {split && (
                           <div className={`${tight ? 'flex-[0.7]' : 'flex-1'} min-w-0 h-full flex flex-col items-center justify-end`} data-testid="no-target-bar" aria-label={`${nt} pieces of a model without a cycle time`}>
                             {ntNum && <span className={`font-mono tabular-nums leading-none mb-0.5 whitespace-nowrap font-bold tracking-tighter ${small ? (tight && String(nt).length > 2 ? 'text-fs-10' : nf) : 'text-fs-13'} text-sky-300`}>{nt}</span>}
-                            <div className="relative w-full rounded-t" style={{ height: `${nPct}%`, minHeight: 3, background: NO_TGT }}>
+                            <div className="lp-bar relative w-full rounded-t" style={{ height: `${nPct}%`, minHeight: 3, background: NO_TGT }}>
                               {ntUp && <span className="absolute inset-x-0 top-1 flex justify-center font-mono font-extrabold leading-none tabular-nums text-fs-11 text-dixon-navy" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{nt}</span>}
                             </div>
                           </div>
@@ -991,7 +1000,9 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                 {hourTargets && (() => { const t = tg(r.hour); const p = t ? ((r.quantity - ntOf(r)) / t) * 100 : null; const col = p == null ? null : p >= 100 ? PERF.ok : p >= PERF_AMBER ? PERF.watch : PERF.bad;
                   const pc = std && p != null ? achText(achColor(r.quantity - ntOf(r), t)) : null;
                   if (outOfShift(r.hour) && t == null && r.quantity > 0 && ntOf(r) < r.quantity && !(nowHour != null && r.hour > nowHour)) return <span className={`mx-auto mt-0.5 rounded px-1 font-extrabold leading-tight text-white ${small ? 'text-fs-11' : 'text-fs-10'}`} style={{ background: EXTRA_C }} title="Extra hour: made outside the shift (no target)">{slotOf(r) < 50 ? 'EX' : 'EXTRA'}</span>;
-                  return <span className={`${small ? 'text-fs-14' : 'text-fs-12'} font-mono font-extrabold mt-0.5 leading-none text-center`} style={{ color: pc || (col ? 'var(--tv-pct, #CBD5E1)' : 'transparent') }} data-ach={pc || undefined}>{p != null ? `${p < 100 ? Math.floor(p) : Math.round(p)}%` : '·'}</span>; })()}
+                  const pTxt = p != null ? `${p < 100 ? Math.floor(p) : Math.round(p)}%` : '·';
+                  const pill = !!pc && p != null && slotOf(r) >= pTxt.length * 0.62 * (small ? 14 : 12) * (box.fs || 1) + 12;   // 01-12-2026: a pill only where it fits the hour
+                  return <span className={`${small ? 'text-fs-14' : 'text-fs-12'} font-mono font-extrabold mt-0.5 leading-none text-center ${pill ? 'lp-pill mx-auto' : ''}`} style={{ color: pc || (col ? 'var(--tv-pct, #CBD5E1)' : 'transparent'), ...(pill ? { background: `${pc}1F` } : {}) }} data-ach={pc || undefined}>{pTxt}</span>; })()}
               </button>
             );
             })();

@@ -150,6 +150,8 @@ const STYLE = `
 [data-tv-light] .lp-hsep[data-cur]{background:linear-gradient(180deg,#F5F9FF 0%,#DBEAFE 100%);box-shadow:inset 0 0 0 1.5px rgb(37 99 235 / .6)}
 .lp-bar{border-top-left-radius:5px;border-top-right-radius:5px;background-image:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 45%,rgba(0,0,0,.06)) !important}
 .lp-pill{border-radius:999px;padding:1px 5px}
+.lp-tile{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015));box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);border-radius:10px}
+[data-tv-light] .lp-tile{background:linear-gradient(180deg,#FFFFFF 0%,#F1F5F9 100%);box-shadow:inset 0 0 0 1px rgb(15 23 42 / .08)}
 .lp-pill[data-ach="#DC2626"]{color:#FCA5A5 !important}
 .lp-pill[data-ach="#F59E0B"]{color:#FCD34D !important}
 .lp-pill[data-ach="#16A34A"]{color:#86EFAC !important}
@@ -654,17 +656,19 @@ function DayPlanBar({ p, small = false }) {
   const col = '#16A34A';   // 30-11-2026: plan and actual only (no %, no by-now line)
   const hMade = Math.max(p.made > 0 ? 2 : 0, Math.min(100, (p.made / p.plan) * 100));
   return (
-    <div data-testid="day-plan" className={`lp-dayplan shrink-0 flex flex-col rounded-lg border border-white/15 bg-white/[.07] ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 104 : 116 }}
+    <div data-testid="day-plan" className={`lp-dayplan lp-tile shrink-0 flex flex-col ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 104 : 116 }}
       title={`Assembly plan of the day: ${nfI(p.plan)} pcs · made ${nfI(p.made)} · ${nfI(p.left)} to go`}>
       <div className="shrink-0 text-center"><span className="text-fs-11 font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap">Today plan</span></div>
       <div className="mt-1 flex shrink-0 justify-center gap-1.5 font-mono text-fs-12 leading-none"><span className="text-center font-bold text-slate-300" style={{ width: '38%' }}>{nfI(p.plan)}</span><span className="text-center font-extrabold text-white" style={{ width: '38%' }}>{nfI(p.made)}</span></div>
       <div className="relative mt-0.5 flex min-h-0 flex-1 items-end justify-center gap-1.5">
-        <div className="rounded-t" style={{ width: '38%', height: '100%', background: TARGET_GREY }} />
-        <div className="rounded-t transition-all duration-500" style={{ width: '38%', height: `${hMade}%`, background: col }} />
+        <div className="lp-bar rounded-t" style={{ width: '38%', height: '100%', background: TARGET_GREY }} />
+        <div className="lp-bar rounded-t transition-all duration-500" style={{ width: '38%', height: `${hMade}%`, background: col }} />
       </div>
       <div className="mt-0.5 flex shrink-0 justify-center gap-1.5 font-mono text-fs-10 font-bold leading-none text-sky-100"><span className="text-center" style={{ width: '38%' }}>Plan</span><span className="text-center" style={{ width: '38%' }}>Actual</span></div>
       {/* 30-11-2026: how much of the day's plan is made */}
-      <div data-testid="day-plan-pct" className="mt-0.5 shrink-0 text-center font-mono text-fs-13 font-extrabold leading-tight whitespace-nowrap" style={{ color: p.made >= p.plan ? '#059669' : '#1F3864' }} title="Actual ÷ plan of the day">{Math.round((p.made / p.plan) * 100)}% <span className="font-sans text-fs-10 font-bold">achieved</span></div>
+      {/* 01-12-2026: in a pill, as the % of every hour */}
+      <div data-testid="day-plan-pct" className="lp-pill mx-auto mt-1 shrink-0 text-center font-mono text-fs-13 font-extrabold leading-tight whitespace-nowrap" data-ach={p.made >= p.plan ? '#16A34A' : undefined}
+        style={{ color: p.made >= p.plan ? '#059669' : '#1D4ED8', background: p.made >= p.plan ? '#16A34A1F' : '#2563EB17' }} title="Actual ÷ plan of the day">{Math.round((p.made / p.plan) * 100)}% <span className="font-sans text-fs-10 font-bold">achieved</span></div>
     </div>
   );
 }

@@ -33,6 +33,7 @@ const TOP = 5;
 const tidy = (s) => String(s ?? '').trim();
 const pc = (v) => (v == null ? '—' : `${(v * 100).toFixed(2)}%`);
 const hh = (h) => `${String(h).padStart(2, '0')}:00–${String((Number(h) + 1) % 24).padStart(2, '0')}:00`;
+const hk = (h) => `${String(h).padStart(2, '0')}–${String((Number(h) + 1) % 24).padStart(2, '0')}`;   // 01-12-2026: the sheet's hour column, short (10–11)
 const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`);
 
 /** the day's top reasons of a line: rework + rejection (pcs) or idle time (min), with stages, models and what the grid already says */
@@ -46,7 +47,7 @@ function topOf(rows, kind, limit = TOP) {
         const v = Number(x[num]) || 0; if (!(v > 0)) continue;
         const reason = tidy(x.reason) || 'Not given';
         const key = `${k}|${reason}`;
-        const o = m.get(key) || { kind: k, reason, value: 0, dis: 0, hours: new Map(), stages: new Map(), models: new Map(), guessed: new Set(), cause: '', action: '', owner: '', dept: '', cat: '' };
+        const o = m.get(key) || { kind: k, reason, value: 0, dis: 0, hours: new Map(), stages: new Map(), models: new Map(), guessed: new Set(), cause: '', action: '', causes: new Set(), actions: new Set(), owner: '', dept: '', cat: '' };
         o.value += v; o.dis += Number(x.dismantle) || 0; o.hours.set(r.hour, (o.hours.get(r.hour) || 0) + v);   // 27-11-2026: how much in which hour
         if (x.station) o.stages.set(x.station, (o.stages.get(x.station) || 0) + v);
         if (!o.owner && tidy(x.owner)) o.owner = tidy(x.owner);
@@ -56,6 +57,8 @@ function topOf(rows, kind, limit = TOP) {
         if (md) o.models.set(md, (o.models.get(md) || 0) + v);
         if (!o.cause && tidy(x.cause)) o.cause = tidy(x.cause);
         if (!o.action && tidy(x.action)) o.action = tidy(x.action);
+        if (tidy(x.cause)) o.causes.add(tidy(x.cause));   // 01-12-2026: every cause / action written, one per line in the sheet
+        if (tidy(x.action)) o.actions.add(tidy(x.action));
         if (!o.dept) o.dept = deptOfRow(x, k, deptName);
         if (!o.cat && x.cat) o.cat = x.cat;
         m.set(key, o);
@@ -70,6 +73,9 @@ function topOf(rows, kind, limit = TOP) {
  * date, how much, where, the state of its RCA; "Open" goes to that day's sheet with the row's RCA form open.
  */
 const MAX_RANGE = 31;
+/** 01-12-2026: what was written at the entry (cause seen / done at once): every text one under the other, "—" when none */
+const textLines = (set) => (set && set.size ? [...set].map((x) => <div key={x}>{x}</div>) : <span className="text-slate-400">—</span>);
+const ENTRY_TIP = 'Written by the line at the entry (quality / loss entry)';
 function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen }) {
   const D = useOleData({ start: from, end: to, ids: IDS });
   const days = useMemo(() => (D.al ? (oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: from, end: to, today, nowMin: D.endMin, ids: IDS }).days || []) : []),
@@ -81,8 +87,8 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen })
     return { date: d.date, made: rows.reduce((a, r) => a + (Number(r.qty) || 0), 0), total: every.reduce((a, t) => a + t.value, 0), n: every.length, list: top5 ? every.slice(0, TOP) : every };
   }).filter((b) => b.n > 0), [days, line, kind, top5]);
   const c = 'border-b border-slate-100 px-1.5 py-1.5 align-top';
-  const heads = ['Date', '#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Root cause', 'Corrective action', 'Responsible', 'RCA'];
-  const widths = kind === 'rework' ? [7.5, 2.2, 10, 8, 5, 5, 6.3, 7, 12.1, 11, 11, 7.5, 7.4] : [8, 2.5, 14, 9, 7, 17, 13, 13, 9, 7.5];
+  const heads = ['Date', '#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'Responsible', 'RCA'];
+  const widths = kind === 'rework' ? [7, 2.2, 8.2, 6.5, 4.3, 4.3, 5.4, 5.8, 9.5, 7.6, 7.6, 8.2, 8.2, 6.2, 9] : [8, 2.5, 13.5, 9, 7, 16, 13, 13, 9, 9];
   return (
     <section className="flex flex-col gap-2" aria-label="CAPA rows of the range" data-testid="capa-range">
       <div className={card}>
@@ -98,7 +104,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen })
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full border-collapse text-fs-13" data-testid="capa-range-list" style={{ tableLayout: 'fixed', minWidth: 1040, overflowWrap: 'anywhere' }}>
             <colgroup>{widths.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
-            <thead><tr className="bg-slate-50 text-left font-extrabold text-slate-700">{heads.map((h, i) => <th key={i} className="border-b border-slate-200 px-1 py-1.5 align-bottom" style={{ fontSize: 'clamp(10px, 0.78vw, 12px)' }}>{h}</th>)}</tr></thead>
+            <thead><tr className="bg-slate-50 text-left font-extrabold text-slate-700">{heads.map((h, i) => <th key={i} className="border-b border-slate-200 px-1 py-1.5 align-bottom" title={h === 'Cause seen' || h === 'Done at once' ? ENTRY_TIP : undefined} style={{ fontSize: 'clamp(10px, 0.78vw, 12px)' }}>{h}</th>)}</tr></thead>
             <tbody>{blocks.map((b) => b.list.map((t, i) => {
               const k = `${b.date}|${line}|${t.kind}|${t.reason}`, x = D.ent.rca?.[k] || null;
               const state = x ? [rcaStatus(x) === 'closed' ? 'closed' : 'saved', 'bg-emerald-100 text-emerald-800'] : ['pending', 'bg-slate-100 text-slate-700'];
@@ -113,10 +119,12 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen })
                   <td className={`${c} font-mono font-bold text-red-700`}>{unit === 'min' ? hm(t.value) : nf(t.value)}</td>
                   {kind === 'rework' && <><td className={`${c} font-mono font-bold text-emerald-700`}>{nf(Math.max(0, t.value - t.dis))}</td><td className={`${c} font-mono font-bold ${t.dis ? 'text-amber-700' : 'text-slate-400'}`}>{nf(t.dis)}</td><td className={c}>{[...t.stages.keys()].join(', ')}</td></>}
                   <td className={`${c} font-mono text-fs-12`}>{[...t.models.entries()].sort((p, q) => q[1] - p[1]).slice(0, 3).map(([m, v]) => <div key={m}>{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
+                  {kind === 'rework' && <><td className={`${c} text-slate-700`}>{textLines(t.causes)}</td>
+                  <td className={`${c} text-slate-700`}>{textLines(t.actions)}</td></>}
                   <td className={c}>{tidy(x?.rootCause) || <span className="text-slate-400">—</span>}</td>
                   <td className={c}>{tidy(x?.action) || <span className="text-slate-400">—</span>}</td>
                   <td className={c}>{tidy(x?.owner) || <span className="text-slate-400">—</span>}{x?.targetDate ? <div className="font-mono text-fs-12 text-slate-500">{dmy(x.targetDate)}</div> : null}</td>
-                  <td className={c} style={{ overflowWrap: 'normal' }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
+                  <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
                     <button type="button" data-testid="capa-range-open" onClick={() => onOpen(b.date, k)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${x ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{x ? 'Open' : 'Start RCA'}</button></td>
                 </tr>);
             }))}</tbody>
@@ -320,28 +328,30 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
             <div className="no-print overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
               {/* 01-12-2026: every column on the screen at once — fixed column shares, long text wraps inside its cell */}
               <table className="w-full border-collapse text-fs-13" data-testid="capa-list" style={{ tableLayout: 'fixed', minWidth: 1040, overflowWrap: 'anywhere' }}>
-                <colgroup>{(kind === 'rework' ? [2.2, 8, 7, 5, 4.8, 6.3, 5.5, 11.2, 8.3, 8.5, 9.2, 9.2, 7.4, 7.4] : [2.2, 11, 8, 6, 13.3, 10, 11, 11.5, 11.5, 8, 7.5]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+                {/* 01-12-2026 (plant): "Written at the entry" in two columns — Cause seen · Done at once; still every column on one screen */}
+                <colgroup>{(kind === 'rework' ? [2.2, 8, 6.6, 4.4, 4.4, 5.4, 5.8, 10.4, 7, 7.6, 7.6, 8.1, 8.1, 6.4, 8] : [2.2, 12, 9, 7, 13, 10, 13.5, 13.5, 10, 9.8]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
                 <thead><tr className="bg-slate-50 text-left text-fs-12 font-extrabold text-slate-700">
-                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', 'Written at the entry', 'Root cause', 'Corrective action', 'Responsible', 'RCA'].map((h, i) => <th key={i} className="border-b border-slate-200 px-1 py-1.5 align-bottom" style={{ fontSize: 'clamp(10px, 0.78vw, 12px)' }}>{h}</th>)}
+                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'Responsible', 'RCA'].map((h, i) => <th key={i} className="border-b border-slate-200 px-1 py-1.5 align-bottom" title={h === 'Cause seen' || h === 'Done at once' ? ENTRY_TIP : undefined} style={{ fontSize: 'clamp(10px, 0.78vw, 12px)' }}>{h}</th>)}
                 </tr></thead>
                 <tbody>{top.map((t, i) => {
                   const k = rcaKey(t), r = f[k] || {}, isOpen = openK.has(k);
                   const c = 'border-b border-slate-100 px-1.5 py-1.5 align-top';
                   const state = r.dirty ? ['not saved', 'bg-amber-100 text-amber-800'] : r.saved ? [r.status === 'closed' ? 'closed' : 'saved', 'bg-emerald-100 text-emerald-800'] : ['pending', 'bg-slate-100 text-slate-700'];
                   return (
-                    <tr key={k} data-testid="capa-list-row" style={isOpen ? { background: '#EFF6FF' } : undefined}>
+                    <tr key={k} data-testid="capa-list-row" className="hover:bg-slate-50" style={isOpen ? { background: '#EFF6FF' } : i % 2 ? { background: '#FBFCFE' } : undefined}>
                       <td className={`${c} font-mono font-bold text-slate-500`}>{i + 1}</td>
                       <td className={`${c} font-extrabold text-slate-900`}>{t.reason}</td>
                       <td className={`${c} font-semibold`}>{r.dept || t.dept}</td>
                       <td className={`${c} font-mono font-bold text-red-700`}>{unit === 'min' ? hm(t.value) : nf(t.value)}</td>
                       {kind === 'rework' && <><td className={`${c} font-mono font-bold text-emerald-700`}>{nf(Math.max(0, t.value - t.dis))}</td><td className={`${c} font-mono font-bold ${t.dis ? 'text-amber-700' : 'text-slate-400'}`}>{nf(t.dis)}</td><td className={c}>{[...t.stages.keys()].join(', ')}</td></>}
                       <td className={`${c} font-mono`}>{[...t.models.entries()].sort((a, b) => b[1] - a[1]).map(([m, v]) => <div key={m} className="text-fs-12">{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
-                      <td className={`${c} font-mono`}>{[...t.hours.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => <div key={h} className="whitespace-nowrap">{hh(h)} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
-                      <td className={`${c} text-slate-700`} >{[tidy(t.cause), tidy(t.action)].filter(Boolean).join(' → ') || <span className="text-slate-400">—</span>}</td>
+                      <td className={`${c} font-mono`}>{[...t.hours.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => <div key={h} className="whitespace-nowrap" title={hh(h)}>{hk(h)} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
+                      {kind === 'rework' && <><td className={`${c} text-slate-700`} data-testid="capa-cause">{textLines(t.causes)}</td>
+                      <td className={`${c} text-slate-700`} data-testid="capa-done">{textLines(t.actions)}</td></>}
                       <td className={c}>{tidy(r.rootCause) || <span className="text-slate-400">—</span>}</td>
                       <td className={c}>{tidy(r.action) || <span className="text-slate-400">—</span>}</td>
-                      <td className={c}>{tidy(r.owner) || <span className="text-slate-400">—</span>}{r.targetDate ? <div className="font-mono text-fs-12 text-slate-500">{dmy(r.targetDate)}</div> : null}</td>
-                      <td className={c} style={{ overflowWrap: 'normal' }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
+                      <td className={c}>{tidy(r.owner) || <span className="text-slate-400">—</span>}{r.targetDate && (r.saved || tidy(r.owner)) ? <div className="font-mono text-fs-12 text-slate-500">{dmy(r.targetDate)}</div> : null}</td>
+                      <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
                         <button type="button" data-testid="capa-start" aria-expanded={isOpen} onClick={() => toggleOpen(k)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${isOpen ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{isOpen ? 'Close' : r.saved ? 'Open RCA' : canWrite(t) ? 'Start RCA' : 'View'}</button>
                         {D.ent.rca?.[k] && <button type="button" data-testid="capa-pdf" disabled={!!pdfBusy} onClick={() => pdfOf([{ key: k, ...withContain(D.ent.rca[k], t) }], capaFileName({ key: k, ...D.ent.rca[k] }), k)} title="The CAPA form of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === k ? '…' : 'PDF'}</button>}</td>
                     </tr>);

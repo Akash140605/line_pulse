@@ -137,9 +137,16 @@ const STYLE = `
 .lp-lunchtxt{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) rotate(-90deg);white-space:nowrap;font-weight:800;letter-spacing:.04em;color:#E2E8F0;text-shadow:0 1px 2px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;line-height:1.05}
 .lp-lunchword{text-transform:uppercase;font-weight:900;letter-spacing:.08em}
 [data-tv-light] .lp-lunchtxt{color:rgb(var(--tvl-ink, 15 23 42));text-shadow:none}
-/* 01-12-2026 (plant): a thin line between the hours, so each hour's pair of bars (target · made) reads as one — in the 2 px gap, no room taken */
-.lp-hsep+.lp-hsep{box-shadow:-1.5px 0 0 0 rgba(148,163,184,.32)}
-[data-tv-light] .lp-hsep+.lp-hsep{box-shadow:-1.5px 0 0 0 rgb(var(--tvl-ink, 15 23 42) / .55)}
+/* 01-12-2026 (plant): each hour's pair of bars (target · made) on its own soft card — no hard lines; the running hour's card
+   in blue, the hours still to come lighter (only colour: no room taken, the sizes stay as they are) */
+.lp-hsep{background:rgba(148,163,184,.10);border-radius:8px;transition:background-color .2s}
+.lp-hsep:hover{background:rgba(148,163,184,.18)}
+.lp-hsep[data-fut]{background:rgba(148,163,184,.045)}
+.lp-hsep[data-cur]{background:rgba(56,189,248,.14);box-shadow:inset 0 0 0 1px rgba(56,189,248,.55)}
+[data-tv-light] .lp-hsep{background:rgb(15 23 42 / .06)}
+[data-tv-light] .lp-hsep:hover{background:rgb(15 23 42 / .1)}
+[data-tv-light] .lp-hsep[data-fut]{background:rgb(15 23 42 / .028)}
+[data-tv-light] .lp-hsep[data-cur]{background:rgb(37 99 235 / .1);box-shadow:inset 0 0 0 1.5px rgb(37 99 235 / .45)}
 .lp-inbar{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:800;font-size:10.5px;line-height:1;white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .lp-roll{animation:lpRoll 3s ease-in-out infinite}
 .lp-spin{transform-box:fill-box;transform-origin:center;animation:lpSpin 2.4s steps(12) infinite}
@@ -882,7 +889,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
             const pct = r.quantity > 0 ? (r.quantity / max) * TOP : 0;
             return (
               <button key={r.hour} type="button" onClick={() => setSel(on ? null : r.hour)} aria-label={`${r.label.includes(':') ? r.label : `${r.label}:00`}, ${r.quantity} pieces${ntOf(r) ? `, ${ntOf(r)} without target` : ''}`}
-                data-cur={cur ? '1' : undefined} style={scroll ? { width: minW(r), flex: 'none', scrollSnapAlign: 'start' } : byNeed ? { flex: `${minW(r)} 1 0px` } : undefined}
+                data-cur={cur ? '1' : undefined} data-fut={fut ? '1' : undefined} style={scroll ? { width: minW(r), flex: 'none', scrollSnapAlign: 'start' } : byNeed ? { flex: `${minW(r)} 1 0px` } : undefined}
                 className={`lp-hsep group ${scroll || byNeed ? '' : small && fut ? 'flex-[0.45]' : 'flex-1'} min-w-0 h-full flex flex-col rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300`}>
                 {hourTargets ? (() => {
                   // TV: target bar (grey, outlined) and actual bar side by side, the actual coloured by % of target

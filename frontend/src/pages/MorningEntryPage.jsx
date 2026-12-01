@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import useMediaQuery from '../hooks/useMediaQuery';
-import { Save, Sunrise, CheckCircle2 } from 'lucide-react';
+import { Save, Sunrise, CheckCircle2, CalendarOff } from 'lucide-react';
+import MesDrawer from '../components/MesDrawer';
 import HeaderBar, { arrowBtn, fieldCls } from '../components/HeaderBar';
 import { api } from '../api';
 import { useAuth } from '../components/AuthGate';
@@ -52,7 +53,41 @@ const hhmm = (t) => (t && String(t).length >= 16 ? String(t).slice(11, 16) : '�
  * one vertical form — a column per line, side by side; rows: open (written) and actual open (first
  * scan), close (written) and actual close (last scan), one tea break (evening 18:30–18:45 by default), lunch, manpower at open.
  */
-function MorningGrid({ ids, date, today, setups, settings, lastMp, canEdit, isAdmin, onSaved }) {
+/** 01-12-2026: Line off all day, from the Morning entry too (the same entry as Loss entry → Line off: api/ole.php action 'day'). */
+function LineOffDialog({ line, date, off, reasons, made, onClose, onSaved }) {
+  const [reason, setReason] = useState(off?.reason || reasons[0] || '');
+  const [note, setNote] = useState(off?.note || '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const send = async (on) => {
+    setBusy(true); setErr('');
+    try { await api.saveOleDay({ date, line: Number(line), off: on, reason, note }); onSaved(on ? `Line off all day (${reason})` : 'Line off taken back'); }
+    catch (x) { setErr(`Could not save: ${x.message}`); setBusy(false); }
+  };
+  return (
+    <MesDrawer title="Line off all day" sub={`Line ${line} · ${dmy(date)}`} icon={CalendarOff} onClose={onClose} label={`Line off all day Line ${line}`} method="center" width={34} canExpand={false}>
+      <div className="flex flex-col gap-3 px-5 py-4" data-testid="me-off-dialog">
+        <p className="text-fs-13 text-slate-600">A line that is off all day gets no OLE for the day (it does not lower the month) and needs no morning entry.</p>
+        {made && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-fs-13 font-semibold text-amber-900">Line {line} has production on {dmy(date)} — it cannot be marked off.</p>}
+        <div role="radiogroup" aria-label="Reason" className="grid gap-1.5 sm:grid-cols-2">
+          {reasons.map((r) => (
+            <button key={r} type="button" role="radio" aria-checked={reason === r} onClick={() => setReason(r)} className={`rounded-lg border px-3 py-2 text-left text-fs-14 font-semibold ${reason === r ? 'border-blue-700 bg-blue-50 text-blue-900 ring-1 ring-blue-700' : 'border-slate-300 bg-white text-slate-700 hover:border-blue-400'}`}>{r}</button>
+          ))}
+        </div>
+        <input className={inp} aria-label="Note" placeholder="Note (optional), e.g. Diwali holiday" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+        {err && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
+      </div>
+      <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-3">
+        {off && <button type="button" disabled={busy} data-testid="me-off-back" onClick={() => send(false)} className="mr-auto h-10 rounded-lg border border-red-300 px-4 text-fs-14 font-bold text-red-700 hover:bg-red-50">Take back</button>}
+        <button type="button" onClick={onClose} className="h-10 rounded-lg border border-slate-300 px-4 text-fs-14 font-bold text-slate-700">Cancel</button>
+        <button type="button" disabled={busy || !reason || made} data-testid="me-off-save" onClick={() => send(true)} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-blue-700 px-4 text-fs-14 font-bold text-white hover:bg-blue-800 disabled:opacity-60"><Save size={15} aria-hidden /> {busy ? 'Saving…' : 'Save'}</button>
+      </div>
+    </MesDrawer>
+  );
+}
+
+function MorningGrid({ ids, date, today, setups, settings, lastMp, canEdit, isAdmin, onSaved, offs = {}, offReasons = [] }) {
+  const [offDlg, setOffDlg] = useState(null);
   const init = () => Object.fromEntries(ids.map((l) => {
     const sv = setups[`${date}|${l}`];
     return [l, sv ? { ...fromShift(sv, sv.mp, sv.mpClose), note: sv.note || '' } : withEveningTea(fromShift(settings[l]?.shift, lastMp[l] ?? ''))];
@@ -141,6 +176,7 @@ function MorningGrid({ ids, date, today, setups, settings, lastMp, canEdit, isAd
               return (
                 <th key={l} className={`${narrow ? '' : 'min-w-[200px]'} px-3 py-2`} aria-label={`Line ${l}`}>
                   <span className="inline-flex items-center gap-2 text-fs-16 font-extrabold">Line {l}</span>
+                  {offs[`${date}|${l}`] && <span data-testid={`me-off-${l}`} className="ml-2 inline-flex items-center gap-1 rounded bg-slate-700 px-1.5 py-0.5 text-fs-12 font-bold text-white" title={offs[`${date}|${l}`].note || ''}><CalendarOff size={12} aria-hidden />Line off · {offs[`${date}|${l}`].reason}</span>}
                   {sv && <span className="ml-2 inline-flex items-center gap-1 text-fs-12 font-bold text-emerald-700" title={`Morning entry saved${sv.by ? ` by ${sv.by}` : ''}${sv.at ? ` at ${sv.at}` : ''}`}><CheckCircle2 size={12} aria-hidden />Saved {String(sv.at || '').slice(11, 16)}{sv.by ? ` · ${sv.by}` : ''}</span>}
                 </th>
               );
@@ -161,6 +197,7 @@ function MorningGrid({ ids, date, today, setups, settings, lastMp, canEdit, isAd
                 <td key={l} className="px-2 py-2 align-top">
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" onClick={async () => { if (await save(l)) { setupSaved(); onSaved(); } }} disabled={!!busy} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-700 px-3 text-fs-13 font-bold text-white hover:bg-blue-800 disabled:opacity-60"><Save size={14} aria-hidden /> Save Line {l}</button>
+                    <button type="button" data-testid={`me-off-open-${l}`} onClick={() => setOffDlg(l)} disabled={!!busy} title="Line off all day (holiday, no plan, …)" className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-fs-13 font-bold ${offs[`${date}|${l}`] ? 'border-slate-500 bg-slate-700 text-white' : 'border-slate-400 bg-white text-slate-800 hover:bg-slate-50'}`}><CalendarOff size={14} aria-hidden /> {offs[`${date}|${l}`] ? 'Line off: change' : 'Line off'}</button>
                     {setups[`${date}|${l}`] && isAdmin && <button type="button" onClick={() => clear(l)} disabled={!!busy} className="h-9 rounded-lg border border-red-200 px-2.5 text-fs-13 font-bold text-red-700 hover:bg-red-50">Remove</button>}
                   </div>
                   {msg[l] && <div role="status" className={`mt-1 text-fs-13 font-bold ${/^(Not|Write|Close|Lunch|A tea|Manpower)/.test(msg[l]) ? 'text-red-700' : 'text-emerald-700'}`}>{msg[l]}</div>}
@@ -179,6 +216,8 @@ function MorningGrid({ ids, date, today, setups, settings, lastMp, canEdit, isAd
           <button type="button" onClick={saveAll} disabled={!!busy} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-dixon-navy px-4 text-fs-14 font-bold text-white disabled:opacity-60"><Save size={15} aria-hidden /> Save all lines</button>
         </div>
       )}
+      {offDlg && <LineOffDialog line={offDlg} date={date} off={offs[`${date}|${offDlg}`] || null} reasons={offReasons} made={!!scan[offDlg]?.first}
+        onClose={() => setOffDlg(null)} onSaved={(t) => { const l = offDlg; setOffDlg(null); setMsg((m) => ({ ...m, [l]: t })); setupSaved(); onSaved(); }} />}
     </section>
   );
 }
@@ -194,11 +233,13 @@ export default function MorningEntryPage() {
   const ids = useOleLines();
   const settings = useAllLineSettings(ids);
   const [setups, setSetups] = useState(null);
+  const [offs, setOffs] = useState({});
+  const [offReasons, setOffReasons] = useState([]);
   const [err, setErr] = useState('');
   const from = addDays(date, -10);
   const load = async () => {
     setErr('');
-    try { const j = await api.oleEntries(from, date); setSetups(j?.setup || {}); } catch (x) { setErr(`Could not read the entries: ${x.message}`); setSetups((s) => s || {}); }
+    try { const j = await api.oleEntries(from, date); setSetups(j?.setup || {}); setOffs(j?.days || {}); setOffReasons(Array.isArray(j?.dayReasons) ? j.dayReasons : []); } catch (x) { setErr(`Could not read the entries: ${x.message}`); setSetups((s) => s || {}); }
   };
   useEffect(() => { setSetups(null); load(); }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   // manpower of the line's last entry before this day (a new day starts with it)
@@ -218,7 +259,7 @@ export default function MorningEntryPage() {
       </HeaderBar>
       {err && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
       {setups == null ? <div className="rounded-xl border border-slate-200 bg-white py-10 text-center text-fs-14 font-semibold text-slate-600">Reading the entries…</div>
-        : ids.length > 0 && <MorningGrid ids={ids} date={date} today={today} setups={setups} settings={settings} lastMp={lastMp} canEdit={canEdit} isAdmin={isAdmin} onSaved={load} />}
+        : ids.length > 0 && <MorningGrid ids={ids} date={date} today={today} setups={setups} settings={settings} lastMp={lastMp} canEdit={canEdit} isAdmin={isAdmin} onSaved={load} offs={offs} offReasons={offReasons} />}
       {!ids.length && <div className="rounded-xl border border-slate-200 bg-white py-10 text-center text-fs-14 text-slate-600">This login has no line.</div>}
     </div>
   );

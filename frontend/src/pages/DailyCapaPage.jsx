@@ -220,14 +220,16 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
           <section className="flex flex-col gap-2" aria-label="CAPA rows" data-testid="capa-table">
             {/* 30-11-2026: the day's defects / reasons as ONE table (the summary stays on top); "Start RCA" opens the form of that row below */}
             <div className="no-print overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-              <table className="w-full border-collapse text-fs-13" data-testid="capa-list">
+              {/* 01-12-2026: every column on the screen at once — fixed column shares, long text wraps inside its cell */}
+              <table className="w-full border-collapse text-fs-13" data-testid="capa-list" style={{ tableLayout: 'fixed', minWidth: 1040, overflowWrap: 'anywhere' }}>
+                <colgroup>{(kind === 'rework' ? [2.2, 8, 7, 5, 4.8, 6.3, 5.5, 11.2, 8.3, 8.5, 9.2, 9.2, 7.4, 7.4] : [2.2, 11, 8, 6, 13.3, 10, 11, 11.5, 11.5, 8, 7.5]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
                 <thead><tr className="bg-slate-50 text-left text-fs-12 font-extrabold text-slate-700">
-                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', 'Written at the entry', 'Root cause', 'Corrective action', 'Responsibility', 'RCA', ''].map((h, i) => <th key={i} className="whitespace-nowrap border-b border-slate-200 px-2 py-1.5">{h}</th>)}
+                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', 'Written at the entry', 'Root cause', 'Corrective action', 'Responsible', 'RCA'].map((h, i) => <th key={i} className="border-b border-slate-200 px-1 py-1.5 align-bottom" style={{ fontSize: 'clamp(10px, 0.78vw, 12px)' }}>{h}</th>)}
                 </tr></thead>
                 <tbody>{top.map((t, i) => {
                   const k = rcaKey(t), r = f[k] || {}, isOpen = openK.has(k);
-                  const c = 'border-b border-slate-100 px-2 py-1.5 align-top';
-                  const state = r.dirty ? ['not saved', 'bg-amber-100 text-amber-800'] : r.saved ? [r.status === 'closed' ? 'closed' : 'RCA saved', 'bg-emerald-100 text-emerald-800'] : ['RCA pending', 'bg-slate-100 text-slate-700'];
+                  const c = 'border-b border-slate-100 px-1.5 py-1.5 align-top';
+                  const state = r.dirty ? ['not saved', 'bg-amber-100 text-amber-800'] : r.saved ? [r.status === 'closed' ? 'closed' : 'saved', 'bg-emerald-100 text-emerald-800'] : ['pending', 'bg-slate-100 text-slate-700'];
                   return (
                     <tr key={k} data-testid="capa-list-row" style={isOpen ? { background: '#EFF6FF' } : undefined}>
                       <td className={`${c} font-mono font-bold text-slate-500`}>{i + 1}</td>
@@ -235,15 +237,15 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                       <td className={`${c} font-semibold`}>{t.dept}</td>
                       <td className={`${c} font-mono font-bold text-red-700`}>{unit === 'min' ? hm(t.value) : nf(t.value)}</td>
                       {kind === 'rework' && <><td className={`${c} font-mono font-bold text-emerald-700`}>{nf(Math.max(0, t.value - t.dis))}</td><td className={`${c} font-mono font-bold ${t.dis ? 'text-amber-700' : 'text-slate-400'}`}>{nf(t.dis)}</td><td className={c}>{[...t.stages.keys()].join(', ')}</td></>}
-                      <td className={`${c} font-mono`}>{[...t.models.entries()].sort((a, b) => b[1] - a[1]).map(([m, v]) => <div key={m} className="whitespace-nowrap">{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
+                      <td className={`${c} font-mono`}>{[...t.models.entries()].sort((a, b) => b[1] - a[1]).map(([m, v]) => <div key={m} className="text-fs-12">{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
                       <td className={`${c} font-mono`}>{[...t.hours.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => <div key={h} className="whitespace-nowrap">{hh(h)} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
-                      <td className={`${c} text-slate-700`} style={{ minWidth: 150 }}>{[tidy(t.cause), tidy(t.action)].filter(Boolean).join(' → ') || <span className="text-slate-400">—</span>}</td>
-                      <td className={c} style={{ minWidth: 150, maxWidth: 260 }}>{tidy(r.rootCause) || <span className="text-slate-400">—</span>}</td>
-                      <td className={c} style={{ minWidth: 150, maxWidth: 260 }}>{tidy(r.action) || <span className="text-slate-400">—</span>}</td>
-                      <td className={`${c} whitespace-nowrap`}>{tidy(r.owner) || <span className="text-slate-400">—</span>}{r.targetDate ? <div className="font-mono text-fs-12 text-slate-500">{dmy(r.targetDate)}</div> : null}</td>
-                      <td className={c}><span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-fs-12 font-bold ${state[1]}`}>{state[0]}</span></td>
-                      <td className={`${c} text-right`}><button type="button" data-testid="capa-start" aria-expanded={isOpen} onClick={() => toggleOpen(k)} className={`whitespace-nowrap rounded-md px-2.5 py-1 text-fs-13 font-bold ${isOpen ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{isOpen ? 'Close' : r.saved ? 'Open RCA' : canWrite(t) ? 'Start RCA' : 'View'}</button>
-                        {D.ent.rca?.[k] && <button type="button" data-testid="capa-pdf" disabled={!!pdfBusy} onClick={() => pdfOf([{ key: k, ...D.ent.rca[k] }], capaFileName({ key: k, ...D.ent.rca[k] }), k)} title="The CAPA form of this RCA as PDF" className="ml-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === k ? '…' : 'PDF'}</button>}</td>
+                      <td className={`${c} text-slate-700`} >{[tidy(t.cause), tidy(t.action)].filter(Boolean).join(' → ') || <span className="text-slate-400">—</span>}</td>
+                      <td className={c}>{tidy(r.rootCause) || <span className="text-slate-400">—</span>}</td>
+                      <td className={c}>{tidy(r.action) || <span className="text-slate-400">—</span>}</td>
+                      <td className={c}>{tidy(r.owner) || <span className="text-slate-400">—</span>}{r.targetDate ? <div className="font-mono text-fs-12 text-slate-500">{dmy(r.targetDate)}</div> : null}</td>
+                      <td className={c} style={{ overflowWrap: 'normal' }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
+                        <button type="button" data-testid="capa-start" aria-expanded={isOpen} onClick={() => toggleOpen(k)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${isOpen ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{isOpen ? 'Close' : r.saved ? 'Open RCA' : canWrite(t) ? 'Start RCA' : 'View'}</button>
+                        {D.ent.rca?.[k] && <button type="button" data-testid="capa-pdf" disabled={!!pdfBusy} onClick={() => pdfOf([{ key: k, ...D.ent.rca[k] }], capaFileName({ key: k, ...D.ent.rca[k] }), k)} title="The CAPA form of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === k ? '…' : 'PDF'}</button>}</td>
                     </tr>);
                 })}</tbody>
               </table>

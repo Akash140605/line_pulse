@@ -292,6 +292,9 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
   // minutes out): a stopped line is Availability loss only, Performance = pieces ÷ the pieces the run time could make
   const runPlan = (r, hp) => (CFG.pMode === 'run' && r.plannedMin > 0 ? Math.round((hp * Math.max(0, r.actualMin)) / r.plannedMin) : hp);   // 'plan': the shift plan as it is
   if (plan) out = out.map((r) => (plan.byHour[r.hour] ? oleOf({ ...r, planQty: runPlan(r, plan.byHour[r.hour]), shiftPlanQty: plan.byHour[r.hour] }) : r));   // the hour's P from its plan too
+  // 01-12-2026 (plant): an extra hour (before / after the shift) has no plan of its own — its target is the pieces it
+  // made, so pieces made before 09:00 neither lift nor pull Performance, Achieved and Short / Excess of the day
+  if (!closed) out = out.map((r) => (r.extra && r.qty > 0 && !(r.planQty > 0) ? oleOf({ ...r, planQty: r.qty, extraPlanQty: r.qty }) : r));
   return {
     rows: out, total: oleSum(out), closed, shift: sh, dayOff: dayOff || null, dayOffIgnored: !!dayOff && !closed, plan,
     outsideQty: 0, extraHours: extraRows.map((r) => r.hour), extraQty: extraRows.reduce((a, r) => a + r.qty, 0),
@@ -648,6 +651,11 @@ export function modelPerf(R, ids) {
     const f = shiftP > 0 ? runP / shiftP : 1;
     for (const [name, x] of Object.entries(d.byLine[l]?.plan?.byModel || {})) {
       const k = `${l}|${name}`; planOf.set(k, (planOf.get(k) || 0) + (x.plan || 0) * f);
+    }
+    // 01-12-2026: an extra hour's target = its pieces, model by model (as the line's Plan Target Qty)
+    for (const r of rs) if (r.extraPlanQty > 0) for (const x of r.models || []) {
+      const q = Number(x.quantity) || 0; if (!q) continue;
+      const k = `${l}|${x.model || `#${x.mmId}`}`; planOf.set(k, (planOf.get(k) || 0) + q);
     }
   }
   for (const d of R?.days || []) for (const l of ids) for (const r of d.byLine[l]?.rows || []) {

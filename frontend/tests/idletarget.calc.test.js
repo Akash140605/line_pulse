@@ -61,7 +61,9 @@ describe('one plan: Plant Efficiency = model-wise total = SAWM KPI', () => {
       const R = { days: [{ date: '2026-11-01', byLine: { 1: { ok: true, ...L } } }] };
       const k = kpiDays({ R, targetsOf: () => targets, shiftOf: () => SHIFT_PLANT, lines: ['1'], lastScans: endMin ? { '2026-11-01|1': endMin } : {} })[0].lines['1'];
       const card = planTargetOf(L.total);
-      expect(card).toBe(Math.round(k.plan));
+      // 01-12-2026: on the dashboards an overtime hour's target = its pieces (9), so it does not move Performance;
+      // the SAWM KPI report keeps the shift plan
+      expect(card).toBe(Math.round(k.plan) + 9);
       const models = modelPerf(R, ['1']);
       expect(models.reduce((a, m) => a + (m.target || 0), 0)).toBe(card);
       // tea break 18:30–18:45 out, overtime (21:00) no plan
@@ -93,5 +95,30 @@ describe('Loss entry hour target: model without cycle time, idle hour', () => {
     const scans = [{ t: '14:00:00', mmId: 1 }, { t: '14:30:00', mmId: 2 }, { t: '14:59:00', mmId: 2 }];
     const r = scanHourTargets(scRows, { 14: scans }, {}, { dayCyc: 20 });
     expect(r.by[14] == null || r.by[14] > 0).toBe(true);
+  });
+});
+
+// 01-12-2026: pieces made before the shift (08:00–09:00) do not lift Performance / Achieved of the day
+describe('extra hour before the shift: target = its pieces', () => {
+  const targets = { 1: { cycle: 24 } };
+  const mk = (early) => {
+    const hrs = [];
+    if (early) hrs.push({ hour: 8, quantity: early, models: [{ mmId: 1, model: 'A', quantity: early }] });
+    for (let h = 9; h <= 12; h++) hrs.push({ hour: h, quantity: 100, models: [{ mmId: 1, model: 'A', quantity: 100 }] });
+    return oleLineDay({ hours: hrs, targets, entries: {}, shift: SHIFT_PLANT, endMin: 13 * 60 });
+  };
+  it('the shift hours alone: 400 of 600 = 66.7 %', () => {
+    const L = mk(0);
+    expect(planTargetOf(L.total)).toBe(600);
+    expect(Math.round(L.total.P * 1000)).toBe(667);
+  });
+  it('200 early pieces: target 800, made 600 — not 100 % of 600', () => {
+    const L = mk(200);
+    expect(L.total.qty).toBe(600);
+    expect(planTargetOf(L.total)).toBe(800);
+    expect(Math.round(L.total.P * 1000)).toBe(750);
+    expect(L.rows.find((r) => r.hour === 8).P).toBe(1);
+    const R = { days: [{ date: '2026-12-01', byLine: { 1: { ok: true, ...L } } }] };
+    expect(modelPerf(R, ['1']).reduce((a, m) => a + (m.target || 0), 0)).toBe(800);
   });
 });

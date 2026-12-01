@@ -31,7 +31,13 @@ const monthOf = (d, today) => { const s = `${d.slice(0, 8)}01`; const e = monthE
  */
 export function PeriodBar({ today, range, setRange, text, busy, compact = false, header = false, yearMode = null, trend = null }) {
   const y = addDays(today, -1);
-  const kind = periodKind(range, today);
+  // 01-12-2026: on the 1st of a month "Month" is one day long (and on a Sunday "Week" too) — the button pressed is
+  // remembered, so the Month / Year boxes still show and an earlier month can be chosen
+  const [want, setWant] = useState(null);
+  const shape = periodKind(range, today);
+  const oneDay = range.start === range.end;
+  const kind = oneDay && want === 'month' && range.start.endsWith('-01') ? 'month'
+    : oneDay && want === 'week' && wd(range.start) === 0 ? 'week' : shape;
   const put = (start, end) => {
     let s = start > today ? today : start; let e = end > today ? today : end;
     if (s > e) [s, e] = [e, s];
@@ -40,6 +46,7 @@ export function PeriodBar({ today, range, setRange, text, busy, compact = false,
   };
   const pick = (k) => {
     if (yearMode?.on) yearMode.set(false);
+    setWant(k);
     if (k === 'today') put(today, today);
     else if (k === 'yesterday') put(y, y);
     else if (k === 'week') put(...weekOf(today, today));
@@ -144,7 +151,7 @@ export function PeriodBar({ today, range, setRange, text, busy, compact = false,
               </div>
             ) : isDay || kind === 'yesterday' ? (
               <label className="flex items-center gap-1.5"><span className={lab}>Date:</span>
-                <input type="date" aria-label="Day" max={today} value={range.start} onChange={(e) => e.target.value && put(e.target.value, e.target.value)} className={sel2} />
+                <input type="date" aria-label="Day" max={today} value={range.start} onChange={(e) => { if (e.target.value) { setWant(null); put(e.target.value, e.target.value); } }} className={sel2} />
               </label>
             ) : (
               <div className="flex items-center gap-1.5"><span className={lab}>{kind === 'week' && !showDates ? 'Week:' : 'From:'}</span>{rangeBox}</div>

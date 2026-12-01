@@ -634,7 +634,8 @@ try {
         exit;
     }
     if ($action === 'day') {
-        if (!$may('oleentry') && !$may('lqentry')) store_fail(403, 'This login does not have the Loss entry page.');
+        // 01-12-2026: Line off is on the Morning entry too
+        if (!$may('oleentry') && !$may('lqentry') && !$may('daily')) store_fail(403, 'This login does not have the Loss entry or the Morning entry page.');
         $c = ole_clean_day($body);
         if (!auth_line_ok($c['line'])) store_fail(403, "This login cannot fill Line {$c['line']}.");
         $now = ems_now(); $who = (string)($me['user'] ?? 'admin');

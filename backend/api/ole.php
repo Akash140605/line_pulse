@@ -296,6 +296,8 @@ function ole_evidence(array $list, array $files): array
         if (!preg_match('/^[a-f0-9]{24}$/', $id) || !$f || ($f['for'] ?? '') !== 'rca' || isset($out[$id])) continue;
         $ext = (string)($f['ext'] ?? '');
         $out[$id] = ['id' => $id, 'name' => (string)($f['name'] ?? "file.$ext"), 'type' => $types[$ext] ?? 'file', 'size' => (int)($f['size'] ?? 0)];
+        // 01-12-2026: a photo of the Daily CAPA is marked before (the defect) or after (the correction)
+        if (is_array($x) && in_array($x['tag'] ?? '', ['before', 'after'], true)) $out[$id]['tag'] = $x['tag'];
         if (count($out) >= 10) break;
     }
     return array_values($out);

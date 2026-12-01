@@ -72,7 +72,8 @@ export default function CapaTrackerPage({ isAdmin = false, myDept = '' }) {
   const rows = all.filter((r) => (kind === 'all' || r.sheet === kind) && (line === 'all' || String(r.line) === line) && (dept === 'all' || same(r.dept, dept)));
   const T = loopTotals(rows);
   const list = rows.filter((r) => (show === 'all' ? true : show === 'open' ? STAGE_BY_ID[r.stage].open : show === 'late' ? r.late > 0 : show.startsWith('esc') ? STAGE_BY_ID[r.stage].open && r.esc === Number(show.slice(3)) : r.stage === show));
-  const canWrite = (r) => isAdmin || (myDept && same(myDept, r.dept));
+  // 01-12-2026 (plant): a Quality CAPA (rework / rejection) can be written by any login of any department
+  const canWrite = (r) => isAdmin || r.kind === 'rework' || r.kind === 'reject' || (myDept && same(myDept, r.dept));
   const openSheet = (date, ln, sheet) => {
     try { sessionStorage.setItem(CAPA_OPEN_KEY, JSON.stringify({ date, line: String(ln) })); } catch { /* private mode */ }
     openPage(sheet === 'idle' ? 'idleday' : 'capaday');

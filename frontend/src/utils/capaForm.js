@@ -218,7 +218,9 @@ export async function capaPages(list, head, fileUrl = async () => null) {
     const F = capaRows(r, head);
     const ev = (r.evidence || []).filter((e) => /^image\//.test(e.type || '') || /\.(jpe?g|png|webp|gif)$/i.test(e.name || ''));
     const other = (r.evidence || []).filter((e) => !ev.includes(e));
-    const photos = await Promise.all(ev.map(async (e) => ({ name: e.name, img: await loadImg(await fileUrl(e.id).catch(() => null)) })));
+    // 01-12-2026: the before photos first, then the after photos, each marked
+    ev.sort((a, b) => (a.tag === 'after' ? 1 : 0) - (b.tag === 'after' ? 1 : 0));
+    const photos = await Promise.all(ev.map(async (e) => ({ name: `${e.tag ? `${e.tag.toUpperCase()} · ` : ''}${e.name}`, img: await loadImg(await fileUrl(e.id).catch(() => null)) })));
     const pages = 1 + Math.ceil(photos.length / 4);
     // page 1: shrink the text until the form fits on the page
     let size = 10, cv, ctx;

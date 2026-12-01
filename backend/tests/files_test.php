@@ -31,6 +31,9 @@ $e = ole_evidence([['id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'name' => 'renamed <x>']
 ok('evidence: only RCA uploads, once each, name from the server', count($e) === 2 && $e[0] === ['id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'name' => 'tub.jpg', 'type' => 'image/jpeg', 'size' => 10] && $e[1]['type'] === 'file');
 $many = []; for ($i = 0; $i < 15; $i++) { $k = str_pad(dechex($i), 24, 'e', STR_PAD_LEFT); $files[$k] = ['name' => "p$i.png", 'ext' => 'png', 'size' => 1, 'for' => 'rca']; $many[] = $k; }
 ok('evidence: at most 10', count(ole_evidence($many, $files)) === 10);
+// 01-12-2026: before / after mark of a Daily CAPA photo
+$t = ole_evidence([['id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'tag' => 'after'], ['id' => 'cccccccccccccccccccccccc', 'tag' => 'sideways']], $files);
+ok('evidence: before / after mark kept, anything else dropped', ($t[0]['tag'] ?? null) === 'after' && !isset($t[1]['tag']));
 
 array_map('unlink', glob(files_dir() . '/*')); @rmdir(files_dir()); @rmdir($GLOBALS['EMS_STORE_DIR']);
 echo $fail ? "FAILED $fail\n" : "ALL OK\n";

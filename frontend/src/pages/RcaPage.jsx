@@ -37,7 +37,8 @@ export default function RcaPage({ isAdmin = false, myDept = '' }) {
   const depts = useMemo(() => [...new Set(issues.map((i) => deptName(i.dept)).filter(Boolean))].sort(), [issues]);
   const [dept, setDept] = useState(myDept || 'all');
   const [status, setStatus] = useState('pending');
-  const canWrite = (i) => isAdmin || (myDept && same(myDept, i.dept));
+  // 01-12-2026 (plant): a Quality CAPA (rework / rejection) can be written by any login of any department
+  const canWrite = (i) => isAdmin || i.kind === 'rework' || i.kind === 'reject' || (myDept && same(myDept, i.dept));
   const shown = issues.filter((i) => (dept === 'all' || same(i.dept, dept)) && (status === 'all' || rcaStatus(D.ent.rca[i.key]) === status));
   const count = (st) => issues.filter((i) => (dept === 'all' || same(i.dept, dept)) && (st === 'all' || rcaStatus(D.ent.rca[i.key]) === st)).length;
   const btn = (on) => `h-9 px-3 text-fs-13 font-semibold border-r last:border-r-0 border-slate-300 whitespace-nowrap ${on ? 'bg-blue-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`;

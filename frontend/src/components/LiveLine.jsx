@@ -6,6 +6,7 @@ import { useGroupMin, fitShare, fitForget } from '../utils/fitGroup';
 import { fmtDate, fs } from '../theme';
 import { backupShort } from '../utils/backup';
 import { fmtSeconds } from '../api';
+import { savedUi } from '../hooks/useUiSettings';
 import { WEIGHT_SOURCE } from '../config/modelWeights';
 import { TARGET_GREY, ACH_GREEN, ACH_ORANGE, ACH_RED, ACH_ORANGE_FROM, NO_CYCLE, achColor, achText } from '../utils/achieve';
 
@@ -1321,7 +1322,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   title = 'Live Production Line', accent = null, compact = false, hourModels = null, paused = false, onResume = null,
   targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null, upph = null, fitGroup = null}) {
   const [showCyc, setShowCyc] = useState(false);   // 01-12-2026: the Model cycle time row opens its scan-by-scan drill-down
-  const openCyc = model && lineId ? () => setShowCyc(true) : null;
+  const openCyc = model && lineId && savedUi().live.cycleDrill ? () => setShowCyc(true) : null;   // 01-12-2026: off unless the admin switches it on (Setup → Access & entry)
   // the running model's segment (and capacity) from the Model master, shown with the model on the TV and the live card
   const mRow = useMasterRow(model ? { model, company } : null);
   const segment = [mRow?.segment, mRow?.capacity].filter(Boolean).join(' · ');

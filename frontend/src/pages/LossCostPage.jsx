@@ -15,6 +15,7 @@ import { DataBar } from '../components/PbiParts';
 import { useAuth } from '../components/AuthGate';
 import { api } from '../api';
 
+import { useSharedState } from '../utils/sharedFilter';
 /**
  * 30-11-2026: "Loss in ₹" — every loss of the lines turned into rupees on one screen:
  * availability (idle time), performance (speed loss) and quality (rework, dismantle, rejection), line by line,
@@ -94,8 +95,8 @@ export default function LossCostPage() {
   const isAdmin = useAuth()?.role === 'admin';
   const ALL = useOleLines();
   const today = serverToday();
-  const [range, setRange] = useState({ start: `${today.slice(0, 8)}01`, end: today });
-  const [sel, setSel] = useState('all');
+  const [range, setRange] = useSharedState('range', { start: `${today.slice(0, 8)}01`, end: today }, (r) => r.end <= today);   // 01-12-2026: the same period on every page
+  const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const IDS = useMemo(() => (sel === 'all' ? ALL : [sel]), [sel, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useAllLineSettings(ALL);
   const D = useOleData({ start: range.start, end: range.end, ids: ALL });

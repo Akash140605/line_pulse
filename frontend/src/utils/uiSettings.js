@@ -283,10 +283,15 @@ export function normalizeUi(s = {}) {
     notify: normalizeNotify(s.notify),     // 23-11-2026: Setup → Notifications
     welcome: normalizeWelcome(s.welcome),
     capa: capaHead(s.capa),   // 24-11-2026: header of the CAPA form (mirrors capa_head in backend/lib/capa.php)
+    live: normalizeLive(s.live),   // 01-12-2026: Live lines switches (mirrors ui_live in backend/lib/ui.php)
     entry: normalizeEntry(s.entry),   // 25-11-2026: the entry methods switched on (mirrors ui_entry in backend/lib/ui.php)
     updatedAt: s.updatedAt ?? null, updatedBy: s.updatedBy ?? null,
   };
 }
+
+/** 01-12-2026: Live lines — the click on "Model cycle time" that opens the scan-by-scan drill: off unless the admin switches it on */
+export const LIVE_SWITCHES = [['cycleDrill', 'Model cycle time opens its scans', 'Live lines: a click on the actual Model cycle time opens the scan-by-scan drill-down (runs, gaps, slow pieces)']];
+export function normalizeLive(l) { const x = l && typeof l === 'object' ? l : {}; return { cycleDrill: x.cycleDrill === true }; }
 
 /** 25-11-2026: the ways of filling an hour on Loss / Quality entry (Setup → Access & entry): all on by default */
 export const ENTRY_METHODS = [

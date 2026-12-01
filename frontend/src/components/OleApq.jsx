@@ -1,5 +1,5 @@
 import React from 'react';
-import { hm, okFrom, watchFrom, planTargetOf, goodOf, oleConfig } from '../utils/ole';
+import { hm, hm2, okFrom, watchFrom, planTargetOf, goodOf, oleConfig } from '../utils/ole';
 import MesDrawer from './MesDrawer';
 import { nf, Gauge, band } from './OleParts';
 
@@ -189,7 +189,7 @@ export function factorsOf(t, zero = false) {
   const target = planTargetOf(t) ?? (zero ? 0 : null);   // 25-11-2026: the HPR / SAWM KPI plan
   return [
     { k: 'A', name: 'Availability', value: t.A, formula: 'Run Time ÷ Planned Time', lossName: 'Availability Loss', loss: t.A == null ? null : 1 - t.A,
-      rows: [['Planned Time', hrs(t.plannedMin)], ['Run Time', hrs(t.actualMin)], ['Idle Time', hrs(t.lossMin), t.lossMin ? 'text-[#C00000]' : '']] },
+      rows: [['Planned Time', hrs(t.plannedMin)], ['Run Time', hrs(t.actualMin)], ['Idle Time', hm2(Math.max(0, Number(t.lossMin) || 0)), t.lossMin ? 'text-[#C00000]' : '']] },
     { k: 'P', name: 'Performance', value: t.P, formula: oleConfig().pMode === 'std' ? 'Std Time Of Output ÷ Run Time' : oleConfig().pMode === 'plan' ? 'Actual Qty ÷ Plan Target Qty (shift)' : 'Actual Qty ÷ Target Qty (run time)', lossName: 'Performance Loss', loss: t.P == null ? null : Math.max(0, 1 - t.P),
       rows: [['Plan Target Qty', target == null ? '—' : nf(target)], ['Actual Qty', nf(t.qty)], ['Short / Excess', target == null ? '—' : signed(t.qty - target), target != null && t.qty < target ? 'text-[#C00000]' : 'text-[#138A36]']] },
     // 23-11-2026: no rejection any more (a bad piece is reworked or dismantled) — the third row is the rework; an old

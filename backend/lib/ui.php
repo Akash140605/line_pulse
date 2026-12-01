@@ -282,8 +282,16 @@ function ui_clean(array $s): array
         'notify' => ui_notify($s['notify'] ?? null),     // 23-11-2026: Setup → Notifications
         'welcome' => ui_welcome($s['welcome'] ?? null),
         'capa' => capa_head($s['capa'] ?? null),   // 24-11-2026: header of the CAPA form (doc no, revision …)
+        'live' => ui_live($s['live'] ?? null),   // 01-12-2026: Live lines switches (the cycle time drill: off unless switched on)
         'entry' => ui_entry($s['entry'] ?? null),   // 25-11-2026: Setup → Access & entry — the entry methods switched on
     ];
+}
+
+/** 01-12-2026: Live lines — a click on Model cycle time opens the scan-by-scan drill only when the admin switched it on */
+function ui_live($l): array
+{
+    $l = is_array($l) ? $l : [];
+    return ['cycleDrill' => ($l['cycleDrill'] ?? false) === true];
 }
 
 /** 25-11-2026: the ways of filling the hour (Loss / Quality entry) the admin switched on (all on by default) */

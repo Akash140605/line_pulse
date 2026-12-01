@@ -1309,3 +1309,6 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
   background: radial-gradient(120% 95% at 28% 18%, #3B82C4 0%, #1F3864 72%); box-shadow: 0 10px 24px -12px rgba(31,56,100,.6), inset 0 0 0 1px rgba(255,255,255,.14); }
 .lp-login .lp-wm-mini-box .lp-wm-wrap { display: block !important; position: absolute; left: calc(50% - 125px) !important; right: auto !important; top: 4px !important;
   width: 250px; height: 230px; transform: scale(.33) !important; transform-origin: top center; animation: none !important; }
+
+/* 01-12-2026: the filter bar is frozen — when it sits in the page (narrow screen, or the browser zoomed in) it stays under the top bar while the page scrolls */
+.lp-filterbar { position: sticky; top: var(--lp-top-h, 0px); z-index: 25; }

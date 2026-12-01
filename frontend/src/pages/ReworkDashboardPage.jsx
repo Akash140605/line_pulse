@@ -13,6 +13,7 @@ import { fs } from '../theme';
 import { datesBetween } from '../utils/factorDash';
 import { Pareto, Donut } from './OleFocusPage';
 
+import { useSharedState } from '../utils/sharedFilter';
 /**
  * Rework dashboard (20-11-2026) — the plant's hourly rework sheet (Book1) as a dashboard: pieces, ₹ loss, dismantled,
  * hour of the day, stage, category, top defects, model, line, day trend, and the sheet itself (Excel in the plant layout).
@@ -59,8 +60,8 @@ function Ranked({ rows, total, onPick, active, label, max = 10 }) {
 export default function ReworkDashboardPage() {
   const ALL = useOleLines();
   const today = serverToday();
-  const [range, setRange] = useState({ start: `${today.slice(0, 8)}01`, end: today });
-  const [sel, setSel] = useState('all');
+  const [range, setRange] = useSharedState('range', { start: `${today.slice(0, 8)}01`, end: today }, (r) => r.end <= today);   // 01-12-2026: the same period on every page
+  const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const [kind] = useState('both');   // rework + any old rejection rows
   const [pick, setPick] = useState(null);   // { field, key } — one filter from a click
   const IDS = sel === 'all' ? ALL : [sel];

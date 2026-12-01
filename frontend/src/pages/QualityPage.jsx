@@ -10,6 +10,7 @@ import { LINE_COLOR, nf, dmy, p2, card, useOleLines, groupNameOf, useOleData, sh
 import { PeriodBar } from '../components/PeriodBar';
 import { KPI_STAGES, ftyRows } from '../utils/kpiStages';
 
+import { useSharedState } from '../utils/sharedFilter';
 /**
  * Quality — FPY and RTY of the login's lines (only for the logins the admin gives this page: Setup → Management view,
  * or Setup → Users & logins → pages of a login). Built from the rejection and rework rows of Loss entry (station, model,
@@ -70,8 +71,8 @@ function YieldChart({ slots }) {
 export default function QualityPage({ onOpen = null, isAdmin = false }) {
   const ALL = useOleLines();
   const today = serverToday();
-  const [range, setRange] = useState({ start: today, end: today });
-  const [sel, setSel] = useState('all');
+  const [range, setRange] = useSharedState('range', { start: today, end: today }, (r) => r.end <= today);   // 01-12-2026: the same period on every page
+  const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const IDS = sel === 'all' ? ALL : [sel];
   const oneDay = range.start === range.end;
   const settings = useAllLineSettings(ALL);

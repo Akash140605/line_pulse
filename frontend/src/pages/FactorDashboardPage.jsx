@@ -17,6 +17,7 @@ import { fs } from '../theme';
 import { ct1 } from '../utils/ct';
 import { Sparkline, DataBar } from '../components/PbiParts';
 
+import { useSharedState } from '../utils/sharedFilter';
 /**
  * 26-11-2026: Availability dashboard and Performance dashboard — one page each, in the look of the Quality dashboard:
  * KPI tiles, line × day, day by day against the target, line by line, the reasons / models, line × hour of the day.
@@ -101,8 +102,8 @@ export default function FactorDashboardPage({ factor = 'A' }) {
   const name = isA ? 'Availability' : 'Performance';
   const ALL = useOleLines();
   const today = serverToday();
-  const [range, setRange] = useState({ start: `${today.slice(0, 8)}01`, end: today });
-  const [sel, setSel] = useState('all');
+  const [range, setRange] = useSharedState('range', { start: `${today.slice(0, 8)}01`, end: today }, (r) => r.end <= today);   // 01-12-2026: the same period on every page
+  const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const IDS = useMemo(() => (sel === 'all' ? ALL : [sel]), [sel, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const oneDay = range.start === range.end;
   const settings = useAllLineSettings(ALL);

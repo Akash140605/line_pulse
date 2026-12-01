@@ -14,6 +14,7 @@ import HeaderBar, { segGroup, segBtn, arrowBtn, fieldCls } from '../components/H
 import { BAND, fs } from '../theme';
 
 import { ct1 } from '../utils/ct';
+import { useSharedState } from '../utils/sharedFilter';
 /*
  * Monthly OLE — one year month by month, for the plant or one line:
  *   navy band with the year's OLE, best / lowest month → OLE per month (bars, benchmark line) → A · P · Q · OLE per month
@@ -122,7 +123,7 @@ export default function OleMonthlyPage() {
   const today = serverToday();
   // 26-11-2026: financial year (April → March): FY 2026-27 = Apr 2026 … Mar 2027; `year` = the year it starts in
   const thisYear = Number(today.slice(5, 7)) >= 4 ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) - 1;
-  const [only, setOnly] = useState('all');
+  const [only, setOnly] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const [pick, setPick] = useState(null);   // a month picked: its models in a drawer (19-11-2026)
   const IDS = useMemo(() => (only !== 'all' && ALL.includes(only) ? [only] : ALL), [only, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const [year, setYear] = useState(thisYear);

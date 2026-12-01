@@ -18,6 +18,7 @@ import { exportPanel } from '../utils/domExcel';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { fs } from '../theme';
 
+import { useSharedState } from '../utils/sharedFilter';
 /**
  * Quality dashboard (23-11-2026) — one page for quality: pieces made against pieces reworked (old rejection counted as
  * rework), rework % and PPM, dismantled, FPY / RTY against the admin's targets, RCA still to write, the trend,
@@ -127,8 +128,8 @@ function EntriesTable({ rows, stage = false, lineLbl, testid }) {
 export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
   const ALL = useOleLines();
   const today = serverToday();
-  const [range, setRange] = useState({ start: `${today.slice(0, 8)}01`, end: today });
-  const [sel, setSel] = useState('all');
+  const [range, setRange] = useSharedState('range', { start: `${today.slice(0, 8)}01`, end: today }, (r) => r.end <= today);   // 01-12-2026: the same period on every page
+  const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const IDS = sel === 'all' ? ALL : [sel];
   const oneDay = range.start === range.end;
   const settings = useAllLineSettings(ALL);

@@ -13,6 +13,7 @@ import { LINE_COLOR, nf, dmy, useOleLines, groupNameOf, useOleData, band, bandIn
 import { useHeaderSlot } from './CleanDashboardPage';
 
 import { ct1 } from '../utils/ct';
+import { useSharedState } from '../utils/sharedFilter';
 /*
  * OLE calendar: one month as a wall calendar. Every day shows its OLE (coloured like the benchmark:
  * green 85 % and above, amber 60–85 %, red below 60 %) with A · P · Q and the pieces made; a click on a day opens
@@ -216,7 +217,7 @@ export default function OleCalendarPage() {
   const slot = useHeaderSlot();
   const ALL = useOleLines();
   const today = serverToday();
-  const [only, setOnly] = useState('all');
+  const [only, setOnly] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const IDS = useMemo(() => (only !== 'all' && ALL.includes(only) ? [only] : ALL), [only, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ym, setYm] = useState(today.slice(0, 7));   // YYYY-MM
   const [pick, setPick] = useState(null);           // the day whose details are open
@@ -320,7 +321,7 @@ export default function OleCalendarPage() {
   return (
     <div className="flex flex-col gap-3" aria-label="OLE calendar">
       <StageFpyHost />
-      {slot ? createPortal(filters, slot) : <div className="flex min-w-0 flex-col gap-2">{filters}</div>}
+      {slot ? createPortal(filters, slot) : <div className="flex min-w-0 flex-col gap-2 lp-filterbar rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">{filters}</div>}
       {D.err && <div role="alert" className="rounded-[3px] border border-slate-300 bg-slate-50 px-4 py-2 text-fs-13 font-semibold text-slate-700">{D.err}</div>}
       {future && <div className={`${card} px-4 py-6 text-center text-fs-14 text-slate-600`}>{MONTHS[m - 1]} {y} has not started yet.</div>}
       {!future && !R && !D.err && <PageLoader label={`Reading ${MONTHS[m - 1]} ${y}`} sub={`OLE of every day · ${group}`} />}

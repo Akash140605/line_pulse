@@ -11,6 +11,7 @@ import { PeriodBar, periodKind } from '../components/PeriodBar';
 import HeaderBar, { segGroup, segBtn, useHeaderSlot } from '../components/HeaderBar';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 
+import { useSharedState } from '../utils/sharedFilter';
 /*
  * Entry dashboard (18-11-2026): what the lines wrote on Loss entry and Quality entry, for a period —
  * loss (planned stop + unplanned loss, minutes), rejection and rework (pieces): totals, by reason / department / line,
@@ -312,9 +313,9 @@ export default function EntryDashboardPage({ onOpen = null, canOpen = [] }) {
   const ALL = useOleLines();
   const today = serverToday();
   const slot = useHeaderSlot();
-  const [only, setOnly] = useState('all');
+  const [only, setOnly] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const IDS = useMemo(() => (only !== 'all' && ALL.includes(only) ? [only] : ALL), [only, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [range, setRange] = useState({ start: today, end: today });
+  const [range, setRange] = useSharedState('range', { start: today, end: today }, (r) => r.end <= today);   // 01-12-2026: the same period on every page
   const [tab, setTab] = useState('loss');
   // 23-11-2026: the line data too (prod) — the hours that need entries come from the scans (up to 31 days)
   const D = useOleData({ start: range.start, end: range.end, ids: IDS, prod: true, pollEntries: true });

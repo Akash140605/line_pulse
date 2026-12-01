@@ -13,6 +13,7 @@ import { custData, custSheets, monthLabel } from '../utils/prodReports';
 import { fs } from '../theme';
 import MesDrawer from '../components/MesDrawer';
 
+import { useSharedState } from '../utils/sharedFilter';
 /**
  * Customer wise production (23-11-2026) — the plant's "Customer_wise_production" workbook as a dashboard:
  * pieces per customer and model, day by day, the lines' day totals, and the same Excel as the Reports page
@@ -38,8 +39,8 @@ const Title = ({ children, right }) => <div className="mb-2 flex flex-wrap items
 export default function CustomerProductionPage() {
   const ALL = useOleLines();
   const today = serverToday();
-  const [range, setRange] = useState({ start: `${today.slice(0, 8)}01`, end: today });
-  const [sel, setSel] = useState('all');
+  const [range, setRange] = useSharedState('range', { start: `${today.slice(0, 8)}01`, end: today }, (r) => r.end <= today);   // 01-12-2026: the same period on every page
+  const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const [open, setOpen] = useState(() => new Set());
   const [split, setSplit] = useState(false);
   const [cust, setCust] = useState(null);   // 26-11-2026: a customer clicked → its models and days (drawer)

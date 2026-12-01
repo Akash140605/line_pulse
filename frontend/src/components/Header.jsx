@@ -109,6 +109,12 @@ export default function Header({ onRefresh, loading, title, extra }) {
   const path = [plants.length === 1 ? `${plants[0]} Plant` : 'Dixon MES', pathOf(base), base].filter(Boolean);
   const refreshing = loading || busy;
   useEffect(() => { document.body.classList.add('lp-has-status'); return () => document.body.classList.remove('lp-has-status'); }, []);
+  // 01-12-2026: the page's filter bar (narrow screens, or zoomed in) stays frozen just under this header — its height as a CSS variable
+  useEffect(() => {
+    const h = document.querySelector('header.lp-top'); if (!h || typeof ResizeObserver === 'undefined') return undefined;
+    const put = () => document.documentElement.style.setProperty('--lp-top-h', `${h.getBoundingClientRect().height}px`);
+    put(); const ro = new ResizeObserver(put); ro.observe(h); return () => ro.disconnect();
+  }, []);
   return (
     <header className="lp-top sticky top-0 z-30">
       {/* 1 — the navy bar: title and its path | plant · lines · link | clock | user */}

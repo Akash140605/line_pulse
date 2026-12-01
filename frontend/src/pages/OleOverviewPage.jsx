@@ -6,7 +6,7 @@ import { TARGET_GREY, ACH_GREEN, achColor } from '../utils/achieve';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
 import { modelHours } from '../utils/factorDash';
-import { oleRange, oleSum, lossSummary, qualityOf, hm, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, normEntry, goodOf } from '../utils/ole';
+import { oleRange, oleSum, lossSummary, qualityOf, hm, hm2, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, normEntry, goodOf } from '../utils/ole';
 import { deptOfRow } from '../utils/deptRules';
 import { openOleDrill, openOleFocus } from '../utils/drillLink';
 import { LINE_COLOR, nf, dmy, p2, useOleLines, groupNameOf, useOleData, Gauge, band, plantOf, plantsText, companyOf, CompanyCell } from '../components/OleParts';
@@ -21,6 +21,7 @@ import { useHeaderSlot } from './CleanDashboardPage';
 import { useHeaderActionsSlot } from '../components/HeaderBar';
 import { ct1 } from '../utils/ct';
 
+import { useSharedState } from '../utils/sharedFilter';
 /*
  * Overall OLE — one period for the plant (or one line):
  *   navy band + OLE gauge with A · P · Q → line cards → OLE trend → per factor its tables:
@@ -35,6 +36,7 @@ const NAVY = 'text-[#1F3864]', HAIR = 'border-[#D4D4D4]', STRIP = 'bg-[#F3F3F3]/
 const hms = (min) => hm(Math.max(0, Number(min) || 0));
 const hrs = hms;
 const hr2 = (min) => hm(Math.abs(min || 0));
+const hrIdle = (min) => hm2(Math.abs(min || 0));   // 01-12-2026: idle time with two decimals
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const FACT = [['A', 'Availability'], ['P', 'Performance'], ['Q', 'Quality']];
@@ -559,7 +561,7 @@ function FormulaTab({ t, lines, settings, group = '', period = '', rtyTarget = 9
     ['Cycle time', 'Target cycle (s)', 'Model master cycle time of the model (+ the line allowance, now 0 s). The only source of the cycle time.', notD.length ? `Line ${notD.join(', ')}: not on Model master — change it in Line target method` : 'All lines: Model master'],
     ['Cycle time', 'Model not in the Model master', "Its pieces take the line's average cycle of that day (so the plan has no gap).", ''],
     ['Availability', 'Planned time', 'Shift time − lunch − tea breaks; a finished day ends at its last scan (today: at the last scan so far).', hrs(t.plannedMin)],
-    ['Availability', 'Idle time', 'Minutes written in Loss entry without a model (the line stood). A loss written against a model is slow running → Performance.', hrs(t.lossMin)],
+    ['Availability', 'Idle time', 'Minutes written in Loss entry without a model (the line stood). A loss written against a model is slow running → Performance.', hm2(t.lossMin)],
     ['Availability', 'Run time', 'Planned time − Idle time', `${hrs(t.plannedMin)} − ${hrs(t.lossMin)} = ${hrs(t.actualMin)}`],
     ['Availability', 'Availability %', 'Run time ÷ Planned time', `${hrs(t.actualMin)} ÷ ${hrs(t.plannedMin)} = ${pc(t.A)}`],
     ['Performance', 'Hour plan', 'Working minutes of the hour (lunch / tea out) × 60 ÷ target cycle of the models made in that hour (by their pieces). An hour that made nothing has no plan.', ''],
@@ -607,12 +609,12 @@ function FormulaTab({ t, lines, settings, group = '', period = '', rtyTarget = 9
 export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasOnly = false }) {
   const ALL = useOleLines();
   const today = serverToday();
-  const [only, setOnly] = useState('all');
+  const [only, setOnly] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const view = formulasOnly ? 'formulas' : 'dash';   // 28-11-2026: the Formulas are a page of their own (Efficiency formulas)   // 28-11-2026: 'formulas' = the Formulas on their own (not under the dashboard)
   const slot = useHeaderSlot();
   const aslot = useHeaderActionsSlot();
   const IDS = useMemo(() => (only !== 'all' && ALL.includes(only) ? [only] : ALL), [only, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [range0, setRange] = useState({ start: today, end: today });   // opens on today
+  const [range0, setRange] = useSharedState('range', { start: today, end: today }, (r) => r.end <= today);   // 01-12-2026: the same period on every page   // opens on today
   // year view: every month of the chosen year (month by month), a month opens as the period
   const [mode, setMode] = useState('period');
   const [grain, setGrain] = useState('day');   // Trend: Day · Week · Month (the MES filter bar)
@@ -848,7 +850,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
         if (slot) return (<>{aslot && acts && createPortal(acts, aslot)}{createPortal(
           <div className="flex flex-wrap items-center gap-2">{tabs}<PeriodBar header today={today} range={range0} setRange={setRange} text={periodText} busy={busy} yearMode={yearMode} trend={mode !== 'year' && !oneDay ? { value: grain, set: setGrain } : null} />{!aslot && acts}</div>, slot)}</>);
         return (
-          <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex min-w-0 flex-col gap-2 lp-filterbar rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
             {tabs}
             {acts}
             <PeriodBar today={today} range={range0} setRange={setRange} text={periodText} busy={busy} yearMode={yearMode} />
@@ -933,7 +935,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
             const tot = list.reduce((a, x) => ({ qty: a.qty + x.qty, target: a.target + (x.target || 0), lost: a.lost + (x.lostMin || 0) }), { qty: 0, target: 0, lost: 0 });
             const hrsL = hourPerf(R, win.line);
             const th = oleSum(hrsL.map((x) => x.t)), tt = hrsL.reduce((a, x) => a + (x.target || 0), 0);
-            const view = win.view || 'models';
+            const view = ['A', 'P', 'Q'].includes(win.f) && win.view === 'days' ? 'models' : win.view || 'models';   // 01-12-2026: no Day-By-Day in the A / P / Q windows (as asked)
             const tab = (k, l) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setWin({ ...win, view: k })} className={`h-9 border-r border-slate-300 px-4 text-fs-14 font-bold last:border-r-0 ${view === k ? 'bg-dixon-navy text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{l}</button>;
             // 01-12-2026 (plant): opened from Availability / Performance / Quality, every tab shows only that factor — Availability:
             // planned / run / idle time and the idle reasons · Performance: pieces against target and the cycle (no idle time,
@@ -962,7 +964,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
             const aCols = (first) => [first,
               { k: 'planned', label: 'Planned Time', right: true, render: (r) => hr2(r.t.plannedMin) },
               { k: 'run', label: 'Run Time', right: true, render: (r) => hr2(r.t.actualMin) },
-              { k: 'idle', label: 'Idle Time', right: true, render: (r) => redOr0(r.t.lossMin, hr2) },
+              { k: 'idle', label: 'Idle Time', right: true, render: (r) => redOr0(r.t.lossMin, hrIdle) },
               { k: 'why', label: 'Idle Reasons', wrap: true, render: (r) => topCell(idleOf(r.rows), 'min', r.t.lossMin > 0 ? 'No reason written' : '') },
               { k: 'A', label: 'Availability', right: true, render: (r) => <b className={tone(r.t.A, 'A')}>{pc1(r.t.A)}</b> }];
             const aTotal = (k, t) => ({ [k]: 'Total', planned: hr2(t.plannedMin), run: hr2(t.actualMin), idle: hr2(t.lossMin), A: pc1(t.A) });
@@ -981,7 +983,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
               <Window title={`Line ${win.line}${plantOf(win.line) ? ` (${plantOf(win.line)})` : ''} — ${{ A: 'Availability', P: 'Performance', Q: 'Quality' }[win.f] || 'Performance'} · Reasons For The Loss`} sub={periodText} onClose={() => setWin(null)} width={85} minWidth={980}>
                 <div className="border-b border-[#BFBFBF]" aria-label={`Line ${win.line} A P Q`}><KpiPanel t={lineTQ[win.line]} zero gauge={150} only={win.f || null} onFactor={focusOk('A') || drillOk ? (k) => { setWin(null); if (focusOk(k)) openFocus(k, win.line); else openDrill(k, win.line); } : null} /></div>
                 <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-2">
-                  <div role="tablist" aria-label="Line details" className="flex overflow-hidden rounded-md border border-slate-300">{tab('models', 'Model-Wise')}{tab('hours', 'Hour-Wise')}{tab('days', 'Day-By-Day')}{tab('loss', 'Losses')}</div>
+                  <div role="tablist" aria-label="Line details" className="flex overflow-hidden rounded-md border border-slate-300">{tab('models', 'Model-Wise')}{tab('hours', 'Hour-Wise')}{!fx && tab('days', 'Day-By-Day')}{tab('loss', 'Losses')}</div>
                 </div>
                 {/* the line's losses of the period, reason by reason (the end of the way down: plant → line → losses) */}
                 {/* the line's days (19-11-2026): a day opens its hour-by-hour drill-down */}
@@ -1055,7 +1057,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     { k: 'company', label: 'Company', render: (r) => (r.none ? '' : <CompanyCell name={co(r.model)} />) },
                     { k: 'model', label: 'Model', render: (r) => (r.none ? <span className="italic text-slate-500">No model written</span> : <span className="font-mono font-semibold">{r.model}</span>) },
                     { k: 'run', label: 'Run Time', right: true, render: (r) => (r.none ? '—' : hr2(r.run)) },
-                    { k: 'idle', label: 'Idle Time', right: true, render: (r) => redOr0(r.idle, hr2) },
+                    { k: 'idle', label: 'Idle Time', right: true, render: (r) => redOr0(r.idle, hrIdle) },
                     { k: 'why', label: 'Idle Reasons', wrap: true, render: (r) => topCell(r.why, 'min') },
                     { k: 'share', label: 'Share Of Idle', right: true, render: (r) => (idleT ? shareCell(r.idle / idleT) : '—') }]}
                     total={{ model: 'Total', run: hr2(runT), idle: hr2(idleT) }} />;

@@ -11,6 +11,7 @@ import { LINE_COLOR, nf, dmy, p2, useOleLines, groupNameOf, useOleData, Gauge, b
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { openLossAnalysis } from '../utils/drillLink';
 
+import { useSharedState } from '../utils/sharedFilter';
 /*
  * Dashboard — the clean management view.
  *   No production or model lists: only the measures, each with HOW it is worked out, and a click on any of them opens
@@ -266,9 +267,9 @@ export default function CleanDashboardPage({ onOpen = () => {}, canOpen = [] }) 
   const slot = useHeaderSlot();
   const ALL = useOleLines();
   const today = serverToday();
-  const [only, setOnly] = useState('all');
+  const [only, setOnly] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const IDS = useMemo(() => (only !== 'all' && ALL.includes(only) ? [only] : ALL), [only, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [range, setRange] = useState({ start: today, end: today });
+  const [range, setRange] = useSharedState('range', { start: today, end: today }, (r) => r.end <= today);   // 01-12-2026: the same period on every page
   const [sel, setSel] = useState('ole');      // the measure whose details are open
   const [line, setLine] = useState(null);     // 2nd level of the drill-down
   useEffect(() => { setLine(null); }, [only]);
@@ -315,7 +316,7 @@ export default function CleanDashboardPage({ onOpen = () => {}, canOpen = [] }) 
     <div className="flex flex-col gap-3" aria-label="Dashboard measures">
       {slot ? createPortal(filters, slot) : (
         // phones / small laptops: the filters on the page, wrapping
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2 lp-filterbar rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
           {viewTabs && <div className="flex max-w-full flex-wrap [&>div]:flex-wrap">{viewTabs}</div>}
           <PeriodBar today={today} range={range} setRange={setRange} text={periodText} busy={busy} />
         </div>

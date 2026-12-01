@@ -349,6 +349,12 @@ export function oleDayLines({ lines, settings, entries = {}, days = {}, setups =
 
 export const pct = (v, dec = 1) => (v == null ? '—' : `${(v * 100).toFixed(dec)}%`);
 // every time on the OLE screens in hours with one decimal ("6.3 h", 15 min = "0.3 h") — or "6h 18m" (admin)
+/** 01-12-2026: idle time with two digits after the point (1.42 h), as asked; the "h m" form stays as it is */
+export const hm2 = (min) => {
+  if (min == null || !Number.isFinite(Number(min))) return '—';
+  if (CFG.timeFmt === 'hm') return hm(min);
+  return `${(Math.round(Number(min) / 0.6) / 100).toFixed(2)} h`;
+};
 export const hm = (min) => {
   if (min == null || !Number.isFinite(Number(min))) return '—';
   if (CFG.timeFmt === 'hm') { const m = Math.round(Math.abs(Number(min))); const h = Math.floor(m / 60); return `${Number(min) < 0 ? '−' : ''}${h ? `${h}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`}`; }

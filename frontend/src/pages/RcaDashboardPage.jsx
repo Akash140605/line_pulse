@@ -13,6 +13,7 @@ import { rcaRows, rcaTotals, rcaByDept, rcaAgeing } from '../utils/rcaDash';
 import { RCA_CATS, RCA_CAT_HINT } from '../utils/deptRules';
 import RcaEffect from '../components/RcaEffect';
 
+import { useSharedState } from '../utils/sharedFilter';
 /**
  * RCA dashboard (20-11-2026) — how the departments close their RCAs: pending / submitted / closed, overdue (target date
  * passed), closure %, days to close, department table, ageing of the open ones and the oldest open RCAs.
@@ -36,8 +37,8 @@ function Tile({ name, value, sub, tone = 'text-slate-900', testid }) {
 export default function RcaDashboardPage({ onOpen = null, canOpen = [] }) {
   const ALL = useOleLines();
   const today = serverToday();
-  const [range, setRange] = useState({ start: `${today.slice(0, 8)}01`, end: today });
-  const [sel, setSel] = useState('all');
+  const [range, setRange] = useSharedState('range', { start: `${today.slice(0, 8)}01`, end: today }, (r) => r.end <= today);   // 01-12-2026: the same period on every page
+  const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const [dept, setDept] = useState(null);
   const IDS = sel === 'all' ? ALL : [sel];
   const settings = useAllLineSettings(ALL);

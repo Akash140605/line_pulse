@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Printer, Save, KeyRound, ToggleLeft, CheckSquare, Square } from 'lucide-react';
 import { api } from '../api';
-import { mgmtPages, adminPages, reportsAllowed, ENTRY_METHODS, normalizeEntry } from '../utils/uiSettings';
+import { mgmtPages, adminPages, reportsAllowed, ENTRY_METHODS, normalizeEntry, LIVE_SWITCHES, normalizeLive } from '../utils/uiSettings';
 import { PAGES, SETUP_PAGE } from './Sidebar';
 import { REPORTS } from '../utils/reportDefs';
 
@@ -79,6 +79,8 @@ export default function AccessPanel({ ui, save, me }) {
   const [locks, setLocks] = useState({});
   const [pick, setPick] = useState(() => new Set());
   const [em, setEm] = useState(() => normalizeEntry(ui.entry));
+  const [lv, setLv] = useState(() => normalizeLive(ui.live));   // 01-12-2026: Live lines switches
+  const [lvMsg, setLvMsg] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -87,6 +89,9 @@ export default function AccessPanel({ ui, save, me }) {
     api.security().then((s) => setLocks(Array.isArray(s.conf?.lock) ? {} : s.conf?.lock || {})).catch(() => {});
   }, []);
   useEffect(() => { setEm(normalizeEntry(ui.entry)); }, [ui.entry]);
+  useEffect(() => { setLv(normalizeLive(ui.live)); }, [ui.live]);
+  const lvDirty = JSON.stringify(lv) !== JSON.stringify(normalizeLive(ui.live));
+  const saveLv = async () => { setBusy(true); setLvMsg(''); setErr(''); try { await save({ ...ui, live: lv }, 'save'); setLvMsg('Saved — the live screens follow at their next reading.'); } catch (x) { setErr(x.message); } setBusy(false); };
   const list = useMemo(() => (users || []).map((u) => accessOf(u, ui, locks)), [users, ui, locks]);
   const chosen = list.filter((a) => pick.has(a.user));
   const dirty = JSON.stringify(em) !== JSON.stringify(normalizeEntry(ui.entry));
@@ -113,6 +118,23 @@ export default function AccessPanel({ ui, save, me }) {
           <button type="button" data-testid="em-save" disabled={!dirty || busy} onClick={saveEm} className={`${btn} border-[#1F3864] bg-[#1F3864] text-white hover:bg-blue-900 disabled:opacity-50`}><Save size={14} aria-hidden /> Save entry methods</button>
           {msg && <span role="status" className="text-fs-13 font-bold text-emerald-700">{msg}</span>}
           {err && <span role="alert" className="text-fs-13 font-bold text-red-700">{err}</span>}
+        </div>
+      </section>
+
+      <section className={card} aria-label="Live lines switches">
+        <h2 className="flex items-center gap-2 text-fs-17 font-extrabold text-slate-900" style={{ margin: 0 }}><ToggleLeft size={20} className="text-[#1F3864]" aria-hidden /> Live lines</h2>
+        <p className="mt-0.5 text-fs-13 text-slate-600">Off by default. Switch on to let the screens open it.</p>
+        <div className="mt-2 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+          {LIVE_SWITCHES.map(([k, label, about]) => (
+            <label key={k} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 ${lv[k] ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200 bg-slate-50'}`}>
+              <input type="checkbox" data-testid={`lv-${k}`} checked={lv[k]} onChange={(e) => setLv((x) => ({ ...x, [k]: e.target.checked }))} className="mt-0.5 h-4 w-4" />
+              <span><b className="text-fs-14 text-slate-900">{label}</b> <span className={`ml-1 rounded px-1.5 py-0.5 text-fs-11 font-bold ${lv[k] ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700'}`}>{lv[k] ? 'ON' : 'OFF'}</span><br /><span className="text-fs-12 text-slate-600">{about}</span></span>
+            </label>
+          ))}
+        </div>
+        <div className="mt-2 flex items-center gap-2">
+          <button type="button" data-testid="lv-save" disabled={!lvDirty || busy} onClick={saveLv} className={`${btn} border-[#1F3864] bg-[#1F3864] text-white hover:bg-blue-900 disabled:opacity-50`}><Save size={14} aria-hidden /> Save live switches</button>
+          {lvMsg && <span role="status" className="text-fs-13 font-bold text-emerald-700">{lvMsg}</span>}
         </div>
       </section>
 

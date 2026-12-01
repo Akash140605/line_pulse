@@ -11,6 +11,7 @@ import { buildUniverse, filterUniverse, universeTotals, layoutUniverse, bandOf, 
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 
 import { ct1 } from '../utils/ct';
+import { useSharedState } from '../utils/sharedFilter';
 /**
  * 3D model view (24-11-2026, admin only): every company as a plate, its models as towers — the height is the pieces
  * made in the period (or the std cycle time), the colour the std cycle band of the Model master (or the company).
@@ -97,8 +98,8 @@ const SORTS = { qty: (a, b) => b.qty - a.qty, std: (a, b) => (a.std ?? 1e9) - (b
 export default function ModelUniversePage() {
   const ALL = useOleLines();
   const today = serverToday();
-  const [range, setRange] = useState({ start: `${today.slice(0, 8)}01`, end: today });
-  const [sel, setSel] = useState('all');
+  const [range, setRange] = useSharedState('range', { start: `${today.slice(0, 8)}01`, end: today }, (r) => r.end <= today);   // 01-12-2026: the same period on every page
+  const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const [company, setCompany] = useState('all');
   const [band, setBand] = useState('all');
   const [q, setQ] = useState('');

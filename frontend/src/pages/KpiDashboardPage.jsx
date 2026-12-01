@@ -20,6 +20,7 @@ import { kpiAgg, kpiEntryAgg, kpiSummaryDays, manpowerDays, KPI_RTY_TARGET } fro
 import { fs } from '../theme';
 import { KpiSummarySheet, KpiDaySheet, KpiFtySheet } from '../components/KpiSheets';
 
+import { useSharedState } from '../utils/sharedFilter';
 /**
  * KPI dashboard (20-11-2026) — the Summary of the plant's SAWM KPI report as a dashboard:
  * production plan vs actual, UPH, UPPH, RTY, manpower (morning entry), OT, OS&D, open WO, TRC / WIP lying —
@@ -77,8 +78,8 @@ function Tip({ active, payload, label, rows }) {
 export default function KpiDashboardPage() {
   const ALL = useOleLines();
   const today = serverToday();
-  const [range, setRange] = useState({ start: `${today.slice(0, 8)}01`, end: today });
-  const [sel, setSel] = useState('all');
+  const [range, setRange] = useSharedState('range', { start: `${today.slice(0, 8)}01`, end: today }, (r) => r.end <= today);   // 01-12-2026: the same period on every page
+  const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   // 25-11-2026: the SAWM KPI report's sheets as screens — Dashboard / Summary / Day / FPY & RTY
   const [view, setView] = useState('dash');
   const IDS = sel === 'all' ? ALL : [sel];

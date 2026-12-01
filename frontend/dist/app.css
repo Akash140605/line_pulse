@@ -6904,3 +6904,11 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
   .lp-seg::-webkit-scrollbar { display: none; }
   .lp-seg > button { flex: 0 0 auto; }
 }
+/* 01-12-2026: the TV (one line on the screen) — the Target / Actual / Achieved table fills its box: sizes follow the box
+   width and the screen height instead of stopping at a fixed pixel size */
+.lp-tvt-big .lp-tvt-fh { font-size: calc(min(3.6cqw, 3vh) * var(--fs-tv,1)); }
+.lp-tvt-big .lp-tvt-fl { font-size: calc(min(4.6cqw, 3.6vh) * var(--fs-tv,1)); }
+.lp-tvt-big .lp-tvt-ft { font-size: calc(min(8cqw, 6.5vh, 35cqw / var(--n, 3)) * var(--fs-tv,1)); }
+.lp-tvt-big .lp-tvt-fa { font-size: calc(min(11cqw, 8.5vh, 35cqw / var(--n, 3)) * var(--fs-tv,1)); }   /* --n = the number of characters: a 4-digit number still fits its column */
+.lp-tvt-big .lp-tvt-fp { font-size: calc(min(5.6cqw, 4.6vh) * var(--fs-tv,1)); padding: 3px 14px !important; }
+.lp-tvt-big .lp-tvt-foot { font-size: calc(min(3cqw, 2.4vh) * var(--fs-tv,1)) !important; }

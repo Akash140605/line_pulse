@@ -124,7 +124,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen })
                     {b.n > b.list.length && <div className="text-fs-11 text-slate-500">top {b.list.length} of {b.n}</div>}</td>}
                   <td className={`${c} font-mono font-bold text-slate-500`}>{i + 1}</td>
                   <td className={`${c} font-extrabold text-slate-900`}>{t.reason}</td>
-                  <td className={`${c} font-semibold`}>{t.dept}</td>
+                  <td className={`${c} font-semibold`}>{deptName(x?.dept || t.dept)}</td>
                   <td className={`${c} font-mono font-bold text-red-700`}>{unit === 'min' ? hm(t.value) : nf(t.value)}</td>
                   {kind === 'rework' && <><td className={`${c} font-mono font-bold text-emerald-700`}>{nf(Math.max(0, t.value - t.dis))}</td><td className={`${c} font-mono font-bold ${t.dis ? 'text-amber-700' : 'text-slate-400'}`}>{nf(t.dis)}</td><td className={c}>{[...t.stages.keys()].join(', ')}</td></>}
                   <td className={`${c} font-mono text-fs-12`}>{[...t.models.entries()].sort((p, q) => q[1] - p[1]).slice(0, 3).map(([m, v]) => <div key={m}>{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
@@ -191,7 +191,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
     const o = {};
     for (const t of top) {
       const x = D.ent.rca?.[rcaKey(t)] || null;
-      if (x) { o[rcaKey(t)] = { cat: x.cat || guessRcaCat(t.reason, t.dept), rootCause: x.rootCause || '', whys: whys0(x.whys), action: x.action || '', preventive: x.preventive || '', owner: x.owner || '', targetDate: x.targetDate || '', status: rcaStatus(x), saved: true, dirty: false, from: {}, evidence: Array.isArray(x.evidence) ? x.evidence : [] }; continue; }
+      if (x) { o[rcaKey(t)] = { cat: x.cat || guessRcaCat(t.reason, t.dept), rootCause: x.rootCause || '', whys: whys0(x.whys), action: x.action || '', preventive: x.preventive || '', owner: x.owner || '', targetDate: x.targetDate || '', status: rcaStatus(x), saved: true, dirty: false, from: {}, evidence: Array.isArray(x.evidence) ? x.evidence : [], dept: deptName(x.dept || t.dept) }; continue; }
       // 27-11-2026: not saved yet → everything that is known fills itself: the grid's cause / action / owner, else the
       // last RCA of the same reason, the owner of the department last time, and a target date a week after the day
       const L = lastOf.reason(t), from = {};
@@ -204,7 +204,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
       const cat = t.cat && RCA_CATS.includes(t.cat) ? t.cat : L?.cat && RCA_CATS.includes(L.cat) ? (from.cat = 'Last time', L.cat) : guessRcaCat(t.reason, t.dept);
       const targetDate = addDaysYmd(date, 7); from.targetDate = 'A week after the day';
       const whys = whys0(L?.whys); if (L?.whys?.some((w) => tidy(w))) from.whys = `Last time (${dmy(L.date)}, Line ${L.line})`;
-      o[rcaKey(t)] = { cat, rootCause, whys, action, preventive, owner, targetDate, status: 'pending', saved: false, dirty: false, evidence: [], auto: Object.keys(from).some((x) => x !== 'targetDate'), from };   // 27-11-2026: filled-in suggestions are saved only after someone completes the row
+      o[rcaKey(t)] = { cat, rootCause, whys, action, preventive, owner, targetDate, status: 'pending', saved: false, dirty: false, evidence: [], dept: t.dept, auto: Object.keys(from).some((x) => x !== 'targetDate'), from };   // 27-11-2026: filled-in suggestions are saved only after someone completes the row
     }
     // a row someone is typing in is kept when the day is read again (every 20 s for today)
     setF((prev) => { for (const k of Object.keys(o)) if (prev[k]?.dirty && !o[k].saved) o[k] = prev[k]; return o; });
@@ -225,6 +225,13 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
   const savedRecs = top.map((t) => { const k = rcaKey(t), x = D.ent.rca?.[k]; return x ? { key: k, ...x } : null; }).filter(Boolean);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  // 01-12-2026: the departments to choose from — those of the reason masters, then the usual ones
+  const deptList = useMemo(() => {
+    const out = new Set();
+    for (const list of Object.values(D.ent.reasons || {})) for (const x of Array.isArray(list) ? list : []) if (tidy(x?.dept)) out.add(deptName(x.dept));
+    for (const d of ['Prod', 'Quality', 'Maint', 'Kitting Store', 'Moulding Store', 'Moulding QA', 'Supplier', 'PPC', 'Engineering', 'IT', 'HR / Admin']) out.add(d);
+    return [...out].sort((a, b) => a.localeCompare(b));
+  }, [D.ent.reasons]);
   const sameDept = (a, b) => deptName(a).toLowerCase() === deptName(b).toLowerCase();
   // 01-12-2026 (plant): the Quality CAPA (rework / rejection) is open to every login, of any department; idle time stays with its department
   const canWrite = (t) => isAdmin || kind === 'rework' || (myDept && sameDept(myDept, t.dept));
@@ -244,7 +251,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
       while (ws.length && !ws[ws.length - 1]) ws.pop();
       items.push({ date, line: Number(line), kind: t.kind, reason: t.reason, cat: r.cat, rootCause: rc, whys: ws, action: tidy(r.action), preventive: tidy(r.preventive),
         owner: tidy(r.owner), targetDate: r.targetDate, status: r.status === 'closed' ? 'closed' : 'submitted',
-        evidence: (r.evidence || []).map((e) => ({ id: e.id, tag: e.tag })) });   // 01-12-2026: the before / after photos
+        evidence: (r.evidence || []).map((e) => ({ id: e.id, tag: e.tag })), dept: tidy(r.dept) || undefined });   // 01-12-2026: the before / after photos
     }
     if (!items.length) { setMsg({ bad: true, text: skipped.length ? `Not saved — fill the row first: ${skipped.join(' · ')}` : 'Nothing changed.' }); return; }
     setBusy(true);
@@ -333,7 +340,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                     <tr key={k} data-testid="capa-list-row" style={isOpen ? { background: '#EFF6FF' } : undefined}>
                       <td className={`${c} font-mono font-bold text-slate-500`}>{i + 1}</td>
                       <td className={`${c} font-extrabold text-slate-900`}>{t.reason}</td>
-                      <td className={`${c} font-semibold`}>{t.dept}</td>
+                      <td className={`${c} font-semibold`}>{r.dept || t.dept}</td>
                       <td className={`${c} font-mono font-bold text-red-700`}>{unit === 'min' ? hm(t.value) : nf(t.value)}</td>
                       {kind === 'rework' && <><td className={`${c} font-mono font-bold text-emerald-700`}>{nf(Math.max(0, t.value - t.dis))}</td><td className={`${c} font-mono font-bold ${t.dis ? 'text-amber-700' : 'text-slate-400'}`}>{nf(t.dis)}</td><td className={c}>{[...t.stages.keys()].join(', ')}</td></>}
                       <td className={`${c} font-mono`}>{[...t.models.entries()].sort((a, b) => b[1] - a[1]).map(([m, v]) => <div key={m} className="text-fs-12">{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
@@ -369,7 +376,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                     <span className="lp-capa-no">{i + 1}</span>
                     <div className="min-w-0" style={{ flex: '1 1 220px' }}>
                       <div className="text-fs-15 font-extrabold text-slate-900">{t.reason}</div>
-                      <div className="text-fs-12 font-semibold text-slate-500">{t.kind === 'reject' ? 'Rejection' : t.kind === 'rework' ? 'Rework' : t.kind === 'stop' ? 'Stoppage' : 'Idle time'} · <b className="text-slate-700">{t.dept}</b></div>
+                      <div className="text-fs-12 font-semibold text-slate-500">{t.kind === 'reject' ? 'Rejection' : t.kind === 'rework' ? 'Rework' : t.kind === 'stop' ? 'Stoppage' : 'Idle time'} · <b className="text-slate-700">{r.dept || t.dept}</b></div>
                     </div>
                     <div className="lp-capa-fact"><div className={facts}>{kind === 'rework' ? 'Rework' : 'Idle time'}</div><b className="font-mono text-fs-16 text-red-700" data-testid="capa-qty">{unit === 'min' ? hm(t.value) : nf(t.value)}</b></div>
                     {kind === 'rework' && <>
@@ -398,7 +405,9 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                           {RCA_CATS.map((c) => <option key={c} value={c}>{c}</option>)}
                         </select></label>
                       <label className="lp-capa-lbl">Responsible department
-                        <input aria-label={`Row ${i + 1} department`} disabled readOnly value={t.dept || 'Not set'} title="The department of this defect / reason — from the loss entry and the department rules" className={inp} /></label>
+                        <select aria-label={`Row ${i + 1} department`} data-testid="capa-dept" disabled={!can} value={r.dept || t.dept || ''} onChange={(e) => set(k, 'dept', e.target.value)} title="The department that owns this CAPA — from the loss entry to start with; choose another when it belongs elsewhere" className={inp}>
+                          {[...new Set([r.dept, t.dept, ...deptList].filter(Boolean))].map((d) => <option key={d} value={d}>{d}</option>)}
+                        </select></label>
                       <label className="lp-capa-lbl">Responsibility
                         <input aria-label={`Row ${i + 1} responsibility`} disabled={!can} maxLength={60} value={r.owner || ''} onChange={(e) => set(k, 'owner', e.target.value)} placeholder="Name" list={`capa-owners-${i}`} title={r.from?.owner || ''} className={`${inp} ${r.from?.owner ? 'lp-autofill' : ''} ${miss.includes('responsibility') ? 'lp-capa-miss' : ''}`} />
                         {r.from?.owner && <span className="text-fs-10 font-normal text-slate-500">{r.from.owner}</span>}</label>
@@ -468,7 +477,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                   {kind === 'rework' && <><td className={td}>{nf(Math.max(0, t.value - t.dis))}</td><td className={td}>{nf(t.dis)}</td><td className={td}>{[...t.stages.keys()].join(', ')}</td></>}
                   <td className={td}>{[...t.models.entries()].map(([m, v]) => `${m} ${unit === 'min' ? hm(v) : nf(v)}`).join(', ')}</td>
                   <td className={td}>{[...t.hours.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => `${hh(h)} ${unit === 'min' ? hm(v) : nf(v)}`).join(', ')}</td>
-                  <td className={td}>{t.dept}</td><td className={td}>{r.cat}</td><td className={td}>{(r.whys || []).filter((w) => tidy(w)).map((w, j) => `W${j + 1}: ${w}`).join(' | ')}</td>
+                  <td className={td}>{r.dept || t.dept}</td><td className={td}>{r.cat}</td><td className={td}>{(r.whys || []).filter((w) => tidy(w)).map((w, j) => `W${j + 1}: ${w}`).join(' | ')}</td>
                   <td className={td}>{r.rootCause}</td><td className={td}>{r.action}</td><td className={td}>{r.preventive}</td><td className={td}>{r.owner}</td><td className={td}>{r.targetDate ? dmy(r.targetDate) : ''}</td><td className={td}>{r.saved ? r.status : 'not saved'}</td>
                 </tr>); })}</tbody>
             </table>

@@ -14,7 +14,7 @@ import { targetOf, pphOf, hourPlanOf } from '../utils/targets';
 import { withMasterFallback } from '../utils/targetMethods';
 import useDaySetups from '../hooks/useDaySetups';
 import { workSecInHour, hourSpanLabel, SHIFT_PLANT, realCycleSec, runCycleOf, shiftOfDay, shiftHours } from '../utils/shift';
-import { frozenOf, upphNow } from '../utils/lossCost';
+import { frozenOf, upphNow, stdMpOf } from '../utils/lossCost';
 import useUiSettings from '../hooks/useUiSettings';
 import { serverNow } from '../utils/serverTime';
 import { useAuth } from './AuthGate';
@@ -387,7 +387,8 @@ export default function MainLive({ tv = false }) {
           // manpower: the day's Morning entry of the line; the frozen head count only when the admin switched the freeze on
           const entMp = Number(daySetups?.[`${focusDay}|${l.line}`]?.mp);
           const frz = frozenOf(costCfg, l.line);
-          const fmp = !tv && isAdmin && !l.backup ? (frz || (Number.isFinite(entMp) && entMp > 0 ? entMp : null)) : null;
+          const hasEnt = Number.isFinite(entMp) && entMp > 0;
+          const fmp = !tv && isAdmin && !l.backup ? (frz || (hasEnt ? entMp : stdMpOf(costCfg, l.line))) : null;   // no Morning entry yet today: the standard manpower
           if (!tv && isAdmin && !l.backup && !fmp) upph = { none: true };   // no Morning entry yet today: say so instead of a number
           if (fmp && ls.shift && hourTargets) {
             const sh = shiftHours(ls.shift); const endH = tMin != null ? Math.floor(tMin / 60) : 99;
@@ -399,7 +400,7 @@ export default function MainLive({ tv = false }) {
               secs += workSecInHour(ls.shift, hh, tMin != null && hh === endH ? tMin : null) || 0;
             }
             const u = upphNow({ made, target, hours: secs / 3600, mp: fmp, rate: mhRate });
-            if (u) upph = { ...u, mp: fmp, frozen: !!frz, made, target: Math.round(target), hours: secs / 3600, rate: mhRate };
+            if (u) upph = { ...u, mp: fmp, frozen: !!frz, stdUsed: !frz && !hasEnt, made, target: Math.round(target), hours: secs / 3600, rate: mhRate };
           }
           return (
             <div key={l.line} className={`min-h-0 min-w-0 h-full ${span}`}>

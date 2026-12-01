@@ -37,8 +37,8 @@ ok('new token works', auth_token_check($t2['token'])['user'], 'management');
 store_update('users', function ($d) { $d['users']['management']['role'] = 'admin'; return $d; });
 ok('role changed on the server → old token refused', auth_token_check($t2['token']), null);
 
-ok('password rules', [auth_password_problem('short1'), auth_password_problem('longenough'), auth_password_problem('12345678'), auth_password_problem('Good1234')],
-   ['Password must have at least 8 characters', 'Password needs at least one letter and one digit', 'Password needs at least one letter and one digit', null]);
+ok('password rules', [auth_password_problem('sho1'), auth_password_problem('longenough'), auth_password_problem('12345678'), auth_password_problem('Good1234'), auth_password_problem('abc123')],
+   ['Password must have at least 6 characters', 'Password needs at least one letter and one digit', 'Password needs at least one letter and one digit', null, null]);
 
 // throttle: 8 wrong passwords in 10 minutes from one IP
 $now = time();

@@ -130,7 +130,7 @@ export default function LossCostPage() {
           {X.frozen && <div role="status" data-testid="lc-frozen" className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-1.5 text-fs-13 font-semibold text-sky-900">Manpower frozen — {IDS.filter((l) => X.frozen[l] > 0).map((l) => `Line ${l}: ${X.frozen[l]}`).join(' · ')}. Every loss and UPPH figure uses these head counts (not the Morning entry){isAdmin ? ' — change or switch off in Rates.' : '.'}</div>}
           {(t.noMpMin > 0 || t.estMin > 0) && (
             <div role="status" data-testid="lc-nomp" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-fs-13 font-semibold text-amber-900">
-              {t.estMin > 0 && <span>{hrs(t.estMin)} of lost time is on days without a Morning entry — costed with the line's average manpower of the period (estimated). </span>}
+              {t.estMin > 0 && <span>{hrs(t.estMin)} of lost time is on days without a Morning entry — costed with the standard manpower ({IDS.filter((l) => X.stdMp?.[l]).map((l) => `L${l} ${X.stdMp[l]}`).join(' · ')}; marked "std."). </span>}
               {t.noMpMin > 0 && <span>{hrs(t.noMpMin)} is on lines with no Morning entry at all in the period — counted in hours, no ₹. </span>}
               Fill the Morning entry of those days for the exact figure.
             </div>)}
@@ -170,7 +170,7 @@ export default function LossCostPage() {
               <div aria-label={`Line ${open} day by day`} data-testid="lc-detail" style={{ border: '2px solid #7DD3FC', borderTop: 0, background: '#F8FAFC', padding: '8px 10px' }}>
                 <div className="mb-1.5 flex flex-wrap items-baseline gap-x-3">
                   <h3 className="text-fs-15 font-extrabold text-dixon-navy">Line {open} · day-by-day calculation</h3>
-                  <span className="text-fs-12 font-semibold text-slate-500">Time loss ₹ = (Tgt UPPH − Ach UPPH) × man-hours ÷ Tgt UPPH × ₹ {nf(X.rate)} — split into Availability / Performance as the lost minutes · rework × ₹ {nf(X.reworkRs)} · "est." = no Morning entry that day, the line's average manpower used</span>
+                  <span className="text-fs-12 font-semibold text-slate-500">Time loss ₹ = (Tgt UPPH − Ach UPPH) × man-hours ÷ Tgt UPPH × ₹ {nf(X.rate)} — split into Availability / Performance as the lost minutes · rework × ₹ {nf(X.reworkRs)} · "std." = no Morning entry that day, the standard manpower of the line used</span>
                   <button type="button" onClick={() => setOpen(null)} className="ml-auto text-fs-13 font-bold text-blue-800 hover:underline">Close</button>
                 </div>
                 <div className="overflow-auto" style={{ maxHeight: 340 }}>
@@ -180,7 +180,7 @@ export default function LossCostPage() {
                       {x.days.map((d) => (
                         <tr key={d.date} data-testid="lc-day">
                           <td className={td}>{dmy(d.date)}</td>
-                          <td className={`${td} text-right font-mono`}>{d.mp == null ? '—' : Math.round(d.mp)}{d.est && <span className="ml-1 font-sans text-fs-12 font-bold text-amber-700">est.</span>}</td>
+                          <td className={`${td} text-right font-mono`}>{d.mp == null ? '—' : Math.round(d.mp)}{d.est && <span className="ml-1 font-sans text-fs-12 font-bold text-amber-700" title={d.std ? 'No Morning entry that day — the standard manpower of the line is used' : 'No Morning entry that day — the line\'s average manpower of the period is used'}>{d.std ? 'std.' : 'est.'}</span>}</td>
                           <td className={`${td} text-right font-mono`}>{d.mh == null ? '—' : d.mh.toFixed(1)}</td>
                           <td className={`${td} text-right font-mono`}>{d.target == null ? '—' : nf(d.target)}</td>
                           <td className={`${td} text-right font-mono`}>{nf(d.qty)}</td>
@@ -272,7 +272,7 @@ export default function LossCostPage() {
                   </tr>))}</tbody>
               </table>
             </div>
-            <p className="mt-1.5 text-fs-12 font-semibold text-slate-500">Worked out day by day and added up (the line's figure above is "≈" for that reason; a day at or over its target has no loss). Man-hours = manpower of the Morning entry × the hours the line was planned to work; a day without a Morning entry takes the line's average manpower of the period. Target UPPH = target pieces ÷ man-hours, Actual UPPH = pieces made ÷ man-hours. Click a line in the matrix for every day's own figures. Total loss = Availability + Performance + Quality. Idle time and speed loss are the same as on the Availability and Performance dashboards; rework as entered on the Quality entry.</p>
+            <p className="mt-1.5 text-fs-12 font-semibold text-slate-500">Worked out day by day and added up (the line's figure above is "≈" for that reason; a day at or over its target has no loss). Man-hours = manpower of the Morning entry × the hours the line was planned to work; a day without a Morning entry takes the standard manpower of the line (Rates). Target UPPH = target pieces ÷ man-hours, Actual UPPH = pieces made ÷ man-hours. Click a line in the matrix for every day's own figures. Total loss = Availability + Performance + Quality. Idle time and speed loss are the same as on the Availability and Performance dashboards; rework as entered on the Quality entry.</p>
           </section>
         </div>
       )}

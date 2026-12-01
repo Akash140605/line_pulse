@@ -519,6 +519,9 @@ try {
             // an idle-time RCA stays with the admin and the department of the reason
             $anyDept = in_array($kind, ['reject', 'rework'], true);
             if (!$isAdmin && !$anyDept && ($myDept === '' || $dn($myDept) !== $dn($dept))) store_fail(403, "Only the admin or a $dept login can write this RCA.");
+            // 01-12-2026: the responsible department can be chosen on the CAPA form (it stays with the RCA; the entry keeps its own)
+            $pick = ole_txt($it['dept'] ?? '', 40);
+            if ($pick !== '') $dept = $pick;
             $status = in_array($it['status'] ?? '', ['submitted', 'closed'], true) ? $it['status'] : 'submitted';
             if ($status === 'closed' && !$isAdmin && trim((string)($it['action'] ?? '')) === '') store_fail(400, 'Write the corrective action before closing.');
             $td = (string)($it['targetDate'] ?? '');

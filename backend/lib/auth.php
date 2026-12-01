@@ -224,10 +224,10 @@ function auth_note_fail(string $ip, ?int $now = null): void
     });
 }
 
-/** Password rules: 8–72 characters, at least one letter and one digit. Returns an error text or null. */
+/** Password rules: 6–72 characters (01-12-2026: 6, was 8 — the admin's choice), at least one letter and one digit. Returns an error text or null. */
 function auth_password_problem(string $p): ?string
 {
-    if (strlen($p) < 8) return 'Password must have at least 8 characters';
+    if (strlen($p) < 6) return 'Password must have at least 6 characters';
     if (strlen($p) > 72) return 'Password is too long (max 72 characters)';
     if (!preg_match('/[A-Za-z]/', $p) || !preg_match('/\d/', $p)) return 'Password needs at least one letter and one digit';
     return null;

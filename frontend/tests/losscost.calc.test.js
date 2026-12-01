@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lineTimeRs, reworkRate, DEFAULT_REWORK_RS, rs, rsShort, frozenMp, frozenOf, upphNow, FREEZE_MP, lossTree } from '../src/utils/lossCost';
+import { lineTimeRs, reworkRate, DEFAULT_REWORK_RS, rs, rsShort, frozenMp, frozenOf, upphNow, FREEZE_MP, lossTree, stdMpOf } from '../src/utils/lossCost';
 
 const hpr = { rate: 65, otFrom: '18:00', otX: 2 };
 const day = (date, rows, speedMin = 0, qty = 100) => ({ date, byLine: { 1: { rows, total: { speedMin, qty } } } });
@@ -59,6 +59,14 @@ describe('loss in rupees (UPPH gap)', () => {
     expect([u.tgtUph, u.achUph]).toEqual([100, 90]); expect(Math.round(u.lossRs)).toBe(1287);   // 198 × 10 % × 65
     expect(upphNow({ made: 10, target: 10, hours: 0, mp: 99 })).toBe(null);
     expect(upphNow({ made: 220, target: 200, hours: 2, mp: 99 }).lossRs).toBe(0);
+  });
+  it('a day without a Morning entry takes the standard manpower of the line (99 / 101 / 99 / 90), a day with one its own', () => {
+    expect([stdMpOf(null, 1), stdMpOf({}, 2), stdMpOf({ mp: { 3: 95 } }, 3), stdMpOf(null, 4), stdMpOf(null, 9)]).toEqual([99, 101, 95, 90, null]);
+    const R = { days: [day('2026-11-02', hrs([[10, 60, 100, 30]]), 0, 50), day('2026-11-03', hrs([[10, 60, 100, 30]]), 0, 50)] };
+    const x = lineTimeRs(R, 1, { '2026-11-03|1': { mp: 40 } }, hpr, null, 99);
+    expect(x.days.map((d) => [d.date, d.mp, d.est, d.std])).toEqual([['2026-11-02', 99, true, true], ['2026-11-03', 40, false, false]]);
+    expect(Math.round(x.availRs)).toBe(Math.round(99 * 0.5 * 65 + 40 * 0.5 * 65));
+    expect(x.noMpMin).toBe(0);
   });
   it('no Morning entry at all in the period: hours count, no ₹', () => {
     const R = { days: [day('2026-11-02', [{ hour: 10, lossMin: 30 }], 15)] };

@@ -27,6 +27,9 @@ export const FREEZE_MP = { 1: 99, 2: 101, 3: 99, 4: 90 };
 // 01-12-2026 (later): the calculation follows what was entered — the Morning entry's manpower; the freeze is used only when
 // the admin switches it on in Rates
 export const frozenMp = (cost) => (cost && cost.freeze === true ? { ...FREEZE_MP, ...(cost.mp || {}) } : null);
+/** the standard manpower of a line (L1 99 · L2 101 · L3 99 · L4 90 unless the admin changed it in Rates) — used for a day
+ *  whose Morning entry was not filled */
+export const stdMpOf = (cost, line) => { const v = Number({ ...FREEZE_MP, ...(cost?.mp || {}) }[String(line)]); return Number.isFinite(v) && v > 0 ? v : null; };
 export const frozenOf = (cost, line) => { const m = frozenMp(cost); const v = m ? Number(m[String(line)] ?? m[Number(line)]) : NaN; return Number.isFinite(v) && v > 0 ? v : null; };
 const mpOf = (setups, date, line) => { const v = setups?.[`${date}|${line}`]?.mp; return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); };
 
@@ -36,7 +39,7 @@ const mpOf = (setups, date, line) => { const v = setups?.[`${date}|${line}`]?.mp
  * minutes were costed so); a line with no Morning entry at all in the period has no ₹ (noMpMin).
  * → { availRs, perfRs, idleMin, speedMin, noMpMin, estMin, idleCosted, avgMp, days: [{ date, mp, est, idleMin, availRs, speedMin, perfRs, rework, qty }] }
  */
-export function lineTimeRs(R, line, setups, hpr, fixed = null) {
+export function lineTimeRs(R, line, setups, hpr, fixed = null, std = null) {
   const l = String(line);
   const known = fixed > 0 ? [fixed] : (R?.days || []).map((d) => mpOf(setups, d.date, l)).filter((v) => v != null && v > 0);
   const avgMp = known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
@@ -47,7 +50,9 @@ export function lineTimeRs(R, line, setups, hpr, fixed = null) {
   for (const d of R?.days || []) {
     const B = d.byLine?.[l]; if (!B) continue;
     const own = fixed > 0 ? fixed : mpOf(setups, d.date, l);
-    const mp = own != null && own > 0 ? own : avgMp, est = !(own != null && own > 0) && avgMp != null;
+    // 01-12-2026: a day whose Morning entry was not filled takes the standard manpower of the line (else the line's average)
+    const fall = std > 0 ? std : avgMp;
+    const mp = own != null && own > 0 ? own : fall, est = !(own != null && own > 0) && fall != null;
     let dIdle = 0, planned = 0, plannedRun = 0, plan = 0;
     for (const r of B.rows || []) {
       if (r.future || r.closed) continue;
@@ -75,7 +80,7 @@ export function lineTimeRs(R, line, setups, hpr, fixed = null) {
       mh += dMh; target += dTarget; made += qty;
     }
     availRs += dAvail; perfRs += dPerf; idleMin += dIdle; speedMin += sp;
-    if (dIdle || sp || rework || qty) days.push({ date: d.date, mp: mp == null ? null : mp, est, hours, mh: dMh, target: dTarget ? Math.round(dTarget) : null, tgtUpph, achUpph, timeRs,
+    if (dIdle || sp || rework || qty) days.push({ date: d.date, mp: mp == null ? null : mp, est, std: est && std > 0, hours, mh: dMh, target: dTarget ? Math.round(dTarget) : null, tgtUpph, achUpph, timeRs,
       idleMin: dIdle, availRs: dAvail, speedMin: sp, perfRs: dPerf, rework, qty });
   }
   const tgtUpph = mh > 0 && target > 0 ? target / mh : null, achUpph = mh > 0 ? made / mh : null;
@@ -91,7 +96,7 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
   const stageDef = new Map();   // 01-12-2026: stage → defect → pieces (the bifurcation tree)   // 30-11-2026: who and why of the performance and the quality loss too
   const lines = ids.map((l) => {
     const A = availDash(R, [l]), P = perfDash(R, [l]);
-    const T = lineTimeRs(R, l, setups, hpr, frozenOf(cost, l));
+    const T = lineTimeRs(R, l, setups, hpr, frozenOf(cost, l), stdMpOf(cost, l));
     const rework = num(P.total.rework), stdSec = P.total.std > 0 ? P.total.std : null;
     const qualRs = rework * rw;
     const lostPcs = stdSec ? Math.round(((T.idleMin + T.speedMin) * 60) / stdSec) : null;
@@ -127,7 +132,7 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
   const total = { mh: tMh, target: tTarget, tgtUpph: tMh > 0 && tTarget > 0 ? tTarget / tMh : null, achUpph: tMh > 0 ? tMade / tMh : null, availRs: sum('availRs'), perfRs: sum('perfRs'), qualRs: sum('qualRs'), lossRs: sum('lossRs'), idleMin: sum('idleMin'), speedMin: sum('speedMin'),
     rework: sum('rework'), noMpMin: sum('noMpMin'), estMin: sum('estMin'), lostPcs: anyPcs ? sum('lostPcs') : null, qty: sum('qty'), A: O.A ?? null, P: O.P ?? null, Q: O.Q ?? null, ole: O.ole ?? null };
   const tree = lossTree({ total, depts: [...depts.values()], reasons: [...reasons.values()], slow: [...slow.values()], stageDef, rw });
-  return { lines, total, rate, reworkRs: rw, frozen: frozenMp(cost), tree, otFrom: hpr.otFrom ?? '18:00', otX: Number(hpr.otX ?? 2),
+  return { lines, total, rate, reworkRs: rw, frozen: frozenMp(cost), stdMp: Object.fromEntries(ids.map((l) => [l, stdMpOf(cost, l)])), tree, otFrom: hpr.otFrom ?? '18:00', otX: Number(hpr.otX ?? 2),
     slow: [...slow.values()].sort((a, b) => b.rs - a.rs || b.min - a.min), defects: [...defects.values()].sort((a, b) => b.qty - a.qty), stages: [...stages.values()].sort((a, b) => b.qty - a.qty),
     depts: [...depts.values()].sort((a, b) => b.rs - a.rs || b.min - a.min), reasons: [...reasons.values()].sort((a, b) => b.rs - a.rs || b.min - a.min) };
 }

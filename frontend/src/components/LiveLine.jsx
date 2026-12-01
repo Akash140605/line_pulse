@@ -1118,8 +1118,10 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
           <span data-testid="model-seq" className="shrink-0 self-center rounded-full bg-white/10 text-center font-mono font-extrabold text-sky-100" style={{ fontSize: 11, minWidth: 18, height: 18, lineHeight: '18px' }} title="Order the models ran in today">{list.indexOf(m) + 1}</span>
           <span className="min-w-0 flex-1 truncate leading-tight">
             {m.company && <span className="mr-1 font-sans font-extrabold uppercase tracking-wide text-sky-300" style={{ fontSize: fName - 4 }}>{m.company}</span>}
-            <span className="font-mono font-bold text-slate-100" style={{ fontSize: fName }}>{m.name}</span>{on && <span className="lp-run-badge ml-1.5 align-middle">RUNNING</span>}
+            <span className="font-mono font-bold text-slate-100" style={{ fontSize: fName }}>{m.name}</span>
           </span>
+          {/* 01-12-2026: the RUNNING mark has its own place — a long model name is cut, the mark never */}
+          {on && <span data-testid="model-running" className="lp-run-badge shrink-0 self-center">RUNNING</span>}
           <span className="shrink-0 whitespace-nowrap leading-none">
             <span className="font-mono tabular-nums font-extrabold text-white" style={{ fontSize: fQty }}>{m.qty.toLocaleString('en-IN')}</span><span className="ml-0.5 font-bold text-sky-200" style={{ fontSize: 10 }}>pcs</span>
           </span>

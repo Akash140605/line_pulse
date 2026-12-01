@@ -5673,11 +5673,11 @@
 /* Archivo — the wide, heavy grotesque family of the Dixon logo; built in (works without internet), SIL Open Font License
    (assets/fonts/OFL.txt). One variable file: weight 100–900, width 62–125 %. */
 /* Poppins — the font of the Dixon Production Management System (MES); built in, SIL Open Font License (assets/fonts/Poppins-OFL.txt) */
-@font-face { font-family: "Poppins"; src: url("./assets/fonts/poppins-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "Poppins"; src: url("./assets/fonts/poppins-500.woff") format("woff"); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: "Poppins"; src: url("./assets/fonts/poppins-600.woff") format("woff"); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: "Poppins"; src: url("./assets/fonts/poppins-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
-@font-face { font-family: "Poppins"; src: url("./assets/fonts/poppins-800.woff") format("woff"); font-weight: 800 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("./assets/fonts/poppins-400s.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("./assets/fonts/poppins-500s.woff") format("woff"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("./assets/fonts/poppins-600s.woff") format("woff"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("./assets/fonts/poppins-700s.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("./assets/fonts/poppins-800s.woff") format("woff"); font-weight: 800 900; font-style: normal; font-display: swap; }
 /* Dixon MES look (Setup → Theme → Dixon MES): square, office-style corners (2–3 px) and crisp grey borders; pills stay round */
 .lp-mes .rounded-2xl, .lp-mes .rounded-xl { border-radius: 3px; }
 .lp-mes .rounded-lg, .lp-mes .rounded-md, .lp-mes .rounded { border-radius: 2px; }

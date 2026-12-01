@@ -13,7 +13,9 @@ import { useAllLineSettings } from '../hooks/useLineSettings';
 import { targetOf, pphOf, hourPlanOf } from '../utils/targets';
 import { withMasterFallback } from '../utils/targetMethods';
 import useDaySetups from '../hooks/useDaySetups';
-import { workSecInHour, hourSpanLabel, SHIFT_PLANT, realCycleSec, runCycleOf, shiftOfDay } from '../utils/shift';
+import { workSecInHour, hourSpanLabel, SHIFT_PLANT, realCycleSec, runCycleOf, shiftOfDay, shiftHours } from '../utils/shift';
+import { frozenOf, upphNow } from '../utils/lossCost';
+import useUiSettings from '../hooks/useUiSettings';
 import { serverNow } from '../utils/serverTime';
 import { useAuth } from './AuthGate';
 import { dayPlanOf } from '../utils/assemblyPlan';
@@ -105,6 +107,11 @@ export default function MainLive({ tv = false }) {
     read(); const id = setInterval(read, 60000);
     return () => { off = true; clearInterval(id); };
   }, [planDay]);
+  // 01-12-2026: UPPH and the UPPH-gap loss of each line so far today (admin and management, never on the TV) — the frozen
+  // manpower and the ₹ per man-hour of the Loss in ₹ page
+  const [costCfg, setCostCfg] = useState(null);
+  useEffect(() => { if (tv || !isAdmin) return undefined; let off = false; api.oleCost().then((r) => { if (!off) setCostCfg(r?.cost || null); }).catch(() => {}); return () => { off = true; }; }, [tv, isAdmin]);
+  const mhRate = Number(useUiSettings()?.ui?.hpr?.rate ?? 65) || 65;
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
   const [live, setLive] = useState(true);
@@ -375,13 +382,28 @@ export default function MainLive({ tv = false }) {
           const hourTargets = plan?.targets || null;
           // a model without a target also ran in this hour: the hour's target covers only the time of the models with one
           if (hourTarget != null && h != null && plan?.noTarget?.[h]) hourTarget = hourTargets?.[h] ?? null;
+          // UPPH so far: the shift hours only (pieces made before / after the shift have no target and no planned hours)
+          let upph = null;
+          const fmp = !tv && isAdmin && !l.backup ? frozenOf(costCfg, l.line) : null;
+          if (fmp && ls.shift && hourTargets) {
+            const sh = shiftHours(ls.shift); const endH = tMin != null ? Math.floor(tMin / 60) : 99;
+            let made = 0, target = 0, secs = 0;
+            for (const hh of sh) {
+              if (hh > endH) continue;
+              const q = Number(l.hours.find((x) => x.hour === hh)?.quantity) || 0;
+              made += Math.max(0, q - (Number(lq?.[String(hh)]) || 0)); target += Number(hourTargets[hh]) || 0;
+              secs += workSecInHour(ls.shift, hh, tMin != null && hh === endH ? tMin : null) || 0;
+            }
+            const u = upphNow({ made, target, hours: secs / 3600, mp: fmp, rate: mhRate });
+            if (u) upph = { ...u, mp: fmp, made, target: Math.round(target), hours: secs / 3600, rate: mhRate };
+          }
           return (
             <div key={l.line} className={`min-h-0 min-w-0 h-full ${span}`}>
             <LiveLine title={l.name} offline={l.backup || null} lag={l.lag || null} accent={COLORS[l.line]} compact={!single} wall={!single && (tv || wide)} tv={single && tv} tvWall={!!tv} noHead={!tv && !!headSlot && !single && wide}
               total={l.total} hourLabel={h != null ? hourSpanLabel(ls.shift, h) : ''} hourQty={hq} model={l.model} company={l.company || l.running?.company}
               avgCycle={realCycleSec(ls.shift, l.firstScan, l.lastScan, l.total) ?? l.avgCycle} hours={l.hours} hourModels={l.hourModels} nowHour={h}
               targetPph={tc ? pphOf(tc) : null} targetCycle={tc} hourTarget={hourTarget} currentCycle={null} modelCycle={l.backup ? null : runCycleOf(ls.shift, l.running)} run={l.backup ? null : l.running}
-              lineId={l.line} offTimes={[ls.shift?.lunchStart && ls.shift?.lunchEnd ? { start: ls.shift.lunchStart, end: ls.shift.lunchEnd } : null, ...(ls.shift?.breaks || [])].filter((b) => b && b.start && b.end)}
+              upph={upph} lineId={l.line} offTimes={[ls.shift?.lunchStart && ls.shift?.lunchEnd ? { start: ls.shift.lunchStart, end: ls.shift.lunchEnd } : null, ...(ls.shift?.breaks || [])].filter((b) => b && b.start && b.end)}
               lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchTotal } : null}
               dayPlan={asmPlan ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift || SHIFT_PLANT, nowMin: tMin, totals: asmPlan.totals }) : null}
               hourTargets={hourTargets} hourNoTarget={plan?.noTarget || null} active={live && !l.backup && !oldDay} oldDay={oldDay && !l.backup ? data.focus : null} refreshing={loading} updated={updated} focusDate={l.backup ? (l.day || data.focus) : data.focus} intervalSec={LIVE_MS / 1000} />

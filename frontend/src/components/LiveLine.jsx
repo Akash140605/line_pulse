@@ -1037,7 +1037,7 @@ function ModelDayDrawer({ name, list, hourModels, total, running, lineName, date
 
 // 30-11-2026: the fit strip is ALWAYS the same — 3 rows of one tile size, whatever the number of models (more: the rows roll; fewer: the room stays)
 const FIT_ROWS = 3, FIT_ROW_H = 26, FIT_BOX = FIT_ROWS * FIT_ROW_H + (FIT_ROWS - 1) * 4;
-function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, fit = false, maxH = null, onPick = null }) {
+function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, fit = false, maxH = null, onPick = null, extra = null }) {
   // fit: in the order the models ran today (first one first); the other strips keep biggest first
   const list = useMemo(() => (fit && list0.some((m) => m.seq != null) ? [...list0].sort((a, b) => String(a.seq ?? '99').localeCompare(String(b.seq ?? '99'))) : list0), [list0, fit]);   // fit (30-11-2026): only as high as its rows, small heading
   // fits: the rows as they are. More models than fit: the list rolls slowly upwards (and round again), nothing is cut off.
@@ -1169,6 +1169,7 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
     <div className={`rounded-xl bg-white/[.07] border border-white/10 min-w-0 min-h-0 overflow-hidden flex flex-col ${sm ? 'px-1.5 py-1' : fit ? 'px-2.5 py-1.5' : 'px-3 py-2'}`} style={undefined} aria-label="Models today">
       <div className={`flex ${sm ? 'flex-nowrap' : 'flex-wrap'} items-baseline justify-between gap-x-2 shrink-0`}>
         <span className={`${sm || fit ? 'text-fs-13' : 'text-fs-18'} leading-tight font-extrabold uppercase tracking-wide text-white/90 whitespace-nowrap`}>{sm ? 'Models' : fit ? `Models today · ${list.length}` : 'Models today'}</span>
+        {extra}
       </div>
       <div ref={boxRef} className={`relative min-h-0 overflow-hidden ${clipNow ? '' : 'flex-1'} ${sm || fit ? 'mt-0.5' : 'mt-1.5'}`} style={fit ? { height: FIT_BOX, flex: 'none' } : clipNow ? { height: clipNow } : undefined}>
         {!list.length && <div className={`${sm ? 'text-fs-11' : 'text-fs-18'} font-semibold text-slate-300`}>No pieces yet</div>}
@@ -1285,7 +1286,7 @@ function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
  */
 export default function LiveLine({ total, hourLabel, hourQty, model, company, avgCycle, hours, nowHour, active, refreshing, updated, focusDate, intervalSec = 5,
   title = 'Live Production Line', accent = null, compact = false, hourModels = null, paused = false, onResume = null,
-  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null}) {
+  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null, upph = null}) {
   const [showCyc, setShowCyc] = useState(false);   // 01-12-2026: the Model cycle time row opens its scan-by-scan drill-down
   const openCyc = model && lineId ? () => setShowCyc(true) : null;
   // the running model's segment (and capacity) from the Model master, shown with the model on the TV and the live card
@@ -1636,7 +1637,13 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             {!tall && <TvModels sm list={modelsToday} running={model} total={total} />}
           </div>
           {/* 30-11-2026: the models in two columns and a lower strip (was a third of the card) — the hour bars get the room */}
-          {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels fit maxH={Math.max(96, Math.round(wbox.h * 0.38))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} onPick={setPickM} /></div>}
+          {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels extra={upph && (
+            <span data-testid="live-upph" className="whitespace-nowrap text-fs-13 font-semibold text-sky-100" title={`UPPH = pieces ÷ man-hours. Man-hours so far = ${upph.mp} people (frozen manpower) × ${upph.hours.toFixed(2)} h worked = ${upph.mh.toFixed(1)}.\nTarget ${upph.target} pcs → ${upph.tgtUpph == null ? '—' : upph.tgtUpph.toFixed(2)} · made ${upph.made} pcs → ${upph.achUpph.toFixed(2)}.\nLoss ₹ = (Tgt UPPH − Ach UPPH) × man-hours ÷ Tgt UPPH × ₹ ${upph.rate} (shift hours only).`}>
+              UPH <b className="font-mono text-white">{Math.round(upph.achUph)}</b><span className="opacity-70">/{upph.tgtUph == null ? '—' : Math.round(upph.tgtUph)}</span>
+              <span style={{ margin: '0 6px', opacity: 0.5 }}>·</span>UPPH <b className="font-mono" style={{ color: upph.tgtUpph != null && upph.achUpph < upph.tgtUpph ? '#DC2626' : '#059669' }}>{upph.achUpph.toFixed(2)}</b><span className="opacity-70">/{upph.tgtUpph == null ? '—' : upph.tgtUpph.toFixed(2)}</span>
+              <span style={{ margin: '0 6px', opacity: 0.5 }}>·</span>Loss <b className="font-mono" style={{ color: upph.lossRs > 0 ? '#DC2626' : '#059669' }}>{upph.lossRs == null ? '—' : `₹ ${Math.round(upph.lossRs).toLocaleString('en-IN')}`}</b>
+              <span className="ml-1.5 opacity-70">M/P {upph.mp}</span>
+            </span>)} fit maxH={Math.max(96, Math.round(wbox.h * 0.38))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} onPick={setPickM} /></div>}
           <div className={`${tall ? 'lp-bars-tall' : 'flex-1'} min-h-0 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0`} style={wideLow ? { flex: '1.2 1 0%' } : tall ? { flex: '1 1 0%' } : undefined}>
             <HourBars dayPlan={dayPlan} hours={hours} nowHour={nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} fitHours={tall} std />
           </div>

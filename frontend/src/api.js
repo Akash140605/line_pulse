@@ -356,7 +356,7 @@ export const api = {
   saveOlePlan: (p) => post('ole.php', {}, { action: 'plan', ...p }),
   // 30-11-2026: ₹ per reworked piece (Loss in ₹) — read by admin and management, saved by the admin
   oleCost: (opts) => get('ole.php', { cost: 1 }, { noCache: true, ...opts }),
-  saveOleCost: (rework) => post('ole.php', {}, { action: 'cost', rework }),
+  saveOleCost: (c) => post('ole.php', {}, { action: 'cost', ...(c && typeof c === 'object' ? c : { rework: c }) }),
   /** RCA of losses (one reason of one kind on one line and day): admin or a login of that department. */
   saveRca: (items) => post('ole.php', {}, { action: 'rca', items }),
   // 27-11-2026: RCAs saved by mistake go to the archive (never deleted) and can be put back

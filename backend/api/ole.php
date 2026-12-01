@@ -396,11 +396,17 @@ function ole_plan_row($r): ?array
 
 /** 30-11-2026: the one cost rate of the Loss in ₹ dashboard that is not in the HPR set-up: ₹ per reworked piece (55 unless set). */
 const OLE_DEFAULT_REWORK_RS = 55.0;
+const OLE_FREEZE_MP = ['1' => 99, '2' => 101, '3' => 99, '4' => 90];
 function ole_cost_clean($in): array
 {
     $in = is_array($in) ? $in : [];
     $v = isset($in['rework']) && is_numeric($in['rework']) ? round(max(0, min(1000000, (float)$in['rework'])), 2) : OLE_DEFAULT_REWORK_RS;
-    return ['rework' => $v];
+    // 01-12-2026 (plant): frozen manpower — one fixed head count per line used for the loss / UPPH figures instead of the
+    // Morning entry, until the admin switches the freeze off (L1 99 · L2 101 · L3 99 · L4 90 to start with)
+    $mp = OLE_FREEZE_MP;
+    foreach ((array)($in['mp'] ?? []) as $l => $n) if ((int)$l >= 1 && (int)$l <= 20 && is_numeric($n) && (int)$n >= 1 && (int)$n <= 1000) $mp[(string)(int)$l] = (int)$n;
+    ksort($mp);
+    return ['rework' => $v, 'freeze' => array_key_exists('freeze', $in) ? !empty($in['freeze']) : true, 'mp' => $mp];
 }
 
 $body = store_begin();

@@ -8,7 +8,7 @@ import { nf, dmy, useOleData, useOleLines, groupNameOf, plantOf } from '../compo
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { useLastScans } from '../hooks/useLastScans';
 import { oleRange } from '../utils/ole';
-import { lossCost, reworkRate, rs, rsShort } from '../utils/lossCost';
+import { lossCost, reworkRate, rs, rsShort, FREEZE_MP } from '../utils/lossCost';
 import useUiSettings from '../hooks/useUiSettings';
 import { exportPanel } from '../utils/domExcel';
 import { DataBar } from '../components/PbiParts';
@@ -42,27 +42,37 @@ function Kpi({ name, value, sub, color, testid, share = null, factor }) {
 }
 
 /** the admin's one rate: ₹ per reworked piece (the man-hour rate and the overtime factor are in Setup → HPR) */
-function Rates({ cost, rate, otFrom, otX, onSaved }) {
+function Rates({ cost, rate, ids, onSaved }) {
   const [v, setV] = useState(String(reworkRate(cost)));
+  // 01-12-2026: frozen manpower — one fixed head count per line for every figure of this page (and the live UPPH)
+  const [fz, setFz] = useState(cost?.freeze !== false);
+  const [mp, setMp] = useState(() => ({ ...FREEZE_MP, ...(cost?.mp || {}) }));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
-  useEffect(() => { setV(String(reworkRate(cost))); }, [cost]);
+  useEffect(() => { setV(String(reworkRate(cost))); setFz(cost?.freeze !== false); setMp({ ...FREEZE_MP, ...(cost?.mp || {}) }); }, [cost]);
   const save = async () => {
     setBusy(true); setMsg(null);
-    try { const n = Number(v); const r = await api.saveOleCost(Number.isFinite(n) && n >= 0 ? n : 55); onSaved(r?.cost || { rework: n }); setMsg({ text: 'Rate saved.' }); }
-    catch (e) { setMsg({ bad: true, text: e?.message || 'Could not save the rate.' }); }
+    try {
+      const n = Number(v);
+      const r = await api.saveOleCost({ rework: Number.isFinite(n) && n >= 0 ? n : 55, freeze: fz, mp: Object.fromEntries(Object.entries(mp).map(([l, x]) => [l, Number(x)]).filter(([, x]) => Number.isInteger(x) && x > 0)) });
+      onSaved(r?.cost || { rework: n, freeze: fz, mp }); setMsg({ text: 'Saved.' });
+    } catch (e) { setMsg({ bad: true, text: e?.message || 'Could not save.' }); }
     setBusy(false);
   };
   return (
     <section className={card} aria-label="Cost rates" data-testid="lc-rates">
-      <div className="mb-2 flex flex-wrap items-baseline gap-x-3"><h3 className="text-fs-15 font-extrabold text-dixon-navy">Cost rates</h3><span className="text-fs-12 font-semibold text-slate-500">admin only · used for every period</span></div>
+      <div className="mb-2 flex flex-wrap items-baseline gap-x-3"><h3 className="text-fs-15 font-extrabold text-dixon-navy">Rates and manpower</h3><span className="text-fs-12 font-semibold text-slate-500">admin only · used for every period</span></div>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2 text-fs-13">
         <label className="font-bold text-slate-700">₹ per reworked piece
           <input type="number" min="0" step="any" inputMode="decimal" data-testid="lc-rate-rework" value={v} onChange={(e) => setV(e.target.value)} className="ml-2 h-8 rounded-md border border-slate-300 px-2 text-right font-mono text-fs-13" style={{ width: 110 }} /></label>
+        <label className="inline-flex items-center gap-1.5 font-bold text-slate-700"><input type="checkbox" data-testid="lc-freeze" checked={fz} onChange={(e) => setFz(e.target.checked)} /> Freeze manpower</label>
+        {(ids || []).map((l) => (
+          <label key={l} className={`font-bold ${fz ? 'text-slate-700' : 'text-slate-400'}`}>Line {l}
+            <input type="number" min="1" max="1000" step="1" inputMode="numeric" disabled={!fz} data-testid={`lc-freeze-${l}`} value={mp[l] ?? ''} onChange={(e) => setMp((o) => ({ ...o, [l]: e.target.value }))} className="ml-1.5 h-8 rounded-md border border-slate-300 px-2 text-right font-mono text-fs-13" style={{ width: 74, background: fz ? undefined : '#F1F5F9' }} /></label>))}
         <button type="button" disabled={busy} onClick={save} data-testid="lc-rates-save" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-700 px-3 text-fs-13 font-bold text-white hover:bg-blue-800 disabled:opacity-50"><Save size={15} aria-hidden="true" /> Save</button>
         {msg && <span role="status" data-testid="lc-rates-msg" className={`font-semibold ${msg.bad ? 'text-red-700' : 'text-emerald-700'}`}>{msg.text}</span>}
-        <span className="text-slate-600">Man-hour rate <b>₹ {nf(rate)}</b>, overtime ×{otX} from {otFrom} — changed in Setup → HPR. Manpower comes from the Morning entry of each line and day.</span>
       </div>
+      <p className="mt-1.5 text-fs-12 text-slate-600">Man-hour rate <b>₹ {nf(rate)}</b> — changed in Setup → HPR. With the freeze on, every loss and UPPH figure uses these head counts; with it off, the manpower of the Morning entry of each line and day.</p>
     </section>
   );
 }
@@ -111,9 +121,10 @@ export default function LossCostPage() {
         <button type="button" disabled={!X} onClick={() => exportPanel(bodyRef.current, `Loss in rupees ${group}`, periodText)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-blue-700 bg-blue-700 px-2.5 text-fs-13 font-bold text-white hover:bg-blue-800 disabled:opacity-50" aria-label="Download the screen as Excel"><FileSpreadsheet size={15} aria-hidden="true" /> Excel</button>
       </HeaderBar>
       {(D.err || ratesErr) && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-fs-14 font-semibold text-slate-700">{D.err || ratesErr}</div>}
-      {isAdmin && showRates && <Rates cost={rates} rate={hpr.rate ?? 65} otFrom={hpr.otFrom ?? '18:00'} otX={hpr.otX ?? 2} onSaved={(c) => setRates(c)} />}
+      {isAdmin && showRates && <Rates cost={rates} rate={hpr.rate ?? 65} ids={IDS} onSaved={(c) => setRates(c)} />}
       {!X ? <PageLoader label="Reading the period" /> : (
         <div ref={bodyRef} className="flex flex-col gap-2">
+          {X.frozen && <div role="status" data-testid="lc-frozen" className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-1.5 text-fs-13 font-semibold text-sky-900">Manpower frozen — {IDS.filter((l) => X.frozen[l] > 0).map((l) => `Line ${l}: ${X.frozen[l]}`).join(' · ')}. Every loss and UPPH figure uses these head counts (not the Morning entry){isAdmin ? ' — change or switch off in Rates.' : '.'}</div>}
           {(t.noMpMin > 0 || t.estMin > 0) && (
             <div role="status" data-testid="lc-nomp" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-fs-13 font-semibold text-amber-900">
               {t.estMin > 0 && <span>{hrs(t.estMin)} of lost time is on days without a Morning entry — costed with the line's average manpower of the period (estimated). </span>}
@@ -134,7 +145,7 @@ export default function LossCostPage() {
               <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">Loss matrix · line × kind of loss <span className="ml-2 text-fs-12 font-semibold text-slate-500">click a line for its day-by-day calculation</span></h3>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-13" data-testid="lc-matrix">
-                  <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-right`}>OLE</th><th className={`${th} text-right`}>A %</th><th className={`${th} text-right`}>P %</th><th className={`${th} text-right`}>Q %</th><th className={`${th} text-right`}>Availability ₹</th><th className={`${th} text-right`}>Performance ₹</th><th className={`${th} text-right`}>Quality ₹</th><th className={`${th} text-right`}>Total loss</th><th className={`${th} text-right`} title="People on the line: average of the Morning entries of the period">Avg manpower</th></tr></thead>
+                  <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-right`}>OLE</th><th className={`${th} text-right`}>A %</th><th className={`${th} text-right`}>P %</th><th className={`${th} text-right`}>Q %</th><th className={`${th} text-right`} title="Target pieces ÷ man-hours (manpower × hours planned)">Tgt UPPH</th><th className={`${th} text-right`} title="Pieces made ÷ man-hours">Ach UPPH</th><th className={`${th} text-right`}>Availability ₹</th><th className={`${th} text-right`}>Performance ₹</th><th className={`${th} text-right`}>Quality ₹</th><th className={`${th} text-right`}>Total loss</th><th className={`${th} text-right`} title="People on the line: average of the Morning entries of the period">Avg manpower</th></tr></thead>
                   <tbody>
                     {X.lines.map((x) => (
                       <React.Fragment key={x.line}>
@@ -142,6 +153,8 @@ export default function LossCostPage() {
                         className="cursor-pointer hover:bg-sky-50" style={open === x.line ? { background: '#E0F2FE' } : undefined} title="Click: day-by-day calculation of this line">
                         <td className={td}><LineName l={x.line} /></td>
                         {[x.ole, x.A, x.P, x.Q].map((v, i) => <td key={i} className={`${td} text-right font-mono ${i ? 'font-semibold' : 'font-extrabold'}`} style={{ color: pcTone(v) }}>{pc(v)}</td>)}
+                        <td className={`${td} text-right font-mono`} data-testid={`lc-tupph-${x.line}`}>{x.tgtUpph == null ? '—' : x.tgtUpph.toFixed(2)}</td>
+                        <td className={`${td} text-right font-mono font-bold`} data-testid={`lc-aupph-${x.line}`} style={{ color: x.tgtUpph != null && x.achUpph != null ? (x.achUpph >= x.tgtUpph ? '#047857' : '#B91C1C') : undefined }}>{x.achUpph == null ? '—' : x.achUpph.toFixed(2)}</td>
                         <td className={`${td} text-right font-mono`} title={`${hrs(x.idleMin)} idle`}>{rs(x.availRs)}</td>
                         <td className={`${td} text-right font-mono`} title={`${hrs(x.speedMin)} speed loss`}>{rs(x.perfRs)}</td>
                         <td className={`${td} text-right font-mono`} title={`${nf(x.rework)} rework`}>{rs(x.qualRs)}</td>
@@ -150,21 +163,27 @@ export default function LossCostPage() {
                       </tr>
                       {/* 01-12-2026: the day-by-day calculation opens right under the line that was clicked */}
                       {open === x.line && (
-                      <tr data-testid="lc-detail-row"><td colSpan={10} style={{ padding: 0 }}>
+                      <tr data-testid="lc-detail-row"><td colSpan={12} style={{ padding: 0 }}>
               <div aria-label={`Line ${open} day by day`} data-testid="lc-detail" style={{ border: '2px solid #7DD3FC', borderTop: 0, background: '#F8FAFC', padding: '8px 10px' }}>
                 <div className="mb-1.5 flex flex-wrap items-baseline gap-x-3">
                   <h3 className="text-fs-15 font-extrabold text-dixon-navy">Line {open} · day-by-day calculation</h3>
-                  <span className="text-fs-12 font-semibold text-slate-500">₹ = hours × manpower × ₹ {nf(X.rate)} (idle hours from {X.otFrom} on cost ×{X.otX}) · rework × ₹ {nf(X.reworkRs)} · "est." = no Morning entry that day, the line's average manpower used</span>
+                  <span className="text-fs-12 font-semibold text-slate-500">Time loss ₹ = (Tgt UPPH − Ach UPPH) × man-hours ÷ Tgt UPPH × ₹ {nf(X.rate)} — split into Availability / Performance as the lost minutes · rework × ₹ {nf(X.reworkRs)} · "est." = no Morning entry that day, the line's average manpower used</span>
                   <button type="button" onClick={() => setOpen(null)} className="ml-auto text-fs-13 font-bold text-blue-800 hover:underline">Close</button>
                 </div>
                 <div className="overflow-auto" style={{ maxHeight: 340 }}>
                   <table className="w-full border-collapse text-fs-13">
-                    <thead><tr>{['Date', 'Manpower', 'Idle time', 'Availability ₹', 'Speed loss', 'Performance ₹', 'Rework pcs', 'Quality ₹', 'Loss ₹', 'Made'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
+                    <thead><tr>{['Date', 'Manpower', 'Man-hours', 'Target', 'Made', 'Tgt UPPH', 'Ach UPPH', 'Time loss ₹', 'Idle time', 'Availability ₹', 'Speed loss', 'Performance ₹', 'Rework pcs', 'Quality ₹', 'Loss ₹'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
                     <tbody>
                       {x.days.map((d) => (
                         <tr key={d.date} data-testid="lc-day">
                           <td className={td}>{dmy(d.date)}</td>
                           <td className={`${td} text-right font-mono`}>{d.mp == null ? '—' : Math.round(d.mp)}{d.est && <span className="ml-1 font-sans text-fs-12 font-bold text-amber-700">est.</span>}</td>
+                          <td className={`${td} text-right font-mono`}>{d.mh == null ? '—' : d.mh.toFixed(1)}</td>
+                          <td className={`${td} text-right font-mono`}>{d.target == null ? '—' : nf(d.target)}</td>
+                          <td className={`${td} text-right font-mono`}>{nf(d.qty)}</td>
+                          <td className={`${td} text-right font-mono`}>{d.tgtUpph == null ? '—' : d.tgtUpph.toFixed(2)}</td>
+                          <td className={`${td} text-right font-mono font-bold`} style={{ color: d.tgtUpph != null && d.achUpph != null ? (d.achUpph >= d.tgtUpph ? '#047857' : '#B91C1C') : undefined }}>{d.achUpph == null ? '—' : d.achUpph.toFixed(2)}</td>
+                          <td className={`${td} text-right font-mono font-bold`} data-testid="lc-day-time">{d.timeRs == null ? '—' : rs(d.timeRs)}</td>
                           <td className={`${td} text-right font-mono`}>{d.idleMin ? hrs(d.idleMin) : '—'}</td>
                           <td className={`${td} text-right font-mono`}>{d.idleMin ? rs(d.availRs) : '—'}</td>
                           <td className={`${td} text-right font-mono`}>{d.speedMin ? hrs(d.speedMin) : '—'}</td>
@@ -172,12 +191,11 @@ export default function LossCostPage() {
                           <td className={`${td} text-right font-mono`}>{d.rework ? nf(d.rework) : '—'}</td>
                           <td className={`${td} text-right font-mono`}>{d.rework ? rs(d.qualRs) : '—'}</td>
                           <td className={`${td} text-right font-mono font-extrabold text-slate-900`}>{rs(d.lossRs)}</td>
-                          <td className={`${td} text-right font-mono text-slate-600`}>{nf(d.qty)}</td>
                         </tr>))}
                       <tr className="bg-slate-50 font-extrabold">
-                        <td className={td}>Total</td><td className={td} /><td className={`${td} text-right font-mono`}>{hrs(x.idleMin)}</td><td className={`${td} text-right font-mono`}>{rs(x.availRs)}</td>
+                        <td className={td}>Total</td><td className={td} /><td className={`${td} text-right font-mono`}>{x.mh ? x.mh.toFixed(1) : '—'}</td><td className={`${td} text-right font-mono`}>{x.target ? nf(x.target) : '—'}</td><td className={`${td} text-right font-mono`}>{nf(x.qty)}</td><td className={`${td} text-right font-mono`}>{x.tgtUpph == null ? '—' : x.tgtUpph.toFixed(2)}</td><td className={`${td} text-right font-mono`}>{x.achUpph == null ? '—' : x.achUpph.toFixed(2)}</td><td className={`${td} text-right font-mono`}>{rs(x.availRs + x.perfRs)}</td><td className={`${td} text-right font-mono`}>{hrs(x.idleMin)}</td><td className={`${td} text-right font-mono`}>{rs(x.availRs)}</td>
                         <td className={`${td} text-right font-mono`}>{hrs(x.speedMin)}</td><td className={`${td} text-right font-mono`}>{rs(x.perfRs)}</td><td className={`${td} text-right font-mono`}>{nf(x.rework)}</td><td className={`${td} text-right font-mono`}>{rs(x.qualRs)}</td>
-                        <td className={`${td} text-right font-mono text-slate-900`}>{rs(x.lossRs)}</td><td className={`${td} text-right font-mono`}>{nf(x.qty)}</td>
+                        <td className={`${td} text-right font-mono text-slate-900`}>{rs(x.lossRs)}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -187,7 +205,7 @@ export default function LossCostPage() {
                       </React.Fragment>))}
                     {X.lines.length > 1 && (
                       <tr className="bg-slate-50 font-extrabold" data-testid="lc-row-total">
-                        <td className={td}>Total</td>{[t.ole, t.A, t.P, t.Q].map((v, i) => <td key={i} className={`${td} text-right font-mono`} style={{ color: pcTone(v) }}>{pc(v)}</td>)}<td className={`${td} text-right font-mono`}>{rs(t.availRs)}</td><td className={`${td} text-right font-mono`}>{rs(t.perfRs)}</td><td className={`${td} text-right font-mono`}>{rs(t.qualRs)}</td>
+                        <td className={td}>Total</td>{[t.ole, t.A, t.P, t.Q].map((v, i) => <td key={i} className={`${td} text-right font-mono`} style={{ color: pcTone(v) }}>{pc(v)}</td>)}<td className={`${td} text-right font-mono`}>{t.tgtUpph == null ? '—' : t.tgtUpph.toFixed(2)}</td><td className={`${td} text-right font-mono`}>{t.achUpph == null ? '—' : t.achUpph.toFixed(2)}</td><td className={`${td} text-right font-mono`}>{rs(t.availRs)}</td><td className={`${td} text-right font-mono`}>{rs(t.perfRs)}</td><td className={`${td} text-right font-mono`}>{rs(t.qualRs)}</td>
                         <td className={`${td} text-right font-mono text-slate-900`}>{rs(t.lossRs)}</td><td className={td} />
                       </tr>)}
                   </tbody>
@@ -216,20 +234,20 @@ export default function LossCostPage() {
               </section>))}
           </div>
           <section className={card} aria-label="How the loss is calculated" data-testid="lc-calc">
-            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">How it is calculated <span className="ml-2 text-fs-12 font-semibold text-slate-500">HPR formula · ₹ {nf(X.rate)} per man-hour · overtime ×{X.otX} from {X.otFrom} · rework ₹ {nf(X.reworkRs)} a piece</span></h3>
+            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">How it is calculated <span className="ml-2 text-fs-12 font-semibold text-slate-500">UPPH gap · ₹ {nf(X.rate)} per man-hour · rework ₹ {nf(X.reworkRs)} a piece</span></h3>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-fs-13">
-                <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-left`}>Availability = idle hours × manpower × ₹/man-hour</th><th className={`${th} text-left`}>Performance = speed-loss hours × manpower × ₹/man-hour</th><th className={`${th} text-left`}>Quality = rework × ₹/piece</th></tr></thead>
+                <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-left`}>Time loss = (Tgt UPPH − Ach UPPH) × man-hours ÷ Tgt UPPH × ₹/man-hour</th><th className={`${th} text-left`}>split as the lost minutes</th><th className={`${th} text-left`}>Quality = rework × ₹/piece</th></tr></thead>
                 <tbody>{X.lines.map((x) => (
                   <tr key={x.line}>
                     <td className={td}><LineName l={x.line} /></td>
-                    <td className={`${td} font-mono`}>{hrs(x.idleMin)} × {x.avgMp == null ? 'no manpower' : `~${Math.round(x.avgMp)}`} × ₹{nf(X.rate)} = <b>{rs(x.availRs)}</b></td>
-                    <td className={`${td} font-mono`}>{hrs(x.speedMin)} × {x.avgMp == null ? 'no manpower' : `~${Math.round(x.avgMp)}`} × ₹{nf(X.rate)} = <b>{rs(x.perfRs)}</b></td>
+                    <td className={`${td} font-mono`}>{x.tgtUpph == null ? 'no manpower / no target' : <>({x.tgtUpph.toFixed(2)} − {x.achUpph.toFixed(2)}) × {nf(Math.round(x.mh))} ÷ {x.tgtUpph.toFixed(2)} × ₹{nf(X.rate)} ≈ <b>{rs(x.availRs + x.perfRs)}</b></>}</td>
+                    <td className={`${td} font-mono`}>idle {hrs(x.idleMin)} → <b>{rs(x.availRs)}</b> · slow {hrs(x.speedMin)} → <b>{rs(x.perfRs)}</b></td>
                     <td className={`${td} font-mono`}>{nf(x.rework)} × ₹{nf(X.reworkRs)} = <b>{rs(x.qualRs)}</b></td>
                   </tr>))}</tbody>
               </table>
             </div>
-            <p className="mt-1.5 text-fs-12 font-semibold text-slate-500">Each hour is costed with the manpower of its own day (Morning entry); a day without one takes the line's average of the period. "~" shows that average — click a line in the matrix for every day's own figure. Idle hours from the overtime time on cost ×{X.otX}. Total loss = Availability + Performance + Quality. Idle time and speed loss are the same as on the Availability and Performance dashboards; rework as entered on the Quality entry.</p>
+            <p className="mt-1.5 text-fs-12 font-semibold text-slate-500">Worked out day by day and added up (the line's figure above is "≈" for that reason; a day at or over its target has no loss). Man-hours = manpower of the Morning entry × the hours the line was planned to work; a day without a Morning entry takes the line's average manpower of the period. Target UPPH = target pieces ÷ man-hours, Actual UPPH = pieces made ÷ man-hours. Click a line in the matrix for every day's own figures. Total loss = Availability + Performance + Quality. Idle time and speed loss are the same as on the Availability and Performance dashboards; rework as entered on the Quality entry.</p>
           </section>
         </div>
       )}

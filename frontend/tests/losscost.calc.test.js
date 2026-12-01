@@ -1,37 +1,63 @@
 import { describe, it, expect } from 'vitest';
-import { lineTimeRs, reworkRate, DEFAULT_REWORK_RS, rs, rsShort } from '../src/utils/lossCost';
+import { lineTimeRs, reworkRate, DEFAULT_REWORK_RS, rs, rsShort, frozenMp, frozenOf, upphNow, FREEZE_MP } from '../src/utils/lossCost';
 
 const hpr = { rate: 65, otFrom: '18:00', otX: 2 };
 const day = (date, rows, speedMin = 0, qty = 100) => ({ date, byLine: { 1: { rows, total: { speedMin, qty } } } });
 
-describe('loss in rupees (HPR formula)', () => {
+describe('loss in rupees (UPPH gap)', () => {
   it('rework rate: 55 unless the admin sets another (0 is a rate too)', () => {
     expect(DEFAULT_REWORK_RS).toBe(55);
     expect([reworkRate(null), reworkRate({}), reworkRate({ rework: 70 }), reworkRate({ rework: 0 }), reworkRate({ rework: 'x' })]).toEqual([55, 55, 70, 0, 55]);
   });
-  it('idle time: minutes ÷ 60 × manpower of the Morning entry × ₹ 65', () => {
-    const R = { days: [day('2026-11-02', [{ hour: 10, lossMin: 30 }, { hour: 11, lossMin: 30 }])] };
+  // 01-12-2026: the time loss by the UPPH gap — man-hours × (1 − made ÷ target) × ₹ 65
+  const hrs = (list) => list.map(([hour, plannedMin, plan, lossMin = 0]) => ({ hour, plannedMin, shiftPlanQty: plan, lossMin }));
+  it('UPPH gap: 2 h × 40 people, 200 made of a target of 250 → 80 man-hours × 20 % × ₹ 65', () => {
+    const R = { days: [day('2026-11-02', hrs([[10, 60, 125, 30], [11, 60, 125, 30]]), 0, 200)] };
     const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 40 } }, hpr);
-    expect(x.idleMin).toBe(60);
-    expect(x.availRs).toBe(2600);   // 1 h × 40 × 65
-    expect(x.noMpMin).toBe(0);
+    expect(x.mh).toBe(80); expect(x.target).toBe(250);
+    expect(Math.round(x.tgtUpph * 1000) / 1000).toBe(3.125); expect(x.achUpph).toBe(2.5);
+    expect(Math.round(x.availRs + x.perfRs)).toBe(1040);   // (3.125 − 2.5) × 80 ÷ 3.125 × 65
+    expect(Math.round(x.availRs)).toBe(1040); expect(x.perfRs).toBe(0);   // all the lost minutes were idle time
+    expect(x.idleMin).toBe(60); expect(x.noMpMin).toBe(0);
   });
-  it('overtime hours cost the HPR overtime factor', () => {
-    const R = { days: [day('2026-11-02', [{ hour: 18, lossMin: 60 }])] };
-    expect(lineTimeRs(R, 1, { '2026-11-02|1': { mp: 10 } }, hpr).availRs).toBe(1300);   // 1 h × 10 × 65 × 2
-  });
-  it('speed loss of the day: no overtime factor', () => {
-    const R = { days: [day('2026-11-02', [], 120)] };
+  it('the gap is split as the lost minutes: idle time → Availability, slow running → Performance', () => {
+    const R = { days: [day('2026-11-02', hrs([[10, 60, 100, 15]]), 45, 50)] };
     const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 20 } }, hpr);
-    expect(x.speedMin).toBe(120); expect(x.perfRs).toBe(2600);   // 2 h × 20 × 65
+    expect(Math.round(x.availRs + x.perfRs)).toBe(650);    // 20 man-hours × 50 % × 65
+    expect(Math.round(x.availRs)).toBe(163); expect(Math.round(x.perfRs)).toBe(488);   // 15 : 45 minutes
+  });
+  it('made the target or more: no loss (never negative); no overtime factor', () => {
+    const R = { days: [day('2026-11-02', hrs([[18, 60, 100, 0]]), 0, 120)] };
+    const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 10 } }, hpr);
+    expect(x.availRs + x.perfRs).toBe(0); expect(x.achUpph).toBe(12);
+  });
+  it('an hour that made nothing has no plan of its own: the day target covers it at the pace of the other hours', () => {
+    const R = { days: [day('2026-11-02', [...hrs([[10, 60, 100, 0]]), { hour: 11, plannedMin: 60, lossMin: 60 }], 0, 100)] };
+    const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 10 } }, hpr);
+    expect(x.target).toBe(200); expect(Math.round(x.availRs)).toBe(650);   // 20 man-hours × 50 % × 65
   });
   it('a day without a Morning entry is costed with the line\'s average manpower of the period (estimated)', () => {
-    const R = { days: [day('2026-11-02', [{ hour: 10, lossMin: 30 }], 15), day('2026-11-03', [{ hour: 10, lossMin: 60 }])] };
+    const R = { days: [day('2026-11-02', hrs([[10, 60, 100, 30]]), 15, 50), day('2026-11-03', hrs([[10, 60, 100, 60]]), 0, 0)] };
     const x = lineTimeRs(R, 1, { '2026-11-03|1': { mp: 10 } }, hpr);
     expect(x.idleMin).toBe(90); expect(x.noMpMin).toBe(0); expect(x.estMin).toBe(45);
-    expect(x.availRs).toBe(975);     // (0.5 h + 1 h) × 10 × 65
-    expect(x.perfRs).toBe(162.5);    // 0.25 h × 10 × 65
+    expect(Math.round(x.availRs + x.perfRs)).toBe(975);     // day 1: 10 × 1 h × 50 % × 65 = 325 · day 2: 10 × 1 h × 100 % × 65 = 650
     expect(x.days.map((d) => [d.date, d.mp, d.est])).toEqual([['2026-11-02', 10, true], ['2026-11-03', 10, false]]);
+  });
+  it('frozen manpower: the fixed head count is used, not the Morning entry (L1 99 · L2 101 · L3 99 · L4 90 to start with)', () => {
+    expect(FREEZE_MP).toEqual({ 1: 99, 2: 101, 3: 99, 4: 90 });
+    expect([frozenOf(null, 1), frozenOf({}, '2'), frozenOf({ mp: { 4: 95 } }, 4), frozenOf({ freeze: false }, 1)]).toEqual([99, 101, 95, null]);
+    expect(frozenMp({ freeze: false })).toBe(null);
+    const R = { days: [day('2026-11-02', hrs([[10, 60, 100, 30]]), 0, 50)] };
+    const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 40 } }, hpr, 99);
+    expect(x.mh).toBe(99); expect(Math.round(x.availRs)).toBe(3218);   // 99 man-hours × 50 % × 65 (the Morning entry said 40)
+    expect(x.days[0].mp).toBe(99); expect(x.days[0].est).toBe(false);
+  });
+  it('live: UPPH and the UPPH-gap loss so far today', () => {
+    const u = upphNow({ made: 180, target: 200, hours: 2, mp: 99, rate: 65 });
+    expect(u.mh).toBe(198); expect(Math.round(u.tgtUpph * 100) / 100).toBe(1.01); expect(Math.round(u.achUpph * 100) / 100).toBe(0.91);
+    expect([u.tgtUph, u.achUph]).toEqual([100, 90]); expect(Math.round(u.lossRs)).toBe(1287);   // 198 × 10 % × 65
+    expect(upphNow({ made: 10, target: 10, hours: 0, mp: 99 })).toBe(null);
+    expect(upphNow({ made: 220, target: 200, hours: 2, mp: 99 }).lossRs).toBe(0);
   });
   it('no Morning entry at all in the period: hours count, no ₹', () => {
     const R = { days: [day('2026-11-02', [{ hour: 10, lossMin: 30 }], 15)] };

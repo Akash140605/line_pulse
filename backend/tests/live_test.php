@@ -59,6 +59,7 @@ ok('running model: qty, first / last scan', [$C['running']['qty'], $C['running']
 ok('running model: own average cycle (14+16+12)/3', $C['running']['avgCycle'], 14.0);
 ok('running model: current cycle = median of its last gaps', $C['running']['currentCycle'], 14.0);
 // the continuous run of the running model (16-11-2026): since the line last changed to it, every gap kept (long stops too)
+ok('running model: every run of it today — [first, last, pieces]', $C['running']['runs'], [['2026-10-24 09:00:00', '2026-10-24 09:00:14', 2], ['2026-10-24 09:00:30', '2026-10-24 09:00:42', 2]]);
 ok('running model: current run starts after the other model (scan 4), 2 pieces', [$C['running']['runFirst'], $C['running']['runQty']], ['2026-10-24 09:00:30', 2]);
 $run = [
     [1, '2026-11-16 09:00:00.000', 8, 'V1', 1, 'VOLTAS'],

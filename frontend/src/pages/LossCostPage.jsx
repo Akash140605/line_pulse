@@ -137,7 +137,8 @@ export default function LossCostPage() {
                   <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-right`}>OLE</th><th className={`${th} text-right`}>A %</th><th className={`${th} text-right`}>P %</th><th className={`${th} text-right`}>Q %</th><th className={`${th} text-right`}>Availability ₹</th><th className={`${th} text-right`}>Performance ₹</th><th className={`${th} text-right`}>Quality ₹</th><th className={`${th} text-right`}>Total loss</th><th className={`${th} text-right`} title="People on the line: average of the Morning entries of the period">Avg manpower</th></tr></thead>
                   <tbody>
                     {X.lines.map((x) => (
-                      <tr key={x.line} data-testid={`lc-row-${x.line}`} role="button" tabIndex={0} aria-expanded={open === x.line} onClick={() => setOpen((o) => (o === x.line ? null : x.line))} onKeyDown={(e) => e.key === 'Enter' && setOpen((o) => (o === x.line ? null : x.line))}
+                      <React.Fragment key={x.line}>
+                      <tr data-testid={`lc-row-${x.line}`} role="button" tabIndex={0} aria-expanded={open === x.line} onClick={() => setOpen((o) => (o === x.line ? null : x.line))} onKeyDown={(e) => e.key === 'Enter' && setOpen((o) => (o === x.line ? null : x.line))}
                         className="cursor-pointer hover:bg-sky-50" style={open === x.line ? { background: '#E0F2FE' } : undefined} title="Click: day-by-day calculation of this line">
                         <td className={td}><LineName l={x.line} /></td>
                         {[x.ole, x.A, x.P, x.Q].map((v, i) => <td key={i} className={`${td} text-right font-mono ${i ? 'font-semibold' : 'font-extrabold'}`} style={{ color: pcTone(v) }}>{pc(v)}</td>)}
@@ -146,7 +147,44 @@ export default function LossCostPage() {
                         <td className={`${td} text-right font-mono`} title={`${nf(x.rework)} rework`}>{rs(x.qualRs)}</td>
                         <td className={`${td} text-right font-mono font-extrabold text-slate-900`}><DataBar frac={x.lossRs / maxLine} color="#FCA5A5">{rs(x.lossRs)}</DataBar></td>
                         <td className={`${td} text-right font-mono text-slate-600`}>{x.avgMp == null ? '—' : Math.round(x.avgMp)}</td>
-                      </tr>))}
+                      </tr>
+                      {/* 01-12-2026: the day-by-day calculation opens right under the line that was clicked */}
+                      {open === x.line && (
+                      <tr data-testid="lc-detail-row"><td colSpan={10} style={{ padding: 0 }}>
+              <div aria-label={`Line ${open} day by day`} data-testid="lc-detail" style={{ border: '2px solid #7DD3FC', borderTop: 0, background: '#F8FAFC', padding: '8px 10px' }}>
+                <div className="mb-1.5 flex flex-wrap items-baseline gap-x-3">
+                  <h3 className="text-fs-15 font-extrabold text-dixon-navy">Line {open} · day-by-day calculation</h3>
+                  <span className="text-fs-12 font-semibold text-slate-500">₹ = hours × manpower × ₹ {nf(X.rate)} (idle hours from {X.otFrom} on cost ×{X.otX}) · rework × ₹ {nf(X.reworkRs)} · "est." = no Morning entry that day, the line's average manpower used</span>
+                  <button type="button" onClick={() => setOpen(null)} className="ml-auto text-fs-13 font-bold text-blue-800 hover:underline">Close</button>
+                </div>
+                <div className="overflow-auto" style={{ maxHeight: 340 }}>
+                  <table className="w-full border-collapse text-fs-13">
+                    <thead><tr>{['Date', 'Manpower', 'Idle time', 'Availability ₹', 'Speed loss', 'Performance ₹', 'Rework pcs', 'Quality ₹', 'Loss ₹', 'Made'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
+                    <tbody>
+                      {x.days.map((d) => (
+                        <tr key={d.date} data-testid="lc-day">
+                          <td className={td}>{dmy(d.date)}</td>
+                          <td className={`${td} text-right font-mono`}>{d.mp == null ? '—' : Math.round(d.mp)}{d.est && <span className="ml-1 font-sans text-fs-12 font-bold text-amber-700">est.</span>}</td>
+                          <td className={`${td} text-right font-mono`}>{d.idleMin ? hrs(d.idleMin) : '—'}</td>
+                          <td className={`${td} text-right font-mono`}>{d.idleMin ? rs(d.availRs) : '—'}</td>
+                          <td className={`${td} text-right font-mono`}>{d.speedMin ? hrs(d.speedMin) : '—'}</td>
+                          <td className={`${td} text-right font-mono`}>{d.speedMin ? rs(d.perfRs) : '—'}</td>
+                          <td className={`${td} text-right font-mono`}>{d.rework ? nf(d.rework) : '—'}</td>
+                          <td className={`${td} text-right font-mono`}>{d.rework ? rs(d.qualRs) : '—'}</td>
+                          <td className={`${td} text-right font-mono font-extrabold text-slate-900`}>{rs(d.lossRs)}</td>
+                          <td className={`${td} text-right font-mono text-slate-600`}>{nf(d.qty)}</td>
+                        </tr>))}
+                      <tr className="bg-slate-50 font-extrabold">
+                        <td className={td}>Total</td><td className={td} /><td className={`${td} text-right font-mono`}>{hrs(x.idleMin)}</td><td className={`${td} text-right font-mono`}>{rs(x.availRs)}</td>
+                        <td className={`${td} text-right font-mono`}>{hrs(x.speedMin)}</td><td className={`${td} text-right font-mono`}>{rs(x.perfRs)}</td><td className={`${td} text-right font-mono`}>{nf(x.rework)}</td><td className={`${td} text-right font-mono`}>{rs(x.qualRs)}</td>
+                        <td className={`${td} text-right font-mono text-slate-900`}>{rs(x.lossRs)}</td><td className={`${td} text-right font-mono`}>{nf(x.qty)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+                      </td></tr>)}
+                      </React.Fragment>))}
                     {X.lines.length > 1 && (
                       <tr className="bg-slate-50 font-extrabold" data-testid="lc-row-total">
                         <td className={td}>Total</td>{[t.ole, t.A, t.P, t.Q].map((v, i) => <td key={i} className={`${td} text-right font-mono`} style={{ color: pcTone(v) }}>{pc(v)}</td>)}<td className={`${td} text-right font-mono`}>{rs(t.availRs)}</td><td className={`${td} text-right font-mono`}>{rs(t.perfRs)}</td><td className={`${td} text-right font-mono`}>{rs(t.qualRs)}</td>
@@ -177,43 +215,6 @@ export default function LossCostPage() {
                   </div>); })())}
               </section>))}
           </div>
-          {open && X.lines.find((x) => x.line === open) && (() => {
-            const L = X.lines.find((x) => x.line === open);
-            return (
-              <section className={card} aria-label={`Line ${open} day by day`} data-testid="lc-detail">
-                <div className="mb-1.5 flex flex-wrap items-baseline gap-x-3">
-                  <h3 className="text-fs-15 font-extrabold text-dixon-navy">Line {open} · day-by-day calculation</h3>
-                  <span className="text-fs-12 font-semibold text-slate-500">₹ = hours × manpower × ₹ {nf(X.rate)} (idle hours from {X.otFrom} on cost ×{X.otX}) · rework × ₹ {nf(X.reworkRs)} · "est." = no Morning entry that day, the line's average manpower used</span>
-                  <button type="button" onClick={() => setOpen(null)} className="ml-auto text-fs-13 font-bold text-blue-800 hover:underline">Close</button>
-                </div>
-                <div className="overflow-auto" style={{ maxHeight: 340 }}>
-                  <table className="w-full border-collapse text-fs-13">
-                    <thead><tr>{['Date', 'Manpower', 'Idle time', 'Availability ₹', 'Speed loss', 'Performance ₹', 'Rework pcs', 'Quality ₹', 'Loss ₹', 'Made'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
-                    <tbody>
-                      {L.days.map((d) => (
-                        <tr key={d.date} data-testid="lc-day">
-                          <td className={td}>{dmy(d.date)}</td>
-                          <td className={`${td} text-right font-mono`}>{d.mp == null ? '—' : Math.round(d.mp)}{d.est && <span className="ml-1 font-sans text-fs-12 font-bold text-amber-700">est.</span>}</td>
-                          <td className={`${td} text-right font-mono`}>{d.idleMin ? hrs(d.idleMin) : '—'}</td>
-                          <td className={`${td} text-right font-mono`}>{d.idleMin ? rs(d.availRs) : '—'}</td>
-                          <td className={`${td} text-right font-mono`}>{d.speedMin ? hrs(d.speedMin) : '—'}</td>
-                          <td className={`${td} text-right font-mono`}>{d.speedMin ? rs(d.perfRs) : '—'}</td>
-                          <td className={`${td} text-right font-mono`}>{d.rework ? nf(d.rework) : '—'}</td>
-                          <td className={`${td} text-right font-mono`}>{d.rework ? rs(d.qualRs) : '—'}</td>
-                          <td className={`${td} text-right font-mono font-extrabold text-slate-900`}>{rs(d.lossRs)}</td>
-                          <td className={`${td} text-right font-mono text-slate-600`}>{nf(d.qty)}</td>
-                        </tr>))}
-                      <tr className="bg-slate-50 font-extrabold">
-                        <td className={td}>Total</td><td className={td} /><td className={`${td} text-right font-mono`}>{hrs(L.idleMin)}</td><td className={`${td} text-right font-mono`}>{rs(L.availRs)}</td>
-                        <td className={`${td} text-right font-mono`}>{hrs(L.speedMin)}</td><td className={`${td} text-right font-mono`}>{rs(L.perfRs)}</td><td className={`${td} text-right font-mono`}>{nf(L.rework)}</td><td className={`${td} text-right font-mono`}>{rs(L.qualRs)}</td>
-                        <td className={`${td} text-right font-mono text-slate-900`}>{rs(L.lossRs)}</td><td className={`${td} text-right font-mono`}>{nf(L.qty)}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            );
-          })()}
           <section className={card} aria-label="How the loss is calculated" data-testid="lc-calc">
             <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">How it is calculated <span className="ml-2 text-fs-12 font-semibold text-slate-500">HPR formula · ₹ {nf(X.rate)} per man-hour · overtime ×{X.otX} from {X.otFrom} · rework ₹ {nf(X.reworkRs)} a piece</span></h3>
             <div className="overflow-x-auto">

@@ -1,6 +1,7 @@
 import useMasterRow from '../hooks/useMasterRow';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import CycleDrill from './CycleDrill';
 import { fmtDate, fs } from '../theme';
 import { backupShort } from '../utils/backup';
 import { fmtSeconds } from '../api';
@@ -1284,7 +1285,9 @@ function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
  */
 export default function LiveLine({ total, hourLabel, hourQty, model, company, avgCycle, hours, nowHour, active, refreshing, updated, focusDate, intervalSec = 5,
   title = 'Live Production Line', accent = null, compact = false, hourModels = null, paused = false, onResume = null,
-  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null}) {
+  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null}) {
+  const [showCyc, setShowCyc] = useState(false);   // 01-12-2026: the Model cycle time row opens its scan-by-scan drill-down
+  const openCyc = model && lineId ? () => setShowCyc(true) : null;
   // the running model's segment (and capacity) from the Model master, shown with the model on the TV and the live card
   const mRow = useMasterRow(model ? { model, company } : null);
   const segment = [mRow?.segment, mRow?.capacity].filter(Boolean).join(' · ');
@@ -1409,7 +1412,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
     today: `Produced today: every good piece scanned on this line since the first scan of the day.`,
     hour: `This hour${hourLabel ? ` (${hourLabel})` : ''}: pieces scanned in this hour${hourLabel && hourLabel.includes(':') ? ' (lunch scans not counted)' : ''}${hourNt > 0 && hourTarget != null ? ` — ${hourNt} pcs of a model without a cycle time are not in this number (own light-blue bar)` : ''}.`
       + (hourTarget != null && tcTxt ? `\nTarget ${hourTarget} = working seconds of the hour so far ÷ target cycle ${tcTxt} (rises through the hour).` : '\nNo target cycle for this model.'),
-    cycle: `Model cycle: actual time per piece of the running model${model ? ` (${model})` : ''} since it started on the line this time — (last scan − its first scan − lunch / breaks) ÷ (pieces − 1), every gap counted — compared with that model's target cycle.`
+    cycle: `Model cycle: actual time per piece of the running model${model ? ` (${model})` : ''} today — every run of it added up (a model that ran before and runs again carries on): time on this model (lunch / breaks out) ÷ gaps between its pieces, every gap inside a run counted, the time on other models not — click for the scans — compared with that model's target cycle.`
       + (tcTxt ? `\nTarget cycle ${tcTxt} = the line's target method (Line target method page — Method D: cycle time of the Model master) + allowance.` : '')
       + (cyc != null && tcTxt ? `\n${cyc <= Number(targetCycle) ? 'At or faster than target.' : `${(cyc - Number(targetCycle)).toFixed(1)} s slower than target per piece.`}` : ''),
     fresh: `New pieces since the last refresh (every ${intervalSec} s).`,
@@ -1469,7 +1472,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
     const rows = [
       ['Today', dayTarget > 0 ? Math.round(dayTarget) : '—', shown ?? '—', achTv == null ? null : Number(achTv), todayHint],
       ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, H.hour],
-      ['Cycle', tcTxt || '—', fmtSeconds(cyc), cycAch, tcTxt ? `${H.cycle}\nAchieved = target cycle ÷ actual cycle` : 'No target cycle for this model yet'],
+      ['Model cycle time', tcTxt || '—', fmtSeconds(cyc), cycAch, tcTxt ? `${H.cycle}\nAchieved = target cycle ÷ actual cycle` : 'No target cycle for this model yet'],
     ];
     const f = (n) => ({ fontSize: `calc(${n}px * var(--fs-tv, 1))` });
     const pill = (v) => <span className="lp-tvt-pill lp-tvt-fp" style={{ background: v >= 100 ? '#059669' : v >= 90 ? '#D97706' : '#DC2626' }}>{v}%</span>;
@@ -1478,9 +1481,9 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
         {['', 'Target', 'Actual', 'Achieved'].map((h, i) => <span key={`h${i}`} className={`lp-tvt-h lp-tvt-fh bg-white/10 border-b border-white/15 text-sky-100 ${i ? 'lp-tvt-c' : ''}`}>{h}</span>)}
         {rows.map(([lab, t, a, c, hint], r) => (
           <React.Fragment key={lab}>
-            <span title={hint} className={`lp-tvt-lab lp-tvt-fl text-sky-100 ${r < 2 ? 'border-b border-white/10' : ''}`}>{lab}</span>
+            <span title={hint} data-testid={r === 2 ? 'cycle-row' : undefined} role={r === 2 && openCyc ? 'button' : undefined} tabIndex={r === 2 && openCyc ? 0 : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} onKeyDown={r === 2 && openCyc ? (e) => e.key === 'Enter' && openCyc() : undefined} className={`lp-tvt-lab lp-tvt-fl text-sky-100 ${r < 2 ? 'border-b border-white/10' : ''}`} style={r === 2 ? { cursor: openCyc ? 'pointer' : undefined, lineHeight: 1.05, whiteSpace: 'nowrap', fontSize: '0.78em' } : undefined}>{r === 2 ? <span>Model<br />cycle time</span> : lab}</span>
             <span title={hint} className={`lp-tvt-c lp-tvt-t lp-tvt-ft font-mono tabular-nums text-sky-300 ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ '--n': String(t).length }} data-testid={r === 0 ? 'tv-today-target' : undefined}>{t}</span>
-            <span title={hint} className={`lp-tvt-c lp-tvt-a lp-tvt-fa font-mono tabular-nums text-white ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ '--n': String(a).length }}>{a}</span>
+            <span title={hint} onClick={r === 2 && openCyc ? openCyc : undefined} className={`lp-tvt-c lp-tvt-a lp-tvt-fa font-mono tabular-nums text-white ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ '--n': String(a).length, cursor: r === 2 && openCyc ? 'pointer' : undefined, textDecoration: r === 2 && openCyc ? 'underline dotted' : undefined, textUnderlineOffset: 4 }}>{a}</span>
             <span title={hint} className={`lp-tvt-c ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="lp-tvt-ft font-mono font-bold text-sky-100">—</span> : pill(c)}</span>
           </React.Fragment>
         ))}
@@ -1493,6 +1496,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   return (
     <>
     {pickM && <ModelDayDrawer name={pickM} list={modelsToday} hourModels={hourModels} total={total} running={model} lineName={title} date={focusDate} onClose={() => setPickM(null)} onRunning={() => { setPickM(null); setShowModel(true); }} />}
+    {showCyc && <CycleDrill lineId={lineId} lineName={title} date={focusDate} model={model} company={company} run={run} target={Number(targetCycle) > 0 ? Number(targetCycle) : null} cycle={cyc} offTimes={offTimes || []} hourModels={hourModels} onClose={() => setShowCyc(false)} />}
     {showModel && <ModelDetails model={model} company={company} mRow={mRow} target={targetCycle} cycle={cyc} run={run} onClose={() => setShowModel(false)} />}
     <section ref={cardRef} className={`rounded-2xl overflow-hidden border border-dixon-navy shadow-lg lp-tv-bg text-white min-w-0 ${compact || tv ? 'h-full flex flex-col' : ''} ${compact && wall && !tvWall ? 'lp-flat' : ''}`}
       style={accent ? { borderTop: `4px solid ${accent}` } : undefined}>
@@ -1602,7 +1606,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                 const rows = [
                   ['Today', dayTarget > 0 ? Math.round(dayTarget) : '—', shown, achDay == null ? null : Number(achDay), todayHint],
                   ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, H.hour, null],   // 30-11-2026: the target so far starts at 0 every hour — the whole hour's target under it
-                  ['Cycle', tcTxt || '—', fmtSeconds(cyc), cycAch, tcTxt ? `${H.cycle}\nAchieved = target cycle ÷ actual cycle` : 'No target cycle for this model yet — set it in Line target method / Standard cycle time'],
+                  ['Model cycle time', tcTxt || '—', fmtSeconds(cyc), cycAch, tcTxt ? `${H.cycle}\nAchieved = target cycle ÷ actual cycle` : 'No target cycle for this model yet — set it in Line target method / Standard cycle time'],
                 ];
                 const rowH = Math.max(18, (hWall - 6) / 3.9);
                 const colW = (tWall - 12) / 3.4;
@@ -1617,9 +1621,10 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                       <span key={`h${i}`} data-testid={i ? undefined : 'card-line-name'} className={`flex items-center ${i ? 'justify-center font-bold text-sky-100' : 'font-extrabold text-white'} border-b border-white/15 bg-white/10 px-1.5 py-0.5 uppercase tracking-wide leading-tight whitespace-nowrap`} style={i ? fz(hz) : { ...fz(hz * 1.25), borderLeft: accent && noHead ? `4px solid ${accent}` : undefined }}>{h}</span>))}   {/* 30-11-2026: without the header row the line's name sits in the table's corner */}
                     {rows.map(([lab, t, a, c, hint, sub], r) => (
                       <React.Fragment key={lab}>
-                        <span title={hint} className={`flex items-center px-1.5 font-extrabold uppercase tracking-wide leading-none text-sky-100 whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(hz * 1.05)}>{lab}</span>
+                        <span title={hint} data-testid={r === 2 ? 'cycle-row' : undefined} role={r === 2 && openCyc ? 'button' : undefined} tabIndex={r === 2 && openCyc ? 0 : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} onKeyDown={r === 2 && openCyc ? (e) => e.key === 'Enter' && openCyc() : undefined}
+                          className={`flex items-center px-1.5 font-extrabold uppercase tracking-wide text-sky-100 ${r === 2 ? 'leading-tight' : 'leading-none whitespace-nowrap'} ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ ...fz(r === 2 ? hz * 0.92 : hz * 1.05), cursor: r === 2 && openCyc ? 'pointer' : undefined }}>{r === 2 ? <span>Model<br />cycle time</span> : lab}</span>
                         <span title={hint} className={`flex items-center justify-center font-mono font-bold tabular-nums leading-none text-sky-100 whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(vz * 0.92)}>{sub ? <span className="flex items-baseline gap-1 leading-none" title="Target so far / target of the whole hour"><span>{t}</span><span data-testid="hour-full-target" className="font-bold text-slate-300" style={fz(Math.max(10, vz * 0.58))}>{sub}</span></span> : t}</span>
-                        <span title={hint} className={`flex items-center justify-center font-mono font-extrabold tabular-nums leading-none text-white whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(vz)}>{a}</span>
+                        <span title={r === 2 && openCyc ? 'Click: scan by scan' : hint} data-testid={r === 2 ? 'cycle-actual' : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} className={`flex items-center justify-center font-mono font-extrabold tabular-nums leading-none text-white whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ ...fz(vz), cursor: r === 2 && openCyc ? 'pointer' : undefined, textDecoration: r === 2 && openCyc ? 'underline dotted' : undefined, textUnderlineOffset: 4 }}>{a}</span>
                         <span title={hint} className={`flex items-center justify-center ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="font-mono font-bold text-sky-100" style={fz(vz * 0.8)}>—</span> : pill(c)}</span>
                       </React.Fragment>
                     ))}

@@ -125,6 +125,16 @@ export function realCycleSec(shift, first, last, pieces) {
  */
 export function runCycleOf(shift, run) {
   if (!run) return null;
+  // 01-12-2026: a model that ran before today and runs again — every run of it adds up: Σ (run time − lunch / breaks)
+  // ÷ Σ (pieces − 1); the time the line made other models between its runs is not counted
+  if (Array.isArray(run.runs) && run.runs.length > 1) {
+    let secs = 0, gaps = 0;
+    for (const [first, last, qty] of run.runs) {
+      const c = Number(qty) > 1 ? realCycleSec(shift, first, last, qty) : null;
+      if (c != null) { secs += c * (qty - 1); gaps += qty - 1; }
+    }
+    if (gaps > 0) return secs / gaps;
+  }
   const c = realCycleSec(shift, run.runFirst, run.runLast ?? run.lastScan, run.runQty);
   return c ?? (run.runFirst ? null : run.avgCycle ?? null);
 }

@@ -507,6 +507,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
   const liveLineEl = offlineOld ? <OfflineToday l={{ name: `Line ${line}`, backup: offlineInfo }} /> : d.summary && (
     <LiveLine total={dayTotal} hourLabel={liveRow ? hourSpanLabel(ls.shift, liveRow.hour) : ''} hourQty={liveRow ? Math.max(0, liveRow.qty - (Number(lunchDay?.[String(liveRow.hour)]) || 0)) : null} model={runningModel?.model || liveRow?.models?.[0]?.model} currentCycle={null} modelCycle={isToday ? runCycleOf(ls.shift, liveRun) : null} run={isToday ? liveRun : null}
       company={runningModel?.company}
+      lineId={line} offTimes={[ls.shift?.lunchStart && ls.shift?.lunchEnd ? { start: ls.shift.lunchStart, end: ls.shift.lunchEnd } : null, ...(ls.shift?.breaks || [])].filter((b) => b && b.start && b.end)}
       targetPph={runTarget ? pphOf(runTarget) : null} targetCycle={runTarget}
       hourTarget={runTarget && liveRow && hourPlan?.noTarget?.[liveRow.hour] ? (hourTargets?.[liveRow.hour] ?? null) : runTarget && liveRow ? Math.round((d.focusDate === todayStr() && liveRow.hour === serverNow().getHours()
         ? workSecInHour(ls.shift, liveRow.hour, serverNow().getHours() * 60 + serverNow().getMinutes()) : workSecInHour(ls.shift, liveRow.hour)) / runTarget) : null}

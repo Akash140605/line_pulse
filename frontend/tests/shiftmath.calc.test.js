@@ -102,3 +102,19 @@ describe('How it is calculated — worked examples', () => {
     expect(realCycleSec(sh, '2026-11-16 10:00:00', '2026-11-16 11:20:00', 201)).toBe(21);
   });
 });
+
+// 01-12-2026: a model that ran before today and runs again — the card's Model cycle time adds every run of it
+describe('Model cycle time over every run of the model', () => {
+  const sh = { start: '09:00', end: '21:00', lunchStart: '13:00', lunchEnd: '13:30', breaks: [] };
+  it('two runs: (40 s + 60 s) over (2 + 2) gaps = 25 s — the other model\'s time is not counted', () => {
+    const run = { runFirst: '2026-12-01 09:10:00', lastScan: '2026-12-01 09:11:00', runQty: 3, runs: [['2026-12-01 09:00:00', '2026-12-01 09:00:40', 3], ['2026-12-01 09:10:00', '2026-12-01 09:11:00', 3]] };
+    expect(runCycleOf(sh, run)).toBe(25);
+  });
+  it('one run only: as before (this run)', () => {
+    expect(runCycleOf(sh, { runFirst: '2026-12-01 09:10:00', lastScan: '2026-12-01 09:11:00', runQty: 3, runs: [['2026-12-01 09:10:00', '2026-12-01 09:11:00', 3]] })).toBe(30);
+  });
+  it('a run of one piece adds nothing', () => {
+    const run = { runFirst: '2026-12-01 09:10:00', lastScan: '2026-12-01 09:11:00', runQty: 3, runs: [['2026-12-01 09:00:00', '2026-12-01 09:00:00', 1], ['2026-12-01 09:10:00', '2026-12-01 09:11:00', 3]] };
+    expect(runCycleOf(sh, run)).toBe(30);
+  });
+});

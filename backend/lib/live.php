@@ -110,6 +110,17 @@ function live_from_rows(array $rows, float $cmin, float $cmax): array
         while ($k >= 0 && $seq[$k][2] === $out['running']['mmId']) { $runQty++; $k--; }
         $out['running']['runFirst'] = substr($seq[$k + 1][0], 0, 19);
         $out['running']['runQty'] = $runQty;
+        // 01-12-2026: every run of this model today (a model that ran before, stopped for another model and runs again):
+        // [first scan, last scan, pieces] of each — the card's model cycle time adds them up, the other models' time is left out
+        $runs = []; $cur = null;
+        foreach ($seq as $x) {
+            if ($x[2] === $out['running']['mmId']) {
+                if ($cur === null) $cur = [substr($x[0], 0, 19), substr($x[0], 0, 19), 1];
+                else { $cur[1] = substr($x[0], 0, 19); $cur[2]++; }
+            } elseif ($cur !== null) { $runs[] = $cur; $cur = null; }
+        }
+        if ($cur !== null) $runs[] = $cur;
+        $out['running']['runs'] = $runs;
     }
     $out['avgCycle'] = $n ? round($sum / $n, 2) : null;
     return $out;

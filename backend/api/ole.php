@@ -506,7 +506,10 @@ try {
             // one department under one name (as the RCA page shows it): Maintenance = Maint, Production = Prod …
             $alias = ['production' => 'prod', 'maintenance' => 'maint', 'stores / scm' => 'kitting store', 'sqa / purchase' => 'supplier'];
             $dn = function ($d) use ($alias) { $d = strtolower(trim((string)$d)); return $alias[$d] ?? $d; };
-            if (!$isAdmin && ($myDept === '' || $dn($myDept) !== $dn($dept))) store_fail(403, "Only the admin or a $dept login can write this RCA.");
+            // 01-12-2026 (plant): the Quality CAPA (rework / rejection) can be filled by any login, of any department;
+            // an idle-time RCA stays with the admin and the department of the reason
+            $anyDept = in_array($kind, ['reject', 'rework'], true);
+            if (!$isAdmin && !$anyDept && ($myDept === '' || $dn($myDept) !== $dn($dept))) store_fail(403, "Only the admin or a $dept login can write this RCA.");
             $status = in_array($it['status'] ?? '', ['submitted', 'closed'], true) ? $it['status'] : 'submitted';
             if ($status === 'closed' && !$isAdmin && trim((string)($it['action'] ?? '')) === '') store_fail(400, 'Write the corrective action before closing.');
             $td = (string)($it['targetDate'] ?? '');

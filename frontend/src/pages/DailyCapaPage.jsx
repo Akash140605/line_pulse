@@ -141,7 +141,8 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const sameDept = (a, b) => deptName(a).toLowerCase() === deptName(b).toLowerCase();
-  const canWrite = (t) => isAdmin || (myDept && sameDept(myDept, t.dept));
+  // 01-12-2026 (plant): the Quality CAPA (rework / rejection) is open to every login, of any department; idle time stays with its department
+  const canWrite = (t) => isAdmin || kind === 'rework' || (myDept && sameDept(myDept, t.dept));
   const dirty = top.filter((t) => f[rcaKey(t)]?.dirty && canWrite(t));
   // 27-11-2026: a row is saved only when it is complete — 6M, 3 whys, root cause (or the last why), corrective action,
   // responsibility and target date. The sheet never closes a CAPA: the action is marked done later (CAPA loop).

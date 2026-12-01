@@ -1,3 +1,4 @@
+import { targetOf } from './targets';
 /**
  * 26-11-2026: the figures of the Availability dashboard and the Performance dashboard (pages/FactorDashboardPage.jsx).
  * Same maths as OLE Overview / the Availability and Performance pages (utils/ole.js): A = run ÷ planned time,
@@ -161,7 +162,13 @@ export function modelHours(R, line, model) {
       const byStd = std && all.every((y) => Number(y.std) > 0);
       const share = byStd ? (q * std) / all.reduce((a, y) => a + Number(y.quantity) * Number(y.std), 0) : q / r.qty;
       const actSec = r.actualMin > 0 ? r.actualMin * 60 * share : null;
-      out.push({ key: `${d.date}|${r.hour}`, date: d.date, hour: r.hour, extra: !!r.extra, qty: q, hourQty: r.qty, actSec, std, runMin: r.actualMin, idleMin: r.lossMin || 0, mixed: all.length > 1, byStd, act: actSec != null ? actSec / q : null,
+      // 01-12-2026: the model's target in the hour — its share of the hour's run-time plan (by pieces, as modelPerf); an extra
+      // hour: its pieces. The hours add up to the model's target (before rounding to whole pieces).
+      const tg = d.byLine[line]?.plan?.targets || {};
+      const withT = (r.models || []).filter((y) => Number(y.quantity) > 0 && targetOf(tg, y.mmId));
+      const tq = withT.reduce((a, y) => a + Number(y.quantity), 0);
+      const tgtRaw = r.extraPlanQty > 0 ? q : r.shiftPlanQty > 0 && r.planQty > 0 && tq > 0 && targetOf(tg, x.mmId) ? (r.planQty * q) / tq : null;
+      out.push({ key: `${d.date}|${r.hour}`, date: d.date, hour: r.hour, extra: !!r.extra, qty: q, hourQty: r.qty, actSec, std, runMin: r.actualMin, idleMin: r.lossMin || 0, mixed: all.length > 1, byStd, act: actSec != null ? actSec / q : null, tgtRaw,
         var: std && actSec != null ? (actSec / q - std) / std : null, lostMin: std && actSec != null ? (actSec - q * std) / 60 : null,
         others: (r.models || []).filter((y) => (y.model || '—') !== model && Number(y.quantity) > 0).map((y) => ({ name: y.model || '—', value: Number(y.quantity) })) });
     }

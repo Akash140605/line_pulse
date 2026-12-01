@@ -641,30 +641,40 @@ export function scanHourTargets(rows, byHour, base = {}, { nowMin = null, lastSc
 const fewPcsBelow = () => oleConfig().fewPcs || 5;   // admin: "Few pieces below" (Setup → OLE formulas)
 export function modelPerf(R, ids) {
   const m = new Map();
-  // 25-11-2026: a model's target = its share of the day plan (HPR / SAWM KPI, utils/dayPlan.js), so the model-wise
-  // targets add up to the line's Plan Target Qty
+  const keyOf = (l, x) => `${l}|${x.model || `#${x.mmId}`}`;
+  // 25-11-2026: a model's target = its share of the day plan (HPR / SAWM KPI, utils/dayPlan.js), so the model-wise targets
+  // add up to the line's Plan Target Qty.
+  // 01-12-2026 (plant: "WSEDGE 73 short though it ran faster than its std"): the RUN-TIME plan of EACH hour is shared among
+  // the models of that hour (by their pieces, as the day plan does). Before, the day's run-time factor was put on a model's
+  // share of the whole day plan, so a model that ran in the hours with the idle time got a target for time it never had.
+  // The totals are the same (Σ of the hours' run-time plans = the line's Plan Target Qty).
   const planOf = new Map();
+  const add = (k, v) => planOf.set(k, (planOf.get(k) || 0) + v);
   for (const d of R?.days || []) for (const l of ids) {
-    // 26-11-2026: targets for the run time — each model's share of the day plan × (run-time plan ÷ shift plan) of the line-day
-    const rs = d.byLine[l]?.rows || [];
-    const shiftP = rs.reduce((a, r) => a + (r.shiftPlanQty || 0), 0), runP = rs.reduce((a, r) => a + (r.shiftPlanQty ? r.planQty || 0 : 0), 0);
-    const f = shiftP > 0 ? runP / shiftP : 1;
-    for (const [name, x] of Object.entries(d.byLine[l]?.plan?.byModel || {})) {
-      const k = `${l}|${name}`; planOf.set(k, (planOf.get(k) || 0) + (x.plan || 0) * f);
-    }
-    // 01-12-2026: an extra hour's target = its pieces, model by model (as the line's Plan Target Qty)
-    for (const r of rs) if (r.extraPlanQty > 0) for (const x of r.models || []) {
-      const q = Number(x.quantity) || 0; if (!q) continue;
-      const k = `${l}|${x.model || `#${x.mmId}`}`; planOf.set(k, (planOf.get(k) || 0) + q);
+    const B = d.byLine?.[l]; if (!B) continue;
+    const tg = B.plan?.targets || {};
+    for (const r of B.rows || []) {
+      if (r.future || r.closed) continue;
+      // 01-12-2026: an extra hour's target = its pieces, model by model (as the line's Plan Target Qty)
+      if (r.extraPlanQty > 0) { for (const x of r.models || []) { const q = Number(x.quantity) || 0; if (q) add(keyOf(l, x), q); } continue; }
+      if (!(r.shiftPlanQty > 0) || !(r.planQty > 0)) continue;
+      const ms = (r.models || []).filter((x) => (Number(x.quantity) || 0) > 0 && targetOf(tg, x.mmId));
+      const tot = ms.reduce((a, x) => a + (Number(x.quantity) || 0), 0);
+      for (const x of ms) add(keyOf(l, x), (r.planQty * (Number(x.quantity) || 0)) / tot);
     }
   }
   for (const d of R?.days || []) for (const l of ids) for (const r of d.byLine[l]?.rows || []) {
     if (!(r.qty > 0) || !(r.actualMin > 0)) continue;
+    // 01-12-2026: the hour's run time shared by the std time of each model's pieces (as the model's hour-by-hour window, 27-11)
+    // — by pieces only when a model of the hour has no std cycle; the top row and the hour-by-hour total now agree
+    const all = (r.models || []).filter((y) => Number(y.quantity) > 0);
+    const byStd = all.length > 0 && all.every((y) => Number(y.std) > 0);
+    const den = byStd ? all.reduce((a, y) => a + Number(y.quantity) * Number(y.std), 0) : r.qty;
     for (const x of r.models || []) {
       const q = Number(x.quantity) || 0; if (!q) continue;
-      const k = `${l}|${x.model}`;
+      const k = keyOf(l, x);
       const o = m.get(k) || { key: k, line: String(l), model: x.model || '—', qty: 0, actSec: 0, stdSec: 0, stdQty: 0 };
-      o.qty += q; o.actSec += r.actualMin * 60 * (q / r.qty);
+      o.qty += q; o.actSec += r.actualMin * 60 * (byStd ? (q * Number(x.std)) / den : q / r.qty);
       if (x.std) { o.stdSec += q * x.std; o.stdQty += q; }
       m.set(k, o);
     }

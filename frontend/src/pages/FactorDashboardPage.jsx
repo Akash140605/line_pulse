@@ -173,28 +173,10 @@ export default function FactorDashboardPage({ factor = 'A' }) {
           {/* 27-11-2026: "Where the speed is lost" taken off (as asked) */}
 
           {/* 26-11-2026: cycle time variation — model by model, hour by hour, day by day; and the reasons written as performance loss */}
+          {/* 01-12-2026 (plant): "Cycle time variation · by model" taken off the Performance dashboard (as asked) */}
           {!isA && (() => {
-            const V = X.variation, hiV = Math.max(0.01, ...V.map((m) => Math.abs(m.var)));
             return (
               <>
-                <div className="lp-ad-wrap grid grid-cols-1 gap-3">
-                  <section className={`${card} lp-pd-var`} aria-label="Cycle time variation by model">
-                    <Title right="actual cycle against std · highest variation first · click a model for its hours">Cycle time variation · by model</Title>
-                    {!V.length ? <Empty text="No model with enough pieces and a std cycle." /> : (
-                      <div className="lp-pd-varlist flex max-h-[300px] flex-col gap-1 overflow-y-auto pr-1" role="list" aria-label="Cycle time variation by model">
-                        {V.map((m) => (
-                          <div key={m.key} role="listitem" tabIndex={0} onClick={() => setMdl(m)} onKeyDown={(e) => { if (e.key === 'Enter') setMdl(m); }} title={`${m.model} on Line ${m.line}: ${sec(m.act)} against std ${sec(m.std)} · ${nf(m.qty)} pcs`}
-                            className="grid cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-fs-13 hover:bg-blue-50" style={{ gridTemplateColumns: 'minmax(0,1.2fr) minmax(0,1fr) 9.5rem' }}>
-                            <span className="truncate font-semibold leading-tight text-slate-800"><span className="font-mono">{m.model}</span> <span className="text-fs-12 text-slate-500">L{m.line}</span></span>
-                            <span className="relative h-3 rounded bg-slate-100"><span className="absolute top-0 h-full w-px bg-slate-400" style={{ left: '50%' }} />
-                              <span className="absolute top-0 h-full rounded" style={m.var > 0 ? { left: '50%', width: `${(m.var / hiV) * 50}%`, background: '#EB5757' } : { right: '50%', width: `${(-m.var / hiV) * 50}%`, background: '#16A34A' }} /></span>
-                            <span className={`text-right font-mono font-bold ${m.var > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{m.var > 0 ? '+' : ''}{(m.var * 100).toFixed(1)}% <span className="text-fs-12 font-semibold text-slate-500">{sec(m.act)}/{sec(m.std)}</span></span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </section>
-                </div>
                 {/* 27-11-2026: cycle time by hour / day by day taken off (as asked); the reasons only when some are written */}
                 {X.reasons.length > 0 && (
                   <section className={`${card} lp-pd-reasons`} aria-label="Performance loss reasons">

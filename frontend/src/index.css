@@ -1287,3 +1287,11 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .lp-tvm-big .lp-mrow { padding-top: calc(0.5vh / var(--tv-k, 1)) !important; padding-bottom: calc(0.5vh / var(--tv-k, 1)) !important; }
 .lp-tvq-big { font-size: calc(min(calc(1.5vw / var(--tv-k, 1)), calc(3vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
 .lp-tvq-big > span { font-size: calc(min(calc(2.6vw / var(--tv-k, 1)), calc(5.2vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+
+/* 01-12-2026 (plant): "Cycle time variation · by model" taken off the Performance dashboard — the line table and the model
+   table take the whole width; the reasons (when written) beside them */
+@media (min-width: 1280px) {
+  .lp-pdash { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto auto minmax(0, 1fr) !important; grid-template-areas: "tiles" "lines" "models" !important; }
+  .lp-pdash:has(.lp-pd-reasons) { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr) !important; grid-template-areas: "tiles tiles" "lines reasons" "models reasons" !important; }
+  .lp-pdash .lp-ad-lines table td:last-child, .lp-pdash .lp-ad-lines table th:last-child { max-width: none; }
+}

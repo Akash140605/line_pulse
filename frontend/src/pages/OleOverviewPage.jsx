@@ -1131,7 +1131,17 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           )}
           {/* 26-11-2026: one model of one line — its figures, then hour by hour (✕ / Esc goes back to the list it came from) */}
           {win && win.kind === 'model' && (() => {
-            const m = win.row, hs = modelHours(R, m.line, m.model);
+            const m = win.row, hs0 = modelHours(R, m.line, m.model);
+            // 01-12-2026 (plant): the model's target hour by hour — its share of each hour's run-time plan — in whole pieces that
+            // add up to its Target Qty above (largest remainder), so the target can be checked hour by hour
+            const hs = (() => {
+              const raw = hs0.map((h) => h.tgtRaw);
+              const want = m.target != null ? m.target : Math.round(raw.reduce((a, v) => a + (v || 0), 0));
+              const base = raw.map((v) => (v == null ? null : Math.floor(v)));
+              let left = want - base.reduce((a, v) => a + (v || 0), 0);
+              raw.map((v, i) => [v == null ? -1 : v - Math.floor(v), i]).sort((p, q) => q[0] - p[0]).forEach(([f, i]) => { if (left > 0 && f >= 0) { base[i] += 1; left -= 1; } });
+              return hs0.map((h, i) => ({ ...h, target: base[i] }));
+            })();
             const q = hs.reduce((a, h) => a + h.qty, 0), aS = hs.reduce((a, h) => a + (h.actSec || 0), 0);
             const sQ = hs.filter((h) => h.std).reduce((a, h) => a + h.qty, 0), sS = hs.filter((h) => h.std).reduce((a, h) => a + h.qty * h.std, 0);
             const lost = hs.reduce((a, h) => a + (h.lostMin || 0), 0);
@@ -1144,13 +1154,15 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     { k: 'date', label: 'Date', render: (r) => <span className="whitespace-nowrap font-semibold">{dmy(r.date)}</span> },
                     { k: 'hour', label: 'Hour', render: (r) => <span className="whitespace-nowrap font-mono font-bold">{p2(r.hour)}:00–{p2((r.hour + 1) % 24)}:00{r.extra && <span className="ml-1 rounded bg-amber-100 px-1 text-fs-11 text-amber-800">extra</span>}</span> },
                     { k: 'qty', label: 'Pieces', right: true, render: (r) => <b>{nf(r.qty)}</b> },
+                    { k: 'target', label: 'Target', right: true, render: (r) => (r.target == null ? '—' : nf(r.target)) },
+                    { k: 'ach', label: 'Achieved', right: true, render: (r) => (r.target ? achChip(r.qty / r.target) : '—') },
                     { k: 'hourQty', label: 'Hour Total', right: true, render: (r) => nf(r.hourQty) },
                     { k: 'std', label: 'Std CT', right: true, render: (r) => secText(r.std) },
                     { k: 'act', label: 'Actual CT', right: true, render: (r) => secText(r.act) },
                     { k: 'var', label: 'Var.', right: true, render: (r) => varCell(r.var) },
                     { k: 'lost', label: 'Time Lost', right: true, render: (r) => lostCell(r.lostMin) },
                     { k: 'others', label: 'Other Models In The Hour', render: (r) => modelsCell(r.others, 'pcs', 2, co) }]}
-                    total={{ date: 'Total', qty: nf(q), std: secText(sQ ? sS / sQ : null), act: secText(q ? aS / q : null), lost: lostCell(lost) }} />}
+                    total={{ date: 'Total', qty: nf(q), target: m.target == null ? '—' : nf(m.target), ach: m.target ? achChip(q / m.target) : '—', std: secText(sQ ? sS / sQ : null), act: secText(q ? aS / q : null), lost: lostCell(lost) }} />}
               </Window>
             );
           })()}

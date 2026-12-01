@@ -122,3 +122,25 @@ describe('extra hour before the shift: target = its pieces', () => {
     expect(modelPerf(R, ['1']).reduce((a, m) => a + (m.target || 0), 0)).toBe(800);
   });
 });
+
+// 01-12-2026 (plant): WSEDGE was "73 short" though it ran faster than its std — it ran in the hour with the idle time, and
+// the day's run-time factor was put on its share of the whole day plan. Now each hour's run-time plan goes to that hour's models.
+describe('model target from the run time of its own hours', () => {
+  const targets = { 1: { cycle: 24 }, 2: { cycle: 20 } };
+  const hrs = [
+    { hour: 10, quantity: 150, models: [{ mmId: 2, model: 'B', quantity: 150 }] },            // B all hour, 20 s → 150 = its target
+    { hour: 11, quantity: 38, models: [{ mmId: 1, model: 'A', quantity: 38 }] },              // A, 45 min idle → 15 min ran, faster than 24 s
+  ];
+  const entries = { 11: { losses: [{ reason: 'Cascade not available', min: 45 }] } };
+  const L = oleLineDay({ hours: hrs, targets, entries, shift: SHIFT_PLANT, endMin: 12 * 60 });
+  const R = { days: [{ date: '2026-12-01', byLine: { 1: { ok: true, ...L } } }] };
+  const M = Object.fromEntries(modelPerf(R, ['1']).map((x) => [x.model, x]));
+  it('the idle hour does not give A a target for time it never ran', () => {
+    expect(M.A.target).toBeLessThanOrEqual(38);        // 15 min ÷ 24 s = 37.5 — it was ~130 with the day factor
+    expect(M.A.ach).toBeGreaterThanOrEqual(1);         // faster than its std → achieved ≥ 100 %
+    expect(M.A.act).toBeLessThan(M.A.std);
+  });
+  it('the model targets still add up to the line\'s Plan Target Qty', () => {
+    expect(M.A.target + M.B.target).toBe(planTargetOf(L.total));
+  });
+});

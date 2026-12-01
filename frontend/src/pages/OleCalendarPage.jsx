@@ -12,6 +12,7 @@ import { api } from '../api';
 import { LINE_COLOR, nf, dmy, useOleLines, groupNameOf, useOleData, band, bandInk, inkOf, companyOf } from '../components/OleParts';
 import { useHeaderSlot } from './CleanDashboardPage';
 
+import { ct1 } from '../utils/ct';
 /*
  * OLE calendar: one month as a wall calendar. Every day shows its OLE (coloured like the benchmark:
  * green 85 % and above, amber 60–85 %, red below 60 %) with A · P · Q and the pieces made; a click on a day opens
@@ -179,8 +180,8 @@ export function DayDrawer({ date, day, ids, info, losses, onClose, co = null }) 
                             <td className="px-2 font-bold">{m.model}</td>
                             <td className="px-2 font-mono text-slate-600">{m.std && run ? nf(Math.round((run * 60) / m.std)) : '—'}</td>
                             <td className="px-2 font-mono font-bold">{nf(q)}</td>
-                            <td className="px-2 font-mono">{m.std ? `${Math.round(m.std * 10) / 10}s` : <span className="text-slate-400">—</span>}</td>
-                            <td className={`px-2 font-mono ${m.std && run && (run * 60) / q > m.std * 1.005 ? 'font-bold text-red-700' : ''}`}>{run && q ? `${Math.round(((run * 60) / q) * 10) / 10}s` : '—'}</td>
+                            <td className="px-2 font-mono">{m.std ? `${ct1(m.std)}s` : <span className="text-slate-400">—</span>}</td>
+                            <td className={`px-2 font-mono ${m.std && run && (run * 60) / q > m.std * 1.005 ? 'font-bold text-red-700' : ''}`}>{run && q ? `${ct1((run * 60) / q)}s` : '—'}</td>
                             <td className="px-2 font-mono">{run == null ? '—' : Math.round(run * 10) / 10}</td>
                             <td className="px-2 font-mono">{m.std ? Math.round((q * m.std) / 6) / 10 : '—'}</td>
                             <td className={`px-2 font-mono font-bold ${x?.lostMin >= 1 ? 'text-amber-700' : 'text-emerald-700'}`}>{x?.lostMin == null ? '—' : Math.round(x.lostMin * 10) / 10}</td>

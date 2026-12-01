@@ -18,6 +18,7 @@ import { fromModelRows } from '../utils/ctSummary';
 import CtSummaryDialog from '../components/CtSummaryDialog';
 import { serverNow } from '../utils/serverTime';
 
+import { ct1 } from '../utils/ct';
 const HEALTH_COLOR = { ok: PAL.green, watch: PAL.amber, behind: PAL.red, idle: '#94A3B8' };
 const CLS_COLOR = { A: '#1D4ED8', B: '#B45309', C: '#64748B' };   // 26-11-2026: dark enough for the white letter
 const tick = { fontSize: fs(12), fill: '#475569' };
@@ -159,9 +160,9 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
       case 'perHr': return r.perHr ? r.perHr.toFixed(1) : '—';
       case 'mean': return <b className="text-sky-700">{s1(r.mean)}</b>;
       case 'median': return s1(r.median);
-      case 'ach': return r.ach != null ? <span className="rounded bg-slate-50 px-1.5 py-0.5 font-bold text-slate-900">{r.ach} s</span> : (cd.loading ? '…' : '—');
+      case 'ach': return r.ach != null ? <span className="rounded bg-slate-50 px-1.5 py-0.5 font-bold text-slate-900">{ct1(r.ach)} s</span> : (cd.loading ? '…' : '—');
       case 'achQty': case 'aValid': case 'bValid': case 'bQty': case 'cValid': case 'cQty': return r[k] != null ? n0(r[k]) : '—';
-      case 'aTarget': return r.aTarget != null ? <span className="rounded bg-slate-100 px-1.5 py-0.5 font-extrabold text-slate-950" title={`method A ${r.ach} s + 3 s`}>{r.aTarget} s</span> : (cd.loading ? '…' : '—');
+      case 'aTarget': return r.aTarget != null ? <span className="rounded bg-slate-100 px-1.5 py-0.5 font-extrabold text-slate-950" title={`method A ${ct1(r.ach)} s + 3 s`}>{ct1(r.aTarget)} s</span> : (cd.loading ? '…' : '—');
       case 'achShare': return r.achShare != null ? `${r.achShare.toFixed(1)}%` : '—';
       case 'achPph': {
         if (r.achPph == null) return '—';
@@ -172,15 +173,15 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
             <b>{Math.round(r.achPph)}/hr</b>
             {canSet && (same
               ? <span className="rounded bg-sky-50 px-1 text-fs-11 font-sans font-bold text-sky-800">set</span>
-              : <button type="button" onClick={(e) => { e.stopPropagation(); onSetTargets([{ mmId: Number(r.mmId), cycle: r.aTarget ?? r.ach, model: r.model, company: r.company || '' }]).then(() => setAchMsg(`Target of ${r.model} = ${r.aTarget ?? r.ach} s (method A ${r.ach} s + 3 s · ${Math.round(r.achPph)}/hr).`)).catch((x) => setAchMsg(`Could not save: ${x.message}`)); }}
-                  title={curT ? `Current target ${curT} s — replace with method A ${r.ach} s + 3 s = ${r.aTarget} s` : `Target = method A ${r.ach} s + 3 s = ${r.aTarget} s`}
+              : <button type="button" onClick={(e) => { e.stopPropagation(); onSetTargets([{ mmId: Number(r.mmId), cycle: r.aTarget ?? r.ach, model: r.model, company: r.company || '' }]).then(() => setAchMsg(`Target of ${r.model} = ${ct1(r.aTarget ?? r.ach)} s (method A ${ct1(r.ach)} s + 3 s · ${Math.round(r.achPph)}/hr).`)).catch((x) => setAchMsg(`Could not save: ${x.message}`)); }}
+                  title={curT ? `Current target ${ct1(curT)} s — replace with method A ${ct1(r.ach)} s + 3 s = ${ct1(r.aTarget)} s` : `Target = method A ${ct1(r.ach)} s + 3 s = ${ct1(r.aTarget)} s`}
                   className="rounded border border-blue-600 bg-white px-1.5 text-fs-11 font-sans font-bold text-blue-800 hover:bg-blue-50">{curT ? 'Replace' : 'Set'}</button>)}
           </span>
         );
       }
       case 'bSec': case 'cSec': {
         const v = r[k];
-        return v != null ? <span className={`rounded px-1.5 py-0.5 font-bold ${k === 'bSec' ? 'bg-sky-50 text-sky-900' : 'bg-blue-50 text-blue-900'}`}>{v} s</span> : (cd.loading || cd2.loading ? '…' : '—');
+        return v != null ? <span className={`rounded px-1.5 py-0.5 font-bold ${k === 'bSec' ? 'bg-sky-50 text-sky-900' : 'bg-blue-50 text-blue-900'}`}>{ct1(v)} s</span> : (cd.loading || cd2.loading ? '…' : '—');
       }
       case 'bPph': case 'cPph': {
         const m = k === 'bPph' ? 'B' : 'C';
@@ -193,8 +194,8 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
             <b>{Math.round(pph)}/hr</b>
             {canSet && (same
               ? <span className="rounded bg-sky-50 px-1 text-fs-11 font-sans font-bold text-sky-800">set</span>
-              : <button type="button" onClick={(e) => { e.stopPropagation(); onSetTargets([{ mmId: Number(r.mmId), cycle: cyc, model: r.model, company: r.company || '' }]).then(() => setAchMsg(`Target of ${r.model} = ${cyc} s (${Math.round(pph)}/hr, method ${m}).`)).catch((x) => setAchMsg(`Could not save: ${x.message}`)); }}
-                  title={curT ? `Current target ${curT} s — replace with method ${m} ${cyc} s` : `Set the method ${m} cycle as this model's target`}
+              : <button type="button" onClick={(e) => { e.stopPropagation(); onSetTargets([{ mmId: Number(r.mmId), cycle: cyc, model: r.model, company: r.company || '' }]).then(() => setAchMsg(`Target of ${r.model} = ${ct1(cyc)} s (${Math.round(pph)}/hr, method ${m}).`)).catch((x) => setAchMsg(`Could not save: ${x.message}`)); }}
+                  title={curT ? `Current target ${ct1(curT)} s — replace with method ${m} ${ct1(cyc)} s` : `Set the method ${m} cycle as this model's target`}
                   className="rounded border border-blue-600 bg-white px-1.5 text-fs-11 font-sans font-bold text-blue-800 hover:bg-blue-50">{curT ? 'Replace' : 'Set'}</button>)}
           </span>
         );

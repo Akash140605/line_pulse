@@ -9,6 +9,7 @@ import { weightInfo } from '../config/modelWeights';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { serverNow } from '../utils/serverTime';
 
+import { ct1 } from '../utils/ct';
 // Where a weight came from (shown next to the value and in the Excel export).
 const KG_SOURCE = {
   manual: ['manual', 'Entered on this page (saved in this browser)', 'bg-blue-100 text-blue-800'],
@@ -268,7 +269,7 @@ export default function StdModelList({ models, start, end, kgMap, settings, onKg
                     <XAxis type="number" unit=" s" tick={{ fontSize: fs(11), fill: '#334155' }} />
                     <YAxis type="category" dataKey="name" width={narrow ? 104 : 230} tick={{ fontSize: narrow ? fs(10.5) : fs(11), fill: '#334155' }}
                       tickFormatter={(v) => (narrow && String(v).length > 15 ? `${String(v).slice(0, 14)}…` : v)} />
-                    <Tooltip formatter={(v, n) => [`${v} s`, n === 'aStd' ? 'Method A' : 'Method B']} />
+                    <Tooltip formatter={(v, n) => [`${ct1(v)} s`, n === 'aStd' ? 'Method A' : 'Method B']} />
                     {overallA != null && <ReferenceLine x={overallA} stroke="#0F172A" strokeDasharray="6 4" />}
                     <Bar dataKey="aStd" name="aStd" radius={[0, 4, 4, 0]} isAnimationActive animationDuration={800}>
                       {chartData.map((r) => <Cell key={r.name} fill={overallA && r.aStd > overallA * 1.1 ? '#F59E0B' : '#14B8A6'} />)}

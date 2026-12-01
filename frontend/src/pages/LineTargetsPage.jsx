@@ -13,6 +13,7 @@ import useAutoTargets, { loadAutoTargets, mergeTargets } from '../hooks/useAutoT
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
 
+import { ct1 } from '../utils/ct';
 /**
  * Line target method: which method sets the target cycle on each line.
  *   A = the second with the most pieces (+ allowance)        — strictest
@@ -246,9 +247,9 @@ export default function LineTargetsPage({ canEdit = false }) {
                             <tr key={r.mmId} className="border-b border-slate-100">
                               <td className="px-2 py-1 font-semibold whitespace-nowrap">{r.model}</td>
                               <td className="px-2">{nf(r.qty)}</td>
-                              {['A', 'B', 'C'].map((k) => <td key={k} className={`px-2 ${v.cfg.method === k ? 'font-extrabold text-slate-950' : 'text-slate-500'}`}>{r[k]?.sec != null ? `${r[k].sec}` : r.tooFew ? 'few' : '—'}</td>)}
-                              <td className={`px-2 ${v.cfg.method === 'D' ? 'font-extrabold text-slate-950' : 'text-slate-500'}`} title={masterFor(r) ? 'Cycle time in the Model master' : 'Not in the Model master'}>{masterFor(r) ? `${masterFor(r).cycle}` : '—'}</td>
-                              <td className="px-2 font-extrabold">{t != null ? `${t} s` : '—'}{lk?.manual && <Lock size={11} className="ml-1 inline text-blue-700" aria-label="locked" />}</td>
+                              {['A', 'B', 'C'].map((k) => <td key={k} className={`px-2 ${v.cfg.method === k ? 'font-extrabold text-slate-950' : 'text-slate-500'}`}>{r[k]?.sec != null ? ct1(r[k].sec) : r.tooFew ? 'few' : '—'}</td>)}
+                              <td className={`px-2 ${v.cfg.method === 'D' ? 'font-extrabold text-slate-950' : 'text-slate-500'}`} title={masterFor(r) ? 'Cycle time in the Model master' : 'Not in the Model master'}>{masterFor(r) ? ct1(masterFor(r).cycle) : '—'}</td>
+                              <td className="px-2 font-extrabold">{t != null ? `${ct1(t)} s` : '—'}{lk?.manual && <Lock size={11} className="ml-1 inline text-blue-700" aria-label="locked" />}</td>
                               <td className="px-2">{t ? nf(3600 / t) : '—'}</td>
                             </tr>
                           );

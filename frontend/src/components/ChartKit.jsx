@@ -3,7 +3,7 @@ import React from 'react';
 import {
   ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer, Cell, LineChart,
 } from 'recharts';
-import { fmtSeconds } from '../api';
+import { fmtSeconds, fmtSecondsTick } from '../api';
 import { PAL, buildBins } from '../utils/stats';
 import useMediaQuery from '../hooks/useMediaQuery';
 
@@ -80,7 +80,7 @@ export function ModelRangeChart({ rows, takt }) {
     <ResponsiveContainer width="100%" height={Math.max(220, data.length * 30 + 50)}>
       <ComposedChart layout="vertical" data={data} margin={{ top: 8, right: 24, left: 4, bottom: 4 }}>
         <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" horizontal={false} />
-        <XAxis type="number" tick={tick} tickLine={false} tickFormatter={fmtSeconds} />
+        <XAxis type="number" tick={tick} tickLine={false} tickFormatter={fmtSecondsTick} />
         <YAxis type="category" dataKey="name" width={narrow ? 92 : 118} tick={{ ...tick, fontFamily: 'monospace', fontSize: narrow ? fs(10.5) : tick.fontSize }} tickLine={false} axisLine={false}
           tickFormatter={(v) => (narrow && String(v).length > 11 ? `${String(v).slice(0, 10)}…` : v)} />
         <Tooltip content={<Tip rows={(p) => [['P10', fmtSeconds(p.p10)], ['Median', fmtSeconds(p.median), 'text-sky-700'], ['Mean', fmtSeconds(p.mean)], ['P90', fmtSeconds(p.p90)], ['Min / Max', `${fmtSeconds(p.min)} / ${fmtSeconds(p.max)}`], ['CV', p.cv != null ? `${p.cv}%` : '—'], ['Valid cycles', p.n]]} />} />
@@ -109,7 +109,7 @@ export function SpcChart({ labels, result, height = 260, fmt = fmtSeconds }) {
       <LineChart data={data} margin={{ top: 10, right: narrow ? 8 : 64, left: -4, bottom: 4 }}>
         {grid}
         <XAxis dataKey="label" tick={tick} tickLine={false} interval="preserveStartEnd" minTickGap={16} />
-        <YAxis tick={tick} tickLine={false} axisLine={false} tickFormatter={fmt} domain={[(d) => Math.max(0, Math.floor(Math.min(d, result.lcl) * 0.95)), (d) => Math.ceil(Math.max(d, result.ucl) * 1.05)]} />
+        <YAxis tick={tick} tickLine={false} axisLine={false} tickFormatter={fmt === fmtSeconds ? fmtSecondsTick : fmt} domain={[(d) => Math.max(0, Math.floor(Math.min(d, result.lcl) * 0.95)), (d) => Math.ceil(Math.max(d, result.ucl) * 1.05)]} />
         <Tooltip content={<Tip rows={(p) => [['Value', fmt(p.v)], p.out ? ['Signal', 'Outside limits', 'text-red-600'] : p.run ? ['Signal', '7-point run', 'text-slate-600'] : null]} />} />
         <ReferenceLine y={result.ucl} stroke={PAL.red} strokeDasharray="5 3" label={{ value: narrow ? 'UCL' : `UCL ${fmt(result.ucl)}`, position: narrow ? 'insideTopRight' : 'right', fill: PAL.red, fontSize: fs(12) }} />
         <ReferenceLine y={result.mean} stroke={PAL.green} label={{ value: narrow ? 'CL' : `CL ${fmt(result.mean)}`, position: narrow ? 'insideTopRight' : 'right', fill: PAL.green, fontSize: fs(12) }} />

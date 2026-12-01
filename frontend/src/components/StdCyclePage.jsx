@@ -8,6 +8,7 @@ import { weightOf } from '../config/modelWeights';
 import { periodStart } from '../utils/period';
 import StdModelList from './StdModelList';
 
+import { ct1 } from '../utils/ct';
 const PERIODS = [[1, '1 month'], [2, '2 months'], [3, '3 months'], [6, '6 months']];
 const DEFAULT_PERIOD = 2;
 const LS_KG = 'ems.stdcycle.kg';
@@ -306,7 +307,7 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
                       <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                       <XAxis dataKey="d" tick={{ fontSize: fs(11), fill: '#334155', fontWeight: 600 }} interval="preserveStartEnd" />
                       <YAxis tick={{ fontSize: fs(11), fill: '#334155' }} unit=" s" width={48} />
-                      <Tooltip formatter={(v, n, p) => [`${v} s (${p.payload.n} cycles)`, 'Daily mean']} />
+                      <Tooltip formatter={(v, n, p) => [`${ct1(v)} s (${p.payload.n} cycles)`, 'Daily mean']} />
                       {A.mean != null && <ReferenceLine y={A.mean} stroke="#0F766E" strokeDasharray="6 4" strokeWidth={2} label={{ value: `Standard ${A.mean.toFixed(1)} s`, position: 'insideTopRight', fill: '#0F766E', fontSize: fs(12), fontWeight: 700 }} />}
                       <Bar dataKey="mean" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={900}>
                         {A.daily.map((r) => <Cell key={r.date} fill={A.mean && r.mean > A.mean * 1.1 ? '#F59E0B' : '#14B8A6'} />)}

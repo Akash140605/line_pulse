@@ -17,6 +17,7 @@ import {
 } from '../utils/modelExplorer';
 import { serverNow } from '../utils/serverTime';
 
+import { ct1 } from '../utils/ct';
 const CLS_COLOR = { A: '#1D4ED8', B: '#B45309', C: '#64748B' };   // 26-11-2026: dark enough for the white letter
 const LID_COLOR = { full: '#0369A1', half: '#4338CA', glass: '#0F766E', none: '#64748B', unknown: '#DC2626' };
 
@@ -66,7 +67,7 @@ function ChartTip({ active, payload, unit = 'pcs' }) {
       {p.company && p.model && <div className="text-slate-600">{p.company}{p.lineName ? ` · ${p.lineName}` : ''}</div>}
       <div className="font-mono">{n0(p.pcs)} {unit}{p.share != null ? ` · ${f1(p.share)} %` : ''}</div>
       {p.models != null && <div className="text-slate-600">{p.models} models · mean {f1(p.mean)} s</div>}
-      {p.cls && <div>Class <b>{p.cls}</b> · achieved {p.achieved ?? '—'} s</div>}
+      {p.cls && <div>Class <b>{p.cls}</b> · achieved {ct1(p.achieved)} s</div>}
     </div>
   );
 }

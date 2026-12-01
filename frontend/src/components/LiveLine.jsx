@@ -5,10 +5,11 @@ import CycleDrill from './CycleDrill';
 import { useGroupMin, fitShare, fitForget } from '../utils/fitGroup';
 import { fmtDate, fs } from '../theme';
 import { backupShort } from '../utils/backup';
-import { api, fmtSeconds } from '../api';
+import { fmtSeconds } from '../api';
 import { WEIGHT_SOURCE } from '../config/modelWeights';
 import { TARGET_GREY, ACH_GREEN, ACH_ORANGE, ACH_RED, ACH_ORANGE_FROM, NO_CYCLE, achColor, achText } from '../utils/achieve';
 
+import { ct1 } from '../utils/ct';
 /* ───────────── 3D (oblique-projection) helpers ─────────────
    x → right, y → depth (back/up-right), z → up. Front faces are axis-aligned, so text can sit on them. */
 const P = (x, y, z) => [x + 0.5 * y, -z - 0.35 * y];
@@ -1024,57 +1025,17 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
   );
 }
 
-const fmtGap = (g) => (g >= 60 ? `${Math.floor(g / 60)} min ${String(Math.round(g % 60)).padStart(2, '0')} s` : `${Math.round(g)} s`);
 /** TV: every model made today with its pieces, biggest first; the running model is marked. */
 /** 30-11-2026: one model of the day in a drawer on the right — pieces, hour by hour.
- *  01-12-2026 (plant): only "Pieces today" on top; an hour opens, under it, every scan of the model in that hour —
- *  the exact time to the second and the gap to the scan before it (api hour_detail). */
-function ModelDayDrawer({ name, list, hourModels, total, running, lineName, lineId = null, date, onClose, onRunning }) {
+ *  01-12-2026 (plant): only "Pieces today" on top, then the hours — big, and no longer opened by a click (as asked: no
+ *  scan details in this drawer). */
+function ModelDayDrawer({ name, list, hourModels, total, running, lineName, date, onClose, onRunning }) {
   const m = (list || []).find((x) => x.name === name);
   const rows = (hourModels || []).filter((x) => x.model === name && Number(x.qty) > 0).sort((a, b) => a.hour - b.hour);
-  const [openH, setOpenH] = useState(null);
-  const [scans, setScans] = useState({});   // hour → { loading } | { err } | { list }
   useEffect(() => { const f = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [onClose]);
   if (!m) return null;
   const p2 = (n) => String(n).padStart(2, '0');
   const top = Math.max(1, ...rows.map((r) => Number(r.qty) || 0));
-  const canScan = !!(lineId && date);
-  const pickHour = (h) => {
-    setOpenH((o) => (o === h ? null : h));
-    if (!canScan || scans[h]?.list || scans[h]?.loading) return;
-    setScans((o) => ({ ...o, [h]: { loading: true } }));
-    api.hourDetail(date, h, { line: lineId }).then((d) => {
-      const mine = (Array.isArray(d?.scans) ? d.scans : []).filter((x) => x.model === name || x.modelCode === name).sort((a, b) => String(a.scanDate).localeCompare(String(b.scanDate)));
-      setScans((o) => ({ ...o, [h]: { list: mine } }));
-    }).catch(() => setScans((o) => ({ ...o, [h]: { err: 'Could not read the scans of this hour.' } })));
-  };
-  const at = (v) => String(v || '').replace('T', ' ').slice(11, 19) || '—';
-  const scanList = (h) => {
-    const S = scans[h] || { loading: true };
-    const note = (t, c = '#64748B') => <p style={{ margin: '4px 2px 8px', fontSize: 13, fontWeight: 600, color: c }}>{t}</p>;
-    if (S.loading) return note('Reading the scans…');
-    if (S.err) return note(S.err, '#B91C1C');
-    if (!S.list.length) return note('No scan of this model in this hour.');
-    const gaps = S.list.map((x) => Number(x.cycleSeconds)).filter((g) => g > 0).sort((a, b) => a - b);
-    const mid = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null;
-    const th = { position: 'sticky', top: 0, background: '#DDEBF7', color: '#1F3864', fontSize: 12, fontWeight: 800, padding: '4px 8px', textAlign: 'left', borderBottom: '1px solid #BFBFBF' };
-    const td = { padding: '3px 8px', borderBottom: '1px solid #F1F5F9', fontFamily: 'ui-monospace, monospace' };
-    return (
-      <div data-testid="model-day-scans" style={{ margin: '2px 0 10px', border: '1px solid #CBD5E1', borderRadius: 6, overflow: 'hidden' }}>
-        <div style={{ padding: '4px 8px', fontSize: 12, fontWeight: 700, color: '#334155', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-          {S.list.length} scan{S.list.length > 1 ? 's' : ''} · first {at(S.list[0].scanDate)} · last {at(S.list[S.list.length - 1].scanDate)}</div>
-        <div style={{ maxHeight: 300, overflowY: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead><tr><th style={{ ...th, width: 44 }}>#</th><th style={th}>Scan time</th><th style={{ ...th, textAlign: 'right' }} title="Time since the scan before it on the line">Gap</th></tr></thead>
-            <tbody>{S.list.map((x, i) => { const g = x.cycleSeconds == null ? null : Number(x.cycleSeconds); const long = g != null && mid && g > mid * 3;
-              return (
-                <tr key={x.scanId ?? i}><td style={{ ...td, color: '#94A3B8' }}>{i + 1}</td><td style={{ ...td, fontWeight: 700 }}>{at(x.scanDate)}</td>
-                  <td style={{ ...td, textAlign: 'right', fontWeight: long ? 800 : 500, color: long ? '#B91C1C' : '#334155' }} title={long ? 'Long gap: more than 3 × the usual gap of this hour' : undefined}>{g == null ? '—' : fmtGap(g)}</td></tr>); })}</tbody>
-          </table>
-        </div>
-      </div>
-    );
-  };
   // on <body>: the live page's wrapper is a containing block of its own, a fixed layer inside it would not cover the screen
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={`Model ${name} today`} data-testid="model-day-drawer" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
@@ -1092,23 +1053,16 @@ function ModelDayDrawer({ name, list, hourModels, total, running, lineName, line
           <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#64748B' }}>Pieces today</div>
           <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 22, fontWeight: 800, color: '#0F172A' }}>{m.qty.toLocaleString('en-IN')}</div>
         </div>
-        <div style={{ marginTop: 14, fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569' }}>Hour by hour{canScan ? <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 600, color: '#64748B' }}> — click an hour for its scans</span> : null}</div>
-        {!rows.length && <p style={{ fontSize: 13, color: '#64748B' }}>No hour detail for this model.</p>}
-        {rows.map((r) => {
-          const on = openH === r.hour;
-          const inner = <>
-            <span style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 700 }}>{canScan ? (on ? '▾ ' : '▸ ') : ''}{p2(r.hour)}:00–{p2(r.hour + 1)}:00</span>
-            <span style={{ height: 10, borderRadius: 3, background: '#E2E8F0', overflow: 'hidden' }} title={r.first ? `first piece at ${r.first}` : undefined}><span style={{ display: 'block', height: '100%', width: `${(Number(r.qty) / top) * 100}%`, background: '#2E75B6' }} /></span>
-            <b style={{ fontFamily: 'ui-monospace, monospace', textAlign: 'right' }}>{Number(r.qty).toLocaleString('en-IN')}</b></>;
-          const rowSt = { display: 'grid', gridTemplateColumns: '108px 1fr 56px', alignItems: 'center', gap: 8, padding: '4px 0', borderBottom: '1px solid #F1F5F9', fontSize: 13, width: '100%', textAlign: 'left', color: '#0F172A' };
-          return (
-            <React.Fragment key={r.hour}>
-              {canScan
-                ? <button type="button" data-testid="model-day-hour" aria-expanded={on} onClick={() => pickHour(r.hour)} title={on ? 'Hide the scans' : 'Show every scan of this hour'} style={{ ...rowSt, borderTop: 0, borderLeft: 0, borderRight: 0, background: on ? '#EFF6FF' : 'transparent', cursor: 'pointer', fontFamily: 'inherit', lineHeight: 'normal' }}>{inner}</button>
-                : <div data-testid="model-day-hour" style={rowSt}>{inner}</div>}
-              {on && scanList(r.hour)}
-            </React.Fragment>);
-        })}
+        <div style={{ marginTop: 16, fontSize: 13, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569' }}>Hour by hour</div>
+        {!rows.length && <p style={{ fontSize: 14, color: '#64748B' }}>No hour detail for this model.</p>}
+        {rows.map((r) => (
+          // 01-12-2026: bigger hours (as asked) — a plain row, nothing opens on a click
+          <div key={r.hour} data-testid="model-day-hour" style={{ display: 'grid', gridTemplateColumns: '142px 1fr 66px', alignItems: 'center', gap: 10, padding: '9px 0', borderBottom: '1px solid #EEF2F7', color: '#0F172A' }}>
+            <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 17, fontWeight: 800, whiteSpace: 'nowrap' }}>{p2(r.hour)}:00–{p2(r.hour + 1)}:00</span>
+            <span style={{ height: 14, borderRadius: 4, background: '#E2E8F0', overflow: 'hidden' }} title={r.first ? `first piece at ${r.first}` : undefined}><span style={{ display: 'block', height: '100%', width: `${(Number(r.qty) / top) * 100}%`, background: '#2E75B6' }} /></span>
+            <b style={{ fontFamily: 'ui-monospace, monospace', fontSize: 18, fontWeight: 800, textAlign: 'right' }}>{Number(r.qty).toLocaleString('en-IN')}</b>
+          </div>
+        ))}
         {name === running && <button type="button" onClick={onRunning} style={{ marginTop: 14, width: '100%', border: 0, borderRadius: 8, padding: '8px 12px', background: '#1F3864', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>Cycle and target of the running model</button>}
       </aside>
     </div>, document.body);
@@ -1330,12 +1284,12 @@ function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
     ? ['bg-red-50 text-red-800 border-red-200', 'Not in the Model master — no target is set for this model.', 'Add it with its cycle time in Setup → Masters → Model master; the target comes from there.']
     : !mCyc
       ? ['bg-amber-50 text-amber-800 border-amber-200', 'In the Model master without a cycle time — no target is set.', 'Fill its cycle time in Setup → Masters → Model master.']
-      : ['bg-emerald-50 text-emerald-800 border-emerald-200', `In the Model master · cycle time ${mCyc} s`, 'The target of this model comes from the master.'];
+      : ['bg-emerald-50 text-emerald-800 border-emerald-200', `In the Model master · cycle time ${ct1(mCyc)} s`, 'The target of this model comes from the master.'];
   const hms = (t) => String(t || '').slice(11, 19);
   const rows = [
     ['Company', company || mRow?.company || '—'], ['Model', model || '—'],
     ...(mRow ? [['Material code', mRow.code], ['Description', mRow.desc], ['Segment', mRow.segment], ['Capacity', mRow.capacity], ['Type', mRow.type]].filter(([, v]) => v) : []),
-    ['Target cycle', target ? `${target} s · ${Math.floor(3600 / Number(target))} pcs/hr` : '— (no target)'],
+    ['Target cycle', target ? `${ct1(target)} s · ${Math.floor(3600 / Number(target))} pcs/hr` : '— (no target)'],
     ['Actual cycle', cycle != null ? `${fmtSeconds(cycle)}${run?.runFirst ? ` · since ${hms(run.runFirst)}, ${run.runQty} pcs in a row` : ''}` : '— (needs 2 pieces in a row)'],
     ...(target && cycle != null ? [['Against target', cycle <= Number(target) ? 'At or faster than target' : `${(cycle - Number(target)).toFixed(1)} s slower per piece`]] : []),
     ...(run?.qty != null ? [['Made today', `${run.qty} pcs${run.firstScan ? ` · first ${hms(run.firstScan)}` : ''}${run.lastScan ? ` · last ${hms(run.lastScan)}` : ''}`]] : []),
@@ -1483,7 +1437,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   const circ = 100;
 
   // hover text of every number: what it is and how it is worked out
-  const tcTxt = targetCycle ? `${Number.isInteger(Number(targetCycle)) ? Number(targetCycle) : Number(targetCycle).toFixed(1)}s` : null;
+  const tcTxt = targetCycle ? `${ct1(targetCycle)}s` : null;   // 01-12-2026: 24.0s, not 24s
   // cycle (14-11-2026): the target is set per model, so the big number is the RUNNING model's actual cycle today
   // (16-11-2026) no line average any more, on any screen: only the running model's own cycle ("—" while it is not known)
   const cyc = modelCycle ?? currentCycle;
@@ -1601,7 +1555,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
 
   return (
     <>
-    {pickM && <ModelDayDrawer name={pickM} list={modelsToday} hourModels={hourModels} total={total} running={model} lineName={title} lineId={lineId} date={focusDate} onClose={() => setPickM(null)} onRunning={() => { setPickM(null); setShowModel(true); }} />}
+    {pickM && <ModelDayDrawer name={pickM} list={modelsToday} hourModels={hourModels} total={total} running={model} lineName={title} date={focusDate} onClose={() => setPickM(null)} onRunning={() => { setPickM(null); setShowModel(true); }} />}
     {showCyc && <CycleDrill lineId={lineId} lineName={title} date={focusDate} model={model} company={company} run={run} target={Number(targetCycle) > 0 ? Number(targetCycle) : null} cycle={cyc} offTimes={offTimes || []} hourModels={hourModels} onClose={() => setShowCyc(false)} />}
     {showModel && <ModelDetails model={model} company={company} mRow={mRow} target={targetCycle} cycle={cyc} run={run} onClose={() => setShowModel(false)} />}
     <section ref={cardRef} className={`rounded-2xl overflow-hidden border border-dixon-navy shadow-lg lp-tv-bg text-white min-w-0 ${compact || tv ? 'h-full flex flex-col' : ''} ${compact && wall && !tvWall ? 'lp-flat' : ''}`}

@@ -12,6 +12,28 @@ const inp = 'h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-f
 
 /* ───────────── login page ───────────── */
 
+/** 30-11-2026: a semi-automatic (twin tub) machine in 3D — wash and spin lids on top, the knobs on the console behind.
+ *  01-12-2026: one component — the left side shows it big, phones and tablets small beside the logo (on every screen, as asked). */
+function WashingMachine() {
+  return (
+    <div aria-hidden className="lp-wm-wrap">
+      <div className="lp-wm lp-wm-semi">
+        <div className="lp-wm-console"><span className="lp-wm-knob" /><span className="lp-wm-knob" /><span className="lp-wm-knob" /><span className="lp-wm-led" /></div>
+        <div className="lp-wm-side" />
+        <div className="lp-wm-top">
+          <div className="lp-wm-lid"><i className="lp-wm-swirl" /></div>
+          <div className="lp-wm-lid lp-wm-lid-spin"><i className="lp-wm-swirl lp-wm-swirl-fast" /></div>
+        </div>
+        <div className="lp-wm-front">
+          <div className="lp-wm-strip"><span>WASH</span><span>SPIN</span></div>
+          <div className="lp-wm-vent"><i /><i /><i /><i /></div>
+        </div>
+      </div>
+      <div className="lp-wm-shadow" />
+    </div>
+  );
+}
+
 function LoginPage() {
   const [user, setUser] = useState('');
   const [pass, setPass] = useState('');
@@ -56,22 +78,7 @@ function LoginPage() {
         <span aria-hidden className="lp-login-orb lp-login-orb2" />
         {DOTS.map((d, k) => <span key={k} aria-hidden className="lp-login-dot" style={{ left: `${d.l}%`, width: d.s, height: d.s, animationDuration: `${d.d}s`, animationDelay: `-${d.w}s` }} />)}
         {/* a 3D washing machine: the drum turns, the machine floats and turns with the mouse */}
-        <div aria-hidden className="lp-wm-wrap">
-          {/* 30-11-2026: a semi-automatic (twin tub) machine — wash and spin lids on top, the knobs on the console behind */}
-          <div className="lp-wm lp-wm-semi">
-            <div className="lp-wm-console"><span className="lp-wm-knob" /><span className="lp-wm-knob" /><span className="lp-wm-knob" /><span className="lp-wm-led" /></div>
-            <div className="lp-wm-side" />
-            <div className="lp-wm-top">
-              <div className="lp-wm-lid"><i className="lp-wm-swirl" /></div>
-              <div className="lp-wm-lid lp-wm-lid-spin"><i className="lp-wm-swirl lp-wm-swirl-fast" /></div>
-            </div>
-            <div className="lp-wm-front">
-              <div className="lp-wm-strip"><span>WASH</span><span>SPIN</span></div>
-              <div className="lp-wm-vent"><i /><i /><i /><i /></div>
-            </div>
-          </div>
-          <div className="lp-wm-shadow" />
-        </div>
+        <WashingMachine />
         <div className="relative z-10">
           <DixonLogo white className="h-9" />
           <div className="lp-login-tagline mt-1.5">The Brand Behind Brands</div>
@@ -113,7 +120,11 @@ function LoginPage() {
       <div className="relative flex items-center justify-center overflow-hidden p-4 sm:p-8">
         <span aria-hidden className="lp-login-soft" />
         <div className="relative w-full max-w-md">
-          <DixonLogo className="mb-6 h-8 lg:hidden" />
+          {/* 01-12-2026: phones and tablets (no left side) — the machine beside the logo, so it shows on every screen */}
+          <div className="mb-6 flex items-center justify-between gap-3 lg:hidden">
+            <DixonLogo className="h-8" />
+            <div className="lp-wm-mini-box" data-testid="login-wm-mini"><WashingMachine /></div>
+          </div>
           <div className="lp-login-glow">
           <form onSubmit={submit} aria-label="Login" className="lp-login-form rounded-2xl border border-slate-200 bg-white/90 p-6 shadow-[0_20px_60px_-20px_rgba(31,56,100,.35)] backdrop-blur sm:p-8">
             <div className="mb-5 flex items-center gap-3">

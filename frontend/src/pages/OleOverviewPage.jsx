@@ -19,6 +19,7 @@ import { DayDrawer } from './OleCalendarPage';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { useHeaderSlot } from './CleanDashboardPage';
 import { useHeaderActionsSlot } from '../components/HeaderBar';
+import { ct1 } from '../utils/ct';
 
 /*
  * Overall OLE — one period for the plant (or one line):
@@ -305,8 +306,8 @@ function entriesOf(R, ids, unit, perfOnly = false) {
   }
   return out.sort((a, b) => b.date.localeCompare(a.date) || Number(a.line) - Number(b.line) || a.hour - b.hour);
 }
-const secText = (s) => (s == null ? '—' : `${Math.round(s * 10) / 10}s`);
-const varCell = (v) => (v == null ? '—' : <span className={v > 0.005 ? 'font-bold text-red-700' : 'text-emerald-700'}>{v > 0 ? '+' : v < 0 ? '−' : ''}{Math.abs(Math.round(v * 1000) / 10)}%</span>);
+const secText = (s) => (s == null ? '—' : `${ct1(s)}s`);   // 01-12-2026: always one digit after the point (24.0s)
+const varCell = (v) => { if (v == null) return '—'; const r = Math.round(v * 1000) / 10; return <span className={v > 0.005 ? 'font-bold text-red-700' : 'text-emerald-700'}>{r > 0 ? '+' : r < 0 ? '−' : ''}{Math.abs(r).toFixed(1)}%</span>; };   // −3.0%, as the cycle times
 // 24-11-2026: under 3 min shows as 0.0 h without a sign (no "−0.0 h"); faster than std = time gained, green with a minus
 // 24-11-2026: the std cycle of an hour = the Model master cycle of its models, weighted by THEIR pieces — a model without a
 // cycle time is left out (it was counted as 0 s: 133 pieces with 88 of a no-std model showed 6.9 s instead of 20.6 s)

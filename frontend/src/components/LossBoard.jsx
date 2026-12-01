@@ -12,6 +12,7 @@ import { achievedByModel } from '../utils/modelReport';
 import { addDays } from '../utils/mainFilter';
 import { serverNow } from '../utils/serverTime';
 
+import { ct1 } from '../utils/ct';
 const IDS = LINE_IDS;   // the lines this login may see (api.js)
 const COLORS = LINE_COLOR;
 const nf = (v) => (v == null ? '—' : Math.round(v).toLocaleString('en-IN'));
@@ -126,7 +127,7 @@ function DeepDive({ mx, line, date, onClose, onNav }) {
         {[
           ['Actual', nf(dl.actual), 'pcs'], ['Target', nf(dl.target), dl.coverage != null && dl.coverage < 100 ? `${Math.round(dl.coverage)}% of pcs have a target` : 'pcs'],
           ['Achievement', pctT(dl.pct), dl.pct != null && dl.pct >= 100 ? 'target reached' : 'of target', pctTone(dl.pct)],
-          ['Short', nf(dl.short), 'pcs below target', dl.short > 0 ? 'text-red-700' : ''], ['Lost time', hm(dl.lostSec), dl.avgCycle ? `at ${Math.round(dl.avgCycle * 10) / 10} s / pc` : ''],
+          ['Short', nf(dl.short), 'pcs below target', dl.short > 0 ? 'text-red-700' : ''], ['Lost time', hm(dl.lostSec), dl.avgCycle ? `at ${ct1(dl.avgCycle)} s / pc` : ''],
           ['Loss ₹', rupees(dl.rsTotal), dl.rsTotal == null ? 'Set ₹ rates' : `${rupees(dl.rsPcs)} pcs + ${rupees(dl.rsTime)} time`, dl.rsTotal ? 'text-red-700' : ''],
           ['Rejected', nf(dl.rej), 'false scans'],
         ].map(([l, v, s, tone]) => (
@@ -180,7 +181,7 @@ function DeepDive({ mx, line, date, onClose, onNav }) {
             <div className="overflow-x-auto border border-slate-200 rounded-lg">
               <table className="w-full text-fs-13">
                 <thead className="bg-slate-50"><tr className="text-left text-slate-600">{['Model', 'Qty', 'Target', '₹ per piece'].map((h) => <th key={h} className="px-2 py-1.5 font-semibold">{h}</th>)}</tr></thead>
-                <tbody>{dl.models.map((m) => <tr key={m.mmId} className="border-t border-slate-100"><td className="px-2 py-1 font-semibold">{m.model}</td><td className="px-2 font-mono">{nf(m.qty)}</td><td className="px-2 font-mono whitespace-nowrap">{m.target ? `${m.target} s · ${Math.round(3600 / m.target)}/hr` : <span className="text-slate-700 font-sans">no target</span>}</td><td className="px-2 font-mono">{m.value != null ? rupees(m.value) : '—'}</td></tr>)}</tbody>
+                <tbody>{dl.models.map((m) => <tr key={m.mmId} className="border-t border-slate-100"><td className="px-2 py-1 font-semibold">{m.model}</td><td className="px-2 font-mono">{nf(m.qty)}</td><td className="px-2 font-mono whitespace-nowrap">{m.target ? `${ct1(m.target)} s · ${Math.round(3600 / m.target)}/hr` : <span className="text-slate-700 font-sans">no target</span>}</td><td className="px-2 font-mono">{m.value != null ? rupees(m.value) : '—'}</td></tr>)}</tbody>
               </table>
             </div>
           </section>

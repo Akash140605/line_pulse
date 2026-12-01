@@ -11,6 +11,7 @@ import { useHeaderSlot } from './CleanDashboardPage';
 import MesDrawer from '../components/MesDrawer';
 import { takeOleFocus } from '../utils/drillLink';
 
+import { ct1 } from '../utils/ct';
 /*
  * The three deep pages of the OLE, as the C8 MES "focus pages" (19-11-2026):
  *   Availability — where the time went: idle reasons Pareto, share by department, when (hour of the day), lines, reasons
@@ -512,8 +513,8 @@ export default function OleFocusPage({ factor = 'A' }) {
             { label: 'Company', get: (r) => <CompanyCell name={co(r.model)} /> },
             { label: 'Model', get: (r) => <b className="font-mono">{r.model}</b> },
             { label: 'Line', get: (r) => <LineName l={r.line} /> },
-            { label: 'Std cycle', right: true, get: (r) => (r.std ? `${Math.round(r.std * 10) / 10} s` : '—') },
-            { label: 'Actual cycle', right: true, get: (r) => (r.act ? <span className={r.std && r.act > r.std ? 'font-bold text-[#C00000]' : ''}>{Math.round(r.act * 10) / 10} s</span> : '—') },
+            { label: 'Std cycle', right: true, get: (r) => (r.std ? `${ct1(r.std)} s` : '—') },
+            { label: 'Actual cycle', right: true, get: (r) => (r.act ? <span className={r.std && r.act > r.std ? 'font-bold text-[#C00000]' : ''}>{ct1(r.act)} s</span> : '—') },
             { label: 'Target', right: true, get: (r) => (r.target == null ? '—' : nf(r.target)) },
             { label: 'Actual', right: true, get: (r) => nf(r.qty) },
             { label: 'Perf.', right: true, get: (r) => <Pct v={r.perf} k="P" /> },

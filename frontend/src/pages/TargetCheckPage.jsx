@@ -318,7 +318,7 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
               <Check ok={badForce.length === 0} title="Every screen uses the target in force (locked › automatic › saved)">{badForce.length ? `${badForce.length} model(s) differ: ${badForce.slice(0, 4).map((r) => r.model).join(', ')}.` : `${rows.filter((r) => r.inForce != null).length} models with a target, all as expected.`}</Check>
               {liveChecks.map(({ l, row, t, real }) => (
                 <Check key={l.line} ok={t != null && real != null ? true : null} title={`Line ${l.line} now: ${l.model || '—'}`}>
-                  Target on the live card <b>{t != null ? `${t} s` : '—'}</b>{row?.expect != null ? <> (Method {row.cfg.method} {row[row.cfg.method].sec} s + {row.cfg.add} s{row.src === 'manual' ? ', locked' : ''})</> : row ? ' (too few scans: saved target)' : t != null ? ' (no scans since the start date: saved target)' : ''} · actual cycle today <b>{real != null ? `${d1(real)} s` : '—'}</b>
+                  Target on the live card <b>{t != null ? `${d1(t)} s` : '—'}</b>{row?.expect != null ? <> (Method {row.cfg.method} {d1(row[row.cfg.method].sec)} s + {row.cfg.add} s{row.src === 'manual' ? ', locked' : ''})</> : row ? ' (too few scans: saved target)' : t != null ? ' (no scans since the start date: saved target)' : ''} · actual cycle today <b>{real != null ? `${d1(real)} s` : '—'}</b>
                 </Check>
               ))}
             </ul>
@@ -342,7 +342,7 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
                         <td className="px-2.5">{nf(l.total)}</td>
                         <td className="px-2.5 whitespace-nowrap"><b className="text-fs-16">{real != null ? `${d1(real)} s` : '—'}</b>{span != null && l.total > 1 && <span className="ml-1.5 text-fs-12 text-slate-500">= ({d1(span)} − {d1(lunch)}) × 60 ÷ {nf(l.total - 1)}</span>}</td>
                         <td className="px-2.5">{l.avgCycle != null ? `${d1(l.avgCycle)} s` : '—'}</td>
-                        <td className="px-2.5 font-bold">{t != null ? `${t} s` : '—'}</td>
+                        <td className="px-2.5 font-bold">{t != null ? `${d1(t)} s` : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -377,11 +377,11 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
                         <td className="px-2.5 py-2 font-semibold">L{r.line}</td>
                         <td className="px-2.5 py-1.5"><div className="font-semibold text-slate-900 whitespace-nowrap">{r.model}</div><div className="text-fs-12 text-slate-500">{coKey(r.company)}</div></td>
                         <td className="px-2.5">{r.A ? nf(r.A.kept) : <span className="text-slate-500">&lt; {rule.min}</span>}</td>
-                        <td className="px-2.5 whitespace-nowrap">{r.A ? <><b>{r.A.sec} s</b> <span className="text-fs-12 text-slate-500">{d1(r.A.share)}% ≤ A</span></> : <span className="text-slate-500 italic">too few</span>}</td>
-                        <td className="px-2.5 whitespace-nowrap text-fs-13">{r.expect != null ? <><b>{r.cfg.method}</b> {r[r.cfg.method].sec} s + {r.cfg.add} s</> : '—'}</td>
-                        <td className="px-2.5"><span className="rounded bg-blue-100 px-1.5 py-0.5 font-extrabold text-blue-950">{r.expect != null ? `${r.expect} s` : '—'}</span></td>
+                        <td className="px-2.5 whitespace-nowrap">{r.A ? <><b>{d1(r.A.sec)} s</b> <span className="text-fs-12 text-slate-500">{d1(r.A.share)}% ≤ A</span></> : <span className="text-slate-500 italic">too few</span>}</td>
+                        <td className="px-2.5 whitespace-nowrap text-fs-13">{r.expect != null ? <><b>{r.cfg.method}</b> {d1(r[r.cfg.method].sec)} s + {r.cfg.add} s</> : '—'}</td>
+                        <td className="px-2.5"><span className="rounded bg-blue-100 px-1.5 py-0.5 font-extrabold text-blue-950">{r.expect != null ? `${d1(r.expect)} s` : '—'}</span></td>
                         <td className="px-2.5">{nf(r.expect ? 3600 / r.expect : null)}</td>
-                        <td className="px-2.5 font-bold">{r.inForce != null ? `${r.inForce} s` : '—'}</td>
+                        <td className="px-2.5 font-bold">{r.inForce != null ? `${d1(r.inForce)} s` : '—'}</td>
                         <td className="px-2.5"><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-fs-12 font-bold ${sc}`}>{sl}</span></td>
                         {canEdit && (
                           <td className="px-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -407,11 +407,11 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
                 <li>{nf(selRow.qty)} pieces since {dmy(rule.from)}; <b>{nf(selGaps.length)}</b> gaps between {rule.low} and {rule.cap} s are kept — eliminated: <b>{nf(selRow.belowLow)}</b> below {rule.low} s, <b>{nf(selRow.aboveCap)}</b> above {rule.cap} s.</li>
                 {selRow.A ? (
                   <>
-                    <li>Most pieces were made in the <b>{selRow.A.sec} s</b> bar → Method A = {selRow.A.sec} s ({d1(selRow.A.share)}% of the kept gaps were {selRow.A.sec} s or faster).</li>
-                    <li>Line {selRow.line} uses <b>Method {selRow.cfg.method}</b>{selRow.cfg.method === 'B' ? ` (${selRow.cfg.pct}% rule)` : ''}: {selRow[selRow.cfg.method]?.sec ?? '—'} s + {selRow.cfg.add} s allowance = <b>{selRow.expect ?? '—'} s</b> → target = 3600 ÷ {selRow.expect ?? '—'} = <b>{nf(selRow.expect ? 3600 / selRow.expect : null)} pcs/hr</b>. (A {selRow.A.sec} s · B {selRow.B?.sec ?? '—'} s · C {selRow.C?.sec ?? '—'} s)</li>
+                    <li>Most pieces were made in the <b>{selRow.A.sec} s</b> bar → Method A = {d1(selRow.A.sec)} s ({d1(selRow.A.share)}% of the kept gaps were {d1(selRow.A.sec)} s or faster).</li>
+                    <li>Line {selRow.line} uses <b>Method {selRow.cfg.method}</b>{selRow.cfg.method === 'B' ? ` (${selRow.cfg.pct}% rule)` : ''}: {d1(selRow[selRow.cfg.method]?.sec)} s + {selRow.cfg.add} s allowance = <b>{d1(selRow.expect)} s</b> → target = 3600 ÷ {d1(selRow.expect)} = <b>{nf(selRow.expect ? 3600 / selRow.expect : null)} pcs/hr</b>. (A {d1(selRow.A.sec)} s · B {d1(selRow.B?.sec)} s · C {d1(selRow.C?.sec)} s)</li>
                   </>
-                ) : <li>Fewer than {rule.min} valid gaps: no automatic target — the saved target is used{selRow.saved != null ? ` (${selRow.saved} s)` : ' (none saved)'}.</li>}
-                <li>In force on every screen: <b>{selRow.inForce != null ? `${selRow.inForce} s` : 'no target'}</b> ({SRC[selRow.src][0]}).</li>
+                ) : <li>Fewer than {rule.min} valid gaps: no automatic target — the saved target is used{selRow.saved != null ? ` (${d1(selRow.saved)} s)` : ' (none saved)'}.</li>}
+                <li>In force on every screen: <b>{selRow.inForce != null ? `${d1(selRow.inForce)} s` : 'no target'}</b> ({SRC[selRow.src][0]}).</li>
               </ol>
               <div className="mt-3"><Histogram gaps={selGaps} cap={rule.cap} a={selRow.A?.sec} /></div>
             </section>

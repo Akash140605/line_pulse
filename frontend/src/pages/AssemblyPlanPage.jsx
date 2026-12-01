@@ -10,6 +10,7 @@ import useMasterRow from '../hooks/useMasterRow';
 import { masterAnyFor } from '../utils/targetMethods';
 import { shiftOfDay, SHIFT_PLANT, fmtMin } from '../utils/shift';
 
+import { ct1 } from '../utils/ct';
 /**
  * 30-11-2026: Assembly plan (admin). The day's planning sheet — Line · Customer · Segment · Model Code · Model ·
  * Backlog · Fresh · Plan — typed here, pasted from Excel or read from the Excel file. Saved per day (ole.php, action
@@ -152,7 +153,7 @@ export default function AssemblyPlanPage() {
                 <td className="px-1.5 py-1"><input type="number" min="0" value={r.backlog ?? ''} onChange={(e) => { set(i, 'backlog', e.target.value); set(i, 'plan', ''); }} aria-label={`Backlog of row ${i + 1}`} className={`${inp} text-right font-mono`} /></td>
                 <td className="px-1.5 py-1"><input type="number" min="0" value={r.fresh ?? ''} onChange={(e) => { set(i, 'fresh', e.target.value); set(i, 'plan', ''); }} aria-label={`Fresh of row ${i + 1}`} className={`${inp} text-right font-mono`} /></td>
                 <td className="px-1.5 py-1"><input type="number" min="0" value={r.plan === '' || r.plan == null ? planOf(r) || '' : r.plan} onChange={(e) => set(i, 'plan', e.target.value)} aria-label={`Plan of row ${i + 1}`} className={`${inp} bg-emerald-50 text-right font-mono font-extrabold`} /></td>
-                <td className={`whitespace-nowrap px-2 py-1 text-right font-mono text-fs-13 ${tm?.guessed ? 'text-amber-700' : 'text-slate-700'}`} title={tm?.guessed ? 'Not in the Model master — the line average cycle' : undefined}>{tm?.cycle ? `${Math.round(tm.cycle * 10) / 10}s${tm.guessed ? '*' : ''}` : '—'}</td>
+                <td className={`whitespace-nowrap px-2 py-1 text-right font-mono text-fs-13 ${tm?.guessed ? 'text-amber-700' : 'text-slate-700'}`} title={tm?.guessed ? 'Not in the Model master — the line average cycle' : undefined}>{tm?.cycle ? `${ct1(tm.cycle)}s${tm.guessed ? '*' : ''}` : '—'}</td>
                 <td className="whitespace-nowrap px-2 py-1 text-right font-mono text-fs-13 text-slate-700">{tm?.sec ? hm(tm.sec) : '—'}</td>
                 <td className={`whitespace-nowrap px-2 py-1 text-right font-mono text-fs-13 font-bold ${tm && tm.to > (sched[Number(r.line)]?.shiftEnd ?? 1e9) ? 'text-red-700' : 'text-slate-900'}`}>{tm?.sec ? `${clock(tm.from)} → ${clock(tm.to)}` : '—'}</td>
                 <td className="px-1 py-1 text-center"><button type="button" onClick={() => { setRows((l) => l.filter((_, j) => j !== i)); setDirty(true); }} aria-label={`Remove row ${i + 1}`} className="grid h-8 w-8 place-items-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-700"><Trash2 size={15} aria-hidden="true" /></button></td>

@@ -15,6 +15,7 @@ import LidIcon from './LidIcon';
 import { serverNow } from '../utils/serverTime';
 import { LINE_IDS } from '../api';
 
+import { ct1 } from '../utils/ct';
 const LS_LID = 'ems.lid';
 const readLid = () => { try { return JSON.parse(localStorage.getItem(LS_LID) || '{}'); } catch { return {}; } };
 const writeLid = (o) => { try { localStorage.setItem(LS_LID, JSON.stringify(o)); } catch { /* storage unavailable */ } };
@@ -1023,7 +1024,7 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
                           {D && <td className={`px-2.5 ${removed > 15 ? 'font-semibold text-red-600' : ''}`}>{f1(removed)}%</td>}
                           {!D && <td className="px-2.5 font-semibold text-teal-700">{sec(a.mu)}</td>}
                           <td className="whitespace-nowrap px-2.5" title={sr.achieved != null ? `${int(sr.achievedCount)} valid cycles were ${sr.achieved - 1}–${sr.achieved} s; ${int(sr.achievedUpTo)} of ${int(a.vals.length)} were ${sr.achieved} s or faster` : ''}>
-                            {sr.achieved != null ? (<><span className="rounded bg-teal-50 px-1.5 py-0.5 font-extrabold text-teal-800">{sr.achieved} s</span>{D ? <span className="ml-1.5 text-fs-12 text-slate-700">≤ {sr.achieved} s: <b>{int(sr.achievedUpTo)}</b> pcs · <b>{f1(sr.achievedUpToShare, 0)}%</b></span> : <span className="ml-1.5 text-fs-12 text-slate-600">{f1(sr.achievedUpToShare, 0)}% at or faster</span>}</>) : '—'}
+                            {sr.achieved != null ? (<><span className="rounded bg-teal-50 px-1.5 py-0.5 font-extrabold text-teal-800">{ct1(sr.achieved)} s</span>{D ? <span className="ml-1.5 text-fs-12 text-slate-700">≤ {sr.achieved} s: <b>{int(sr.achievedUpTo)}</b> pcs · <b>{f1(sr.achievedUpToShare, 0)}%</b></span> : <span className="ml-1.5 text-fs-12 text-slate-600">{f1(sr.achievedUpToShare, 0)}% at or faster</span>}</>) : '—'}
                           </td>
                           <td className="whitespace-nowrap px-2.5" onClick={(e) => e.stopPropagation()}>
                             {sr.achieved != null ? (() => {
@@ -1031,12 +1032,12 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
                               const same = curT != null && Math.abs(curT - (sr.achievedTarget ?? sr.achieved)) < 0.01;
                               return (
                                 <span className="inline-flex items-center gap-1.5">
-                                  <span className="rounded bg-teal-100 px-1.5 py-0.5 font-mono font-extrabold text-teal-950" title={`achieved ${sr.achieved} s + 3 s`}>{sr.achievedTarget} s</span><span className="font-mono font-bold text-slate-900">{f1(sr.achievedPph, 0)}/hr</span>
+                                  <span className="rounded bg-teal-100 px-1.5 py-0.5 font-mono font-extrabold text-teal-950" title={`achieved ${ct1(sr.achieved)} s + 3 s`}>{ct1(sr.achievedTarget)} s</span><span className="font-mono font-bold text-slate-900">{f1(sr.achievedPph, 0)}/hr</span>
                                   {!isAll && onSetTargets && (same
                                     ? <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-fs-12 font-bold text-emerald-800">target set</span>
-                                    : <button type="button" onClick={() => onSetTargets([{ mmId: Number(a.m.mmId), cycle: sr.achievedTarget ?? sr.achieved, model: a.m.model, company: a.m.company || '' }]).then(() => setAchMsg(`Target of ${a.m.model} = ${sr.achievedTarget} s (achieved ${sr.achieved} s + 3 s · ${f1(sr.achievedPph, 0)}/hr).`)).catch((e) => setAchMsg(`Could not save: ${e.message}`))}
+                                    : <button type="button" onClick={() => onSetTargets([{ mmId: Number(a.m.mmId), cycle: sr.achievedTarget ?? sr.achieved, model: a.m.model, company: a.m.company || '' }]).then(() => setAchMsg(`Target of ${a.m.model} = ${ct1(sr.achievedTarget)} s (achieved ${ct1(sr.achieved)} s + 3 s · ${f1(sr.achievedPph, 0)}/hr).`)).catch((e) => setAchMsg(`Could not save: ${e.message}`))}
                                         className="rounded border border-blue-600 px-1.5 py-0.5 text-fs-12 font-bold text-blue-800 hover:bg-blue-50"
-                                        title={curT ? `Current target ${curT} s — replace with ${sr.achievedTarget} s (achieved + 3 s)` : `Target = achieved ${sr.achieved} s + 3 s = ${sr.achievedTarget} s`}>{curT ? 'Replace target' : 'Set target'}</button>)}
+                                        title={curT ? `Current target ${ct1(curT)} s — replace with ${ct1(sr.achievedTarget)} s (achieved + 3 s)` : `Target = achieved ${ct1(sr.achieved)} s + 3 s = ${ct1(sr.achievedTarget)} s`}>{curT ? 'Replace target' : 'Set target'}</button>)}
                                 </span>
                               );
                             })() : '—'}

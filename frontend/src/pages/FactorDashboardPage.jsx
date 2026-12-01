@@ -10,10 +10,11 @@ import { useAllLineSettings } from '../hooks/useLineSettings';
 import { useLastScans } from '../hooks/useLastScans';
 import { oleRange, okFrom, watchFrom, hm } from '../utils/ole';
 import { Pareto, Donut, DeptDrawer, withDept, NoDeptNote, deptRowsOf } from './OleFocusPage';
-import { availDash, perfDash, modelHours } from '../utils/factorDash';
+import { availDash, perfDash, modelHours, filterPerfModels, PERF_MODEL_F0 } from '../utils/factorDash';
 import MesDrawer from '../components/MesDrawer';
 import { exportPanel } from '../utils/domExcel';
 import { fs } from '../theme';
+import { ct1 } from '../utils/ct';
 import { Sparkline, DataBar } from '../components/PbiParts';
 
 /**
@@ -30,7 +31,7 @@ const pct = (v, d = 1) => (v == null ? '—' : `${(v * 100).toFixed(d)}%`);
 const hh = (min) => (min == null ? '—' : `${(min / 60).toFixed(1)} h`);
 // under an hour in minutes (a slow model loses minutes, not hours)
 const dur = (min) => (min == null ? '—' : min < 60 ? `${Math.round(min)} min` : `${(min / 60).toFixed(1)} h`);
-const sec = (s) => (s == null ? '—' : `${Math.round(s * 10) / 10}s`);
+const sec = (s) => (s == null ? '—' : `${ct1(s)}s`);   // 01-12-2026: always one digit after the point (24.0s)
 const signed = (v) => (v == null ? '—' : v > 0 ? `+${nf(v)}` : v < 0 ? `−${nf(-v)}` : '0');   // 27-11-2026: + / − (colour shows excess / short)
 const LineName = ({ l }) => <span className="whitespace-nowrap font-bold text-slate-900">Line {l}{plantOf(l) ? <span className="ml-1 text-fs-12 font-semibold text-slate-500">({plantOf(l)})</span> : null}</span>;
 
@@ -42,6 +43,29 @@ function Tile({ name, value, sub, tone = 'text-slate-900', testid, spark = null,
       <div className={`mt-1 break-words font-extrabold leading-tight tabular-nums ${typeof value === 'string' && !/\d/.test(value) && value.length > 9 ? 'text-fs-18' : 'font-mono text-fs-28'} ${tone}`} title={String(value)}>{value}</div>
       {spark}
       {sub && <div className="lp-tsub mt-1 break-words text-fs-12 text-slate-600">{sub}</div>}
+    </div>
+  );
+}
+/** 01-12-2026: the filters above "Models · cycle time vs std" (as asked), in the look of the Quality dashboard's model list */
+function ModelFilter({ models, co, f, setF, shown }) {
+  const lines = [...new Set(models.map((m) => String(m.line)))].sort((a, b) => Number(a) - Number(b));
+  const cos = [...new Set(models.map((m) => co(m.model) || '—'))].sort();
+  const anyFew = models.some((m) => m.few);
+  const nSlow = models.filter((m) => !m.few && m.var != null && m.var > 0.005).length;
+  const nOk = models.filter((m) => !m.few && m.var != null && m.var <= 0.005).length;
+  const on = f.line || f.company || f.q || f.show !== 'all' || f.few === false;
+  const ctl = 'h-8 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-semibold text-slate-800 focus:border-blue-500 focus:outline-none';
+  return (
+    <div className="lp-pd-filter mb-2 flex flex-wrap items-center gap-2" role="group" aria-label="Filter the models" data-testid="pd-mfilter">
+      {lines.length > 1 && <select aria-label="Line" value={f.line} onChange={(e) => setF({ ...f, line: e.target.value })} className={ctl} data-testid="pd-mf-line"><option value="">All lines</option>{lines.map((l) => <option key={l} value={l}>Line {l}</option>)}</select>}
+      {cos.length > 1 && <select aria-label="Company" value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} className={ctl} data-testid="pd-mf-co"><option value="">All companies</option>{cos.map((c) => <option key={c} value={c}>{c === '—' ? 'No company' : c}</option>)}</select>}
+      <input type="search" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Search model or company" aria-label="Search model or company" className={`${ctl} w-52 font-normal`} data-testid="pd-mf-q" />
+      <select aria-label="Cycle time against std" value={f.show} onChange={(e) => setF({ ...f, show: e.target.value })} className={ctl} data-testid="pd-mf-show">
+        <option value="all">All models</option><option value="slow">Slower than std ({nSlow})</option><option value="ok">On std or faster ({nOk})</option>
+      </select>
+      {anyFew && <label className="inline-flex items-center gap-1.5 text-fs-13 font-semibold text-slate-700"><input type="checkbox" checked={f.few === false} onChange={(e) => setF({ ...f, few: !e.target.checked })} data-testid="pd-mf-few" />Hide too few pcs</label>}
+      <span className="ml-auto text-fs-12 font-semibold text-slate-500" data-testid="pd-mf-count">{shown} of {models.length} models</span>
+      {on && <button type="button" onClick={() => setF(PERF_MODEL_F0)} className="rounded-md px-2 py-1 text-fs-13 font-bold text-blue-700 hover:bg-blue-50" data-testid="pd-mf-clear">Clear</button>}
     </div>
   );
 }
@@ -92,6 +116,9 @@ export default function FactorDashboardPage({ factor = 'A' }) {
   const X = useMemo(() => (R ? (isA ? availDash(R, IDS) : perfDash(R, IDS)) : null), [R, IDS, isA]);
   const bodyRef = useRef(null);
   const [mdl, setMdl] = useState(null);   // 26-11-2026: a model row clicked → its hours (drawer)
+  const [mf, setMf] = useState(PERF_MODEL_F0);   // 01-12-2026: filters of the models table (as asked)
+  React.useEffect(() => { setMf((o) => (o.line ? { ...o, line: '' } : o)); }, [sel]);   // another line picked above: the table's line filter starts again
+  const mList = useMemo(() => (X && !isA ? filterPerfModels(X.models, mf, co) : []), [X, isA, mf, co]);
   const [mh, setMh] = useState({ k: 'date', dir: 1, day: '', only: 'all' });   // 27-11-2026: sort / filter of the model's hours
   React.useEffect(() => { setMh({ k: 'date', dir: 1, day: '', only: 'all' }); }, [mdl?.key]);   // a new model starts unfiltered
   const [deptOpen, setDeptOpen] = useState(null);
@@ -317,12 +344,14 @@ export default function FactorDashboardPage({ factor = 'A' }) {
             <div className="lp-ad-wrap grid grid-cols-1 gap-3">
               <section className={`${card} lp-pd-models`} aria-label="Models against their std cycle">
                 <Title right={`${nf(X.models.length)} models · slowest first · click a model for its hours`}>Models · cycle time vs std</Title>
-                {!X.models.length ? <Empty text="No production in this period." /> : (
+                {!X.models.length ? <Empty text="No production in this period." /> : (<>
+                  <ModelFilter models={X.models} co={co} f={mf} setF={setMf} shown={mList.length} />
+                  {!mList.length ? <Empty text="No model matches the filters." /> : (
                   <div className="lp-pd-modtable max-h-[420px] overflow-auto">
                     <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label="Performance models table">
                       <thead className="sticky top-0"><tr>{['Line', 'Company', 'Model', 'Std', 'Actual', 'Var.', 'Target', 'Actual Qty', 'Achieved', 'Time lost'].map((h, i) => <th key={h} className={`${th} ${i > 2 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
                       <tbody>
-                        {X.models.map((m) => (
+                        {mList.map((m) => (
                           <tr key={m.key} className={`cursor-pointer hover:bg-blue-50 ${m.few ? 'text-slate-500' : ''}`} title="Open the model hour by hour" onClick={() => setMdl(m)}>
                             <td className={td}><LineName l={m.line} /></td>
                             <td className={td}><CompanyCell name={co(m.model)} /></td>
@@ -333,13 +362,14 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                             <td className={`${td} text-right font-mono`}>{m.few ? `${m.qty} pcs · too few` : nf(m.target)}</td>
                             <td className={`${td} text-right font-mono font-bold`}>{nf(m.qty)}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? '—' : pct(m.ach)}</td>
-                            <td className={`${td} text-right font-mono ${m.lostMin >= 3 ? 'font-bold text-red-700' : 'text-slate-500'}`}>{m.few || m.lostMin == null ? '—' : <DataBar frac={Math.max(0, m.lostMin) / Math.max(1, ...X.models.map((x) => (x.few ? 0 : Math.max(0, x.lostMin || 0))))} color="#F87171">{dur(Math.max(0, m.lostMin))}</DataBar>}</td>
+                            <td className={`${td} text-right font-mono ${m.lostMin >= 3 ? 'font-bold text-red-700' : 'text-slate-500'}`}>{m.few || m.lostMin == null ? '—' : <DataBar frac={Math.max(0, m.lostMin) / Math.max(1, ...mList.map((x) => (x.few ? 0 : Math.max(0, x.lostMin || 0))))} color="#F87171">{dur(Math.max(0, m.lostMin))}</DataBar>}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                )}
+                  )}
+                </>)}
               </section>
             </div>
           )}

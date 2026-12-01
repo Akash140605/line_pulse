@@ -14,12 +14,13 @@ import { buildTargetDay, targetOf, pphOf, requiredRate } from './targets';
 import { normShift, fmtMin, shiftHours, workSecInHour } from './shift';
 import { serverNow } from './serverTime';
 
+import { ct1 } from './ct';
 const pad = (n) => String(n).padStart(2, '0');
 const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const N = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
 export const fmtN = (v) => (v == null ? '—' : Math.round(v).toLocaleString('en-IN'));
 export const fmtPct = (v) => (v == null ? '—' : `${Math.round(v)}%`);
-export const fmtSec = (v) => (v == null ? '—' : `${Math.round(v * 10) / 10} s`);
+export const fmtSec = (v) => (v == null ? '—' : `${ct1(v)} s`);   // 01-12-2026: one digit after the point
 export const fmtMins = (sec) => {
   if (sec == null) return '—';
   const m = Math.round(sec / 60);

@@ -1,6 +1,7 @@
 import { recordBackup, steadyLiveRows, resetBackupState } from './utils/backup';
 import { authHeader, clearAuth, getAuth, AUTH_EVENT } from './auth';
 
+import { ct1 } from './utils/ct';
 // All backend endpoints live under /api on the PHP server. Override per machine with VITE_API_BASE in `.env`.
 // 24-11-2026: the built copy asks the server it was opened from (…/ems-dashboard/frontend/dist/ → …/ems-dashboard/backend/api),
 // so a copy of the software runs on any PC / address; the development server (:5173) keeps the plant server.
@@ -477,11 +478,20 @@ export const api = {
 
 export const isAbort = (e) => e?.name === 'AbortError';
 
-/** seconds -> "1m 24s" / "45s" */
+/** seconds -> "1m 24s" / "45.0s" — 01-12-2026: under a minute (a cycle time) always with one digit after the point */
 export function fmtSeconds(sec) {
-  if (sec === null || sec === undefined) return '—';
-  const s = Math.round(sec);
-  if (s < 60) return `${s}s`;
+  if (sec === null || sec === undefined || sec === '' || !Number.isFinite(Number(sec))) return '—';
+  const n = Number(sec);
+  if (Math.abs(n) < 59.95) return `${ct1(n)}s`;
+  const s = Math.round(n);
+  return `${Math.floor(s / 60)}m ${s % 60}s`;
+}
+/** the same for the marks of a chart axis: whole seconds stay short (20s, 25s) — the values themselves use fmtSeconds */
+export function fmtSecondsTick(sec) {
+  if (sec === null || sec === undefined || !Number.isFinite(Number(sec))) return '';
+  const n = Number(sec);
+  if (Math.abs(n) < 59.95) return `${Math.round(n * 10) / 10}s`;
+  const s = Math.round(n);
   return `${Math.floor(s / 60)}m ${s % 60}s`;
 }
 

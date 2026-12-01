@@ -14,6 +14,7 @@ import MultiSelect from '../components/MultiSelect';
 import { buildXlsx, downloadXlsx, colName } from '../utils/xlsxWriter';
 import CtSummaryDialog from '../components/CtSummaryDialog';
 
+import { ct1 } from '../utils/ct';
 const C = { actual: 'rgb(var(--navy))', A: '#C2410C', B: '#12866F', C: '#7A4FB8', D: '#BE185D', saved: '#94A3B8' };
 const TXT = { A: '#9A3412', B: '#0F6B58', C: '#5B3A8E', D: '#9D174D' };
 // 20-11-2026: Method D (cycle time of the Model master + allowance) compared too
@@ -307,15 +308,15 @@ export default function TargetMethodsPage({ latestDate, fixedLine = null, canApp
                       <td className="px-2.5 py-1.5 font-sans whitespace-nowrap">L{r.line}</td>
                       <td className="px-2.5 font-sans font-semibold whitespace-nowrap">{r.model}{r.company ? <span className="block text-fs-11 font-normal text-slate-500">{r.company}</span> : null}</td>
                       <td className="px-2.5">{nf(r.qty)}</td>
-                      {r.tooFew ? <><td colSpan={14} className="px-2.5 font-sans text-slate-500">too few pieces</td><td className="px-2.5 font-bold whitespace-nowrap" style={{ color: TXT.D }}>{r.D ? `${r.D.sec} s` : '—'}</td><td className="px-2.5">{nf(r.D?.pph)}</td><td className="px-2.5">—</td></> : (
+                      {r.tooFew ? <><td colSpan={14} className="px-2.5 font-sans text-slate-500">too few pieces</td><td className="px-2.5 font-bold whitespace-nowrap" style={{ color: TXT.D }}>{r.D ? `${ct1(r.D.sec)} s` : '—'}</td><td className="px-2.5">{nf(r.D?.pph)}</td><td className="px-2.5">—</td></> : (
                         <>
-                          {['A', 'B', 'C'].map((m) => <React.Fragment key={m}><td className="px-2.5 font-bold whitespace-nowrap" style={{ color: TXT[m] }}>{r[m] ? `${r[m].sec} s` : '—'}</td>{m === 'A' && <td className="px-2.5 whitespace-nowrap"><span className="rounded bg-slate-100 px-1.5 py-0.5 font-extrabold text-slate-950" title={`target cycle = ${r.A?.sec} s + ${r.A?.add} s`}>{r.A ? `${r.A.target} s` : '—'}</span></td>}<td className="px-2.5">{nf(r[m]?.pph)}</td><td className="px-2.5" title={`scans with gaps ${opts.lowA ?? 1}–${opts.capA} s`}>{nf(r[m]?.kept)}</td><td className="px-2.5 whitespace-nowrap" title={`${nf(r[m]?.upTo)} valid scans at ${r[m]?.sec} s or faster`}>{nf(r[m]?.upTo)} · {pc(r[m]?.share)}</td></React.Fragment>)}
-                          <td className="px-2.5 font-bold whitespace-nowrap" style={{ color: TXT.D }} title={r.D ? `Model master ${r.D.master} s${opts.addD ? ` + ${opts.addD} s` : ''}` : 'Not in the Model master'}>{r.D ? `${r.D.sec} s` : '—'}</td>
+                          {['A', 'B', 'C'].map((m) => <React.Fragment key={m}><td className="px-2.5 font-bold whitespace-nowrap" style={{ color: TXT[m] }}>{r[m] ? `${ct1(r[m].sec)} s` : '—'}</td>{m === 'A' && <td className="px-2.5 whitespace-nowrap"><span className="rounded bg-slate-100 px-1.5 py-0.5 font-extrabold text-slate-950" title={`target cycle = ${ct1(r.A?.sec)} s + ${r.A?.add} s`}>{r.A ? `${ct1(r.A.target)} s` : '—'}</span></td>}<td className="px-2.5">{nf(r[m]?.pph)}</td><td className="px-2.5" title={`scans with gaps ${opts.lowA ?? 1}–${opts.capA} s`}>{nf(r[m]?.kept)}</td><td className="px-2.5 whitespace-nowrap" title={`${nf(r[m]?.upTo)} valid scans at ${r[m]?.sec} s or faster`}>{nf(r[m]?.upTo)} · {pc(r[m]?.share)}</td></React.Fragment>)}
+                          <td className="px-2.5 font-bold whitespace-nowrap" style={{ color: TXT.D }} title={r.D ? `Model master ${ct1(r.D.master)} s${opts.addD ? ` + ${opts.addD} s` : ''}` : 'Not in the Model master'}>{r.D ? `${ct1(r.D.sec)} s` : '—'}</td>
                           <td className="px-2.5">{nf(r.D?.pph)}</td>
                           <td className="px-2.5">{r.diffPct != null ? `${r.diffPct >= 0 ? '+' : ''}${Math.round(r.diffPct)}%` : '—'}</td>
                         </>
                       )}
-                      <td className="px-2.5">{r.saved ? `${r.saved} s` : '—'}</td>
+                      <td className="px-2.5">{r.saved ? `${ct1(r.saved)} s` : '—'}</td>
                     </tr>
                   ))}
                 </tbody>

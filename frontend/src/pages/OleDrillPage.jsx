@@ -8,6 +8,7 @@ import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { takeOleDrill } from '../utils/drillLink';
 import HeaderBar, { useHeaderSlot } from '../components/HeaderBar';
 
+import { ct1 } from '../utils/ct';
 /*
  * OLE drill-down (18-11-2026): OLE of the period → one factor (Availability / Performance / Quality) → line → day → hour
  * → model → its entries. Every level shows A · P · Q · OLE and the loss of the chosen factor, worst first, and the reasons
@@ -172,7 +173,7 @@ export default function OleDrillPage() {
                           <tr key={x.key} className="cursor-pointer border-b border-slate-100 hover:bg-blue-50" onClick={x.go} aria-label={`Model ${x.label}`}>
                             <td className="px-3 py-2 font-mono font-bold">{x.label}</td>
                             <td className="px-3 text-right font-mono">{nf(x.qty)}</td>
-                            <td className="px-3 text-right font-mono">{x.std ? `${Math.round(x.std * 10) / 10} s` : '—'}</td>
+                            <td className="px-3 text-right font-mono">{x.std ? `${ct1(x.std)} s` : '—'}</td>
                             <td className="px-3 text-right font-mono">{x.loss ? `${x.loss} min` : '—'}</td>
                             <td className="px-3 text-right font-mono">{x.rej ? `${x.rej} pcs` : '—'}</td>
                             <td className="px-3 text-right text-blue-700"><ChevronRight size={16} className="inline" aria-hidden /></td>

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { api } from '../api';
 import { cycleDrill, secOfDay, BANDS } from '../utils/cycleDrill';
 
+import { ct1 } from '../utils/ct';
 /**
  * 01-12-2026: drill-down of the "Model cycle time" of a live line — a click on the row opens it.
  * Reads the scans of the hours the running model has been on the line (api hour_detail), keeps the scans of this run
@@ -10,7 +11,7 @@ import { cycleDrill, secOfDay, BANDS } from '../utils/cycleDrill';
  * (at target / slow / small stops / stoppages), 10-minute slots, the longest gaps and every scan with its gap.
  */
 const MAX_HOURS = 8;
-const sec = (v) => (v == null ? '—' : v >= 3600 ? `${Math.floor(v / 3600)} h ${Math.round((v % 3600) / 60)} min` : v >= 120 ? `${Math.floor(v / 60)} min ${Math.round(v % 60)} s` : `${Math.round(v * 10) / 10} s`);
+const sec = (v) => (v == null ? '—' : v >= 3600 ? `${Math.floor(v / 3600)} h ${Math.round((v % 3600) / 60)} min` : v >= 120 ? `${Math.floor(v / 60)} min ${Math.round(v % 60)} s` : `${ct1(v)} s`);
 const hmToSec = (t) => { const [h, m] = String(t || '').split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 3600 + m * 60 : null; };
 const COL = Object.fromEntries(BANDS.map(([k, , c]) => [k, c]));
 const LAB = Object.fromEntries(BANDS.map(([k, l]) => [k, l]));
@@ -69,7 +70,7 @@ export default function CycleDrill({ lineId, lineName, date, model, company, run
           {!st.loading && !st.err && D.n >= 2 && (
             <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }} data-testid="cycle-drill-sum">
-                <div style={box}><div style={cap}>Model cycle time</div><div style={{ ...val, color: target && D.cycle > target * 1.005 ? '#B91C1C' : '#047857' }} data-testid="cycle-drill-cycle">{sec(D.cycle)}</div><div style={{ fontSize: 12, color: '#475569' }}>target {target ? `${target} s` : '— (none)'}</div></div>
+                <div style={box}><div style={cap}>Model cycle time</div><div style={{ ...val, color: target && D.cycle > target * 1.005 ? '#B91C1C' : '#047857' }} data-testid="cycle-drill-cycle">{sec(D.cycle)}</div><div style={{ fontSize: 12, color: '#475569' }}>target {target ? `${ct1(target)} s` : '— (none)'}</div></div>
                 <div style={box}><div style={cap}>Pieces today</div><div style={val}>{D.n}</div><div style={{ fontSize: 12, color: '#475569' }}>{D.runs} run{D.runs > 1 ? 's' : ''} · {D.nGaps} gaps</div></div>
                 <div style={box}><div style={cap}>First → last scan</div><div style={{ ...val, fontSize: 15 }}>{D.rows[0].at} → {D.rows[D.rows.length - 1].at}</div><div style={{ fontSize: 12, color: '#475569' }}>on this model {sec(D.spanSec)}{D.breakSec > 0 ? ` − ${sec(D.breakSec)} break` : ''}</div></div>
                 <div style={box}><div style={cap}>Time lost against target</div><div style={{ ...val, color: lost > 0 ? '#B91C1C' : '#047857' }}>{lost == null ? '—' : sec(lost)}</div><div style={{ fontSize: 12, color: '#475569' }}>{lost != null && D.yard ? `≈ ${Math.floor(lost / D.yard)} pcs` : ''}</div></div>

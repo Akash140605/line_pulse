@@ -6932,3 +6932,17 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
   .lp-pdash:has(.lp-pd-reasons) { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr) !important; grid-template-areas: "tiles tiles" "lines reasons" "models reasons" !important; }
   .lp-pdash .lp-ad-lines table td:last-child, .lp-pdash .lp-ad-lines table th:last-child { max-width: none; }
 }
+
+/* 01-12-2026: the washing machine shows on every screen (as asked) — it was hidden on short (≤ 760 px), narrow
+   (≤ 1250 px) and phone screens. Short screens keep it where it is (nothing is under it there); narrow ones put it small
+   in the top corner beside the Dixon logo (the Live chip a little smaller up to 1133 px, so the two never touch);
+   phones and tablets (no left side) get it small in a navy badge beside the logo above the form. */
+.lp-login .lp-login-hero .lp-wm-wrap { display: block !important; }
+@media (min-width: 1024px) and (max-width: 1249.98px) {
+  .lp-login .lp-login-hero .lp-wm-wrap { transform: scale(.33) !important; right: 6px !important; top: 12px !important; animation: none !important; }
+  .lp-login .lp-login-livechip { font-size: clamp(15px, 1.5vw, 22px) !important; }
+}
+.lp-wm-mini-box { position: relative; flex: none; width: 96px; height: 86px; border-radius: 18px; overflow: hidden;
+  background: radial-gradient(120% 95% at 28% 18%, #3B82C4 0%, #1F3864 72%); box-shadow: 0 10px 24px -12px rgba(31,56,100,.6), inset 0 0 0 1px rgba(255,255,255,.14); }
+.lp-login .lp-wm-mini-box .lp-wm-wrap { display: block !important; position: absolute; left: calc(50% - 125px) !important; right: auto !important; top: 4px !important;
+  width: 250px; height: 230px; transform: scale(.33) !important; transform-origin: top center; animation: none !important; }

@@ -2,6 +2,7 @@ import { normShift, fmtMin } from '../utils/shift';
 import React, { useState } from 'react';
 import { fmtSeconds } from '../api';
 
+import { ct1 } from '../utils/ct';
 // Same working window as the hourly matrix, so a model's breakdown lines up
 // with how the rest of the app reads "the day".
 // working window and lunch come from the line's shift settings (Shift & lunch) through the `shift` prop
@@ -166,7 +167,7 @@ export default function ModelAnalysisTable({ models, lowVolumeModels, minQty, sh
               <div
                 key={m.mmId}
                 className="bg-white border border-slate-200/70 rounded-md px-2.5 py-1.5 text-fs-13 font-mono text-slate-700"
-                title={`avg ${m.avgActualCycleSeconds ?? '—'}s · min ${m.minActualCycleSeconds ?? '—'}s · max ${m.maxActualCycleSeconds ?? '—'}s (unreliable, low sample size)`}
+                title={`avg ${ct1(m.avgActualCycleSeconds)}s · min ${ct1(m.minActualCycleSeconds)}s · max ${ct1(m.maxActualCycleSeconds)}s (unreliable, low sample size)`}
               >
                 {m.model} <span className="text-slate-700">·</span> {m.quantity} pcs
               </div>

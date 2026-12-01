@@ -215,8 +215,8 @@ export default function MainModelsPage({ latestDate }) {
                       {r.tooFew ? <td colSpan={10} className="px-2.5 text-slate-500 italic">too few scans for the methods</td> : (
                         <>
                           <td className="px-2.5 text-right text-slate-800"><Share v={r.A?.share} /></td>
-                          <td className={`px-2.5 text-right font-bold ${M.A.text} border-l border-slate-100`}>{r.A?.sec ?? '—'}</td><td className="px-2.5 text-right"><span className="rounded bg-blue-100 px-1.5 py-0.5 font-extrabold text-blue-950" title={`target cycle = ${r.A?.sec} s + ${r.A?.add} s`}>{r.A?.target ?? '—'}</span></td><td className="px-2.5 text-right text-slate-700">{nf(r.A?.pph)}</td>
-                          <td className={`px-2.5 text-right font-bold ${M.B.text} border-l border-slate-100`}>{r.B?.sec ?? '—'}</td><td className="px-2.5 text-right text-slate-700">{nf(r.B?.pph)}</td>
+                          <td className={`px-2.5 text-right font-bold ${M.A.text} border-l border-slate-100`}>{r.A ? d1(r.A.sec) : '—'}</td><td className="px-2.5 text-right"><span className="rounded bg-blue-100 px-1.5 py-0.5 font-extrabold text-blue-950" title={`target cycle = ${d1(r.A?.sec)} s + ${r.A?.add} s`}>{r.A ? d1(r.A.target) : '—'}</span></td><td className="px-2.5 text-right text-slate-700">{nf(r.A?.pph)}</td>
+                          <td className={`px-2.5 text-right font-bold ${M.B.text} border-l border-slate-100`}>{r.B ? d1(r.B.sec) : '—'}</td><td className="px-2.5 text-right text-slate-700">{nf(r.B?.pph)}</td>
                           <td className={`px-2.5 text-right font-bold ${M.C.text} border-l border-slate-100`}>{d1(r.C?.sec)}</td><td className="px-2.5 text-right text-slate-700">{nf(r.C?.pph)}</td>
                           <td className="px-2.5 text-right text-slate-700 border-l border-slate-100">{r.A && r.B ? sgn(r.B.sec - r.A.sec) : '—'}</td>
                           <td className="px-2.5 text-right text-slate-700">{r.A && r.C ? sgn(Math.round((r.C.sec - r.A.sec) * 10) / 10, d1) : '—'}</td>
@@ -262,7 +262,7 @@ export default function MainModelsPage({ latestDate }) {
                         <div key={k} className={`rounded-lg px-2 py-1.5 ${M[k].band}`}>
                           <div className="text-fs-11 font-bold uppercase">{M[k].name}</div>
                           <div className="leading-tight"><b className="text-fs-16">{s ?? '—'}</b> s</div>
-                          {t != null && <div className="text-fs-12 font-bold">target {t} s</div>}
+                          {t != null && <div className="text-fs-12 font-bold">target {d1(t)} s</div>}
                           <div className="text-fs-12 opacity-80">{nf(p)} pcs/hr</div>
                         </div>
                       ))}

@@ -148,6 +148,19 @@ export function datesBetween(start, end, cap = 400) {
 
 /** 26-11-2026: one model of one line, hour by hour in the period (a click on a model row): its pieces, its share of the hour's
  *  run time as its cycle (the same way as modelPerf), the std cycle, time lost and the other models made in that hour */
+/** 01-12-2026: the filters above "Models · cycle time vs std" (Performance dashboard): line, company, a part of the model
+ *  or company name, slower than std / on std or faster (the same 0.5 % as the red / green of the Var. column), too few pcs */
+export const PERF_MODEL_F0 = { line: '', company: '', q: '', show: 'all', few: true };
+export function filterPerfModels(models, f = PERF_MODEL_F0, co = () => '') {
+  const q = String(f.q || '').trim().toLowerCase();
+  const judged = (m) => !m.few && m.var != null;
+  return (models || []).filter((m) => (!f.line || String(m.line) === String(f.line))
+    && (!f.company || (co(m.model) || '—') === f.company)
+    && (!q || String(m.model || '').toLowerCase().includes(q) || String(co(m.model) || '').toLowerCase().includes(q))
+    && (f.show === 'slow' ? judged(m) && m.var > 0.005 : f.show === 'ok' ? judged(m) && m.var <= 0.005 : true)
+    && (f.few !== false || !m.few));
+}
+
 export function modelHours(R, line, model) {
   const out = [];
   for (const d of R?.days || []) for (const r of d.byLine[line]?.rows || []) {

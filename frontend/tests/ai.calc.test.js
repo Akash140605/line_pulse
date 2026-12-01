@@ -156,7 +156,7 @@ describe('questions (English and Hinglish)', () => {
     expect(ask('kya karna chahiye', ctxPast).bullets[0]).toMatch(/pcs\)/);
     expect(ask('line kitni der band rahi', ctxPast).title).toBe('Stops: 30 min');
     expect(ask('rejection kitna hai', ctxPast).bullets[0]).toBe('Duplicate scan: 10');
-    expect(ask('cycle time', ctxPast).title).toBe('Cycle: 62 s');
+    expect(ask('cycle time', ctxPast).title).toBe('Cycle: 62.0 s');
     const m = ask('WT65R2200LL ka cycle', ctxPast);
     expect(m.title).toBe('WT65R2200LL (SAMSUNG)');
     expect(m.lines.join(' ')).toMatch(/33% slower than target/);

@@ -6,6 +6,7 @@ import { targetOf, pphOf } from '../utils/targets';
 import { dayLoss, lossMatrix, localDate, rupees, hasRates } from '../utils/money';
 import { serverNow } from '../utils/serverTime';
 
+import { ct1 } from '../utils/ct';
 /**
  * Management one-view: everything on one screen, refreshes itself, nothing to click.
  *   plant KPIs · one tile per line (today vs plan, this hour, running model, hour strip) · last 7 days · needs attention
@@ -131,7 +132,7 @@ function LineTile({ t }) {
         </div>
         <div className="rounded-lg border border-slate-200 px-2.5 py-1.5" style={{ borderLeft: `5px solid ${ST[t.cycSt].bar}` }}>
           <div className="text-fs-13 font-semibold text-slate-600">Cycle now</div>
-          <div className="font-mono text-fs-20 font-bold tabular-nums leading-tight" style={{ color: ST[t.cycSt].fg }}>{t.cycle ? `${Math.round(t.cycle)}s` : '—'}<span className="text-fs-14 font-semibold text-slate-600"> / {t.targetCycle ? `${Math.round(t.targetCycle * 10) / 10}s` : '—'}</span></div>
+          <div className="font-mono text-fs-20 font-bold tabular-nums leading-tight" style={{ color: ST[t.cycSt].fg }}>{t.cycle ? `${ct1(t.cycle)}s` : '—'}<span className="text-fs-14 font-semibold text-slate-600"> / {t.targetCycle ? `${ct1(t.targetCycle)}s` : '—'}</span></div>
         </div>
       </div>
       <div className="px-4 pt-2 text-fs-14 text-slate-800 break-words" title={[t.company, t.model].filter(Boolean).join(' · ')}>

@@ -10,6 +10,7 @@ import { setMasterRows, masterAnyFor } from '../utils/targetMethods';
 import { buildUniverse, filterUniverse, universeTotals, layoutUniverse, bandOf, CYCLE_BANDS, NO_STD } from '../utils/modelUniverse';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 
+import { ct1 } from '../utils/ct';
 /**
  * 3D model view (24-11-2026, admin only): every company as a plate, its models as towers — the height is the pieces
  * made in the period (or the std cycle time), the colour the std cycle band of the Model master (or the company).
@@ -237,7 +238,7 @@ export default function ModelUniversePage() {
             <Tile name="Companies" value={nf(T.companies)} sub={shown[0] ? `Top: ${shown[0].name} · ${nf(shown[0].qty)} pcs` : '—'} />
             <Tile name="Models" value={nf(T.models)} sub={`${nf(T.ran)} made in the period${withMaster ? ` · ${nf(T.models - T.ran)} from the master only` : ''}`} />
             <Tile name="Pieces" value={nf(T.qty)} sub={`${groupNameOf(IDS)} · ${periodText}`} />
-            <Tile name="Std cycle (weighted)" value={T.std != null ? `${T.std} s` : '—'} sub="Model Master, weighted by pieces" />
+            <Tile name="Std cycle (weighted)" value={T.std != null ? `${ct1(T.std)} s` : '—'} sub="Model Master, weighted by pieces" />
             <Tile name="No std cycle" value={nf(T.noStd)} sub={T.noStd ? `${nf(T.noStdQty)} pcs made without a master cycle` : 'every model has a cycle time'} />
           </div>
 
@@ -308,8 +309,8 @@ export default function ModelUniversePage() {
                       <td className="px-2.5 py-1.5 font-semibold text-slate-800">{m.company}</td>
                       <td className="px-2.5 py-1.5 font-mono text-slate-900" style={{ wordBreak: 'break-word' }}>{m.model}{m.masterOnly && <span className="ml-1.5 rounded bg-slate-100 px-1 text-fs-11 font-sans font-semibold text-slate-600">master only</span>}</td>
                       <td className="whitespace-nowrap px-2.5 py-1.5 text-right font-mono font-bold">
-                        {m.std != null ? <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: bandOf(m.std).color }} aria-hidden />{m.std} s</span> : <span className="text-slate-400">—</span>}</td>
-                      <td className="whitespace-nowrap px-2.5 py-1.5 text-right font-mono text-slate-700">{m.actual != null ? `${m.actual} s` : '—'}</td>
+                        {m.std != null ? <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: bandOf(m.std).color }} aria-hidden />{ct1(m.std)} s</span> : <span className="text-slate-400">—</span>}</td>
+                      <td className="whitespace-nowrap px-2.5 py-1.5 text-right font-mono text-slate-700">{m.actual != null ? `${ct1(m.actual)} s` : '—'}</td>
                       <td className="whitespace-nowrap px-2.5 py-1.5 text-right font-mono font-bold">{nf(m.qty)}</td>
                       <td className="whitespace-nowrap px-2.5 py-1.5 text-right text-slate-700">{m.lines.map((l) => `L${l}`).join(' ')}</td>
                     </tr>
@@ -333,8 +334,8 @@ function ModelCard({ m, big = false }) {
       <div className={`font-mono font-extrabold text-slate-900 ${big ? 'text-fs-20' : 'text-fs-15'}`} style={{ wordBreak: 'break-word' }}>{m.model}</div>
       <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-fs-13">
         <span className="text-slate-500">Std cycle</span>
-        <b className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: b.color }} aria-hidden />{m.std != null ? `${m.std} s` : 'not in master'}</b>
-        <span className="text-slate-500">Actual cycle</span><b>{m.actual != null ? `${m.actual} s` : '—'}</b>
+        <b className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: b.color }} aria-hidden />{m.std != null ? `${ct1(m.std)} s` : 'not in master'}</b>
+        <span className="text-slate-500">Actual cycle</span><b>{m.actual != null ? `${ct1(m.actual)} s` : '—'}</b>
         <span className="text-slate-500">Pieces</span><b className="font-mono">{nf(m.qty)}</b>
         <span className="text-slate-500">Lines</span><b>{m.lines.length ? m.lines.map((l) => `Line ${l}`).join(', ') : '—'}</b>
         {m.code && <><span className="text-slate-500">Model code</span><b className="font-mono">{m.code}</b></>}

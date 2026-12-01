@@ -3,7 +3,7 @@ import React, { useMemo } from 'react';
 import {
   ComposedChart, Bar, Line, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell,
 } from 'recharts';
-import { fmtSeconds, fmtDate } from '../api';
+import { fmtSeconds, fmtSecondsTick, fmtDate } from '../api';
 import { qtyAxisFor } from '../utils/axisTicks';
 
 function Trend({ delta }) {
@@ -118,7 +118,7 @@ export default function DailyTrendChart({ days, focusDate, onSelectDay }) {
             <XAxis dataKey="date" tickFormatter={fmtDate} tick={tick} axisLine={{ stroke: '#CBD5E1' }} tickLine={false} interval="preserveStartEnd" padding={{ left: 12, right: 12 }} />
             <YAxis yAxisId="qty" tick={tick} axisLine={false} tickLine={false} width={64} allowDecimals={false} interval={0}
               ticks={qtyAxis.ticks} domain={qtyAxis.domain} allowDataOverflow tickFormatter={(v) => v.toLocaleString()} />
-            <YAxis yAxisId="cycle" orientation="right" tickFormatter={(v) => fmtSeconds(v)} tick={{ ...tick, fill: '#9A3412' }} axisLine={false} tickLine={false} width={72} />
+            <YAxis yAxisId="cycle" orientation="right" tickFormatter={(v) => fmtSecondsTick(v)} tick={{ ...tick, fill: '#9A3412' }} axisLine={false} tickLine={false} width={72} />
             <Tooltip content={<CustomTooltip avgQty={stats?.avgQty} />} cursor={{ fill: 'rgba(6, 182, 212, 0.06)' }} />
             <Legend verticalAlign="top" align="right" iconType="plainline"
               wrapperStyle={{ fontSize: fs(12), fontWeight: 700, fontFamily: '"IBM Plex Mono", ui-monospace, monospace', color: '#334155', paddingBottom: 8, lineHeight: '18px' }} />

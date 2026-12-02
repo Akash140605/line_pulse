@@ -84,6 +84,20 @@ function tunnel_pid_alive($pid): bool
 /** the panel's own tunnel is running */
 function tunnel_running(): bool { return tunnel_pid_alive(store_read('tunnel', [])['pid'] ?? 0); }
 
+/**
+ * 02-12-2026: is a cloudflared answering on its local status port (127.0.0.1:20241–20245)? An HTTP look — it opens no
+ * command window, so the watchdog that runs every minute no longer flashes one on the screen (tasklist did).
+ */
+function tunnel_port_alive(): bool
+{
+    $ctx = stream_context_create(['http' => ['timeout' => 0.4, 'ignore_errors' => true]]);
+    for ($p = 20241; $p <= 20245; $p++) {
+        $r = @file_get_contents("http://127.0.0.1:$p/ready", false, $ctx, 0, 200);
+        if ($r !== false) return true;
+    }
+    return false;
+}
+
 /** what the admin panel shows, from the saved state — never the token itself (pure: the tests call it with made-up values) */
 function tunnel_status_of(array $st, array $sec, bool $running, ?string $log, bool $installed, string $target, ?string $liveHost = null, int $others = 0): array
 {

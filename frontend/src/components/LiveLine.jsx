@@ -1112,7 +1112,8 @@ function ModelDayDrawer({ name, list, hourModels, total, running, lineName, date
 const FIT_ROWS = 3, FIT_ROW_H = 26, FIT_BOX = FIT_ROWS * FIT_ROW_H + (FIT_ROWS - 1) * 4;
 function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, fit = false, maxH = null, onPick = null, extra = null, tvBig = false }) {
   // fit: in the order the models ran today (first one first); the other strips keep biggest first
-  const list = useMemo(() => (fit && list0.some((m) => m.seq != null) ? [...list0].sort((a, b) => String(a.seq ?? '99').localeCompare(String(b.seq ?? '99'))) : list0), [list0, fit]);   // fit (30-11-2026): only as high as its rows, small heading
+  // 02-12-2026 (plant: "the serial number in front of the models, in the order they ran"): every strip in the order they ran
+  const list = useMemo(() => (list0.some((m) => m.seq != null) ? [...list0].sort((a, b) => (Number.isFinite(Number(a.seq)) && Number.isFinite(Number(b.seq)) ? Number(a.seq) - Number(b.seq) : String(a.seq ?? '99').localeCompare(String(b.seq ?? '99')))) : list0), [list0, fit]);   // fit (30-11-2026): only as high as its rows, small heading
   // fits: the rows as they are. More models than fit: the list rolls slowly upwards (and round again), nothing is cut off.
   // roll only when the rows really do not fit in the space the card gives (measured, so a bigger card shows more rows)
   const boxRef = useRef(null);
@@ -1211,6 +1212,7 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
       return (
         <li key={k} data-testid="model-tile" role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick ? () => onPick(m.name) : undefined} onKeyDown={onPick ? (e) => e.key === 'Enter' && onPick(m.name) : undefined} className={`lp-mrow rounded-md shrink-0 ${onPick ? 'cursor-pointer hover:bg-white/10 ' : ''}${sm ? 'px-1.5 py-[1px]' : 'px-2 py-1'} ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs`}>
           <div className="flex items-baseline gap-1.5 min-w-0">
+            <span data-testid="model-seq" className="shrink-0 self-center rounded-full bg-white/10 text-center font-mono font-extrabold text-sky-100" style={{ fontSize: sm ? 10 : 11, minWidth: sm ? 16 : 18, height: sm ? 16 : 18, lineHeight: sm ? '16px' : '18px' }} title="Order the models ran in today">{list.indexOf(m) + 1}</span>
             <span className="min-w-0 flex-1 truncate leading-tight">
               {m.company && <span className={`lp-tvm-co mr-1 font-sans font-extrabold uppercase tracking-wide text-sky-300 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>{m.company}</span>}
               <span className={`lp-tvm-name font-mono font-bold text-slate-100 ${sm ? 'text-fs-12' : m.name.length > 18 ? 'text-fs-15' : 'text-fs-17'}`}>{m.name}</span>{on && <span className="lp-run-badge ml-1.5 align-middle">RUNNING</span>}

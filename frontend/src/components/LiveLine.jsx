@@ -653,12 +653,22 @@ const NO_TGT = ACTUAL;   // pieces of a model without a target: the colour of an
  * 30-11-2026: the day's assembly plan after the hour bars (admin only, never on the TV): the plan of the line, the pieces
  * made, the dashed mark of what should be made by this time, and made ÷ should-be as the %.
  */
-function DayPlanBar({ p, small = false }) {
+function DayPlanBar({ p, small: small0 = false }) {
   const nfI = (v) => Number(v || 0).toLocaleString('en-IN');
+  // 02-12-2026 (plant: "Today plan is cut off" on the four-line wall): the box takes the height of the hour bars — when that is
+  // short, everything in it is set smaller so the rows, the bar and the % all show
+  const boxRef = useRef(null);
+  const [boxH, setBoxH] = useState(0);
+  useEffect(() => {
+    const el = boxRef.current; if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setBoxH(el.clientHeight)); ro.observe(el); setBoxH(el.clientHeight);
+    return () => ro.disconnect();
+  }, []);
+  const small = small0 || (boxH > 0 && boxH < 150);
   // 02-12-2026 (plant: "when a line has no plan, say No plan on Line 3 — whichever line"): no Assembly plan for this line today
   if (p.none) {
     return (
-      <div data-testid="day-plan-none" className={`lp-dayplan lp-tile shrink-0 flex flex-col items-center ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 112 : 124 }}
+      <div ref={boxRef} data-testid="day-plan-none" className={`lp-dayplan lp-tile shrink-0 flex flex-col items-center ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 112 : 124 }}
         title={`No Assembly plan for Line ${p.line} today (Assembly plan page)`}>
         <span className="text-fs-11 font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap">Today plan</span>
         <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center">
@@ -682,25 +692,25 @@ function DayPlanBar({ p, small = false }) {
   const diff = p.made - (showNow ? p.should : p.plan);
   const row = (label, v, color, tid) => (
     <div className="flex items-baseline justify-between gap-1 leading-tight" data-testid={tid}>
-      <span className="font-sans text-fs-11 font-bold" style={{ color: color || '#64748B' }}>{label}</span>
-      <span className="font-mono font-extrabold tabular-nums whitespace-nowrap" style={{ color: color || '#334155', fontSize: small ? 13 : 14 }}>{nfI(v)}</span>
+      <span className="font-sans font-bold" style={{ color: color || '#64748B', fontSize: small ? 10 : 11 }}>{label}</span>
+      <span className="font-mono font-extrabold tabular-nums whitespace-nowrap" style={{ color: color || '#334155', fontSize: small ? 12 : 14, lineHeight: small ? '14px' : undefined }}>{nfI(v)}</span>
     </div>
   );
   return (
-    <div data-testid="day-plan" className={`lp-dayplan lp-tile shrink-0 flex flex-col justify-center gap-0.5 ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 112 : 124 }}
+    <div ref={boxRef} data-testid="day-plan" className={`lp-dayplan lp-tile shrink-0 flex flex-col justify-center overflow-hidden ${small ? 'px-1.5' : 'gap-0.5 px-2 py-1.5'}`} style={{ width: small ? 112 : 124, paddingTop: small ? 2 : undefined, paddingBottom: small ? 2 : undefined }}
       title={`Assembly plan of the day: ${nfI(p.plan)} pcs${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
-      <div className="shrink-0 text-center"><span className="text-fs-11 font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap">Today plan</span></div>
+      <div className="shrink-0 text-center leading-none"><span className="font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap" style={{ fontSize: small ? 9 : 11 }}>Today plan</span></div>
       {row('Plan', p.plan, null, 'day-plan-plan')}
       {showNow && row('Target', p.should, NOW_C, 'day-plan-now')}
       {row('Actual', p.made, col, 'day-plan-made-v')}
       {/* the day's plan across; the target marked; the actual filled */}
-      <div className="relative h-2.5 w-full shrink-0 overflow-hidden rounded-full" style={{ background: "#E2E8F0", margin: "2px 0" }} aria-hidden="true">
+      <div className="relative w-full shrink-0 overflow-hidden rounded-full" style={{ background: "#E2E8F0", margin: small ? "1px 0" : "2px 0", height: small ? 6 : 10 }} aria-hidden="true">
         <div className="absolute inset-y-0 left-0 rounded-full transition-all duration-500" data-testid="day-plan-made" data-ahead={ahead ? '1' : '0'} style={{ width: `${w(p.made)}%`, background: col }} />
         {showNow && <div className="absolute inset-y-0" style={{ left: `calc(${w(p.should)}% - 1px)`, width: 3, background: NOW_C }} />}
       </div>
-      <div data-testid="day-plan-pct" className="lp-pill mx-auto shrink-0 text-center font-mono text-fs-13 font-extrabold leading-tight whitespace-nowrap" data-ach={ahead ? '#16A34A' : undefined}
+      <div data-testid="day-plan-pct" className={`lp-pill mx-auto shrink-0 text-center font-mono font-extrabold leading-tight whitespace-nowrap ${small ? 'text-fs-11' : 'text-fs-13'}`} data-ach={ahead ? '#16A34A' : undefined}
         style={{ color: ahead ? '#059669' : '#DC2626', background: ahead ? '#16A34A1F' : '#DC26261A' }} title={showNow ? 'Actual ÷ the target so far (the Today Target of the line)' : 'Actual ÷ plan of the day'}>{pct}% <span className="font-sans text-fs-10 font-bold">{showNow ? 'of target' : 'achieved'}</span></div>
-      {showNow && <div data-testid="day-plan-day" className="shrink-0 text-center font-mono text-fs-10 font-bold leading-tight text-slate-500 whitespace-nowrap">{diff >= 0 ? '+' : '−'}{nfI(Math.abs(diff))} · {Math.round((p.made / p.plan) * 100)}% of day</div>}
+      {showNow && <div data-testid="day-plan-day" className="shrink-0 text-center font-mono font-bold leading-tight text-slate-500 whitespace-nowrap" style={{ fontSize: small ? 9 : 10 }}>{diff >= 0 ? '+' : '−'}{nfI(Math.abs(diff))} · {Math.round((p.made / p.plan) * 100)}% of day</div>}
     </div>
   );
 }
@@ -1199,7 +1209,7 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
     // 27-11-2026: a small card with several models — one line a model (company · model ... pcs · %), so more of them show at once
     if ((sm && !smBig) || (!sm && !big)) {
       return (
-        <li key={k} className={`lp-mrow rounded-md shrink-0 ${sm ? 'px-1.5 py-[1px]' : 'px-2 py-1'} ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs`}>
+        <li key={k} data-testid="model-tile" role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick ? () => onPick(m.name) : undefined} onKeyDown={onPick ? (e) => e.key === 'Enter' && onPick(m.name) : undefined} className={`lp-mrow rounded-md shrink-0 ${onPick ? 'cursor-pointer hover:bg-white/10 ' : ''}${sm ? 'px-1.5 py-[1px]' : 'px-2 py-1'} ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs`}>
           <div className="flex items-baseline gap-1.5 min-w-0">
             <span className="min-w-0 flex-1 truncate leading-tight">
               {m.company && <span className={`lp-tvm-co mr-1 font-sans font-extrabold uppercase tracking-wide text-sky-300 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>{m.company}</span>}
@@ -1212,7 +1222,7 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
       );
     }
     return (
-      <li key={k} className={`lp-mrow rounded-md shrink-0 ${on ? 'lp-mrow-on' : ''} ${smBig ? 'px-2 py-1.5' : sm ? 'px-1.5 py-[3px]' : big ? 'px-3 py-2.5' : 'px-2 py-1'} ${on ? 'bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`}>
+      <li key={k} data-testid="model-tile" role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick ? () => onPick(m.name) : undefined} onKeyDown={onPick ? (e) => e.key === 'Enter' && onPick(m.name) : undefined} className={`lp-mrow rounded-md shrink-0 ${onPick ? 'cursor-pointer ' : ''}${on ? 'lp-mrow-on' : ''} ${smBig ? 'px-2 py-1.5' : sm ? 'px-1.5 py-[3px]' : big ? 'px-3 py-2.5' : 'px-2 py-1'} ${on ? 'bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`}>
         <div className="flex items-center gap-1.5 min-w-0">
           {/* company above the full model name (smaller when long, wraps instead of being cut off) */}
           <span className="min-w-0 flex-1 flex flex-col leading-[1.1]" title={[m.company, m.name].filter(Boolean).join(' · ')}>
@@ -1667,7 +1677,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                 <Scene uid={uid} compact active={running} hourQty={hourShown} cartons={cartons} flashKey={last.key} deltaN={last.n} onDone={removeCarton} model={model} company={company} loaded={shown} />
               </div>
             </div>
-            <TvModels tvBig list={modelsToday} running={model} total={total} />
+            <TvModels tvBig list={modelsToday} running={model} total={total} onPick={tv ? null : setPickM} />
             <div className="grid grid-cols-2 grid-rows-2 gap-2 min-h-0">{tilesTv}</div>
           </div>
           <div className="flex-[0.8] min-h-0 rounded-xl bg-white/[.07] border border-white/10 px-3.5 py-3 lp-tvbars">
@@ -1722,7 +1732,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
               })()}
               {noTgtDay > 0 && <span className="sr-only">{noTgtDay} pcs of models without a cycle time — not counted in Achieved</span>}
             </div>
-            {!tall && <TvModels sm list={modelsToday} running={model} total={total} />}
+            {!tall && <TvModels sm list={modelsToday} running={model} total={total} onPick={tv ? null : setPickM} />}   {/* 02-12-2026: a click on a model opens the hours it ran (as the big card) */}
           </div>
           {/* 30-11-2026: the models in two columns and a lower strip (was a third of the card) — the hour bars get the room */}
           {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels extra={upph && (upph.none ? <span data-testid="live-upph-none" className="whitespace-nowrap text-fs-12 font-semibold text-sky-100" style={{ opacity: 0.8 }} title="UPH / UPPH / Loss ₹ need the manpower of today — fill the Morning entry of this line">UPPH — Morning entry not filled</span> :

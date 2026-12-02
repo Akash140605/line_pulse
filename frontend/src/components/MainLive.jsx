@@ -64,17 +64,21 @@ export function OfflineToday({ l, tv, accent = '#64748B', noPlan = false }) {
       `}</style>
       <div className="flex items-center justify-between gap-3 px-4 pt-3">
         <h2 className="text-lg font-extrabold tracking-tight">{l.name}</h2>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/60 px-3 py-1 text-fs-13 font-extrabold text-sky-200 ring-1 ring-sky-300/40"><span className="h-2 w-2 rounded-full bg-sky-300 animate-pulse" />{reading ? 'READING' : slow ? 'WAITING FOR LINE' : 'OFFLINE'}</span>
+        {!noPlan && <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/60 px-3 py-1 text-fs-13 font-extrabold text-sky-200 ring-1 ring-sky-300/40"><span className="h-2 w-2 rounded-full bg-sky-300 animate-pulse" />{reading ? 'READING' : slow ? 'WAITING FOR LINE' : 'OFFLINE'}</span>}
       </div>
       <div className="flex-1 flex flex-col items-center justify-center gap-2 px-4 pb-4 text-center">
         {/* radar: the screen keeps calling the line */}
+        {!noPlan && (
         <div className="relative h-24 w-24 grid place-items-center" aria-hidden>
           <span className="lp-ping" /><span className="lp-ping d2" /><span className="lp-ping d3" />
           <svg viewBox="0 0 24 24" className="relative h-10 w-10 text-sky-300" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>
         </div>
+        )}
         {/* 02-12-2026 (plant): a line with no Assembly plan today says so first — it is not meant to run */}
-        {noPlan && !reading && <div data-testid="offline-noplan" className="rounded-lg px-3 py-1 text-fs-20 font-extrabold" style={{ color: '#92400E', background: '#FEF3C7', border: '2px dashed #F59E0B' }}>No production plan for this line</div>}
-        <div className={noPlan && !reading ? 'text-fs-15 font-bold text-sky-100' : 'text-fs-20 font-extrabold'}>{reading ? `Reading ${l.name} data…` : slow ? 'Line server is answering slowly' : 'Line server not connected'}</div>
+        {noPlan && <div data-testid="offline-noplan" className="rounded-lg px-3 py-1 text-fs-20 font-extrabold" style={{ color: '#92400E', background: '#FEF3C7', border: '2px dashed #F59E0B' }}>No production plan for this line</div>}
+        {/* 02-12-2026 (plant: "show only No production plan, nothing else") */}
+        {!noPlan && (<>
+        <div className="text-fs-20 font-extrabold">{reading ? `Reading ${l.name} data…` : slow ? 'Line server is answering slowly' : 'Line server not connected'}</div>
         {reading && <div className="h-1.5 w-56 max-w-full overflow-hidden rounded bg-white/15" aria-hidden><i className="block h-full w-1/3 rounded bg-gradient-to-r from-sky-300 via-blue-500 to-red-500 lp-run" /></div>}
         <div className="text-fs-14 font-semibold text-sky-100">{reading ? 'This line is responding slowly. Its figures will appear here automatically.' : last ? 'No production data from this line today.' : 'Reconnecting to the line automatically…'}</div>
         {last && <div className="text-fs-13 text-slate-300">Last data: <b className="text-white">{whenText(last)}</b></div>}
@@ -85,7 +89,8 @@ export function OfflineToday({ l, tv, accent = '#64748B', noPlan = false }) {
             : why.kind === 'slow' ? 'Reason: the line server answers too slowly' : 'Reason: the line data could not be read';
           return <div className="max-w-[44ch] rounded-md bg-slate-900/60 px-2.5 py-1 text-fs-12 font-semibold text-amber-200 ring-1 ring-amber-300/30" title={msg}>{short}</div>;
         })()}
-        <div className="text-fs-12 text-slate-400">Other lines are not affected · the connection is restored automatically</div>
+        </>)}
+        {!noPlan && <div className="text-fs-12 text-slate-400">Other lines are not affected · the connection is restored automatically</div>}
       </div>
     </section>
   );

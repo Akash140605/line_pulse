@@ -138,9 +138,27 @@ describe('model target from the run time of its own hours', () => {
   it('the idle hour does not give A a target for time it never ran', () => {
     expect(M.A.target).toBeLessThanOrEqual(38);        // 15 min ÷ 24 s = 37.5 — it was ~130 with the day factor
     expect(M.A.ach).toBeGreaterThanOrEqual(1);         // faster than its std → achieved ≥ 100 %
-    expect(M.A.act).toBeLessThan(M.A.std);
+    expect(M.A.act).toBeLessThanOrEqual(M.A.std + 1e-9);   // 02-12-2026: Actual = target × std ÷ pieces (Achieved = Std ÷ Actual)
   });
   it('the model targets still add up to the line\'s Plan Target Qty', () => {
     expect(M.A.target + M.B.target).toBe(planTargetOf(L.total));
+  });
+});
+
+describe('a model without std cycle: its Std = the cycle its target was worked out with (02-12-2026)', () => {
+  const targets = { 1: { cycle: 24 } };   // C (mmId 3) has no std
+  const hrs = [
+    { hour: 10, quantity: 150, models: [{ mmId: 1, model: 'A', quantity: 100 }, { mmId: 3, model: 'C', quantity: 50 }] },
+    { hour: 11, quantity: 140, models: [{ mmId: 3, model: 'C', quantity: 140 }] },
+  ];
+  const L = oleLineDay({ hours: hrs, targets, entries: {}, shift: SHIFT_PLANT, endMin: 12 * 60 });
+  const R = { days: [{ date: '2026-12-01', byLine: { 1: { ok: true, ...L } } }] };
+  const M = Object.fromEntries(modelPerf(R, ['1']).map((x) => [x.model, x]));
+  it('C gets a target, and a Std marked as not from the master', () => {
+    expect(M.C.target).toBeGreaterThan(0);
+    expect(M.C.std).toBeGreaterThan(0);
+    expect(M.C.stdSrc).toBe('target');
+    expect(M.A.stdSrc).toBeUndefined();
+    expect(M.C.var).not.toBeNull();
   });
 });

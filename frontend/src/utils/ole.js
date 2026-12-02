@@ -645,6 +645,23 @@ export function scanHourTargets(rows, byHour, base = {}, { nowMin = null, lastSc
 /** model by model (per line): pieces, std cycle, actual cycle (its share of the run time of its hours), target, time lost */
 /** fewer pieces than this in the period: the model's cycle is not judged */
 const fewPcsBelow = () => oleConfig().fewPcs || 5;   // admin: "Few pieces below" (Setup → OLE formulas)
+/**
+ * 02-12-2026 (plant: "Var. and Achieved must match by the pieces, hour by hour"): an hour's run-time plan shared among its
+ * models by the TIME each model ran in the hour, from the scans (Σ gaps ≤ 3 min ending on its pieces; a piece after a stop
+ * counts one cycle), in pieces at its own cycle: share ∝ time ÷ cycle. Without scan gaps: by pieces, as before.
+ * The model's actual cycle in the hour = its share of the hour's time ÷ its pieces = target × cycle ÷ pieces, so
+ * Achieved = Std ÷ Actual and Time Lost = (target − pieces) × cycle — the three always tell one story.
+ *   → [{ x, q, cyc, t }]   (t = raw target of the model in the hour; the shares add up to planQty)
+ */
+export function hourPlanShares(r, tg) {
+  const cycOf = (x) => (Number(x.std) > 0 ? Number(x.std) : targetOf(tg, x.mmId));
+  const ms = (r.models || []).filter((x) => (Number(x.quantity) || 0) > 0 && targetOf(tg, x.mmId));
+  if (!ms.length || !(r.planQty > 0)) return [];
+  const byScan = ms.every((x) => x.gapN != null);
+  const w = ms.map((x) => { const q = Number(x.quantity), c = cycOf(x); return byScan ? Math.max(0, Number(x.gapSec) || 0) / c + Math.max(0, q - (Number(x.gapN) || 0)) : q; });
+  const W = w.reduce((a, v) => a + v, 0);
+  return ms.map((x, i) => ({ x, q: Number(x.quantity), cyc: cycOf(x), t: W > 0 ? (r.planQty * w[i]) / W : 0 }));
+}
 /** 02-12-2026: a model's actual cycle in one hour from the scans (s per piece) — null when the answer has no scan gaps for it */
 export const scanCycleOf = (x) => (Number(x?.gapN) > 0 && Number(x?.gapSec) > 0 ? Number(x.gapSec) / Number(x.gapN) : null);
 export function modelPerf(R, ids) {
@@ -658,6 +675,7 @@ export function modelPerf(R, ids) {
   // The totals are the same (Σ of the hours' run-time plans = the line's Plan Target Qty).
   const planOf = new Map();
   const add = (k, v) => planOf.set(k, (planOf.get(k) || 0) + v);
+  const cyc0 = new Map(), planned = new Set();   // 02-12-2026: actual time by the plan shares (model → { sec, qty }) and the model-hours it covers
   const tgCyc = new Map();   // 02-12-2026: the cycle the day plan used (a model without std: the line's average of the day) — shown as its Std
   for (const d of R?.days || []) for (const l of ids) {
     const B = d.byLine?.[l]; if (!B) continue;
@@ -665,12 +683,25 @@ export function modelPerf(R, ids) {
     for (const r of B.rows || []) {
       if (r.future || r.closed) continue;
       // 01-12-2026: an extra hour's target = its pieces, model by model (as the line's Plan Target Qty)
-      if (r.extraPlanQty > 0) { for (const x of r.models || []) { const q = Number(x.quantity) || 0; if (q) add(keyOf(l, x), q); } continue; }
+      if (r.extraPlanQty > 0) {
+        for (const x of r.models || []) {
+          const q = Number(x.quantity) || 0; if (!q) continue;
+          add(keyOf(l, x), q);
+          // target = its pieces: it is on its cycle in this hour (the overtime does not move Performance)
+          const cyc = Number(x.std) > 0 ? Number(x.std) : targetOf(tg, x.mmId);
+          if (cyc > 0) { const k = keyOf(l, x), c = cyc0.get(k) || { sec: 0, qty: 0 }; c.sec += q * cyc; c.qty += q; cyc0.set(k, c); planned.add(`${d.date}|${l}|${r.hour}|${x.mmId}`); }
+        }
+        continue;
+      }
       if (!(r.shiftPlanQty > 0) || !(r.planQty > 0)) continue;
-      const ms = (r.models || []).filter((x) => (Number(x.quantity) || 0) > 0 && targetOf(tg, x.mmId));
-      for (const x of ms) if (!tgCyc.has(keyOf(l, x))) tgCyc.set(keyOf(l, x), targetOf(tg, x.mmId));
-      const tot = ms.reduce((a, x) => a + (Number(x.quantity) || 0), 0);
-      for (const x of ms) add(keyOf(l, x), (r.planQty * (Number(x.quantity) || 0)) / tot);
+      for (const { x, q, cyc, t } of hourPlanShares(r, tg)) {
+        const k = keyOf(l, x);
+        if (!tgCyc.has(k)) tgCyc.set(k, targetOf(tg, x.mmId));
+        add(k, t);
+        // its actual time in the hour = its share × its cycle (Achieved and Var. agree, see hourPlanShares)
+        const c = cyc0.get(k) || { sec: 0, qty: 0 }; c.sec += t * cyc; c.qty += q; cyc0.set(k, c);
+        planned.add(`${d.date}|${l}|${r.hour}|${x.mmId}`);
+      }
     }
   }
   for (const d of R?.days || []) for (const l of ids) for (const r of d.byLine[l]?.rows || []) {
@@ -688,12 +719,13 @@ export function modelPerf(R, ids) {
       // 02-12-2026 (plant: "take the actual from the scans — such a variance cannot be"): the model's actual cycle in the
       // hour = the average gap between the line's scans that ended on its pieces (a gap over 3 min is a stop, not a cycle).
       // Its run-time share (actSec) stays its run time; the cycle, Var. and Time Lost come from the scans.
-      const hc = scanCycleOf(x);
+      const hc = planned.has(`${d.date}|${l}|${r.hour}|${x.mmId}`) ? null : scanCycleOf(x);   // an hour without a plan share: the scans' own cycle
       if (hc != null) { o.cycSec += q * hc; o.cycQty += q; }
       if (x.std) { o.stdSec += q * x.std; o.stdQty += q; }
       m.set(k, o);
     }
   }
+  for (const [k, c] of cyc0) { const o = m.get(k); if (o) { o.cycSec += c.sec; o.cycQty += c.qty; } }
   const rows = [...m.values()].map((o0) => {
     // 02-12-2026 (plant: "no std cycle time, so how is there a target qty?"): the target came from the line's average cycle of the day (HPR rule, dayPlan fillNoStd) —
     // that cycle is now shown as its Std (marked), so Std, Var., Target and Achieved all rest on the same cycle

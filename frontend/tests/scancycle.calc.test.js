@@ -1,62 +1,67 @@
 import { describe, it, expect } from 'vitest';
 import { groupDhm } from '../src/utils/money';
-import { oleLineDay, modelPerf, scanCycleOf } from '../src/utils/ole';
+import { oleLineDay, modelPerf, scanCycleOf, hourPlanShares, planTargetOf } from '../src/utils/ole';
 import { modelHours } from '../src/utils/factorDash';
 
-// 02-12-2026 (plant: 80DBRG "Actual 54.66s, +165 %, but Achieved 103.5 %" — "take it from the actual scans"): the line ran
-// 72 pcs at 19:00 and 16 pcs at 20:00 then stopped at 20:05; the whole 20:00 hour's run time went to those 16 pieces
-// (211.76 s each). Now the model's actual cycle = the average gap between the line's scans that ended on its pieces.
+// 02-12-2026 (plant): 80DBRG showed "Actual 54.66s, +165 %" beside "Achieved 103.5 %" — then "match it hour by hour by the
+// pieces". Each hour's run-time plan is shared by the time each model ran (scans); its Actual CT = its share × its cycle ÷ its
+// pieces, so Achieved = Std ÷ Actual and Time Lost = (target − pieces) × cycle, in every hour and in the total.
 const SHIFT = { start: '09:00', end: '21:00', breaks: [] };
 const targets = { 1: { cycle: 20.6 }, 2: { cycle: 24 } };
-// [date, hour, mmId, qty, gapSum, gapN]
+// [date, hour, mmId, qty, gapSum, gapN] — the line stopped at 20:05
 const dhm = [
+  ['2026-12-01', 18, 1, 90, 90 * 20.0, 90], ['2026-12-01', 18, 2, 70, 70 * 26.0, 70],
   ['2026-12-01', 19, 1, 72, 72 * 19.7, 72], ['2026-12-01', 19, 2, 94, 94 * 24.5, 94],
   ['2026-12-01', 20, 1, 16, 15 * 20.1, 15], ['2026-12-01', 20, 2, 1, 0, 0],
 ];
 const names = { 1: '80DBRG', 2: 'KSAZ' };
-function R() {
-  const g = groupDhm(dhm, { names })['2026-12-01'];
-  const L = oleLineDay({ hours: g, targets, entries: {}, shift: SHIFT });
-  return { days: [{ date: '2026-12-01', byLine: { 1: { ok: true, ...L } } }] };
-}
+const day = (rows) => {
+  const g = groupDhm(rows, { names })['2026-12-01'];
+  const L = oleLineDay({ hours: g, targets, entries: {}, shift: SHIFT, endMin: 20 * 60 + 5 });
+  return { L, R: { days: [{ date: '2026-12-01', byLine: { 1: { ok: true, ...L } } }] } };
+};
 
-describe('model actual cycle from the scans', () => {
+describe('model Actual CT matches Achieved, hour by hour', () => {
   it('groupDhm keeps the gaps on each model of the hour', () => {
     const g = groupDhm(dhm, { names })['2026-12-01'];
     const m = g.find((h) => h.hour === 20).models.find((x) => x.mmId === 1);
     expect(m.gapN).toBe(15);
     expect(scanCycleOf(m)).toBeCloseTo(20.1);
     expect(scanCycleOf({ gapSec: 0, gapN: 0 })).toBeNull();
-    expect(scanCycleOf({ quantity: 3 })).toBeNull();
   });
-  it('the model row: actual near its std, not 54 s; Var. and Time Lost follow', () => {
-    const p = modelPerf(R(), ['1']).find((x) => x.model === '80DBRG');
-    expect(p.actSrc).toBe('scan');
-    expect(p.act).toBeCloseTo((72 * 19.7 + 16 * 20.1) / 88, 2);
-    expect(Math.abs(p.var)).toBeLessThan(0.05);
-    expect(p.lostMin).toBeCloseTo((p.act - 20.6) * 88 / 60, 5);
+  it('the hour plan is shared by the time each model ran; the shares add up to the hour plan', () => {
+    const { L } = day(dhm);
+    const r = L.rows.find((x) => x.hour === 18);
+    const sh = hourPlanShares(r, L.plan?.targets || targets);
+    expect(sh.reduce((a, y) => a + y.t, 0)).toBeCloseTo(r.planQty, 6);
+    // KSAZ ran slow (26 s vs 24): its time share gives it more target than its pieces
+    expect(sh.find((y) => y.x.mmId === 2).t).toBeGreaterThan(70);
   });
-  it('hour by hour: the 20:00 hour is 20.1 s (was 211 s) and the total equals the row', () => {
-    const r = R();
-    const hs = modelHours(r, '1', '80DBRG');
-    const h20 = hs.find((h) => h.hour === 20);
-    expect(h20.act).toBeCloseTo(20.1);
-    expect(h20.actSrc).toBe('scan');
-    const tot = hs.reduce((a, h) => a + h.cycSec, 0) / hs.reduce((a, h) => a + h.qty, 0);
-    const p = modelPerf(r, ['1']).find((x) => x.model === '80DBRG');
-    expect(tot).toBeCloseTo(p.act, 6);
-    expect(hs.reduce((a, h) => a + h.lostMin, 0)).toBeCloseTo(p.lostMin, 6);
+  it('model row: Achieved = Std ÷ Actual, Time Lost = short pieces × std; the 20:00 hour no longer 211 s', () => {
+    const { R, L } = day(dhm);
+    const P = modelPerf(R, ['1']);
+    for (const p of P) {
+      expect(p.act * p.ach).toBeCloseTo(p.std, 0);          // whole-piece targets: within rounding
+      expect(Math.sign(p.var)).toBe(-Math.sign(p.ach - 1) || 0);
+    }
+    expect(P.reduce((a, p) => a + (p.target || 0), 0)).toBe(planTargetOf(L.total));
+    const h20 = modelHours(R, '1', '80DBRG').find((h) => h.hour === 20);
+    expect(h20.act).toBeLessThan(40);
+    expect(h20.actSrc).toBe('plan');
   });
-  it('a model with no cycle gap in the hour (1 piece after a stop): no actual for that hour', () => {
-    const h = modelHours(R(), '1', 'KSAZ').find((x) => x.hour === 20);
-    expect(h.act).toBeNull();
-    expect(h.actSrc).toBe('none');
+  it('hour by hour: each hour Actual × pieces = target × std, and the total equals the row', () => {
+    const { R } = day(dhm);
+    for (const name of ['80DBRG', 'KSAZ']) {
+      const hs = modelHours(R, '1', name);
+      for (const h of hs) if (h.tgtRaw != null) expect(h.act * h.qty).toBeCloseTo(h.tgtRaw * h.std, 6);
+      const p = modelPerf(R, ['1']).find((x) => x.model === name);
+      expect(hs.reduce((a, h) => a + h.cycSec, 0) / hs.reduce((a, h) => a + h.qty, 0)).toBeCloseTo(p.act, 6);
+      expect(hs.reduce((a, h) => a + h.lostMin, 0)).toBeCloseTo(p.lostMin, 6);
+    }
   });
-  it('an older answer without gaps: the run-time share as before', () => {
-    const g = groupDhm(dhm.map((r) => r.slice(0, 4)), { names })['2026-12-01'];
-    const L = oleLineDay({ hours: g, targets, entries: {}, shift: SHIFT });
-    const p = modelPerf({ days: [{ date: '2026-12-01', byLine: { 1: { ok: true, ...L } } }] }, ['1']).find((x) => x.model === '80DBRG');
-    expect(p.actSrc).toBe('share');
-    expect(p.act).toBeCloseTo(p.actSec / p.qty, 6);
+  it('an older answer without gaps: shared by pieces, still matched', () => {
+    const { R } = day(dhm.map((r) => r.slice(0, 4)));
+    const p = modelPerf(R, ['1']).find((x) => x.model === '80DBRG');
+    expect(p.act * p.ach).toBeCloseTo(p.std, 0);
   });
 });

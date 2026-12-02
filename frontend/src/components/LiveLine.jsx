@@ -705,22 +705,30 @@ function DayPlanBar({ p, small: small0 = false }) {
   );
   // 02-12-2026 (plant: "as before — the vertical bar graph" on the two-line cards): a tall box shows Plan · Target · Actual as
   // three standing bars (numbers on top); a short box (the four-line wall, zoomed in) keeps the rows
-  if (!small) {
+  if (p.bars ? !ultra : !small) {   // Live lines [2] (p.bars): always the standing bars, whatever the height
     const h = (v) => Math.max(v > 0 ? 2 : 0, Math.min(100, (v / p.plan) * 100));
-    const cols3 = [['Plan', p.plan, TARGET_GREY, '#334155'], ...(showNow ? [['Target', p.should, NOW_C, NOW_C]] : []), ['Actual', p.made, col, col]];
-    const W3 = cols3.length === 3 ? '30%' : '40%';
+    // 02-12-2026 (plant: "put the Target bar in the grey one"): the target is the dark-blue part of the grey Plan bar, its number on it
+    const W3 = '42%';
     return (
       <div ref={boxRef} data-testid="day-plan" className="lp-dayplan shrink-0 flex flex-col px-2 py-1.5" style={{ width: 176 }}
         title={`Assembly plan of the day: ${nfI(p.plan)} pcs${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
         <div className="shrink-0 text-center leading-none"><span className="font-extrabold uppercase tracking-wide whitespace-nowrap" style={{ fontSize: 12, color: '#5B6B82', letterSpacing: '.07em' }}>Today plan</span></div>
-        <div className="mt-1 flex shrink-0 justify-center gap-1 font-mono leading-none">
-          {cols3.map(([k, v, , ink]) => <span key={k} data-testid={k === 'Target' ? 'day-plan-now' : k === 'Actual' ? 'day-plan-made-v' : 'day-plan-plan'} className="text-center font-extrabold tabular-nums whitespace-nowrap" style={{ width: W3, color: ink, fontSize: 13 }}>{nfI(v)}</span>)}
+        <div className="mt-1 flex shrink-0 justify-center gap-1.5 font-mono leading-none">
+          <span data-testid="day-plan-plan" className="text-center font-extrabold tabular-nums whitespace-nowrap" style={{ width: W3, color: '#334155', fontSize: 14 }}>{nfI(p.plan)}</span>
+          <span data-testid="day-plan-made-v" className="text-center font-extrabold tabular-nums whitespace-nowrap" style={{ width: W3, color: col, fontSize: 14 }}>{nfI(p.made)}</span>
         </div>
-        <div className="relative mt-0.5 flex min-h-0 flex-1 items-end justify-center gap-1">
-          {cols3.map(([k, v, bg]) => <div key={k} className="rounded-t transition-all duration-500" data-testid={k === 'Actual' ? 'day-plan-made' : undefined} data-ahead={k === 'Actual' ? (ahead ? '1' : '0') : undefined} style={{ width: W3, height: `${h(v)}%`, background: bg }} />)}
+        <div className="relative mt-0.5 flex min-h-0 flex-1 items-end justify-center gap-1.5">
+          <div className="relative overflow-hidden rounded-t" style={{ width: W3, height: '100%', background: TARGET_GREY }}>
+            {showNow && (
+              <div data-testid="day-plan-now" className="absolute inset-x-0 bottom-0 flex items-start justify-center transition-all duration-500" style={{ height: `${h(p.should)}%`, background: NOW_C }} title={`Target so far: ${nfI(p.should)}`}>
+                <span className="mt-1 flex flex-col items-center font-mono font-extrabold leading-none whitespace-nowrap" style={{ color: '#FFFFFF', fontSize: 13 }}><span className="font-sans" style={{ fontSize: 9, letterSpacing: '.04em' }}>TARGET</span>{nfI(p.should)}</span>
+              </div>)}
+          </div>
+          <div className="rounded-t transition-all duration-500" data-testid="day-plan-made" data-ahead={ahead ? '1' : '0'} style={{ width: W3, height: `${h(p.made)}%`, background: col }} />
         </div>
-        <div className="mt-0.5 flex shrink-0 justify-center gap-1 font-sans text-fs-11 font-bold leading-none">
-          {cols3.map(([k, , , ink]) => <span key={k} className="text-center" style={{ width: W3, color: k === 'Plan' ? '#64748B' : ink }}>{k}</span>)}
+        <div className="mt-0.5 flex shrink-0 justify-center gap-1.5 font-sans text-fs-11 font-bold leading-none">
+          <span className="text-center whitespace-nowrap" style={{ width: W3, color: '#64748B' }}>Plan{showNow && <span style={{ color: NOW_C }}> · Target</span>}</span>
+          <span className="text-center" style={{ width: W3, color: col }}>Actual</span>
         </div>
         <div data-testid="day-plan-pct" className="lp-pill mx-auto mt-1 shrink-0 text-center font-mono text-fs-14 font-extrabold leading-tight whitespace-nowrap" data-ach={ahead ? '#16A34A' : undefined}
           style={{ color: band === 'ok' ? '#059669' : band === 'mid' ? '#B45309' : '#DC2626', background: band === 'ok' ? '#16A34A1F' : band === 'mid' ? '#F59E0B26' : '#DC26261A' }}>{pct}% <span className="font-sans text-fs-11 font-bold">{showNow ? 'of target' : 'achieved'}</span></div>

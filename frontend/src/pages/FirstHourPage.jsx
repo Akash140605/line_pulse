@@ -25,6 +25,7 @@ const th = 'border-b border-slate-200 bg-slate-50 px-3 py-2 text-fs-13 font-extr
 const td = 'border-b border-slate-100 px-3 py-2 whitespace-nowrap';
 // 02-12-2026 (plant: "take the Total out"): no 08–10 total column per line
 const SHOW_TOTAL = false;
+const SHOW_TILES = false;
 
 export default function FirstHourPage() {
   const today = serverToday();
@@ -84,7 +85,8 @@ export default function FirstHourPage() {
       ) : !F ? <PageLoader label="Reading the first hours" /> : (
         <div ref={bodyRef} className="flex flex-col gap-2">
           {/* the latest day of the period, line by line, as tiles */}
-          {latest && (
+          {/* 02-12-2026 (plant: "remove this"): the tiles of the latest day are not shown — the table only */}
+          {SHOW_TILES && latest && (
             <section className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }} aria-label={`First hours of ${dmy(latest)}`}>
               {IDS.map((l) => (
                 <div key={l} data-testid={`fh-tile-${l}`} className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm" style={{ borderLeft: '4px solid #1F3864' }}>

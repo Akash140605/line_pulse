@@ -11,8 +11,11 @@ require_once dirname(__DIR__) . '/lib/clock.php';
 require_once dirname(__DIR__) . '/lib/tunnel.php';
 try {
     $st = store_read('tunnel', []);
-    // 02-12-2026: first a look at the tunnel's local status port (no window); tasklist (a command window) only when nothing answers
-    $plan = tunnel_keep_plan($st, store_read('tunnel_secret', []), !empty($st['keep']) && tunnel_port_alive() ? true : tunnel_running());
+    // 02-12-2026: first a look at the tunnel's local status port (no window); tasklist (a command window) only when nothing answers.
+    // A quick tunnel is alive only when a status port gives its trycloudflare address — the plant's own "Cloudflared" Windows
+    // service answers on the same ports with no address, and was taken for the quick tunnel (so a stopped one was never restarted)
+    $alive = empty($st['keep']) ? false : (($st['mode'] ?? '') === 'quick' ? (tunnel_live_host() !== null || tunnel_running()) : tunnel_running());
+    $plan = tunnel_keep_plan($st, store_read('tunnel_secret', []), $alive);
     if ($plan === 'start-named' || $plan === 'start-quick') {
         $err = tunnel_start($plan === 'start-named' ? 'named' : 'quick', 'auto-restart');
         @file_put_contents(store_dir() . DIRECTORY_SEPARATOR . 'tunnel_keep.log', date('Y-m-d H:i:s') . ' ' . $plan . ($err ? ' — ' . $err : '') . PHP_EOL, FILE_APPEND);

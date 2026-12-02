@@ -28,7 +28,9 @@ export function tableRows(table) {
     for (const td of tr.children) {
       while (taken.get(`${r}|${c}`)) c += 1;
       const cs = Math.max(1, Number(td.getAttribute('colspan')) || 1), rs = Math.max(1, Number(td.getAttribute('rowspan')) || 1);
-      const txt = td.innerText ?? td.textContent;
+      // 02-12-2026: a figure may carry its own value for the file (data-excel), e.g. a profit shown green without its minus sign
+      const dx = td.querySelector('[data-excel]');
+      const txt = dx && td.children.length === 1 ? dx.getAttribute('data-excel') : (td.innerText ?? td.textContent);
       const val = head ? { v: clean(txt), s: 'head' } : cellValue(txt);
       row[c] = val;
       for (let i = 0; i < rs; i += 1) for (let j = 0; j < cs; j += 1) if (i || j) { taken.set(`${r + i}|${c + j}`, true); (out[r + i] || (out[r + i] = []))[c + j] = { v: '', s: head ? 'head' : 'text' }; }

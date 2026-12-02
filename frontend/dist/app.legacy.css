@@ -6973,3 +6973,12 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .lp-wm-fatl-shadow { width: 120px; margin: 6px 0 0; }
 .lp-wm-mini-box .lp-wm-fatl-wrap { display: none; }
 @media (max-width: 1599.98px) { .lp-wm-fatl-wrap { display: none !important; } }
+
+/* 02-12-2026: the second machine is the FRONT LOAD of 30-11 (as asked) — the base .lp-wm box (150 × 180), a bit smaller */
+.lp-wm.lp-wm-fl { width: 150px; height: 180px; margin: 10px 0 0; transform: scale(.82) rotateX(calc(-10deg + var(--ty, 0) * -8deg)) rotateY(calc(-26deg + var(--tx, 0) * 18deg)); transform-origin: top left; }
+.lp-wm-fl .lp-wm-panel { margin: 8px 10px 0; }
+.lp-wm-fl .lp-wm-screen { margin-left: auto; }
+.lp-wm-fl .lp-wm-door { width: 100px; height: 100px; margin-top: 16px; }
+.lp-wm-fatl-wrap:has(.lp-wm-fl) { left: 14px; top: 244px; }
+.lp-wm-fl + .lp-wm-fatl-shadow { margin: -26px 0 0 6px; width: 140px; }
+@media (prefers-reduced-motion: reduce) { .lp-wm-fl .lp-wm-drum { animation: none !important; } }

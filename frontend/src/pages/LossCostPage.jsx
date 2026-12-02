@@ -40,14 +40,14 @@ const DAY_TIP = {
   'Rework pcs': 'Reworked pieces (Quality entry); rejected pieces are not costed', 'Quality ₹': 'Reworked pieces × ₹ per piece', 'Loss ₹': 'Time loss ₹ + Quality ₹', 'Profit / Loss ₹': 'Time loss ₹ + Quality ₹ — Loss in red, Profit (made more than the target) in green',
 };
 const minus = (v) => (v != null && Math.round(v) < 0 ? { color: '#047857' } : undefined);   // a gain (more made than the target) in green
-/** 02-12-2026 (plant: "make it profit and loss — profit green, loss red, and say Loss / Profit before each"): a ₹ figure as
- *  "Loss ₹ 1,234" in red or "Profit ₹ 1,234" in green (a gain, made more than the target); nothing lost or gained: ₹ 0 grey */
+/** 02-12-2026 (plant: "profit green, loss red" — then "write it in the heading, keep it standard"): a ₹ figure in red (loss) or
+ *  green (profit: made more than the target), no sign and no word on the figure — the heading says Profit / Loss */
 export const plText = (v) => { if (v == null || !Number.isFinite(v)) return '—'; const r = Math.round(v); return r > 0 ? `Loss ${rs(r)}` : r < 0 ? `Profit ${rs(-r)}` : rs(0); };
 const pl = (v, { dark = false, short = false } = {}) => {
   if (v == null || !Number.isFinite(v)) return '—';
   const r = Math.round(v), a = Math.abs(v), txt = short ? rsShort(a) : rs(Math.abs(r));
   const col = r > 0 ? (dark ? '#FCA5A5' : '#B91C1C') : r < 0 ? (dark ? '#6EE7B7' : '#047857') : (dark ? '#E2E8F0' : '#64748B');
-  return <span className="whitespace-nowrap" style={{ color: col }} data-pl={r > 0 ? 'loss' : r < 0 ? 'profit' : 'zero'}>{r !== 0 && <span className="mr-1 font-sans font-extrabold" style={{ fontSize: '0.78em' }}>{r > 0 ? 'Loss' : 'Profit'}</span>}{r === 0 ? rs(0) : txt}</span>;
+  return <span className="whitespace-nowrap" style={{ color: col }} data-pl={r > 0 ? 'loss' : r < 0 ? 'profit' : 'zero'} data-excel={rs(r)}>{r === 0 ? rs(0) : txt}</span>;
 };
 const pc = (v) => (v == null || !Number.isFinite(v) ? '—' : `${(v * 100).toFixed(1)}%`);
 const pcTone = (v) => (v == null ? '#64748B' : v >= 0.85 ? '#047857' : v >= 0.7 ? '#B45309' : '#B91C1C');
@@ -159,17 +159,17 @@ export default function LossCostPage() {
               Fill the Morning entry of those days for the exact figure.
             </div>)}
           <section className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }} aria-label="Loss of the period in rupees">
-            <Kpi testid="lc-total" name="Profit / Loss · OLE" value={pl(t.lossRs, { short: true })} vt={plText(t.lossRs)} sub={`${group} · ${periodText}`} color={C.T} factor={t.ole} />
-            <Kpi testid="lc-avail" name="Availability" value={pl(t.availRs, { short: true })} vt={plText(t.availRs)} sub={`${hm2(t.idleMin)} idle time`} color={C.A} share={share(t.availRs)} factor={t.A} />
-            <Kpi testid="lc-perf" name="Performance" value={pl(t.perfRs, { short: true })} vt={plText(t.perfRs)} sub={t.perfRs < 0 ? `ran faster than the target: a gain of ${hrs(-t.perfMin)}` : `${hrs(t.perfMin)} lost while running`} color={C.P} share={share(t.perfRs)} factor={t.P} />
-            <Kpi testid="lc-qual" name="Quality" value={pl(t.qualRs, { short: true })} vt={plText(t.qualRs)} sub={`${nf(t.rework)} rework × ₹ ${nf(X.reworkRs)}`} color={C.Q} share={share(t.qualRs)} factor={t.Q} />
+            <Kpi testid="lc-total" name={`Total ${Math.round(t.lossRs) < 0 ? 'profit' : 'loss'} · OLE`} value={pl(t.lossRs, { short: true })} vt={plText(t.lossRs)} sub={`${group} · ${periodText}`} color={C.T} factor={t.ole} />
+            <Kpi testid="lc-avail" name={`Availability · ${Math.round(t.availRs) < 0 ? 'Profit' : 'Loss'}`} value={pl(t.availRs, { short: true })} vt={plText(t.availRs)} sub={`${hm2(t.idleMin)} idle time`} color={C.A} share={share(t.availRs)} factor={t.A} />
+            <Kpi testid="lc-perf" name={`Performance · ${Math.round(t.perfRs) < 0 ? 'Profit' : 'Loss'}`} value={pl(t.perfRs, { short: true })} vt={plText(t.perfRs)} sub={t.perfRs < 0 ? `ran faster than the target: a gain of ${hrs(-t.perfMin)}` : `${hrs(t.perfMin)} lost while running`} color={C.P} share={share(t.perfRs)} factor={t.P} />
+            <Kpi testid="lc-qual" name={`Quality · ${Math.round(t.qualRs) < 0 ? 'Profit' : 'Loss'}`} value={pl(t.qualRs, { short: true })} vt={plText(t.qualRs)} sub={`${nf(t.rework)} rework × ₹ ${nf(X.reworkRs)}`} color={C.Q} share={share(t.qualRs)} factor={t.Q} />
           </section>
           {stack.length > 0 && (
             <div className="flex h-5 w-full overflow-hidden rounded-md" role="img" aria-label="Share of the loss: availability, performance, quality" data-testid="lc-stack">
               {stack.map(([n, v, col]) => v > 0 && <div key={n} title={`${n}: ${rs(v)} (${share(v)}%)`} className="flex items-center justify-center overflow-hidden whitespace-nowrap text-fs-12 font-extrabold text-white" style={{ width: `${(v / posSum) * 100}%`, background: col, minWidth: 2 }}>{share(v) >= 8 ? `${n} ${share(v)}%` : ''}</div>)}
             </div>)}
-          <section className={card} aria-label="Loss matrix line by line">
-              <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">Loss matrix · line × kind of loss <span className="ml-2 text-fs-12 font-semibold text-slate-500">click a line for its day-by-day calculation</span></h3>
+          <section className={card} aria-label="Profit and loss matrix line by line">
+              <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">Profit &amp; loss matrix · line × kind <span className="ml-2 text-fs-12 font-bold"><span style={{ color: '#047857' }}>Profit</span> · <span style={{ color: '#B91C1C' }}>Loss</span></span> <span className="ml-2 text-fs-12 font-semibold text-slate-500">click a line for its day-by-day calculation</span></h3>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-13" data-testid="lc-matrix">
                   <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-right`}>OLE</th><th className={`${th} text-right`}>A %</th><th className={`${th} text-right`}>P %</th><th className={`${th} text-right`}>Q %</th><th className={`${th} text-right`} title="Target pieces ÷ man-hours (manpower × hours planned)">Tgt UPPH</th><th className={`${th} text-right`} title="Pieces made ÷ man-hours">Ach UPPH</th><th className={`${th} text-right`}>Availability ₹</th><th className={`${th} text-right`}>Performance ₹</th><th className={`${th} text-right`}>Quality ₹</th><th className={`${th} text-right`}>Profit / Loss</th><th className={`${th} text-right`} title="People on the line: average of the Morning entries of the period">Avg manpower</th></tr></thead>
@@ -240,19 +240,16 @@ export default function LossCostPage() {
             </section>
           {/* 01-12-2026: the loss bifurcated in one table — Total → kind of loss → department / model / stage → reason / defect;
               every level adds up to the one above it (a click on a row with a ▸ opens its reasons / defects) */}
-          <section className={card} aria-label="Loss bifurcation" data-testid="lc-tree">
+          <section className={card} aria-label="Profit and loss" data-testid="lc-tree">
             <div className="mb-1.5 flex flex-wrap items-baseline gap-x-3">
-              <h3 className="text-fs-15 font-extrabold text-dixon-navy">Loss bifurcation</h3>
-              <span className="text-fs-12 font-semibold text-slate-500">total → kind of loss → department / model / stage → reason / defect · every level adds up to the one above · click a row with ▸ for its reasons</span>
+              <h3 className="text-fs-15 font-extrabold text-dixon-navy">Profit &amp; Loss</h3>
+              <span className="text-fs-12 font-semibold text-slate-500">kind of profit / loss → department / model / stage → reason / defect · every level adds up to the one above · click a row with ▸ for its reasons</span>
               <button type="button" data-testid="lc-tree-all" onClick={() => setTreeOpen((o) => (o === 'all' ? new Set() : 'all'))} className="ml-auto text-fs-13 font-bold text-blue-800 hover:underline">{treeOpen === 'all' ? 'Close all' : 'Open all'}</button>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-fs-13" data-testid="lc-tree-table">
-                <thead><tr><th className={`${th} text-left`}>Loss</th><th className={`${th} text-right`} style={{ width: 150 }} title="Availability and Performance: lost hours · Quality: reworked pieces">Lost time (Quality: pieces)</th><th className={`${th} text-right`} style={{ width: 130 }}>₹</th><th className={`${th} text-right`} style={{ width: 90 }}>% of total</th><th className={`${th} text-left`} style={{ width: '26%' }}>Share</th></tr></thead>
+                <thead><tr><th className={`${th} text-left`}>Profit / Loss</th><th className={`${th} text-right`} style={{ width: 150 }} title="Availability and Performance: lost hours · Quality: reworked pieces">Lost time (Quality: pieces)</th><th className={`${th} text-right`} style={{ width: 130 }}>₹</th><th className={`${th} text-right`} style={{ width: 90 }}>% of total</th><th className={`${th} text-left`} style={{ width: '26%' }}>Share</th></tr></thead>
                 <tbody>
-                  <tr className="font-extrabold" style={{ background: '#1F3864', color: '#fff' }} data-testid="lc-tree-total">
-                    <td className="px-2 py-1.5">Total profit / loss</td><td className="px-2 py-1.5 text-right font-mono" title="Lost time: idle time + the time lost while running (minus: made up). The reworked pieces are counted under Quality.">{hrs(t.idleMin + (t.perfMin || 0))}</td><td className="px-2 py-1.5 text-right font-mono">{pl(t.lossRs, { dark: true })}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td className="px-2 py-1.5" />
-                  </tr>
                   {X.tree.map((K) => {
                     const color = C[K.key]; const u = (q) => (K.unit === 'min' ? hrs(q) : `${nf(q)} pcs`); const pct = (v) => (t.lossRs > 0 ? `${((v / t.lossRs) * 100).toFixed(1)}%` : '—');
                     const bar = (v, c, op = 1) => <div className="h-2 w-full overflow-hidden rounded-sm bg-slate-100"><div className="h-full" style={{ width: `${t.lossRs > 0 ? Math.min(100, (v / t.lossRs) * 100) : 0}%`, background: c, opacity: op }} /></div>;
@@ -278,6 +275,12 @@ export default function LossCostPage() {
                       </React.Fragment>);
                   })}
                 </tbody>
+                {/* 02-12-2026 (plant): the total at the bottom */}
+                <tfoot>
+                  <tr className="font-extrabold" style={{ background: '#1F3864', color: '#fff' }} data-testid="lc-tree-total">
+                    <td className="px-2 py-1.5">Total</td><td className="px-2 py-1.5 text-right font-mono" title="Lost time: idle time + the time lost while running (minus: made up). The reworked pieces are counted under Quality.">{hrs(t.idleMin + (t.perfMin || 0))}</td><td className="px-2 py-1.5 text-right font-mono">{pl(t.lossRs, { dark: true })}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td className="px-2 py-1.5" />
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </section>

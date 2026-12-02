@@ -662,10 +662,11 @@ function DayPlanBar({ p, small = false }) {
   const ahead = showNow ? p.made >= p.should : p.made >= p.plan;
   const col = ahead ? '#16A34A' : '#DC2626';
   const h = (v) => Math.max(v > 0 ? 2 : 0, Math.min(100, (v / p.plan) * 100));
-  const W = showNow ? '28%' : '38%', gap = showNow ? 'gap-1' : 'gap-1.5';
-  const colPx = (showNow ? 0.28 : 0.38) * ((small ? 104 : 116) - (small ? 12 : 16));   // the room over one bar
-  const nums = showNow ? [p.plan, p.should, p.made] : [p.plan, p.made];
-  const numFs = Math.max(7, Math.min(small ? 12 : 13, colPx / (0.62 * Math.max(...nums.map((v) => nfI(v).length)))));
+  // 02-12-2026 (plant: "show it inside the plan bar itself"): two bars again — the Now level is the orange part of the Plan bar,
+  // its number on it; Actual beside it
+  const W = '38%', gap = 'gap-1.5';
+  const colPx = 0.38 * ((small ? 104 : 116) - (small ? 12 : 16));   // the room over one bar
+  const numFs = Math.max(8, Math.min(small ? 12 : 13, colPx / (0.62 * Math.max(nfI(p.plan).length, nfI(p.made).length))));
   const pct = showNow ? Math.round((p.made / p.should) * 100) : Math.round((p.made / p.plan) * 100);
   const diff = p.made - (showNow ? p.should : p.plan);
   return (
@@ -675,16 +676,20 @@ function DayPlanBar({ p, small = false }) {
       {/* 01-12-2026 (plant): "2,232" and "1,054" ran into each other ("2,2321,054") — each number fits the width over its bar */}
       <div className={`mt-1 flex shrink-0 justify-center ${gap} font-mono leading-none`} style={{ fontSize: numFs }}>
         <span className="text-center font-bold text-slate-300 whitespace-nowrap" style={{ width: W }}>{nfI(p.plan)}</span>
-        {showNow && <span data-testid="day-plan-now" className="text-center font-extrabold whitespace-nowrap" style={{ width: W, color: '#D97706' }}>{nfI(p.should)}</span>}
         <span className="text-center font-extrabold text-white whitespace-nowrap" style={{ width: W }}>{nfI(p.made)}</span>
       </div>
       <div className={`relative mt-0.5 flex min-h-0 flex-1 items-end justify-center ${gap}`}>
-        <div className="lp-bar rounded-t" style={{ width: W, height: '100%', background: TARGET_GREY }} />
-        {showNow && <div className="lp-bar rounded-t transition-all duration-500" style={{ width: W, height: `${h(p.should)}%`, background: NOW_C }} />}
+        <div className="lp-bar relative overflow-hidden rounded-t" style={{ width: W, height: '100%', background: TARGET_GREY }}>
+          {showNow && (
+            <div data-testid="day-plan-now" className="absolute inset-x-0 bottom-0 flex items-start justify-center transition-all duration-500" style={{ height: `${h(p.should)}%`, background: NOW_C, borderTop: '2px solid #B45309' }}
+              title={`Should be made by now: ${nfI(p.should)}`}>
+              <span className="mt-0.5 flex flex-col items-center font-mono font-extrabold leading-none whitespace-nowrap" style={{ color: '#FFFFFF', fontSize: Math.max(8, numFs - 1), textShadow: '0 1px 1px rgba(0,0,0,.35)' }}><span className="font-sans" style={{ fontSize: 8, letterSpacing: '.06em' }}>NOW</span>{nfI(p.should)}</span>
+            </div>)}
+        </div>
         <div className="lp-bar rounded-t transition-all duration-500" data-testid="day-plan-made" data-ahead={ahead ? '1' : '0'} style={{ width: W, height: `${h(p.made)}%`, background: col }} />
       </div>
       <div className={`mt-0.5 flex shrink-0 justify-center ${gap} font-mono text-fs-10 font-bold leading-none text-sky-100`}>
-        <span className="text-center" style={{ width: W }}>Plan</span>{showNow && <span className="text-center" style={{ width: W, color: '#D97706' }}>Now</span>}<span className="text-center" style={{ width: W }}>Actual</span>
+        <span className="text-center whitespace-nowrap" style={{ width: W }}>Plan</span><span className="text-center" style={{ width: W }}>Actual</span>
       </div>
       {/* where the line stands: actual ÷ what should be made by now (the day's % under it) */}
       <div data-testid="day-plan-pct" className="lp-pill mx-auto mt-1 shrink-0 text-center font-mono text-fs-13 font-extrabold leading-tight whitespace-nowrap" data-ach={ahead ? '#16A34A' : undefined}

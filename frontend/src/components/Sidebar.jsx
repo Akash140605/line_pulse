@@ -11,7 +11,7 @@ export const PAGES = [
   { id: 'oleview', label: 'Plant Efficiency', icon: Gauge, color: 'text-sky-300' },
   { id: 'oleformula', label: 'Efficiency formulas', icon: Sigma, color: 'text-sky-300' },
   { id: 'adash', label: 'Availability dashboard', icon: Timer, color: 'text-sky-300' },
-  { id: 'lossrs', label: 'Loss in ₹', icon: TrendingUp, color: 'text-sky-300' },
+  { id: 'lossrs', label: 'Profit & Loss in ₹', icon: TrendingUp, color: 'text-sky-300' },
   { id: 'pdash', label: 'Performance dashboard', icon: TrendingUp, color: 'text-sky-300' },
   { id: 'olea', label: 'Availability', icon: Timer, color: 'text-sky-300' },
   { id: 'olep', label: 'Performance', icon: TrendingUp, color: 'text-sky-300' },

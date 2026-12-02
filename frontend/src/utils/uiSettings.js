@@ -295,8 +295,9 @@ export const LIVE_SWITCHES = [['cycleDrill', 'Model cycle time opens its scans',
   // 02-12-2026: First hour production — which hours the other logins see (the admin always sees both)
   ['firstH8', 'First hour page: 08:00–09:00', 'First hour production: the other logins see the hour 08:00–09:00'],
   ['firstH9', 'First hour page: 09:00–10:00', 'First hour production: the other logins see the hour 09:00–10:00'],
+  ['firstHTgt', 'First hour page: the 09–10 target for every login', 'First hour production: the other logins also see the 09:00–10:00 target and Ach. % (the admin always does)'],
   ['allLines', 'Live lines: all four lines for every login', 'Live lines shows all four lines also to a login limited to some lines (only the live screen)']];
-export function normalizeLive(l) { const x = l && typeof l === 'object' ? l : {}; return { cycleDrill: x.cycleDrill === true, firstH8: x.firstH8 !== false, firstH9: x.firstH9 !== false, allLines: x.allLines !== false }; }
+export function normalizeLive(l) { const x = l && typeof l === 'object' ? l : {}; return { cycleDrill: x.cycleDrill === true, firstH8: x.firstH8 !== false, firstH9: x.firstH9 !== false, allLines: x.allLines !== false, firstHTgt: x.firstHTgt === true }; }
 
 /** 25-11-2026: the ways of filling an hour on Loss / Quality entry (Setup → Access & entry): all on by default */
 export const ENTRY_METHODS = [

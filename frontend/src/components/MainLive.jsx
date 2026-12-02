@@ -46,7 +46,7 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 const whenText = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || ''); return m ? `${+m[3]} ${MON[+m[2] - 1]} ${m[1]}, ${m[4]}:${m[5]}` : '—'; };
 
 /** A line whose server does not answer and has not produced today: OFFLINE, no old numbers. */
-export function OfflineToday({ l, tv, accent = '#64748B' }) {
+export function OfflineToday({ l, tv, accent = '#64748B', noPlan = false }) {
   // no answer from the line (or nothing from today): calm card in the screen's own style, no error text
   const msg = String(l.error || l.offlineError || '');
   const slow = /took longer|timeout|timed out/i.test(msg) && !/Login|08001|not reachable|TCP Provider|Named Pipes/i.test(msg);
@@ -72,7 +72,9 @@ export function OfflineToday({ l, tv, accent = '#64748B' }) {
           <span className="lp-ping" /><span className="lp-ping d2" /><span className="lp-ping d3" />
           <svg viewBox="0 0 24 24" className="relative h-10 w-10 text-sky-300" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>
         </div>
-        <div className="text-fs-20 font-extrabold">{reading ? `Reading ${l.name} data…` : slow ? 'Line server is answering slowly' : 'Line server not connected'}</div>
+        {/* 02-12-2026 (plant): a line with no Assembly plan today says so first — it is not meant to run */}
+        {noPlan && !reading && <div data-testid="offline-noplan" className="rounded-lg px-3 py-1 text-fs-20 font-extrabold" style={{ color: '#92400E', background: '#FEF3C7', border: '2px dashed #F59E0B' }}>No production plan for this line</div>}
+        <div className={noPlan && !reading ? 'text-fs-15 font-bold text-sky-100' : 'text-fs-20 font-extrabold'}>{reading ? `Reading ${l.name} data…` : slow ? 'Line server is answering slowly' : 'Line server not connected'}</div>
         {reading && <div className="h-1.5 w-56 max-w-full overflow-hidden rounded bg-white/15" aria-hidden><i className="block h-full w-1/3 rounded bg-gradient-to-r from-sky-300 via-blue-500 to-red-500 lp-run" /></div>}
         <div className="text-fs-14 font-semibold text-sky-100">{reading ? 'This line is responding slowly. Its figures will appear here automatically.' : last ? 'No production data from this line today.' : 'Reconnecting to the line automatically…'}</div>
         {last && <div className="text-fs-13 text-slate-300">Last data: <b className="text-white">{whenText(last)}</b></div>}
@@ -359,12 +361,12 @@ export default function MainLive({ tv = false }) {
           const span = n === 3 && i === 2 ? (tv ? 'col-span-2' : 'lp-live-wide') : '';
           if (!l.ok) {
             return (
-              <div key={l.line} className={`min-h-0 h-full ${span}`}><OfflineToday l={l} tv={tv} accent={COLORS[l.line]} /></div>
+              <div key={l.line} className={`min-h-0 h-full ${span}`}><OfflineToday l={l} tv={tv} accent={COLORS[l.line]} noPlan={!!(planDay && asmRead === planDay && !(asmPlan && dayPlanOf({ rows: asmPlan.rows, line: l.line, made: 0, shift: SHIFT_PLANT, nowMin: null, totals: asmPlan.totals })))} /></div>
             );
           }
           // offline and nothing from today: no old numbers on the live screen, just OFFLINE with the time of its last data
           if (l.backup && (l.day || String(l.backup.upTo || '').slice(0, 10)) !== data.today) {
-            return <div key={l.line} className={`min-h-0 h-full ${span}`}><OfflineToday l={l} tv={tv} accent={COLORS[l.line]} /></div>;
+            return <div key={l.line} className={`min-h-0 h-full ${span}`}><OfflineToday l={l} tv={tv} accent={COLORS[l.line]} noPlan={!!(planDay && asmRead === planDay && !(asmPlan && dayPlanOf({ rows: asmPlan.rows, line: l.line, made: 0, shift: SHIFT_PLANT, nowMin: null, totals: asmPlan.totals })))} /></div>;
           }
           const h = l.lastHour;
           // 01-12-2026 (plant): a line that made nothing yet today — "now" for its hour chart is the plant's hour (the other

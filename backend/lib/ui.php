@@ -292,7 +292,7 @@ function ui_live($l): array
 {
     $l = is_array($l) ? $l : [];
     // 02-12-2026: First hour production — the hours 08–09 / 09–10 the other logins see (both on unless the admin switches one off)
-    return ['cycleDrill' => ($l['cycleDrill'] ?? false) === true, 'firstH8' => ($l['firstH8'] ?? true) !== false, 'firstH9' => ($l['firstH9'] ?? true) !== false, 'allLines' => ($l['allLines'] ?? true) !== false];
+    return ['cycleDrill' => ($l['cycleDrill'] ?? false) === true, 'firstH8' => ($l['firstH8'] ?? true) !== false, 'firstH9' => ($l['firstH9'] ?? true) !== false, 'allLines' => ($l['allLines'] ?? true) !== false, 'firstHTgt' => ($l['firstHTgt'] ?? false) === true];
 }
 
 /** 25-11-2026: the ways of filling the hour (Loss / Quality entry) the admin switched on (all on by default) */

@@ -21,7 +21,8 @@ import { capaHead } from './capaForm';
 export const MGMT_CATALOG = [
   { id: 'dash', label: 'Dashboard', icon: LayoutGrid, color: 'text-sky-300', kind: 'main', about: 'Home page of the login: its lines today (production, OLE, stoppage, model running), OLE of the month, losses by department, RCAs pending.' },
   { id: 'overview', label: 'Plant overview', icon: LayoutDashboard, color: 'text-sky-300', kind: 'main', about: 'Whole plant on one screen: KPIs, the four lines, last 7 days, needs attention. Refreshes itself.' },
-  { id: 'live', label: 'Live lines', icon: Radio, color: 'text-sky-300', kind: 'main', about: 'The four lines live: today, this hour vs target, cycle, hourly bars.' },
+  { id: 'live', label: 'Live lines [4]', icon: Radio, color: 'text-sky-300', kind: 'main', about: 'The four lines live: today, this hour vs target, cycle, hourly bars.' },
+  { id: 'live2', label: 'Live lines [2]', icon: Radio, color: 'text-sky-300', kind: 'main', about: 'Line 1 and Line 2 live in big cards: the running model, today and this hour vs target, the hour bars and the day plan.' },
   { id: 'summary', label: 'All lines summary', icon: Building2, color: 'text-sky-300', kind: 'main', about: 'Period totals, target and loss per line, daily loss matrix, Excel.' },
   { id: 'hourly', label: 'Hourly analysis', icon: Clock, color: 'text-sky-300', kind: 'line', about: 'One line hour by hour against plan, loss register (read only), hourly matrix.' },
   { id: 'control', label: 'Control charts', icon: LineChart, color: 'text-sky-300', kind: 'main', about: 'Control charts and histograms per model (read only).' },
@@ -74,10 +75,10 @@ export const MGMT_CATALOG = [
 ];
 // 23-11-2026: no separate rejection any more (a piece is reworked or dismantled) — these pages are left out everywhere
 export const RETIRED_PAGES = new Set(['rejan', 'rejection']);
-export const MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour'];
+export const MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2'];
 /** 24-11-2026: the review pages of management, switched on once for a Setup saved before (mgmtV < 2) — mirrors UI_MGMT_REVIEW in ui.php */
 export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour'];
-export const ADMIN_IDS = ['overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour'];
+export const ADMIN_IDS = ['overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2'];
 export const KPI_LIST = [
   ['produced', 'Produced'], ['plan', 'Plan so far'], ['achievement', 'Achievement %'], ['short', 'Short pieces'], ['lost', 'Lost time'], ['running', 'Lines running / ₹ loss'],
 ];
@@ -198,7 +199,7 @@ function apqBench(x, int) {
  * sees stays with Management view / Admin view.
  */
 export const FOLDER_DEFAULT = [
-  { name: 'Overview', ids: ['dash', 'overview', 'live', 'summary', 'oleview', 'lossrs', 'firsthour', 'oleformula', 'olecal', 'olemonth', 'oledrill', 'ole'] },
+  { name: 'Overview', ids: ['dash', 'overview', 'live', 'live2', 'summary', 'oleview', 'lossrs', 'firsthour', 'oleformula', 'olecal', 'olemonth', 'oledrill', 'ole'] },
   // 20-11-2026: the entry pages in their own folder "Entry" (not under Availability)
   { name: 'Entry', ids: ['daily', 'asmplan', 'lqentry', 'oleentry', 'qentry', 'kpientry', 'entrydash'] },
   { name: 'Availability', ids: ['adash', 'olea', 'idleday', 'lossan', 'losses'] },

@@ -10,6 +10,7 @@ import { TV_LOOKS } from './TvStage';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { api, LINE_IDS as LOGIN_LINE_IDS, ALL_LINE_IDS } from '../api';
 import { savedUi } from '../hooks/useUiSettings';
+import { setHeaderLines } from './Header';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { targetOf, pphOf, hourPlanOf } from '../utils/targets';
 import { withMasterFallback } from '../utils/targetMethods';
@@ -97,10 +98,13 @@ export function OfflineToday({ l, tv, accent = '#64748B', noPlan = false }) {
 }
 
 /** tv = TV mode: only the strip and the four line cards (no chart below). */
-export default function MainLive({ tv = false }) {
+export default function MainLive({ tv = false, lines: onlyLines = null }) {
   // 02-12-2026 (plant: "all four lines on Live lines, even for a login with two lines"): the live wall shows every line
   // unless the admin switched it off (Setup → Access & entry); the server lets the live reads through for that
-  const LINE_IDS = savedUi().live.allLines ? ALL_LINE_IDS : LOGIN_LINE_IDS;
+  // 02-12-2026 (plant): "Live lines [2]" shows Line 1 and 2 only, in the big two-card layout with the hour bars
+  const LINE_IDS = onlyLines || (savedUi().live.allLines ? ALL_LINE_IDS : LOGIN_LINE_IDS);
+  // the header (Plant / Lines) shows the lines of this screen while it is open
+  useEffect(() => { if (tv) return undefined; setHeaderLines(LINE_IDS); return () => setHeaderLines(null); }, [LINE_IDS.join(','), tv]); // eslint-disable-line react-hooks/exhaustive-deps
   // 30-11-2026: two lines on a wide page — the cards reach from under the strip to the status bar (no band above or below)
   const gridRef = useRef(null);
   const [fillH, setFillH] = useState(0);

@@ -665,12 +665,12 @@ function DayPlanBar({ p, small: small0 = false }) {
     return () => ro.disconnect();
   }, []);
   const small = small0 || (boxH > 0 && boxH < 170);
-  const tiny = boxH > 0 && boxH < 125;
-  const ultra = boxH > 0 && boxH < 100;   // zoomed in further: the bar goes too (the rows and the % stay)   // a very short card (browser zoomed in): the rows tighter, the day % only in the tooltip
+  const tiny = boxH > 0 && boxH < 112;
+  const ultra = boxH > 0 && boxH < 92;   // zoomed in further: the bar goes too (the rows and the % stay)   // a very short card (browser zoomed in): the rows tighter, the day % only in the tooltip
   // 02-12-2026 (plant: "when a line has no plan, say No plan on Line 3 — whichever line"): no Assembly plan for this line today
   if (p.none) {
     return (
-      <div ref={boxRef} data-testid="day-plan-none" className={`lp-dayplan lp-tile shrink-0 flex flex-col items-center ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 150 : 176 }}
+      <div ref={boxRef} data-testid="day-plan-none" className={`lp-dayplan shrink-0 flex flex-col items-center ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 150 : 176 }}
         title={`No Assembly plan for Line ${p.line} today (Assembly plan page)`}>
         <span className="text-fs-11 font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap">Today plan</span>
         <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center">
@@ -702,10 +702,10 @@ function DayPlanBar({ p, small: small0 = false }) {
     </div>
   );
   return (
-    <div ref={boxRef} data-testid="day-plan" className={`lp-dayplan lp-tile shrink-0 flex flex-col justify-center overflow-hidden ${small ? 'px-1.5' : 'gap-0.5 px-2 py-1.5'}`} style={{ width: small ? 150 : 176, paddingTop: ultra ? 0 : small ? 2 : undefined, paddingBottom: ultra ? 0 : small ? 2 : undefined }}
+    <div ref={boxRef} data-testid="day-plan" className={`lp-dayplan shrink-0 flex flex-col justify-center overflow-hidden ${small ? 'px-1.5' : 'gap-0.5 px-2 py-1.5'}`} style={{ width: small ? 150 : 176, paddingTop: ultra ? 0 : small ? 2 : undefined, paddingBottom: ultra ? 0 : small ? 2 : undefined }}
       title={`Assembly plan of the day: ${nfI(p.plan)} pcs${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
-      {!tiny && <div className="shrink-0 text-center leading-none"><span className="font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap" style={{ fontSize: small ? 11 : 12 }}>Today plan</span></div>}
-      {row(tiny ? 'Plan (day)' : 'Plan', p.plan, null, 'day-plan-plan')}
+      {!ultra && <div className="shrink-0 text-center leading-none"><span className="font-extrabold uppercase tracking-wide whitespace-nowrap" style={{ fontSize: tiny ? 10 : small ? 11 : 12, color: '#5B6B82', letterSpacing: '.07em' }}>Today plan</span></div>}
+      {row('Plan', p.plan, null, 'day-plan-plan')}
       {showNow && row('Target', p.should, NOW_C, 'day-plan-now')}
       {row(ultra ? `Actual ${pct}%` : 'Actual', p.made, col, 'day-plan-made-v')}
       {!ultra && (<>
@@ -1192,7 +1192,9 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
   const smBig = false;
   const fitRow = (m, k) => {
     const on = running && m.name === running;
-    const [fName, fQty, pad] = [14, 17, 3];   // 30-11-2026: ONE standard tile size, whatever the number of models (the strip gets the room; beyond its limit the rows roll)
+    // 02-12-2026 (plant: why "..."): a long company + model name is set smaller so the whole name shows
+    const ln = (m.name || '').length + (m.company || '').length;
+    const [fName, fQty, pad] = [ln > 26 ? 11 : ln > 21 ? 12 : ln > 17 ? 13 : 14, 17, 3];   // 30-11-2026: ONE standard tile size, whatever the number of models (the strip gets the room; beyond its limit the rows roll)
     const share = total > 0 ? Math.round((m.qty / total) * 100) : null;
     return (
       <li key={k} data-testid="model-tile" role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick ? () => onPick(m.name) : undefined} onKeyDown={onPick ? (e) => e.key === 'Enter' && onPick(m.name) : undefined}
@@ -1224,7 +1226,7 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
             <span data-testid="model-seq" className="shrink-0 self-center rounded-full bg-white/10 text-center font-mono font-extrabold text-sky-100" style={{ fontSize: sm ? 10 : 11, minWidth: sm ? 16 : 18, height: sm ? 16 : 18, lineHeight: sm ? '16px' : '18px' }} title="Order the models ran in today">{list.indexOf(m) + 1}</span>
             <span className="min-w-0 flex-1 truncate leading-tight">
               {m.company && <span className={`lp-tvm-co mr-1 font-sans font-extrabold uppercase tracking-wide text-sky-300 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>{m.company}</span>}
-              <span className={`lp-tvm-name font-mono font-bold text-slate-100 ${sm ? 'text-fs-12' : m.name.length > 18 ? 'text-fs-15' : 'text-fs-17'}`}>{m.name}</span>{on && <span className="lp-run-badge ml-1.5 align-middle">RUNNING</span>}
+              <span className={`lp-tvm-name font-mono font-bold text-slate-100 ${sm ? '' : m.name.length > 18 ? 'text-fs-15' : 'text-fs-17'}`} style={sm ? { fontSize: (m.name.length + (m.company || '').length) > 24 ? 10 : (m.name.length + (m.company || '').length) > 18 ? 11 : 12, letterSpacing: (m.name.length + (m.company || '').length) > 24 ? '-.02em' : undefined } : undefined}>{m.name}</span>{on && <span className="lp-run-badge ml-1.5 align-middle">RUNNING</span>}
             </span>
             <span className="shrink-0 whitespace-nowrap leading-none"><span className={`lp-tvm-qty font-mono tabular-nums font-extrabold text-white ${sm ? 'text-fs-14' : 'text-fs-20'}`}>{m.qty.toLocaleString('en-IN')}</span><span className={`lp-tvm-pcs ml-0.5 font-bold text-sky-200 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>pcs</span></span>
           </div>

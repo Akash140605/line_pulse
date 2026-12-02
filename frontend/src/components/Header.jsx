@@ -20,11 +20,22 @@ import { getBackupState, subscribeBackup } from '../utils/backup';
  * TV screens have their own stage and never show this header.
  */
 const PLANT_OF = { 1: 'C8', 2: 'C8', 3: 'C3', 4: 'C2' };   // same as OleParts PLANT_OF
-const plantCodes = () => {
+// 02-12-2026 (plant: "Live lines [4]: the header says what it shows"): a page that shows other lines than the login's scope
+// (Live lines [4] / [2]) sets them here; the Plant / Lines boxes and the status bar follow while it is open
+let HDR_LINES = null;
+const HDR_EVENT = 'ems:hdr-lines';
+export function setHeaderLines(ids) { HDR_LINES = ids && ids.length ? ids.map(String) : null; try { window.dispatchEvent(new Event(HDR_EVENT)); } catch { /* no window */ } }
+function useHdrLines() {
+  const [, set] = useState(0);
+  useEffect(() => { const on = () => set((x) => x + 1); window.addEventListener(HDR_EVENT, on); return () => window.removeEventListener(HDR_EVENT, on); }, []);
+  return HDR_LINES;
+}
+const scopeLines = () => {
+  if (HDR_LINES) return HDR_LINES;
   const a = getAuth();
-  const lines = a?.role === 'management' && a.lines?.length ? a.lines : LINE_IDS;
-  return [...new Set(lines.map((l) => PLANT_OF[Number(l)]).filter(Boolean))];
+  return a?.role === 'management' && a.lines?.length ? a.lines : LINE_IDS;
 };
+const plantCodes = () => [...new Set(scopeLines().map((l) => PLANT_OF[Number(l)]).filter(Boolean))];
 const p2 = (n) => String(n).padStart(2, '0');
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -66,6 +77,7 @@ function Clock() {
 }
 
 function InfoBox() {
+  useHdrLines();
   const off = useOffline();
   const plants = plantCodes();
   const cell = 'flex flex-col justify-center px-3 leading-tight';
@@ -73,7 +85,7 @@ function InfoBox() {
   return (
     <div className="lp-top-box hidden items-stretch divide-x divide-white/15 lg:flex" aria-label="Plant and link">
       <div className={cell}><span className={cap}>Plant</span><b className="max-w-[9rem] truncate text-[14px] font-bold text-white" title={plants.join(' · ')}>{plants.join(' · ') || '—'}</b></div>
-      <div className={cell}><span className={cap}>Lines</span><b className="text-[14px] font-bold text-white">{LINE_IDS.length}</b></div>
+      <div className={cell}><span className={cap}>Lines</span><b className="text-[14px] font-bold text-white">{scopeLines().length}</b></div>
       <div className={cell}>
         <span className={cap}>Link</span>
         {off.length
@@ -85,6 +97,7 @@ function InfoBox() {
 }
 
 function StatusBar({ title }) {
+  useHdrLines();
   const off = useOffline();
   const [, at] = useBusy();
   const plants = plantCodes();

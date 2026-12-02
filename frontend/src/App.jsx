@@ -144,7 +144,10 @@ function PhoneFold({ summary, children }) {
     </div>
   );
 }
-const OWN_PERIOD_PAGES = ['firsthour', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
+const OWN_PERIOD_PAGES = ['live2', 'firsthour', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
+
+// 02-12-2026: the lines of "Live lines [2]" (the big two-card live view)
+const LIVE2_LINES = ['1', '2'];
 
 const PANEL_TITLES = {
   trend: 'Daily production trend',
@@ -164,7 +167,7 @@ const todayStr = () => serverToday();   // DB server ka din (is PC ki ghadi gala
 
 /* ───────────── Main view: all four lines together ───────────── */
 // pages that work for all lines together; the others (hourly, takt, spread …) need one line, so Main does not list them
-const MAIN_PAGE_IDS = ['firsthour', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
+const MAIN_PAGE_IDS = ['live2', 'firsthour', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
 // one-line pages the admin also opens from Main: the line's own page with Line 1–4 buttons above it (like management)
 const MAIN_LINE_PAGES = ['hourly'];
 // Main pages without their own line buttons keep the Line 1–4 / Main switch in the header; the others pick lines on the page
@@ -212,6 +215,7 @@ function MainView({ line, onLineChange, ui }) {
               </div>
             </ErrorBoundary>
           )}
+          {page === 'live2' && (<ErrorBoundary key="live2"><MainLive key="live2" lines={LIVE2_LINES} /></ErrorBoundary>)}
           {page === 'control' && (
             <ErrorBoundary key="control">
               <Suspense fallback={<div className="bg-white border border-slate-200 rounded-xl shadow-sm py-16 text-center text-fs-14 font-semibold text-slate-600">Loading page…</div>}>
@@ -693,6 +697,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'pdash' && <FactorDashboardPage key="P" factor="P" />}
               {page === 'lossrs' && <LossCostPage />}
               {page === 'firsthour' && <FirstHourPage />}
+              {page === 'live2' && <MainLive key="live2" lines={LIVE2_LINES} />}
               {page === 'olep' && <PerformanceFocusPage />}
               {page === 'oleq' && <QualityFocusPage />}
               {page === 'olemonth' && <OleMonthlyPage />}
@@ -899,6 +904,7 @@ function ManagementView() {
             <Suspense fallback={PAGE_FALLBACK}>
               {page === 'overview' && <CommandView settings={ui.management.oneView} />}
               {page === 'live' && <MainLive />}
+              {page === 'live2' && <MainLive key="live2" lines={LIVE2_LINES} />}
               {page === 'summary' && <MainOverview latestDate={today} simple />}
               {page === 'targets' && <TargetMethodsPage latestDate={today} />}
               {page === 'losses' && <LossRecordPage latestDate={today} />}

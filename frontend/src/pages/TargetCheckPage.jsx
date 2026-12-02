@@ -20,7 +20,7 @@ import { serverNow } from '../utils/serverTime';
  *   5. click a model: its 1-second histogram and the calculation written out
  */
 const nf = (v) => (v == null || Number.isNaN(v) ? '—' : Math.round(v).toLocaleString('en-IN'));
-const d1 = (v) => (v == null || Number.isNaN(v) ? '—' : (Math.round(v * 10) / 10).toFixed(1));
+const d1 = (v) => (v == null || Number.isNaN(v) ? '—' : (Math.round(v * 100) / 100).toFixed(2));
 const dmy = (s) => { const [y, m, d] = String(s || '').split('-'); return d ? `${d}-${m}-${y}` : '—'; };
 const hhmm = (s) => (s ? String(s).slice(11, 16) : '—');
 const inp = 'h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-fs-14 font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40';

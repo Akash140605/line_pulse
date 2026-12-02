@@ -478,11 +478,11 @@ export const api = {
 
 export const isAbort = (e) => e?.name === 'AbortError';
 
-/** seconds -> "1m 24s" / "45.0s" — 01-12-2026: under a minute (a cycle time) always with one digit after the point */
+/** seconds -> "1m 24s" / "45.00s" — under a minute (a cycle time) with two digits after the point (02-12-2026) */
 export function fmtSeconds(sec) {
   if (sec === null || sec === undefined || sec === '' || !Number.isFinite(Number(sec))) return '—';
   const n = Number(sec);
-  if (Math.abs(n) < 59.95) return `${ct1(n)}s`;
+  if (Math.abs(n) < 59.995) return `${ct1(n)}s`;
   const s = Math.round(n);
   return `${Math.floor(s / 60)}m ${s % 60}s`;
 }

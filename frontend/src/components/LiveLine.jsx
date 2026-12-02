@@ -1030,7 +1030,8 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
 /** 30-11-2026: one model of the day in a drawer on the right — pieces, hour by hour.
  *  01-12-2026 (plant): only "Pieces today" on top, then the hours — big, and no longer opened by a click (as asked: no
  *  scan details in this drawer). */
-function ModelDayDrawer({ name, list, hourModels, total, running, lineName, date, onClose, onRunning }) {
+function ModelDayDrawer({ name, list, hourModels, total, running, lineName, date, onClose, details }) {
+  const [showRun, setShowRun] = useState(false);   // 02-12-2026: the running model's cycle and target open here, in the drawer
   const m = (list || []).find((x) => x.name === name);
   const rows = (hourModels || []).filter((x) => x.model === name && Number(x.qty) > 0).sort((a, b) => a.hour - b.hour);
   useEffect(() => { const f = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [onClose]);
@@ -1064,7 +1065,8 @@ function ModelDayDrawer({ name, list, hourModels, total, running, lineName, date
             <b style={{ fontFamily: 'ui-monospace, monospace', fontSize: 18, fontWeight: 800, textAlign: 'right' }}>{Number(r.qty).toLocaleString('en-IN')}</b>
           </div>
         ))}
-        {name === running && <button type="button" onClick={onRunning} style={{ marginTop: 14, width: '100%', border: 0, borderRadius: 8, padding: '8px 12px', background: '#1F3864', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>Cycle and target of the running model</button>}
+        {name === running && details && <button type="button" data-testid="model-day-run" aria-expanded={showRun} onClick={() => setShowRun((v) => !v)} style={{ marginTop: 14, width: '100%', border: 0, borderRadius: 8, padding: '8px 12px', background: '#1F3864', color: '#fff', fontWeight: 800, cursor: 'pointer' }}>Cycle and target of the running model</button>}
+        {name === running && details && showRun && <div style={{ marginTop: 10 }}>{details}</div>}
       </aside>
     </div>, document.body);
 }
@@ -1278,8 +1280,8 @@ const Tile = ({ label, value, sub, target = null, targetLabel = 'Target', gap = 
  * company / model / segment from the Model master, whether the master has its cycle time (no cycle in the master =
  * no target on a Method D line), the target in force and the actual cycle of its continuous run.
  */
-function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
-  useEffect(() => { const k = (e) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
+/** 02-12-2026: the running model's cycle and target — shown in the popup and right inside the model drawer */
+function ModelDetailsBody({ model, company, mRow, target, cycle, run }) {
   const inMaster = !!mRow; const mCyc = Number(mRow?.cycle) > 0 ? Number(mRow.cycle) : null;
   const status = !inMaster
     ? ['bg-red-50 text-red-800 border-red-200', 'Not in the Model master — no target is set for this model.', 'Add it with its cycle time in Setup → Masters → Model master; the target comes from there.']
@@ -1292,9 +1294,22 @@ function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
     ...(mRow ? [['Material code', mRow.code], ['Description', mRow.desc], ['Segment', mRow.segment], ['Capacity', mRow.capacity], ['Type', mRow.type]].filter(([, v]) => v) : []),
     ['Target cycle', target ? `${ct1(target)} s · ${Math.floor(3600 / Number(target))} pcs/hr` : '— (no target)'],
     ['Actual cycle', cycle != null ? `${fmtSeconds(cycle)}${run?.runFirst ? ` · since ${hms(run.runFirst)}, ${run.runQty} pcs in a row` : ''}` : '— (needs 2 pieces in a row)'],
-    ...(target && cycle != null ? [['Against target', cycle <= Number(target) ? 'At or faster than target' : `${(cycle - Number(target)).toFixed(1)} s slower per piece`]] : []),
+    ...(target && cycle != null ? [['Against target', cycle <= Number(target) ? 'At or faster than target' : `${(cycle - Number(target)).toFixed(2)} s slower per piece`]] : []),
     ...(run?.qty != null ? [['Made today', `${run.qty} pcs${run.firstScan ? ` · first ${hms(run.firstScan)}` : ''}${run.lastScan ? ` · last ${hms(run.lastScan)}` : ''}`]] : []),
   ];
+  return (
+        <div data-testid="model-details-body">
+          <div className={`rounded-lg border px-3 py-2 text-fs-14 ${status[0]}`} role="status"><b>{status[1]}</b><div className="mt-0.5 text-fs-13">{status[2]}</div></div>
+          <dl className="mt-3 divide-y divide-slate-100 text-fs-14">
+            {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1.5"><dt className="text-slate-600">{k}</dt><dd className="text-right font-semibold break-all">{v}</dd></div>)}
+          </dl>
+          <p className="mt-3 text-fs-12 text-slate-500">Actual cycle = (last scan − first scan of this run − lunch / breaks) ÷ (pieces − 1), every gap counted.</p>
+        </div>
+  );
+}
+
+function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
+  useEffect(() => { const k = (e) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   return createPortal(
     <div className="fixed inset-0 z-[90] flex justify-end" role="dialog" aria-modal="true" aria-label={`Model ${model} details`}>
       <button type="button" className="absolute inset-0 bg-slate-900/40" aria-label="Close details" onClick={onClose} />
@@ -1304,11 +1319,7 @@ function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
           <button type="button" onClick={onClose} aria-label="Close" className="ml-auto rounded-md px-2 py-1 text-fs-16 text-slate-500 hover:bg-slate-100">✕</button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          <div className={`rounded-lg border px-3 py-2 text-fs-14 ${status[0]}`} role="status"><b>{status[1]}</b><div className="mt-0.5 text-fs-13">{status[2]}</div></div>
-          <dl className="mt-3 divide-y divide-slate-100 text-fs-14">
-            {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1.5"><dt className="text-slate-600">{k}</dt><dd className="text-right font-semibold break-all">{v}</dd></div>)}
-          </dl>
-          <p className="mt-3 text-fs-12 text-slate-500">Actual cycle = (last scan − first scan of this run − lunch / breaks) ÷ (pieces − 1), every gap counted.</p>
+          <ModelDetailsBody model={model} company={company} mRow={mRow} target={target} cycle={cycle} run={run} />
         </div>
       </aside>
     </div>, document.body);
@@ -1453,7 +1464,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
       + (hourTarget != null && tcTxt ? `\nTarget ${hourTarget} = working seconds of the hour so far ÷ target cycle ${tcTxt} (rises through the hour).` : '\nNo target cycle for this model.'),
     cycle: `Model cycle: actual time per piece of the running model${model ? ` (${model})` : ''} today — every run of it added up (a model that ran before and runs again carries on): time on this model (lunch / breaks out) ÷ gaps between its pieces, every gap inside a run counted, the time on other models not — click for the scans — compared with that model's target cycle.`
       + (tcTxt ? `\nTarget cycle ${tcTxt} = the line's target method (Line target method page — Method D: cycle time of the Model master) + allowance.` : '')
-      + (cyc != null && tcTxt ? `\n${cyc <= Number(targetCycle) ? 'At or faster than target.' : `${(cyc - Number(targetCycle)).toFixed(1)} s slower than target per piece.`}` : ''),
+      + (cyc != null && tcTxt ? `\n${cyc <= Number(targetCycle) ? 'At or faster than target.' : `${(cyc - Number(targetCycle)).toFixed(2)} s slower than target per piece.`}` : ''),
     fresh: `New pieces since the last refresh (every ${intervalSec} s).`,
     bars: `Output by hour: pieces scanned in each hour. Yellow = current hour. Striped = lunch (its own scans). The hour after lunch (e.g. 13:30) is shorter, so its target is smaller. Click a bar for the models.`,
   };
@@ -1556,7 +1567,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
 
   return (
     <>
-    {pickM && <ModelDayDrawer name={pickM} list={modelsToday} hourModels={hourModels} total={total} running={model} lineName={title} date={focusDate} onClose={() => setPickM(null)} onRunning={() => { setPickM(null); setShowModel(true); }} />}
+    {pickM && <ModelDayDrawer name={pickM} list={modelsToday} hourModels={hourModels} total={total} running={model} lineName={title} date={focusDate} onClose={() => setPickM(null)} details={<ModelDetailsBody model={model} company={company} mRow={mRow} target={targetCycle} cycle={cyc} run={run} />} />}
     {showCyc && <CycleDrill lineId={lineId} lineName={title} date={focusDate} model={model} company={company} run={run} target={Number(targetCycle) > 0 ? Number(targetCycle) : null} cycle={cyc} offTimes={offTimes || []} hourModels={hourModels} onClose={() => setShowCyc(false)} />}
     {showModel && <ModelDetails model={model} company={company} mRow={mRow} target={targetCycle} cycle={cyc} run={run} onClose={() => setShowModel(false)} />}
     <section ref={cardRef} className={`rounded-2xl overflow-hidden border border-dixon-navy shadow-lg lp-tv-bg text-white min-w-0 ${compact || tv ? 'h-full flex flex-col' : ''} ${compact && wall && !tvWall ? 'lp-flat' : ''}`}

@@ -28,7 +28,7 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.sc-up,.sc-bar,.sc-pop{animation:none}.sc-hover{transition:none}}
 `;
 
-const f1 = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
+const f1 = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
 const int = (v) => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString());
 const shortDate = (s) => { const d = new Date(`${s}T00:00:00`); return isNaN(d) ? s : d.toLocaleDateString([], { day: '2-digit', month: 'short' }); };
 
@@ -245,7 +245,7 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
               <div className="rounded-xl bg-gradient-to-br from-sky-50 to-white border border-sky-200 px-4 py-4">
                 <div className="text-fs-12 uppercase tracking-wide font-extrabold text-sky-700">Standard cycle time</div>
                 <div className="font-mono tabular-nums text-fs-40 leading-none font-extrabold text-sky-800 mt-1">
-                  {aMean == null ? '—' : aMean.toFixed(1)}<span className="text-fs-20 font-bold text-slate-600"> s</span>
+                  {aMean == null ? '—' : aMean.toFixed(2)}<span className="text-fs-20 font-bold text-slate-600"> s</span>
                 </div>
                 <div className="text-fs-13 font-semibold text-slate-600 mt-1">{int(A.n)} valid cycles · median {f1(A.median)} s · standard deviation {f1(A.sd)} s</div>
               </div>
@@ -264,7 +264,7 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
               <div className="rounded-xl bg-gradient-to-br from-blue-50 to-white border border-blue-200 px-4 py-4">
                 <div className="text-fs-12 uppercase tracking-wide font-extrabold text-blue-700">Standard cycle time · rework excluded</div>
                 <div className="font-mono tabular-nums text-fs-40 leading-none font-extrabold text-blue-800 mt-1">
-                  {bClean == null ? '—' : bClean.toFixed(1)}<span className="text-fs-20 font-bold text-slate-600"> s</span>
+                  {bClean == null ? '—' : bClean.toFixed(2)}<span className="text-fs-20 font-bold text-slate-600"> s</span>
                 </div>
                 <div className="text-fs-13 font-semibold text-slate-600 mt-1">
                   {int(S.validRuns)} valid of {int(S.totalRuns)} runs · {int(S.pieces)} pieces · including rework time: {f1(S.incl)} s
@@ -308,7 +308,7 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
                       <XAxis dataKey="d" tick={{ fontSize: fs(11), fill: '#334155', fontWeight: 600 }} interval="preserveStartEnd" />
                       <YAxis tick={{ fontSize: fs(11), fill: '#334155' }} unit=" s" width={48} />
                       <Tooltip formatter={(v, n, p) => [`${ct1(v)} s (${p.payload.n} cycles)`, 'Daily mean']} />
-                      {A.mean != null && <ReferenceLine y={A.mean} stroke="#0F766E" strokeDasharray="6 4" strokeWidth={2} label={{ value: `Standard ${A.mean.toFixed(1)} s`, position: 'insideTopRight', fill: '#0F766E', fontSize: fs(12), fontWeight: 700 }} />}
+                      {A.mean != null && <ReferenceLine y={A.mean} stroke="#0F766E" strokeDasharray="6 4" strokeWidth={2} label={{ value: `Standard ${A.mean.toFixed(2)} s`, position: 'insideTopRight', fill: '#0F766E', fontSize: fs(12), fontWeight: 700 }} />}
                       <Bar dataKey="mean" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={900}>
                         {A.daily.map((r) => <Cell key={r.date} fill={A.mean && r.mean > A.mean * 1.1 ? '#F59E0B' : '#14B8A6'} />)}
                       </Bar>
@@ -377,7 +377,7 @@ function Bar2({ label, value, max, color }) {
     <div>
       <div className="flex items-center justify-between text-fs-13 font-bold text-slate-700">
         <span>{label}</span>
-        <span className="font-mono tabular-nums text-slate-900">{value == null ? '—' : `${value.toFixed(1)} s`}</span>
+        <span className="font-mono tabular-nums text-slate-900">{value == null ? '—' : `${value.toFixed(2)} s`}</span>
       </div>
       <div className="mt-1 h-3.5 rounded-full bg-slate-100 overflow-hidden">
         <div key={pct.toFixed(1)} className={`sc-bar h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />

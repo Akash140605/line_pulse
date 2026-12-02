@@ -1312,3 +1312,10 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 
 /* 01-12-2026: the filter bar is frozen — when it sits in the page (narrow screen, or the browser zoomed in) it stays under the top bar while the page scrolls */
 .lp-filterbar { position: sticky; top: var(--lp-top-h, 0px); z-index: 25; }
+
+/* 02-12-2026: the models table bigger (as asked) — the dashboard no longer squeezes into one screen; the table shows ~16 rows and scrolls inside */
+@media (min-width: 1280px) {
+  .lp-pdash { height: auto !important; grid-template-rows: auto auto auto !important; }
+  .lp-pdash .lp-pd-models { overflow: visible !important; }
+  .lp-pdash .lp-pd-models .lp-pd-modtable { flex: none !important; min-height: 420px !important; max-height: max(520px, calc(100vh - 230px)) !important; overflow: auto !important; }
+}

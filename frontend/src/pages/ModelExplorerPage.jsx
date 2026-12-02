@@ -23,7 +23,7 @@ const LID_COLOR = { full: '#0369A1', half: '#4338CA', glass: '#0F766E', none: '#
 
 const BAND_COLOR = ['#0EA5E9', '#14B8A6', '#22C55E', '#EAB308', '#F97316', '#CBD5E1'];
 const n0 = (v) => (v == null ? '—' : Number(v).toLocaleString('en-IN'));
-const f1 = (v) => (v == null || Number.isNaN(Number(v)) ? '—' : Number(v).toFixed(1));
+const f1 = (v) => (v == null || Number.isNaN(Number(v)) ? '—' : Number(v).toFixed(2));
 const tick = { fontSize: fs(11.5), fill: '#475569' };
 const DEC = new Set(['share', 'cumPct', 'mean', 'median', 'cv', 'kg', 'weightT', 'achievedShare', 'achievedPph']);   // shown with one decimal
 const LS = (line) => `ems.explorer.${line}`;

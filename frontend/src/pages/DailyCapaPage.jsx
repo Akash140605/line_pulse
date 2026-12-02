@@ -24,6 +24,7 @@ import { addDaysYmd } from '../utils/rcaEffect';
 import { capaHead, capaPdf, capaFileName, downloadBlob, withContainment } from '../utils/capaForm';
 import useUiSettings from '../hooks/useUiSettings';
 
+import { sharedGet, sharedSet } from '../utils/sharedFilter';
 const RTY_MIN = 0.97;
 // 27-11-2026: why-why on the sheet too — 3 at least, '+ Why' up to 7 (as the CAPA form)
 const MIN_WHY = 3, MAX_WHY = 7;
@@ -140,14 +141,21 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
   const today = serverToday();
   // 27-11-2026: opened from the CAPA tracker → that day and line
   const hand = useMemo(() => { try { const v = JSON.parse(sessionStorage.getItem('lp:capa-open') || 'null'); sessionStorage.removeItem('lp:capa-open'); return v; } catch { return null; } }, []);
-  const [date, setDate] = useState(hand?.date || today);
+  // 02-12-2026: the same filter as every other page — the day / range and the line picked there open here too, and back
+  const sR = sharedGet('range'); const sOk = sR && /^\d{4}-\d\d-\d\d$/.test(sR.start || '') && /^\d{4}-\d\d-\d\d$/.test(sR.end || '') && sR.start <= sR.end && sR.start <= today;
+  const sDay = !hand?.date && sOk && sR.start === sR.end ? sR.start : null, sRange = !hand?.date && sOk && sR.start !== sR.end;
+  const [date, setDate] = useState(hand?.date || sDay || today);
   // 01-12-2026: Day (one day's sheet) or Range (the days From … To, each with its own Top 5)
-  const [mode, setMode] = useState('day');
-  const [from, setFrom] = useState(() => addDaysYmd(today, -6));
-  const [to, setTo] = useState(today);
+  const [mode, setMode] = useState(sRange ? 'range' : 'day');
+  const [from, setFrom] = useState(() => (sRange ? (addDaysYmd(sR.end > today ? today : sR.end, -(MAX_RANGE - 1)) > sR.start ? addDaysYmd(sR.end > today ? today : sR.end, -(MAX_RANGE - 1)) : sR.start) : addDaysYmd(today, -6)));
+  const [to, setTo] = useState(sRange ? (sR.end > today ? today : sR.end) : today);
   const putRange = (a, b) => { let x = a > today ? today : a, y = b > today ? today : b; if (x > y) [x, y] = [y, x]; if (addDaysYmd(y, -(MAX_RANGE - 1)) > x) x = addDaysYmd(y, -(MAX_RANGE - 1)); setFrom(x); setTo(y); };
   const wantOpen = useRef(null);   // a row chosen in the Range view: its RCA form opens when that day is on the sheet
-  const [line, setLine] = useState(hand?.line && IDS.includes(String(hand.line)) ? String(hand.line) : IDS[0] || '1');
+  const [line, setLine] = useState(hand?.line && IDS.includes(String(hand.line)) ? String(hand.line) : IDS.includes(String(sharedGet('line'))) ? String(sharedGet('line')) : IDS[0] || '1');
+  const shareOn = useRef(false);   // not on the first render: opening this page does not change the other pages' filter
+  useEffect(() => { if (!shareOn.current) return; if (mode === 'day') sharedSet('range', { start: date, end: date }); else sharedSet('range', { start: from, end: to }); }, [mode, date, from, to]);
+  useEffect(() => { if (shareOn.current) sharedSet('line', line); }, [line]);
+  useEffect(() => { shareOn.current = true; }, []);
   useEffect(() => { if (!IDS.includes(line)) setLine(IDS[0]); }, [IDS.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = useAllLineSettings(IDS);
   const D = useOleData({ start: date, end: date, ids: IDS });

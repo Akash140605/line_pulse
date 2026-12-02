@@ -18,7 +18,7 @@ import { serverNow } from '../utils/serverTime';
 
 const pad = (n) => String(n).padStart(2, '0');
 const nf = (v) => (v == null ? '—' : Number(v).toLocaleString());
-const f1 = (v, d = 1) => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(d));
+const f1 = (v, d = 2) => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(d));
 const tick = { fontSize: fs(13), fill: '#1E293B', fontFamily: '"IBM Plex Mono", ui-monospace, monospace' };
 const inpCls = 'h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-fs-14 font-bold font-mono text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 const IDS = LINE_IDS;   // the lines this login may see (api.js)

@@ -29,9 +29,9 @@ const tick = () => ({ fontSize: fs(12), fill: '#334155' });
 const th = 'border-b border-slate-200 bg-slate-50 px-2 py-1.5 text-left text-fs-12 font-extrabold text-slate-700';
 const td = 'border-b border-slate-100 px-2 py-1.5';
 const pct = (v, d = 1) => (v == null ? '—' : `${(v * 100).toFixed(d)}%`);
-const hh = (min) => (min == null ? '—' : `${(Math.round(min / 6) / 10).toFixed(1)} h`);   // 01-12-2026: rounded as Plant Efficiency rounds (10.45 h → 10.5 h)
+const hh = (min) => (min == null ? '—' : `${(Math.round(min / 0.6) / 100).toFixed(2)} h`);   // 01-12-2026: rounded as Plant Efficiency rounds (10.45 h → 10.5 h)
 // under an hour in minutes (a slow model loses minutes, not hours)
-const dur = (min) => (min == null ? '—' : min < 60 ? `${Math.round(min)} min` : `${(min / 60).toFixed(1)} h`);
+const dur = (min) => (min == null ? '—' : min < 60 ? `${Math.round(min)} min` : `${(min / 60).toFixed(2)} h`);
 const sec = (s) => (s == null ? '—' : `${ct1(s)}s`);   // 01-12-2026: always one digit after the point (24.0s)
 const signed = (v) => (v == null ? '—' : v > 0 ? `+${nf(v)}` : v < 0 ? `−${nf(-v)}` : '0');   // 27-11-2026: + / − (colour shows excess / short)
 const LineName = ({ l }) => <span className="whitespace-nowrap font-bold text-slate-900">Line {l}{plantOf(l) ? <span className="ml-1 text-fs-12 font-semibold text-slate-500">({plantOf(l)})</span> : null}</span>;
@@ -48,7 +48,7 @@ function Tile({ name, value, sub, tone = 'text-slate-900', testid, spark = null,
   );
 }
 /** 01-12-2026: the filters above "Models · cycle time vs std" (as asked), in the look of the Quality dashboard's model list */
-function ModelFilter({ models, co, f, setF, shown }) {
+function ModelFilter({ models, co, f, setF, shown, onExport }) {
   const lines = [...new Set(models.map((m) => String(m.line)))].sort((a, b) => Number(a) - Number(b));
   const cos = [...new Set(models.map((m) => co(m.model) || '—'))].sort();
   const anyFew = models.some((m) => m.few);
@@ -67,6 +67,9 @@ function ModelFilter({ models, co, f, setF, shown }) {
       {anyFew && <label className="inline-flex items-center gap-1.5 text-fs-13 font-semibold text-slate-700"><input type="checkbox" checked={f.few === false} onChange={(e) => setF({ ...f, few: !e.target.checked })} data-testid="pd-mf-few" />Hide too few pcs</label>}
       <span className="ml-auto text-fs-12 font-semibold text-slate-500" data-testid="pd-mf-count">{shown} of {models.length} models</span>
       {on && <button type="button" onClick={() => setF(PERF_MODEL_F0)} className="rounded-md px-2 py-1 text-fs-13 font-bold text-blue-700 hover:bg-blue-50" data-testid="pd-mf-clear">Clear</button>}
+      {/* 02-12-2026: this table to Excel — the rows the filters show */}
+      {onExport && <button type="button" onClick={onExport} disabled={!shown} data-testid="pd-mf-excel" aria-label="Download this table as Excel"
+        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-emerald-700 bg-emerald-700 px-2.5 text-fs-13 font-bold text-white hover:bg-emerald-800 disabled:opacity-50"><FileSpreadsheet size={15} aria-hidden="true" /> Export Excel</button>}
     </div>
   );
 }
@@ -346,7 +349,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
               <section className={`${card} lp-pd-models`} aria-label="Models against their std cycle">
                 <Title right={`${nf(X.models.length)} models · slowest first · click a model for its hours`}>Models · cycle time vs std</Title>
                 {!X.models.length ? <Empty text="No production in this period." /> : (<>
-                  <ModelFilter models={X.models} co={co} f={mf} setF={setMf} shown={mList.length} />
+                  <ModelFilter models={X.models} co={co} f={mf} setF={setMf} shown={mList.length} onExport={() => exportPanel(document.querySelector('.lp-pd-models .lp-pd-modtable'), `Models cycle time vs std ${group}`, `${periodText} · ${mList.length} of ${X.models.length} models`)} />
                   {!mList.length ? <Empty text="No model matches the filters." /> : (
                   <div className="lp-pd-modtable max-h-[420px] overflow-auto">
                     <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label="Performance models table">
@@ -359,7 +362,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                             <td className={`${td} font-mono font-semibold`}>{m.model}</td>
                             <td className={`${td} text-right font-mono`}>{sec(m.std)}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? '—' : sec(m.act)}</td>
-                            <td className={`${td} text-right font-mono font-bold ${m.var > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{m.few || m.var == null ? '—' : `${m.var > 0 ? '+' : ''}${(m.var * 100).toFixed(1)}%`}</td>
+                            <td className={`${td} text-right font-mono font-bold ${m.var > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{m.few || m.var == null ? '—' : ((v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`)(Math.round(m.var * 1000) / 10)}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? `${m.qty} pcs · too few` : nf(m.target)}</td>
                             <td className={`${td} text-right font-mono font-bold`}>{nf(m.qty)}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? '—' : pct(m.ach)}</td>

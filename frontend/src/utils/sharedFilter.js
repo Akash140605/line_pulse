@@ -1,23 +1,23 @@
 /**
  * 01-12-2026: one filter for every page (as asked) — the period and the line picked in a page's filter bar stay picked
- * when another page (tab) is opened. Kept for the browser tab (sessionStorage), so a reload keeps it too.
+ * when another page (tab) is opened. 02-12-2026: kept in this browser until it is changed (localStorage) — reloads, new tabs, the next day.
  * A page that has never been changed opens with its own default (today, or this month); once the user picks a period or a
  * line, every page opens with that one. A line this login cannot see falls back to the page's default.
  */
 import { useEffect, useState } from 'react';
 
 const KEY = 'ems.shared.filter.v1';
-const read = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } };
+const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } };
 let store = read();
 const subs = new Set();
 
 export function sharedGet(field) { return store[field]; }
 export function sharedSet(field, value) {
   store = { ...store, [field]: value };
-  try { sessionStorage.setItem(KEY, JSON.stringify(store)); } catch { /* private mode: in memory only */ }
+  try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* private mode: in memory only */ }
   subs.forEach((f) => f(store));
 }
-export function sharedReset() { store = {}; try { sessionStorage.removeItem(KEY); } catch { /* */ } subs.forEach((f) => f(store)); }
+export function sharedReset() { store = {}; try { localStorage.removeItem(KEY); } catch { /* */ } subs.forEach((f) => f(store)); }
 
 const okRange = (r) => r && typeof r.start === 'string' && typeof r.end === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.start) && /^\d{4}-\d\d-\d\d$/.test(r.end) && r.start <= r.end;
 

@@ -5,7 +5,7 @@ import { HistogramChart, ModelRangeChart } from '../components/ChartKit';
 import { PAL, shareWithin, cpk, stabilityOf } from '../utils/stats';
 
 export const taktFor = (t, id) => (Number(t.models?.[id]) > 0 ? Number(t.models[id]) : t.taktSec > 0 ? Number(t.taktSec) : null);
-const f1 = (v, d = 1) => (v == null ? '—' : Number(v).toFixed(d));
+const f1 = (v, d = 2) => (v == null ? '—' : Number(v).toFixed(d));
 
 export default function DistributionPage({ a, takt, loading, error }) {
   const [sel, setSel] = useState('all');

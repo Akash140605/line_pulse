@@ -589,9 +589,8 @@ function StageDrawer({ S, sheet, stations, pick, setPick, onClose, fpyT, group, 
                   </tbody>
                 </table>
               </div>
-            </div>
-            <div className="grid gap-2.5 lg:grid-cols-2">
-              <div className={box}>
+              {/* 02-12-2026: beside "By line" — no empty half (as asked) */}
+              <div className={box} data-testid="qd-sd-cats">
                 <div className={h4}>Category · station</div>
                 <div className="flex flex-wrap gap-1">
                   {d.cats.map((x) => <span key={`c${x.key}`} className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-fs-12"><b>{x.key}</b> {nf(x.total)}</span>)}

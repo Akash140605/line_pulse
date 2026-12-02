@@ -457,6 +457,8 @@ function Trend({ data, small = false, title, label, gid }) {
   const has = data.some((x) => (tva ? x.actual != null : x[m] != null));
   const best = !tva ? data.reduce((b, x) => (x[m] != null && (b == null || x[m] > b[m]) ? x : b), null) : null;
   const TABS = [['ole', 'OLE'], ['A', 'Availability'], ['P', 'Performance'], ['Q', 'Quality'], ['tva', 'Target vs Actual']];
+  // 02-12-2026: every day of the month under the chart, as 1 2 3 … (the month is in the title) — none hidden
+  const dayAxis = data.length > 10 && data.every((x) => /^\d\d [A-Z][a-z]{2}$/.test(String(x.k)));
   return (
     <section className={`${card} px-4 ${small ? 'py-2' : 'py-3'}`} aria-label={label}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -476,7 +478,7 @@ function Trend({ data, small = false, title, label, gid }) {
             {tva ? (
               <ComposedChart data={data} margin={{ top: data.length > 12 ? 10 : 20, right: 16, left: 0, bottom: 0 }} barGap={2}>
                 <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
-                <XAxis dataKey="k" tick={{ fontSize: 13, fill: '#334155' }} tickLine={false} />
+                <XAxis dataKey="k" interval={0} tick={{ fontSize: dayAxis ? 12 : 13, fill: '#334155' }} tickFormatter={dayAxis ? (v) => String(Number(String(v).slice(0, 2))) : undefined} tickLine={false} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 13, fill: '#334155' }} tickLine={false} axisLine={false} width={48} />
                 <Tooltip formatter={(v, n) => [nf(v), n === 'target' ? 'Target' : 'Actual']} />
                 <Bar dataKey="target" fill={TARGET_GREY} radius={[2, 2, 0, 0]} isAnimationActive={false}>
@@ -491,7 +493,7 @@ function Trend({ data, small = false, title, label, gid }) {
               <ComposedChart data={data} margin={{ top: small ? 10 : 22, right: 16, left: 0, bottom: 0 }}>
                 <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#2E75B6" stopOpacity={0.35} /><stop offset="100%" stopColor="#2E75B6" stopOpacity={0.04} /></linearGradient></defs>
                 <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
-                <XAxis dataKey="k" tick={{ fontSize: 13, fill: '#334155' }} tickLine={false} />
+                <XAxis dataKey="k" interval={0} tick={{ fontSize: dayAxis ? 12 : 13, fill: '#334155' }} tickFormatter={dayAxis ? (v) => String(Number(String(v).slice(0, 2))) : undefined} tickLine={false} />
                 <YAxis domain={[0, (mx) => Math.max(100, Math.ceil(mx / 25) * 25)]} allowDecimals={false} tick={{ fontSize: 13, fill: '#334155' }} tickLine={false} axisLine={false} width={40} />
                 <Tooltip formatter={(v) => [`${v}%`, TABS.find(([k]) => k === m)[1]]} labelFormatter={(l) => (/^\d+$/.test(String(l)) ? `Day ${l}` : l)} />
                 <ReferenceLine y={good} stroke="#C00000" strokeDasharray="6 4" />

@@ -107,7 +107,7 @@ function TargetsForm({ models, avgCycle, todayIds, targets, focus, onSave, savin
                 <tr key={id} className={`border-b border-slate-200 ${isFocus ? 'bg-slate-50' : dirty ? 'bg-blue-50' : ''}`}>
                   <td className="px-2 py-1 font-bold text-slate-900 whitespace-nowrap">{m.companyTitle || '—'}</td>
                   <td className="px-2 py-1 font-mono font-extrabold text-slate-950 whitespace-nowrap">{m.model}{m.modelCode ? <span className="font-normal text-slate-700"> ({m.modelCode})</span> : null}{todayIds.has(id) && <span className="ml-1 rounded bg-sky-100 px-1 text-fs-11 font-sans font-extrabold text-sky-800">today</span>}</td>
-                  <td className="px-2 py-1 font-mono text-slate-900">{avg ? `${avg.toFixed(1)} s · ${Math.round(3600 / avg)}/hr` : '—'}</td>
+                  <td className="px-2 py-1 font-mono text-slate-900">{avg ? `${avg.toFixed(2)} s · ${Math.round(3600 / avg)}/hr` : '—'}</td>
                   <td className="px-2 py-1 w-32"><input type="number" min={1} step={1} className={inp} aria-label={`Target pieces per hour for ${m.model}${m.modelCode ? ` (${m.modelCode})` : ''}`}
                     value={pphText[id] !== undefined ? pphText[id] : c === '' ? '' : String(Math.round(pphOf(Number(c)) * 10) / 10)}
                     onChange={(e) => { const v = e.target.value; setPphText({ ...pphText, [id]: v }); setEdit({ ...edit, [id]: v === '' || !(Number(v) > 0) ? '' : String(cycleOfPph(Number(v))) }); }} /></td>

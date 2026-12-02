@@ -22,7 +22,7 @@ import { ct1 } from '../utils/ct';
 const HEALTH_COLOR = { ok: PAL.green, watch: PAL.amber, behind: PAL.red, idle: '#94A3B8' };
 const CLS_COLOR = { A: '#1D4ED8', B: '#B45309', C: '#64748B' };   // 26-11-2026: dark enough for the white letter
 const tick = { fontSize: fs(12), fill: '#475569' };
-const s1 = (v) => (v == null ? '—' : `${Number(v).toFixed(1)}s`);
+const s1 = (v) => (v == null ? '—' : `${Number(v).toFixed(2)}s`);
 const n0 = (v) => Number(v || 0).toLocaleString('en-IN');
 const LS_KG = 'ems.stdcycle.kg';
 const readKg = () => { try { return JSON.parse(localStorage.getItem(LS_KG) || '{}'); } catch { return {}; } };
@@ -353,7 +353,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
                   {globalTakt && <ReferenceLine y={globalTakt} stroke={PAL.red} strokeWidth={1.5} label={{ value: `takt ${s1(globalTakt)}`, position: 'insideTopRight', fill: PAL.red, fontSize: fs(11) }} />}
                   <Bar dataKey="mean" radius={[4, 4, 0, 0]} maxBarSize={40} cursor="pointer" onClick={(d) => onPickModel(d?.mmId ?? d?.payload?.mmId)} isAnimationActive={false}>
                     {cyc.map((d) => <Cell key={d.mmId} fill={d.ratio == null ? PAL.teal : d.ratio <= 1 ? PAL.green : d.ratio <= 1.1 ? PAL.amber : PAL.red} />)}
-                    {cyc.length <= 40 && <LabelList dataKey="mean" position="top" formatter={(v) => Number(v).toFixed(1)} style={{ fontSize: fs(10.5), fill: '#334155', fontWeight: 700 }} />}
+                    {cyc.length <= 40 && <LabelList dataKey="mean" position="top" formatter={(v) => Number(v).toFixed(2)} style={{ fontSize: fs(10.5), fill: '#334155', fontWeight: 700 }} />}
                   </Bar>
                   <Line dataKey="median" stroke={PAL.blue} strokeWidth={0} dot={{ r: 3.5, fill: '#fff', stroke: PAL.blue, strokeWidth: 2 }} activeDot={false} isAnimationActive={false} legendType="none" />
                 </ComposedChart>

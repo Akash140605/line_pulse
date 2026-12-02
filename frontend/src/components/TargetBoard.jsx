@@ -15,7 +15,7 @@ const signed = (v, d = 0) => {
   const r = Math.round(v * 10 ** d) / 10 ** d;
   return `${r > 0 ? '+' : r < 0 ? '−' : ''}${nf(Math.abs(r), d)}`;
 };
-const sec = (v) => (v == null ? '—' : `${Number(v).toFixed(1)} s`);
+const sec = (v) => (v == null ? '—' : `${Number(v).toFixed(2)} s`);
 // Colour code (src/theme.js): reached = sky, close = slate, behind = red text only (a negative number); boxes stay white
 const TONE = { ok: 'text-sky-700', watch: 'text-slate-700', behind: 'text-red-700', future: 'text-slate-600', null: 'text-slate-900' };
 const BG = { ok: 'bg-white border-slate-200', watch: 'bg-white border-slate-200', behind: 'bg-white border-slate-200', null: 'bg-white border-slate-200' };
@@ -77,7 +77,7 @@ function Part({ p, isToday }) {
   );
 }
 
-const d1m = (v) => (Math.round(v * 10) / 10).toFixed(1);
+const d1m = (v) => (Math.round(v * 100) / 100).toFixed(2);
 /** One model in one hour from its own scans: { n, sec, min, mean } or null. */
 const modelHour = (actual, m, hour) => actual?.[String(m.mmId)]?.byHour?.[hour] || null;
 /** Running minutes of an hour = sum over its models. */
@@ -122,7 +122,7 @@ function HourTable({ day, shift, actual = null, cap = 22 }) {
                 <td className={`px-2 py-1.5 font-extrabold ${TONE[r.status ?? 'null']}`}>{r.diff != null ? signed(r.diff) : ''}</td>
                 <td className={`px-2 py-1.5 font-bold ${TONE[r.status ?? 'null']}`}>{r.pct != null ? `${nf(r.pct)}%` : ''}</td>
                 <td className="px-2 py-1.5">{sec(r.cycle)}</td>
-                <td className="px-2 py-1.5">{r.targetCycle ? `${r.targetCycle.toFixed(1)} s${r.targetFromMix ? '' : '*'}` : '—'}</td>
+                <td className="px-2 py-1.5">{r.targetCycle ? `${r.targetCycle.toFixed(2)} s${r.targetFromMix ? '' : '*'}` : '—'}</td>
                 <td className={`px-2 py-1.5 font-bold ${cycTone(r.cycleDiff, r.targetCycle)}`}>{r.cycleDiff != null ? `${signed(r.cycleDiff, 1)} s` : ''}</td>
               </tr>
               {r.models.length > 1 && splitHour(r).map((m) => (
@@ -136,7 +136,7 @@ function HourTable({ day, shift, actual = null, cap = 22 }) {
                   <td className={`px-2 py-1 font-bold ${m.diff != null ? (m.diff >= 0 ? 'text-sky-700' : 'text-red-700') : ''}`}>{m.diff != null ? signed(m.diff) : ''}</td>
                   <td className="px-2 py-1">{m.pct != null ? `${nf(m.pct)}%` : ''}</td>
                   <td className="px-2 py-1 font-bold text-slate-900" title="this model's own average cycle in the hour (gaps 1–cap s)">{sec(modelHour(actual, m, r.hour)?.mean)}</td>
-                  <td className="px-2 py-1">{m.tc ? `${m.tc.toFixed(1)} s` : '—'}</td>
+                  <td className="px-2 py-1">{m.tc ? `${m.tc.toFixed(2)} s` : '—'}</td>
                   {(() => { const mc = modelHour(actual, m, r.hour)?.mean; const dd = mc != null && m.tc ? mc - m.tc : null; return <td className={`px-2 py-1 font-bold ${cycTone(dd, m.tc)}`}>{dd != null ? `${signed(dd, 1)} s` : ''}</td>; })()}
                 </tr>
               ))}
@@ -167,15 +167,15 @@ function HourTable({ day, shift, actual = null, cap = 22 }) {
                   <td className="px-2 py-1.5">{m.plan != null ? nf(m.plan) : '—'}</td>
                   <td className={`px-2 py-1.5 font-bold ${m.diff != null ? (m.diff >= 0 ? 'text-sky-700' : 'text-red-700') : ''}`}>{m.diff != null ? signed(m.diff) : ''}</td>
                   <td className="px-2 py-1.5">{m.pct != null ? `${nf(m.pct)}%` : ''}</td>
-                  <td className="px-2 py-1.5">{m.tc ? `${m.tc.toFixed(1)} s` : '—'}</td>
+                  <td className="px-2 py-1.5">{m.tc ? `${m.tc.toFixed(2)} s` : '—'}</td>
                   {(() => {
                     const a = actual?.[String(m.mmId)];
                     if (!a || a.mean == null) return <td className="px-2 py-1.5 text-slate-400" title="No gaps of this model today (single piece or only long gaps)">—</td>;
                     const slow = m.tc && a.mean > m.tc;
                     return (
                       <td className={`px-2 py-1.5 whitespace-nowrap ${a.few ? 'text-slate-400 italic' : slow ? 'text-slate-700 font-bold' : 'text-sky-700 font-bold'}`}
-                        title={`${a.valid} gaps of 1–${cap} s · average ${a.mean.toFixed(1)} s · median ${a.median.toFixed(1)} s${a.few ? ' · fewer than 10 pieces: not reliable' : ''}`}>
-                        {a.mean.toFixed(1)} s{a.few && <span className="ml-1 not-italic text-fs-11 font-sans font-bold text-slate-500">few pcs</span>}
+                        title={`${a.valid} gaps of 1–${cap} s · average ${a.mean.toFixed(2)} s · median ${a.median.toFixed(2)} s${a.few ? ' · fewer than 10 pieces: not reliable' : ''}`}>
+                        {a.mean.toFixed(2)} s{a.few && <span className="ml-1 not-italic text-fs-11 font-sans font-bold text-slate-500">few pcs</span>}
                       </td>
                     );
                   })()}
@@ -242,7 +242,7 @@ function ModelHistory({ models, targets, running, filters, latestDate, onEditTar
           {[7, 30, 90].map((n) => <button key={n} type="button" aria-pressed={days === n} onClick={() => setDays(n)} className={`px-3 py-1.5 ${days === n ? 'bg-blue-800 text-white' : 'bg-white text-slate-800 hover:bg-slate-100'}`}>{n} days</button>)}
         </div>
         <div className="text-fs-14 font-bold text-slate-900">
-          Target: {tc ? <span className="font-mono">{tc.toFixed(1)} s · {nf(pphOf(tc), 0)} pcs/hr</span> : <span className="text-slate-700">not set</span>}
+          Target: {tc ? <span className="font-mono">{tc.toFixed(2)} s · {nf(pphOf(tc), 0)} pcs/hr</span> : <span className="text-slate-700">not set</span>}
           {onEditTarget && <button type="button" onClick={() => onEditTarget(model)} className="ml-2 rounded-md border border-blue-600 px-2 py-0.5 text-fs-13 font-extrabold text-blue-700 hover:bg-blue-50">{tc ? 'Change' : 'Set target'}</button>}
         </div>
         {loading && <span className="text-fs-13 font-bold text-slate-700">Loading…</span>}
@@ -254,7 +254,7 @@ function ModelHistory({ models, targets, running, filters, latestDate, onEditTar
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             <Kpi label={`Produced (${hist.length} days)`} value={nf(tot.qty)} sub={`${nf(tot.hrs, 1)} active hours`} />
             <Kpi label="Avg pcs / active hour" value={nf(tot.hrs ? tot.qty / tot.hrs : null, 1)} sub={tc ? `target ${nf(pphOf(tc), 0)}` : 'no target'} />
-            <Kpi label="Avg cycle" value={sec(avgC)} sub={tc ? `target ${tc.toFixed(1)} s` : 'no target'} tone={cycTone(avgC != null && tc ? avgC - tc : null, tc)} />
+            <Kpi label="Avg cycle" value={sec(avgC)} sub={tc ? `target ${tc.toFixed(2)} s` : 'no target'} tone={cycTone(avgC != null && tc ? avgC - tc : null, tc)} />
             <Kpi label="Cycle vs target" value={avgC != null && tc ? `${signed(avgC - tc, 1)} s` : '—'} sub={avgC != null && tc ? `${nf((avgC / tc) * 100, 0)} % of target (lower is faster)` : ''} tone={cycTone(avgC != null && tc ? avgC - tc : null, tc)} />
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-2">
@@ -264,8 +264,8 @@ function ModelHistory({ models, targets, running, filters, latestDate, onEditTar
                 <CartesianGrid stroke="#CBD5E1" strokeDasharray="3 4" vertical={false} />
                 <XAxis dataKey="label" tick={tick} tickLine={false} interval="preserveStartEnd" minTickGap={12} />
                 <YAxis tick={tick} tickLine={false} axisLine={false} width={40} unit="s" />
-                <Tooltip formatter={(v, n) => [n === 'cycle' ? `${Number(v).toFixed(1)} s` : v, n === 'cycle' ? 'Avg cycle' : n]} labelFormatter={(l, p) => p?.[0]?.payload?.date || l} />
-                {tc && <ReferenceLine y={tc} stroke="#0F172A" strokeDasharray="6 4" strokeWidth={2} label={{ value: `target ${tc.toFixed(1)} s`, position: 'insideTopRight', fill: '#0F172A', fontSize: fs(12), fontWeight: 700 }} />}
+                <Tooltip formatter={(v, n) => [n === 'cycle' ? `${Number(v).toFixed(2)} s` : v, n === 'cycle' ? 'Avg cycle' : n]} labelFormatter={(l, p) => p?.[0]?.payload?.date || l} />
+                {tc && <ReferenceLine y={tc} stroke="#0F172A" strokeDasharray="6 4" strokeWidth={2} label={{ value: `target ${tc.toFixed(2)} s`, position: 'insideTopRight', fill: '#0F172A', fontSize: fs(12), fontWeight: 700 }} />}
                 <Bar dataKey="cycle" name="cycle" isAnimationActive={false}>
                   {chart.map((r) => <Cell key={r.date} fill={r.date === pick ? '#0F172A' : BAR[r.status ?? 'null']} />)}
                 </Bar>
@@ -284,7 +284,7 @@ function ModelHistory({ models, targets, running, filters, latestDate, onEditTar
                     <td className="px-2 font-extrabold">{nf(r.qty)}</td><td className="px-2">{nf(r.activeHours, 1)}</td>
                     <td className="px-2 font-bold">{nf(r.pph, 1)}</td><td className="px-2">{nf(r.targetPph, 0)}</td>
                     <td className={`px-2 font-bold ${r.pphDiff == null ? '' : r.pphDiff >= 0 ? 'text-sky-700' : 'text-red-700'}`}>{r.pphDiff != null ? signed(r.pphDiff, 1) : ''}</td>
-                    <td className="px-2">{sec(r.cycle)}</td><td className="px-2">{r.targetCycle ? `${r.targetCycle.toFixed(1)} s` : '—'}</td>
+                    <td className="px-2">{sec(r.cycle)}</td><td className="px-2">{r.targetCycle ? `${r.targetCycle.toFixed(2)} s` : '—'}</td>
                     <td className={`px-2 font-bold ${cycTone(r.cycleDiff, r.targetCycle)}`}>{r.cycleDiff != null ? `${signed(r.cycleDiff, 1)} s` : ''}</td>
                     <td className={`px-2 font-sans font-bold ${TONE[r.status ?? 'null']}`}>{r.status ? LABEL[r.status] : '—'}</td>
                   </tr>
@@ -310,7 +310,7 @@ function ModelHistory({ models, targets, running, filters, latestDate, onEditTar
                         return (
                           <tr key={h.hour} className="border-b border-slate-200 font-mono text-slate-900">
                             <td className="px-2 py-1 font-bold">{h.label}</td><td className="px-2 font-extrabold">{h.quantity}</td>
-                            <td className="px-2">{sec(c)}</td><td className="px-2">{tc ? `${tc.toFixed(1)} s` : '—'}</td>
+                            <td className="px-2">{sec(c)}</td><td className="px-2">{tc ? `${tc.toFixed(2)} s` : '—'}</td>
                             <td className={`px-2 font-bold ${cycTone(dlt, tc)}`}>{dlt != null ? `${signed(dlt, 1)} s` : ''}</td>
                             <td className="px-2">{c ? nf(3600 / c, 0) : '—'}</td><td className="px-2">{tc ? nf(pphOf(tc), 0) : '—'}</td>
                           </tr>
@@ -368,7 +368,7 @@ export default function TargetBoard({ hours, focusDate, latestDate, isToday, run
             <span className="font-mono text-fs-24 font-extrabold text-slate-950 break-words">{running?.model || 'No production yet'}</span>
           </div>
           <div className="mt-1 text-fs-14 font-bold text-slate-800">
-            {tc ? <>Target <span className="font-mono">{nf(pphOf(tc), 0)} pcs/hr</span> · <span className="font-mono">{tc.toFixed(1)} s</span> per piece</>
+            {tc ? <>Target <span className="font-mono">{nf(pphOf(tc), 0)} pcs/hr</span> · <span className="font-mono">{tc.toFixed(2)} s</span> per piece</>
               : running ? <span className="text-slate-800">No target set for this model</span> : null}
             {running?.currentCycle != null && (
               <span className="ml-2">· Now <span className={`font-mono ${cycTone(tc ? running.currentCycle - tc : null, tc)}`}>{running.currentCycle.toFixed(1)} s</span> per piece
@@ -390,13 +390,13 @@ export default function TargetBoard({ hours, focusDate, latestDate, isToday, run
 
       {/* numbers */}
       <div className="mt-3 grid grid-cols-2 lg:grid-cols-5 gap-2">
-        <Kpi hint={`Pieces made in this hour (lunch scans not counted). Target = working seconds of the hour so far ÷ target cycle${cur?.targetCycle ? ` ${cur.targetCycle.toFixed(1)} s` : ''}; it rises through the hour.`} label={cur ? `This hour ${cur.label}` : 'This hour'} value={cur ? nf(cur.qty) : '—'} status={cur?.status === 'future' ? null : cur?.status}
+        <Kpi hint={`Pieces made in this hour (lunch scans not counted). Target = working seconds of the hour so far ÷ target cycle${cur?.targetCycle ? ` ${cur.targetCycle.toFixed(2)} s` : ''}; it rises through the hour.`} label={cur ? `This hour ${cur.label}` : 'This hour'} value={cur ? nf(cur.qty) : '—'} status={cur?.status === 'future' ? null : cur?.status}
           tone={TONE[cur?.status ?? 'null']} sub={cur?.plan != null ? `target ${nf(cur.plan)}${cur.running ? ' till now' : ''} · ${signed(cur.diff)}` : 'no target'} />
         <Kpi hint="Pieces made today against the target of the working time so far (shift minus lunch, hour by hour, each hour at the target cycle of its models). Pieces of a model without a target are not counted against it." label={isToday ? 'Today so far' : 'Day total'} value={nf(day.total.qty)} status={day.total.status} tone={TONE[day.total.status ?? 'null']}
           sub={day.total.plan != null ? `target ${nf(day.total.plan)} · ${signed(day.total.diff)} (${nf(day.total.pct)} %)${day.total.noTgtQty > 0 ? ` · ${nf(day.total.noTgtQty)} no target` : ''}` : 'no target'} />
         <Kpi hint="Target for the whole shift: every working second of the day (lunch left out) ÷ target cycle. Need = pcs/hr still required in the time left to reach it." label="Day target (full shift)" value={nf(day.total.planFull)} sub={isToday ? (need != null ? `need ${nf(need, 0)} pcs/hr for the remaining ${Math.floor(workLeft / 60)} h ${workLeft % 60} min` : '') : day.total.planFull != null ? `achieved ${nf(((day.total.tgtQty ?? day.total.qty) / day.total.planFull) * 100)} %` : ''} />
         <Kpi hint="Average gap between two pieces in this hour while the line runs (long stops left out), against the target cycle of the running model." label="Running cycle this hour" value={sec(cur?.cycle)} tone={cycTone(cur?.cycleDiff, cur?.targetCycle)}
-          sub={cur?.targetCycle ? `target ${cur.targetCycle.toFixed(1)} s · ${cur.cycleDiff != null ? `${signed(cur.cycleDiff, 1)} s` : ''}` : 'no target'} />
+          sub={cur?.targetCycle ? `target ${cur.targetCycle.toFixed(2)} s · ${cur.cycleDiff != null ? `${signed(cur.cycleDiff, 1)} s` : ''}` : 'no target'} />
         <Kpi hint="Pieces short of the target so far today. Minutes = those pieces × target cycle: the production time lost." label="Short of target (pcs)" value={day.total.diff != null && day.total.diff < 0 ? nf(-day.total.diff) : day.total.diff != null ? '0' : '—'}
           tone={day.total.diff != null && day.total.diff < 0 ? 'text-red-700' : 'text-sky-700'}
           sub={day.total.diff != null && day.total.diff < 0 && tc ? `≈ ${Math.round((-day.total.diff * tc) / 60)} min at target cycle` : day.total.diff != null ? 'on or above target' : ''} />

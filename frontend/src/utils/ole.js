@@ -358,7 +358,7 @@ export const hm2 = (min) => {
 export const hm = (min) => {
   if (min == null || !Number.isFinite(Number(min))) return '—';
   if (CFG.timeFmt === 'hm') { const m = Math.round(Math.abs(Number(min))); const h = Math.floor(m / 60); return `${Number(min) < 0 ? '−' : ''}${h ? `${h}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`}`; }
-  return `${(Math.round(Number(min) / 6) / 10).toFixed(1)} h`;
+  return `${(Math.round(Number(min) / 0.6) / 100).toFixed(2)} h`;   // 02-12-2026: every time with two digits after the point (as asked)
 };
 export const hr1 = hm;
 

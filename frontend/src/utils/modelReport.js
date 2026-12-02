@@ -23,7 +23,7 @@ import { dmy, dmyTime } from './stdReport';
 const r1 = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 10) / 10);
 const r2 = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 100) / 100);
 const n0 = (v) => Number(v || 0).toLocaleString('en-IN');
-const s1 = (v) => (v == null ? '—' : `${Number(v).toFixed(1)} s`);
+const s1 = (v) => (v == null ? '—' : `${Number(v).toFixed(2)} s`);
 
 const taktOf = (t, id) => (Number(t?.models?.[id]) > 0 ? Number(t.models[id]) : Number(t?.taktSec) > 0 ? Number(t.taktSec) : null);
 
@@ -69,7 +69,7 @@ export function explainModel(r, totalDays, ref = {}) {
     parts.push('No valid cycle in the window, so only the quantity is counted.');
   }
   if (r.rejQty) parts.push(`${n0(r.rejQty)} rejected (${r.rejRate}%${ref.lineRej != null ? `, line ${Number(ref.lineRej).toFixed(1)}%` : ''}).`);
-  if (r.stopMin >= 1) parts.push(`${r.stopMin >= 120 ? `${(r.stopMin / 60).toFixed(1)} h` : `${Math.round(r.stopMin)} min`} lost in long gaps.`);
+  if (r.stopMin >= 1) parts.push(`${r.stopMin >= 120 ? `${(r.stopMin / 60).toFixed(2)} h` : `${Math.round(r.stopMin)} min`} lost in long gaps.`);
   if (r.isLowVolume) parts.push('Low volume: cycle figures are indicative only.');
   return parts.join(' ');
 }
@@ -388,7 +388,7 @@ export function modelReportHtml(rows, totals, meta) {
   const body = rows.map((r) => `<tr class="k${r.cls}">${C.map(([, , get, st, cls]) => `<td class="${cls}">${fmtCell(get(r), st)}</td>`).join('')}</tr>`).join('');
   const qi = C.findIndex(([t]) => t === 'Qty (pcs)');
   const ai = C.findIndex(([t]) => t === 'Avg cycle (s)');
-  const foot = `<tr class="tot"><td colspan="${qi}">Total / period</td><td class="n">${n0(totals.qty)}</td><td class="n">${n0(rows.reduce((x, r) => x + (r.aValid || 0), 0))}</td><td class="n">100.0</td><td colspan="${ai - qi - 3}"></td><td class="n a">${totals.avgCycle != null ? totals.avgCycle.toFixed(1) : '—'}</td><td colspan="${C.length - ai - 1}"></td></tr>`;
+  const foot = `<tr class="tot"><td colspan="${qi}">Total / period</td><td class="n">${n0(totals.qty)}</td><td class="n">${n0(rows.reduce((x, r) => x + (r.aValid || 0), 0))}</td><td class="n">100.0</td><td colspan="${ai - qi - 3}"></td><td class="n a">${totals.avgCycle != null ? totals.avgCycle.toFixed(2) : '—'}</td><td colspan="${C.length - ai - 1}"></td></tr>`;
   const footerText = `Dixon Technologies · Model P-Q · ${meta.lineLabel} · ${dmy(meta.start)} to ${dmy(meta.end)} · printed ${dmyTime(meta.generatedAt)}`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>Model P-Q ${h(meta.lineLabel)} ${h(meta.start)} to ${h(meta.end)}</title>
 <style>

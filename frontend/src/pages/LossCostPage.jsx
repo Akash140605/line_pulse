@@ -26,7 +26,7 @@ const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
 const th = 'border-b border-slate-200 bg-slate-50 px-2 py-1.5 text-fs-12 font-extrabold text-slate-700 whitespace-nowrap';
 const td = 'border-b border-slate-100 px-2 py-1.5 whitespace-nowrap';
 const C = { A: '#2E75B6', P: '#D97706', Q: '#DC2626', T: '#1F3864' };
-const hrs = (min) => { const h = (min || 0) / 60; return `${h <= -0.05 ? '−' : ''}${Math.abs(h).toFixed(1)} h`; };   // a minus (made up) with a real minus sign
+const hrs = (min) => { const h = (min || 0) / 60; return `${h <= -0.005 ? '−' : ''}${Math.abs(h).toFixed(2)} h`; };   // a minus (made up) with a real minus sign
 const mins = (m) => `${Math.round(m)} min`;   // 01-12-2026: idle time in whole minutes — Availability ₹ = min ÷ 60 × manpower × ₹ can be checked
 /** 01-12-2026: what every column of the day-by-day table is (on hover) */
 const DAY_TIP = {

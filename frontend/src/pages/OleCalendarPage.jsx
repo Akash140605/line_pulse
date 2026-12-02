@@ -14,6 +14,7 @@ import { useHeaderSlot } from './CleanDashboardPage';
 
 import { ct1 } from '../utils/ct';
 import { useSharedState } from '../utils/sharedFilter';
+import { sharedGet, sharedSet } from '../utils/sharedFilter';
 /*
  * OLE calendar: one month as a wall calendar. Every day shows its OLE (coloured like the benchmark:
  * green 85 % and above, amber 60–85 %, red below 60 %) with A · P · Q and the pieces made; a click on a day opens
@@ -219,7 +220,14 @@ export default function OleCalendarPage() {
   const today = serverToday();
   const [only, setOnly] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   const IDS = useMemo(() => (only !== 'all' && ALL.includes(only) ? [only] : ALL), [only, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [ym, setYm] = useState(today.slice(0, 7));   // YYYY-MM
+  // 02-12-2026: the same filter on every page (as asked) — the month of the period picked anywhere opens here, and a month picked here goes to the other pages
+  const [ym, setYm] = useState(() => { const r = sharedGet('range'); const v = r && /^\d{4}-\d\d-\d\d$/.test(r.start || '') ? r.start.slice(0, 7) : ''; return v && v <= today.slice(0, 7) ? v : today.slice(0, 7); });   // YYYY-MM
+  const ymOn = React.useRef(false);
+  useEffect(() => {
+    if (!ymOn.current) { ymOn.current = true; return; }
+    const [yy, mm] = ym.split('-').map(Number); const last = `${ym}-${String(new Date(yy, mm, 0).getDate()).padStart(2, '0')}`;
+    sharedSet('range', { start: `${ym}-01`, end: last > today ? today : last });
+  }, [ym]); // eslint-disable-line react-hooks/exhaustive-deps
   const [pick, setPick] = useState(null);           // the day whose details are open
   const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
   const start = `${ym}-01`;

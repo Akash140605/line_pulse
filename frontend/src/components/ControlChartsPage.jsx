@@ -29,15 +29,15 @@ const KG_TAG = { manual: 'bg-blue-100 text-blue-800', list: 'bg-emerald-100 text
 const pad = (n) => String(n).padStart(2, '0');
 // setMonth() overflows at month ends (31 Mar − 1 month → "31 Feb" → 3 Mar); periodStart clamps to the month end.
 const monthsBack = (latest, n) => periodStart(latest, n);
-const f1 = (v, d = 1) => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(d));
-const sec = (v, d = 1) => (v == null || Number.isNaN(v) ? '—' : `${Number(v).toFixed(d)}s`);
+const f1 = (v, d = 2) => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(d));
+const sec = (v, d = 2) => (v == null || Number.isNaN(v) ? '—' : `${Number(v).toFixed(d)}s`);
 /** compact count for axes and labels: 1250 → 1.3k */
 const nf = (v) => (v == null ? '' : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e4 ? `${Math.round(v / 1e3)}k` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(1)}k` : String(Math.round(v * 10) / 10));
 const int = (v) => (v == null ? '—' : Number(v).toLocaleString('en-IN'));
 /** seconds → "45.0s" / "12m 05s" / "2h 10m" */
 const dur = (s) => {
   if (s == null || Number.isNaN(s)) return '—';
-  if (s < 59.95) return `${s.toFixed(1)}s`;
+  if (s < 59.995) return `${s.toFixed(2)}s`;
   // round first, then split (59.6 s → "1m 00s", not "0m 60s"; 3599.7 s → "1h 00m", not "59m 60s")
   const r = Math.round(s);
   if (r < 3600) return `${Math.floor(r / 60)}m ${pad(r % 60)}s`;

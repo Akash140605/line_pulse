@@ -18,7 +18,7 @@ import CtSummaryDialog from '../components/CtSummaryDialog';
 const vw = () => { const r = currentRule(); return { lo: r.low ?? 1, cap: r.cap ?? METHOD_DEFAULTS.capA }; };
 const PERIODS = [['7', '7 days'], ['30', '30 days'], ['90', '90 days']];
 const nf = (v) => (v == null || Number.isNaN(v) ? '—' : Math.round(v).toLocaleString('en-IN'));
-const d1 = (v) => (v == null || Number.isNaN(v) ? '—' : (Math.round(v * 10) / 10).toFixed(1));
+const d1 = (v) => (v == null || Number.isNaN(v) ? '—' : (Math.round(v * 100) / 100).toFixed(2));
 const sgn = (v, f = (x) => String(x)) => (v == null || Number.isNaN(v) ? '—' : v > 0 ? `+${f(v)}` : f(v));
 const dmy = (s) => { const [y, m, d] = String(s || '').split('-'); return d ? `${d}-${m}-${y}` : '—'; };
 

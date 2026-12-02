@@ -23,7 +23,7 @@ const CONCURRENCY = 3;
 const CHART_ROWS = 25;
 
 const r1 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10) / 10);
-const f1 = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(1));
+const f1 = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2));
 const int = (v) => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString());
 
 const PRINT_CSS = `
@@ -251,7 +251,7 @@ export default function StdModelList({ models, start, end, kgMap, settings, onKg
                       <td className="px-2 py-1.5 font-mono font-extrabold text-blue-700">{f1(r.bStd)}</td>
                       <td className="px-2 py-1.5">{r.bRuns == null ? '—' : `${int(r.bRuns)} / ${int(r.bTotal)}`}</td>
                       <td className={`px-2 py-1.5 font-mono font-semibold ${r.diff == null ? '' : Math.abs(r.diff) < 3 ? 'text-sky-700' : r.diff > 0 ? 'text-slate-700' : 'text-sky-700'}`}>
-                        {r.diff == null ? '—' : `${r.diff > 0 ? '+' : ''}${r.diff.toFixed(1)}`}
+                        {r.diff == null ? '—' : `${r.diff > 0 ? '+' : ''}${r.diff.toFixed(2)}`}
                       </td>
                     </tr>
                   ))}

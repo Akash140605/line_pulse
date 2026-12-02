@@ -308,6 +308,8 @@ function entriesOf(R, ids, unit, perfOnly = false) {
   }
   return out.sort((a, b) => b.date.localeCompare(a.date) || Number(a.line) - Number(b.line) || a.hour - b.hour);
 }
+// 02-12-2026: a Std taken from Line targets (no cycle in the Model master) is marked *
+const stdCell = (r) => (r.stdSrc === 'target' ? <span title="No std cycle for this model — its target uses the line's average cycle of the day (the HPR rule), shown here">{secText(r.std)}<sup className="text-amber-700">*</sup></span> : secText(r.std));
 const secText = (s) => (s == null ? '—' : `${ct1(s)}s`);   // 01-12-2026: always one digit after the point (24.0s)
 const varCell = (v) => { if (v == null) return '—'; const r = Math.round(v * 1000) / 10; return <span className={v > 0.005 ? 'font-bold text-red-700' : 'text-emerald-700'}>{r > 0 ? '+' : r < 0 ? '−' : ''}{Math.abs(r).toFixed(1)}%</span>; };   // −3.0%, as the cycle times
 // 24-11-2026: under 3 min shows as 0.0 h without a sign (no "−0.0 h"); faster than std = time gained, green with a minus
@@ -775,7 +777,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
       ) },
       { k: 'min', label: 'Duration', right: true, render: (r) => hr2(r.min) }, { k: 'share', label: 'Share', right: true, render: (r) => shareCell(lineLossTotal ? r.min / lineLossTotal : 0) }],
     perf: [{ k: 'line', label: 'Line', render: (r) => lineCell(r.line) }, { k: 'company', label: 'Company', render: (r) => <CompanyCell name={co(r.model)} /> }, { k: 'model', label: 'Model', render: (r) => <span className="font-mono font-semibold">{r.model}</span> },
-      { k: 'std', label: 'Std', right: true, render: (r) => secText(r.std) }, { k: 'act', label: 'Actual', right: true, render: (r) => (r.few ? '—' : secText(r.act)) }, { k: 'var', label: 'Var.', right: true, render: (r) => (r.few ? '—' : varCell(r.var)) },
+      { k: 'std', label: 'Std', right: true, render: (r) => stdCell(r) }, { k: 'act', label: 'Actual', right: true, render: (r) => (r.few ? '—' : secText(r.act)) }, { k: 'var', label: 'Var.', right: true, render: (r) => (r.few ? '—' : varCell(r.var)) },
       // target · actual · achieved each in its own column (19-11-2026)
       { k: 'target', label: 'Target Qty', right: true, render: (r) => (r.few ? fewNote(r.qty) : r.target == null ? '—' : nf(r.target)) },
       { k: 'qty', label: 'Actual Qty', right: true, render: (r) => nf(r.qty) },
@@ -786,7 +788,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
     linePerf: [{ k: 'company', label: 'Company', render: (r) => <CompanyCell name={co(r.model)} /> }, { k: 'model', label: 'Model', render: (r) => <span className="font-mono font-semibold">{r.model}</span> }, { k: 'target', label: 'Target', right: true, render: (r) => (r.few ? '—' : r.target == null ? '—' : nf(r.target)) }, { k: 'qty', label: 'Produced', right: true, render: (r) => nf(r.qty) },
       { k: 'short', label: 'Short / Excess', right: true, render: (r) => (r.few ? fewNote(r.qty) : r.short == null ? '—' : <b className={r.short < 0 ? 'text-red-700' : 'text-emerald-700'}>{signed(r.short)}</b>) },
       { k: 'ach', label: 'Achieved', right: true, render: (r) => (r.few || r.ach == null ? '—' : `${Math.round(r.ach * 1000) / 10}%`) },
-      { k: 'std', label: 'Std CT', right: true, render: (r) => secText(r.std) }, { k: 'act', label: 'Actual CT', right: true, render: (r) => (r.few ? '—' : secText(r.act)) }, { k: 'var', label: 'Var.', right: true, render: (r) => (r.few ? '—' : varCell(r.var)) }, { k: 'lost', label: 'Time Lost', right: true, render: (r) => (r.few ? '—' : lostCell(r.lostMin)) }],
+      { k: 'std', label: 'Std CT', right: true, render: (r) => stdCell(r) }, { k: 'act', label: 'Actual CT', right: true, render: (r) => (r.few ? '—' : secText(r.act)) }, { k: 'var', label: 'Var.', right: true, render: (r) => (r.few ? '—' : varCell(r.var)) }, { k: 'lost', label: 'Time Lost', right: true, render: (r) => (r.few ? '—' : lostCell(r.lostMin)) }],
   };
   C.hours = [{ k: 'hour', label: 'Hour', render: (r) => <span className="whitespace-nowrap font-mono font-bold">{p2(r.hour)}:00–{p2((r.hour + 1) % 24)}:00{r.extra && <span className="ml-1 rounded bg-amber-100 px-1 text-fs-11 text-amber-800">extra</span>}</span> },
     // 26-11-2026: every model of the hour, one under the other, with its pieces (most first)
@@ -1165,7 +1167,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     { k: 'target', label: 'Target', right: true, render: (r) => (r.target == null ? '—' : nf(r.target)) },
                     { k: 'ach', label: 'Achieved', right: true, render: (r) => (r.target ? achChip(r.qty / r.target) : '—') },
                     { k: 'hourQty', label: 'Hour Total', right: true, render: (r) => nf(r.hourQty) },
-                    { k: 'std', label: 'Std CT', right: true, render: (r) => secText(r.std) },
+                    { k: 'std', label: 'Std CT', right: true, render: (r) => stdCell(r) },
                     { k: 'act', label: 'Actual CT', right: true, render: (r) => secText(r.act) },
                     { k: 'var', label: 'Var.', right: true, render: (r) => varCell(r.var) },
                     { k: 'lost', label: 'Time Lost', right: true, render: (r) => lostCell(r.lostMin) },

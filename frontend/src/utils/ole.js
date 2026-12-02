@@ -656,6 +656,7 @@ export function modelPerf(R, ids) {
   // The totals are the same (Σ of the hours' run-time plans = the line's Plan Target Qty).
   const planOf = new Map();
   const add = (k, v) => planOf.set(k, (planOf.get(k) || 0) + v);
+  const tgCyc = new Map();   // 02-12-2026: the cycle the day plan used (a model without std: the line's average of the day) — shown as its Std
   for (const d of R?.days || []) for (const l of ids) {
     const B = d.byLine?.[l]; if (!B) continue;
     const tg = B.plan?.targets || {};
@@ -665,6 +666,7 @@ export function modelPerf(R, ids) {
       if (r.extraPlanQty > 0) { for (const x of r.models || []) { const q = Number(x.quantity) || 0; if (q) add(keyOf(l, x), q); } continue; }
       if (!(r.shiftPlanQty > 0) || !(r.planQty > 0)) continue;
       const ms = (r.models || []).filter((x) => (Number(x.quantity) || 0) > 0 && targetOf(tg, x.mmId));
+      for (const x of ms) if (!tgCyc.has(keyOf(l, x))) tgCyc.set(keyOf(l, x), targetOf(tg, x.mmId));
       const tot = ms.reduce((a, x) => a + (Number(x.quantity) || 0), 0);
       for (const x of ms) add(keyOf(l, x), (r.planQty * (Number(x.quantity) || 0)) / tot);
     }
@@ -685,7 +687,11 @@ export function modelPerf(R, ids) {
       m.set(k, o);
     }
   }
-  const rows = [...m.values()].map((o) => {
+  const rows = [...m.values()].map((o0) => {
+    // 02-12-2026 (plant: "no std cycle time, so how is there a target qty?"): the target came from the line's average cycle of the day (HPR rule, dayPlan fillNoStd) —
+    // that cycle is now shown as its Std (marked), so Std, Var., Target and Achieved all rest on the same cycle
+    const tc = !o0.stdQty ? tgCyc.get(o0.key) : null;
+    const o = tc > 0 ? { ...o0, stdSec: o0.qty * tc, stdQty: o0.qty, stdSrc: 'target' } : o0;
     const std = o.stdQty ? o.stdSec / o.stdQty : null, act = o.qty ? o.actSec / o.qty : null;
     const target = planOf.has(o.key) ? (planOf.get(o.key) > 0 ? planOf.get(o.key) : null) : std ? o.actSec / std : null;   // whole pieces below
     const lostMin = std ? (o.actSec * (o.stdQty / o.qty) - o.stdSec) / 60 : null;

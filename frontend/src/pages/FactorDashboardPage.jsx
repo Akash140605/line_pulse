@@ -360,7 +360,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                             <td className={td}><LineName l={m.line} /></td>
                             <td className={td}><CompanyCell name={co(m.model)} /></td>
                             <td className={`${td} font-mono font-semibold`}>{m.model}</td>
-                            <td className={`${td} text-right font-mono`}>{sec(m.std)}</td>
+                            <td className={`${td} text-right font-mono`} title={m.stdSrc === 'target' ? "No std cycle for this model — its target uses the line's average cycle of the day (the HPR rule), shown here" : undefined}>{sec(m.std)}{m.stdSrc === 'target' && <sup className="text-amber-700">*</sup>}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? '—' : sec(m.act)}</td>
                             <td className={`${td} text-right font-mono font-bold ${m.var > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{m.few || m.var == null ? '—' : ((v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`)(Math.round(m.var * 1000) / 10)}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? `${m.qty} pcs · too few` : nf(m.target)}</td>

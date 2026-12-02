@@ -139,10 +139,23 @@ function auth_clean_lines($v): array
  *  - the all-lines answers (all_lines.php, live_lines.php) leave the other lines out (auth_line_ok) and get their own cache key.
  */
 const AUTH_MULTI_LINE = ['all_lines.php', 'live_lines.php', 'ole.php', 'ui_settings.php', 'auth.php'];
+/**
+ * 02-12-2026 (plant: "Live lines shows all four lines, even for a login with two lines"): the live screen's reads — the live
+ * numbers, the lunch scans and the line settings (shift, targets) — are not limited for any login, unless the admin switches
+ * it off (Setup → Access & entry → "Live lines: all four lines for every login"). Reads only; saving stays limited.
+ */
+const AUTH_LIVE_ALL = ['live_lines.php', 'window_counts.php', 'line_settings.php', 'models.php'];   // models.php: the model list behind the auto target cycles
+function auth_live_all(string $script): bool
+{
+    if (!in_array($script, AUTH_LIVE_ALL, true) || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') return false;
+    $ui = store_read('ui_settings', []);
+    return (($ui['live'] ?? [])['allLines'] ?? true) !== false;
+}
 function auth_line_scope(?array $me, ?string $script = null): void
 {
     $GLOBALS['EMS_LINES_ALLOWED'] = null;
     if (!$me || empty($me['lines'])) return;
+    if (auth_live_all($script ?? basename((string)($_SERVER['SCRIPT_NAME'] ?? '')))) return;
     $ok = array_map('intval', $me['lines']);
     $GLOBALS['EMS_LINES_ALLOWED'] = $ok;
     $script = $script ?? basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));

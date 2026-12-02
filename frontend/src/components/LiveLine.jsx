@@ -673,7 +673,7 @@ function DayPlanBar({ p, small = false }) {
   // 02-12-2026 (plant: "the four together are not clear — make it clear"; "the number on the bar is not readable"): figures
   // in rows — Plan · Target (the line's target so far, the Today Target of the card) · Actual — and one bar under them:
   // the day's plan across, the target marked on it, the actual filled (green up to the target, red behind it)
-  const NOW_C = '#D97706';
+  const NOW_C = '#1E3A8A';   // 02-12-2026 (plant): the target in dark blue
   const showNow = p.should > 0;
   const ahead = showNow ? p.made >= p.should : p.made >= p.plan;
   const col = ahead ? '#16A34A' : '#DC2626';

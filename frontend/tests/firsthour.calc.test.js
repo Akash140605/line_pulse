@@ -23,3 +23,15 @@ describe('first hour production', () => {
     expect(firstHoursShown('viewer', {})).toEqual([8, 9]);
   });
 });
+
+import { hourTargetOf } from '../src/utils/firstHour';
+describe('first hour: the target of 09–10', () => {
+  const shift = { start: '09:00', end: '21:00', lunchStart: '13:00', lunchEnd: '13:30', breaks: [] };
+  const line = { line: '1', ok: true, models: [{ mmId: 11, model: 'A' }], dhm: [['2026-12-02', 9, 11, 170], ['2026-12-02', 8, 11, 15]] };
+  it('a full hour of a 20 s model = 180; no cycle or no line = no target', () => {
+    expect(hourTargetOf(line, '2026-12-02', 9, { shift, targets: { 11: { cycle: 20 } } })).toBe(180);
+    expect(hourTargetOf(line, '2026-12-02', 9, { shift, targets: {} })).toBeNull();
+    expect(hourTargetOf({ ...line, ok: false }, '2026-12-02', 9, { shift, targets: { 11: { cycle: 20 } } })).toBeNull();
+    expect(hourTargetOf(line, '2026-12-01', 9, { shift, targets: { 11: { cycle: 20 } } })).toBeNull();
+  });
+});

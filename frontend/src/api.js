@@ -426,13 +426,14 @@ export const api = {
    */
   liveLinesParallel: async (p = {}, opts = {}) => {
     const one = (l, date) => liveOne(l, date, p);
-    const res = await Promise.allSettled(LINE_IDS.map((l) => one(l, p.date)));
+    const ids = p.lines || LINE_IDS;   // 02-12-2026: the live wall may ask all four lines (Setup → Access & entry)
+    const res = await Promise.allSettled(ids.map((l) => one(l, p.date)));
     const abort = res.find((r) => r.status === 'rejected' && r.reason?.name === 'AbortError');
     if (abort) throw abort.reason;
     const ok = res.filter((r) => r.status === 'fulfilled').map((r) => r.value);
     if (!ok.length) throw res[0].reason;
     const lines = res.map((r, i) => (r.status === 'fulfilled' ? r.value.lines?.[0] : null)
-      || { line: LINE_IDS[i], name: `Line ${LINE_IDS[i]}`, ok: false, error: String(r.reason?.message || r.reason || 'No response'), total: 0, hours: [], hourModels: [] });
+      || { line: ids[i], name: `Line ${ids[i]}`, ok: false, error: String(r.reason?.message || r.reason || 'No response'), total: 0, hours: [], hourModels: [] });
     // a line whose last read is of today is running (only slow to answer), never "offline"
     const today = ok.map((j) => j.today).find(Boolean) || null;
     for (let i = 0; i < lines.length; i += 1) lines[i] = todayNotOffline([lines[i]], today)[0];

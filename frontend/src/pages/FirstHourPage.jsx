@@ -10,7 +10,10 @@ import { useAuth } from '../components/AuthGate';
 import { savedUi } from '../hooks/useUiSettings';
 import { LINE_IDS } from '../api';
 import { useSharedState } from '../utils/sharedFilter';
-import { HOURS, firstHours, firstHoursShown } from '../utils/firstHour';
+import { HOURS, firstHours, firstHoursShown, hourTargetOf } from '../utils/firstHour';
+import { useAllLineSettings } from '../hooks/useLineSettings';
+import { SHIFT_PLANT } from '../utils/shift';
+import { serverNow } from '../utils/serverTime';
 
 /**
  * 02-12-2026 (plant: "a page with only the first hour production — 08 to 09 and 09 to 10, line by line"): the pieces of each
@@ -30,6 +33,22 @@ export default function FirstHourPage() {
   const shownH = firstHoursShown(role, savedUi().live);
   const D = useOleData({ start: range.start, end: range.end, ids: ALL });
   const F = useMemo(() => (D.al ? firstHours(D.al.lines, [8, 9]) : null), [D.al]);
+  // 02-12-2026: the target of 09:00–10:00, line by line and day by day (as Live lines)
+  const settings = useAllLineSettings(ALL);
+  const TG = useMemo(() => {
+    if (!D.al || !F) return {};
+    const now = serverNow(); const nowMin = now.getHours() * 60 + now.getMinutes();
+    const out = {};
+    for (const d of Object.keys(F)) for (const l of ALL) {
+      const line = D.al.lines.find((x) => String(x.line) === String(l));
+      const t = hourTargetOf(line, d, 9, { shift: settings[l]?.shift || SHIFT_PLANT, targets: settings[l]?.targets, nowMin: d === today ? nowMin : null });
+      if (t) (out[d] = out[d] || {})[l] = t;
+    }
+    return out;
+  }, [D.al, F, settings, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tg = (d, l) => TG[d]?.[l] ?? null;
+  const ach = (q, t) => (t ? Math.round((q / t) * 100) : null);
+  const achCls = (a) => (a == null ? 'text-slate-400' : a >= 100 ? 'text-emerald-700' : a >= 85 ? 'text-amber-700' : 'text-red-700');
   const bodyRef = useRef(null);
   const periodText = range.start === range.end ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
   const dates = F ? Object.keys(F).filter((d) => d >= range.start && d <= range.end).sort((a, b) => (a < b ? 1 : -1)) : [];
@@ -38,6 +57,10 @@ export default function FirstHourPage() {
   const sumL = (l, h) => dates.reduce((a, d) => a + val(d, l, h), 0);
   const days = (l) => dates.filter((d) => H.some(([h]) => val(d, l, h) > 0)).length;
   const latest = dates[0] || null;
+  const has9 = H.some(([h]) => h === 9);
+  const sumT = (l) => dates.reduce((a, d) => a + (tg(d, l) || 0), 0);
+  const sumQT = (l) => dates.reduce((a, d) => a + (tg(d, l) ? val(d, l, 9) : 0), 0);   // pieces of the days with a target
+  const tDays = (l) => dates.filter((d) => tg(d, l)).length;
   return (
     <div className="flex flex-col gap-2" role="region" aria-label="First hour production" data-testid="fh-page">
       <HeaderBar label="First hour production filters">
@@ -65,7 +88,9 @@ export default function FirstHourPage() {
                       <div key={h} className="rounded-lg bg-slate-50 px-2 py-1 text-center">
                         <div className="font-mono text-fs-12 font-bold text-slate-500">{label}</div>
                         <div className="font-mono text-fs-24 font-extrabold tabular-nums text-slate-900" data-testid={`fh-tile-${l}-${h}`}>{nf(val(latest, l, h))}</div>
-                        <div className="text-fs-11 font-semibold text-slate-500">pcs</div>
+                        {h === 9 ? (
+                          <div className="text-fs-12 font-bold text-slate-600" data-testid={`fh-tile-${l}-tgt`}>Target {tg(latest, l) == null ? '—' : nf(tg(latest, l))}{tg(latest, l) != null && <span className={`ml-1 ${achCls(ach(val(latest, l, 9), tg(latest, l)))}`}>{ach(val(latest, l, 9), tg(latest, l))}%</span>}</div>
+                        ) : <div className="text-fs-11 font-semibold text-slate-500">pcs</div>}
                       </div>
                     ))}
                   </div>
@@ -79,10 +104,10 @@ export default function FirstHourPage() {
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-13" data-testid="fh-table">
                   <thead>
-                    <tr><th className={`${th} text-left`} rowSpan={2}>Date</th>{IDS.map((l) => <th key={l} className={`${th} text-center`} colSpan={H.length + (H.length > 1 ? 1 : 0)}>Line {l}</th>)}</tr>
+                    <tr><th className={`${th} text-left`} rowSpan={2}>Date</th>{IDS.map((l) => <th key={l} className={`${th} text-center`} colSpan={H.length + (H.length > 1 ? 1 : 0) + (has9 ? 2 : 0)}>Line {l}</th>)}</tr>
                     <tr>{IDS.map((l) => (
                       <React.Fragment key={l}>
-                        {H.map(([h, label]) => <th key={h} className={`${th} text-right`}>{label}</th>)}
+                        {H.map(([h, label]) => <React.Fragment key={h}><th className={`${th} text-right`}>{label}</th>{h === 9 && <><th className={`${th} text-right`}>Target 09–10</th><th className={`${th} text-right`}>Ach. %</th></>}</React.Fragment>)}
                         {H.length > 1 && <th className={`${th} text-right`}>Total</th>}
                       </React.Fragment>))}</tr>
                   </thead>
@@ -92,7 +117,7 @@ export default function FirstHourPage() {
                         <td className={`${td} font-bold text-slate-800`}>{dmy(d)}</td>
                         {IDS.map((l) => (
                           <React.Fragment key={l}>
-                            {H.map(([h]) => <td key={h} className={`${td} text-right font-mono tabular-nums ${val(d, l, h) ? 'text-slate-900' : 'text-slate-400'}`}>{nf(val(d, l, h))}</td>)}
+                            {H.map(([h]) => <React.Fragment key={h}><td className={`${td} text-right font-mono tabular-nums ${val(d, l, h) ? 'text-slate-900' : 'text-slate-400'}`}>{nf(val(d, l, h))}</td>{h === 9 && <><td className={`${td} text-right font-mono tabular-nums text-slate-600`} data-testid="fh-tgt">{tg(d, l) == null ? '—' : nf(tg(d, l))}</td><td className={`${td} text-right font-mono font-bold tabular-nums ${achCls(ach(val(d, l, 9), tg(d, l)))}`}>{ach(val(d, l, 9), tg(d, l)) == null ? '—' : `${ach(val(d, l, 9), tg(d, l))}%`}</td></>}</React.Fragment>)}
                             {H.length > 1 && <td className={`${td} text-right font-mono font-bold tabular-nums`}>{nf(H.reduce((a, [h]) => a + val(d, l, h), 0))}</td>}
                           </React.Fragment>))}
                       </tr>
@@ -103,7 +128,7 @@ export default function FirstHourPage() {
                       <td className={td}>Total</td>
                       {IDS.map((l) => (
                         <React.Fragment key={l}>
-                          {H.map(([h]) => <td key={h} className={`${td} text-right font-mono tabular-nums`}>{nf(sumL(l, h))}</td>)}
+                          {H.map(([h]) => <React.Fragment key={h}><td className={`${td} text-right font-mono tabular-nums`}>{nf(sumL(l, h))}</td>{h === 9 && <><td className={`${td} text-right font-mono tabular-nums`}>{nf(sumT(l))}</td><td className={`${td} text-right font-mono tabular-nums ${achCls(ach(sumQT(l), sumT(l)))}`}>{ach(sumQT(l), sumT(l)) == null ? '—' : `${ach(sumQT(l), sumT(l))}%`}</td></>}</React.Fragment>)}
                           {H.length > 1 && <td className={`${td} text-right font-mono tabular-nums`}>{nf(H.reduce((a, [h]) => a + sumL(l, h), 0))}</td>}
                         </React.Fragment>))}
                     </tr>
@@ -111,7 +136,7 @@ export default function FirstHourPage() {
                       <td className={td} title="Average of the days the line made pieces in these hours">Average a day</td>
                       {IDS.map((l) => (
                         <React.Fragment key={l}>
-                          {H.map(([h]) => <td key={h} className={`${td} text-right font-mono tabular-nums`}>{days(l) ? nf(Math.round(sumL(l, h) / days(l))) : '—'}</td>)}
+                          {H.map(([h]) => <React.Fragment key={h}><td className={`${td} text-right font-mono tabular-nums`}>{days(l) ? nf(Math.round(sumL(l, h) / days(l))) : '—'}</td>{h === 9 && <><td className={`${td} text-right font-mono tabular-nums`}>{tDays(l) ? nf(Math.round(sumT(l) / tDays(l))) : '—'}</td><td className={td} /></>}</React.Fragment>)}
                           {H.length > 1 && <td className={`${td} text-right font-mono tabular-nums`}>{days(l) ? nf(Math.round(H.reduce((a, [h]) => a + sumL(l, h), 0) / days(l))) : '—'}</td>}
                         </React.Fragment>))}
                     </tr>
@@ -121,7 +146,7 @@ export default function FirstHourPage() {
           </section>
         </div>
       )}
-      <p className="flex items-center gap-1.5 text-fs-12 font-semibold text-slate-500"><Sunrise size={14} aria-hidden="true" /> Pieces scanned between 08:00 and 10:00 each day (all models).</p>
+      <p className="flex items-center gap-1.5 text-fs-12 font-semibold text-slate-500"><Sunrise size={14} aria-hidden="true" /> Pieces scanned between 08:00 and 10:00 each day (all models). Target 09–10 = the hour target of Live lines (the models of the hour at their target cycle); Ach. % = pieces ÷ target.</p>
     </div>
   );
 }

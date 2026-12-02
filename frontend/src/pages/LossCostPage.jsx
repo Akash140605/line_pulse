@@ -37,16 +37,25 @@ const DAY_TIP = {
   'Idle time': 'Minutes the line stood (as on the Availability dashboard)',
   'Availability ₹': 'Idle min ÷ 60 × manpower × ₹ per man-hour: the man-hours the line stood',
   'Performance ₹': 'Time loss ₹ − Availability ₹: lost while the line ran (minus: it ran faster than the target and made up idle time)',
-  'Rework pcs': 'Reworked pieces (Quality entry); rejected pieces are not costed', 'Quality ₹': 'Reworked pieces × ₹ per piece', 'Loss ₹': 'Time loss ₹ + Quality ₹',
+  'Rework pcs': 'Reworked pieces (Quality entry); rejected pieces are not costed', 'Quality ₹': 'Reworked pieces × ₹ per piece', 'Loss ₹': 'Time loss ₹ + Quality ₹', 'Profit / Loss ₹': 'Time loss ₹ + Quality ₹ — Loss in red, Profit (made more than the target) in green',
 };
 const minus = (v) => (v != null && Math.round(v) < 0 ? { color: '#047857' } : undefined);   // a gain (more made than the target) in green
+/** 02-12-2026 (plant: "make it profit and loss — profit green, loss red, and say Loss / Profit before each"): a ₹ figure as
+ *  "Loss ₹ 1,234" in red or "Profit ₹ 1,234" in green (a gain, made more than the target); nothing lost or gained: ₹ 0 grey */
+export const plText = (v) => { if (v == null || !Number.isFinite(v)) return '—'; const r = Math.round(v); return r > 0 ? `Loss ${rs(r)}` : r < 0 ? `Profit ${rs(-r)}` : rs(0); };
+const pl = (v, { dark = false, short = false } = {}) => {
+  if (v == null || !Number.isFinite(v)) return '—';
+  const r = Math.round(v), a = Math.abs(v), txt = short ? rsShort(a) : rs(Math.abs(r));
+  const col = r > 0 ? (dark ? '#FCA5A5' : '#B91C1C') : r < 0 ? (dark ? '#6EE7B7' : '#047857') : (dark ? '#E2E8F0' : '#64748B');
+  return <span className="whitespace-nowrap" style={{ color: col }} data-pl={r > 0 ? 'loss' : r < 0 ? 'profit' : 'zero'}>{r !== 0 && <span className="mr-1 font-sans font-extrabold" style={{ fontSize: '0.78em' }}>{r > 0 ? 'Loss' : 'Profit'}</span>}{r === 0 ? rs(0) : txt}</span>;
+};
 const pc = (v) => (v == null || !Number.isFinite(v) ? '—' : `${(v * 100).toFixed(1)}%`);
 const pcTone = (v) => (v == null ? '#64748B' : v >= 0.85 ? '#047857' : v >= 0.7 ? '#B45309' : '#B91C1C');
 const LineName = ({ l }) => <span className="whitespace-nowrap font-bold text-slate-900">Line {l}{plantOf(l) ? <span className="ml-1 text-fs-12 font-semibold text-slate-500">({plantOf(l)})</span> : null}</span>;
 
-function Kpi({ name, value, sub, color, testid, share = null, factor }) {
+function Kpi({ name, value, vt, sub, color, testid, share = null, factor }) {
   return (
-    <div data-testid={testid} className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm" style={{ borderLeft: `4px solid ${color}` }} title={`${name}: ${value}${sub ? ` — ${sub}` : ''}`}>
+    <div data-testid={testid} className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm" style={{ borderLeft: `4px solid ${color}` }} title={`${name}: ${vt ?? value}${sub ? ` — ${sub}` : ''}`}>
       <div className="flex items-baseline justify-between gap-2"><span className="text-fs-12 font-extrabold uppercase tracking-wide text-slate-600">{name}</span>{share != null && <span className="font-mono text-fs-12 font-bold text-slate-500">{share}%</span>}</div>
       <div className="mt-0.5 flex items-baseline justify-between gap-2 whitespace-nowrap"><span className="font-mono font-extrabold leading-tight tabular-nums text-slate-900" style={{ fontSize: 24 }}>{value}</span>
         {factor !== undefined && <span className="font-mono font-extrabold tabular-nums" style={{ fontSize: 18, color: pcTone(factor) }} title={`${name} of the period (as on the OLE pages)`}>{pc(factor)}</span>}</div>
@@ -150,10 +159,10 @@ export default function LossCostPage() {
               Fill the Morning entry of those days for the exact figure.
             </div>)}
           <section className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }} aria-label="Loss of the period in rupees">
-            <Kpi testid="lc-total" name="Total loss · OLE" value={rsShort(t.lossRs)} sub={`${group} · ${periodText}`} color={C.T} factor={t.ole} />
-            <Kpi testid="lc-avail" name="Availability" value={rsShort(t.availRs)} sub={`${hm2(t.idleMin)} idle time`} color={C.A} share={share(t.availRs)} factor={t.A} />
-            <Kpi testid="lc-perf" name="Performance" value={rsShort(t.perfRs)} sub={t.perfRs < 0 ? `ran faster than the target: a gain of ${hrs(-t.perfMin)}` : `${hrs(t.perfMin)} lost while running`} color={C.P} share={share(t.perfRs)} factor={t.P} />
-            <Kpi testid="lc-qual" name="Quality" value={rsShort(t.qualRs)} sub={`${nf(t.rework)} rework × ₹ ${nf(X.reworkRs)}`} color={C.Q} share={share(t.qualRs)} factor={t.Q} />
+            <Kpi testid="lc-total" name="Profit / Loss · OLE" value={pl(t.lossRs, { short: true })} vt={plText(t.lossRs)} sub={`${group} · ${periodText}`} color={C.T} factor={t.ole} />
+            <Kpi testid="lc-avail" name="Availability" value={pl(t.availRs, { short: true })} vt={plText(t.availRs)} sub={`${hm2(t.idleMin)} idle time`} color={C.A} share={share(t.availRs)} factor={t.A} />
+            <Kpi testid="lc-perf" name="Performance" value={pl(t.perfRs, { short: true })} vt={plText(t.perfRs)} sub={t.perfRs < 0 ? `ran faster than the target: a gain of ${hrs(-t.perfMin)}` : `${hrs(t.perfMin)} lost while running`} color={C.P} share={share(t.perfRs)} factor={t.P} />
+            <Kpi testid="lc-qual" name="Quality" value={pl(t.qualRs, { short: true })} vt={plText(t.qualRs)} sub={`${nf(t.rework)} rework × ₹ ${nf(X.reworkRs)}`} color={C.Q} share={share(t.qualRs)} factor={t.Q} />
           </section>
           {stack.length > 0 && (
             <div className="flex h-5 w-full overflow-hidden rounded-md" role="img" aria-label="Share of the loss: availability, performance, quality" data-testid="lc-stack">
@@ -163,7 +172,7 @@ export default function LossCostPage() {
               <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">Loss matrix · line × kind of loss <span className="ml-2 text-fs-12 font-semibold text-slate-500">click a line for its day-by-day calculation</span></h3>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-13" data-testid="lc-matrix">
-                  <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-right`}>OLE</th><th className={`${th} text-right`}>A %</th><th className={`${th} text-right`}>P %</th><th className={`${th} text-right`}>Q %</th><th className={`${th} text-right`} title="Target pieces ÷ man-hours (manpower × hours planned)">Tgt UPPH</th><th className={`${th} text-right`} title="Pieces made ÷ man-hours">Ach UPPH</th><th className={`${th} text-right`}>Availability ₹</th><th className={`${th} text-right`}>Performance ₹</th><th className={`${th} text-right`}>Quality ₹</th><th className={`${th} text-right`}>Total loss</th><th className={`${th} text-right`} title="People on the line: average of the Morning entries of the period">Avg manpower</th></tr></thead>
+                  <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-right`}>OLE</th><th className={`${th} text-right`}>A %</th><th className={`${th} text-right`}>P %</th><th className={`${th} text-right`}>Q %</th><th className={`${th} text-right`} title="Target pieces ÷ man-hours (manpower × hours planned)">Tgt UPPH</th><th className={`${th} text-right`} title="Pieces made ÷ man-hours">Ach UPPH</th><th className={`${th} text-right`}>Availability ₹</th><th className={`${th} text-right`}>Performance ₹</th><th className={`${th} text-right`}>Quality ₹</th><th className={`${th} text-right`}>Profit / Loss</th><th className={`${th} text-right`} title="People on the line: average of the Morning entries of the period">Avg manpower</th></tr></thead>
                   <tbody>
                     {X.lines.map((x) => (
                       <React.Fragment key={x.line}>
@@ -173,10 +182,10 @@ export default function LossCostPage() {
                         {[x.ole, x.A, x.P, x.Q].map((v, i) => <td key={i} className={`${td} text-right font-mono ${i ? 'font-semibold' : 'font-extrabold'}`} style={{ color: pcTone(v) }}>{pc(v)}</td>)}
                         <td className={`${td} text-right font-mono`} data-testid={`lc-tupph-${x.line}`}>{x.tgtUpph == null ? '—' : x.tgtUpph.toFixed(2)}</td>
                         <td className={`${td} text-right font-mono font-bold`} data-testid={`lc-aupph-${x.line}`} style={{ color: x.tgtUpph != null && x.achUpph != null ? (x.achUpph >= x.tgtUpph ? '#047857' : '#B91C1C') : undefined }}>{x.achUpph == null ? '—' : x.achUpph.toFixed(2)}</td>
-                        <td className={`${td} text-right font-mono`} title={`${hrs(x.idleMin)} idle`}>{rs(x.availRs)}</td>
-                        <td className={`${td} text-right font-mono`} title={x.perfRs < 0 ? `Ran faster than the target while running: a gain of ${hrs(-x.perfMin)} of the line` : `Lost while running: ${hrs(x.perfMin)} of the line`} style={minus(x.perfRs)}>{rs(x.perfRs)}</td>
-                        <td className={`${td} text-right font-mono`} title={`${nf(x.rework)} rework`}>{rs(x.qualRs)}</td>
-                        <td className={`${td} text-right font-mono font-extrabold text-slate-900`}><DataBar frac={x.lossRs / maxLine} color="#FCA5A5">{rs(x.lossRs)}</DataBar></td>
+                        <td className={`${td} text-right font-mono`} title={`${hrs(x.idleMin)} idle`}>{pl(x.availRs)}</td>
+                        <td className={`${td} text-right font-mono`} title={x.perfRs < 0 ? `Ran faster than the target while running: a gain of ${hrs(-x.perfMin)} of the line` : `Lost while running: ${hrs(x.perfMin)} of the line`} style={minus(x.perfRs)}>{pl(x.perfRs)}</td>
+                        <td className={`${td} text-right font-mono`} title={`${nf(x.rework)} rework`}>{pl(x.qualRs)}</td>
+                        <td className={`${td} text-right font-mono font-extrabold text-slate-900`}><DataBar frac={x.lossRs / maxLine} color="#FCA5A5">{pl(x.lossRs)}</DataBar></td>
                         <td className={`${td} text-right font-mono text-slate-600`}>{x.avgMp == null ? '—' : Math.round(x.avgMp)}</td>
                       </tr>
                       {/* 01-12-2026: the day-by-day calculation opens right under the line that was clicked */}
@@ -190,7 +199,7 @@ export default function LossCostPage() {
                 </div>
                 <div className="overflow-auto" style={{ maxHeight: 340 }}>
                   <table className="w-full border-collapse text-fs-13">
-                    <thead><tr>{['Date', 'Manpower', 'Man-hours', 'Target', 'Made', 'Tgt UPPH', 'Ach UPPH', 'Time loss ₹', 'Idle time', 'Availability ₹', 'Performance ₹', 'Rework pcs', 'Quality ₹', 'Loss ₹'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }} title={DAY_TIP[h]}>{h}</th>)}</tr></thead>
+                    <thead><tr>{['Date', 'Manpower', 'Man-hours', 'Target', 'Made', 'Tgt UPPH', 'Ach UPPH', 'Time loss ₹', 'Idle time', 'Availability ₹', 'Performance ₹', 'Rework pcs', 'Quality ₹', 'Profit / Loss ₹'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }} title={DAY_TIP[h]}>{h}</th>)}</tr></thead>
                     <tbody>
                       {x.days.map((d) => (
                         <tr key={d.date} data-testid="lc-day">
@@ -201,18 +210,18 @@ export default function LossCostPage() {
                           <td className={`${td} text-right font-mono`}>{nf(d.qty)}</td>
                           <td className={`${td} text-right font-mono`}>{d.tgtUpph == null ? '—' : d.tgtUpph.toFixed(2)}</td>
                           <td className={`${td} text-right font-mono font-bold`} style={{ color: d.tgtUpph != null && d.achUpph != null ? (d.achUpph >= d.tgtUpph ? '#047857' : '#B91C1C') : undefined }}>{d.achUpph == null ? '—' : d.achUpph.toFixed(2)}</td>
-                          <td className={`${td} text-right font-mono font-bold`} data-testid="lc-day-time" style={minus(d.timeRs)}>{d.timeRs == null ? '—' : rs(d.timeRs)}</td>
+                          <td className={`${td} text-right font-mono font-bold`} data-testid="lc-day-time" style={minus(d.timeRs)}>{d.timeRs == null ? '—' : pl(d.timeRs)}</td>
                           <td className={`${td} text-right font-mono`} data-testid="lc-day-idle">{d.idleMin ? mins(d.idleMin) : '—'}</td>
-                          <td className={`${td} text-right font-mono`} data-testid="lc-day-avail">{d.timeRs == null ? '—' : d.idleMin ? rs(d.availRs) : '—'}</td>
-                          <td className={`${td} text-right font-mono`} data-testid="lc-day-perf" style={minus(d.perfRs)}>{d.timeRs == null ? '—' : rs(d.perfRs)}</td>
+                          <td className={`${td} text-right font-mono`} data-testid="lc-day-avail">{d.timeRs == null ? '—' : d.idleMin ? pl(d.availRs) : '—'}</td>
+                          <td className={`${td} text-right font-mono`} data-testid="lc-day-perf" style={minus(d.perfRs)}>{d.timeRs == null ? '—' : pl(d.perfRs)}</td>
                           <td className={`${td} text-right font-mono`}>{d.rework ? nf(d.rework) : '—'}</td>
-                          <td className={`${td} text-right font-mono`}>{d.rework ? rs(d.qualRs) : '—'}</td>
-                          <td className={`${td} text-right font-mono font-extrabold text-slate-900`} data-testid="lc-day-loss" style={minus(d.lossRs)}>{rs(d.lossRs)}</td>
+                          <td className={`${td} text-right font-mono`}>{d.rework ? pl(d.qualRs) : '—'}</td>
+                          <td className={`${td} text-right font-mono font-extrabold text-slate-900`} data-testid="lc-day-loss" style={minus(d.lossRs)}>{pl(d.lossRs)}</td>
                         </tr>))}
                       <tr className="bg-slate-50 font-extrabold">
-                        <td className={td}>Total</td><td className={td} /><td className={`${td} text-right font-mono`}>{x.mh ? x.mh.toFixed(1) : '—'}</td><td className={`${td} text-right font-mono`}>{x.target ? nf(x.target) : '—'}</td><td className={`${td} text-right font-mono`} title={x.qty > x.made ? `${nf(x.qty - x.made)} pcs more on days without man-hours or a target (not in the UPPH) — ${nf(x.qty)} in all` : undefined}>{nf(x.made)}{x.qty > x.made ? '*' : ''}</td><td className={`${td} text-right font-mono`}>{x.tgtUpph == null ? '—' : x.tgtUpph.toFixed(2)}</td><td className={`${td} text-right font-mono`}>{x.achUpph == null ? '—' : x.achUpph.toFixed(2)}</td><td className={`${td} text-right font-mono`} style={minus(x.availRs + x.perfRs)}>{rs(x.availRs + x.perfRs)}</td><td className={`${td} text-right font-mono`}>{mins(x.idleMin)}</td><td className={`${td} text-right font-mono`}>{rs(x.availRs)}</td>
-                        <td className={`${td} text-right font-mono`} style={minus(x.perfRs)}>{rs(x.perfRs)}</td><td className={`${td} text-right font-mono`}>{nf(x.rework)}</td><td className={`${td} text-right font-mono`}>{rs(x.qualRs)}</td>
-                        <td className={`${td} text-right font-mono text-slate-900`} style={minus(x.lossRs)}>{rs(x.lossRs)}</td>
+                        <td className={td}>Total</td><td className={td} /><td className={`${td} text-right font-mono`}>{x.mh ? x.mh.toFixed(1) : '—'}</td><td className={`${td} text-right font-mono`}>{x.target ? nf(x.target) : '—'}</td><td className={`${td} text-right font-mono`} title={x.qty > x.made ? `${nf(x.qty - x.made)} pcs more on days without man-hours or a target (not in the UPPH) — ${nf(x.qty)} in all` : undefined}>{nf(x.made)}{x.qty > x.made ? '*' : ''}</td><td className={`${td} text-right font-mono`}>{x.tgtUpph == null ? '—' : x.tgtUpph.toFixed(2)}</td><td className={`${td} text-right font-mono`}>{x.achUpph == null ? '—' : x.achUpph.toFixed(2)}</td><td className={`${td} text-right font-mono`} style={minus(x.availRs + x.perfRs)}>{pl(x.availRs + x.perfRs)}</td><td className={`${td} text-right font-mono`}>{mins(x.idleMin)}</td><td className={`${td} text-right font-mono`}>{pl(x.availRs)}</td>
+                        <td className={`${td} text-right font-mono`} style={minus(x.perfRs)}>{pl(x.perfRs)}</td><td className={`${td} text-right font-mono`}>{nf(x.rework)}</td><td className={`${td} text-right font-mono`}>{pl(x.qualRs)}</td>
+                        <td className={`${td} text-right font-mono text-slate-900`} style={minus(x.lossRs)}>{pl(x.lossRs)}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -222,8 +231,8 @@ export default function LossCostPage() {
                       </React.Fragment>))}
                     {X.lines.length > 1 && (
                       <tr className="bg-slate-50 font-extrabold" data-testid="lc-row-total">
-                        <td className={td}>Total</td>{[t.ole, t.A, t.P, t.Q].map((v, i) => <td key={i} className={`${td} text-right font-mono`} style={{ color: pcTone(v) }}>{pc(v)}</td>)}<td className={`${td} text-right font-mono`}>{t.tgtUpph == null ? '—' : t.tgtUpph.toFixed(2)}</td><td className={`${td} text-right font-mono`}>{t.achUpph == null ? '—' : t.achUpph.toFixed(2)}</td><td className={`${td} text-right font-mono`}>{rs(t.availRs)}</td><td className={`${td} text-right font-mono`} style={minus(t.perfRs)}>{rs(t.perfRs)}</td><td className={`${td} text-right font-mono`}>{rs(t.qualRs)}</td>
-                        <td className={`${td} text-right font-mono text-slate-900`} style={minus(t.lossRs)}>{rs(t.lossRs)}</td><td className={td} />
+                        <td className={td}>Total</td>{[t.ole, t.A, t.P, t.Q].map((v, i) => <td key={i} className={`${td} text-right font-mono`} style={{ color: pcTone(v) }}>{pc(v)}</td>)}<td className={`${td} text-right font-mono`}>{t.tgtUpph == null ? '—' : t.tgtUpph.toFixed(2)}</td><td className={`${td} text-right font-mono`}>{t.achUpph == null ? '—' : t.achUpph.toFixed(2)}</td><td className={`${td} text-right font-mono`}>{pl(t.availRs)}</td><td className={`${td} text-right font-mono`} style={minus(t.perfRs)}>{pl(t.perfRs)}</td><td className={`${td} text-right font-mono`}>{pl(t.qualRs)}</td>
+                        <td className={`${td} text-right font-mono text-slate-900`} style={minus(t.lossRs)}>{pl(t.lossRs)}</td><td className={td} />
                       </tr>)}
                   </tbody>
                 </table>
@@ -242,7 +251,7 @@ export default function LossCostPage() {
                 <thead><tr><th className={`${th} text-left`}>Loss</th><th className={`${th} text-right`} style={{ width: 150 }} title="Availability and Performance: lost hours · Quality: reworked pieces">Lost time (Quality: pieces)</th><th className={`${th} text-right`} style={{ width: 130 }}>₹</th><th className={`${th} text-right`} style={{ width: 90 }}>% of total</th><th className={`${th} text-left`} style={{ width: '26%' }}>Share</th></tr></thead>
                 <tbody>
                   <tr className="font-extrabold" style={{ background: '#1F3864', color: '#fff' }} data-testid="lc-tree-total">
-                    <td className="px-2 py-1.5">Total loss</td><td className="px-2 py-1.5 text-right font-mono" title="Lost time: idle time + the time lost while running (minus: made up). The reworked pieces are counted under Quality.">{hrs(t.idleMin + (t.perfMin || 0))}</td><td className="px-2 py-1.5 text-right font-mono">{rs(t.lossRs)}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td className="px-2 py-1.5" />
+                    <td className="px-2 py-1.5">Total profit / loss</td><td className="px-2 py-1.5 text-right font-mono" title="Lost time: idle time + the time lost while running (minus: made up). The reworked pieces are counted under Quality.">{hrs(t.idleMin + (t.perfMin || 0))}</td><td className="px-2 py-1.5 text-right font-mono">{pl(t.lossRs, { dark: true })}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td className="px-2 py-1.5" />
                   </tr>
                   {X.tree.map((K) => {
                     const color = C[K.key]; const u = (q) => (K.unit === 'min' ? hrs(q) : `${nf(q)} pcs`); const pct = (v) => (t.lossRs > 0 ? `${((v / t.lossRs) * 100).toFixed(1)}%` : '—');
@@ -251,18 +260,18 @@ export default function LossCostPage() {
                     return (
                       <React.Fragment key={K.key}>
                         <tr className="font-extrabold" data-testid={`lc-tree-${K.key}`} style={{ background: '#F1F5F9', borderTop: '2px solid #CBD5E1' }}>
-                          <td className={td} style={{ borderLeft: `5px solid ${color}` }}>{K.name}</td><td className={`${td} text-right font-mono`}>{u(K.qty)}</td><td className={`${td} text-right font-mono`}>{rs(K.rs)}</td><td className={`${td} text-right font-mono`}>{pct(K.rs)}</td><td className={td}>{bar(K.rs, color)}</td>
+                          <td className={td} style={{ borderLeft: `5px solid ${color}` }}>{K.name}</td><td className={`${td} text-right font-mono`}>{u(K.qty)}</td><td className={`${td} text-right font-mono`}>{pl(K.rs)}</td><td className={`${td} text-right font-mono`}>{pct(K.rs)}</td><td className={td}>{bar(K.rs, color)}</td>
                         </tr>
                         {!K.rows.length && <tr><td className={`${td} text-slate-500`} colSpan={5} style={{ paddingLeft: 28 }}>{K.key === 'A' ? 'No idle time in the period.' : K.key === 'P' ? (K.rs < 0 ? 'The line ran faster than its target while running — a gain, not a loss.' : 'No time lost while running in the period.') : 'No rework entered in the period.'}</td></tr>}
                         {rows.map((r) => { const id = `${K.key}|${r.name}`; const isOpen = treeOpen === 'all' || treeOpen.has(id); const has = r.rows.length > 0; return (
                           <React.Fragment key={id}>
                             <tr data-testid="lc-tree-row" role={has ? 'button' : undefined} tabIndex={has ? 0 : undefined} aria-expanded={has ? isOpen : undefined} onClick={has ? () => toggleTree(id) : undefined} onKeyDown={has ? (e) => e.key === 'Enter' && toggleTree(id) : undefined} className={has ? 'cursor-pointer hover:bg-sky-50' : ''}>
                               <td className={`${td} font-semibold text-slate-800`} style={{ paddingLeft: 24 }}><span className="inline-block text-slate-500" style={{ width: 16 }}>{has ? (isOpen ? '▾' : '▸') : ''}</span>{r.name}</td>
-                              <td className={`${td} text-right font-mono`}>{u(r.qty)}</td><td className={`${td} text-right font-mono font-bold text-slate-900`}>{rs(r.rs)}</td><td className={`${td} text-right font-mono`}>{pct(r.rs)}</td><td className={td}>{bar(r.rs, /^(Not written|Other|Not entered|Short of)/.test(r.name) ? '#94A3B8' : color, 0.8)}</td>
+                              <td className={`${td} text-right font-mono`}>{u(r.qty)}</td><td className={`${td} text-right font-mono font-bold text-slate-900`}>{pl(r.rs)}</td><td className={`${td} text-right font-mono`}>{pct(r.rs)}</td><td className={td}>{bar(r.rs, /^(Not written|Other|Not entered|Short of)/.test(r.name) ? '#94A3B8' : color, 0.8)}</td>
                             </tr>
                             {isOpen && r.rows.map((x) => (
                               <tr key={`${id}|${x.name}`} data-testid="lc-tree-leaf" className="text-slate-700">
-                                <td className={td} style={{ paddingLeft: 58 }}>{x.name}</td><td className={`${td} text-right font-mono`}>{u(x.qty)}</td><td className={`${td} text-right font-mono`}>{rs(x.rs)}</td><td className={`${td} text-right font-mono`}>{pct(x.rs)}</td><td className={td}>{bar(x.rs, color, 0.45)}</td>
+                                <td className={td} style={{ paddingLeft: 58 }}>{x.name}</td><td className={`${td} text-right font-mono`}>{u(x.qty)}</td><td className={`${td} text-right font-mono`}>{pl(x.rs)}</td><td className={`${td} text-right font-mono`}>{pct(x.rs)}</td><td className={td}>{bar(x.rs, color, 0.45)}</td>
                               </tr>))}
                           </React.Fragment>); })}
                         {K.rows.length > 8 && <tr><td className={td} colSpan={5} style={{ paddingLeft: 40 }}><button type="button" onClick={() => setTreeMore((o) => { const n = new Set(o); if (n.has(K.key)) n.delete(K.key); else n.add(K.key); return n; })} className="text-fs-13 font-bold text-blue-800 hover:underline">{more ? 'Show the top 8 only' : `+ ${K.rows.length - 8} more`}</button></td></tr>}

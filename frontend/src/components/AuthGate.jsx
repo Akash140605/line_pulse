@@ -30,6 +30,20 @@ function WashingMachine() {
         </div>
       </div>
       <div className="lp-wm-shadow" />
+      {/* 02-12-2026 (plant: "the FATL in 3D beside it"): a fully automatic top-load machine — one round glass lid on top,
+          the console with its display behind; it stands in front, below and a little left of the twin tub (screens 1600 px and wider) */}
+      <div className="lp-wm-fatl-wrap" data-testid="login-wm-fatl">
+        <div className="lp-wm lp-wm-fatl">
+          <div className="lp-wm-console"><span className="lp-wm-screen">0:42</span><span className="lp-wm-knob" /><span className="lp-wm-led" /></div>
+          <div className="lp-wm-side" />
+          <div className="lp-wm-top"><div className="lp-wm-fatl-lid"><i className="lp-wm-swirl" /></div></div>
+          <div className="lp-wm-front">
+            <div className="lp-wm-strip"><span>FULLY AUTO</span></div>
+            <div className="lp-wm-vent"><i /><i /><i /><i /><i /></div>
+          </div>
+        </div>
+        <div className="lp-wm-shadow lp-wm-fatl-shadow" />
+      </div>
     </div>
   );
 }

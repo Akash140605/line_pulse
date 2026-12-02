@@ -655,25 +655,41 @@ const NO_TGT = ACTUAL;   // pieces of a model without a target: the colour of an
  */
 function DayPlanBar({ p, small = false }) {
   const nfI = (v) => Number(v || 0).toLocaleString('en-IN');
-  const col = '#16A34A';   // 30-11-2026: plan and actual only (no %, no by-now line)
-  const hMade = Math.max(p.made > 0 ? 2 : 0, Math.min(100, (p.made / p.plan) * 100));
-  const colPx = 0.38 * ((small ? 104 : 116) - (small ? 12 : 16));   // the room over one bar
-  const numFs = Math.max(8, Math.min(small ? 12 : 13, colPx / (0.62 * Math.max(nfI(p.plan).length, nfI(p.made).length))));
+  // 02-12-2026 (plant: "the target of now in its own colour, and where we stand — how much achieved"): Plan · Now (what should
+  // be made by this time, amber) · Actual (green when up to Now, red when behind); the pill = actual ÷ now, the day's % under it
+  const NOW_C = '#F59E0B';
+  const showNow = p.should > 0 && p.should < p.plan;
+  const ahead = showNow ? p.made >= p.should : p.made >= p.plan;
+  const col = ahead ? '#16A34A' : '#DC2626';
+  const h = (v) => Math.max(v > 0 ? 2 : 0, Math.min(100, (v / p.plan) * 100));
+  const W = showNow ? '28%' : '38%', gap = showNow ? 'gap-1' : 'gap-1.5';
+  const colPx = (showNow ? 0.28 : 0.38) * ((small ? 104 : 116) - (small ? 12 : 16));   // the room over one bar
+  const nums = showNow ? [p.plan, p.should, p.made] : [p.plan, p.made];
+  const numFs = Math.max(7, Math.min(small ? 12 : 13, colPx / (0.62 * Math.max(...nums.map((v) => nfI(v).length)))));
+  const pct = showNow ? Math.round((p.made / p.should) * 100) : Math.round((p.made / p.plan) * 100);
+  const diff = p.made - (showNow ? p.should : p.plan);
   return (
     <div data-testid="day-plan" className={`lp-dayplan lp-tile shrink-0 flex flex-col ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 104 : 116 }}
-      title={`Assembly plan of the day: ${nfI(p.plan)} pcs · made ${nfI(p.made)} · ${nfI(p.left)} to go`}>
+      title={`Assembly plan of the day: ${nfI(p.plan)} pcs${showNow ? ` · should be made by now: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
       <div className="shrink-0 text-center"><span className="text-fs-11 font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap">Today plan</span></div>
       {/* 01-12-2026 (plant): "2,232" and "1,054" ran into each other ("2,2321,054") — each number fits the width over its bar */}
-      <div className="mt-1 flex shrink-0 justify-center gap-1.5 font-mono leading-none" style={{ fontSize: numFs }}><span className="text-center font-bold text-slate-300 whitespace-nowrap" style={{ width: '38%' }}>{nfI(p.plan)}</span><span className="text-center font-extrabold text-white whitespace-nowrap" style={{ width: '38%' }}>{nfI(p.made)}</span></div>
-      <div className="relative mt-0.5 flex min-h-0 flex-1 items-end justify-center gap-1.5">
-        <div className="lp-bar rounded-t" style={{ width: '38%', height: '100%', background: TARGET_GREY }} />
-        <div className="lp-bar rounded-t transition-all duration-500" style={{ width: '38%', height: `${hMade}%`, background: col }} />
+      <div className={`mt-1 flex shrink-0 justify-center ${gap} font-mono leading-none`} style={{ fontSize: numFs }}>
+        <span className="text-center font-bold text-slate-300 whitespace-nowrap" style={{ width: W }}>{nfI(p.plan)}</span>
+        {showNow && <span data-testid="day-plan-now" className="text-center font-extrabold whitespace-nowrap" style={{ width: W, color: '#D97706' }}>{nfI(p.should)}</span>}
+        <span className="text-center font-extrabold text-white whitespace-nowrap" style={{ width: W }}>{nfI(p.made)}</span>
       </div>
-      <div className="mt-0.5 flex shrink-0 justify-center gap-1.5 font-mono text-fs-10 font-bold leading-none text-sky-100"><span className="text-center" style={{ width: '38%' }}>Plan</span><span className="text-center" style={{ width: '38%' }}>Actual</span></div>
-      {/* 30-11-2026: how much of the day's plan is made */}
-      {/* 01-12-2026: in a pill, as the % of every hour */}
-      <div data-testid="day-plan-pct" className="lp-pill mx-auto mt-1 shrink-0 text-center font-mono text-fs-13 font-extrabold leading-tight whitespace-nowrap" data-ach={p.made >= p.plan ? '#16A34A' : undefined}
-        style={{ color: p.made >= p.plan ? '#059669' : '#1D4ED8', background: p.made >= p.plan ? '#16A34A1F' : '#2563EB17' }} title="Actual ÷ plan of the day">{Math.round((p.made / p.plan) * 100)}% <span className="font-sans text-fs-10 font-bold">achieved</span></div>
+      <div className={`relative mt-0.5 flex min-h-0 flex-1 items-end justify-center ${gap}`}>
+        <div className="lp-bar rounded-t" style={{ width: W, height: '100%', background: TARGET_GREY }} />
+        {showNow && <div className="lp-bar rounded-t transition-all duration-500" style={{ width: W, height: `${h(p.should)}%`, background: NOW_C }} />}
+        <div className="lp-bar rounded-t transition-all duration-500" data-testid="day-plan-made" data-ahead={ahead ? '1' : '0'} style={{ width: W, height: `${h(p.made)}%`, background: col }} />
+      </div>
+      <div className={`mt-0.5 flex shrink-0 justify-center ${gap} font-mono text-fs-10 font-bold leading-none text-sky-100`}>
+        <span className="text-center" style={{ width: W }}>Plan</span>{showNow && <span className="text-center" style={{ width: W, color: '#D97706' }}>Now</span>}<span className="text-center" style={{ width: W }}>Actual</span>
+      </div>
+      {/* where the line stands: actual ÷ what should be made by now (the day's % under it) */}
+      <div data-testid="day-plan-pct" className="lp-pill mx-auto mt-1 shrink-0 text-center font-mono text-fs-13 font-extrabold leading-tight whitespace-nowrap" data-ach={ahead ? '#16A34A' : undefined}
+        style={{ color: ahead ? '#059669' : '#DC2626', background: ahead ? '#16A34A1F' : '#DC26261A' }} title={showNow ? 'Actual ÷ what should be made by now' : 'Actual ÷ plan of the day'}>{pct}% <span className="font-sans text-fs-10 font-bold">{showNow ? 'of now' : 'achieved'}</span></div>
+      {showNow && <div data-testid="day-plan-day" className="mt-0.5 shrink-0 text-center font-mono text-fs-10 font-bold leading-tight text-sky-100 whitespace-nowrap">{diff >= 0 ? '+' : '−'}{nfI(Math.abs(diff))} · {Math.round((p.made / p.plan) * 100)}% of day</div>}
     </div>
   );
 }

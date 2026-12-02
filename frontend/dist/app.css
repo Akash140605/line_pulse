@@ -6956,3 +6956,20 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
   .lp-pdash .lp-pd-models { overflow: visible !important; }
   .lp-pdash .lp-pd-models .lp-pd-modtable { flex: none !important; min-height: 420px !important; max-height: max(520px, calc(100vh - 230px)) !important; overflow: auto !important; }
 }
+
+/* 02-12-2026: the FATL (fully automatic top load) beside the twin tub — in front of it, below and a little to its left; the same tilt.
+   Shown on screens 1600 px wide and up (on narrower ones it would cover the text) */
+.lp-wm-fatl-wrap { position: absolute; left: -30px; top: 236px; width: 150px; height: 230px; perspective: 900px; z-index: 1; pointer-events: none; }
+.lp-wm.lp-wm-fatl { width: 126px; height: 160px; margin: 34px 0 0; transform: rotateX(calc(-24deg + var(--ty, 0) * -8deg)) rotateY(calc(-30deg + var(--tx, 0) * 18deg)); }
+.lp-wm-fatl .lp-wm-front { border-radius: 10px; }
+.lp-wm-fatl .lp-wm-side { left: 126px; height: 160px; border-radius: 10px; }
+.lp-wm-fatl .lp-wm-top { width: 126px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.lp-wm-fatl-lid { position: relative; width: 78px; height: 78px; border-radius: 9999px; overflow: hidden; background: radial-gradient(circle at 45% 40%, rgba(125,211,252,.65), rgba(30,58,138,.85)); box-shadow: 0 0 0 5px #E2E8F0, 0 0 0 7px rgba(148,163,184,.7), inset 0 0 16px rgba(11,27,58,.55); }
+.lp-wm-fatl-lid .lp-wm-swirl { inset: 16%; }
+.lp-wm-fatl .lp-wm-console { width: 126px; gap: 8px; padding: 0 9px; }
+.lp-wm-fatl .lp-wm-console .lp-wm-knob { width: 16px; height: 16px; }
+.lp-wm-fatl .lp-wm-screen { margin-left: 0; font-size: 9px; padding: 2px 5px; }
+.lp-wm-fatl .lp-wm-strip { margin: 12px 10px 0; height: 18px; justify-content: center; font-size: 8px; }
+.lp-wm-fatl-shadow { width: 120px; margin: 6px 0 0; }
+.lp-wm-mini-box .lp-wm-fatl-wrap { display: none; }
+@media (max-width: 1599.98px) { .lp-wm-fatl-wrap { display: none !important; } }

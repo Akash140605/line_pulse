@@ -44,13 +44,16 @@ export function rupees(v, { short = false } = {}) {
 export function groupDhm(dhm, { names = {}, keep = null } = {}) {
   const out = {};
   for (const r of dhm || []) {
-    const [d, h, m, q] = r;
+    const [d, h, m, q, gs, gn] = r;
     if (keep && !keep(m)) continue;
     const day = (out[d] = out[d] || {});
     const hr = (day[h] = day[h] || { hour: h, quantity: 0, models: [] });
     hr.quantity += q;
     const ex = hr.models.find((x) => x.mmId === m);
-    if (ex) ex.quantity += q; else hr.models.push({ mmId: m, model: names[m] || String(m), quantity: q });
+    // 02-12-2026: the scan gaps of the model in the hour (all_lines gs / gn) — its actual cycle from the scans
+    const hasGap = gn != null && Number.isFinite(Number(gn));
+    if (ex) { ex.quantity += q; if (hasGap) { ex.gapSec = (ex.gapSec || 0) + Number(gs || 0); ex.gapN = (ex.gapN || 0) + Number(gn); } }
+    else hr.models.push({ mmId: m, model: names[m] || String(m), quantity: q, ...(hasGap ? { gapSec: Number(gs || 0), gapN: Number(gn) } : {}) });
   }
   return Object.fromEntries(Object.entries(out).map(([d, hs]) => [d, Object.values(hs).sort((a, b) => a.hour - b.hour)]));
 }

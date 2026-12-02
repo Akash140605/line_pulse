@@ -10,7 +10,7 @@
  *
  * Per line, besides the totals: dailyCo [{d, c, q}] and hourlyCo [{h, c, q}] = the same quantities split by company
  * (company title), so the Main view can filter one or several companies without asking the server again.
- * dhm [[date, hour, mmId, qty]] + mmCo {mmId: company}: quantity per day, clock hour and model, for the model-wise
+ * dhm [[date, hour, mmId, qty, gapSum, gapN]] + mmCo {mmId: company}: quantity per day, clock hour and model, for the model-wise
  * day target and the loss in ₹ per line and day (Main view).
  *
  * One dead / unreachable line never breaks the others: it is returned with ok=false and an error text.
@@ -37,6 +37,9 @@ $focusReq = (isset($_GET['date']) && preg_match($ymd, $_GET['date'])) ? $_GET['d
 $only = $_GET['only'] ?? '';
 $cmin = max(0.0, min(600.0, (float)($_GET['cmin'] ?? 1)));
 $cmax = max(1.0, min(3600.0, (float)($_GET['cmax'] ?? 22)));
+// 02-12-2026: the scan gaps that count as a cycle for the model's actual cycle (dhm gs / gn); longer = a stop
+$gmin = max(0.0, min(600.0, (float)($_GET['gmin'] ?? 1)));
+$gmax = max(5.0, min(3600.0, (float)($_GET['gmax'] ?? 180)));
 // lineOnly=N: just that line (the browser asks for the lines in parallel, so the slowest line sets the wait, not the sum)
 $lineOnly = (isset($_GET['lineOnly']) && isset(LINES[(int)$_GET['lineOnly']])) ? (int)$_GET['lineOnly'] : 0;
 // a finished period's production never changes — its copy is kept 7 days (was 6 h), so the first opening of
@@ -74,7 +77,7 @@ function hourly_for(PDO $pdo, string $d, string $lineKey): array {
 }
 
 $lines = []; $latest = '';
-$snapVariant = implode('|', [$start, $end, $focusReq, $only, $cmin, $cmax]);
+$snapVariant = implode('|', [$start, $end, $focusReq, $only, $cmin, $cmax, 'g', $gmin, $gmax]);
 
 foreach (LINES as $id => $cfg) {
     if ($lineOnly && $id !== $lineOnly) continue;
@@ -99,10 +102,18 @@ foreach (LINES as $id => $cfg) {
         // 1) quantity per day × clock hour × model, with the model's company. From it: daily totals, dailyCo and
         //    dhm [[date, hour, mmId, qty], …] + mmCo {mmId: company}, which the Main view uses for the model-wise day target
         //    (hour by hour, like the line page) and the ₹ loss per line and day.
-        $st = $pdo->prepare("WITH a AS (SELECT CAST(s.ScanDate AS DATE) AS d, DATEPART(hour, s.ScanDate) AS h, s.MMId, COUNT(*) AS q
-                             FROM dbo.ScanStatus s WHERE " . VALID . " AND " . IN_RANGE . $idSql . "
-                             GROUP BY CAST(s.ScanDate AS DATE), DATEPART(hour, s.ScanDate), s.MMId)
-                             SELECT CONVERT(char(10), a.d, 23) AS d, a.h, a.MMId AS m, co.CompanyTitle AS c, a.q FROM a " . CO_APPLY . "
+        // 02-12-2026 (plant: "take the actual cycle from the scans"): + the gaps between the line's scans (one after the other,
+        // whatever the model), each gap given to the scan that ends it: gs = Σ gaps of gmin..gmax s, gn = how many. A gap
+        // longer than gmax is a stop (idle), not a cycle. dhm rows: [date, hour, mmId, qty, gs, gn]
+        $gl = sprintf('%.3F', $gmin); $gh = sprintf('%.3F', $gmax);
+        $st = $pdo->prepare("WITH x AS (SELECT CAST(s.ScanDate AS DATE) AS d, DATEPART(hour, s.ScanDate) AS h, s.MMId,
+                                    CAST(DATEDIFF(millisecond, LAG(s.ScanDate) OVER (PARTITION BY CAST(s.ScanDate AS DATE) ORDER BY s.ScanDate, s.ScanId), s.ScanDate) AS float) / 1000.0 AS g
+                             FROM dbo.ScanStatus s WHERE " . VALID . " AND " . IN_RANGE . $idSql . "),
+                             a AS (SELECT d, h, MMId, COUNT(*) AS q,
+                                    SUM(CASE WHEN g >= $gl AND g <= $gh THEN g ELSE 0 END) AS gs,
+                                    SUM(CASE WHEN g >= $gl AND g <= $gh THEN 1 ELSE 0 END) AS gn
+                             FROM x GROUP BY d, h, MMId)
+                             SELECT CONVERT(char(10), a.d, 23) AS d, a.h, a.MMId AS m, co.CompanyTitle AS c, a.q, a.gs, a.gn FROM a " . CO_APPLY . "
                              ORDER BY a.d, a.h");
         $st->execute([':start' => $start, ':end' => $end] + $idP);
         $dm = []; $dco = []; $row['dhm'] = []; $row['mmCo'] = [];
@@ -111,7 +122,7 @@ foreach (LINES as $id => $cfg) {
             if (!isset($dm[$d])) $dm[$d] = ['d' => $d, 'q' => 0, 'rej' => 0];
             $dm[$d]['q'] += $q;
             $dco[$d . "\t" . $c] = ($dco[$d . "\t" . $c] ?? 0) + $q;
-            $row['dhm'][] = [$d, (int)$r['h'], $m, $q];
+            $row['dhm'][] = [$d, (int)$r['h'], $m, $q, round((float)($r['gs'] ?? 0), 2), (int)($r['gn'] ?? 0)];
             $row['mmCo'][(string)$m] = $c;
             if ($d > $latest) $latest = $d;
         }

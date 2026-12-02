@@ -6,7 +6,7 @@ import { targetOf } from './targets';
  *   R   = oleRange(...) of the period · ids = the lines shown
  * → plain objects, no React (tests/factorDash.calc.test.js)
  */
-import { oleSum, normEntry, modelPerf, planTargetOf, oleConfig, goodOf } from './ole';
+import { oleSum, normEntry, modelPerf, planTargetOf, oleConfig, goodOf, scanCycleOf } from './ole';
 import { deptOfRow } from './deptRules';
 
 const ranT = (t) => !!t && ((t.plannedMin || 0) > 0 || (t.qty || 0) > 0);
@@ -174,15 +174,19 @@ export function modelHours(R, line, model) {
       const all = (r.models || []).filter((y) => Number(y.quantity) > 0);
       const byStd = std && all.every((y) => Number(y.std) > 0);
       const share = byStd ? (q * std) / all.reduce((a, y) => a + Number(y.quantity) * Number(y.std), 0) : q / r.qty;
-      const actSec = r.actualMin > 0 ? r.actualMin * 60 * share : null;
+      const actSec = r.actualMin > 0 ? r.actualMin * 60 * share : null;   // its share of the hour's run time
+      // 02-12-2026: its actual cycle from the scans (average gap between the line's scans ending on its pieces, stops over
+      // 3 min left out) — cycSec = pieces × that cycle; an answer without scan gaps: the run-time share as before
+      const hc = scanCycleOf(x), hasGap = x.gapN != null;
+      const cycSec = hc != null ? q * hc : hasGap ? null : actSec;
       // 01-12-2026: the model's target in the hour — its share of the hour's run-time plan (by pieces, as modelPerf); an extra
       // hour: its pieces. The hours add up to the model's target (before rounding to whole pieces).
       const tg = d.byLine[line]?.plan?.targets || {};
       const withT = (r.models || []).filter((y) => Number(y.quantity) > 0 && targetOf(tg, y.mmId));
       const tq = withT.reduce((a, y) => a + Number(y.quantity), 0);
       const tgtRaw = r.extraPlanQty > 0 ? q : r.shiftPlanQty > 0 && r.planQty > 0 && tq > 0 && targetOf(tg, x.mmId) ? (r.planQty * q) / tq : null;
-      out.push({ key: `${d.date}|${r.hour}`, date: d.date, hour: r.hour, extra: !!r.extra, qty: q, hourQty: r.qty, actSec, std, runMin: r.actualMin, idleMin: r.lossMin || 0, mixed: all.length > 1, byStd, act: actSec != null ? actSec / q : null, tgtRaw,
-        var: std && actSec != null ? (actSec / q - std) / std : null, lostMin: std && actSec != null ? (actSec - q * std) / 60 : null,
+      out.push({ key: `${d.date}|${r.hour}`, date: d.date, hour: r.hour, extra: !!r.extra, qty: q, hourQty: r.qty, actSec, std, runMin: r.actualMin, idleMin: r.lossMin || 0, mixed: all.length > 1, byStd, cycSec, actSrc: hc != null ? 'scan' : hasGap ? 'none' : 'share', act: cycSec != null ? cycSec / q : null, tgtRaw,
+        var: std && cycSec != null ? (cycSec / q - std) / std : null, lostMin: std && cycSec != null ? (cycSec - q * std) / 60 : null,
         others: (r.models || []).filter((y) => (y.model || '—') !== model && Number(y.quantity) > 0).map((y) => ({ name: y.model || '—', value: Number(y.quantity) })) });
     }
   }

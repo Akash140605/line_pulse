@@ -645,6 +645,8 @@ export function scanHourTargets(rows, byHour, base = {}, { nowMin = null, lastSc
 /** model by model (per line): pieces, std cycle, actual cycle (its share of the run time of its hours), target, time lost */
 /** fewer pieces than this in the period: the model's cycle is not judged */
 const fewPcsBelow = () => oleConfig().fewPcs || 5;   // admin: "Few pieces below" (Setup → OLE formulas)
+/** 02-12-2026: a model's actual cycle in one hour from the scans (s per piece) — null when the answer has no scan gaps for it */
+export const scanCycleOf = (x) => (Number(x?.gapN) > 0 && Number(x?.gapSec) > 0 ? Number(x.gapSec) / Number(x.gapN) : null);
 export function modelPerf(R, ids) {
   const m = new Map();
   const keyOf = (l, x) => `${l}|${x.model || `#${x.mmId}`}`;
@@ -681,8 +683,13 @@ export function modelPerf(R, ids) {
     for (const x of r.models || []) {
       const q = Number(x.quantity) || 0; if (!q) continue;
       const k = keyOf(l, x);
-      const o = m.get(k) || { key: k, line: String(l), model: x.model || '—', qty: 0, actSec: 0, stdSec: 0, stdQty: 0 };
+      const o = m.get(k) || { key: k, line: String(l), model: x.model || '—', qty: 0, actSec: 0, stdSec: 0, stdQty: 0, cycSec: 0, cycQty: 0 };
       o.qty += q; o.actSec += r.actualMin * 60 * (byStd ? (q * Number(x.std)) / den : q / r.qty);
+      // 02-12-2026 (plant: "take the actual from the scans — such a variance cannot be"): the model's actual cycle in the
+      // hour = the average gap between the line's scans that ended on its pieces (a gap over 3 min is a stop, not a cycle).
+      // Its run-time share (actSec) stays its run time; the cycle, Var. and Time Lost come from the scans.
+      const hc = scanCycleOf(x);
+      if (hc != null) { o.cycSec += q * hc; o.cycQty += q; }
       if (x.std) { o.stdSec += q * x.std; o.stdQty += q; }
       m.set(k, o);
     }
@@ -692,13 +699,16 @@ export function modelPerf(R, ids) {
     // that cycle is now shown as its Std (marked), so Std, Var., Target and Achieved all rest on the same cycle
     const tc = !o0.stdQty ? tgCyc.get(o0.key) : null;
     const o = tc > 0 ? { ...o0, stdSec: o0.qty * tc, stdQty: o0.qty, stdSrc: 'target' } : o0;
-    const std = o.stdQty ? o.stdSec / o.stdQty : null, act = o.qty ? o.actSec / o.qty : null;
+    const std = o.stdQty ? o.stdSec / o.stdQty : null;
+    const scan = o.cycQty > 0;   // the cycle from the scans; else (no scan gaps in the answer) the share of the run time
+    const act = scan ? o.cycSec / o.cycQty : o.qty ? o.actSec / o.qty : null;
     const target = planOf.has(o.key) ? (planOf.get(o.key) > 0 ? planOf.get(o.key) : null) : std ? o.actSec / std : null;   // whole pieces below
-    const lostMin = std ? (o.actSec * (o.stdQty / o.qty) - o.stdSec) / 60 : null;
+    // time lost: the pieces with a scan cycle × (actual − std) — the same as the sum of the hour-by-hour window
+    const lostMin = !std ? null : scan ? (o.cycSec - o.cycQty * std) / 60 : (o.actSec * (o.stdQty / o.qty) - o.stdSec) / 60;
     // a model with fewer than FEW_PCS pieces has no real cycle — its "actual" is only its share of the hour,
     // so its Actual CT / Var. / Target vs Actual are not judged (shown greyed, at the end); its time still counts in the totals
     const few = o.qty < fewPcsBelow();
-    return { ...o, std, act, target, short: target == null ? null : o.qty - target, ach: target ? o.qty / target : null, var: std && act ? (act - std) / std : null, lostMin, few };
+    return { ...o, std, act, target, short: target == null ? null : o.qty - target, ach: target ? o.qty / target : null, var: std && act ? (act - std) / std : null, lostMin, few, actSrc: scan ? 'scan' : 'share' };
   }).sort((a, b) => (a.few - b.few) || ((b.lostMin ?? -1e9) - (a.lostMin ?? -1e9)));
   // whole pieces per line by the largest remainder: the models' targets add up exactly to the line's plan
   const byLine = new Map();

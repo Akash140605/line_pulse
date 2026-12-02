@@ -389,7 +389,9 @@ export default function FactorDashboardPage({ factor = 'A' }) {
             const mhSel = 'h-8 rounded-md border border-slate-300 bg-white px-2 text-fs-13';
             // 27-11-2026: total of the hours shown (the same figures as the rows)
             const tq = hs.reduce((a, h) => a + h.qty, 0), tSec = hs.reduce((a, h) => a + (h.actSec || 0), 0), tStd = hs.reduce((a, h) => a + (h.std ? h.qty * h.std : 0), 0);
-            const tAct = tq ? tSec / tq : null, tStdCt = tq && tStd ? tStd / tq : null, tVar = tAct != null && tStdCt ? (tAct - tStdCt) / tStdCt : null;
+            // 02-12-2026: the actual cycle from the scans (hours with scan cycles); Run Time stays the run-time share
+            const cH = hs.filter((h) => h.cycSec != null), cQ = cH.reduce((a, h) => a + h.qty, 0);
+            const tAct = cQ ? cH.reduce((a, h) => a + h.cycSec, 0) / cQ : null, tStdCt = tq && tStd ? tStd / tq : null, tVar = tAct != null && tStdCt ? (tAct - tStdCt) / tStdCt : null;
             const tLost = hs.reduce((a, h) => a + Math.max(0, h.lostMin || 0), 0);
             const vText = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`);
             return (
@@ -417,7 +419,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                           <td className={`${td} text-right font-mono`}>{nf(h.hourQty)}</td>
                           <td className={`${td} text-right font-mono`} title={h.idleMin ? `${Math.round(h.idleMin)} min idle taken out` : ''}>{h.runMin == null ? '—' : `${Math.round(h.runMin)} min`}{h.idleMin >= 1 && <span className="ml-1 text-fs-11 text-slate-500">(−{Math.round(h.idleMin)} idle)</span>}</td>
                           <td className={`${td} text-right font-mono`}>{sec(h.std)}</td>
-                          <td className={`${td} text-right font-mono ${h.var > 0.005 ? 'font-bold text-red-700' : 'text-emerald-700'}`}>{sec(h.act)}{h.mixed && <sup className="ml-0.5 text-slate-500" title="hour with other models: run time shared by std time">*</sup>}</td>
+                          <td className={`${td} text-right font-mono ${h.var > 0.005 ? 'font-bold text-red-700' : 'text-emerald-700'}`}>{sec(h.act)}{h.mixed && h.actSrc !== 'scan' && <sup className="ml-0.5 text-slate-500" title="hour with other models: run time shared by std time">*</sup>}</td>
                           <td className={`${td} text-right font-mono ${h.var > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{vText(h.var)}</td>
                           <td className={`${td} text-right font-mono ${h.lostMin >= 1 ? 'font-bold text-red-700' : 'text-slate-500'}`}>{h.lostMin == null ? '—' : dur(Math.max(0, h.lostMin))}</td>
                           <td className={td}>{h.others.map((o) => <div key={o.name} className="whitespace-nowrap"><span className="font-mono font-semibold">{o.name}</span> <span className="text-fs-12 text-slate-500">{nf(o.value)} pcs</span></div>)}</td>

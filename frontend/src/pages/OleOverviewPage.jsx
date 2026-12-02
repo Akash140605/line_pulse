@@ -1152,7 +1152,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
               raw.map((v, i) => [v == null ? -1 : v - Math.floor(v), i]).sort((p, q) => q[0] - p[0]).forEach(([f, i]) => { if (left > 0 && f >= 0) { base[i] += 1; left -= 1; } });
               return hs0.map((h, i) => ({ ...h, target: base[i] }));
             })();
-            const q = hs.reduce((a, h) => a + h.qty, 0), aS = hs.reduce((a, h) => a + (h.actSec || 0), 0);
+            const q = hs.reduce((a, h) => a + h.qty, 0), aS = hs.reduce((a, h) => a + (h.cycSec || 0), 0), aQ = hs.reduce((a, h) => a + (h.cycSec != null ? h.qty : 0), 0);   // 02-12-2026: actual cycle from the scans
             const sQ = hs.filter((h) => h.std).reduce((a, h) => a + h.qty, 0), sS = hs.filter((h) => h.std).reduce((a, h) => a + h.qty * h.std, 0);
             const lost = hs.reduce((a, h) => a + (h.lostMin || 0), 0);
             return (
@@ -1172,7 +1172,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     { k: 'var', label: 'Var.', right: true, render: (r) => varCell(r.var) },
                     { k: 'lost', label: 'Time Lost', right: true, render: (r) => lostCell(r.lostMin) },
                     { k: 'others', label: 'Other Models In The Hour', render: (r) => modelsCell(r.others, 'pcs', 2, co) }]}
-                    total={{ date: 'Total', qty: nf(q), target: m.target == null ? '—' : nf(m.target), ach: m.target ? achChip(q / m.target) : '—', std: secText(sQ ? sS / sQ : null), act: secText(q ? aS / q : null), lost: lostCell(lost) }} />}
+                    total={{ date: 'Total', qty: nf(q), target: m.target == null ? '—' : nf(m.target), ach: m.target ? achChip(q / m.target) : '—', std: secText(sQ ? sS / sQ : null), act: secText(aQ ? aS / aQ : null), lost: lostCell(lost) }} />}
               </Window>
             );
           })()}

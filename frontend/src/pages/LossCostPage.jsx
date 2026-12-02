@@ -248,7 +248,7 @@ export default function LossCostPage() {
             </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-fs-13" data-testid="lc-tree-table">
-                <thead><tr><th className={`${th} text-left`}>Profit / Loss</th><th className={`${th} text-right`} style={{ width: 150 }} title="Availability and Performance: lost hours · Quality: reworked pieces">Lost time (Quality: pieces)</th><th className={`${th} text-right`} style={{ width: 130 }}>₹</th><th className={`${th} text-right`} style={{ width: 90 }}>% of total</th><th className={`${th} text-left`} style={{ width: '26%' }}>Share</th></tr></thead>
+                <thead><tr><th className={`${th} text-left`}>Profit / Loss</th><th className={`${th} text-right`} style={{ width: 150 }} title="Availability and Performance: lost hours · Quality: reworked pieces">Lost time (Quality: pieces)</th><th className={`${th} text-right`} style={{ width: 130 }}>₹</th></tr></thead>
                 <tbody>
                   {X.tree.map((K) => {
                     const color = C[K.key]; const u = (q) => (K.unit === 'min' ? hrs(q) : `${nf(q)} pcs`); const pct = (v) => (t.lossRs > 0 ? `${((v / t.lossRs) * 100).toFixed(1)}%` : '—');
@@ -257,28 +257,28 @@ export default function LossCostPage() {
                     return (
                       <React.Fragment key={K.key}>
                         <tr className="font-extrabold" data-testid={`lc-tree-${K.key}`} style={{ background: '#F1F5F9', borderTop: '2px solid #CBD5E1' }}>
-                          <td className={td} style={{ borderLeft: `5px solid ${color}` }}>{K.name}</td><td className={`${td} text-right font-mono`}>{u(K.qty)}</td><td className={`${td} text-right font-mono`}>{pl(K.rs)}</td><td className={`${td} text-right font-mono`}>{pct(K.rs)}</td><td className={td}>{bar(K.rs, color)}</td>
+                          <td className={td} style={{ borderLeft: `5px solid ${color}` }}>{K.name}</td><td className={`${td} text-right font-mono`}>{u(K.qty)}</td><td className={`${td} text-right font-mono`}>{pl(K.rs)}</td>
                         </tr>
-                        {!K.rows.length && <tr><td className={`${td} text-slate-500`} colSpan={5} style={{ paddingLeft: 28 }}>{K.key === 'A' ? 'No idle time in the period.' : K.key === 'P' ? (K.rs < 0 ? 'The line ran faster than its target while running — a gain, not a loss.' : 'No time lost while running in the period.') : 'No rework entered in the period.'}</td></tr>}
+                        {!K.rows.length && <tr><td className={`${td} text-slate-500`} colSpan={3} style={{ paddingLeft: 28 }}>{K.key === 'A' ? 'No idle time in the period.' : K.key === 'P' ? (K.rs < 0 ? 'The line ran faster than its target while running — a gain, not a loss.' : 'No time lost while running in the period.') : 'No rework entered in the period.'}</td></tr>}
                         {rows.map((r) => { const id = `${K.key}|${r.name}`; const isOpen = treeOpen === 'all' || treeOpen.has(id); const has = r.rows.length > 0; return (
                           <React.Fragment key={id}>
                             <tr data-testid="lc-tree-row" role={has ? 'button' : undefined} tabIndex={has ? 0 : undefined} aria-expanded={has ? isOpen : undefined} onClick={has ? () => toggleTree(id) : undefined} onKeyDown={has ? (e) => e.key === 'Enter' && toggleTree(id) : undefined} className={has ? 'cursor-pointer hover:bg-sky-50' : ''}>
                               <td className={`${td} font-semibold text-slate-800`} style={{ paddingLeft: 24 }}><span className="inline-block text-slate-500" style={{ width: 16 }}>{has ? (isOpen ? '▾' : '▸') : ''}</span>{r.name}</td>
-                              <td className={`${td} text-right font-mono`}>{u(r.qty)}</td><td className={`${td} text-right font-mono font-bold text-slate-900`}>{pl(r.rs)}</td><td className={`${td} text-right font-mono`}>{pct(r.rs)}</td><td className={td}>{bar(r.rs, /^(Not written|Other|Not entered|Short of)/.test(r.name) ? '#94A3B8' : color, 0.8)}</td>
+                              <td className={`${td} text-right font-mono`}>{u(r.qty)}</td><td className={`${td} text-right font-mono font-bold text-slate-900`}>{pl(r.rs)}</td>
                             </tr>
                             {isOpen && r.rows.map((x) => (
                               <tr key={`${id}|${x.name}`} data-testid="lc-tree-leaf" className="text-slate-700">
-                                <td className={td} style={{ paddingLeft: 58 }}>{x.name}</td><td className={`${td} text-right font-mono`}>{u(x.qty)}</td><td className={`${td} text-right font-mono`}>{pl(x.rs)}</td><td className={`${td} text-right font-mono`}>{pct(x.rs)}</td><td className={td}>{bar(x.rs, color, 0.45)}</td>
+                                <td className={td} style={{ paddingLeft: 58 }}>{x.name}</td><td className={`${td} text-right font-mono`}>{u(x.qty)}</td><td className={`${td} text-right font-mono`}>{pl(x.rs)}</td>
                               </tr>))}
                           </React.Fragment>); })}
-                        {K.rows.length > 8 && <tr><td className={td} colSpan={5} style={{ paddingLeft: 40 }}><button type="button" onClick={() => setTreeMore((o) => { const n = new Set(o); if (n.has(K.key)) n.delete(K.key); else n.add(K.key); return n; })} className="text-fs-13 font-bold text-blue-800 hover:underline">{more ? 'Show the top 8 only' : `+ ${K.rows.length - 8} more`}</button></td></tr>}
+                        {K.rows.length > 8 && <tr><td className={td} colSpan={3} style={{ paddingLeft: 40 }}><button type="button" onClick={() => setTreeMore((o) => { const n = new Set(o); if (n.has(K.key)) n.delete(K.key); else n.add(K.key); return n; })} className="text-fs-13 font-bold text-blue-800 hover:underline">{more ? 'Show the top 8 only' : `+ ${K.rows.length - 8} more`}</button></td></tr>}
                       </React.Fragment>);
                   })}
                 </tbody>
                 {/* 02-12-2026 (plant): the total at the bottom */}
                 <tfoot>
-                  <tr className="font-extrabold" style={{ background: '#1F3864', color: '#fff' }} data-testid="lc-tree-total">
-                    <td className="px-2 py-1.5">Total</td><td className="px-2 py-1.5 text-right font-mono" title="Lost time: idle time + the time lost while running (minus: made up). The reworked pieces are counted under Quality.">{hrs(t.idleMin + (t.perfMin || 0))}</td><td className="px-2 py-1.5 text-right font-mono">{pl(t.lossRs, { dark: true })}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td className="px-2 py-1.5" />
+                  <tr className="font-extrabold" style={{ background: '#EAF2FB', color: '#1F3864', borderTop: '2px solid #1F3864' }} data-testid="lc-tree-total">
+                    <td className="px-2 py-1.5">Total</td><td className="px-2 py-1.5 text-right font-mono" title="Lost time: idle time + the time lost while running (minus: made up). The reworked pieces are counted under Quality.">{hrs(t.idleMin + (t.perfMin || 0))}</td><td className="px-2 py-1.5 text-right font-mono">{pl(t.lossRs)}</td>
                   </tr>
                 </tfoot>
               </table>

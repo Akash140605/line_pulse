@@ -657,13 +657,15 @@ function DayPlanBar({ p, small: small0 = false }) {
   const nfI = (v) => Number(v || 0).toLocaleString('en-IN');
   // 02-12-2026 (plant: "Today plan is cut off" on the four-line wall): the box takes the height of the hour bars — when that is
   // short, everything in it is set smaller so the rows, the bar and the % all show
-  const boxRef = useRef(null);
   const [boxH, setBoxH] = useState(0);
-  useEffect(() => {
-    const el = boxRef.current; if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(() => setBoxH(el.clientHeight)); ro.observe(el); setBoxH(el.clientHeight);
-    return () => ro.disconnect();
+  // a callback ref: the box element changes when the layout switches (bars / rows), so the observer follows the element now shown
+  const roRef = useRef(null);
+  const boxRef = React.useCallback((el) => {
+    roRef.current?.disconnect(); roRef.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setBoxH(el.clientHeight)); ro.observe(el); roRef.current = ro; setBoxH(el.clientHeight);
   }, []);
+  useEffect(() => () => roRef.current?.disconnect(), []);
   const small = small0 || (boxH > 0 && boxH < 170);
   const tiny = boxH > 0 && boxH < 112;
   const ultra = boxH > 0 && boxH < 92;   // zoomed in further: the bar goes too (the rows and the % stay)   // a very short card (browser zoomed in): the rows tighter, the day % only in the tooltip
@@ -701,6 +703,31 @@ function DayPlanBar({ p, small: small0 = false }) {
       <span className="font-mono font-extrabold tabular-nums whitespace-nowrap" style={{ color: color || '#334155', fontSize: tiny ? 14 : small ? 16 : 19, lineHeight: tiny ? '14px' : small ? '18px' : '22px' }}>{nfI(v)}</span>
     </div>
   );
+  // 02-12-2026 (plant: "as before — the vertical bar graph" on the two-line cards): a tall box shows Plan · Target · Actual as
+  // three standing bars (numbers on top); a short box (the four-line wall, zoomed in) keeps the rows
+  if (!small) {
+    const h = (v) => Math.max(v > 0 ? 2 : 0, Math.min(100, (v / p.plan) * 100));
+    const cols3 = [['Plan', p.plan, TARGET_GREY, '#334155'], ...(showNow ? [['Target', p.should, NOW_C, NOW_C]] : []), ['Actual', p.made, col, col]];
+    const W3 = cols3.length === 3 ? '30%' : '40%';
+    return (
+      <div ref={boxRef} data-testid="day-plan" className="lp-dayplan shrink-0 flex flex-col px-2 py-1.5" style={{ width: 176 }}
+        title={`Assembly plan of the day: ${nfI(p.plan)} pcs${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
+        <div className="shrink-0 text-center leading-none"><span className="font-extrabold uppercase tracking-wide whitespace-nowrap" style={{ fontSize: 12, color: '#5B6B82', letterSpacing: '.07em' }}>Today plan</span></div>
+        <div className="mt-1 flex shrink-0 justify-center gap-1 font-mono leading-none">
+          {cols3.map(([k, v, , ink]) => <span key={k} data-testid={k === 'Target' ? 'day-plan-now' : k === 'Actual' ? 'day-plan-made-v' : 'day-plan-plan'} className="text-center font-extrabold tabular-nums whitespace-nowrap" style={{ width: W3, color: ink, fontSize: 13 }}>{nfI(v)}</span>)}
+        </div>
+        <div className="relative mt-0.5 flex min-h-0 flex-1 items-end justify-center gap-1">
+          {cols3.map(([k, v, bg]) => <div key={k} className="rounded-t transition-all duration-500" data-testid={k === 'Actual' ? 'day-plan-made' : undefined} data-ahead={k === 'Actual' ? (ahead ? '1' : '0') : undefined} style={{ width: W3, height: `${h(v)}%`, background: bg }} />)}
+        </div>
+        <div className="mt-0.5 flex shrink-0 justify-center gap-1 font-sans text-fs-11 font-bold leading-none">
+          {cols3.map(([k, , , ink]) => <span key={k} className="text-center" style={{ width: W3, color: k === 'Plan' ? '#64748B' : ink }}>{k}</span>)}
+        </div>
+        <div data-testid="day-plan-pct" className="lp-pill mx-auto mt-1 shrink-0 text-center font-mono text-fs-14 font-extrabold leading-tight whitespace-nowrap" data-ach={ahead ? '#16A34A' : undefined}
+          style={{ color: band === 'ok' ? '#059669' : band === 'mid' ? '#B45309' : '#DC2626', background: band === 'ok' ? '#16A34A1F' : band === 'mid' ? '#F59E0B26' : '#DC26261A' }}>{pct}% <span className="font-sans text-fs-11 font-bold">{showNow ? 'of target' : 'achieved'}</span></div>
+        {showNow && <div data-testid="day-plan-day" className="mt-0.5 shrink-0 text-center font-mono font-bold leading-tight text-slate-500 whitespace-nowrap" style={{ fontSize: 11 }}>{diff >= 0 ? '+' : '−'}{nfI(Math.abs(diff))} · {Math.round((p.made / p.plan) * 100)}% of day</div>}
+      </div>
+    );
+  }
   return (
     <div ref={boxRef} data-testid="day-plan" className={`lp-dayplan shrink-0 flex flex-col justify-center overflow-hidden ${small ? 'px-1.5' : 'gap-0.5 px-2 py-1.5'}`} style={{ width: small ? 150 : 176, paddingTop: ultra ? 0 : small ? 2 : undefined, paddingBottom: ultra ? 0 : small ? 2 : undefined }}
       title={`Assembly plan of the day: ${nfI(p.plan)} pcs${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>

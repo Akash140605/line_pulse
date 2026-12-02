@@ -94,7 +94,7 @@ function auth_user_pages(array $u): array
 {
     if (($u['role'] ?? '') !== 'management') return [];
     $out = [];
-    foreach ((array)($u['pages'] ?? []) as $p) { $p = (string)$p; if (preg_match('/^[a-z]{2,20}$/', $p) && !in_array($p, $out, true)) $out[] = $p; }
+    foreach ((array)($u['pages'] ?? []) as $p) { $p = (string)$p; if (preg_match('/^[a-z][a-z0-9]{1,19}$/', $p) && !in_array($p, $out, true)) $out[] = $p; }
     return $out;
 }
 

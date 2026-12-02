@@ -36,7 +36,7 @@ if (($me['role'] ?? '') === 'tv') { echo json_encode(['ok' => true, 'skipped' =>
 $action = (string)($body['action'] ?? '');
 if ($action === 'view') {
     $page = (string)($body['page'] ?? '');
-    if (!preg_match('/^[a-z]{2,20}$/', $page)) store_fail(400, 'page must be a page id');
+    if (!preg_match('/^[a-z][a-z0-9]{1,19}$/', $page)) store_fail(400, 'page must be a page id');
     $e = ['ev' => 'view'] + activity_who($me) + ['page' => $page, 'title' => activity_txt($body['title'] ?? '', 60)];
     $line = (string)($body['line'] ?? '');
     if (preg_match('/^(all|\d{1,2})$/', $line)) $e['line'] = $line;

@@ -35,9 +35,9 @@ const DAY_TIP = {
   'Tgt UPPH': 'Target ÷ man-hours', 'Ach UPPH': 'Made ÷ man-hours',
   'Time loss ₹': '(Target − Made) ÷ Tgt UPPH × ₹ per man-hour — minus: more made than the target',
   'Idle time': 'Minutes the line stood (as on the Availability dashboard)',
-  'Availability ₹': 'Idle min ÷ 60 × manpower × ₹ per man-hour: the man-hours the line stood',
-  'Performance ₹': 'Time loss ₹ − Availability ₹: lost while the line ran (minus: it ran faster than the target and made up idle time)',
-  'Rework pcs': 'Reworked pieces (Quality entry); rejected pieces are not costed', 'Quality ₹': 'Reworked pieces × ₹ per piece', 'Loss ₹': 'Time loss ₹ + Quality ₹', 'Profit / Loss ₹': 'Time loss ₹ + Quality ₹ — Loss in red, Profit (made more than the target) in green',
+  'Availability Loss ₹': 'Idle min ÷ 60 × manpower × ₹ per man-hour: the man-hours the line stood',
+  'Performance Loss ₹': 'Time loss ₹ − Availability ₹: lost while the line ran (minus: it ran faster than the target and made up idle time)',
+  'Rework pcs': 'Reworked pieces (Quality entry); rejected pieces are not costed', 'Quality Loss ₹': 'Reworked pieces × ₹ per piece', 'Loss ₹': 'Time loss ₹ + Quality ₹', 'Profit / Loss ₹': 'Time loss ₹ + Quality ₹ — Loss in red, Profit (made more than the target) in green',
 };
 const minus = (v) => (v != null && Math.round(v) < 0 ? { color: '#047857' } : undefined);   // a gain (more made than the target) in green
 /** 02-12-2026 (plant: "profit green, loss red" — then "write it in the heading, keep it standard"): a ₹ figure in red (loss) or
@@ -172,7 +172,7 @@ export default function LossCostPage() {
               <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">Profit &amp; loss matrix · line × kind <span className="ml-2 text-fs-12 font-bold"><span style={{ color: '#047857' }}>Profit</span> · <span style={{ color: '#B91C1C' }}>Loss</span></span> <span className="ml-2 text-fs-12 font-semibold text-slate-500">click a line for its day-by-day calculation</span></h3>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-13" data-testid="lc-matrix">
-                  <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-right`}>OLE</th><th className={`${th} text-right`}>A %</th><th className={`${th} text-right`}>P %</th><th className={`${th} text-right`}>Q %</th><th className={`${th} text-right`} title="Target pieces ÷ man-hours (manpower × hours planned)">Tgt UPPH</th><th className={`${th} text-right`} title="Pieces made ÷ man-hours">Ach UPPH</th><th className={`${th} text-right`}>Availability ₹</th><th className={`${th} text-right`}>Performance ₹</th><th className={`${th} text-right`}>Quality ₹</th><th className={`${th} text-right`}>Profit / Loss</th><th className={`${th} text-right`} title="People on the line: average of the Morning entries of the period">Avg manpower</th></tr></thead>
+                  <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-right`}>OLE</th><th className={`${th} text-right`}>A %</th><th className={`${th} text-right`}>P %</th><th className={`${th} text-right`}>Q %</th><th className={`${th} text-right`} title="Target pieces ÷ man-hours (manpower × hours planned)">Tgt UPPH</th><th className={`${th} text-right`} title="Pieces made ÷ man-hours">Ach UPPH</th><th className={`${th} text-right`}>Availability Loss ₹</th><th className={`${th} text-right`}>Performance Loss ₹</th><th className={`${th} text-right`}>Quality Loss ₹</th><th className={`${th} text-right`}>Profit / Loss</th><th className={`${th} text-right`} title="People on the line: average of the Morning entries of the period">Avg manpower</th></tr></thead>
                   <tbody>
                     {X.lines.map((x) => (
                       <React.Fragment key={x.line}>
@@ -199,7 +199,7 @@ export default function LossCostPage() {
                 </div>
                 <div className="overflow-auto" style={{ maxHeight: 340 }}>
                   <table className="w-full border-collapse text-fs-13">
-                    <thead><tr>{['Date', 'Manpower', 'Man-hours', 'Target', 'Made', 'Tgt UPPH', 'Ach UPPH', 'Time loss ₹', 'Idle time', 'Availability ₹', 'Performance ₹', 'Rework pcs', 'Quality ₹', 'Profit / Loss ₹'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }} title={DAY_TIP[h]}>{h}</th>)}</tr></thead>
+                    <thead><tr>{['Date', 'Manpower', 'Man-hours', 'Target', 'Made', 'Tgt UPPH', 'Ach UPPH', 'Time loss ₹', 'Idle time', 'Availability Loss ₹', 'Performance Loss ₹', 'Rework pcs', 'Quality Loss ₹', 'Profit / Loss ₹'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }} title={DAY_TIP[h]}>{h}</th>)}</tr></thead>
                     <tbody>
                       {x.days.map((d) => (
                         <tr key={d.date} data-testid="lc-day">

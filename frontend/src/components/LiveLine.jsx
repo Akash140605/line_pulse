@@ -664,11 +664,13 @@ function DayPlanBar({ p, small: small0 = false }) {
     const ro = new ResizeObserver(() => setBoxH(el.clientHeight)); ro.observe(el); setBoxH(el.clientHeight);
     return () => ro.disconnect();
   }, []);
-  const small = small0 || (boxH > 0 && boxH < 150);
+  const small = small0 || (boxH > 0 && boxH < 170);
+  const tiny = boxH > 0 && boxH < 125;
+  const ultra = boxH > 0 && boxH < 100;   // zoomed in further: the bar goes too (the rows and the % stay)   // a very short card (browser zoomed in): the rows tighter, the day % only in the tooltip
   // 02-12-2026 (plant: "when a line has no plan, say No plan on Line 3 — whichever line"): no Assembly plan for this line today
   if (p.none) {
     return (
-      <div ref={boxRef} data-testid="day-plan-none" className={`lp-dayplan lp-tile shrink-0 flex flex-col items-center ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 112 : 124 }}
+      <div ref={boxRef} data-testid="day-plan-none" className={`lp-dayplan lp-tile shrink-0 flex flex-col items-center ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 150 : 176 }}
         title={`No Assembly plan for Line ${p.line} today (Assembly plan page)`}>
         <span className="text-fs-11 font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap">Today plan</span>
         <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center">
@@ -692,25 +694,29 @@ function DayPlanBar({ p, small: small0 = false }) {
   const diff = p.made - (showNow ? p.should : p.plan);
   const row = (label, v, color, tid) => (
     <div className="flex items-baseline justify-between gap-1 leading-tight" data-testid={tid}>
-      <span className="font-sans font-bold" style={{ color: color || '#64748B', fontSize: small ? 10 : 11 }}>{label}</span>
-      <span className="font-mono font-extrabold tabular-nums whitespace-nowrap" style={{ color: color || '#334155', fontSize: small ? 12 : 14, lineHeight: small ? '14px' : undefined }}>{nfI(v)}</span>
+      <span className="font-sans font-bold" style={{ color: color || '#64748B', fontSize: tiny ? 11 : small ? 12 : 13 }}>{label}</span>
+      <span className="font-mono font-extrabold tabular-nums whitespace-nowrap" style={{ color: color || '#334155', fontSize: tiny ? 14 : small ? 16 : 19, lineHeight: tiny ? '14px' : small ? '18px' : '22px' }}>{nfI(v)}</span>
     </div>
   );
   return (
-    <div ref={boxRef} data-testid="day-plan" className={`lp-dayplan lp-tile shrink-0 flex flex-col justify-center overflow-hidden ${small ? 'px-1.5' : 'gap-0.5 px-2 py-1.5'}`} style={{ width: small ? 112 : 124, paddingTop: small ? 2 : undefined, paddingBottom: small ? 2 : undefined }}
+    <div ref={boxRef} data-testid="day-plan" className={`lp-dayplan lp-tile shrink-0 flex flex-col justify-center overflow-hidden ${small ? 'px-1.5' : 'gap-0.5 px-2 py-1.5'}`} style={{ width: small ? 150 : 176, paddingTop: ultra ? 0 : small ? 2 : undefined, paddingBottom: ultra ? 0 : small ? 2 : undefined }}
       title={`Assembly plan of the day: ${nfI(p.plan)} pcs${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
-      <div className="shrink-0 text-center leading-none"><span className="font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap" style={{ fontSize: small ? 9 : 11 }}>Today plan</span></div>
-      {row('Plan', p.plan, null, 'day-plan-plan')}
+      {!tiny && <div className="shrink-0 text-center leading-none"><span className="font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap" style={{ fontSize: small ? 11 : 12 }}>Today plan</span></div>}
+      {row(tiny ? 'Plan (day)' : 'Plan', p.plan, null, 'day-plan-plan')}
       {showNow && row('Target', p.should, NOW_C, 'day-plan-now')}
-      {row('Actual', p.made, col, 'day-plan-made-v')}
+      {row(ultra ? `Actual ${pct}%` : 'Actual', p.made, col, 'day-plan-made-v')}
+      {!ultra && (<>
       {/* the day's plan across; the target marked; the actual filled */}
-      <div className="relative w-full shrink-0 overflow-hidden rounded-full" style={{ background: "#E2E8F0", margin: small ? "1px 0" : "2px 0", height: small ? 6 : 10 }} aria-hidden="true">
+      <div className="relative w-full shrink-0 overflow-hidden rounded-full" style={{ background: "#E2E8F0", margin: tiny ? "1px 0" : small ? "2px 0" : "3px 0", height: tiny ? 6 : small ? 8 : 12 }} aria-hidden="true">
         <div className="absolute inset-y-0 left-0 rounded-full transition-all duration-500" data-testid="day-plan-made" data-ahead={ahead ? '1' : '0'} style={{ width: `${w(p.made)}%`, background: col }} />
         {showNow && <div className="absolute inset-y-0" style={{ left: `calc(${w(p.should)}% - 1px)`, width: 3, background: NOW_C }} />}
       </div>
-      <div data-testid="day-plan-pct" className={`lp-pill mx-auto shrink-0 text-center font-mono font-extrabold leading-tight whitespace-nowrap ${small ? 'text-fs-11' : 'text-fs-13'}`} data-ach={ahead ? '#16A34A' : undefined}
-        style={{ color: ahead ? '#059669' : '#DC2626', background: ahead ? '#16A34A1F' : '#DC26261A' }} title={showNow ? 'Actual ÷ the target so far (the Today Target of the line)' : 'Actual ÷ plan of the day'}>{pct}% <span className="font-sans text-fs-10 font-bold">{showNow ? 'of target' : 'achieved'}</span></div>
-      {showNow && <div data-testid="day-plan-day" className="shrink-0 text-center font-mono font-bold leading-tight text-slate-500 whitespace-nowrap" style={{ fontSize: small ? 9 : 10 }}>{diff >= 0 ? '+' : '−'}{nfI(Math.abs(diff))} · {Math.round((p.made / p.plan) * 100)}% of day</div>}
+      </>)}
+      {!ultra && (
+      <div data-testid="day-plan-pct" className={`lp-pill mx-auto shrink-0 text-center font-mono font-extrabold leading-tight whitespace-nowrap ${tiny ? 'text-fs-12' : small ? 'text-fs-13' : 'text-fs-15'}`} data-ach={ahead ? '#16A34A' : undefined}
+        style={{ color: ahead ? '#059669' : '#DC2626', background: ahead ? '#16A34A1F' : '#DC26261A', ...(tiny ? { padding: '0 6px', lineHeight: '14px' } : {}) }} title={showNow ? 'Actual ÷ the target so far (the Today Target of the line)' : 'Actual ÷ plan of the day'}>{pct}% <span className="font-sans text-fs-10 font-bold">{showNow ? 'of target' : 'achieved'}</span></div>
+      )}
+      {showNow && !tiny && <div data-testid="day-plan-day" className="shrink-0 text-center font-mono font-bold leading-tight text-slate-500 whitespace-nowrap" style={{ fontSize: small ? 11 : 12 }}>{diff >= 0 ? '+' : '−'}{nfI(Math.abs(diff))} · {Math.round((p.made / p.plan) * 100)}% of day</div>}
     </div>
   );
 }

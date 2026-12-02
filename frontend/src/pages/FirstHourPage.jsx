@@ -21,8 +21,11 @@ import { serverNow } from '../utils/serverTime';
  * the hours the admin switched on (Setup → Access & entry → First hour page).
  */
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
-const th = 'border-b border-slate-200 bg-slate-50 px-2 py-1.5 text-fs-12 font-extrabold text-slate-700 whitespace-nowrap';
-const td = 'border-b border-slate-100 px-2 py-1.5 whitespace-nowrap';
+const th = 'border-b border-slate-200 bg-slate-50 px-3 py-2 text-fs-13 font-extrabold text-slate-700 whitespace-nowrap';
+const td = 'border-b border-slate-100 px-3 py-2 whitespace-nowrap';
+// 02-12-2026 (plant: "take the Total out"): no 08–10 total column per line
+const SHOW_TOTAL = false;
+
 export default function FirstHourPage() {
   const today = serverToday();
   const role = useAuth()?.role;
@@ -90,7 +93,12 @@ export default function FirstHourPage() {
                     {H.map(([h, label]) => (
                       <div key={h} className="rounded-lg bg-slate-50 px-2 py-1 text-center">
                         <div className="font-mono text-fs-12 font-bold text-slate-500">{label}</div>
-                        <div className="font-mono text-fs-24 font-extrabold tabular-nums text-slate-900" data-testid={`fh-tile-${l}-${h}`}>{nf(val(latest, l, h))}</div>
+                        <div className="font-mono font-extrabold tabular-nums text-slate-900" style={{ fontSize: 34, lineHeight: 1.1 }} data-testid={`fh-tile-${l}-${h}`}>{nf(val(latest, l, h))}</div>
+                        {/* 02-12-2026 (plant: "the page looks empty"): the period's average and best day under each hour */}
+                        <div className="mt-0.5 flex justify-center gap-3 text-fs-12 font-semibold text-slate-600" data-testid={`fh-tile-${l}-${h}-avg`}>
+                          <span>Avg <b className="font-mono text-slate-800">{days(l) ? nf(Math.round(sumL(l, h) / days(l))) : '—'}</b></span>
+                          <span>Best <b className="font-mono text-emerald-700">{nf(Math.max(0, ...dates.map((d) => val(d, l, h))))}</b></span>
+                        </div>
                         {h === 9 && showTgt ? (
                           <div className="text-fs-12 font-bold text-slate-600" data-testid={`fh-tile-${l}-tgt`}>Target {tg(latest, l) == null ? '—' : nf(tg(latest, l))}{tg(latest, l) != null && <span className={`ml-1 ${achCls(ach(val(latest, l, 9), tg(latest, l)))}`}>{ach(val(latest, l, 9), tg(latest, l))}%</span>}</div>
                         ) : <div className="text-fs-11 font-semibold text-slate-500">pcs</div>}
@@ -105,13 +113,13 @@ export default function FirstHourPage() {
             <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">First hour production · day by day <span className="ml-2 text-fs-12 font-semibold text-slate-500">pieces scanned in each hour, line by line</span></h3>
             {!dates.length ? <p className="text-fs-13 font-semibold text-slate-500">No pieces in these hours in the period.</p> : (
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-fs-13" data-testid="fh-table">
+                <table className="w-full border-collapse text-fs-15" data-testid="fh-table">
                   <thead>
-                    <tr><th className={`${th} text-left`} rowSpan={2}>Date</th>{IDS.map((l) => <th key={l} className={`${th} text-center`} colSpan={H.length + (H.length > 1 ? 1 : 0) + (has9 ? 2 : 0)}>Line {l}</th>)}</tr>
+                    <tr><th className={`${th} text-left`} rowSpan={2}>Date</th>{IDS.map((l) => <th key={l} className={`${th} text-center`} colSpan={H.length + (SHOW_TOTAL && H.length > 1 ? 1 : 0) + (has9 ? 2 : 0)}>Line {l}</th>)}</tr>
                     <tr>{IDS.map((l) => (
                       <React.Fragment key={l}>
-                        {H.map(([h, label]) => <React.Fragment key={h}><th className={`${th} text-right`}>{label}</th>{h === 9 && has9 && <><th className={`${th} text-right`}>Target 09–10</th><th className={`${th} text-right`}>Ach. %</th></>}</React.Fragment>)}
-                        {H.length > 1 && <th className={`${th} text-right`}>Total</th>}
+                        {H.map(([h, label]) => <React.Fragment key={h}><th className={`${th} text-center`}>{label}</th>{h === 9 && has9 && <><th className={`${th} text-right`}>Target 09–10</th><th className={`${th} text-right`}>Ach. %</th></>}</React.Fragment>)}
+                        {SHOW_TOTAL && H.length > 1 && <th className={`${th} text-right`}>Total</th>}
                       </React.Fragment>))}</tr>
                   </thead>
                   <tbody>
@@ -120,8 +128,8 @@ export default function FirstHourPage() {
                         <td className={`${td} font-bold text-slate-800`}>{dmy(d)}</td>
                         {IDS.map((l) => (
                           <React.Fragment key={l}>
-                            {H.map(([h]) => <React.Fragment key={h}><td className={`${td} text-right font-mono tabular-nums ${val(d, l, h) ? 'text-slate-900' : 'text-slate-400'}`}>{nf(val(d, l, h))}</td>{h === 9 && has9 && <><td className={`${td} text-right font-mono tabular-nums text-slate-600`} data-testid="fh-tgt">{tg(d, l) == null ? '—' : nf(tg(d, l))}</td><td className={`${td} text-right font-mono font-bold tabular-nums ${achCls(ach(val(d, l, 9), tg(d, l)))}`}>{ach(val(d, l, 9), tg(d, l)) == null ? '—' : `${ach(val(d, l, 9), tg(d, l))}%`}</td></>}</React.Fragment>)}
-                            {H.length > 1 && <td className={`${td} text-right font-mono font-bold tabular-nums`}>{nf(H.reduce((a, [h]) => a + val(d, l, h), 0))}</td>}
+                            {H.map(([h]) => <React.Fragment key={h}><td className={`${td} text-center font-mono font-semibold tabular-nums ${val(d, l, h) ? 'text-slate-900' : 'text-slate-400'}`}>{nf(val(d, l, h))}</td>{h === 9 && has9 && <><td className={`${td} text-right font-mono tabular-nums text-slate-600`} data-testid="fh-tgt">{tg(d, l) == null ? '—' : nf(tg(d, l))}</td><td className={`${td} text-right font-mono font-bold tabular-nums ${achCls(ach(val(d, l, 9), tg(d, l)))}`}>{ach(val(d, l, 9), tg(d, l)) == null ? '—' : `${ach(val(d, l, 9), tg(d, l))}%`}</td></>}</React.Fragment>)}
+                            {SHOW_TOTAL && H.length > 1 && <td className={`${td} text-right font-mono font-bold tabular-nums`}>{nf(H.reduce((a, [h]) => a + val(d, l, h), 0))}</td>}
                           </React.Fragment>))}
                       </tr>
                     ))}
@@ -131,16 +139,16 @@ export default function FirstHourPage() {
                       <td className={td}>Total</td>
                       {IDS.map((l) => (
                         <React.Fragment key={l}>
-                          {H.map(([h]) => <React.Fragment key={h}><td className={`${td} text-right font-mono tabular-nums`}>{nf(sumL(l, h))}</td>{h === 9 && has9 && <><td className={`${td} text-right font-mono tabular-nums`}>{nf(sumT(l))}</td><td className={`${td} text-right font-mono tabular-nums ${achCls(ach(sumQT(l), sumT(l)))}`}>{ach(sumQT(l), sumT(l)) == null ? '—' : `${ach(sumQT(l), sumT(l))}%`}</td></>}</React.Fragment>)}
-                          {H.length > 1 && <td className={`${td} text-right font-mono tabular-nums`}>{nf(H.reduce((a, [h]) => a + sumL(l, h), 0))}</td>}
+                          {H.map(([h]) => <React.Fragment key={h}><td className={`${td} text-center font-mono tabular-nums`}>{nf(sumL(l, h))}</td>{h === 9 && has9 && <><td className={`${td} text-right font-mono tabular-nums`}>{nf(sumT(l))}</td><td className={`${td} text-right font-mono tabular-nums ${achCls(ach(sumQT(l), sumT(l)))}`}>{ach(sumQT(l), sumT(l)) == null ? '—' : `${ach(sumQT(l), sumT(l))}%`}</td></>}</React.Fragment>)}
+                          {SHOW_TOTAL && H.length > 1 && <td className={`${td} text-right font-mono tabular-nums`}>{nf(H.reduce((a, [h]) => a + sumL(l, h), 0))}</td>}
                         </React.Fragment>))}
                     </tr>
                     <tr className="bg-slate-50 font-semibold text-slate-700">
                       <td className={td} title="Average of the days the line made pieces in these hours">Average a day</td>
                       {IDS.map((l) => (
                         <React.Fragment key={l}>
-                          {H.map(([h]) => <React.Fragment key={h}><td className={`${td} text-right font-mono tabular-nums`}>{days(l) ? nf(Math.round(sumL(l, h) / days(l))) : '—'}</td>{h === 9 && has9 && <><td className={`${td} text-right font-mono tabular-nums`}>{tDays(l) ? nf(Math.round(sumT(l) / tDays(l))) : '—'}</td><td className={td} /></>}</React.Fragment>)}
-                          {H.length > 1 && <td className={`${td} text-right font-mono tabular-nums`}>{days(l) ? nf(Math.round(H.reduce((a, [h]) => a + sumL(l, h), 0) / days(l))) : '—'}</td>}
+                          {H.map(([h]) => <React.Fragment key={h}><td className={`${td} text-center font-mono tabular-nums`}>{days(l) ? nf(Math.round(sumL(l, h) / days(l))) : '—'}</td>{h === 9 && has9 && <><td className={`${td} text-right font-mono tabular-nums`}>{tDays(l) ? nf(Math.round(sumT(l) / tDays(l))) : '—'}</td><td className={td} /></>}</React.Fragment>)}
+                          {SHOW_TOTAL && H.length > 1 && <td className={`${td} text-right font-mono tabular-nums`}>{days(l) ? nf(Math.round(H.reduce((a, [h]) => a + sumL(l, h), 0) / days(l))) : '—'}</td>}
                         </React.Fragment>))}
                     </tr>
                   </tfoot>

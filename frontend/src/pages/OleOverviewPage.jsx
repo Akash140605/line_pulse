@@ -855,8 +855,8 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           <div className="flex flex-wrap items-center gap-2">{tabs}<PeriodBar header today={today} range={range0} setRange={setRange} text={periodText} busy={busy} yearMode={yearMode} trend={mode !== 'year' && !oneDay ? { value: grain, set: setGrain } : null} />{!aslot && acts}</div>, slot)}</>);
         return (
           <div className="flex min-w-0 flex-col gap-2 lp-filterbar rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
-            {tabs}
-            {acts}
+            {/* 02-12-2026: the line tabs and the Day by day button on one row (the button sat alone on a row when zoomed in) */}
+            <div className="flex flex-wrap items-center justify-between gap-2">{tabs}{acts}</div>
             <PeriodBar today={today} range={range0} setRange={setRange} text={periodText} busy={busy} yearMode={yearMode} />
           </div>
         );

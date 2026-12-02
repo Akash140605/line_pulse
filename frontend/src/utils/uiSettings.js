@@ -62,6 +62,7 @@ export const MGMT_CATALOG = [
   { id: 'daily', label: 'Morning entry', icon: Sunrise, color: 'text-sky-300', kind: 'main', about: 'Supervisor, every morning: manpower, start, lunch, tea breaks and close time of the line — that day\'s targets, OLE and HPR use it.' },
   { id: 'adash', label: 'Availability dashboard', icon: Timer, color: 'text-sky-300', kind: 'main', about: 'One page for Availability: planned, run and idle time, stops, line × day, day by day against the target, line by line, idle reasons, departments, models and the hour of the day.' },
   { id: 'lossrs', label: 'Profit & Loss in ₹', icon: TrendingUp, color: 'text-sky-300', kind: 'main', about: 'Every loss in rupees on one screen: availability (idle time), performance (speed loss) and quality (rework, dismantle, rejection), line by line, by department, with the calculation. Rates are the admin\'s.' },   // 30-11-2026
+  { id: 'firsthour', label: 'First hour production', icon: Clock, color: 'text-sky-300', kind: 'main', about: 'The pieces of every line in the first hours of the day, 08:00–09:00 and 09:00–10:00, day by day — the admin chooses which hours the other logins see (Setup → Access & entry)' },
   { id: 'pdash', label: 'Performance dashboard', icon: TrendingUp, color: 'text-sky-300', kind: 'main', about: 'One page for Performance: plan vs actual pieces, cycle time vs std, speed loss, line × day, day by day against the target, line by line, every model and the hour of the day.' },
   { id: 'olea', label: 'Availability', icon: Timer, color: 'text-sky-300', kind: 'main', about: 'Deep page of Availability (as the MES): idle time KPIs, reasons Pareto, share by department, when in the day, lines and every reason.' },
   { id: 'olep', label: 'Performance', icon: TrendingUp, color: 'text-sky-300', kind: 'main', about: 'Deep page of Performance (as the MES): lines vs target, Pareto of time lost by model, when it runs slow, models slower than standard.' },
@@ -73,10 +74,10 @@ export const MGMT_CATALOG = [
 ];
 // 23-11-2026: no separate rejection any more (a piece is reworked or dismantled) — these pages are left out everywhere
 export const RETIRED_PAGES = new Set(['rejan', 'rejection']);
-export const MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs'];
+export const MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour'];
 /** 24-11-2026: the review pages of management, switched on once for a Setup saved before (mgmtV < 2) — mirrors UI_MGMT_REVIEW in ui.php */
-export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs'];
-export const ADMIN_IDS = ['overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs'];
+export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour'];
+export const ADMIN_IDS = ['overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour'];
 export const KPI_LIST = [
   ['produced', 'Produced'], ['plan', 'Plan so far'], ['achievement', 'Achievement %'], ['short', 'Short pieces'], ['lost', 'Lost time'], ['running', 'Lines running / ₹ loss'],
 ];
@@ -197,7 +198,7 @@ function apqBench(x, int) {
  * sees stays with Management view / Admin view.
  */
 export const FOLDER_DEFAULT = [
-  { name: 'Overview', ids: ['dash', 'overview', 'live', 'summary', 'oleview', 'lossrs', 'oleformula', 'olecal', 'olemonth', 'oledrill', 'ole'] },
+  { name: 'Overview', ids: ['dash', 'overview', 'live', 'summary', 'oleview', 'lossrs', 'firsthour', 'oleformula', 'olecal', 'olemonth', 'oledrill', 'ole'] },
   // 20-11-2026: the entry pages in their own folder "Entry" (not under Availability)
   { name: 'Entry', ids: ['daily', 'asmplan', 'lqentry', 'oleentry', 'qentry', 'kpientry', 'entrydash'] },
   { name: 'Availability', ids: ['adash', 'olea', 'idleday', 'lossan', 'losses'] },
@@ -290,8 +291,11 @@ export function normalizeUi(s = {}) {
 }
 
 /** 01-12-2026: Live lines — the click on "Model cycle time" that opens the scan-by-scan drill: off unless the admin switches it on */
-export const LIVE_SWITCHES = [['cycleDrill', 'Model cycle time opens its scans', 'Live lines: a click on the actual Model cycle time opens the scan-by-scan drill-down (runs, gaps, slow pieces)']];
-export function normalizeLive(l) { const x = l && typeof l === 'object' ? l : {}; return { cycleDrill: x.cycleDrill === true }; }
+export const LIVE_SWITCHES = [['cycleDrill', 'Model cycle time opens its scans', 'Live lines: a click on the actual Model cycle time opens the scan-by-scan drill-down (runs, gaps, slow pieces)'],
+  // 02-12-2026: First hour production — which hours the other logins see (the admin always sees both)
+  ['firstH8', 'First hour page: 08:00–09:00', 'First hour production: the other logins see the hour 08:00–09:00'],
+  ['firstH9', 'First hour page: 09:00–10:00', 'First hour production: the other logins see the hour 09:00–10:00']];
+export function normalizeLive(l) { const x = l && typeof l === 'object' ? l : {}; return { cycleDrill: x.cycleDrill === true, firstH8: x.firstH8 !== false, firstH9: x.firstH9 !== false }; }
 
 /** 25-11-2026: the ways of filling an hour on Loss / Quality entry (Setup → Access & entry): all on by default */
 export const ENTRY_METHODS = [

@@ -1,0 +1,127 @@
+import React, { useMemo, useRef } from 'react';
+import { FileSpreadsheet, Sunrise } from 'lucide-react';
+import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
+import { PageLoader } from '../components/Loader';
+import { PeriodBar } from '../components/PeriodBar';
+import { serverToday } from '../utils/serverTime';
+import { nf, dmy, useOleData, groupNameOf } from '../components/OleParts';
+import { exportPanel } from '../utils/domExcel';
+import { useAuth } from '../components/AuthGate';
+import { savedUi } from '../hooks/useUiSettings';
+import { LINE_IDS } from '../api';
+import { useSharedState } from '../utils/sharedFilter';
+import { HOURS, firstHours, firstHoursShown } from '../utils/firstHour';
+
+/**
+ * 02-12-2026 (plant: "a page with only the first hour production — 08 to 09 and 09 to 10, line by line"): the pieces of each
+ * line in the hour 08:00–09:00 and 09:00–10:00, day by day for the period. The admin sees both hours; the other logins see
+ * the hours the admin switched on (Setup → Access & entry → First hour page).
+ */
+const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
+const th = 'border-b border-slate-200 bg-slate-50 px-2 py-1.5 text-fs-12 font-extrabold text-slate-700 whitespace-nowrap';
+const td = 'border-b border-slate-100 px-2 py-1.5 whitespace-nowrap';
+export default function FirstHourPage() {
+  const today = serverToday();
+  const role = useAuth()?.role;
+  const ALL = LINE_IDS;
+  const [range, setRange] = useSharedState('range', { start: `${today.slice(0, 8)}01`, end: today }, (r) => r.end <= today);
+  const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));
+  const IDS = useMemo(() => (sel === 'all' ? ALL : [sel]), [sel, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownH = firstHoursShown(role, savedUi().live);
+  const D = useOleData({ start: range.start, end: range.end, ids: ALL });
+  const F = useMemo(() => (D.al ? firstHours(D.al.lines, [8, 9]) : null), [D.al]);
+  const bodyRef = useRef(null);
+  const periodText = range.start === range.end ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
+  const dates = F ? Object.keys(F).filter((d) => d >= range.start && d <= range.end).sort((a, b) => (a < b ? 1 : -1)) : [];
+  const H = HOURS.filter(([h]) => shownH.includes(h));
+  const val = (d, l, h) => F?.[d]?.[l]?.[h] ?? 0;
+  const sumL = (l, h) => dates.reduce((a, d) => a + val(d, l, h), 0);
+  const days = (l) => dates.filter((d) => H.some(([h]) => val(d, l, h) > 0)).length;
+  const latest = dates[0] || null;
+  return (
+    <div className="flex flex-col gap-2" role="region" aria-label="First hour production" data-testid="fh-page">
+      <HeaderBar label="First hour production filters">
+        <div className={segGroup} role="group" aria-label="Lines">
+          {ALL.length > 1 && <button type="button" aria-pressed={sel === 'all'} onClick={() => setSel('all')} className={segBtn(sel === 'all', 'navy')}>{groupNameOf(ALL)}</button>}
+          {ALL.map((l) => <button key={l} type="button" aria-pressed={sel === l} onClick={() => setSel(l)} className={segBtn(sel === l, 'navy')}>Line {l}</button>)}
+        </div>
+        <PeriodBar header today={today} range={range} setRange={setRange} text={periodText} busy={D.loading && !!F} />
+        <button type="button" disabled={!F || !H.length} onClick={() => exportPanel(bodyRef.current, 'First hour production', periodText)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-blue-700 bg-blue-700 px-2.5 text-fs-13 font-bold text-white hover:bg-blue-800 disabled:opacity-50">
+          <FileSpreadsheet size={15} aria-hidden="true" /> Excel</button>
+      </HeaderBar>
+      {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-fs-14 font-semibold text-slate-700">{D.err}</div>}
+      {!H.length ? (
+        <div className={`${card} text-fs-14 font-semibold text-slate-600`} data-testid="fh-none">The first hour production is not switched on for this login. The admin switches it on in Setup → Access &amp; entry.</div>
+      ) : !F ? <PageLoader label="Reading the first hours" /> : (
+        <div ref={bodyRef} className="flex flex-col gap-2">
+          {/* the latest day of the period, line by line, as tiles */}
+          {latest && (
+            <section className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }} aria-label={`First hours of ${dmy(latest)}`}>
+              {IDS.map((l) => (
+                <div key={l} data-testid={`fh-tile-${l}`} className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm" style={{ borderLeft: '4px solid #1F3864' }}>
+                  <div className="flex items-baseline justify-between"><span className="text-fs-14 font-extrabold text-dixon-navy">Line {l}</span><span className="text-fs-12 font-semibold text-slate-500">{dmy(latest)}</span></div>
+                  <div className="mt-1 grid gap-2" style={{ gridTemplateColumns: `repeat(${H.length}, minmax(0, 1fr))` }}>
+                    {H.map(([h, label]) => (
+                      <div key={h} className="rounded-lg bg-slate-50 px-2 py-1 text-center">
+                        <div className="font-mono text-fs-12 font-bold text-slate-500">{label}</div>
+                        <div className="font-mono text-fs-24 font-extrabold tabular-nums text-slate-900" data-testid={`fh-tile-${l}-${h}`}>{nf(val(latest, l, h))}</div>
+                        <div className="text-fs-11 font-semibold text-slate-500">pcs</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+          <section className={card} aria-label="First hour production day by day">
+            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">First hour production · day by day <span className="ml-2 text-fs-12 font-semibold text-slate-500">pieces scanned in each hour, line by line</span></h3>
+            {!dates.length ? <p className="text-fs-13 font-semibold text-slate-500">No pieces in these hours in the period.</p> : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-fs-13" data-testid="fh-table">
+                  <thead>
+                    <tr><th className={`${th} text-left`} rowSpan={2}>Date</th>{IDS.map((l) => <th key={l} className={`${th} text-center`} colSpan={H.length + (H.length > 1 ? 1 : 0)}>Line {l}</th>)}</tr>
+                    <tr>{IDS.map((l) => (
+                      <React.Fragment key={l}>
+                        {H.map(([h, label]) => <th key={h} className={`${th} text-right`}>{label}</th>)}
+                        {H.length > 1 && <th className={`${th} text-right`}>Total</th>}
+                      </React.Fragment>))}</tr>
+                  </thead>
+                  <tbody>
+                    {dates.map((d) => (
+                      <tr key={d} data-testid="fh-row">
+                        <td className={`${td} font-bold text-slate-800`}>{dmy(d)}</td>
+                        {IDS.map((l) => (
+                          <React.Fragment key={l}>
+                            {H.map(([h]) => <td key={h} className={`${td} text-right font-mono tabular-nums ${val(d, l, h) ? 'text-slate-900' : 'text-slate-400'}`}>{nf(val(d, l, h))}</td>)}
+                            {H.length > 1 && <td className={`${td} text-right font-mono font-bold tabular-nums`}>{nf(H.reduce((a, [h]) => a + val(d, l, h), 0))}</td>}
+                          </React.Fragment>))}
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-slate-100 font-bold">
+                      <td className={td}>Total</td>
+                      {IDS.map((l) => (
+                        <React.Fragment key={l}>
+                          {H.map(([h]) => <td key={h} className={`${td} text-right font-mono tabular-nums`}>{nf(sumL(l, h))}</td>)}
+                          {H.length > 1 && <td className={`${td} text-right font-mono tabular-nums`}>{nf(H.reduce((a, [h]) => a + sumL(l, h), 0))}</td>}
+                        </React.Fragment>))}
+                    </tr>
+                    <tr className="bg-slate-50 font-semibold text-slate-700">
+                      <td className={td} title="Average of the days the line made pieces in these hours">Average a day</td>
+                      {IDS.map((l) => (
+                        <React.Fragment key={l}>
+                          {H.map(([h]) => <td key={h} className={`${td} text-right font-mono tabular-nums`}>{days(l) ? nf(Math.round(sumL(l, h) / days(l))) : '—'}</td>)}
+                          {H.length > 1 && <td className={`${td} text-right font-mono tabular-nums`}>{days(l) ? nf(Math.round(H.reduce((a, [h]) => a + sumL(l, h), 0) / days(l))) : '—'}</td>}
+                        </React.Fragment>))}
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>)}
+          </section>
+        </div>
+      )}
+      <p className="flex items-center gap-1.5 text-fs-12 font-semibold text-slate-500"><Sunrise size={14} aria-hidden="true" /> Pieces scanned between 08:00 and 10:00 each day (all models).</p>
+    </div>
+  );
+}

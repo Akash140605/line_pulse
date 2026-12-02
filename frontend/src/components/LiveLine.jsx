@@ -655,46 +655,52 @@ const NO_TGT = ACTUAL;   // pieces of a model without a target: the colour of an
  */
 function DayPlanBar({ p, small = false }) {
   const nfI = (v) => Number(v || 0).toLocaleString('en-IN');
+  // 02-12-2026 (plant: "when a line has no plan, say No plan on Line 3 — whichever line"): no Assembly plan for this line today
+  if (p.none) {
+    return (
+      <div data-testid="day-plan-none" className={`lp-dayplan lp-tile shrink-0 flex flex-col items-center ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 112 : 124 }}
+        title={`No Assembly plan for Line ${p.line} today (Assembly plan page)`}>
+        <span className="text-fs-11 font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap">Today plan</span>
+        <div className="flex flex-1 flex-col items-center justify-center gap-1 text-center">
+          <span className="rounded-md border border-dashed border-slate-400 px-2 py-1 text-fs-13 font-extrabold leading-tight text-slate-500">No plan</span>
+          <span className="text-fs-11 font-bold leading-tight text-slate-500">on Line {p.line}</span>
+        </div>
+      </div>
+    );
+  }
   // 02-12-2026 (plant: "the target of now in its own colour, and where we stand — how much achieved"): Plan · Now (what should
   // be made by this time, amber) · Actual (green when up to Now, red when behind); the pill = actual ÷ now, the day's % under it
-  const NOW_C = '#F59E0B';
-  const showNow = p.should > 0 && p.should < p.plan;
+  // 02-12-2026 (plant: "the four together are not clear — make it clear"; "the number on the bar is not readable"): figures
+  // in rows — Plan · Target (the line's target so far, the Today Target of the card) · Actual — and one bar under them:
+  // the day's plan across, the target marked on it, the actual filled (green up to the target, red behind it)
+  const NOW_C = '#D97706';
+  const showNow = p.should > 0;
   const ahead = showNow ? p.made >= p.should : p.made >= p.plan;
   const col = ahead ? '#16A34A' : '#DC2626';
-  const h = (v) => Math.max(v > 0 ? 2 : 0, Math.min(100, (v / p.plan) * 100));
-  // 02-12-2026 (plant: "show it inside the plan bar itself"): two bars again — the Now level is the orange part of the Plan bar,
-  // its number on it; Actual beside it
-  const W = '38%', gap = 'gap-1.5';
-  const colPx = 0.38 * ((small ? 104 : 116) - (small ? 12 : 16));   // the room over one bar
-  const numFs = Math.max(8, Math.min(small ? 12 : 13, colPx / (0.62 * Math.max(nfI(p.plan).length, nfI(p.made).length))));
+  const w = (v) => Math.max(0, Math.min(100, (v / p.plan) * 100));
   const pct = showNow ? Math.round((p.made / p.should) * 100) : Math.round((p.made / p.plan) * 100);
   const diff = p.made - (showNow ? p.should : p.plan);
+  const row = (label, v, color, tid) => (
+    <div className="flex items-baseline justify-between gap-1 leading-tight" data-testid={tid}>
+      <span className="font-sans text-fs-11 font-bold" style={{ color: color || '#64748B' }}>{label}</span>
+      <span className="font-mono font-extrabold tabular-nums whitespace-nowrap" style={{ color: color || '#334155', fontSize: small ? 13 : 14 }}>{nfI(v)}</span>
+    </div>
+  );
   return (
-    <div data-testid="day-plan" className={`lp-dayplan lp-tile shrink-0 flex flex-col ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 104 : 116 }}
-      title={`Assembly plan of the day: ${nfI(p.plan)} pcs${showNow ? ` · should be made by now: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
+    <div data-testid="day-plan" className={`lp-dayplan lp-tile shrink-0 flex flex-col justify-center gap-0.5 ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 112 : 124 }}
+      title={`Assembly plan of the day: ${nfI(p.plan)} pcs${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
       <div className="shrink-0 text-center"><span className="text-fs-11 font-extrabold uppercase tracking-wide text-sky-100 whitespace-nowrap">Today plan</span></div>
-      {/* 01-12-2026 (plant): "2,232" and "1,054" ran into each other ("2,2321,054") — each number fits the width over its bar */}
-      <div className={`mt-1 flex shrink-0 justify-center ${gap} font-mono leading-none`} style={{ fontSize: numFs }}>
-        <span className="text-center font-bold text-slate-300 whitespace-nowrap" style={{ width: W }}>{nfI(p.plan)}</span>
-        <span className="text-center font-extrabold text-white whitespace-nowrap" style={{ width: W }}>{nfI(p.made)}</span>
+      {row('Plan', p.plan, null, 'day-plan-plan')}
+      {showNow && row('Target', p.should, NOW_C, 'day-plan-now')}
+      {row('Actual', p.made, col, 'day-plan-made-v')}
+      {/* the day's plan across; the target marked; the actual filled */}
+      <div className="relative h-2.5 w-full shrink-0 overflow-hidden rounded-full" style={{ background: "#E2E8F0", margin: "2px 0" }} aria-hidden="true">
+        <div className="absolute inset-y-0 left-0 rounded-full transition-all duration-500" data-testid="day-plan-made" data-ahead={ahead ? '1' : '0'} style={{ width: `${w(p.made)}%`, background: col }} />
+        {showNow && <div className="absolute inset-y-0" style={{ left: `calc(${w(p.should)}% - 1px)`, width: 3, background: NOW_C }} />}
       </div>
-      <div className={`relative mt-0.5 flex min-h-0 flex-1 items-end justify-center ${gap}`}>
-        <div className="lp-bar relative overflow-hidden rounded-t" style={{ width: W, height: '100%', background: TARGET_GREY }}>
-          {showNow && (
-            <div data-testid="day-plan-now" className="absolute inset-x-0 bottom-0 flex items-start justify-center transition-all duration-500" style={{ height: `${h(p.should)}%`, background: NOW_C, borderTop: '2px solid #B45309' }}
-              title={`Should be made by now: ${nfI(p.should)}`}>
-              <span className="mt-0.5 flex flex-col items-center font-mono font-extrabold leading-none whitespace-nowrap" style={{ color: '#FFFFFF', fontSize: Math.max(8, numFs - 1), textShadow: '0 1px 1px rgba(0,0,0,.35)' }}><span className="font-sans" style={{ fontSize: 8, letterSpacing: '.06em' }}>NOW</span>{nfI(p.should)}</span>
-            </div>)}
-        </div>
-        <div className="lp-bar rounded-t transition-all duration-500" data-testid="day-plan-made" data-ahead={ahead ? '1' : '0'} style={{ width: W, height: `${h(p.made)}%`, background: col }} />
-      </div>
-      <div className={`mt-0.5 flex shrink-0 justify-center ${gap} font-mono text-fs-10 font-bold leading-none text-sky-100`}>
-        <span className="text-center whitespace-nowrap" style={{ width: W }}>Plan</span><span className="text-center" style={{ width: W }}>Actual</span>
-      </div>
-      {/* where the line stands: actual ÷ what should be made by now (the day's % under it) */}
-      <div data-testid="day-plan-pct" className="lp-pill mx-auto mt-1 shrink-0 text-center font-mono text-fs-13 font-extrabold leading-tight whitespace-nowrap" data-ach={ahead ? '#16A34A' : undefined}
-        style={{ color: ahead ? '#059669' : '#DC2626', background: ahead ? '#16A34A1F' : '#DC26261A' }} title={showNow ? 'Actual ÷ what should be made by now' : 'Actual ÷ plan of the day'}>{pct}% <span className="font-sans text-fs-10 font-bold">{showNow ? 'of now' : 'achieved'}</span></div>
-      {showNow && <div data-testid="day-plan-day" className="mt-0.5 shrink-0 text-center font-mono text-fs-10 font-bold leading-tight text-sky-100 whitespace-nowrap">{diff >= 0 ? '+' : '−'}{nfI(Math.abs(diff))} · {Math.round((p.made / p.plan) * 100)}% of day</div>}
+      <div data-testid="day-plan-pct" className="lp-pill mx-auto shrink-0 text-center font-mono text-fs-13 font-extrabold leading-tight whitespace-nowrap" data-ach={ahead ? '#16A34A' : undefined}
+        style={{ color: ahead ? '#059669' : '#DC2626', background: ahead ? '#16A34A1F' : '#DC26261A' }} title={showNow ? 'Actual ÷ the target so far (the Today Target of the line)' : 'Actual ÷ plan of the day'}>{pct}% <span className="font-sans text-fs-10 font-bold">{showNow ? 'of target' : 'achieved'}</span></div>
+      {showNow && <div data-testid="day-plan-day" className="shrink-0 text-center font-mono text-fs-10 font-bold leading-tight text-slate-500 whitespace-nowrap">{diff >= 0 ? '+' : '−'}{nfI(Math.abs(diff))} · {Math.round((p.made / p.plan) * 100)}% of day</div>}
     </div>
   );
 }
@@ -1491,6 +1497,8 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   };
   // target of the day so far (sum of the hour targets up to now) and the pieces of every model made today
   const dayTarget = hourTargets ? Object.values(hourTargets).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+  // 02-12-2026 (plant: "show this target in Today plan too"): the plan box's Now = the line's target so far (the Today Target of the card)
+  const dayPlanX = dayPlan && !dayPlan.none && dayTarget > 0 ? { ...dayPlan, should: Math.round(dayTarget), pct: Math.round(dayTarget) > 0 ? dayPlan.made / Math.round(dayTarget) : null } : dayPlan;
   // pieces of models without a target today (not in the master / no cycle): not counted against the target (16-11-2026)
   const noTgtDay = hourNoTarget ? Object.values(hourNoTarget).reduce((a, x) => a + (Number(x?.qty) || 0), 0) : 0;
   const noTgtNames = hourNoTarget ? [...new Set(Object.values(hourNoTarget).flatMap((x) => x?.models || []))] : [];
@@ -1663,7 +1671,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             <div className="grid grid-cols-2 grid-rows-2 gap-2 min-h-0">{tilesTv}</div>
           </div>
           <div className="flex-[0.8] min-h-0 rounded-xl bg-white/[.07] border border-white/10 px-3.5 py-3 lp-tvbars">
-            <HourBars dayPlan={dayPlan} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hourTargets={hourTargets} hourNoTarget={hourNoTarget} std />
+            <HourBars dayPlan={dayPlanX} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hourTargets={hourTargets} hourNoTarget={hourNoTarget} std />
           </div>
         </div>
       ) : compact && wall ? (
@@ -1723,7 +1731,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
               <span>M/P <b className="font-mono text-white">{upph.mp}</b>{upph.stdUsed ? ' std.' : ''}</span>
             </span>)} fit maxH={Math.max(96, Math.round(wbox.h * 0.38))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} onPick={setPickM} /></div>}
           <div className={`${tall ? 'lp-bars-tall' : 'flex-1'} min-h-0 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0`} style={wideLow ? { flex: '1.2 1 0%' } : tall ? { flex: '1 1 0%' } : undefined}>
-            <HourBars dayPlan={dayPlan} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} fitHours={tall} std fitGroup={shareOn} />
+            <HourBars dayPlan={dayPlanX} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small={!tall} fitHours={tall} std fitGroup={shareOn} />
           </div>
         </div>
       ) : compact ? (
@@ -1741,7 +1749,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             <div className="grid grid-cols-4 sm:grid-cols-2 gap-1 content-center">{tiles}</div>
           </div>
           <div className="flex-1 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0 min-h-[150px]">
-            <HourBars dayPlan={dayPlan} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small std />
+            <HourBars dayPlan={dayPlanX} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small std />
           </div>
         </div>
       ) : (
@@ -1796,7 +1804,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
           </div>
           {/* output by hour across the full width of the card: the whole shift, target next to actual (andon colours) */}
           <div className="xl:col-span-2 rounded-xl bg-white/[.07] border border-white/10 px-3.5 py-3 h-64">
-            <HourBars dayPlan={dayPlan} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} std />
+            <HourBars dayPlan={dayPlanX} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} std />
           </div>
         </div>
       )}

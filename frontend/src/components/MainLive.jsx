@@ -99,11 +99,12 @@ export default function MainLive({ tv = false }) {
   // 30-11-2026: the day's assembly plan — the admin only, never on the TV (read with the day, then every minute)
   const isAdmin = ['admin', 'management'].includes(useAuth()?.role);   // 30-11-2026: the day plan box for management too (never on the TV)
   const [asmPlan, setAsmPlan] = useState(null);
+  const [asmRead, setAsmRead] = useState(null);   // 02-12-2026: the day whose plan was read (a line without a plan then shows "No plan")
   const planDay = !tv && isAdmin ? data?.focus || null : null;
   useEffect(() => {
     if (!planDay) { setAsmPlan(null); return undefined; }
     let off = false;
-    const read = () => api.olePlan(planDay).then((r) => { if (!off) setAsmPlan(r?.plan?.date === planDay ? r.plan : null); }).catch(() => {});
+    const read = () => api.olePlan(planDay).then((r) => { if (!off) { setAsmPlan(r?.plan?.date === planDay ? r.plan : null); setAsmRead(planDay); } }).catch(() => {});
     read(); const id = setInterval(read, 60000);
     return () => { off = true; clearInterval(id); };
   }, [planDay]);
@@ -174,7 +175,9 @@ export default function MainLive({ tv = false }) {
   const [sel, setSel] = useState(() => {
     try {
       const q = new URLSearchParams(window.location.search).get('lines');
-      const v = q ? q.split(',') : JSON.parse(localStorage.getItem('ems.mainLines') || 'null');
+      // 02-12-2026 (plant: "all four lines on Live lines"): every opening shows all four — a line hidden by a click stays hidden
+      // only until the page is opened again (it was remembered in the browser, so a hidden Line 4 never came back)
+      const v = q ? q.split(',') : null;
       const ok = (Array.isArray(v) ? v : []).map(String).filter((x) => LINE_IDS.includes(x));
       return ok.length ? ok : LINE_IDS;
     } catch { return LINE_IDS; }
@@ -182,7 +185,7 @@ export default function MainLive({ tv = false }) {
   const toggleLine = (id) => setSel((cur) => {
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : LINE_IDS.filter((x) => cur.includes(x) || x === id);
     if (!next.length) return cur;   // at least one line stays
-    try { localStorage.setItem('ems.mainLines', JSON.stringify(next)); } catch { /* storage blocked */ }
+    try { localStorage.removeItem('ems.mainLines'); } catch { /* storage blocked */ }
     return next;
   });
   const showAll = () => { setSel(LINE_IDS); try { localStorage.removeItem('ems.mainLines'); } catch { /* storage blocked */ } };
@@ -413,7 +416,7 @@ export default function MainLive({ tv = false }) {
               targetPph={tc ? pphOf(tc) : null} targetCycle={tc} hourTarget={hourTarget} currentCycle={null} modelCycle={l.backup ? null : runCycleOf(ls.shift, l.running)} run={l.backup ? null : l.running}
               upph={upph} lineId={l.line} offTimes={[ls.shift?.lunchStart && ls.shift?.lunchEnd ? { start: ls.shift.lunchStart, end: ls.shift.lunchEnd } : null, ...(ls.shift?.breaks || [])].filter((b) => b && b.start && b.end)}
               lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchTotal } : null}
-              dayPlan={asmPlan ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift || SHIFT_PLANT, nowMin: tMin, totals: asmPlan.totals }) : null}
+              dayPlan={(asmPlan ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift || SHIFT_PLANT, nowMin: tMin, totals: asmPlan.totals }) : null) || (planDay && asmRead === planDay ? { none: true, line: l.line } : null)}
               hourTargets={hourTargets} hourNoTarget={plan?.noTarget || null} active={live && !l.backup && !oldDay} oldDay={oldDay && !l.backup ? data.focus : null} refreshing={loading} updated={updated} focusDate={l.backup ? (l.day || data.focus) : data.focus} intervalSec={LIVE_MS / 1000} />
             </div>
           );

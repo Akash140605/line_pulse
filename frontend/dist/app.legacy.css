@@ -6982,3 +6982,26 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .lp-wm-fatl-wrap:has(.lp-wm-fl) { left: 14px; top: 244px; }
 .lp-wm-fl + .lp-wm-fatl-shadow { margin: -26px 0 0 6px; width: 140px; }
 @media (prefers-reduced-motion: reduce) { .lp-wm-fl .lp-wm-drum { animation: none !important; } }
+
+/* 02-12-2026 (plant): the three machines in one column — front load, top load (FATL), semi-automatic (SAWM) */
+.lp-wm-wrap.lp-wm-stack { height: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; perspective: none; }
+.lp-wm-item { position: relative; width: 250px; display: flex; flex-direction: column; align-items: center; perspective: 900px; }
+.lp-wm-item .lp-wm-shadow { width: 150px; height: 14px; margin: 6px auto 0; animation: none; }
+.lp-wm-item-fl .lp-wm.lp-wm-fl { margin: 0 auto; transform: rotateX(calc(-10deg + var(--ty, 0) * -8deg)) rotateY(calc(-26deg + var(--tx, 0) * 18deg)); transform-origin: center; }
+.lp-wm-item-tl .lp-wm.lp-wm-fatl { margin: 38px auto 0; width: 136px; height: 168px; }
+.lp-wm-item-tl .lp-wm-fatl .lp-wm-side { left: 136px; height: 168px; }
+.lp-wm-item-tl .lp-wm-fatl .lp-wm-top, .lp-wm-item-tl .lp-wm-fatl .lp-wm-console { width: 136px; }
+.lp-wm-item-semi .lp-wm.lp-wm-semi { margin: 40px auto 0; }
+.lp-wm-item-semi .lp-wm-shadow { width: 200px; }
+/* phones and tablets: only the first machine, small beside the logo */
+.lp-wm-mini-box .lp-wm-item:not(:first-child) { display: none; }
+.lp-wm-mini-box .lp-wm-wrap.lp-wm-stack { display: block !important; }
+/* big screens with little height: the column smaller */
+@media (min-width: 1700px) and (max-height: 900px) { .lp-login .lp-login-hero .lp-wm-wrap.lp-wm-stack { transform: scale(.78); transform-origin: top right; } }
+@media (min-width: 1700px) and (max-height: 760px) { .lp-login .lp-login-hero .lp-wm-wrap.lp-wm-stack { transform: scale(.62); } }
+@media (min-width: 1700px) and (max-height: 640px) { .lp-login .lp-login-hero .lp-wm-wrap.lp-wm-stack { transform: scale(.5); top: 8%; } }
+
+.lp-wm-wrap.lp-wm-stack { gap: 16px; }
+/* below 1600 px the left side is narrow: only the first machine (the three would cover the text) */
+@media (max-width: 1599.98px) { .lp-wm-stack .lp-wm-item:not(:first-child) { display: none; } }
+.lp-wm-stack .lp-wm-item { margin-bottom: 26px; }

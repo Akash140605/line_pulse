@@ -15,25 +15,11 @@ const inp = 'h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-f
 /** 30-11-2026: a semi-automatic (twin tub) machine in 3D — wash and spin lids on top, the knobs on the console behind.
  *  01-12-2026: one component — the left side shows it big, phones and tablets small beside the logo (on every screen, as asked). */
 function WashingMachine() {
+  // 02-12-2026 (plant: "front load on top, the top load under it, then the SAWM — and shown properly"): the three machines
+  // of the plant in one column on the right; phones and tablets show the first one small beside the logo
   return (
-    <div aria-hidden className="lp-wm-wrap">
-      <div className="lp-wm lp-wm-semi">
-        <div className="lp-wm-console"><span className="lp-wm-knob" /><span className="lp-wm-knob" /><span className="lp-wm-knob" /><span className="lp-wm-led" /></div>
-        <div className="lp-wm-side" />
-        <div className="lp-wm-top">
-          <div className="lp-wm-lid"><i className="lp-wm-swirl" /></div>
-          <div className="lp-wm-lid lp-wm-lid-spin"><i className="lp-wm-swirl lp-wm-swirl-fast" /></div>
-        </div>
-        <div className="lp-wm-front">
-          <div className="lp-wm-strip"><span>WASH</span><span>SPIN</span></div>
-          <div className="lp-wm-vent"><i /><i /><i /><i /></div>
-        </div>
-      </div>
-      <div className="lp-wm-shadow" />
-      {/* 02-12-2026 (plant: "the FATL in 3D beside it", then "the front load one shown before"): the front-load machine of
-          30-11 (round door, the drum turning behind the glass) beside the twin tub — in front, below and a little to its left
-          (screens 1600 px and wider) */}
-      <div className="lp-wm-fatl-wrap" data-testid="login-wm-fatl">
+    <div aria-hidden className="lp-wm-wrap lp-wm-stack">
+      <div className="lp-wm-item lp-wm-item-fl" data-testid="login-wm-fl">
         <div className="lp-wm lp-wm-fl">
           <div className="lp-wm-side" />
           <div className="lp-wm-top" />
@@ -42,7 +28,34 @@ function WashingMachine() {
             <div className="lp-wm-door"><div className="lp-wm-drum"><span /><span /><span /></div><div className="lp-wm-glass" /></div>
           </div>
         </div>
-        <div className="lp-wm-shadow lp-wm-fatl-shadow" />
+        <div className="lp-wm-shadow" />
+      </div>
+      <div className="lp-wm-item lp-wm-item-tl" data-testid="login-wm-fatl">
+        <div className="lp-wm lp-wm-fatl">
+          <div className="lp-wm-console"><span className="lp-wm-screen">0:42</span><span className="lp-wm-knob" /><span className="lp-wm-led" /></div>
+          <div className="lp-wm-side" />
+          <div className="lp-wm-top"><div className="lp-wm-fatl-lid"><i className="lp-wm-swirl" /></div></div>
+          <div className="lp-wm-front">
+            <div className="lp-wm-strip"><span>FULLY AUTO</span></div>
+            <div className="lp-wm-vent"><i /><i /><i /><i /><i /></div>
+          </div>
+        </div>
+        <div className="lp-wm-shadow" />
+      </div>
+      <div className="lp-wm-item lp-wm-item-semi" data-testid="login-wm-semi">
+        <div className="lp-wm lp-wm-semi">
+          <div className="lp-wm-console"><span className="lp-wm-knob" /><span className="lp-wm-knob" /><span className="lp-wm-knob" /><span className="lp-wm-led" /></div>
+          <div className="lp-wm-side" />
+          <div className="lp-wm-top">
+            <div className="lp-wm-lid"><i className="lp-wm-swirl" /></div>
+            <div className="lp-wm-lid lp-wm-lid-spin"><i className="lp-wm-swirl lp-wm-swirl-fast" /></div>
+          </div>
+          <div className="lp-wm-front">
+            <div className="lp-wm-strip"><span>WASH</span><span>SPIN</span></div>
+            <div className="lp-wm-vent"><i /><i /><i /><i /></div>
+          </div>
+        </div>
+        <div className="lp-wm-shadow" />
       </div>
     </div>
   );

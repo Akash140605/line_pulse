@@ -33,8 +33,10 @@ export function Factor({ k = null, name, value, formula, rows, lossName, loss, w
     <div className={`group lp-fac flex min-w-0 flex-col border-t-[3px] ${weak ? 'bg-[#F3F3F3]' : 'bg-white'} ${onOpen ? 'cursor-pointer transition-colors hover:bg-[#F5F9FE]' : ''}`} style={{ borderTopColor: value == null ? '#BFBFBF' : band(value, k) }}
       onClick={onOpen ? (e) => { if (!e.target.closest('button')) onOpen(); } : undefined} title={onOpen ? `${name} — open details` : undefined}>
       <div className={`flex min-w-0 flex-col ${compact ? 'gap-1.5 px-2.5 pt-2' : 'gap-2 px-3 pt-2.5 xl:px-3.5'} pb-2`}>
-        <div className={`flex items-center justify-between ${compact ? 'flex-wrap gap-x-1.5 gap-y-0.5' : 'gap-1.5'}`}>
-          <button type="button" onClick={onOpen || undefined} disabled={!onOpen} className={`min-w-0 ${compact ? 'whitespace-nowrap' : 'truncate'} text-left font-bold ${NAVY} ${compact ? 'lp-fac-name' : 'text-[calc(17px*var(--fs,1))]'} ${onOpen ? 'hover:underline' : ''}`} title={onOpen ? `${name} — details` : name}>
+        {/* 02-12-2026 (plant: "the same format in every card"): name and % always on one line ("Performance 106.3%" wrapped onto two
+            in a narrow card, so its rows sat lower than the other factors' rows) — a long name gives way (…) */}
+        <div className={`flex items-center justify-between ${compact ? 'flex-nowrap gap-x-1' : 'gap-1.5'}`}>
+          <button type="button" onClick={onOpen || undefined} disabled={!onOpen} className={`min-w-0 truncate text-left font-bold ${NAVY} ${compact ? 'lp-fac-name' : 'text-[calc(17px*var(--fs,1))]'} ${onOpen ? 'hover:underline' : ''}`} title={onOpen ? `${name} — details` : name}>
             {name} {onOpen && <span className="text-[#777] transition-transform group-hover:text-[#2E75B6]">›</span>}
           </button>
           <span className={`ml-auto shrink-0 font-bold leading-none tabular-nums ${tone(value, k)} ${compact ? 'lp-fac-val' : 'text-[calc(27px*var(--fs,1))]'}`}>{pc1(value)}</span>
@@ -44,9 +46,11 @@ export function Factor({ k = null, name, value, formula, rows, lossName, loss, w
       </div>
       <div className={`flex min-w-0 flex-1 flex-col ${compact ? 'px-2.5 text-mes-body' : 'px-3 text-[calc(16px*var(--fs,1))] xl:px-3.5'} pb-1.5`}>
         {rows.map(([k, v, cls, sub, short]) => (
-          <div key={k} className={`flex flex-1 items-center justify-between ${compact ? 'flex-wrap gap-x-2' : 'gap-3'} ${sub ? 'border-t border-dashed border-[#E5E7EB]' : `border-t ${HAIR}`} ${compact ? 'min-h-[28px] py-[3px]' : 'min-h-[32px] py-[4px]'}`}>
+          // 02-12-2026 (plant: "the same format top to bottom in every screen"): every row the same height (they were
+          // stretched to fill the column, so the 3 rows of Availability and the 4 of Quality sat at different heights)
+          <div key={k} className={`flex items-center justify-between ${compact ? 'flex-nowrap gap-x-2' : 'gap-3'} ${sub ? 'border-t border-dashed border-[#E5E7EB]' : `border-t ${HAIR}`} `} style={{ height: compact ? 30 : 40 }}>
             {/* a part of the row above (sub): set in, smaller, with ↳ */}
-            <span className={`min-w-0 break-words leading-tight ${sub ? 'pl-3 text-[0.88em] text-[#555]' : 'text-[#333]'}`}>{sub && <span aria-hidden className="mr-1 text-[#999]">↳</span>}{compact && short ? <span title={k} className="whitespace-nowrap">{short}</span> : k}</span>
+            <span title={typeof k === 'string' ? k : undefined} className={`min-w-0 truncate leading-tight ${sub ? 'pl-3 text-[0.88em] text-[#555]' : 'text-[#333]'}`}>{sub && <span aria-hidden className="mr-1 text-[#999]">↳</span>}{compact && short ? <span title={k} className="whitespace-nowrap">{short}</span> : k}</span>
             <span className={`ml-auto shrink-0 text-right font-semibold tabular-nums ${cls || 'text-[#111]'}`}>{v}</span>
           </div>
         ))}
@@ -205,7 +209,8 @@ export function factorsOf(t, zero = false) {
           className="whitespace-nowrap rounded px-1 text-[#0E6E2E] underline decoration-dotted hover:bg-emerald-50" style={{ textUnderlineOffset: 3 }} title="Stage-wise FPY — RTY = FPY of every stage multiplied">
           {yPct(t.rty ?? fpyOf(t))} ›</button>, '', false, 'RTY'],
         // 26-11-2026: the rework and what became of it in ONE row — reworked / passed after rework / dismantled (88 / 70 / 18)
-        ['Rework [Passed + Dism.]', <span key="r" className="whitespace-nowrap" title={`${nf(t.rework || 0)} reworked = ${nf(Math.max(0, (t.rework || 0) - (t.dismantle || 0)))} passed after rework + ${nf(t.dismantle || 0)} dismantled`}>
+        // 02-12-2026: the label in short ("Rework [Passed + Dism.]" wrapped onto the RTY row in the day drawer) — the value's tooltip spells it out
+        ['Rework [P + D]', <span key="r" className="whitespace-nowrap" title={`${nf(t.rework || 0)} reworked = ${nf(Math.max(0, (t.rework || 0) - (t.dismantle || 0)))} passed after rework + ${nf(t.dismantle || 0)} dismantled`}>
           <span className={t.rework ? 'text-[#C00000]' : ''}>{nf(t.rework || 0)}</span><span className="text-[#777]"> [</span>
           <span className={(t.rework || 0) > (t.dismantle || 0) ? 'text-[#0E6E2E]' : ''}>{nf(Math.max(0, (t.rework || 0) - (t.dismantle || 0)))}</span><span className="text-[#777]"> + </span>
           <span className={t.dismantle ? 'text-[#C00000]' : ''}>{nf(t.dismantle || 0)}</span><span className="text-[#777]">]</span></span>, '', false, 'Rework'], ...(t.rejects > 0 ? [['Rejected Qty', nf(t.rejects), 'text-[#C00000]']] : [])] },

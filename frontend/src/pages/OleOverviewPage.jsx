@@ -148,7 +148,7 @@ function QTable({ title, top = 5, rows, cols, empty, label, onAll = null, onRow 
 const PERF_SORT = { line: (r) => Number(r.line), std: (r) => r.std, act: (r) => (r.few ? null : r.act), var: (r) => (r.few ? null : r.var), target: (r) => (r.few ? null : r.target), qty: (r) => r.qty, ach: (r) => (r.few ? null : r.ach), lost: (r) => (r.few ? null : r.lostMin) };
 function PerfList({ rows, cols, co, label, onRow, rowTitle }) {
   const [sort, setSort] = useState({ k: 'var', dir: 1 });
-  const [f, setF] = useState({ line: '', company: '', q: '', few: true });
+  const [f, setF] = useState({ line: '', company: '', q: '', few: false });   // 02-12-2026: too few pcs hidden by default (as asked)
   const lines = useMemo(() => [...new Set(rows.map((r) => String(r.line)))].sort((a, b) => Number(a) - Number(b)), [rows]);
   const cos = useMemo(() => [...new Set(rows.map((r) => co(r.model) || '—'))].sort(), [rows, co]);
   const val = (r, k) => (PERF_SORT[k] ? PERF_SORT[k](r) : k === 'company' ? co(r.model) || '' : k === 'model' ? r.model : r[k]);
@@ -163,7 +163,7 @@ function PerfList({ rows, cols, co, label, onRow, rowTitle }) {
     }).map(([r]) => r);
   }, [rows, f, sort, co]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = 'h-8 rounded-[3px] border border-[#BFBFBF] bg-white px-2 text-mes-body text-[#1F3864] focus:border-[#2E75B6] focus:outline-none';
-  const on = f.line || f.company || f.q || !f.few;
+  const on = f.line || f.company || f.q || f.few;
   return (
     <div data-testid="perf-list">
       <div className="flex flex-wrap items-center gap-2 border-b border-[#BFBFBF] bg-[#F7F9FC] px-2 py-1.5 no-print">
@@ -316,11 +316,11 @@ const varCell = (v) => { if (v == null) return '—'; const r = Math.round(v * 1
 // 24-11-2026: the std cycle of an hour = the Model master cycle of its models, weighted by THEIR pieces — a model without a
 // cycle time is left out (it was counted as 0 s: 133 pieces with 88 of a no-std model showed 6.9 s instead of 20.6 s)
 const stdCt = (t) => { const n = (t?.qty || 0) - (t?.noStdQty || 0); return n > 0 && t.stdSec > 0 ? t.stdSec / n : null; };
-const lostCell = (m) => (m == null ? '—' : Math.abs(m) < 3 ? <span className="text-slate-500">{hr2(0)}</span>
+const lostCell = (m) => (m == null ? '—' : Math.abs(m) < 0.3 ? <span className="text-slate-500">{hr2(0)}</span>   // 02-12-2026: under 0.005 h only (2 decimals) — −2 min reads −0.03 h, as the Var. says
   : <span className={m > 0 ? 'font-bold text-red-700' : 'text-emerald-700'} title={m < 0 ? 'Faster than the std cycle: time gained' : 'Slower than the std cycle: time lost'}>{m < 0 ? '−' : ''}{hr2(Math.abs(m))}</span>);
 /** a model with too few pieces: its cycle is not judged */
 const fewNote = (n) => <span className="whitespace-nowrap text-fs-13 font-semibold text-slate-500" title={`Only ${n} piece${n === 1 ? '' : 's'} in this period: too few for a real cycle time, so it is not compared with the std`}>{n} pc{n === 1 ? '' : 's'} · too few</span>;
-const achChip = (a) => (a == null ? '—' : <span className={`rounded px-1.5 py-0.5 font-bold ${a >= okFrom() ? 'bg-emerald-100 text-emerald-800' : a >= watchFrom() ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'}`}>{Math.round(a * 1000) / 10}%</span>);
+const achChip = (a) => (a == null ? '—' : <span className={`rounded px-1.5 py-0.5 font-bold ${a >= okFrom() ? 'bg-emerald-100 text-emerald-800' : a >= watchFrom() ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'}`}>{(Math.round(a * 1000) / 10).toFixed(1)}%</span>);
 
 /**
  * Details from the right (like the OLE calendar): the period of the plant or of one line — A · P · Q · OLE, the weakest

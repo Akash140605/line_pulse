@@ -150,7 +150,7 @@ export function datesBetween(start, end, cap = 400) {
  *  run time as its cycle (the same way as modelPerf), the std cycle, time lost and the other models made in that hour */
 /** 01-12-2026: the filters above "Models · cycle time vs std" (Performance dashboard): line, company, a part of the model
  *  or company name, slower than std / on std or faster (the same 0.5 % as the red / green of the Var. column), too few pcs */
-export const PERF_MODEL_F0 = { line: '', company: '', q: '', show: 'all', few: true };
+export const PERF_MODEL_F0 = { line: '', company: '', q: '', show: 'all', few: false };   // 02-12-2026: too few pcs hidden by default
 export function filterPerfModels(models, f = PERF_MODEL_F0, co = () => '') {
   const q = String(f.q || '').trim().toLowerCase();
   const judged = (m) => !m.few && m.var != null;

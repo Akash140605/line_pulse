@@ -54,7 +54,7 @@ function ModelFilter({ models, co, f, setF, shown, onExport }) {
   const anyFew = models.some((m) => m.few);
   const nSlow = models.filter((m) => !m.few && m.var != null && m.var > 0.005).length;
   const nOk = models.filter((m) => !m.few && m.var != null && m.var <= 0.005).length;
-  const on = f.line || f.company || f.q || f.show !== 'all' || f.few === false;
+  const on = f.line || f.company || f.q || f.show !== 'all' || f.few === true;   // 02-12-2026: too few hidden is the default
   const ctl = 'h-8 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-semibold text-slate-800 focus:border-blue-500 focus:outline-none';
   return (
     <div className="lp-pd-filter mb-2 flex flex-wrap items-center gap-2" role="group" aria-label="Filter the models" data-testid="pd-mfilter">

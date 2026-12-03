@@ -443,7 +443,7 @@ export const api = {
       await Promise.all(lines.map(async (row, i) => {
         const j = ok.find((x) => x.lines?.[0]?.line === row.line);
         if (!j || !row.ok || row.backup || j.focus === focus) return;
-        try { const k = await one(LINE_IDS[i], focus); if (k?.lines?.[0]) lines[i] = todayNotOffline([k.lines[0]], today)[0]; } catch (e) { if (e?.name === 'AbortError') throw e; }
+        try { const k = await one(ids[i], focus); if (k?.lines?.[0]) lines[i] = todayNotOffline([k.lines[0]], today)[0]; } catch (e) { if (e?.name === 'AbortError') throw e; }
       }));
     }
     const first = ok[0];

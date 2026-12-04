@@ -709,6 +709,7 @@ function DayPlanBar({ p, small: small0 = false }) {
     const h = (v) => Math.max(v > 0 ? 2 : 0, Math.min(100, (v / p.plan) * 100));
     // 02-12-2026 (plant: "put the Target bar in the grey one"): the target is the dark-blue part of the grey Plan bar, its number on it
     const W3 = '42%';
+    const tgtIn = showNow && h(p.should) >= 35;   // tall enough: the number inside the dark-blue part, else just above it
     return (
       <div ref={boxRef} data-testid="day-plan" className="lp-dayplan shrink-0 flex flex-col px-2 py-1.5" style={{ width: 176 }}
         title={`Assembly plan of the day: ${nfI(p.plan)} pcs${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
@@ -721,8 +722,12 @@ function DayPlanBar({ p, small: small0 = false }) {
           <div className="relative overflow-hidden rounded-t" style={{ width: W3, height: '100%', background: TARGET_GREY }}>
             {showNow && (
               <div data-testid="day-plan-now" className="absolute inset-x-0 bottom-0 flex items-start justify-center transition-all duration-500" style={{ height: `${h(p.should)}%`, background: NOW_C }} title={`Target so far: ${nfI(p.should)}`}>
-                <span className="mt-1 flex flex-col items-center font-mono font-extrabold leading-none whitespace-nowrap" style={{ color: '#FFFFFF', fontSize: 13 }}><span className="font-sans" style={{ fontSize: 9, letterSpacing: '.04em' }}>TARGET</span>{nfI(p.should)}</span>
+                {tgtIn && <span data-testid="day-plan-now-v" className="mt-1 flex flex-col items-center font-mono font-extrabold leading-none whitespace-nowrap" style={{ color: '#FFFFFF', fontSize: 13 }}><span className="font-sans" style={{ fontSize: 9, letterSpacing: '.04em' }}>TARGET</span>{nfI(p.should)}</span>}
               </div>)}
+            {/* 04-12-2026 (plant: "target value not shown"): early in the day the dark-blue part is too short for its number —
+                the number then stands on the grey just above it, in dark blue */}
+            {showNow && !tgtIn && (
+              <span data-testid="day-plan-now-v" className="absolute inset-x-0 flex flex-col items-center font-mono font-extrabold leading-none whitespace-nowrap transition-all duration-500" style={{ bottom: `calc(${h(p.should)}% + 3px)`, color: NOW_C, fontSize: 13 }}><span className="font-sans" style={{ fontSize: 9, letterSpacing: '.04em' }}>TARGET</span>{nfI(p.should)}</span>)}
           </div>
           <div className="rounded-t transition-all duration-500" data-testid="day-plan-made" data-ahead={ahead ? '1' : '0'} style={{ width: W3, height: `${h(p.made)}%`, background: col }} />
         </div>

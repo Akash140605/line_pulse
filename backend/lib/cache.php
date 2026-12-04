@@ -117,13 +117,27 @@ function cache_skip_stale_backup(): void
     } catch (Throwable $e) { /* no backup info: normal behaviour */ }
 }
 
+/**
+ * 04-12-2026 (plant: "Line 3 data not shown" — Plant Efficiency, November): an all-lines answer in which a line did not answer
+ * (its row "ok":false) or came from that line's last good copy ("snapshot":true) is NOT a finished period's answer. It was kept
+ * 7 days like one, so Line 3 stayed empty for November after the line came back. Such an answer lives only the short TTL.
+ */
+function cache_has_failed_line(string $body): bool
+{
+    return strpos($body, '"ok":false') !== false || strpos($body, '"snapshot":true') !== false;
+}
+
 /** Path of a fresh cached copy, or null. */
 function cache_hit(int $ttl): ?string
 {
     if (!empty($_GET['refresh'])) return null;
     $f = cache_file();
     if (!is_file($f)) return null;
-    return (time() - filemtime($f)) < cache_ttl_for_file($ttl, (int)filemtime($f)) ? $f : null;
+    $age = time() - filemtime($f);
+    $life = cache_ttl_for_file($ttl, (int)filemtime($f));
+    // an answer kept long that has a line which did not answer (saved before 04-12-2026): only the short life — asked again
+    if ($life > $ttl && $age >= $ttl && cache_has_failed_line((string)@file_get_contents($f))) return null;
+    return $age < $life ? $f : null;
 }
 
 /**

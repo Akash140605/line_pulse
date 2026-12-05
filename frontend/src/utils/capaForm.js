@@ -20,7 +20,9 @@ export function capaHead(h = {}) {
     hall: txt(h?.hall, 40, ''),
   };
 }
-export const EMPTY_CAPA = { equip: '', hall: '', problem: '', correction: '', whyQ: ['', '', '', '', ''], caTarget: '', caResp: '', paTarget: '', paResp: '', implemented: '', verifiedBy: '', verifyDate: '', verifyNote: '' };
+export const EMPTY_CAPA = { equip: '', hall: '', problem: '', correction: '', whyQ: ['', '', '', '', ''], caTarget: '', caResp: '', paTarget: '', paResp: '', implemented: '', verifiedBy: '', verifyDate: '', verifyNote: '',
+  // 05-12-2026: the Counter measure sheet (utils/counterMeasure.js)
+  cmPart: '', cmType: '', cmHold: '', cmInspect: '', cmBefore: '', cmAfter: '', cmAfterQty: '', cmResult: '' };
 export const IMPL_TEXT = { yes: 'Yes — implemented', partly: 'Partly implemented', no: 'Not implemented', '': '' };
 const dmy = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : String(d || ''));
 const KIND = { stop: 'Planned stoppage', loss: 'Unplanned loss', reject: 'Rejection', rework: 'Rework' };
@@ -57,7 +59,7 @@ const PW = 842, PH = 595, M = 22;       // A4 landscape in points, margin
 const SC = 2.4;                          // canvas pixels per point
 const FONT = 'Arial, Helvetica, sans-serif';
 
-function wrap(ctx, text, w) {
+export function wrap(ctx, text, w) {
   const out = [];
   for (const para of String(text || '').split(/\r?\n/)) {
     let line = '';
@@ -80,7 +82,7 @@ function wrap(ctx, text, w) {
   return out;
 }
 
-function pageCanvas() {
+export function pageCanvas() {
   const cv = document.createElement('canvas');
   cv.width = Math.round(PW * SC); cv.height = Math.round(PH * SC);
   const ctx = cv.getContext('2d');
@@ -217,7 +219,7 @@ async function drawPhotos(ctx, F, page, pages, photos) {
   });
 }
 
-const loadImg = (url) => new Promise((res) => { if (!url) { res(null); return; } const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
+export const loadImg = (url) => new Promise((res) => { if (!url) { res(null); return; } const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
 
 /** one or more RCAs → pages (canvases) */
 export async function capaPages(list, head, fileUrl = async () => null) {
@@ -295,6 +297,12 @@ export function pdfFromJpegs(jpgs, title = 'CAPA') {
 }
 
 /** RCAs → PDF Blob */
+/** canvases (pages) → JPEG pages → PDF Blob */
+export function pagesToPdf(pages, title) {
+  const jpgs = pages.map((cv) => ({ bytes: b64bytes(cv.toDataURL('image/jpeg', 0.9).split(',')[1]), w: cv.width, h: cv.height }));
+  return new Blob([pdfFromJpegs(jpgs, title)], { type: 'application/pdf' });
+}
+
 export async function capaPdf(list, head, fileUrl) {
   const pages = await capaPages(list, head, fileUrl);
   const jpgs = pages.map((cv) => ({ bytes: b64bytes(cv.toDataURL('image/jpeg', 0.9).split(',')[1]), w: cv.width, h: cv.height }));

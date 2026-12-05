@@ -13,6 +13,11 @@ ok('long text cut at 1000', mb_strlen($c['problem']) === 1000);
 ok('why questions: empty ones at the end dropped, middle kept', $c['whyQ'] === ['Why stopped?', '', 'Why loose?']);
 ok('dates: only YYYY-MM-DD', $c['caTarget'] === '2026-11-30' && $c['paTarget'] === '');
 ok('implemented: yes / no / partly only', $c['implemented'] === 'yes' && capa_clean(['implemented' => 'maybe'])['implemented'] === '');
+// 05-12-2026: the Counter measure sheet boxes
+$m = capa_clean(['cmPart' => ' <i>Glass lid</i> ', 'cmType' => 'Moulding', 'cmHold' => str_repeat('h', 700), 'cmResult' => 'OK', 'cmAfterQty' => '0 pcs']);
+ok('counter measure: part cleaned, type and result from their lists, long text cut', $m['cmPart'] === 'Glass lid' && $m['cmType'] === 'Moulding' && mb_strlen($m['cmHold']) === 500 && $m['cmResult'] === 'OK' && $m['cmAfterQty'] === '0 pcs');
+$m = capa_clean(['cmType' => 'Paint', 'cmResult' => 'maybe']);
+ok('counter measure: a type / result not in the list left empty', $m['cmType'] === '' && $m['cmResult'] === '');
 ok('unknown fields dropped', !array_key_exists('x', $c));
 $h = capa_head(['docNo' => ' DIXON/QA/01 ', 'revNo' => '']);
 ok('form header: own doc no, defaults for the rest', $h['docNo'] === 'DIXON/QA/01' && $h['revNo'] === '00' && $h['company'] === 'DIXON TECHNOLOGIES INDIA LIMITED');

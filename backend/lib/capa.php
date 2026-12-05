@@ -30,6 +30,15 @@ function capa_clean($c): ?array
         'verifiedBy' => capa_txt($c['verifiedBy'] ?? '', 80),
         'verifyDate' => capa_date($c['verifyDate'] ?? ''),
         'verifyNote' => capa_txt($c['verifyNote'] ?? '', 300),
+        // 05-12-2026: the boxes only the plant's Counter measure sheet has (frontend utils/counterMeasure.js)
+        'cmPart' => capa_txt($c['cmPart'] ?? '', 80),
+        'cmType' => in_array((string)($c['cmType'] ?? ''), ['Process', 'Part', 'Moulding', 'Others'], true) ? (string)$c['cmType'] : '',
+        'cmHold' => capa_txt($c['cmHold'] ?? '', 500),
+        'cmInspect' => capa_txt($c['cmInspect'] ?? '', 300),
+        'cmBefore' => capa_txt($c['cmBefore'] ?? '', 500),
+        'cmAfter' => capa_txt($c['cmAfter'] ?? '', 500),
+        'cmAfterQty' => capa_txt($c['cmAfterQty'] ?? '', 20),
+        'cmResult' => in_array((string)($c['cmResult'] ?? ''), ['OK', 'NG'], true) ? (string)$c['cmResult'] : '',
     ];
 }
 

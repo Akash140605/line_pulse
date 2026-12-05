@@ -23,6 +23,7 @@ import { nf, dmy, card, StatusChip, useOleLines, useOleData } from '../component
 import { exportPanel } from '../utils/domExcel';
 import { addDaysYmd } from '../utils/rcaEffect';
 import { capaHead, capaPdf, capaFileName, downloadBlob, withContainment } from '../utils/capaForm';
+import { cmPdf, cmFileName } from '../utils/counterMeasure';
 import useUiSettings from '../hooks/useUiSettings';
 
 import { sharedGet, sharedSet } from '../utils/sharedFilter';
@@ -238,6 +239,18 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
     try { downloadBlob(await capaPdf(list, capaHead(uiSet?.capa), api.fileUrl), name); }
     catch (e) { setMsg({ bad: true, text: `PDF could not be made: ${e.message}` }); } finally { setPdfBusy(''); }
   };
+  // 05-12-2026: the plant's Counter measure sheet — model, customer, quantity and stage from the day's entries
+  const coOf = useMemo(() => {
+    const l = (D.al?.lines || []).find((x) => String(x.line) === String(line));
+    const m = new Map(); for (const x of l?.models || []) m.set(x.model, l?.mmCo?.[String(x.mmId)] || x.company || '');
+    return m;
+  }, [D.al, line]);
+  const cmExtraOf = (t) => { const md = [...(t?.models || new Map()).entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ''; return { model: md, customer: coOf.get(md) || '', qty: t?.value, unit: kind === 'rework' ? 'pcs' : 'min', stage: [...(t?.stages || new Map()).keys()].join(', ') }; };
+  const cmOf = async (items, name, key) => {
+    setPdfBusy(key); setMsg(null);
+    try { downloadBlob(await cmPdf(items, capaHead(uiSet?.capa), api.fileUrl), name); }
+    catch (e) { setMsg({ bad: true, text: `PDF could not be made: ${e.message}` }); } finally { setPdfBusy(''); }
+  };
   // 01-12-2026: the CAPA form's containment action — saved with the RCA, else what the line did at once (the entry)
   const withContain = withContainment;
   const savedRecs = top.map((t) => { const k = rcaKey(t), x = D.ent.rca?.[k]; return x ? { key: k, ...withContain(x, t) } : null; }).filter(Boolean);
@@ -320,6 +333,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
         <div className="flex gap-2 no-print">
           <button type="button" onClick={() => window.print()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100"><Printer size={15} />Print</button>
           <button type="button" data-testid="capa-pdf-all" disabled={mode !== 'day' || !savedRecs.length || !!pdfBusy} onClick={() => pdfOf(savedRecs.slice(0, 40), `CAPA_${date}_Line${line}.pdf`, 'all')} title={savedRecs.length ? `The CAPA form of the ${savedRecs.length} saved RCA of this day as one PDF` : 'No RCA saved yet for this day'} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"><FileSpreadsheet size={15} />{pdfBusy === 'all' ? 'Making…' : 'PDF'}</button>
+          <button type="button" data-testid="capa-cm-all" disabled={mode !== 'day' || !savedRecs.length || !!pdfBusy} onClick={() => cmOf(top.map((t) => { const k = rcaKey(t), x = D.ent.rca?.[k]; return x ? { rec: { key: k, ...withContain(x, t) }, extra: cmExtraOf(t) } : null; }).filter(Boolean).slice(0, 40), `CounterMeasure_${date}_Line${line}.pdf`, 'cmall')} title={savedRecs.length ? `The Counter measure sheet of the ${savedRecs.length} saved RCA of this day as one PDF` : 'No RCA saved yet for this day'} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"><FileSpreadsheet size={15} />{pdfBusy === 'cmall' ? 'Making…' : 'Counter measure'}</button>
           <button type="button" onClick={() => exportPanel(bodyRef.current, title, mode === 'range' ? `Line ${line} · ${dmy(from)} – ${dmy(to)}` : `Line ${line} · ${dmy(date)}`)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100"><FileSpreadsheet size={15} />Excel</button>
         </div>
       </HeaderBar>
@@ -379,7 +393,8 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                       <td className={c}>{tidy(r.owner) || <span className="text-slate-400">—</span>}{r.targetDate && (r.saved || tidy(r.owner)) ? <div className="font-mono text-fs-12 text-slate-500">{dmy(r.targetDate)}</div> : null}</td>
                       <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
                         <button type="button" data-testid="capa-start" aria-expanded={isOpen} onClick={() => toggleOpen(k)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${isOpen ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{isOpen ? 'Close' : r.saved ? 'Open RCA' : canWrite(t) ? 'Start RCA' : 'View'}</button>
-                        {D.ent.rca?.[k] && <button type="button" data-testid="capa-pdf" disabled={!!pdfBusy} onClick={() => pdfOf([{ key: k, ...withContain(D.ent.rca[k], t) }], capaFileName({ key: k, ...D.ent.rca[k] }), k)} title="The CAPA form of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === k ? '…' : 'PDF'}</button>}</td>
+                        {D.ent.rca?.[k] && <button type="button" data-testid="capa-pdf" disabled={!!pdfBusy} onClick={() => pdfOf([{ key: k, ...withContain(D.ent.rca[k], t) }], capaFileName({ key: k, ...D.ent.rca[k] }), k)} title="The CAPA form of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === k ? '…' : 'PDF'}</button>}
+                        {D.ent.rca?.[k] && <button type="button" data-testid="capa-cm" disabled={!!pdfBusy} onClick={() => cmOf([{ rec: { key: k, ...withContain(D.ent.rca[k], t) }, extra: cmExtraOf(t) }], cmFileName({ key: k, ...D.ent.rca[k] }), `cm${k}`)} title="The Counter measure sheet of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === `cm${k}` ? '…' : 'CM sheet'}</button>}</td>
                     </tr>);
                 })}</tbody>
               </table>

@@ -4,6 +4,7 @@ import Evidence from '../components/Evidence';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Save, X, Wrench, FileDown } from 'lucide-react';
 import { capaHead, capaPdf, capaFileName, downloadBlob, EMPTY_CAPA } from '../utils/capaForm';
+import { cmPdf, cmFileName, CM_TYPES, cmTypeOf } from '../utils/counterMeasure';
 import { savedUi } from '../hooks/useUiSettings';
 import { api } from '../api';
 import { useAllLineSettings } from '../hooks/useLineSettings';
@@ -202,6 +203,13 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
     try { const r = record(); downloadBlob(await capaPdf([r], head, api.fileUrl), capaFileName(r)); }
     catch (e) { setErr(`PDF could not be made: ${e.message}`); } finally { setPdfBusy(false); }
   };
+  // 05-12-2026: the plant's Counter measure sheet (Counter_measure_format.ppt) of this RCA as PDF
+  const cmExtra = () => (F?.found ? { model: sortV(F.models)[0]?.[0] || '', qty: F.value, unit: i.kind === 'stop' || i.kind === 'loss' ? 'min' : 'pcs', stage: sortV(F.stages).map(([s0]) => s0).join(', ') } : {});
+  const cmPdfOf = async () => {
+    setPdfBusy('cm'); setErr('');
+    try { const r = record(); downloadBlob(await cmPdf([{ rec: r, extra: cmExtra() }], head, api.fileUrl), cmFileName(r)); }
+    catch (e) { setErr(`PDF could not be made: ${e.message}`); } finally { setPdfBusy(false); }
+  };
   const ta = `${inp} h-auto min-h-[56px] py-1.5`;
   const L = 'grid gap-1 text-fs-13 font-bold text-slate-700';
   const sec = 'grid gap-2 rounded-lg border border-slate-200 bg-slate-50/60 p-2.5';
@@ -296,11 +304,35 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
             </div>
             <label className={L}>Verification note<input disabled={!canWrite} className={inp} value={f.capa.verifyNote} maxLength={300} onChange={(e) => setC('verifyNote', e.target.value)} aria-label="Verification note" /></label>
           </fieldset>
+          {/* 05-12-2026: the boxes only the Counter measure sheet has (the rest of the sheet comes from this form and the entry) */}
+          <fieldset className={sec} aria-label="Counter measure sheet" data-testid="rca-cm">
+            <legend className={leg}>Counter measure sheet <span className="font-normal text-slate-500">(the plant's format — the rest comes from above)</span></legend>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className={L}>Part name<input disabled={!canWrite} className={inp} value={f.capa.cmPart} maxLength={80} onChange={(e) => setC('cmPart', e.target.value)} aria-label="Part name" /></label>
+              <label className={L}>Defect type
+                <select disabled={!canWrite} className={inp} value={f.capa.cmType} onChange={(e) => setC('cmType', e.target.value)} aria-label="Defect type">
+                  <option value="">{`Auto: ${cmTypeOf(i.dept || x?.dept, f.cat)}`}</option>{CM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select></label>
+              <label className={L}>Result (verification)
+                <select disabled={!canWrite} className={inp} value={f.capa.cmResult} onChange={(e) => setC('cmResult', e.target.value)} aria-label="Result OK or NG">
+                  <option value="">From the verification</option><option value="OK">OK</option><option value="NG">NG</option>
+                </select></label>
+            </div>
+            <label className={L}>Hold machine treatment<textarea disabled={!canWrite} className={ta} value={f.capa.cmHold} maxLength={500} onChange={(e) => setC('cmHold', e.target.value)} placeholder="e.g. machine / fixture held, stock on hold segregated" aria-label="Hold machine treatment" /></label>
+            <label className={L}>Inspection failure <span className="font-normal text-slate-500">(why the inspection did not catch it)</span><input disabled={!canWrite} className={inp} value={f.capa.cmInspect} maxLength={300} onChange={(e) => setC('cmInspect', e.target.value)} aria-label="Inspection failure" /></label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={L}>Before improvement<textarea disabled={!canWrite} className={ta} value={f.capa.cmBefore} maxLength={500} onChange={(e) => setC('cmBefore', e.target.value)} aria-label="Before improvement" /></label>
+              <label className={L}>After improvement<textarea disabled={!canWrite} className={ta} value={f.capa.cmAfter} maxLength={500} onChange={(e) => setC('cmAfter', e.target.value)} aria-label="After improvement" /></label>
+            </div>
+            <label className={L} style={{ maxWidth: 260 }}>After improvement qty<input disabled={!canWrite} className={inp} value={f.capa.cmAfterQty} maxLength={20} onChange={(e) => setC('cmAfterQty', e.target.value)} aria-label="After improvement qty" /></label>
+            <span className="text-fs-12 text-slate-500">Photos: tag an evidence photo "before" / "after" — they go in the Before / After boxes; another photo is the problem picture.</span>
+          </fieldset>
           <label className={L} style={{ maxWidth: 260 }}>Close date <span className="font-normal text-slate-500">(when closed; today if empty)</span><input type="date" disabled={!canWrite} className={inp} value={f.closeDate} max={serverToday()} onChange={(e) => set('closeDate', e.target.value)} aria-label="Close date" /></label>
           <Evidence list={f.evidence} canEdit={canWrite} onChange={(l) => set('evidence', l)} />
           {err && <div role="alert" className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
           <div className="flex flex-wrap gap-2 justify-end">
-            <button type="button" disabled={pdfBusy} onClick={pdf} className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-lg border bg-white px-4 text-fs-14 font-bold text-red-700 hover:bg-red-50 disabled:opacity-60" style={{ borderColor: '#B91C1C' }} title="The CAPA form as a PDF, with the evidence photos"><FileDown size={15} aria-hidden />{pdfBusy ? 'Making PDF…' : 'PDF'}</button>
+            <button type="button" disabled={!!pdfBusy} onClick={pdf} className="inline-flex h-10 items-center gap-1.5 rounded-lg border bg-white px-4 text-fs-14 font-bold text-red-700 hover:bg-red-50 disabled:opacity-60" style={{ borderColor: '#B91C1C' }} title="The CAPA form as a PDF, with the evidence photos"><FileDown size={15} aria-hidden />{pdfBusy === true ? 'Making PDF…' : 'PDF'}</button>
+            <button type="button" disabled={!!pdfBusy} onClick={cmPdfOf} data-testid="rca-cm-pdf" className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-lg border bg-white px-4 text-fs-14 font-bold text-red-700 hover:bg-red-50 disabled:opacity-60" style={{ borderColor: '#B91C1C' }} title="The Counter measure sheet (plant format) as a PDF"><FileDown size={15} aria-hidden />{pdfBusy === 'cm' ? 'Making PDF…' : 'Counter measure'}</button>
             <button type="button" onClick={onClose} className="h-10 rounded-lg border border-slate-300 px-4 text-fs-14 font-bold text-slate-700">{canWrite ? 'Cancel' : 'Close'}</button>
             {canWrite && <>
               <button type="button" disabled={busy} onClick={() => save('submitted')} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-blue-700 px-4 text-fs-14 font-bold text-white disabled:opacity-60"><Save size={15} aria-hidden /> Save RCA</button>

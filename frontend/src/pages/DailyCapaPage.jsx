@@ -17,6 +17,7 @@ import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
 import { oleRange, normEntry, rcaStatus, qualityOf } from '../utils/ole';
 import { deptName } from '../utils/lossan';
+import { CAPA_VIEWS, VIEW_HEAD, capaGroups } from '../utils/capaGroups';
 import { RCA_CATS, RCA_CAT_HINT, guessRcaCat, deptOfRow } from '../utils/deptRules';
 import { nf, dmy, card, StatusChip, useOleLines, useOleData } from '../components/OleParts';
 import { exportPanel } from '../utils/domExcel';
@@ -77,25 +78,32 @@ const MAX_RANGE = 31;
 /** 01-12-2026: what was written at the entry (cause seen / done at once): every text one under the other, "—" when none */
 const textLines = (set) => (set && set.size ? [...set].map((x) => <div key={x}>{x}</div>) : <span className="text-slate-400">—</span>);
 const ENTRY_TIP = 'Written by the line at the entry (quality / loss entry)';
-function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen }) {
+/**
+ * 05-12-2026 (plant: "Daily CAPA in several ways — day wise, category wise, top 5, stage wise"): how the range is grouped —
+ * by day (as before), department, 6M category, stage (a defect seen at two stages: one row per stage) or model; All / Top 5
+ * counts in each group. Every row keeps its day: "Start RCA" / "Open" fills the RCA of that day's row.
+ */
+function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, view = 'day' }) {
   const D = useOleData({ start: from, end: to, ids: IDS });
   const days = useMemo(() => (D.al ? (oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: from, end: to, today, nowMin: D.endMin, ids: IDS }).days || []) : []),
     [D.al, settings, D.ent.entries, from, to, today, D.endMin, IDS]);
   const unit = kind === 'rework' ? 'pcs' : 'min';
-  const blocks = useMemo(() => [...days].sort((a, b) => String(b.date).localeCompare(String(a.date))).map((d) => {
+  const perDay = useMemo(() => days.map((d) => {
     const rows = d.byLine?.[line]?.rows || [];
-    const every = topOf(rows, kind, 0);
-    return { date: d.date, made: rows.reduce((a, r) => a + (Number(r.qty) || 0), 0), total: every.reduce((a, t) => a + t.value, 0), n: every.length, list: top5 ? every.slice(0, TOP) : every };
-  }).filter((b) => b.n > 0), [days, line, kind, top5]);
+    return { date: d.date, made: rows.reduce((a, r) => a + (Number(r.qty) || 0), 0), every: topOf(rows, kind, 0) };
+  }).filter((d) => d.every.length), [days, line, kind]);
+  const blocks = useMemo(() => capaGroups(perDay, view, top5, (date, t) => D.ent.rca?.[`${date}|${line}|${t.kind}|${t.reason}`]), [perDay, view, top5, D.ent.rca, line]);
+  const isDay = view === 'day';
   const c = 'border-b border-slate-100 px-1.5 py-1.5 align-top';
-  const heads = ['Date', '#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'Responsible', 'RCA'];
-  const widths = kind === 'rework' ? [7, 2.2, 8.2, 6.5, 4.3, 4.3, 5.4, 5.8, 9.5, 7.6, 7.6, 8.2, 8.2, 6.2, 9] : [8, 2.5, 13.5, 9, 7, 16, 13, 13, 9, 9];
+  const heads = [VIEW_HEAD[view] || 'Date', '#', ...(isDay ? [] : ['Date']), kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'Responsible', 'RCA'];
+  const widths0 = kind === 'rework' ? [7, 2.2, 8.2, 6.5, 4.3, 4.3, 5.4, 5.8, 9.5, 7.6, 7.6, 8.2, 8.2, 6.2, 9] : [8, 2.5, 13.5, 9, 7, 16, 13, 13, 9, 9];
+  const widths = isDay ? widths0 : [widths0[0], widths0[1], 6, ...widths0.slice(2)];
   return (
     <section className="flex flex-col gap-2" aria-label="CAPA rows of the range" data-testid="capa-range">
       <div className={card}>
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-          <div className="text-fs-18 font-extrabold text-[#1F3864]">{kind === 'rework' ? 'Daily CAPA — Rework / Rejection' : 'Daily CAPA — Idle time'} · day by day</div>
-          <div className="text-fs-13 text-slate-600">Line {line} · {dmy(from)} – {dmy(to)} · {top5 ? `top ${TOP}` : 'all'} of every day · {blocks.length} day{blocks.length === 1 ? '' : 's'} with {kind === 'rework' ? 'defects' : 'idle time'}</div>
+          <div className="text-fs-18 font-extrabold text-[#1F3864]">{kind === 'rework' ? 'Daily CAPA — Rework / Rejection' : 'Daily CAPA — Idle time'} · {isDay ? 'day by day' : `${(VIEW_HEAD[view] || '').toLowerCase()} wise`}</div>
+          <div className="text-fs-13 text-slate-600">Line {line} · {dmy(from)} – {dmy(to)} · {top5 ? `top ${TOP}` : 'all'} of every {isDay ? 'day' : (VIEW_HEAD[view] || '').toLowerCase()} · {blocks.length} {isDay ? `day${blocks.length === 1 ? '' : 's'}` : `group${blocks.length === 1 ? '' : 's'}`} with {kind === 'rework' ? 'defects' : 'idle time'}</div>
         </div>
       </div>
       {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}
@@ -106,27 +114,29 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen })
           <table className="w-full border-collapse text-fs-13" data-testid="capa-range-list" style={{ tableLayout: 'fixed', minWidth: 1040, overflowWrap: 'anywhere' }}>
             <colgroup>{widths.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
             <thead><tr className="bg-slate-50 text-left font-extrabold text-slate-700">{heads.map((h, i) => <th key={i} className="border-b border-slate-200 px-1 py-1.5 align-bottom" title={h === 'Cause seen' || h === 'Done at once' ? ENTRY_TIP : undefined} style={{ fontSize: 'clamp(10px, 0.78vw, 12px)' }}>{h}</th>)}</tr></thead>
-            <tbody>{blocks.map((b) => b.list.map((t, i) => {
-              const k = `${b.date}|${line}|${t.kind}|${t.reason}`, x = D.ent.rca?.[k] || null;
+            <tbody>{blocks.map((b) => b.list.map((it, i) => {
+              const t = it.t;
+              const k = `${it.date}|${line}|${t.kind}|${t.reason}`, x = it.x;
               const state = x ? [rcaStatus(x) === 'closed' ? 'closed' : 'saved', 'bg-emerald-100 text-emerald-800'] : ['pending', 'bg-slate-100 text-slate-700'];
               return (
-                <tr key={k} data-testid="capa-range-row" style={i === 0 ? { borderTop: '2px solid #94A3B8' } : undefined}>
-                  {i === 0 && <td rowSpan={b.list.length} className={`${c} bg-slate-50`} data-testid="capa-range-day"><div className="font-mono font-extrabold text-[#1F3864]">{dmy(b.date)}</div>
-                    <div className="text-fs-12 text-slate-600">{unit === 'min' ? hm(b.total) : `${nf(b.total)} pcs`}{kind === 'rework' && b.made > 0 ? <> · made {nf(b.made)}</> : null}</div>
+                <tr key={`${b.key}|${k}|${it.part || ''}`} data-testid="capa-range-row" style={i === 0 ? { borderTop: '2px solid #94A3B8' } : undefined}>
+                  {i === 0 && <td rowSpan={b.list.length} className={`${c} bg-slate-50`} data-testid="capa-range-day"><div className={`font-extrabold text-[#1F3864] ${isDay ? 'font-mono' : ''}`}>{isDay ? dmy(b.key) : b.key}</div>
+                    <div className="text-fs-12 text-slate-600">{unit === 'min' ? hm(b.total) : `${nf(b.total)} pcs`}{isDay && kind === 'rework' && b.made > 0 ? <> · made {nf(b.made)}</> : null}</div>
                     {b.n > b.list.length && <div className="text-fs-11 text-slate-500">top {b.list.length} of {b.n}</div>}</td>}
                   <td className={`${c} font-mono font-bold text-slate-500`}>{i + 1}</td>
+                  {!isDay && <td className={`${c} font-mono text-fs-12 font-bold text-[#1F3864]`}>{dmy(it.date)}</td>}
                   <td className={`${c} font-extrabold text-slate-900`}>{t.reason}</td>
                   <td className={`${c} font-semibold`}>{deptName(x?.dept || t.dept)}</td>
-                  <td className={`${c} font-mono font-bold text-red-700`}>{unit === 'min' ? hm(t.value) : nf(t.value)}</td>
-                  {kind === 'rework' && <><td className={`${c} font-mono font-bold text-emerald-700`}>{nf(Math.max(0, t.value - t.dis))}</td><td className={`${c} font-mono font-bold ${t.dis ? 'text-amber-700' : 'text-slate-400'}`}>{nf(t.dis)}</td><td className={c}>{[...t.stages.keys()].join(', ')}</td></>}
-                  <td className={`${c} font-mono text-fs-12`}>{[...t.models.entries()].sort((p, q) => q[1] - p[1]).slice(0, 3).map(([m, v]) => <div key={m}>{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
+                  <td className={`${c} font-mono font-bold text-red-700`}>{unit === 'min' ? hm(it.value) : nf(it.value)}</td>
+                  {kind === 'rework' && <><td className={`${c} font-mono font-bold text-emerald-700`}>{nf(Math.max(0, it.value - it.dis))}</td><td className={`${c} font-mono font-bold ${it.dis ? 'text-amber-700' : 'text-slate-400'}`}>{nf(it.dis)}</td><td className={c}>{view === 'stage' && it.part ? it.part : [...t.stages.keys()].join(', ')}</td></>}
+                  <td className={`${c} font-mono text-fs-12`}>{view === 'model' && it.part ? <div>{it.part}</div> : [...t.models.entries()].sort((p, q) => q[1] - p[1]).slice(0, 3).map(([m, v]) => <div key={m}>{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
                   {kind === 'rework' && <><td className={`${c} text-slate-700`}>{textLines(t.causes)}</td>
                   <td className={`${c} text-slate-700`}>{textLines(t.actions)}</td></>}
                   <td className={c}>{tidy(x?.rootCause) || <span className="text-slate-400">—</span>}</td>
                   <td className={c}>{tidy(x?.action) || <span className="text-slate-400">—</span>}</td>
                   <td className={c}>{tidy(x?.owner) || <span className="text-slate-400">—</span>}{x?.targetDate ? <div className="font-mono text-fs-12 text-slate-500">{dmy(x.targetDate)}</div> : null}</td>
                   <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
-                    <button type="button" data-testid="capa-range-open" onClick={() => onOpen(b.date, k)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${x ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{x ? 'Open' : 'Start RCA'}</button></td>
+                    <button type="button" data-testid="capa-range-open" onClick={() => onOpen(it.date, k)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${x ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{x ? 'Open' : 'Start RCA'}</button></td>
                 </tr>);
             }))}</tbody>
           </table>
@@ -164,6 +174,9 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
   const rows = day?.byLine?.[line]?.rows || [];
   // 27-11-2026: every defect / reason of the day by default; Top 5 on a click
   const [all, setAll] = useState(true);
+  // 05-12-2026: how the range is grouped (Day by day · Department · Category · Stage · Model) — kept for the session
+  const [view, setView0] = useState(() => { try { const v = sessionStorage.getItem('lp:capa-view'); return CAPA_VIEWS.some(([k]) => k === v) ? v : 'day'; } catch { return 'day'; } });
+  const setView = (v) => { setView0(v); try { sessionStorage.setItem('lp:capa-view', v); } catch { /* storage off */ } };
   const top = useMemo(() => topOf(rows, kind, all ? 0 : TOP), [rows, kind, all]);
   const Q = useMemo(() => (kind === 'rework' ? qualityOf(rows, D.ent.reasons.station || []) : null), [rows, kind, D.ent.reasons]);
   const made = rows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
@@ -297,6 +310,11 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
         <div className="flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Rows">
           {[[true, 'All'], [false, `Top ${TOP}`]].map(([v, t]) => <button key={t} type="button" aria-pressed={all === v} data-testid={`capa-${v ? 'all' : 'top'}`} onClick={() => setAll(v)} className={`h-9 px-3 text-fs-13 font-bold ${all === v ? 'bg-blue-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{t}</button>)}
         </div>
+        {mode === 'range' && (
+          <div className="flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Group the rows by">
+            {CAPA_VIEWS.filter(([v]) => kind !== 'idle' || v !== 'stage').map(([v, t]) => <button key={v} type="button" aria-pressed={view === v} data-testid={`capa-view-${v}`} onClick={() => setView(v)} className={`h-9 px-3 text-fs-13 font-bold ${view === v ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{t}</button>)}
+          </div>
+        )}
         {/* 01-12-2026 (plant): the page is still being built — said on the page (the note about the RCA / register is gone) */}
         <span data-testid="capa-dev-note" title="Daily CAPA is still in the developing phase: some things may still change." className="ml-auto inline-flex h-7 items-center rounded-full border border-amber-300 bg-amber-50 px-3 text-fs-12 font-bold text-amber-800 no-print">In developing phase</span>
         <div className="flex gap-2 no-print">
@@ -307,7 +325,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
       </HeaderBar>
 
       <div ref={bodyRef} className="flex flex-col gap-3">
-        {mode === 'range' && <RangeView kind={kind} line={line} IDS={IDS} settings={settings} today={today} from={from} to={to} top5={!all}
+        {mode === 'range' && <RangeView kind={kind} line={line} IDS={IDS} settings={settings} today={today} from={from} to={to} top5={!all} view={kind === 'idle' && view === 'stage' ? 'day' : view}
           onOpen={(d, k) => { wantOpen.current = k; setAll(true); setDate(d); setMode('day'); }} />}
         {mode === 'day' && (<>
         <section className={card} aria-label="Sheet head">

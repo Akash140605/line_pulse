@@ -85,7 +85,14 @@ function store_read(string $name, array $default = []): array
     if (appdb_configured()) {
         $mark = store_synced_file($name);
         $fresh = is_file($mark) && time() - (int)@filemtime($mark) < STORE_RECHECK_SECONDS && !is_file(store_pending_file($name)) && is_file(store_path($name));
-        if (!$fresh && ($a = appdb())) {
+        // 05-12-2026: another request is already refreshing this store from the database → its JSON copy now (every save
+        // writes it), instead of waiting in line behind a database that may be slow (requests were dying 60–120 s later)
+        $busy = false;
+        if (!$fresh && is_file(store_path($name))) {
+            $l = store_lock_try($name);
+            if ($l === null) $busy = true; elseif ($l) store_unlock($l);
+        }
+        if (!$fresh && !$busy && ($a = appdb())) {
             try {
                 $lock = store_lock($name);
                 try {
@@ -116,6 +123,17 @@ function store_lock(string $name)
     return $lock;
 }
 function store_unlock($lock): void { flock($lock, LOCK_UN); fclose($lock); }
+/** 05-12-2026: the store's lock if it is free right now, null when another request holds it (no waiting). */
+function store_lock_try(string $name)
+{
+    $dir = store_dir();
+    if (!is_dir($dir)) return false;   // no folder yet: nothing holds it
+    $h = @fopen($dir . '/' . $name . '.lock', 'c');
+    if (!$h) return false;
+    if (flock($h, LOCK_EX | LOCK_NB)) return $h;
+    fclose($h);
+    return null;
+}
 
 /** Read – change – write under one exclusive lock. $fn gets the current data and returns the new data. */
 function store_update(string $name, callable $fn, array $default = []): array

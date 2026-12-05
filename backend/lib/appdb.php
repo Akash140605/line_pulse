@@ -18,11 +18,24 @@ const APPDB_SERVER = 'localhost';
 const APPDB_NAME = 'EMS_LinePulse_App';
 const APPDB_KEEP = 30;          // earlier versions kept per store
 const APPDB_DOWN_SECONDS = 60;  // SQL Server not answering: JSON files for a minute, then try again
+const APPDB_READY_SECONDS = 6 * 3600;   // 05-12-2026: the database + tables are checked/created at most once in 6 hours
+const APPDB_QUERY_TIMEOUT = 10;  // 05-12-2026: a query that hangs (SQL Server short of memory) gives up → JSON files, not a 60–120 s page
 
 /** Is the settings database in use at all (not switched off)? A save while it is down is then marked for copying. */
 function appdb_configured(): bool { return ($GLOBALS['EMS_APPDB_OFF'] ?? false) !== true && (isset($GLOBALS['EMS_APPDB_DSN']) || extension_loaded('pdo_sqlsrv')); }
 
 function appdb_down_file(): string { return $GLOBALS['EMS_APPDB_DOWN_FILE'] ?? sys_get_temp_dir() . '/ems_appdb_down.json'; }
+
+/** 05-12-2026: marks that the database and its tables were found (or made) — then a connection skips those checks */
+function appdb_ready_file(): string { return $GLOBALS['EMS_APPDB_READY_FILE'] ?? sys_get_temp_dir() . '/ems_appdb_ready.txt'; }
+function appdb_ready_key(): string { return md5((string)($GLOBALS['EMS_APPDB_DSN'] ?? (APPDB_SERVER . '/' . APPDB_NAME))); }
+function appdb_is_ready(?int $now = null): bool
+{
+    $f = appdb_ready_file();
+    if (!is_file($f)) return false;
+    $now = $now ?? time();
+    return (int)@filemtime($f) > $now - APPDB_READY_SECONDS && trim((string)@file_get_contents($f)) === appdb_ready_key();
+}
 
 /** sqlsrv (the plant) or sqlite (tests on a PC without SQL Server) */
 function appdb_driver(PDO $a): string { return $a->getAttribute(PDO::ATTR_DRIVER_NAME); }
@@ -38,21 +51,30 @@ function appdb(): ?PDO
     if (is_array($down) && ($down['until'] ?? 0) > time()) return null;
     try {
         $dsn = $GLOBALS['EMS_APPDB_DSN'] ?? null;   // tests: sqlite::memory: / a file
+        $ready = appdb_is_ready();
         if ($dsn) {
             $a = new PDO($dsn, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         } else {
             if (!extension_loaded('pdo_sqlsrv')) return null;
-            $m = new PDO('sqlsrv:Server=' . APPDB_SERVER . ';TrustServerCertificate=true;LoginTimeout=3', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-            $m->exec("IF DB_ID(N'" . APPDB_NAME . "') IS NULL CREATE DATABASE [" . APPDB_NAME . "]");
-            $m = null;
+            if (!$ready) {
+                $m = new PDO('sqlsrv:Server=' . APPDB_SERVER . ';TrustServerCertificate=true;LoginTimeout=3', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+                if (defined('PDO::SQLSRV_ATTR_QUERY_TIMEOUT')) $m->setAttribute(PDO::SQLSRV_ATTR_QUERY_TIMEOUT, APPDB_QUERY_TIMEOUT);
+                $m->exec("IF DB_ID(N'" . APPDB_NAME . "') IS NULL CREATE DATABASE [" . APPDB_NAME . "]");
+                $m = null;
+            }
             $a = new PDO('sqlsrv:Server=' . APPDB_SERVER . ';Database=' . APPDB_NAME . ';TrustServerCertificate=true;LoginTimeout=3', null, null,
                 [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::SQLSRV_ATTR_ENCODING => PDO::SQLSRV_ENCODING_UTF8]);
+            if (defined('PDO::SQLSRV_ATTR_QUERY_TIMEOUT')) $a->setAttribute(PDO::SQLSRV_ATTR_QUERY_TIMEOUT, APPDB_QUERY_TIMEOUT);
         }
-        appdb_tables($a);
+        if (!$ready) {
+            appdb_tables($a);
+            @file_put_contents(appdb_ready_file(), appdb_ready_key(), LOCK_EX);
+        }
         @unlink(appdb_down_file());
         return $a;
     } catch (Throwable $e) {
         $a = null;
+        @unlink(appdb_ready_file());   // checked again (and made if missing) at the next connection
         @file_put_contents(appdb_down_file(), json_encode(['until' => time() + APPDB_DOWN_SECONDS, 'error' => substr(preg_replace('/(pwd|password)=[^;]*/i', '$1=***', $e->getMessage()), 0, 300)]), LOCK_EX);
         return null;
     }

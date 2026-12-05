@@ -10,6 +10,7 @@ $dir = sys_get_temp_dir() . '/appdb_test_' . getmypid();
 $GLOBALS['EMS_STORE_DIR'] = $dir;
 $GLOBALS['EMS_APPDB_DSN'] = 'sqlite:' . $dir . '/app.db';
 $GLOBALS['EMS_APPDB_DOWN_FILE'] = $dir . '/down.json';
+$GLOBALS['EMS_APPDB_READY_FILE'] = $dir . '/ready.txt';
 require_once __DIR__ . '/../lib/store.php';
 $fail = 0;
 function ok($n, $a, $b) { global $fail; if ($a !== $b) { $fail++; echo "FAIL $n: got " . json_encode($a) . " expected " . json_encode($b) . "\n"; } else echo "ok   $n\n"; }
@@ -69,6 +70,30 @@ ok('…database has it, pending mark gone', [json_decode($row('ole_rca')[0], tru
 // 8) admin info: no password, the stores listed
 $info = appdb_info();
 ok('info: names of the stores', array_column($info['stores'], 'Name'), ['model_master', 'ole_days', 'ole_rca']);
+
+// 9) 05-12-2026: the database/tables check is remembered (once in 6 h), for this database only
+ok('ready: marked after the first connection', [is_file("$dir/ready.txt"), appdb_is_ready()], [true, true]);
+ok('ready: older than 6 h → checked again', appdb_is_ready(time() + APPDB_READY_SECONDS + 5), false);
+file_put_contents("$dir/ready.txt", 'another-database');
+ok('ready: made for another database → checked again', appdb_is_ready(), false);
+file_put_contents("$dir/ready.txt", appdb_ready_key());
+ok('query timeout is short', APPDB_QUERY_TIMEOUT <= 15, true);
+
+// 10) 05-12-2026: a store being refreshed by another request → its JSON copy at once, no waiting behind the database
+store_update('ole_kpi', fn($d) => ['v' => 1]);
+$db->exec("UPDATE AppStore SET Doc = '{\"v\":2}' WHERE Name = 'ole_kpi'");
+touch("$dir/ole_kpi.indb", time() - 120);                 // due for the database check
+$other = fopen("$dir/ole_kpi.lock", 'c'); flock($other, LOCK_EX);   // another request holds the store
+$t0 = microtime(true);
+ok('busy store: the JSON copy, without waiting', [store_read('ole_kpi'), microtime(true) - $t0 < 1], [['v' => 1], true]);
+ok('busy store: nothing marked as checked', time() - filemtime("$dir/ole_kpi.indb") >= 100, true);
+flock($other, LOCK_UN); fclose($other);
+ok('free again: the database value', store_read('ole_kpi'), ['v' => 2]);
+$l = store_lock_try('ole_kpi');
+ok('store_lock_try: free lock is taken', is_resource($l), true);
+store_unlock($l);
+// a store with no JSON copy yet never takes the shortcut (its default would be wrong)
+ok('no JSON copy: not the shortcut', store_read('kpi_new_store', ['d' => 0]), ['d' => 0]);
 
 array_map('unlink', glob("$dir/*") ?: []); @rmdir($dir);
 echo $fail ? "appdb_test: $fail FAILED\n" : "appdb_test: ALL OK\n";

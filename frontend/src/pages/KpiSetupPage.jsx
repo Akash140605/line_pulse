@@ -20,7 +20,7 @@ import { FieldInput, inpCls, missing } from '../components/KpiRecords';
  *                    every screen then shows the MES model (the saved rows are not changed)
  *   Entry rules      typing a new defect / reason on Loss & Quality entry (off = the lists only)
  */
-const TABS = [['kpis', 'KPIs & targets'], ['masters', 'Masters'], ['alias', 'Model mapping'], ['rules', 'Entry rules']];
+const TABS = [['kpis', 'KPIs & targets'], ['sources', 'Data sources'], ['masters', 'Masters'], ['alias', 'Model mapping'], ['rules', 'Entry rules']];
 const btn = 'inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-fs-14 font-bold disabled:opacity-50';
 
 function KpiTab({ setup }) {
@@ -217,6 +217,47 @@ function AliasTab({ setup, lines: ALL }) {
   );
 }
 
+/**
+ * 05-12-2026 (plant: "study the whole database"): what the line databases hold (studied on all 4 lines: DB_EMS_Dixon,
+ * read only) and where each KPI comes from — scans, the line entries of this software, or the KPI entries.
+ */
+const DB_TABLES = [
+  ['ScanStatus', 'Every piece packed: serial (product barcode), carton barcode, component code, model, date and time', 'Production, hourly, shift, model, UPH, efficiency, schedule, cycle time, OLE availability (idle gaps), traceability'],
+  ['Tab_FalseScan', 'Every scan the scanner refused: barcode, message, model, time — wrong part / component for the model, carton label of another piece, serial twice, wrong barcode length, HVIR not tested', 'Child part scan (poka-yoke), traceability (serials twice blocked), HVIR interlock'],
+  ['Tab_ModelMaster', 'Models: name, code, customer, barcode lengths, cartons per piece, blocked', 'Model names on every screen, model-wise KPIs'],
+  ['Tab_CompanyMaster', 'Customers (Voltas, Samsung, …): panel scan allowed, serial range check, blocked', 'Customer-wise production'],
+  ['Tab_ProdSerial', 'Serial ranges per month — empty on all lines', '—'],
+  ['ReportServer, ReportServerTempDB', 'SQL Server Reporting Services of the line PC — no production data', '—'],
+];
+const SRC_OF = { auto: 'Line database scans + line entries of this software', mixed: 'Line database scans, KPI entry for what the scans cannot know', entry: 'KPI entry (no such data in the line databases)' };
+
+function SourcesTab() {
+  return (
+    <section className="flex flex-col gap-3" aria-label="Data sources">
+      <div className="rounded-[3px] border border-slate-200 bg-white p-3">
+        <h2 className="text-fs-16 font-extrabold text-[#1F3864]">What the line databases hold</h2>
+        <p className="text-fs-13 text-slate-600">All 4 lines (database DB_EMS_Dixon, Line 4 DB_EMS_Dixon4) have the same tables. The software only reads them — nothing is ever written there. There is no test machine, operator, station, breakdown or SAP data in them: those KPIs are filled on their KPI page.</p>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full border-collapse text-fs-13">
+            <thead><tr className="bg-[#1F3864] text-left text-fs-12 text-white"><th className="px-2 py-1.5">Table</th><th className="px-2 py-1.5">What it keeps</th><th className="px-2 py-1.5">Used for</th></tr></thead>
+            <tbody>{DB_TABLES.map(([t, w, u]) => <tr key={t} className="border-b border-slate-100 align-top"><td className="px-2 py-1 font-mono font-bold">{t}</td><td className="px-2 py-1">{w}</td><td className="px-2 py-1 text-slate-700">{u}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </div>
+      <div className="rounded-[3px] border border-slate-200 bg-white p-3">
+        <h2 className="text-fs-16 font-extrabold text-[#1F3864]">Where each KPI comes from</h2>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full border-collapse text-fs-13">
+            <thead><tr className="bg-[#1F3864] text-left text-fs-12 text-white"><th className="px-2 py-1.5">Sr</th><th className="px-2 py-1.5">KPI</th><th className="px-2 py-1.5">Source</th><th className="px-2 py-1.5">Entry list</th></tr></thead>
+            <tbody>{KPIS.map((k) => <tr key={k.id} className="border-b border-slate-100"><td className="px-2 py-1 font-mono">{k.sr}</td><td className="px-2 py-1 font-bold">{k.name}</td>
+              <td className="px-2 py-1" style={{ color: k.src === 'entry' ? '#8D6E00' : k.src === 'mixed' ? '#1F3864' : '#1B5E20' }}>{SRC_OF[k.src]}</td><td className="px-2 py-1 text-slate-600">{k.colls.join(', ') || '—'}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function RulesTab({ setup }) {
   const [free, setFree] = useState(!!setup.entry?.freeText);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
@@ -257,6 +298,7 @@ export default function KpiSetupPage() {
         <span className="text-fs-13 font-semibold text-slate-600">{K.setup.at ? `Last saved ${K.setup.at} by ${K.setup.by}` : 'Not saved yet — the starting targets are used'}</span>
       </HeaderBar>
       {tab === 'kpis' && <KpiTab setup={K.setup} />}
+      {tab === 'sources' && <SourcesTab />}
       {tab === 'masters' && <MasterTab setup={K.setup} schema={K.schema} lines={ALL} models={models} />}
       {tab === 'alias' && <AliasTab setup={K.setup} lines={ALL} />}
       {tab === 'rules' && <RulesTab setup={K.setup} />}

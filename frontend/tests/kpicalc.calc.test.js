@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { KPIS, KPI_GROUPS, kpisOf, collsOfPage, kpiSetupOf, kpiStatus, kpiSubs } from '../src/utils/kpiCatalog';
-import { buildKpiContext, computeKpis, shiftOfHour, pmDue, spanMin, firstPass } from '../src/utils/kpiCalc';
+import { buildKpiContext, computeKpis, shiftOfHour, pmDue, spanMin, firstPass, mergeScanChecks } from '../src/utils/kpiCalc';
 import { normModel, nameScore, suggestModels, modelsRan } from '../src/utils/modelAlias';
 
 // 05-12-2026: the 38 KPIs of the plant's list — catalog, calculations, model mapping
@@ -149,6 +149,29 @@ describe('KPI values', () => {
     expect(Y.absent.detail).toMatch(/No attendance/);
     expect(Y.tva.value).toBeCloseTo(1000 / 1100 * 100);                      // hour plan when there is no Assembly Plan
     expect(Object.keys(Y).length).toBe(38);
+  });
+});
+
+describe('scan checks (line database)', () => {
+  const sc = [
+    { line: '1', ok: true, scans: { n: 900, serials: 899, linked: 900 }, refused: 100, cats: { part: 60, carton: 20, dup: 15, length: 4, hvir: 1, other: 0 }, catNames: { part: 'Wrong part / component', carton: 'Carton label mismatch', dup: 'Serial scanned twice', length: 'Wrong barcode (length)', hvir: 'HVIR not tested (blocked)', other: 'Other' },
+      messages: [{ msg: 'Component and Model do not match.', cat: 'part', n: 60 }], models: [{ model: 'A', n: 70 }], recent: [{ id: '1', t: '2026-12-01 10:00:00', model: 'A', code: 'X', msg: 'm', cat: 'part' }] },
+    { line: '2', ok: true, scans: { n: 100, serials: 100, linked: 90 }, refused: 0, cats: {}, messages: [], models: [], recent: [{ id: '2', t: '2026-12-01 11:00:00', model: 'B', code: 'Y', msg: 'm', cat: 'dup' }] },
+    { line: '3', ok: false, error: 'not answering' },
+  ];
+  it('lines put together; a line that did not answer left out', () => {
+    const m = mergeScanChecks(sc);
+    expect([m.n, m.linked, m.refused, m.cats.part, m.lines]).toEqual([1000, 990, 100, 60, ['1', '2']]);
+    expect(m.recent.map((r) => r.line)).toEqual(['2', '1']);                  // newest first
+    expect(mergeScanChecks(sc, new Set(['2'])).n).toBe(100);
+    expect(mergeScanChecks([])).toBe(null);
+  });
+  it('traceability and poka-yoke from the scans', () => {
+    const K = computeKpis(buildKpiContext({ R: { total: { qty: 1000 } }, ids: ['1', '2'], start: '2026-12-01', end: '2026-12-01', scan: sc }));
+    expect(K.trace.value).toBe(99);                                          // 990 linked of 1000
+    expect(K.childpart.value).toBeCloseTo(1000 / 1100 * 100);                // right first time
+    expect(K.childpart.top[0]).toEqual({ name: 'Wrong part / component', qty: 60 });
+    expect(K.hvir.detail).toMatch(/HVIR interlock sent back 1 pcs/);
   });
 });
 

@@ -48,7 +48,7 @@ export function pmDue(from, freq, start, end) {
  * R: oleRange of the lines shown · lines: all_lines rows (dhm, models) · ent: ole.php GET (entries, rca, setup, kpi) ·
  * recs: {collection: rows} · setup: KPI setup · plans: {date: Assembly Plan} · cost: ole cost (rework ₹, mp) · rate: ₹ per man-hour
  */
-export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], start, end, recs = {}, setup = {}, plans = {}, cost = null, rate = 65, reworkRs = 55, stdMp = {} } = {}) {
+export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], start, end, recs = {}, setup = {}, plans = {}, cost = null, rate = 65, reworkRs = 55, stdMp = {}, scan = null } = {}) {
   const T = R?.total || {};
   const want = new Set(ids.map(String));
   const masters = setup?.masters || {};
@@ -123,6 +123,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   let otEntry = 0;
   for (const r of Object.values(ent?.kpi || {})) if (inRange(String(r.date || ''), start, end) && want.has(String(r.line))) otEntry += num(r.otPlan) + num(r.otUnplan);
   return {
+    sc: mergeScanChecks(scan, want),
     start, end, ids: [...want], masters,
     qty: num(T.qty), planQty: num(T.planQty), plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
     stdSec: num(T.stdSec), rejects: num(T.rejects), rework: num(T.rework), ole: T.ole ?? null, A: T.A ?? null, P: T.P ?? null, Q: T.Q ?? null,
@@ -132,6 +133,28 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     rec: Object.fromEntries(['manpower', 'deploy', 'stationct', 'trace', 'childpart', 'tests', 'fpa', 'breakdown', 'pm', 'spares', 'sapord', 'scrap', 'fg'].map((c) => [c, rows(c)])),
     allSpares: (recs.spares || []).filter((r) => String(r.date || '') <= end),
   };
+}
+
+/**
+ * 05-12-2026: the scan checks of the lines shown (api/scan_checks.php, one answer per line) put together:
+ * good scans, serials, serials linked to their carton, scans refused by kind / message / model, the last refused scans.
+ */
+export function mergeScanChecks(list, want = null) {
+  const ok = (list || []).filter((r) => r && r.ok && (!want || want.has(String(r.line))));
+  if (!ok.length) return null;
+  const cats = {}, msgs = new Map(), models = new Map();
+  let n = 0, serials = 0, linked = 0, refused = 0;
+  const recent = [];
+  for (const r of ok) {
+    n += num(r.scans?.n); serials += num(r.scans?.serials); linked += num(r.scans?.linked); refused += num(r.refused);
+    for (const [k, v] of Object.entries(r.cats || {})) cats[k] = (cats[k] || 0) + num(v);
+    for (const m of r.messages || []) { const o = msgs.get(m.msg) || { name: m.msg, cat: m.cat, qty: 0 }; o.qty += num(m.n); msgs.set(m.msg, o); }
+    for (const m of r.models || []) { const o = models.get(m.model) || { name: m.model, qty: 0 }; o.qty += num(m.n); models.set(m.model, o); }
+    for (const x of r.recent || []) recent.push({ ...x, line: String(r.line) });
+  }
+  recent.sort((a, b) => String(b.t).localeCompare(String(a.t)));
+  return { n, serials, linked, refused, cats, catNames: ok[0].catNames || {}, lines: ok.map((r) => String(r.line)),
+    messages: [...msgs.values()].sort((a, b) => b.qty - a.qty), models: [...models.values()].sort((a, b) => b.qty - a.qty).slice(0, 8), recent: recent.slice(0, 300) };
 }
 
 /** first-time pass % of the tests of some kinds: each serial's first try of each test (by date, then time saved) */
@@ -196,12 +219,25 @@ export function computeKpis(X) {
   o.copq = { value: X.qty || scrapUsed || rwV ? scrapUsed + rwV : null, detail: `scrap ₹ ${fmtN(scrapUsed)} (${scrapV > 0 ? 'scrap entries' : 'rejected pcs × material cost'}) + rework ₹ ${fmtN(rwV)}` };
   // Testing & traceability
   const traced = new Set([...R.trace, ...R.tests].map((r) => String(r.serial || '')).filter(Boolean));
-  o.trace = { value: R.trace.length || R.tests.length ? Math.min(100, pct(traced.size, X.qty) ?? 0) : null, detail: `${fmtN(traced.size)} serials with a record of ${fmtN(X.qty)} pcs` };
+  const SC = X.sc;
+  const opTxt = R.trace.length ? ` · ${fmtN(new Set(R.trace.map((r) => r.serial)).size)} serials with operator / station (entry)` : '';
+  if (SC && SC.n > 0) {
+    o.trace = { value: pct(SC.linked, SC.n), detail: `${fmtN(SC.linked)} of ${fmtN(SC.n)} scans: serial ↔ carton linked, with model, customer, line, date and time · ${fmtN(SC.cats.dup || 0)} serials scanned twice were blocked${opTxt}` };
+  } else {
+    o.trace = { value: R.trace.length || R.tests.length ? Math.min(100, pct(traced.size, X.qty) ?? 0) : null, detail: `${fmtN(traced.size)} serials with a record of ${fmtN(X.qty)} pcs` };
+  }
   const cpOk = R.childpart.filter((r) => r.result === 'OK').length, stops = R.childpart.filter((r) => r.stopped === 'Yes').length;
-  o.childpart = { value: pct(cpOk, R.childpart.length), detail: R.childpart.length ? `${fmtN(R.childpart.length)} scans · ${R.childpart.length - cpOk} NG caught · ${stops} line stops` : 'No child part scan yet' };
+  const cpTxt = R.childpart.length ? ` · child part entries: ${fmtN(R.childpart.length)} scans, ${R.childpart.length - cpOk} NG, ${stops} line stops` : '';
+  if (SC && SC.n + SC.refused > 0) {
+    const c = SC.cats || {};
+    o.childpart = { value: pct(SC.n, SC.n + SC.refused), detail: `${fmtN(SC.refused)} scans refused: ${fmtN(c.part || 0)} wrong part / component · ${fmtN(c.carton || 0)} carton mismatch · ${fmtN(c.dup || 0)} serial twice · ${fmtN(c.length || 0)} wrong barcode${c.hvir ? ` · ${fmtN(c.hvir)} HVIR not tested` : ''}${cpTxt}`,
+      top: Object.entries(c).filter(([, q]) => q > 0).map(([k, q]) => ({ name: SC.catNames[k] || k, qty: q })).sort((a, b) => b.qty - a.qty), models: SC.models, recent: SC.recent };
+  } else {
+    o.childpart = { value: pct(cpOk, R.childpart.length), detail: R.childpart.length ? `${fmtN(R.childpart.length)} scans · ${R.childpart.length - cpOk} NG caught · ${stops} line stops` : 'No child part scan yet' };
+  }
   for (const [id, kinds, label] of [['functest', ['Function'], 'function'], ['hvir', ['HVIR'], 'HVIR / safety'], ['leak', ['Leak', 'Performance'], 'leak / performance']]) {
     const f = firstPass(R.tests, kinds);
-    o[id] = { value: f.value, detail: f.n ? `${fmtN(f.ok)} of ${fmtN(f.n)} ${label} tests passed first time` : `No ${label} test result yet` };
+    o[id] = { value: f.value, detail: (f.n ? `${fmtN(f.ok)} of ${fmtN(f.n)} ${label} tests passed first time` : `No ${label} test result yet`) + (id === 'hvir' && X.sc?.cats?.hvir ? ` · the scanner's HVIR interlock sent back ${fmtN(X.sc.cats.hvir)} pcs not tested` : '') };
   }
   const fOk = R.fpa.filter((r) => r.result === 'OK').length;
   o.fpalpa = { value: pct(fOk, R.fpa.length), detail: R.fpa.length ? `${R.fpa.filter((r) => r.type === 'FPA').length} FPA · ${R.fpa.filter((r) => r.type === 'LPA').length} LPA · ${R.fpa.length - fOk} NG` : 'No FPA / LPA yet' };

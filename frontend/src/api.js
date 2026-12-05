@@ -348,6 +348,8 @@ export const api = {
   saveKpiAlias: (alias) => post('kpi.php', {}, { action: 'alias', alias }),
   saveKpiRec: (c, row) => post('kpi.php', {}, { action: 'rec', c, row }),
   delKpiRec: (c, id) => post('kpi.php', {}, { action: 'recDel', c, id }),
+  // 05-12-2026: the scans a line's scanner refused (wrong part, carton mismatch, serial twice, HVIR not tested) + serials linked
+  scanChecks: (line, start, end, opts) => get('scan_checks.php', { line, start, end }, { ttl: 60_000, ...opts }),
   saveModelMaster: (rows) => post('model_master.php', {}, { action: 'save', rows }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),
   /** Loss register of a line for a period. */

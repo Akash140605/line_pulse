@@ -4,6 +4,7 @@ import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
 import { PageLoader } from '../components/Loader';
 import { PeriodBar } from '../components/PeriodBar';
 import { serverToday } from '../utils/serverTime';
+import { addDays } from '../utils/mainFilter';
 import { nf, dmy, useOleData, useOleLines, groupNameOf } from '../components/OleParts';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { oleRange } from '../utils/ole';
@@ -77,6 +78,58 @@ function usePlans(on, start, end, tick) {
   return plans;
 }
 
+/** scan checks of the lines shown (Testing & traceability page): one answer per line, at most the last 92 days of the period */
+function useScanChecks(on, ids, start, end, tick) {
+  const [list, setList] = useState(null);
+  const key = ids.join(',');
+  useEffect(() => {
+    if (!on) return undefined;
+    let off = false;
+    const s = start < addDays(end, -91) ? addDays(end, -91) : start;
+    Promise.allSettled(ids.map((l) => api.scanChecks(l, s, end))).then((rs) => {
+      if (!off) setList(rs.map((r, i) => (r.status === 'fulfilled' ? r.value : { line: ids[i], ok: false, error: r.reason?.message || 'did not answer' })));
+    });
+    return () => { off = true; };
+  }, [on, key, start, end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  return list;
+}
+
+const CAT_COLOR = { part: '#B71C1C', carton: '#8D6E00', dup: '#1F3864', length: '#475569', hvir: '#6A1B9A', other: '#475569' };
+
+/** the last scans the scanners refused (line database Tab_FalseScan) */
+function RefusedScans({ rows, catNames, failed }) {
+  const ref = useRef(null);
+  const [n, setN] = useState(50);
+  if (!rows?.length && !failed?.length) return null;
+  return (
+    <div className="mt-2 rounded-[3px] border border-slate-200 bg-white" data-testid="kpi-refused">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
+        <span className="text-fs-14 font-extrabold text-[#1F3864]">Scans refused by the scanner</span>
+        <span className="text-fs-12 font-semibold text-slate-500">from the line database · newest first</span>
+        {failed?.length > 0 && <span className="text-fs-12 font-bold text-red-700">{failed.map((f) => `Line ${f.line}: ${f.error}`).join(' · ')}</span>}
+        {rows?.length > 0 && <button type="button" onClick={() => exportPanel(ref.current, 'Scans refused', '')} className="ml-auto inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-bold text-slate-700 hover:bg-slate-50"><FileSpreadsheet size={14} aria-hidden /> Excel</button>}
+      </div>
+      {rows?.length > 0 && (
+        <div className="overflow-x-auto">
+          <table ref={ref} className="w-full border-collapse text-fs-13" aria-label="Scans refused by the scanner">
+            <thead><tr className="bg-[#1F3864] text-left text-fs-12 text-white"><th className="px-2 py-1.5">Time</th><th className="px-2 py-1.5">Line</th><th className="px-2 py-1.5">Model</th><th className="px-2 py-1.5">Barcode scanned</th><th className="px-2 py-1.5">Kind</th><th className="px-2 py-1.5">Scanner message</th></tr></thead>
+            <tbody>
+              {rows.slice(0, n).map((r) => (
+                <tr key={`${r.line}-${r.id}`} className="border-b border-slate-100 hover:bg-slate-50">
+                  <td className="px-2 py-1 font-mono whitespace-nowrap">{dmy(r.t.slice(0, 10))} {r.t.slice(11, 16)}</td><td className="px-2 py-1 font-bold">L{r.line}</td>
+                  <td className="px-2 py-1">{r.model}</td><td className="px-2 py-1 font-mono">{r.code}</td>
+                  <td className="px-2 py-1 font-bold whitespace-nowrap" style={{ color: CAT_COLOR[r.cat] || '#475569' }}>{catNames?.[r.cat] || r.cat}</td><td className="px-2 py-1 text-slate-600">{r.msg}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.length > n && <button type="button" onClick={() => setN(rows.length)} className="m-2 text-fs-13 font-bold text-blue-700 hover:underline">Show all {rows.length}</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function KpiCard({ k, v, s, onJump }) {
   const st = STATUS[kpiStatus(v?.value, s.target, k.better)];
   return (
@@ -128,6 +181,7 @@ export default function KpiGroupPage({ page }) {
   const colls = useMemo(() => collsOfPage(page), [page]);
   const [recs, setRecs, recErr] = useRecs(colls, range.start, range.end, tick);
   const plans = usePlans(page === 'kpiprod', range.start, range.end, 0);
+  const scan = useScanChecks(page === 'kpitest', IDS, range.start, range.end > today ? today : range.end, tick);
   const { ui } = useUiSettings();
   const [cost, setCost] = useState(null);
   useEffect(() => { let off = false; api.oleCost().then((r) => { if (!off) setCost(r?.cost || {}); }).catch(() => { if (!off) setCost({}); }); return () => { off = true; }; }, []);
@@ -135,8 +189,8 @@ export default function KpiGroupPage({ page }) {
   const masters = setup.masters || {};
   const X = useMemo(() => (R ? buildKpiContext({
     R, lines: D.al?.lines || [], ent: D.ent, ids: IDS, start: range.start, end: range.end, recs, setup, plans,
-    rate: Number(ui?.hpr?.rate ?? 65), reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])),
-  }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost]); // eslint-disable-line react-hooks/exhaustive-deps
+    rate: Number(ui?.hpr?.rate ?? 65), reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan,
+  }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan]); // eslint-disable-line react-hooks/exhaustive-deps
   const V = useMemo(() => (X ? computeKpis(X) : null), [X]);
   const models = useMemo(() => {
     const ran = modelsRan(D.al?.lines || []).sort((a, b) => b.qty - a.qty).map((m) => m.model);
@@ -194,13 +248,14 @@ export default function KpiGroupPage({ page }) {
                 {v.detail && <p className="text-fs-13 font-semibold text-slate-700">{v.detail}</p>}
                 {(v.top?.length || v.stations?.length || v.models?.length || v.machines?.length) ? (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <TopList title={k.id === 'lossmin' ? 'Loss reasons' : k.id === 'bdreasons' ? 'Breakdown reasons' : k.id === 'shift' ? 'Shifts' : k.id === 'takt' ? 'Station cycle (s)' : k.id === 'spares' ? 'Below minimum (last count)' : k.id === 'modelwise' ? 'Models' : 'Defects'}
+                    <TopList title={k.id === 'childpart' ? 'Refused scans by kind' : k.id === 'lossmin' ? 'Loss reasons' : k.id === 'bdreasons' ? 'Breakdown reasons' : k.id === 'shift' ? 'Shifts' : k.id === 'takt' ? 'Station cycle (s)' : k.id === 'spares' ? 'Below minimum (last count)' : k.id === 'modelwise' ? 'Models' : 'Defects'}
                       rows={v.top} unit={k.id === 'lossmin' ? 'min' : k.id === 'takt' ? 's' : 'pcs'} />
                     <TopList title="Stations" rows={v.stations} />
                     <TopList title="Models" rows={v.models} />
                     <TopList title="Machines" rows={v.machines} />
                   </div>
                 ) : null}
+                {k.id === 'childpart' && <RefusedScans rows={v.recent} catNames={X?.sc?.catNames} failed={(scan || []).filter((x) => x && !x.ok)} />}
                 {mine.map((c) => (
                   <div key={c} className="mt-2">
                     <KpiRecords coll={c} def={K.schema?.collections?.[c]} rows={recs[c] || []} setRows={setOne(c)} canFill={fill.has(c)} lines={IDS} masters={masters} models={models} defDate={range.end > today ? today : range.end} />

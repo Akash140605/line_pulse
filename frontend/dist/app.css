@@ -7015,3 +7015,13 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .line-clamp-2{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .inline-grid{display:inline-grid}
 .m-2{margin:.5rem}
+/* 05-12-2026: Daily CAPA RCA form in the layout of the plant's Counter measure sheet */
+.lp-cm{display:grid;grid-template-columns:minmax(110px,.55fr) minmax(280px,2.4fr) minmax(300px,2.8fr) minmax(150px,.8fr);border:1px solid #94a3b8;margin-top:8px;background:#fff}
+.lp-cm>div{border-right:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;min-width:0}
+.lp-cm-issue{grid-column:1/3;padding:8px}
+.lp-cm-type{grid-column:3/5;padding:8px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-start}
+.lp-cm-head{background:#DAEEF3;font-weight:800;font-size:13px;color:#0f172a;text-align:center;padding:6px 4px}
+.lp-cm-cell{padding:8px;display:flex;flex-direction:column;gap:7px}
+.lp-cm-title{color:#0000CC;font-weight:800;font-size:13px}
+@media (max-width:1000px){.lp-cm{grid-template-columns:1fr 1fr}.lp-cm-issue,.lp-cm-type{grid-column:1/-1}.lp-cm-c2,.lp-cm-c3{grid-column:1/-1}.lp-cm-head.lp-cm-c2,.lp-cm-head.lp-cm-c3{display:none}}
+@media (max-width:640px){.lp-cm{grid-template-columns:1fr}.lp-cm-head{display:none}}

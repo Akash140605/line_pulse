@@ -23,7 +23,7 @@ import { nf, dmy, card, StatusChip, useOleLines, useOleData } from '../component
 import { exportPanel } from '../utils/domExcel';
 import { addDaysYmd } from '../utils/rcaEffect';
 import { capaHead, capaPdf, capaFileName, downloadBlob, withContainment } from '../utils/capaForm';
-import { cmPdf, cmFileName } from '../utils/counterMeasure';
+import { cmPdf, cmFileName, CM_TYPES, cmTypeOf } from '../utils/counterMeasure';
 import useUiSettings from '../hooks/useUiSettings';
 
 import { sharedGet, sharedSet } from '../utils/sharedFilter';
@@ -147,6 +147,105 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
   );
 }
 
+/**
+ * 05-12-2026 (plant: "the entry as the Counter measure sheet"): the RCA of a row filled in the layout of the plant's
+ * Counter measure sheet (DIX/WM/PRD/03) — the same boxes as the standard form plus the sheet's own (part name, defect type,
+ * hold machine treatment, inspection failure, before / after, after improvement qty, result), so what is written here is
+ * what the sheet prints.
+ */
+function CmEntry({ i, t, r, k, can, miss, set, setCm, setWhy, addWhy, dropWhy, deptList, inp, kind }) {
+  const c = r.capa0 || {};
+  const lbl = 'lp-capa-lbl';
+  const head = 'lp-cm-head';
+  const nW = (r.whys || []).filter((w) => tidy(w)).length;
+  const autoType = cmTypeOf(r.dept || t.dept, r.cat);
+  return (
+    <div className="lp-cm" data-testid="capa-cm-entry">
+      <div className="lp-cm-issue">
+        <label className={lbl}><span className="lp-cm-title">☐ Issue description</span>
+          <textarea aria-label={`Row ${i + 1} issue description`} disabled={!can} rows={2} maxLength={1000} value={c.problem || ''} onChange={(e) => setCm(k, 'problem', e.target.value)}
+            placeholder={`${t.reason} — ${nf(t.value)} ${kind === 'rework' ? 'pcs' : 'min'}${[...t.models.keys()][0] ? ` on ${[...t.models.keys()][0]}` : ''} (written like this when left empty)`} className={inp} /></label>
+      </div>
+      <div className="lp-cm-type">
+        <fieldset className="lp-capa-col" data-testid="capa-cm-type">
+          <legend className={lbl}>Defect type</legend>
+          <div className="flex flex-wrap gap-1">
+            {CM_TYPES.map((ty) => { const on = (c.cmType || autoType) === ty; return (
+              <button key={ty} type="button" disabled={!can} aria-pressed={on} onClick={() => setCm(k, 'cmType', c.cmType === ty ? '' : ty)}
+                className={`h-8 rounded-full border px-3 text-fs-13 font-bold ${on ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`} title={!c.cmType && on ? 'Chosen from the department / 6M — click another to change' : ''}>{on ? '● ' : ''}{ty}</button>); })}
+          </div>
+        </fieldset>
+        <fieldset className="lp-capa-col">
+          <legend className={lbl}>Verification result</legend>
+          <div className="flex gap-1">
+            {[['OK', 'border-emerald-600 bg-emerald-600'], ['NG', 'border-red-600 bg-red-600']].map(([v, cl]) => (
+              <button key={v} type="button" disabled={!can} aria-pressed={c.cmResult === v} data-testid={`capa-cm-${v}`} onClick={() => setCm(k, 'cmResult', c.cmResult === v ? '' : v)}
+                className={`h-8 rounded-md border px-3 text-fs-13 font-extrabold ${c.cmResult === v ? `${cl} text-white` : 'border-slate-300 bg-white text-slate-700'}`}>{v}</button>))}
+          </div>
+        </fieldset>
+      </div>
+      <div className={`${head} lp-cm-c1`}>Part Name</div>
+      <div className={`${head} lp-cm-c2`}>(Problem &amp; Reason)</div>
+      <div className={`${head} lp-cm-c3`}>(Counter Measure)</div>
+      <div className={`${head} lp-cm-c4`}>Target · Status</div>
+      <div className="lp-cm-cell lp-cm-c1">
+        <label className={lbl}>Part name<input aria-label={`Row ${i + 1} part name`} disabled={!can} maxLength={80} value={c.cmPart || ''} onChange={(e) => setCm(k, 'cmPart', e.target.value)} className={inp} /></label>
+      </div>
+      <div className="lp-cm-cell lp-cm-c2">
+        <Evidence testid="capa-ev-before" title="☐ Problem picture (before)" empty="No photo yet — add the photo of the defect" max={5} canEdit={can}
+          list={(r.evidence || []).filter((e) => (e.tag || 'before') === 'before')}
+          onChange={(l) => set(k, 'evidence', [...(r.evidence || []).filter((e) => (e.tag || 'before') !== 'before'), ...l.map((e) => ({ ...e, tag: 'before' }))])} />
+        <div className="lp-cm-title mt-1">☐ Root cause</div>
+        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+          <label className={lbl}>4M / 6M
+            <select aria-label={`Row ${i + 1} category`} disabled={!can} value={r.cat || ''} title={RCA_CAT_HINT[r.cat] || ''} onChange={(e) => set(k, 'cat', e.target.value)} className={inp}>
+              {RCA_CATS.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select></label>
+          <label className={lbl}>Responsible department
+            <select aria-label={`Row ${i + 1} department`} disabled={!can} value={r.dept || t.dept || ''} onChange={(e) => set(k, 'dept', e.target.value)} className={inp}>
+              {[...new Set([r.dept, t.dept, ...deptList].filter(Boolean))].map((d) => <option key={d} value={d}>{d}</option>)}
+            </select></label>
+        </div>
+        <fieldset className="lp-capa-col" data-testid="capa-whys">
+          <legend className={lbl}>Why-why <span className={`font-mono ${nW >= MIN_WHY ? 'text-emerald-700' : 'text-red-700'}`}>{nW}/{MIN_WHY}</span></legend>
+          {(r.whys || []).map((w, j) => (
+            <div key={j} className="flex items-center gap-1">
+              <span className="w-12 shrink-0 text-fs-12 font-extrabold text-[#1F3864]">Why{j + 1}:</span>
+              <input aria-label={`Row ${i + 1} why ${j + 1}`} disabled={!can} maxLength={300} value={w} placeholder={j === 0 ? 'Why did it happen?' : whyAsk(r.whys[j - 1]) || `Why? (from Why${j})`}
+                onChange={(e) => setWhy(k, j, e.target.value)} className={`${inp} ${j < MIN_WHY && r.dirty && !tidy(w) ? 'lp-capa-miss' : ''}`} />
+            </div>))}
+          <div className="flex items-center gap-3">
+            {can && <button type="button" disabled={(r.whys || []).length >= MAX_WHY} onClick={() => addWhy(k)} className="text-fs-13 font-bold text-blue-800 hover:underline disabled:opacity-40">+ Why</button>}
+            {can && (r.whys || []).length > MIN_WHY && <button type="button" onClick={() => dropWhy(k)} className="text-fs-13 font-bold text-slate-500 hover:underline">− last</button>}
+          </div>
+        </fieldset>
+        <label className={lbl}>Root cause (from the why-why)<textarea aria-label={`Row ${i + 1} rootCause`} disabled={!can} rows={2} maxLength={1000} value={r.rootCause || ''} onChange={(e) => set(k, 'rootCause', e.target.value)} placeholder="The last why if left empty" className={inp} /></label>
+        <label className={lbl}><span style={{ color: '#0000CC' }}>Inspection failure</span><input aria-label={`Row ${i + 1} inspection failure`} disabled={!can} maxLength={300} value={c.cmInspect || ''} onChange={(e) => setCm(k, 'cmInspect', e.target.value)} placeholder="Why the inspection did not catch it" className={inp} /></label>
+      </div>
+      <div className="lp-cm-cell lp-cm-c3">
+        <label className={lbl}><span className="lp-cm-title">☐ Temp countermeasure</span><textarea aria-label={`Row ${i + 1} containment`} disabled={!can} rows={2} maxLength={1000} value={r.containment || ''} onChange={(e) => set(k, 'containment', e.target.value)} placeholder="What was done at once (rework, segregation, adjustment …)" className={inp} /></label>
+        <label className={lbl}><span className="lp-cm-title">☐ Hold machine treatment</span><textarea aria-label={`Row ${i + 1} hold machine treatment`} disabled={!can} rows={2} maxLength={500} value={c.cmHold || ''} onChange={(e) => setCm(k, 'cmHold', e.target.value)} placeholder="Machine / fixture / stock put on hold" className={inp} /></label>
+        <label className={lbl}><span className="lp-cm-title">☐ Radical countermeasure</span><textarea aria-label={`Row ${i + 1} action`} disabled={!can} rows={2} maxLength={1000} value={r.action || ''} onChange={(e) => set(k, 'action', e.target.value)} placeholder="What removes this root cause" className={`${inp} ${miss.includes('corrective action') ? 'lp-capa-miss' : ''}`} /></label>
+        <label className={lbl}>Preventive action<textarea aria-label={`Row ${i + 1} preventive`} disabled={!can} rows={1} maxLength={1000} value={r.preventive || ''} onChange={(e) => set(k, 'preventive', e.target.value)} placeholder="So it does not come again" className={inp} /></label>
+        <div className="lp-cm-title">☐ Before &amp; after improvement</div>
+        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
+          <label className={lbl}>Before improvement<textarea aria-label={`Row ${i + 1} before improvement`} disabled={!can} rows={2} maxLength={500} value={c.cmBefore || ''} onChange={(e) => setCm(k, 'cmBefore', e.target.value)} className={inp} /></label>
+          <label className={lbl}>After improvement<textarea aria-label={`Row ${i + 1} after improvement`} disabled={!can} rows={2} maxLength={500} value={c.cmAfter || ''} onChange={(e) => setCm(k, 'cmAfter', e.target.value)} className={inp} /></label>
+        </div>
+        <Evidence testid="capa-ev-after" title="After improvement photo" empty="No photo yet — add the photo after the action" max={5} canEdit={can}
+          list={(r.evidence || []).filter((e) => (e.tag || 'before') === 'after')}
+          onChange={(l) => set(k, 'evidence', [...(r.evidence || []).filter((e) => (e.tag || 'before') !== 'after'), ...l.map((e) => ({ ...e, tag: 'after' }))])} />
+      </div>
+      <div className="lp-cm-cell lp-cm-c4">
+        <label className={lbl}>Target date<input type="date" aria-label={`Row ${i + 1} target date`} disabled={!can} value={r.targetDate || ''} onChange={(e) => set(k, 'targetDate', e.target.value)} className={inp} /></label>
+        <label className={lbl}>Responsibility<input aria-label={`Row ${i + 1} responsibility`} disabled={!can} maxLength={60} value={r.owner || ''} onChange={(e) => set(k, 'owner', e.target.value)} placeholder="Name" className={`${inp} ${miss.includes('responsibility') ? 'lp-capa-miss' : ''}`} /></label>
+        <div className={lbl}>Status<span className="text-fs-13 font-extrabold text-slate-800">{r.status || 'pending'}</span></div>
+        <label className={lbl}>After improvement qty<input aria-label={`Row ${i + 1} after improvement qty`} disabled={!can} maxLength={20} value={c.cmAfterQty || ''} onChange={(e) => setCm(k, 'cmAfterQty', e.target.value)} className={inp} /></label>
+      </div>
+    </div>
+  );
+}
+
 export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept = '' }) {
   const IDS = useOleLines();
   const today = serverToday();
@@ -227,6 +326,14 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
     setF((prev) => { for (const k of Object.keys(o)) if (prev[k]?.dirty && !o[k].saved) o[k] = prev[k]; return o; });
   }, [top.map((t) => rcaKey(t)).join(), D.ent.rca, lastOf]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k, field, v) => setF((o) => ({ ...o, [k]: { ...o[k], [field]: v, dirty: true, auto: false, from: { ...(o[k]?.from || {}), [field]: undefined } } }));
+  // 05-12-2026: the sheet's own boxes live in the RCA's CAPA part (capa0 → saved as capa)
+  const setCm = (k, field, v) => setF((o) => ({ ...o, [k]: { ...o[k], capa0: { ...(o[k]?.capa0 || {}), [field]: v }, dirty: true, auto: false } }));
+  const setWhy = (k, j, v) => setF((o) => ({ ...o, [k]: { ...o[k], whys: o[k].whys.map((w, z) => (z === j ? v : w)), dirty: true, auto: false, from: { ...(o[k].from || {}), whys: undefined } } }));
+  const addWhy = (k) => setF((o) => ({ ...o, [k]: { ...o[k], whys: [...o[k].whys, ''] } }));
+  const dropWhy = (k) => setF((o) => ({ ...o, [k]: { ...o[k], whys: o[k].whys.slice(0, -1) } }));
+  // the RCA form's layout: the plant's Counter measure sheet (standard) or the earlier form — kept on this PC
+  const [layout, setLayout0] = useState(() => { try { return localStorage.getItem('lp:capa-layout') === 'std' ? 'std' : 'cm'; } catch { return 'cm'; } });
+  const setLayout = (v) => { setLayout0(v); try { localStorage.setItem('lp:capa-layout', v); } catch { /* storage off */ } };
   const [openK, setOpenK] = useState(() => new Set());   // 30-11-2026: the rows whose RCA form is open (the table above stays as the summary)
   useEffect(() => { setOpenK(new Set()); }, [date, line, kind]);
   useEffect(() => { const k = wantOpen.current; if (k && mode === 'day' && f[k]) { wantOpen.current = null; setOpenK(new Set([k])); } }, [f, mode]);
@@ -440,6 +547,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                       {tidy(t.action) && <span><span className="font-bold text-slate-500">Done at once: </span><span className="font-semibold text-slate-900">{tidy(t.action)}</span></span>}
                       <span className="text-slate-500">→ ask why, the last why is the root cause</span>
                     </div>)}
+                  {layout === 'cm' ? <CmEntry i={i} t={t} r={r} k={k} can={can} miss={miss} set={set} setCm={setCm} setWhy={setWhy} addWhy={addWhy} dropWhy={dropWhy} deptList={deptList} inp={inp} kind={kind} /> : (<>
                   <div className="lp-capa-form">
                     <div className="lp-capa-col">
                       <label className="lp-capa-lbl">Category (6M)
@@ -488,10 +596,14 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                         list={(r.evidence || []).filter((e) => (e.tag || 'before') === tag)}
                         onChange={(l) => set(k, 'evidence', [...(r.evidence || []).filter((e) => (e.tag || 'before') !== tag), ...l.map((e) => ({ ...e, tag }))])} />))}
                   </div>
+                  </>)}
                 </article>
               );
             })}
                 <div className="mt-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
+                  <div className="flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Form layout">
+                    {[['cm', 'Counter measure'], ['std', 'Standard']].map(([v, tx]) => <button key={v} type="button" aria-pressed={layout === v} data-testid={`capa-layout-${v}`} onClick={() => setLayout(v)} className={`h-9 px-3 text-fs-13 font-bold ${layout === v ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{tx}</button>)}
+                  </div>
                   <button type="button" disabled={busy || !dirty.length} onClick={save} data-testid="capa-popup-save" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-800 px-4 text-fs-14 font-bold text-white hover:bg-blue-900 disabled:opacity-50"><Save size={16} /> Save</button>
                   {msg && <span role="status" className={`text-fs-13 font-semibold ${msg.bad ? 'text-red-700' : 'text-emerald-700'}`}>{msg.text}</span>}
                   <button type="button" onClick={() => setOpenK(new Set())} data-testid="capa-popup-close" className="ml-auto h-9 rounded-lg border border-slate-300 bg-white px-4 text-fs-14 font-bold text-slate-700 hover:bg-slate-100">Close</button>

@@ -138,7 +138,7 @@ function auth_clean_lines($v): array
  *  - a single-line request without ?line= gets the login's first line;
  *  - the all-lines answers (all_lines.php, live_lines.php) leave the other lines out (auth_line_ok) and get their own cache key.
  */
-const AUTH_MULTI_LINE = ['all_lines.php', 'live_lines.php', 'ole.php', 'ui_settings.php', 'auth.php'];
+const AUTH_MULTI_LINE = ['all_lines.php', 'live_lines.php', 'ole.php', 'kpi.php', 'ui_settings.php', 'auth.php'];
 /**
  * 02-12-2026 (plant: "Live lines shows all four lines, even for a login with two lines"): the live screen's reads — the live
  * numbers, the lunch scans and the line settings (shift, targets) — are not limited for any login, unless the admin switches

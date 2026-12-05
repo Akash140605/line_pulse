@@ -1,0 +1,93 @@
+/**
+ * The 38 KPIs of the plant's KPI list (05-12-2026) — mirrors KPI_IDS of backend/lib/kpi.php.
+ * page   the KPI page of the KPI menu that shows it (one page per area, each KPI a part of the page)
+ * unit   '%' · 'pcs' · 'pcs/h' · 'pcs/man-h' · 'min' · '₹' · '₹/pc' · 's' · 'h' · 'count'
+ * better 'up' (more is better) · 'down' (less is better) · null (no good / bad, a count to read)
+ * src    'auto' = from the scans and the entries the lines already make · 'entry' = from the entries of this KPI page ·
+ *        'mixed' = from the scans when its entry is missing
+ * colls  the entry lists (backend KPI_COLLECTIONS) this KPI is worked out from — shown under it on its page
+ * link   an existing page with the detail
+ * target the starting target (the admin sets his own in KPI setup)
+ */
+export const KPI_GROUPS = [
+  { page: 'kpiprod', name: 'Production', label: 'KPI · Production' },
+  { page: 'kpiline', name: 'Line Performance', label: 'KPI · Line performance' },
+  { page: 'kpiqual', name: 'Quality', label: 'KPI · Quality' },
+  { page: 'kpitest', name: 'Testing & Traceability', label: 'KPI · Testing & traceability' },
+  { page: 'kpiman', name: 'Manpower', label: 'KPI · Manpower' },
+  { page: 'kpimnt', name: 'Maintenance', label: 'KPI · Maintenance' },
+  { page: 'kpisap', name: 'SAP / Compliance', label: 'KPI · SAP / compliance' },
+];
+export const KPI_PAGE_IDS = KPI_GROUPS.map((g) => g.page);
+
+const K = (sr, id, page, name, phase, formula, unit, better, src, extra = {}) => ({ sr, id, page, name, phase, formula, unit, better, src, colls: [], link: null, target: null, ...extra });
+
+export const KPIS = [
+  K(1, 'tva', 'kpiprod', 'Target vs Actual', 1, 'Actual qty ÷ Plan qty (Assembly Plan of the day, else the hour plan) × 100', '%', 'up', 'auto', { link: 'live', target: 100 }),
+  K(2, 'hourly', 'kpiprod', 'Hourly Production', 1, 'Hours that made their hour target ÷ hours with a target × 100', '%', 'up', 'auto', { link: 'hourly', target: 90 }),
+  K(3, 'shift', 'kpiprod', 'Shift-wise Production', 1, 'Pieces made in each shift (shift times from KPI setup → Shifts)', 'pcs', null, 'auto', { link: 'summary' }),
+  K(4, 'modelwise', 'kpiprod', 'Model-wise Production', 1, 'Pieces made per model', 'pcs', null, 'auto', { link: 'models' }),
+  K(5, 'lineeff', 'kpiprod', 'Line Efficiency %', 1, 'Std time of the pieces made ÷ available (planned) time × 100', '%', 'up', 'auto', { link: 'pdash', target: 85 }),
+  K(6, 'uph', 'kpiprod', 'UPH / Throughput', 1, 'Pieces ÷ running hours', 'pcs/h', 'up', 'auto', { link: 'kpidash' }),
+  K(7, 'schedule', 'kpiprod', 'Schedule Adherence', 1, 'Σ min(actual, plan) per model ÷ Σ plan per model × 100 (Assembly Plan, model-wise)', '%', 'up', 'auto', { link: 'asmplan', target: 95 }),
+  K(8, 'takt', 'kpiline', 'Takt vs Cycle Time', 1, 'Slowest station cycle ÷ takt × 100 (station time study); without it the line cycle ÷ std cycle', '%', 'down', 'mixed', { colls: ['stationct'], link: 'control', target: 100 }),
+  K(9, 'lossmin', 'kpiline', 'Loss Minutes', 1, 'Line stop minutes (idle time), reason wise', 'min', 'down', 'auto', { link: 'lossan' }),
+  K(10, 'lossrs', 'kpiline', 'Loss Minutes in RS', 1, 'Loss minutes ÷ 60 × manpower × ₹ per man-hour', '₹', 'down', 'auto', { link: 'lossrs' }),
+  K(11, 'ole', 'kpiline', 'OLE', 1, 'Availability × Performance × Quality', '%', 'up', 'auto', { link: 'oleview', target: 85 }),
+  K(12, 'fpy', 'kpiqual', 'First Pass Yield (FPY) %', 2, 'Units OK first time ÷ units tested × 100 (test results; without them: pieces − rework − rejection ÷ pieces)', '%', 'up', 'mixed', { colls: ['tests'], link: 'quality', target: 97 }),
+  K(13, 'rejpct', 'kpiqual', 'Rejection %', 2, 'Rejected qty ÷ produced qty × 100', '%', 'down', 'auto', { link: 'oleq', target: 0.5 }),
+  K(14, 'rwkpct', 'kpiqual', 'Rework %', 2, 'Reworked qty ÷ produced qty × 100', '%', 'down', 'auto', { link: 'rwkan', target: 2 }),
+  K(15, 'defects', 'kpiqual', 'Defect-wise Analysis', 2, 'Pareto of the defects (rework + rejection) by defect, station and model', 'pcs', 'down', 'auto', { link: 'qdash' }),
+  K(16, 'rca', 'kpiqual', 'RCA', 2, 'RCAs closed ÷ RCAs of the period × 100', '%', 'up', 'auto', { link: 'rcadash', target: 90 }),
+  K(17, 'copq', 'kpiqual', 'COPQ', 2, 'Scrap cost (scrap entries, else rejected pcs × material cost) + rework cost (rework pcs × ₹ per rework)', '₹', 'down', 'mixed', { colls: ['scrap'], link: 'lossrs' }),
+  K(18, 'trace', 'kpitest', 'Serial No. Traceability', 2, 'Serials with operator / station / test record ÷ pieces made × 100', '%', 'up', 'entry', { colls: ['trace'], link: 'serials', target: 100 }),
+  K(19, 'childpart', 'kpitest', 'Child Part Scan (Poka-yoke)', 2, 'Child part scans OK ÷ all scans × 100 (NG = wrong part caught; line stops counted)', '%', 'up', 'entry', { colls: ['childpart'], target: 99.5 }),
+  K(20, 'functest', 'kpitest', 'Function Test Result', 2, 'Function test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 98 }),
+  K(21, 'hvir', 'kpitest', 'HVIR / Safety Test', 2, 'HVIR / safety test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 99.5 }),
+  K(22, 'leak', 'kpitest', 'Leak / Performance Test', 2, 'Leak and performance test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 98 }),
+  K(23, 'fpalpa', 'kpitest', 'FPA / LPA Audit', 2, 'FPA / LPA approved OK ÷ FPA / LPA done × 100', '%', 'up', 'entry', { colls: ['fpa'], target: 100 }),
+  K(24, 'upmh', 'kpiman', 'Units / Man-hour', 3, 'Pieces ÷ (manpower × hours worked) — manpower entry, else the Morning entry manpower', 'pcs/man-h', 'up', 'mixed', { colls: ['manpower'], link: 'kpidash' }),
+  K(25, 'manstation', 'kpiman', 'Man / Station', 3, 'Actual manpower ÷ standard manpower per station × 100', '%', null, 'entry', { colls: ['deploy'], target: 100 }),
+  K(26, 'skill', 'kpiman', 'Skill Compliance', 3, 'Operators with the required skill ÷ operators deployed × 100', '%', 'up', 'entry', { colls: ['manpower'], target: 100 }),
+  K(27, 'absent', 'kpiman', 'Absenteeism', 3, '(Planned − present) ÷ planned headcount × 100', '%', 'down', 'entry', { colls: ['manpower'], target: 5 }),
+  K(28, 'ot', 'kpiman', 'OT %', 3, 'OT hours ÷ normal hours × 100 (manpower entry, else KPI entry OT man-hours)', '%', 'down', 'mixed', { colls: ['manpower'], link: 'kpientry', target: 10 }),
+  K(29, 'labourcost', 'kpiman', 'Labour Cost / Unit', 3, '(Wages + OT cost) ÷ pieces (manpower entry, else man-hours × wage rates)', '₹/pc', 'down', 'mixed', { colls: ['manpower'] }),
+  K(30, 'bdpct', 'kpimnt', 'Breakdown %', 3, 'Breakdown time ÷ available time × 100', '%', 'down', 'entry', { colls: ['breakdown'], target: 2 }),
+  K(31, 'bdreasons', 'kpimnt', 'Breakdown Reasons', 3, 'Pareto of the breakdowns by reason and machine', 'count', 'down', 'entry', { colls: ['breakdown'] }),
+  K(32, 'mtbf', 'kpimnt', 'MTBF', 3, 'Running time ÷ number of breakdowns', 'h', 'up', 'entry', { colls: ['breakdown'] }),
+  K(33, 'mttr', 'kpimnt', 'MTTR', 3, 'Total repair time ÷ number of breakdowns', 'min', 'down', 'entry', { colls: ['breakdown'], target: 30 }),
+  K(34, 'pm', 'kpimnt', 'PM % / Overdue', 3, 'PM done ÷ PM due in the period × 100 (PM plan in KPI setup); overdue = due and not done', '%', 'up', 'entry', { colls: ['pm'], target: 100 }),
+  K(35, 'spares', 'kpimnt', 'Spare Part Stock', 3, 'Critical spares at or below their minimum stock (last count)', 'count', 'down', 'entry', { colls: ['spares'], target: 0 }),
+  K(36, 'sapord', 'kpisap', 'Prod. Order Link', 4, 'MES pieces of the order models (up to the order qty) ÷ order qty × 100', '%', 'up', 'entry', { colls: ['sapord'], target: 100 }),
+  K(37, 'scrappost', 'kpisap', 'Scrap Posting', 4, 'Scrap qty posted in SAP ÷ scrap qty × 100', '%', 'up', 'entry', { colls: ['scrap'], target: 100 }),
+  K(38, 'fgxfer', 'kpisap', 'FG Transfer', 4, 'FG qty posted in SAP ÷ pieces made × 100', '%', 'up', 'entry', { colls: ['fg'], target: 100 }),
+];
+export const KPI_BY_ID = Object.fromEntries(KPIS.map((k) => [k.id, k]));
+export const kpisOf = (page) => KPIS.filter((k) => k.page === page);
+export const groupOfPage = (page) => KPI_GROUPS.find((g) => g.page === page) || null;
+
+/** the entry lists of a KPI page, each once, in the order of its KPIs */
+export function collsOfPage(page) {
+  const out = [];
+  for (const k of kpisOf(page)) for (const c of k.colls) if (!out.includes(c)) out.push(c);
+  return out;
+}
+
+/** the setup of one KPI: on (default on), its target (admin's, else the catalog's), owner */
+export function kpiSetupOf(setup, id) {
+  const s = setup?.kpis?.[id] || {};
+  const k = KPI_BY_ID[id];
+  const t = s.target != null && Number.isFinite(Number(s.target)) ? Number(s.target) : k?.target ?? null;
+  return { on: s.on !== false, target: t, owner: s.owner || '' };
+}
+
+/** good / watch / bad of a value against its target (watch = within 5 % of the target, or 1 point for a % below 10) */
+export function kpiStatus(value, target, better) {
+  if (value == null || !Number.isFinite(value) || target == null || !better) return 'none';
+  const room = better === 'up' ? target * 0.05 : Math.max(target * 0.05, target < 10 ? 0.5 : 0);
+  if (better === 'up') return value >= target ? 'good' : value >= target - room ? 'watch' : 'bad';
+  return value <= target ? 'good' : value <= target + room ? 'watch' : 'bad';
+}
+
+/** the parts of a KPI page the sidebar tree jumps to (one per KPI) */
+export const kpiSubs = (page) => kpisOf(page).map((k) => [`kpi-${k.id}`, `${k.sr}. ${k.name}`]);

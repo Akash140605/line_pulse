@@ -8,11 +8,11 @@
 declare(strict_types=1);
 require_once __DIR__ . '/capa.php';
 
-const UI_MGMT_IDS = ['master', 'dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'models', 'ai', 'explorer', 'rejection', 'trends', 'pareto', 'targetcheck', 'linetargets', 'ole', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'quality', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'lossan', 'daily', 'rejan', 'rwkan', 'kpientry', 'lqentry', 'reports', 'kpidash', 'rcadash', 'rwkdash', 'serials', 'custprod', 'qdash', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2'];   // serials: carton & serial report (23-11-2026) · lossan: loss analysis (dept / reason Pareto), daily: morning entry   // quality (FPY / RTY): off until the admin turns it on
+const UI_MGMT_IDS = ['master', 'dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'models', 'ai', 'explorer', 'rejection', 'trends', 'pareto', 'targetcheck', 'linetargets', 'ole', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'quality', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'lossan', 'daily', 'rejan', 'rwkan', 'kpientry', 'lqentry', 'reports', 'kpidash', 'rcadash', 'rwkdash', 'serials', 'custprod', 'qdash', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap'];   // serials: carton & serial report (23-11-2026) · lossan: loss analysis (dept / reason Pareto), daily: morning entry   // quality (FPY / RTY): off until the admin turns it on
 const UI_MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2'];   // rejan / rwkan: Rejection / Rework analysis
 // 24-11-2026: the review pages of management — switched on once for a saved Setup older than this (mgmtV < 2); after that the admin's choice stays
 const UI_MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs'];
-const UI_ADMIN_IDS = ['overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2'];
+const UI_ADMIN_IDS = ['overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];   // 05-12-2026: KPI pages (kpisetup: admin only)
 // targets from the data of 01-08-2026 to 31-10-2026 (fixed window, 14-11-2026); 'to' => '' = up to today
 // Menu folders (19-11-2026, as the C8 MES): every page in one folder; the admin names / orders them (Setup → Menu folders)
 const UI_FOLDER_DEFAULT = [
@@ -21,6 +21,7 @@ const UI_FOLDER_DEFAULT = [
     ['name' => 'Availability', 'ids' => ['adash', 'olea', 'idleday', 'lossan', 'losses']],
     ['name' => 'Performance', 'ids' => ['pdash', 'olep', 'hourly', 'analysis', 'distribution', 'stdcycle', 'control', 'trends']],
     ['name' => 'Quality', 'ids' => ['qdash', 'oleq', 'rca', 'capaday', 'capatrack', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection']],
+    ['name' => 'KPI', 'ids' => ['kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup']],   // 05-12-2026: the 38 KPIs of the plant's list, by area
     ['name' => 'Analysis', 'ids' => ['ai', 'pareto', 'models', 'explorer', 'universe']],
     ['name' => 'Targets', 'ids' => ['master', 'linetargets', 'targetcheck', 'targets', 'methodplan']],
     ['name' => 'Reports', 'ids' => ['kpidash', 'reports', 'custprod', 'serials', 'repcmp', 'formulas', 'setup', 'tunnel']],
@@ -221,10 +222,14 @@ function ui_folders($list, int $v = 2): array
     }
     if (!$out) return UI_FOLDER_DEFAULT;
     // a page in no folder: into its standard folder when that name is kept, else the last folder
+    $last = count($out) - 1;   // the admin's last folder (not the KPI folder added below)
     foreach ($all as $id) {
         if (isset($seen[$id])) continue;
         $std = ''; foreach (UI_FOLDER_DEFAULT as $f) if (in_array($id, $f['ids'], true)) { $std = $f['name']; break; }
-        $k = count($out) - 1; foreach ($out as $i => $f) if ($f['name'] === $std) { $k = $i; break; }
+        $k = -1; foreach ($out as $i => $f) if ($f['name'] === $std) { $k = $i; break; }
+        // 05-12-2026: the KPI pages get their own folder "KPI" in folders saved before it existed (when there is room)
+        if ($k < 0 && $std === 'KPI' && count($out) < 12) { $out[] = ['name' => 'KPI', 'ids' => []]; $k = count($out) - 1; }
+        if ($k < 0) $k = $last;
         $out[$k]['ids'][] = $id;
     }
     return $out;

@@ -3,7 +3,8 @@ import useMediaQuery from '../hooks/useMediaQuery';
 import DixonLogo, { DixonMark } from './DixonLogo';
 import CommandPalette from './CommandPalette';
 import { FOLDER_DEFAULT, RETIRED_PAGES } from '../utils/uiSettings';
-import { Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X } from 'lucide-react';
+import { Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users } from 'lucide-react';
+import { kpiSubs, KPI_PAGE_IDS } from '../utils/kpiCatalog';
 
 export const PAGES = [
   { id: 'overview', label: 'Plant overview', icon: LayoutDashboard, color: 'text-sky-300' },
@@ -14,6 +15,15 @@ export const PAGES = [
   { id: 'adash', label: 'Availability dashboard', icon: Timer, color: 'text-sky-300' },
   { id: 'lossrs', label: 'Profit & Loss in ₹', icon: TrendingUp, color: 'text-sky-300' },
   { id: 'firsthour', label: 'First hour production', icon: Clock, color: 'text-sky-300' },
+  // 05-12-2026: the KPI menu — the 38 KPIs of the plant's list, one page per area (each KPI a part of its page)
+  { id: 'kpiprod', label: 'KPI · Production', icon: Boxes, color: 'text-sky-300' },
+  { id: 'kpiline', label: 'KPI · Line performance', icon: Gauge, color: 'text-sky-300' },
+  { id: 'kpiqual', label: 'KPI · Quality', icon: ShieldCheck, color: 'text-sky-300' },
+  { id: 'kpitest', label: 'KPI · Testing & traceability', icon: Barcode, color: 'text-sky-300' },
+  { id: 'kpiman', label: 'KPI · Manpower', icon: Users, color: 'text-sky-300' },
+  { id: 'kpimnt', label: 'KPI · Maintenance', icon: Wrench, color: 'text-sky-300' },
+  { id: 'kpisap', label: 'KPI · SAP / compliance', icon: Database, color: 'text-sky-300' },
+  { id: 'kpisetup', label: 'KPI setup', icon: Settings2, color: 'text-amber-300' },
   { id: 'pdash', label: 'Performance dashboard', icon: TrendingUp, color: 'text-sky-300' },
   { id: 'olea', label: 'Availability', icon: Timer, color: 'text-sky-300' },
   { id: 'olep', label: 'Performance', icon: TrendingUp, color: 'text-sky-300' },
@@ -79,7 +89,8 @@ const gi = (id) => { const k = FOLDERS.findIndex((f) => f.ids.includes(id)); ret
 /** the sidebar folder of a page label (the header shows it in the page's path) */
 export const pathOf = (label) => { const pg = [...PAGES, SETUP_PAGE].find((p) => p.label === label); return pg ? groupOf(pg.id) : ''; };
 /** parts of a long page the tree jumps to (as the MES: Overview → Summary · Lines · Trend · Availability · Performance · Quality) */
-const SUBS = { oleview: [['ov-summary', 'Summary'], ['ov-lines', 'Lines'], ['ov-trend', 'Trend'], ['ov-availability', 'Availability'], ['ov-performance', 'Performance'], ['ov-quality', 'Quality']] };
+const SUBS = { oleview: [['ov-summary', 'Summary'], ['ov-lines', 'Lines'], ['ov-trend', 'Trend'], ['ov-availability', 'Availability'], ['ov-performance', 'Performance'], ['ov-quality', 'Quality']],
+  ...Object.fromEntries(KPI_PAGE_IDS.map((id) => [id, kpiSubs(id)])) };   // 05-12-2026: a KPI page — one part per KPI
 // 20-11-2026: the section lands just under the bars that stay on top (title band + filter bar), not hidden behind them
 export function stuckHeight(el) {
   const r = el.getBoundingClientRect(); let h = 0;
@@ -132,7 +143,10 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
   // (the whole name stays on hover, in search and in Ctrl+K). A name the admin gave is shown as given.
   const SIDE_NAME = { adash: ['Availability dashboard', 'Dashboard'], pdash: ['Performance dashboard', 'Dashboard'], qdash: ['Quality dashboard', 'Dashboard'],
     targetcheck: ['Target rule & check', 'Target check'], custprod: ['Customer production', 'Customer output'], linetargets: ['Line target method', 'Target method'], rejan: ['Rejection analysis', 'Rejections'],
-    capaday: ['Daily CAPA — rework', 'Daily CAPA'], idleday: ['Daily CAPA — idle time', 'Daily CAPA'] };   // 27-11-2026: the folder already says which
+    capaday: ['Daily CAPA — rework', 'Daily CAPA'], idleday: ['Daily CAPA — idle time', 'Daily CAPA'],   // 27-11-2026: the folder already says which
+    // 05-12-2026: in the KPI folder the area alone
+    kpiprod: ['KPI · Production', 'Production'], kpiline: ['KPI · Line performance', 'Line performance'], kpiqual: ['KPI · Quality', 'Quality'], kpitest: ['KPI · Testing & traceability', 'Testing & traceability'],
+    kpiman: ['KPI · Manpower', 'Manpower'], kpimnt: ['KPI · Maintenance', 'Maintenance'], kpisap: ['KPI · SAP / compliance', 'SAP / compliance'] };
   const inFolder = (id, label) => { const x = SIDE_NAME[id]; return x && String(label).toLowerCase() === x[0].toLowerCase() ? x[1] : label; };
   const item = ({ id, label, icon: Icon }, tree = true, folder = false) => {
     const active = page === id;

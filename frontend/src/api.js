@@ -339,6 +339,15 @@ export const api = {
   // model master (admin): company · model · cycle time · lines
   // 25-11-2026: the master (1,000+ models) is kept 60 s for the screens that only read it; the Model master page asks fresh
   modelMaster: (opts) => get('model_master.php', {}, { ttl: 60_000, ...opts }),
+  // 05-12-2026: KPI setup, masters, model mapping and the entries of the KPI pages (backend api/kpi.php)
+  kpiSetup: (opts) => get('kpi.php', {}, { noCache: true, ...opts }),
+  kpiRecs: (colls, start, end, opts) => get('kpi.php', { rec: colls.join(','), start, end }, { noCache: true, ...opts }),
+  kpiNames: (start, end, opts) => get('kpi.php', { names: 1, start, end }, { noCache: true, ...opts }),
+  saveKpiSetup: (kpis, entry) => post('kpi.php', {}, { action: 'setup', kpis, entry }),
+  saveKpiMaster: (name, rows) => post('kpi.php', {}, { action: 'master', name, rows }),
+  saveKpiAlias: (alias) => post('kpi.php', {}, { action: 'alias', alias }),
+  saveKpiRec: (c, row) => post('kpi.php', {}, { action: 'rec', c, row }),
+  delKpiRec: (c, id) => post('kpi.php', {}, { action: 'recDel', c, id }),
   saveModelMaster: (rows) => post('model_master.php', {}, { action: 'save', rows }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),
   /** Loss register of a line for a period. */

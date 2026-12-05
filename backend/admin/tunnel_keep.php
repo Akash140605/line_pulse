@@ -15,6 +15,21 @@ try {
     // A quick tunnel is alive only when a status port gives its trycloudflare address — the plant's own "Cloudflared" Windows
     // service answers on the same ports with no address, and was taken for the quick tunnel (so a stopped one was never restarted)
     $alive = empty($st['keep']) ? false : (($st['mode'] ?? '') === 'quick' ? (tunnel_live_host() !== null || tunnel_running()) : tunnel_running());
+    // 05-12-2026: a quick tunnel whose process runs but lost Cloudflare (its link dead, /ready 503) for 3 minutes: start a new one
+    if ($alive && !empty($st['keep']) && ($st['mode'] ?? '') === 'quick' && tunnel_running()) {
+        $downF = store_dir() . DIRECTORY_SEPARATOR . 'tunnel_down_since.txt';
+        [$act, $since] = tunnel_stuck_plan(tunnel_quick_connected(), is_file($downF) ? ((int)@file_get_contents($downF) ?: null) : null, time());
+        if ($since === null) { if (is_file($downF)) @unlink($downF); } else @file_put_contents($downF, (string)$since);
+        if ($act === 'restart') {
+            $pid = (int)($st['pid'] ?? 0);
+            if ($pid > 0 && tunnel_pid_alive($pid)) {
+                if (stripos(PHP_OS_FAMILY, 'Windows') === 0) @shell_exec('taskkill /F /PID ' . $pid . ' 2>NUL'); else @shell_exec('kill ' . $pid . ' 2>/dev/null');
+            }
+            @unlink($downF);
+            @file_put_contents(store_dir() . DIRECTORY_SEPARATOR . 'tunnel_keep.log', date('Y-m-d H:i:s') . ' quick tunnel not connected for 3 min — restarted' . PHP_EOL, FILE_APPEND);
+            $alive = false;
+        }
+    }
     $plan = tunnel_keep_plan($st, store_read('tunnel_secret', []), $alive);
     if ($plan === 'start-named' || $plan === 'start-quick') {
         $err = tunnel_start($plan === 'start-named' ? 'named' : 'quick', 'auto-restart');

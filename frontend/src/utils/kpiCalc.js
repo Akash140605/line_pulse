@@ -1,0 +1,261 @@
+/**
+ * The 38 KPIs worked out (05-12-2026) — pure functions, no screen (tests: tests/kpicalc.test.mjs).
+ *   buildKpiContext()  gathers the numbers of a period and its lines: the OLE result of the period (utils/ole.js oleRange),
+ *                      the scans per model / hour, the entries of the lines (losses, quality, RCA, Morning entry, KPI entry),
+ *                      the Assembly Plan, the KPI entries and masters (KPI setup)
+ *   computeKpis()      every KPI's value (null = no data yet) with a short detail line and, for a Pareto, its top rows
+ */
+import { KPIS } from './kpiCatalog';
+import { normModel } from './modelAlias';
+
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const pct = (a, b) => (b > 0 ? (a / b) * 100 : null);
+const hm = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const inRange = (d, start, end) => d >= start && d <= end;
+const top = (map, n = 5) => [...map.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.qty - a.qty).slice(0, n);
+
+/** minutes from a to b on one day (b before a = past midnight) */
+export function spanMin(a, b) {
+  const x = hm(a), y = hm(b);
+  if (x == null || y == null) return null;
+  return y >= x ? y - x : y + 1440 - x;
+}
+
+/** the shift of a clock hour (its middle minute) from the shift list; '' = no shift covers it */
+export function shiftOfHour(hour, shifts) {
+  const t = hour * 60 + 30;
+  for (const s of shifts || []) {
+    const a = hm(s.start), b = hm(s.end);
+    if (a == null || b == null) continue;
+    if (a < b ? t >= a && t < b : t >= a || t < b) return s.code;
+  }
+  return '';
+}
+
+/** how many times a PM task falls due from `from` every `freq` days within [start, end] */
+export function pmDue(from, freq, start, end) {
+  const f = Number(freq);
+  if (!(f > 0)) return 0;
+  const day = (s) => Math.floor(Date.parse(`${s}T00:00:00Z`) / 86400000);
+  const s0 = day(start), e0 = day(end), f0 = from ? day(from) : s0;
+  if (![s0, e0, f0].every(Number.isFinite) || e0 < s0) return 0;
+  const first = f0 >= s0 ? f0 : f0 + Math.ceil((s0 - f0) / f) * f;
+  return first > e0 ? 0 : Math.floor((e0 - first) / f) + 1;
+}
+
+/**
+ * The numbers of one period and its lines.
+ * R: oleRange of the lines shown · lines: all_lines rows (dhm, models) · ent: ole.php GET (entries, rca, setup, kpi) ·
+ * recs: {collection: rows} · setup: KPI setup · plans: {date: Assembly Plan} · cost: ole cost (rework ₹, mp) · rate: ₹ per man-hour
+ */
+export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], start, end, recs = {}, setup = {}, plans = {}, cost = null, rate = 65, reworkRs = 55, stdMp = {} } = {}) {
+  const T = R?.total || {};
+  const want = new Set(ids.map(String));
+  const masters = setup?.masters || {};
+  const rows = (c) => (recs[c] || []).filter((r) => want.has(String(r.line)) && inRange(String(r.date || ''), start, end));
+  // scans: pieces per model, per day · line · model, per shift
+  const byModel = new Map(), byDLM = new Map(), byShift = new Map();
+  const shifts = masters.shifts || [];
+  for (const l of lines || []) {
+    if (!want.has(String(l.line))) continue;
+    const names = Object.fromEntries((l.models || []).map((m) => [m.mmId, m.model]));
+    for (const r of l.dhm || []) {
+      const [d, h, m, q] = r;
+      if (!inRange(d, start, end) || !(q > 0)) continue;
+      const name = names[m] || String(m), k = normModel(name);
+      const o = byModel.get(k) || { model: name, qty: 0 }; o.qty += q; byModel.set(k, o);
+      const dk = `${d}|${l.line}|${k}`; byDLM.set(dk, (byDLM.get(dk) || 0) + q);
+      const sh = shifts.length ? shiftOfHour(h, shifts) || 'Outside shifts' : 'Day';
+      byShift.set(sh, (byShift.get(sh) || 0) + q);
+    }
+  }
+  // hours with a target
+  const hours = [];
+  for (const day of R?.days || []) for (const l of Object.keys(day.byLine || {})) {
+    if (!want.has(String(l))) continue;
+    for (const r of day.byLine[l]?.rows || []) if (!r.extra && !r.future && !r.closed && num(r.planQty) > 0) hours.push({ qty: num(r.qty), plan: num(r.planQty) });
+  }
+  // Assembly Plan model-wise against the scans
+  let planSum = 0, planMet = 0, planDays = 0;
+  for (const [d, p] of Object.entries(plans || {})) {
+    if (!inRange(d, start, end) || !p) continue;
+    let any = false;
+    for (const r of p.rows || []) {
+      if (!want.has(String(r.line))) continue;
+      const pl = num(r.plan); if (!(pl > 0)) continue;
+      any = true; planSum += pl;
+      planMet += Math.min(pl, byDLM.get(`${d}|${r.line}|${normModel(r.model)}`) || 0);
+    }
+    if (any) planDays += 1;
+  }
+  // the entries of the lines: losses, defects, RCA, morning manpower, KPI entry OT
+  const lossBy = new Map(), defBy = new Map(), stBy = new Map(), mdBy = new Map(), rejBy = new Map();
+  for (const [k, e] of Object.entries(ent?.entries || {})) {
+    const [d, ln] = k.split('|');
+    if (!inRange(d, start, end) || !want.has(ln)) continue;
+    for (const r of e.losses || []) { const o = lossBy.get(r.reason || 'Not written') || { qty: 0, dept: r.dept || '' }; o.qty += num(r.min); lossBy.set(r.reason || 'Not written', o); }
+    for (const kind of ['rejects', 'rework']) for (const r of e[kind] || []) {
+      const q = num(r.qty); if (!(q > 0)) continue;
+      const add = (m, key) => { const o = m.get(key) || { qty: 0 }; o.qty += q; m.set(key, o); };
+      add(defBy, r.reason || 'Not written'); add(stBy, r.station || 'No station'); add(mdBy, r.model || 'No model');
+      if (kind === 'rejects') add(rejBy, normModel(r.model || ''));
+    }
+  }
+  let rcaN = 0, rcaClosed = 0;
+  for (const r of Object.values(ent?.rca || {})) {
+    if (!inRange(String(r.date || ''), start, end) || !want.has(String(r.line))) continue;
+    rcaN += 1; if (/close/i.test(String(r.status || ''))) rcaClosed += 1;
+  }
+  // manpower of the Morning entry (fallback for the man-hours): manpower × planned hours of that line-day
+  // man-hours line-day by line-day: the manpower entry of that line-day, else the Morning entry manpower × planned hours
+  const mhEntry = new Map();
+  for (const r of rows('manpower')) { const k = `${r.date}|${r.line}`; mhEntry.set(k, (mhEntry.get(k) || 0) + num(r.normalHrs) + num(r.otHrs)); }
+  let mhMorning = 0, mhMixed = 0, lossRs = 0;
+  for (const day of R?.days || []) for (const l of Object.keys(day.byLine || {})) {
+    if (!want.has(String(l))) continue;
+    const t = day.byLine[l]?.total || {};
+    const mp = num(ent?.setup?.[`${day.date}|${l}`]?.mp) || num(stdMp[l]);
+    const m0 = (mp * num(t.plannedMin)) / 60;
+    mhMorning += m0;
+    mhMixed += mhEntry.get(`${day.date}|${l}`) > 0 ? mhEntry.get(`${day.date}|${l}`) : m0;
+    lossRs += (num(t.lossMin) / 60) * mp * rate;
+  }
+  let otEntry = 0;
+  for (const r of Object.values(ent?.kpi || {})) if (inRange(String(r.date || ''), start, end) && want.has(String(r.line))) otEntry += num(r.otPlan) + num(r.otUnplan);
+  return {
+    start, end, ids: [...want], masters,
+    qty: num(T.qty), planQty: num(T.planQty), plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
+    stdSec: num(T.stdSec), rejects: num(T.rejects), rework: num(T.rework), ole: T.ole ?? null, A: T.A ?? null, P: T.P ?? null, Q: T.Q ?? null,
+    hours, byModel, byShift, planSum, planMet, planDays,
+    lossBy, defBy, stBy, mdBy, rejBy, rcaN, rcaClosed, lossRs,
+    reworkRs, mhMorning, mhMixed, mhEntryDays: mhEntry.size, otEntry,
+    rec: Object.fromEntries(['manpower', 'deploy', 'stationct', 'trace', 'childpart', 'tests', 'fpa', 'breakdown', 'pm', 'spares', 'sapord', 'scrap', 'fg'].map((c) => [c, rows(c)])),
+    allSpares: (recs.spares || []).filter((r) => String(r.date || '') <= end),
+  };
+}
+
+/** first-time pass % of the tests of some kinds: each serial's first try of each test (by date, then time saved) */
+export function firstPass(tests, kinds) {
+  const first = new Map();
+  for (const t of [...tests].sort((a, b) => `${a.date}${a.at || ''}`.localeCompare(`${b.date}${b.at || ''}`))) {
+    if (!kinds.includes(t.test) || t.attempt === 'Retest') continue;
+    const k = `${t.serial}|${t.test}`;
+    if (!first.has(k)) first.set(k, t.result === 'Pass');
+  }
+  const n = first.size, ok = [...first.values()].filter(Boolean).length;
+  return { n, ok, value: pct(ok, n) };
+}
+
+const fmtN = (v) => Math.round(v).toLocaleString('en-IN');
+
+/** every KPI: { value, detail, top? } (value null = no data for it yet) */
+export function computeKpis(X) {
+  const o = {};
+  const R = X.rec;
+  const sum = (a, k) => a.reduce((s, r) => s + num(r[k]), 0);
+  // Production
+  const plan = X.planSum > 0 ? X.planSum : X.planQty;
+  o.tva = { value: pct(X.qty, plan), detail: plan > 0 ? `${fmtN(X.qty)} made of ${fmtN(plan)} (${X.planSum > 0 ? 'Assembly Plan' : 'hour plan'})` : 'No plan for this period' };
+  const hit = X.hours.filter((h) => h.qty >= h.plan).length;
+  o.hourly = { value: pct(hit, X.hours.length), detail: X.hours.length ? `${hit} of ${X.hours.length} hours made their target` : 'No hour with a target' };
+  const sh = [...X.byShift.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  o.shift = { value: X.qty || (sh.length ? sh.reduce((s, [, q]) => s + q, 0) : null), detail: sh.length ? sh.map(([k, q]) => `${k} ${fmtN(q)}`).join(' · ') : 'No pieces', top: sh.map(([name, qty]) => ({ name, qty })) };
+  const md = [...X.byModel.values()].sort((a, b) => b.qty - a.qty);
+  o.modelwise = { value: md.length ? md.reduce((s, m) => s + m.qty, 0) : null, detail: md.length ? `${md.length} models · top ${md[0].model} ${fmtN(md[0].qty)}` : 'No pieces', top: md.slice(0, 8).map((m) => ({ name: m.model, qty: m.qty })) };
+  o.lineeff = { value: pct(X.stdSec / 60, X.plannedMin), detail: X.plannedMin > 0 ? `std time ${fmtN(X.stdSec / 60)} min of ${fmtN(X.plannedMin)} min available` : 'No available time' };
+  o.uph = { value: X.actualMin > 0 ? X.qty / (X.actualMin / 60) : null, detail: X.actualMin > 0 ? `${fmtN(X.qty)} pcs in ${(X.actualMin / 60).toFixed(1)} running h` : 'No running time' };
+  o.schedule = { value: pct(X.planMet, X.planSum), detail: X.planSum > 0 ? `${fmtN(X.planMet)} of ${fmtN(X.planSum)} planned pcs made model-wise · ${X.planDays} plan day(s)` : 'No Assembly Plan for this period' };
+  // Line performance
+  const st = R.stationct.filter((r) => num(r.cycleSec) > 0);
+  const takt = st.length ? (st.find((r) => num(r.taktSec) > 0)?.taktSec || null) : null;
+  if (st.length) {
+    const slow = st.reduce((a, r) => (num(r.cycleSec) > num(a.cycleSec) ? r : a), st[0]);
+    const tk = num(slow.taktSec) || num(takt) || (X.qty > 0 ? (X.plannedMin * 60) / X.qty : 0);
+    o.takt = { value: tk > 0 ? pct(num(slow.cycleSec), tk) : null, detail: `slowest station ${slow.station} ${num(slow.cycleSec)} s vs takt ${tk ? tk.toFixed(1) : '—'} s · ${st.length} time studies`, top: st.slice(0, 8).map((r) => ({ name: r.station, qty: num(r.cycleSec) })) };
+  } else {
+    const cyc = X.qty > 0 ? (X.actualMin * 60) / X.qty : null, std = X.qty > 0 ? X.stdSec / X.qty : null;
+    o.takt = { value: cyc && std ? pct(cyc, std) : null, detail: cyc && std ? `line cycle ${cyc.toFixed(1)} s vs std ${std.toFixed(1)} s (no station time study yet)` : 'No pieces' };
+  }
+  o.lossmin = { value: X.qty || X.plannedMin ? X.lossMin : null, detail: X.lossBy.size ? `top: ${top(X.lossBy, 1)[0].name}` : 'No loss written', top: top(X.lossBy, 8) };
+  o.lossrs = { value: X.qty || X.plannedMin ? X.lossRs : null, detail: `${fmtN(X.lossMin)} loss min × manpower × ₹ per man-hour` };
+  o.ole = { value: X.ole != null ? X.ole * 100 : null, detail: X.A != null ? `A ${(X.A * 100).toFixed(1)}% · P ${X.P != null ? (X.P * 100).toFixed(1) : '—'}% · Q ${X.Q != null ? (X.Q * 100).toFixed(1) : '—'}%` : 'No data' };
+  // Quality
+  const fp = firstPass(R.tests, ['Function', 'HVIR', 'Leak', 'Performance']);
+  o.fpy = fp.n ? { value: fp.value, detail: `${fmtN(fp.ok)} of ${fmtN(fp.n)} first tests passed (test results)` }
+    : { value: X.qty > 0 ? pct(Math.max(0, X.qty - X.rejects - X.rework), X.qty) : null, detail: X.qty > 0 ? `${fmtN(X.qty)} pcs − ${fmtN(X.rework)} rework − ${fmtN(X.rejects)} rejected (no test results yet)` : 'No pieces' };
+  o.rejpct = { value: X.qty > 0 ? pct(X.rejects, X.qty) : null, detail: `${fmtN(X.rejects)} rejected of ${fmtN(X.qty)}` };
+  o.rwkpct = { value: X.qty > 0 ? pct(X.rework, X.qty) : null, detail: `${fmtN(X.rework)} reworked of ${fmtN(X.qty)}` };
+  const defs = top(X.defBy, 8);
+  o.defects = { value: X.qty || defs.length ? X.rejects + X.rework : null, detail: defs.length ? `${X.defBy.size} defects · top ${defs[0].name} ${fmtN(defs[0].qty)}` : 'No defect written', top: defs, stations: top(X.stBy, 5), models: top(X.mdBy, 5) };
+  o.rca = { value: pct(X.rcaClosed, X.rcaN), detail: X.rcaN ? `${X.rcaClosed} of ${X.rcaN} RCAs closed` : 'No RCA in this period' };
+  const scrapV = sum(R.scrap, 'value');
+  const cost = Object.fromEntries((X.masters.costs || []).map((c) => [normModel(c.model), num(c.material)]));
+  const rejV = [...X.rejBy.entries()].reduce((s, [m, v]) => s + v.qty * (cost[m] || 0), 0);
+  const rwV = X.rework * X.reworkRs;
+  const scrapUsed = scrapV > 0 ? scrapV : rejV;
+  o.copq = { value: X.qty || scrapUsed || rwV ? scrapUsed + rwV : null, detail: `scrap ₹ ${fmtN(scrapUsed)} (${scrapV > 0 ? 'scrap entries' : 'rejected pcs × material cost'}) + rework ₹ ${fmtN(rwV)}` };
+  // Testing & traceability
+  const traced = new Set([...R.trace, ...R.tests].map((r) => String(r.serial || '')).filter(Boolean));
+  o.trace = { value: R.trace.length || R.tests.length ? Math.min(100, pct(traced.size, X.qty) ?? 0) : null, detail: `${fmtN(traced.size)} serials with a record of ${fmtN(X.qty)} pcs` };
+  const cpOk = R.childpart.filter((r) => r.result === 'OK').length, stops = R.childpart.filter((r) => r.stopped === 'Yes').length;
+  o.childpart = { value: pct(cpOk, R.childpart.length), detail: R.childpart.length ? `${fmtN(R.childpart.length)} scans · ${R.childpart.length - cpOk} NG caught · ${stops} line stops` : 'No child part scan yet' };
+  for (const [id, kinds, label] of [['functest', ['Function'], 'function'], ['hvir', ['HVIR'], 'HVIR / safety'], ['leak', ['Leak', 'Performance'], 'leak / performance']]) {
+    const f = firstPass(R.tests, kinds);
+    o[id] = { value: f.value, detail: f.n ? `${fmtN(f.ok)} of ${fmtN(f.n)} ${label} tests passed first time` : `No ${label} test result yet` };
+  }
+  const fOk = R.fpa.filter((r) => r.result === 'OK').length;
+  o.fpalpa = { value: pct(fOk, R.fpa.length), detail: R.fpa.length ? `${R.fpa.filter((r) => r.type === 'FPA').length} FPA · ${R.fpa.filter((r) => r.type === 'LPA').length} LPA · ${R.fpa.length - fOk} NG` : 'No FPA / LPA yet' };
+  // Manpower
+  const mp = R.manpower;
+  const mhUsed = X.mhMixed > 0 ? X.mhMixed : sum(mp, 'normalHrs') + sum(mp, 'otHrs');
+  o.upmh = { value: mhUsed > 0 ? X.qty / mhUsed : null, detail: mhUsed > 0 ? `${fmtN(X.qty)} pcs ÷ ${fmtN(mhUsed)} man-h (${X.mhEntryDays ? `manpower entry for ${X.mhEntryDays} line-day(s), Morning entry for the rest` : 'Morning entry manpower'})` : 'No manpower' };
+  const stdOf = Object.fromEntries((X.masters.stations || []).map((s) => [`${s.line || ''}|${s.code}`, num(s.stdMan)]));
+  const dStd = R.deploy.reduce((s, r) => s + (num(r.std) || stdOf[`${r.line}|${r.station}`] || stdOf[`|${r.station}`] || 0), 0);
+  o.manstation = { value: pct(sum(R.deploy, 'actual'), dStd), detail: R.deploy.length ? `${fmtN(sum(R.deploy, 'actual'))} actual of ${fmtN(dStd)} standard` : 'No station manpower yet' };
+  o.skill = { value: pct(sum(mp, 'skilled'), sum(mp, 'deployed')), detail: sum(mp, 'deployed') ? `${fmtN(sum(mp, 'skilled'))} skilled of ${fmtN(sum(mp, 'deployed'))} deployed` : 'No deployment entry yet' };
+  const pl = sum(mp, 'planned'), pr = sum(mp, 'present');
+  o.absent = { value: pl > 0 ? pct(Math.max(0, pl - pr), pl) : null, detail: pl > 0 ? `${fmtN(Math.max(0, pl - pr))} absent of ${fmtN(pl)} planned` : 'No attendance entry yet' };
+  const otH = sum(mp, 'otHrs'), nH = sum(mp, 'normalHrs');
+  o.ot = otH > 0 || nH > 0 ? { value: pct(otH, nH), detail: `${fmtN(otH)} OT man-h of ${fmtN(nH)} normal` }
+    : { value: X.otEntry > 0 && X.mhMorning > 0 ? pct(X.otEntry, X.mhMorning) : null, detail: X.otEntry > 0 ? `${fmtN(X.otEntry)} OT man-h (KPI entry) of ${fmtN(X.mhMorning)} man-h` : 'No OT entry yet' };
+  const wage = sum(mp, 'wage') + sum(mp, 'otCost');
+  let lc = wage, how = 'manpower entry';
+  if (!(lc > 0)) {
+    const w = X.masters.wages || [];
+    const rateOf = (l) => w.find((x) => String(x.line || '') === String(l)) || w.find((x) => !x.line) || null;
+    lc = 0;
+    for (const l of X.ids) { const r = rateOf(l); if (r) lc += (X.mhMorning / Math.max(1, X.ids.length)) * num(r.perHour) + (otH / Math.max(1, X.ids.length)) * num(r.otPerHour); }
+    how = 'man-hours × wage rates';
+  }
+  o.labourcost = { value: lc > 0 && X.qty > 0 ? lc / X.qty : null, detail: lc > 0 ? `₹ ${fmtN(lc)} (${how}) ÷ ${fmtN(X.qty)} pcs` : 'No wages entered yet' };
+  // Maintenance
+  const bd = R.breakdown.map((r) => ({ ...r, down: spanMin(r.start, r.end) || 0, repair: spanMin(r.attend || r.start, r.end) || 0 }));
+  const bdMin = bd.reduce((s, r) => s + r.down, 0);
+  o.bdpct = { value: bd.length || X.plannedMin ? pct(bdMin, X.plannedMin) : null, detail: `${fmtN(bdMin)} breakdown min of ${fmtN(X.plannedMin)} available · ${bd.length} breakdowns` };
+  const bdBy = new Map(); for (const r of bd) { const k = r.reason || 'Not written'; const x = bdBy.get(k) || { qty: 0, min: 0 }; x.qty += 1; x.min += r.down; bdBy.set(k, x); }
+  const mcBy = new Map(); for (const r of bd) { const k = r.machine || '—'; const x = mcBy.get(k) || { qty: 0, min: 0 }; x.qty += 1; x.min += r.down; mcBy.set(k, x); }
+  o.bdreasons = { value: bd.length || null, detail: bd.length ? `top: ${top(bdBy, 1)[0].name}` : 'No breakdown entered', top: top(bdBy, 8), machines: top(mcBy, 5) };
+  o.mtbf = { value: bd.length ? X.actualMin / 60 / bd.length : null, detail: bd.length ? `${(X.actualMin / 60).toFixed(1)} running h ÷ ${bd.length} breakdowns` : 'No breakdown entered' };
+  o.mttr = { value: bd.length ? bd.reduce((s, r) => s + r.repair, 0) / bd.length : null, detail: bd.length ? `${fmtN(bd.reduce((s, r) => s + r.repair, 0))} repair min ÷ ${bd.length}` : 'No breakdown entered' };
+  const mLine = Object.fromEntries((X.masters.machines || []).map((m) => [m.code, m.line ? String(m.line) : '']));
+  const plans = (X.masters.pmplan || []).filter((p) => !mLine[p.machine] || X.ids.includes(mLine[p.machine]));
+  const due = plans.reduce((s, p) => s + pmDue(p.from, p.freqDays, X.start, X.end), 0);
+  const done = R.pm.filter((r) => r.status === 'Done').length;
+  o.pm = { value: due > 0 ? Math.min(100, pct(done, due)) : null, detail: due > 0 ? `${done} done of ${due} due · ${Math.max(0, due - done)} overdue` : 'No PM plan (KPI setup → PM plan)', overdue: Math.max(0, due - done) };
+  const last = new Map();
+  for (const r of [...X.allSpares].sort((a, b) => `${a.date}${a.at || ''}`.localeCompare(`${b.date}${b.at || ''}`))) last.set(r.part, num(r.stock));
+  const low = (X.masters.spareparts || []).filter((s) => last.has(s.code) && last.get(s.code) <= num(s.min));
+  o.spares = { value: (X.masters.spareparts || []).length ? low.length : null, detail: (X.masters.spareparts || []).length ? `${low.length} of ${(X.masters.spareparts || []).length} critical spares at or below minimum` : 'No critical spares list (KPI setup)', top: low.map((s) => ({ name: `${s.code} ${s.name}`, qty: last.get(s.code) })) };
+  // SAP
+  const ord = R.sapord;
+  const oq = sum(ord, 'qty');
+  const byOrdModel = new Map(); for (const r of ord) byOrdModel.set(normModel(r.model), (byOrdModel.get(normModel(r.model)) || 0) + num(r.qty));
+  const linked = [...byOrdModel.entries()].reduce((s, [m, q]) => s + Math.min(q, X.byModel.get(m)?.qty || 0), 0);
+  o.sapord = { value: pct(linked, oq), detail: oq > 0 ? `${fmtN(linked)} MES pcs linked of ${fmtN(oq)} order qty · ${ord.length} orders` : 'No production order entered' };
+  const sq = sum(R.scrap, 'qty'), sp = R.scrap.filter((r) => r.posted === 'Yes').reduce((s, r) => s + num(r.qty), 0);
+  o.scrappost = { value: pct(sp, sq), detail: sq > 0 ? `${fmtN(sp)} of ${fmtN(sq)} scrap qty posted` : 'No scrap entered' };
+  const fq = R.fg.filter((r) => r.posted === 'Yes').reduce((s, r) => s + num(r.qty), 0);
+  o.fgxfer = { value: R.fg.length ? pct(fq, X.qty) : null, detail: R.fg.length ? `${fmtN(fq)} posted of ${fmtN(X.qty)} pcs made` : 'No FG transfer entered' };
+  for (const k of KPIS) if (!o[k.id]) o[k.id] = { value: null, detail: '' };
+  return o;
+}

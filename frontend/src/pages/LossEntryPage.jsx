@@ -39,6 +39,9 @@ import { normalizeEntry } from '../utils/uiSettings';
 import { stationDefects, defectHint } from '../utils/defectBook';
 import { recentScope, recentOf, bumpRecent, withRecent } from '../utils/recentReasons';
 import StationSetup from '../components/StationSetup';
+import useKpiSetup from '../hooks/useKpiSetup';
+/** 05-12-2026 (plant: "entry by dropdown only"): may this login type a new defect / reason / department (KPI setup → Entry rules; the admin always may) */
+function useFreeText() { const me = useAuth(); const K = useKpiSetup(); return me?.role === 'admin' || !!K.setup?.entry?.freeText; }
 import { LINE_COLOR, nf, dmy, p2, inp, chip, card, KINDS, shortSt, deptOf, useOleLines, useOleData, HourTable, ClosedNote, normReasons } from '../components/OleParts';
 
 /** minutes for the screen: whole minutes as "60 min", a part minute as "2m 40s" (an extra hour's time is its std time, e.g. 2.6667 min) */
@@ -323,6 +326,7 @@ export default function LossEntryPage({ canEdit = false, isAdmin = false, mode =
  * note and loss part stay as they are (utils/reworkGrid.js).
  */
 function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kind = 'rework', onKind = null }) {
+  const freeText = useFreeText();
   const KL = kind === 'rejects' ? 'Rejection' : 'Rework';   // 25-11-2026: the same grid for the rejection
   const hrs = L.rows.filter((r) => (!r.future && !r.closed) || r.e[kind].length).map((r) => r.hour);   // an hour with rows saved is always shown
   const made = Object.fromEntries(L.rows.map((r) => [r.hour, r.qty || 0]));
@@ -501,8 +505,16 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
                     </select>
                   </td>
                   <td className="px-0.5 py-0.5">
-                    <input aria-label={`Row ${i + 1} defect`} title={g.reason} list={`rg-def-${g.id}`} value={g.reason} placeholder="Defect…" onChange={(e) => pickDefect(i, e.target.value)} className={`${sel} ${bad(i) && !String(g.reason || '').trim() ? 'border-red-500 bg-red-50' : ''}`} />
-                    <datalist id={`rg-def-${g.id}`}>{defs.map((d) => <option key={d.reason} value={d.reason} />)}</datalist>
+                    {freeText ? (<>
+                      <input aria-label={`Row ${i + 1} defect`} title={g.reason} list={`rg-def-${g.id}`} value={g.reason} placeholder="Defect…" onChange={(e) => pickDefect(i, e.target.value)} className={`${sel} ${bad(i) && !String(g.reason || '').trim() ? 'border-red-500 bg-red-50' : ''}`} />
+                      <datalist id={`rg-def-${g.id}`}>{defs.map((d) => <option key={d.reason} value={d.reason} />)}</datalist>
+                    </>) : (
+                      <select aria-label={`Row ${i + 1} defect`} title={g.reason} value={g.reason} onChange={(e) => pickDefect(i, e.target.value)} className={`${sel} ${bad(i) && !String(g.reason || '').trim() ? 'border-red-500 bg-red-50' : ''}`}>
+                        <option value="">Defect…</option>
+                        {defs.map((d) => <option key={d.reason} value={d.reason}>{d.reason}</option>)}
+                        {g.reason && !defs.some((d) => d.reason === g.reason) && <option value={g.reason}>{g.reason}</option>}
+                      </select>
+                    )}
                   </td>
                   <td className="px-0.5 py-0.5">
                     {/* 27-11-2026: department of the row — compulsory; starts from the defect (master / rule) */}
@@ -850,6 +862,7 @@ const PART = {
 function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, onSaved, nowMin = null, lastScanHour = null, inline = false, mode = 'loss', target = null, scans: given, scanFail: givenFail = false, onDirty = null, onManyHours = null, em = {}, dayCyc = null }) {
   const [fitRef, fitH] = useFitHeight(inline);   // 24-11-2026: the form fills the screen; only its middle scrolls
   const QM = mode === 'quality';
+  const freeText = useFreeText();
   // 19-11-2026: the reason (loss / rejection / rework / defect) is picked from a side drawer: { title, list, grouped, pick, now }
   const [rp, setRp] = useState(null);
   const rpOpen = React.useRef(false); rpOpen.current = !!rp;
@@ -1199,7 +1212,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                           e.preventDefault();
                           const list = station ? defectsAt(kind, row.station) : reasons[kind];
                           const recent = withRecent(list, recentOf(recentScope(kind, L.line, station ? row.station : ''))).recent;
-                          setRp({ title: `${title} ${i + 1} — ${station ? 'defect' : 'reason'}`, sub: station ? shortSt(row.station) : `${L.name} · ${p2(r.hour)}:00`, list, recent, grouped: !station && kind === 'loss', now: row.reason, newLabel: station ? 'Write a new defect…' : 'Write a new reason…',
+                          setRp({ title: `${title} ${i + 1} — ${station ? 'defect' : 'reason'}`, sub: station ? shortSt(row.station) : `${L.name} · ${p2(r.hour)}:00`, list, recent, grouped: !station && kind === 'loss', now: row.reason, newLabel: !freeText ? null : station ? 'Write a new defect…' : 'Write a new reason…',
                             pick: (v, item) => (v === '__new' ? edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: '', dept: '' } : o)) }))
                               : item?.manual ? edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: v, dept: item.dept || '' } : o)) }))
                                 : setRow(key, i, 'reason', v)) });
@@ -1211,7 +1224,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                           // the long loss list (the HPR reasons) grouped by department
                           : [...new Set(reasons.loss.map((x) => x.dept))].map((dp) => <optgroup key={dp} label={dp}>{reasons.loss.filter((x) => x.dept === dp).map((x) => <option key={x.reason} value={x.reason}>{x.dept ? `${x.reason} — ${x.dept}` : x.reason}</option>)}</optgroup>)}
                         {row.reason && !(station ? defectsAt(kind, row.station) : reasons[kind]).some((x) => x.reason === row.reason) && <option value={row.reason}>{row.reason}</option>}
-                        <option value="__new">✎ {station ? 'Write a new defect…' : 'Write a new reason…'}</option>
+                        {freeText && <option value="__new">✎ {station ? 'Write a new defect…' : 'Write a new reason…'}</option>}
                       </select>
                       )}
                       <input type="number" inputMode="numeric" min="0" max={num === 'min' ? limit : undefined} list={num === 'min' ? 'ole-minutes' : undefined} aria-label={`${title} ${i + 1} ${unit}`} placeholder="0" value={row[num]} onChange={(e) => setRow(key, i, num, e.target.value)}
@@ -1232,7 +1245,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                           <option value="">Department…</option>
                           {DEPTS.map((d) => <option key={d} value={d}>{d}</option>)}
                           {row.dept && !DEPTS.includes(row.dept) && <option value={row.dept}>{row.dept}</option>}
-                          <option value="__new">✎ Write a new department…</option>
+                          {freeText && <option value="__new">✎ Write a new department…</option>}
                         </select>
                       ) : !row.reason ? (
                       <span className="col-span-5 text-fs-13 text-slate-400 sm:col-span-1">—</span>
@@ -1434,7 +1447,7 @@ function ReasonDrawer({ title, sub, list, recent = [], grouped, now, newLabel, p
           </div>
         ))}
         {!rows.length && !rec.length && <p className="px-3 py-4 text-fs-14 text-slate-500">No reason has “{q}”.</p>}
-        <button type="button" onClick={() => choose('__new')} className="mt-1 flex w-full items-center gap-2 rounded-md border border-dashed border-violet-300 px-3 py-2.5 text-left text-fs-15 font-bold text-violet-800 hover:bg-violet-50">✎ {newLabel}</button>
+        {newLabel && <button type="button" onClick={() => choose('__new')} className="mt-1 flex w-full items-center gap-2 rounded-md border border-dashed border-violet-300 px-3 py-2.5 text-left text-fs-15 font-bold text-violet-800 hover:bg-violet-50">✎ {newLabel}</button>}
       </div>
     </MesDrawer>
   );

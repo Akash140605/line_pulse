@@ -430,11 +430,15 @@ if ($body === null) {
     $start = $_GET['start'] ?? '0000-01-01'; $end = $_GET['end'] ?? '9999-12-31';
     if (!preg_match($ymd, $start) || !preg_match($ymd, $end)) store_fail(400, 'start and end must be YYYY-MM-DD');
     $all = store_read('ole_hourly', ['entries' => []]);
+    // 05-12-2026: a model name written that is not the MES model ("1005 NNNHS") shows as the MES model the admin mapped
+    // (KPI setup → Model mapping); the saved rows are not changed (lib/kpi.php)
+    require_once __DIR__ . '/../lib/kpi.php';
+    $aliasIx = kpi_alias_index(kpi_alias_clean(store_read('kpi_setup', [])['alias'] ?? []));
     $out = [];
     foreach (($all['entries'] ?? []) as $k => $e) {
         if (($e['date'] ?? '') < $start || ($e['date'] ?? '') > $end) continue;
         if (!auth_line_ok((int)($e['line'] ?? 0))) continue;                     // a line login sees only its lines
-        $out[$k] = $e;
+        $out[$k] = kpi_alias_entry($e, $aliasIx);
     }
     $rca = [];
     foreach ((store_read('ole_rca', ['items' => []])['items'] ?? []) as $k => $r) {

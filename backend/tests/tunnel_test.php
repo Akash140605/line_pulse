@@ -29,6 +29,11 @@ ok('own process gone: not running, no address claimed', !$s['running'] && !$s['o
 ok('watchdog: off unless started from the panel', tunnel_keep_plan([], [], false) === 'off' && tunnel_keep_plan(['keep' => false, 'mode' => 'quick'], [], false) === 'off');
 ok('watchdog: running → nothing to do', tunnel_keep_plan(['keep' => true, 'mode' => 'quick'], [], true) === 'running');
 ok('watchdog: stopped by itself → quick again', tunnel_keep_plan(['keep' => true, 'mode' => 'quick'], [], false) === 'start-quick');
+// 05-12-2026: a quick tunnel that runs but lost Cloudflare (link dead) is started again after 3 minutes
+ok('stuck quick tunnel: connected → ok, nothing kept', tunnel_stuck_plan(true, 1000, 2000) === ['ok', null]);
+ok('stuck quick tunnel: first seen not connected → wait, the time kept', tunnel_stuck_plan(false, null, 5000) === ['wait', 5000]);
+ok('stuck quick tunnel: not connected for 2 min → still wait', tunnel_stuck_plan(false, 5000, 5120) === ['wait', 5000]);
+ok('stuck quick tunnel: not connected for 3 min → restart', tunnel_stuck_plan(false, 5000, 5180) === ['restart', 5000]);
 ok('watchdog: named with its token → named again; without the token → quick', tunnel_keep_plan(['keep' => true, 'mode' => 'named'], ['token' => $t], false) === 'start-named' && tunnel_keep_plan(['keep' => true, 'mode' => 'named'], [], false) === 'start-quick');
 ok('address from the tunnel\'s own status port', tunnel_host_from_status('{"hostname":"Santa-Oregon-Test.trycloudflare.com"}') === 'santa-oregon-test.trycloudflare.com');
 ok('anything else on that port is not an address', tunnel_host_from_status('{"hostname":"evil.example.com"}') === null && tunnel_host_from_status('{"hostname":""}') === null && tunnel_host_from_status('not json') === null && tunnel_host_from_status('{"hostname":"a.trycloudflare.com/x"}') === null);

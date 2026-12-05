@@ -64,6 +64,14 @@ export const MGMT_CATALOG = [
   { id: 'adash', label: 'Availability dashboard', icon: Timer, color: 'text-sky-300', kind: 'main', about: 'One page for Availability: planned, run and idle time, stops, line × day, day by day against the target, line by line, idle reasons, departments, models and the hour of the day.' },
   { id: 'lossrs', label: 'Profit & Loss in ₹', icon: TrendingUp, color: 'text-sky-300', kind: 'main', about: 'Every loss in rupees on one screen: availability (idle time), performance (speed loss) and quality (rework, dismantle, rejection), line by line, by department, with the calculation. Rates are the admin\'s.' },   // 30-11-2026
   { id: 'firsthour', label: 'First hour production', icon: Clock, color: 'text-sky-300', kind: 'main', about: 'The pieces of every line in the first hours of the day, 08:00–09:00 and 09:00–10:00, day by day — the admin chooses which hours the other logins see (Setup → Access & entry)' },
+  // 05-12-2026: the KPI menu — the 38 KPIs of the plant's KPI list, one page per area (KPI setup: admin only)
+  { id: 'kpiprod', label: 'KPI · Production', icon: Boxes, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 1–7: target vs actual, hourly, shift-wise and model-wise production, line efficiency, UPH and schedule adherence — value, target and status of the period.' },
+  { id: 'kpiline', label: 'KPI · Line performance', icon: Gauge, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 8–11: takt vs cycle time (with the station time study entry), loss minutes, loss in ₹ and OLE.' },
+  { id: 'kpiqual', label: 'KPI · Quality', icon: ShieldCheck, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 12–17: FPY, rejection %, rework %, defect Pareto, RCA closure and COPQ (with the scrap entry).' },
+  { id: 'kpitest', label: 'KPI · Testing & traceability', icon: Barcode, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 18–23: serial traceability, child part poka-yoke, function / HVIR / leak test results and FPA / LPA — with their entries.' },
+  { id: 'kpiman', label: 'KPI · Manpower', icon: ClipboardList, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 24–29: units per man-hour, man per station, skill compliance, absenteeism, OT % and labour cost per unit — with the manpower entries.' },
+  { id: 'kpimnt', label: 'KPI · Maintenance', icon: Wrench, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 30–35: breakdown %, breakdown reasons, MTBF, MTTR, PM % / overdue and critical spares — with the breakdown ticket, PM and spare count entries.' },
+  { id: 'kpisap', label: 'KPI · SAP / compliance', icon: Database, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 36–38: production order link, scrap posting and FG transfer to SAP — with their entries.' },
   { id: 'pdash', label: 'Performance dashboard', icon: TrendingUp, color: 'text-sky-300', kind: 'main', about: 'One page for Performance: plan vs actual pieces, cycle time vs std, speed loss, line × day, day by day against the target, line by line, every model and the hour of the day.' },
   { id: 'olea', label: 'Availability', icon: Timer, color: 'text-sky-300', kind: 'main', about: 'Deep page of Availability (as the MES): idle time KPIs, reasons Pareto, share by department, when in the day, lines and every reason.' },
   { id: 'olep', label: 'Performance', icon: TrendingUp, color: 'text-sky-300', kind: 'main', about: 'Deep page of Performance (as the MES): lines vs target, Pareto of time lost by model, when it runs slow, models slower than standard.' },
@@ -78,7 +86,7 @@ export const RETIRED_PAGES = new Set(['rejan', 'rejection']);
 export const MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2'];
 /** 24-11-2026: the review pages of management, switched on once for a Setup saved before (mgmtV < 2) — mirrors UI_MGMT_REVIEW in ui.php */
 export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour'];
-export const ADMIN_IDS = ['overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2'];
+export const ADMIN_IDS = ['overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
 export const KPI_LIST = [
   ['produced', 'Produced'], ['plan', 'Plan so far'], ['achievement', 'Achievement %'], ['short', 'Short pieces'], ['lost', 'Lost time'], ['running', 'Lines running / ₹ loss'],
 ];
@@ -205,6 +213,7 @@ export const FOLDER_DEFAULT = [
   { name: 'Availability', ids: ['adash', 'olea', 'idleday', 'lossan', 'losses'] },
   { name: 'Performance', ids: ['pdash', 'olep', 'hourly', 'analysis', 'distribution', 'stdcycle', 'control', 'trends'] },
   { name: 'Quality', ids: ['qdash', 'oleq', 'rca', 'capaday', 'capatrack', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection'] },
+  { name: 'KPI', ids: ['kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'] },   // 05-12-2026: the 38 KPIs of the plant's list, by area
   { name: 'Analysis', ids: ['ai', 'pareto', 'models', 'explorer', 'universe'] },
   { name: 'Targets', ids: ['master', 'linetargets', 'targetcheck', 'targets', 'methodplan'] },
   { name: 'Reports', ids: ['kpidash', 'reports', 'custprod', 'serials', 'repcmp', 'formulas', 'setup', 'tunnel'] },
@@ -228,9 +237,13 @@ export function normalizeFolders(list, v = 2) {
   }
   if (!out.length) return structuredClone(FOLDER_DEFAULT);
   // a page in no folder (new page, or a saved list from before): into its standard folder when that name is kept, else the last folder
+  const last = out[out.length - 1];   // the admin's last folder (not the KPI folder added below)
   for (const id of FOLDER_IDS) if (!seen.has(id)) {
     const std = FOLDER_DEFAULT.find((f) => f.ids.includes(id))?.name;
-    (out.find((f) => f.name === std) || out[out.length - 1]).ids.push(id);
+    let f = out.find((x) => x.name === std);
+    // 05-12-2026: the KPI pages get their own folder "KPI" in folders saved before it existed (when there is room)
+    if (!f && std === 'KPI' && out.length < 12) { f = { name: 'KPI', ids: [] }; out.push(f); }
+    (f || last).ids.push(id);
   }
   return out;
 }

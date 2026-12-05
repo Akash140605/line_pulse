@@ -1,0 +1,173 @@
+<?php
+/**
+ * kpi.php (05-12-2026) — KPI setup, masters, model mapping and the entries of the KPI pages (lib/kpi.php).
+ *
+ * GET                                  → { setup, schema, can: {setup, fill: [collections this login may fill]} }
+ * GET ?rec=manpower,deploy&start&end   → { rows: { manpower: [...], deploy: [...] } }   (the login's lines only)
+ * GET ?names=1&start&end               → { names: [{name, rows, qty, kinds, lines, first, last}] }  every model name written on
+ *                                         the quality / loss rows (as written), for the model mapping (admin)
+ * POST {action:'setup', kpis, entry}                → admin: on / target / owner of every KPI, entry rules
+ * POST {action:'master', name, rows}                → admin: one master list (replaced)
+ * POST {action:'alias', alias}                      → admin: the whole model mapping (replaced)
+ * POST {action:'rec', c, row}                       → one entry (row.id = change that row, none = a new row)
+ * POST {action:'recDel', c, id}                     → removes one entry
+ * Entries: the admin, or a line login the admin allowed to fill entries (Users & logins) that has the KPI page of that
+ * entry, for its own lines. Kept in the app store (backend/data + SQL Server app DB) — the line databases are not touched.
+ */
+declare(strict_types=1);
+ini_set('display_errors', '0');
+require_once __DIR__ . '/../lib/auth.php';
+$me = auth_guard('view', true);
+require_once __DIR__ . '/../lib/store.php';
+require_once __DIR__ . '/../lib/ui.php';
+require_once __DIR__ . '/../lib/clock.php';
+require_once __DIR__ . '/../lib/kpi.php';
+
+header('Content-Type: application/json; charset=utf-8');
+$isAdmin = !$me || ($me['role'] ?? '') === 'admin';   // no login = command line (tests)
+
+/** the pages of this login (its own list, else the pages ticked in Setup → Management view) */
+function kpi_own_pages(?array $me): array
+{
+    $own = array_values(array_map('strval', (array)($me['pages'] ?? [])));
+    if (!$own) {
+        $mv = ui_clean(store_read('ui_settings'))['management']['pages'] ?? [];
+        $own = array_values(array_map(fn($p) => (string)$p['id'], array_filter($mv, fn($p) => !empty($p['on']))));
+    }
+    return $own;
+}
+
+/** may this login fill the entries of a collection */
+function kpi_may_fill(?array $me, bool $isAdmin, string $coll): bool
+{
+    if ($isAdmin) return true;
+    if (!$me || ($me['role'] ?? '') !== 'management' || empty($me['oleEdit'])) return false;
+    return in_array(kpi_coll_page($coll), kpi_own_pages($me), true);
+}
+
+function kpi_setup_read(): array { return kpi_setup_clean(store_read('kpi_setup', [])); }
+
+$raw = $_SERVER['REQUEST_METHOD'] === 'POST' ? file_get_contents('php://input') : null;
+$body = $raw !== null ? json_decode((string)$raw, true) : null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !is_array($body)) store_fail(400, 'JSON body expected');
+
+$ymd = '/^\d{4}-\d{2}-\d{2}$/';
+
+if ($body === null) {
+    if (isset($_GET['rec'])) {
+        $start = (string)($_GET['start'] ?? ''); $end = (string)($_GET['end'] ?? '');
+        if (!preg_match($ymd, $start) || !preg_match($ymd, $end)) store_fail(400, 'start and end must be YYYY-MM-DD');
+        $out = [];
+        foreach (array_slice(array_unique(explode(',', (string)$_GET['rec'])), 0, 20) as $c) {
+            if (!isset(KPI_COLLECTIONS[$c])) continue;
+            $rows = [];
+            foreach ((store_read('kpi_rec_' . $c, ['rows' => []])['rows'] ?? []) as $r) {
+                if (!is_array($r) || ($r['date'] ?? '') < $start || ($r['date'] ?? '') > $end || !auth_line_ok((int)($r['line'] ?? 0))) continue;
+                $rows[] = $r;
+            }
+            usort($rows, fn($a, $b) => strcmp((string)$b['date'] . (string)($b['at'] ?? ''), (string)$a['date'] . (string)($a['at'] ?? '')));
+            $out[$c] = $rows;
+        }
+        store_send(json_encode(['rows' => (object)$out], JSON_UNESCAPED_UNICODE));
+        exit;
+    }
+    if (isset($_GET['names'])) {
+        if (!$isAdmin) store_fail(403, 'Only the admin maps model names.');
+        $start = (string)($_GET['start'] ?? '0000-01-01'); $end = (string)($_GET['end'] ?? '9999-12-31');
+        if (!preg_match($ymd, $start) || !preg_match($ymd, $end)) store_fail(400, 'start and end must be YYYY-MM-DD');
+        $seen = [];
+        foreach ((store_read('ole_hourly', ['entries' => []])['entries'] ?? []) as $e) {
+            $d = (string)($e['date'] ?? ''); $ln = (string)($e['line'] ?? '');
+            if ($d < $start || $d > $end) continue;
+            foreach (['rework', 'rejects', 'losses', 'stops'] as $kind) foreach ((array)($e[$kind] ?? []) as $r) {
+                $m = trim((string)($r['model'] ?? '')); if ($m === '') continue;
+                $s = $seen[$m] ?? ['name' => $m, 'rows' => 0, 'qty' => 0, 'kinds' => [], 'lines' => [], 'days' => [], 'first' => $d, 'last' => $d];
+                $s['rows']++; $s['qty'] += (int)($r['qty'] ?? 0);
+                $s['kinds'][$kind] = true; $s['lines'][$ln] = true; $s['days'][$d . '|' . $ln] = true;
+                if ($d < $s['first']) $s['first'] = $d;
+                if ($d > $s['last']) $s['last'] = $d;
+                $seen[$m] = $s;
+            }
+        }
+        $names = array_map(function ($s) {
+            $days = array_keys($s['days']); sort($days);
+            return ['name' => $s['name'], 'rows' => $s['rows'], 'qty' => $s['qty'], 'kinds' => array_keys($s['kinds']), 'lines' => array_map('strval', array_keys($s['lines'])),
+                'first' => $s['first'], 'last' => $s['last'], 'days' => array_slice($days, -40)];
+        }, array_values($seen));
+        usort($names, fn($a, $b) => $b['rows'] <=> $a['rows']);
+        store_send(json_encode(['names' => $names], JSON_UNESCAPED_UNICODE));
+        exit;
+    }
+    $fill = array_values(array_filter(array_keys(KPI_COLLECTIONS), fn($c) => kpi_may_fill($me, $isAdmin, $c)));
+    store_send(json_encode(['setup' => kpi_setup_out(kpi_setup_read()), 'schema' => kpi_schema(), 'can' => ['setup' => $isAdmin, 'fill' => $fill]], JSON_UNESCAPED_UNICODE));
+    exit;
+}
+
+$action = (string)($body['action'] ?? '');
+$who = (string)($me['user'] ?? 'admin');
+$now = ems_now();
+
+if (in_array($action, ['setup', 'master', 'alias'], true)) {
+    if (!$isAdmin) store_fail(403, 'Only the admin can change the KPI setup.');
+    try {
+        $saved = store_update('kpi_setup', function (array $d) use ($action, $body, $who, $now) {
+            $s = kpi_setup_clean($d);
+            if ($action === 'setup') {
+                $s['kpis'] = kpi_setup_clean(['kpis' => $body['kpis'] ?? []])['kpis'];
+                if (isset($body['entry'])) $s['entry'] = ['freeText' => !empty($body['entry']['freeText'])];
+            } elseif ($action === 'master') {
+                $name = (string)($body['name'] ?? '');
+                if (!isset(KPI_MASTERS[$name])) throw new InvalidArgumentException('unknown master list');
+                $rows = [];
+                foreach (array_slice((array)($body['rows'] ?? []), 0, KPI_MASTER_MAX) as $i => $r) {
+                    if (!is_array($r)) continue;
+                    try { $c = kpi_clean_fields(KPI_MASTERS[$name]['fields'], $r); }
+                    catch (InvalidArgumentException $e) { throw new InvalidArgumentException('Row ' . ($i + 1) . ': ' . $e->getMessage()); }
+                    if ($c) $rows[] = $c;
+                }
+                if ($rows) $s['masters'][$name] = $rows; else unset($s['masters'][$name]);
+            } else {
+                $s['alias'] = kpi_alias_clean($body['alias'] ?? []);
+            }
+            $s['by'] = $who; $s['at'] = $now;
+            return $s;
+        }, []);
+    } catch (InvalidArgumentException $e) {
+        store_fail(400, $e->getMessage());
+    }
+    store_send(json_encode(['ok' => true, 'setup' => kpi_setup_out(kpi_setup_clean($saved))], JSON_UNESCAPED_UNICODE));
+    exit;
+}
+
+if ($action === 'rec' || $action === 'recDel') {
+    $c = (string)($body['c'] ?? '');
+    if (!isset(KPI_COLLECTIONS[$c])) store_fail(400, 'unknown entry list');
+    if (!kpi_may_fill($me, $isAdmin, $c)) store_fail(403, 'This login cannot fill these entries. The admin can allow it under Users & logins (fill entries + the KPI page).');
+    $old = store_read('kpi_rec_' . $c, ['rows' => []])['rows'] ?? [];
+    if ($action === 'recDel') {
+        $id = (string)($body['id'] ?? '');
+        $r = $old[$id] ?? null;
+        if (!$r) store_fail(404, 'This entry is not there any more.');
+        if (!auth_line_ok((int)($r['line'] ?? 0))) store_fail(403, 'This login cannot change Line ' . (int)$r['line'] . '.');
+        store_update('kpi_rec_' . $c, function (array $d) use ($id) { $rows = $d['rows'] ?? []; unset($rows[$id]); return ['rows' => $rows]; }, ['rows' => []]);
+        store_send(json_encode(['ok' => true, 'removed' => $id], JSON_UNESCAPED_UNICODE));
+        exit;
+    }
+    try { $row = kpi_clean_rec($c, (array)($body['row'] ?? [])); }
+    catch (InvalidArgumentException $e) { store_fail(400, $e->getMessage()); }
+    if (!auth_line_ok($row['line'])) store_fail(403, 'This login cannot fill Line ' . $row['line'] . '.');
+    $id = (string)($body['row']['id'] ?? '');
+    if ($id !== '') {
+        if (!preg_match('/^[a-f0-9]{12}$/', $id) || !isset($old[$id])) store_fail(404, 'This entry is not there any more.');
+        if (!auth_line_ok((int)($old[$id]['line'] ?? 0))) store_fail(403, 'This login cannot change Line ' . (int)$old[$id]['line'] . '.');
+    } else {
+        $id = kpi_new_id();
+    }
+    $row = ['id' => $id] + $row + ['by' => $who, 'at' => $now];
+    $today = ems_today();
+    store_update('kpi_rec_' . $c, function (array $d) use ($row, $today) { return ['rows' => kpi_rows_put($d['rows'] ?? [], $row, $today)]; }, ['rows' => []]);
+    store_send(json_encode(['ok' => true, 'row' => $row], JSON_UNESCAPED_UNICODE));
+    exit;
+}
+
+store_fail(400, 'action must be setup, master, alias, rec or recDel');

@@ -151,6 +151,38 @@ function tunnel_live_host(): ?string
 }
 
 /**
+ * 05-12-2026: is the quick tunnel connected to Cloudflare? Its status port must give its trycloudflare address AND say
+ * ready (HTTP 200). A cloudflared that lost its connections still gives the address but answers /ready with 503 — its
+ * public link then no longer works (the name is gone from Cloudflare's DNS), though the process keeps running.
+ */
+function tunnel_quick_connected(): bool
+{
+    $ctx = stream_context_create(['http' => ['timeout' => 0.6, 'ignore_errors' => true]]);
+    for ($p = 20241; $p <= 20245; $p++) {
+        $r = @file_get_contents("http://127.0.0.1:$p/quicktunnel", false, $ctx, 0, 2000);
+        if (!is_string($r) || !tunnel_host_from_status($r)) continue;
+        $http_response_header = null;
+        @file_get_contents("http://127.0.0.1:$p/ready", false, $ctx, 0, 500);
+        $code = 0;
+        foreach ((array)($http_response_header ?? []) as $h) if (preg_match('#^HTTP/\S+\s+(\d{3})#', (string)$h, $m)) $code = (int)$m[1];
+        if ($code === 200) return true;
+    }
+    return false;
+}
+
+/**
+ * 05-12-2026: what the watchdog does with a quick tunnel whose process runs: 'ok' (connected), 'wait' (not connected for
+ * less than $grace seconds — cloudflared reconnects by itself) or 'restart' (not connected for $grace seconds or more: a new
+ * quick tunnel, a new link). Returns [action, the time it was first seen not connected or null].
+ */
+function tunnel_stuck_plan(bool $connected, ?int $downSince, int $now, int $grace = 180): array
+{
+    if ($connected) return ['ok', null];
+    $since = $downSince ?: $now;
+    return [$now - $since >= $grace ? 'restart' : 'wait', $since];
+}
+
+/**
  * Start cloudflared in the background — no window, not tied to a command prompt (Windows: Start-Process -WindowStyle Hidden;
  * its process number is kept so that exactly this process is watched and stopped). Returns an error text or null.
  */

@@ -5,6 +5,7 @@ import useMediaQuery from './hooks/useMediaQuery';
 import { X, Maximize2 } from 'lucide-react';
 
 import { getLine, setLine, LINE_IDS, api, scopeLabel } from './api';
+import { KPI_PAGE_IDS } from './utils/kpiCatalog';
 import { OLE_LINES } from './utils/ole';
 import { QualityCtx } from './components/OleParts';
 import { fmtDate } from './theme';
@@ -122,7 +123,9 @@ const QualityPage = lazy(() => import('./pages/QualityPage'));
 const QualityDashboardPage = lazy(() => import('./pages/QualityDashboardPage'));
 const TunnelPage = lazy(() => import('./pages/TunnelPage'));   // 30-11-2026: remote access (Cloudflare tunnel), admin
 const LossCostPage = lazy(() => import('./pages/LossCostPage'));
-const FirstHourPage = lazy(() => import('./pages/FirstHourPage'));   // 02-12-2026: 08–09 and 09–10 production, line by line   // 30-11-2026: every loss in rupees
+const FirstHourPage = lazy(() => import('./pages/FirstHourPage'));
+const KpiGroupPage = lazy(() => import('./pages/KpiGroupPage'));   // 05-12-2026: the KPI menu — one page per area of the plant's KPI list
+const KpiSetupPage = lazy(() => import('./pages/KpiSetupPage'));   // 05-12-2026: KPI setup (admin): targets, masters, model mapping   // 02-12-2026: 08–09 and 09–10 production, line by line   // 30-11-2026: every loss in rupees
 const FactorDashboardPage = lazy(() => import('./pages/FactorDashboardPage'));   // 26-11-2026: Availability / Performance dashboards   // 23-11-2026: quality dashboard
 const PAGE_FALLBACK = <PageLoader label="Opening the page" />;
 
@@ -144,7 +147,7 @@ function PhoneFold({ summary, children }) {
     </div>
   );
 }
-const OWN_PERIOD_PAGES = ['live2', 'firsthour', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
+const OWN_PERIOD_PAGES = ['live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
 
 // 02-12-2026: the lines of "Live lines [2]" (the big two-card live view)
 const LIVE2_LINES = ['1', '2'];
@@ -167,7 +170,7 @@ const todayStr = () => serverToday();   // DB server ka din (is PC ki ghadi gala
 
 /* ───────────── Main view: all four lines together ───────────── */
 // pages that work for all lines together; the others (hourly, takt, spread …) need one line, so Main does not list them
-const MAIN_PAGE_IDS = ['live2', 'firsthour', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
+const MAIN_PAGE_IDS = ['live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
 // one-line pages the admin also opens from Main: the line's own page with Line 1–4 buttons above it (like management)
 const MAIN_LINE_PAGES = ['hourly'];
 // Main pages without their own line buttons keep the Line 1–4 / Main switch in the header; the others pick lines on the page
@@ -292,6 +295,8 @@ function MainView({ line, onLineChange, ui }) {
           {page === 'adash' && (<ErrorBoundary key="adash"><Suspense fallback={PAGE_FALLBACK}><FactorDashboardPage key="A" factor="A" /></Suspense></ErrorBoundary>)}
           {page === 'pdash' && (<ErrorBoundary key="pdash"><Suspense fallback={PAGE_FALLBACK}><FactorDashboardPage key="P" factor="P" /></Suspense></ErrorBoundary>)}
           {page === 'firsthour' && (<ErrorBoundary key="firsthour"><Suspense fallback={PAGE_FALLBACK}><FirstHourPage /></Suspense></ErrorBoundary>)}
+          {KPI_PAGE_IDS.includes(page) && (<ErrorBoundary key={page}><Suspense fallback={PAGE_FALLBACK}><KpiGroupPage key={page} page={page} /></Suspense></ErrorBoundary>)}
+          {page === 'kpisetup' && (<ErrorBoundary key="kpisetup"><Suspense fallback={PAGE_FALLBACK}><KpiSetupPage /></Suspense></ErrorBoundary>)}
           {page === 'lossrs' && (<ErrorBoundary key="lossrs"><Suspense fallback={PAGE_FALLBACK}><LossCostPage /></Suspense></ErrorBoundary>)}
           {page === 'olep' && (<ErrorBoundary key="olep"><Suspense fallback={PAGE_FALLBACK}><PerformanceFocusPage /></Suspense></ErrorBoundary>)}
           {page === 'oleq' && (<ErrorBoundary key="oleq"><Suspense fallback={PAGE_FALLBACK}><QualityFocusPage /></Suspense></ErrorBoundary>)}
@@ -697,6 +702,8 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'pdash' && <FactorDashboardPage key="P" factor="P" />}
               {page === 'lossrs' && <LossCostPage />}
               {page === 'firsthour' && <FirstHourPage />}
+              {KPI_PAGE_IDS.includes(page) && <KpiGroupPage key={page} page={page} />}
+              {page === 'kpisetup' && <KpiSetupPage />}
               {page === 'live2' && <MainLive key="live2" lines={LIVE2_LINES} />}
               {page === 'olep' && <PerformanceFocusPage />}
               {page === 'oleq' && <QualityFocusPage />}
@@ -922,6 +929,8 @@ function ManagementView() {
               {page === 'pdash' && <FactorDashboardPage key="P" factor="P" />}
               {page === 'lossrs' && <LossCostPage />}
               {page === 'firsthour' && <FirstHourPage />}
+              {KPI_PAGE_IDS.includes(page) && <KpiGroupPage key={page} page={page} />}
+              {page === 'kpisetup' && <KpiSetupPage />}
               {page === 'olep' && <PerformanceFocusPage />}
               {page === 'oleq' && <QualityFocusPage />}
               {page === 'olemonth' && <OleMonthlyPage />}

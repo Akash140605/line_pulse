@@ -72,12 +72,12 @@ function store_db_current(PDO $a, string $name, array $default): array
 }
 
 function store_synced_file(string $name): string { return store_dir() . '/' . $name . '.indb'; }
-const STORE_RECHECK_SECONDS = 60;   // the JSON copy is compared with the database at most once a minute per store
+const STORE_RECHECK_SECONDS = 300;  // the JSON copy is compared with the database at most once in 5 minutes per store (06-12-2026: was 1 min; every save writes both, only an SSMS edit needs it)
 
 /**
  * Current content of a store ($default when it does not exist yet).
  * Fast path: the JSON copy, which every save writes right after the database (one web server) — the database is asked
- * at most once a minute per store (a change made in SSMS shows within a minute), at the first start (copy JSON → database)
+ * at most once in 5 minutes per store (a change made in SSMS shows within 5 minutes), at the first start (copy JSON → database)
  * and after a save made while SQL Server was down (.pending).
  */
 function store_read(string $name, array $default = []): array

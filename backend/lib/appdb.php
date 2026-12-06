@@ -37,6 +37,18 @@ function appdb_is_ready(?int $now = null): bool
     return (int)@filemtime($f) > $now - APPDB_READY_SECONDS && trim((string)@file_get_contents($f)) === appdb_ready_key();
 }
 
+/** 06-12-2026: SQL Server is not used for APPDB_DOWN_SECONDS (the JSON files are) — the reason is kept for the admin */
+function appdb_mark_down(string $why): void
+{
+    @file_put_contents(appdb_down_file(), json_encode(['until' => time() + APPDB_DOWN_SECONDS, 'error' => substr((string)preg_replace('/(pwd|password)=[^;]*/i', '$1=***', $why), 0, 300)]), LOCK_EX);
+}
+
+/** an error that says the settings database or its tables are not there (then they are made again) */
+function appdb_error_means_missing(string $msg): bool
+{
+    return (bool)preg_match('/Cannot open database|Invalid object name|no such table|database .* does not exist/i', $msg);
+}
+
 /** sqlsrv (the plant) or sqlite (tests on a PC without SQL Server) */
 function appdb_driver(PDO $a): string { return $a->getAttribute(PDO::ATTR_DRIVER_NAME); }
 
@@ -49,6 +61,10 @@ function appdb(): ?PDO
     if (($GLOBALS['EMS_APPDB_OFF'] ?? false) === true) return null;
     $down = @json_decode((string)@file_get_contents(appdb_down_file()), true);
     if (is_array($down) && ($down['until'] ?? 0) > time()) return null;
+    // 06-12-2026: marked as down BEFORE connecting, cleared when it answers. When SQL Server hangs (short of memory:
+    // "Shared Memory Provider: Timeout") PHP's time limit kills this request inside the call and no catch runs — the mark
+    // then stays, and the next requests use the JSON copies for a minute instead of each hanging 60–120 s the same way.
+    appdb_mark_down('connecting (no answer yet)');
     try {
         $dsn = $GLOBALS['EMS_APPDB_DSN'] ?? null;   // tests: sqlite::memory: / a file
         $ready = appdb_is_ready();
@@ -74,8 +90,9 @@ function appdb(): ?PDO
         return $a;
     } catch (Throwable $e) {
         $a = null;
-        @unlink(appdb_ready_file());   // checked again (and made if missing) at the next connection
-        @file_put_contents(appdb_down_file(), json_encode(['until' => time() + APPDB_DOWN_SECONDS, 'error' => substr(preg_replace('/(pwd|password)=[^;]*/i', '$1=***', $e->getMessage()), 0, 300)]), LOCK_EX);
+        // the database/tables are checked again only when they are really missing — a slow server does not lose them
+        if (appdb_error_means_missing($e->getMessage())) @unlink(appdb_ready_file());
+        appdb_mark_down($e->getMessage());
         return null;
     }
 }

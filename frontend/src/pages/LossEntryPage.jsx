@@ -17,6 +17,8 @@ function useFitHeight(on = true, bottom = 40) {
   return [ref, h];
 }
 import { takeEntryJump, clearEntryJump } from '../utils/entryJump';
+import ModelPicker, { ScanPiece } from '../components/ModelPicker';
+import { addScannedPiece } from '../utils/modelPick';
 import { noLossHour, lostWhole, hourTargets, targetMet } from '../utils/entryStatus';
 import { createPortal } from 'react-dom';
 import { FileUp, Save, Plus, Trash2, X, ListChecks, ChevronLeft, ChevronRight, Copy, PencilLine, CheckCircle2, CalendarOff } from 'lucide-react';
@@ -874,6 +876,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
   // day if it was meant for one, or with "No model ran"
   const idle = models.length === 0;
   const dayModels = [...new Set(L.rows.flatMap((x) => x.models.map((m) => m.model)).filter(Boolean))];
+  const dayMs = useMemo(() => L.rows.flatMap((x) => x.models || []), [L]);   // 07-12-2026: the model picker's "Today" group
   const pickList = idle ? dayModels : models;
   const one = models.length === 1 ? models[0] : '';
   // 25-11-2026: a new row comes with a model already chosen — the hour's only model, else the one that lost the most time
@@ -1193,10 +1196,16 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                           {row.station && !stations.some((x) => x.reason === row.station) && <option value={row.station}>{row.station}</option>}
                         </select>
                       )}
+                      {station ? (
+                        // 07-12-2026: rejection / rework — any model of the line (search, company chips, or scan the piece's barcode)
+                        <ModelPicker label={`${title} ${i + 1} model`} value={row.model} onChange={(m) => setRow(key, i, 'model', m)} line={L.line} hour={r.models} day={dayMs}
+                          className={`${cell} col-span-6 sm:col-span-1`} />
+                      ) : (
                       <select aria-label={`${title} ${i + 1} model`} value={row.model} onChange={(e) => (key === 'losses' ? pickLossModel(i, e.target.value) : setRow(key, i, 'model', e.target.value))} className={`${cell} col-span-6 sm:col-span-1 ${key === 'losses' && !idle && Number(row.min) > 0 && !row.model ? 'border-red-400' : ''}`}>
                         <option value="">{idle ? 'No model ran' : 'Model…'}</option>
                         {[...new Set([...pickList, ...(row.model && !pickList.includes(row.model) ? [row.model] : [])])].map((m) => <option key={m} value={m}>{m}</option>)}
                       </select>
+                      )}
                       {row.manual ? (
                         // a reason that is not in the list, typed here (kept as written, with the department chosen beside it)
                         <div className="col-span-4 flex min-w-0 items-center gap-1 sm:col-span-1">
@@ -1291,6 +1300,9 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => addRow(key, num)} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-fs-14 font-bold text-blue-700 hover:bg-blue-50"><Plus size={16} aria-hidden /> {add}</button>
+            {/* 07-12-2026: scan each piece — its model is found from the label, a row of 1 or +1 on that model's row */}
+            {station && <ScanPiece line={L.line} hour={r.models} day={dayMs} label={key === 'rework' ? 'Scan reworked piece' : 'Scan rejected piece'}
+              onModel={(m) => edit((x) => ({ ...x, [key]: addScannedPiece(x[key], m, () => blank(num, x[key][x[key].length - 1]?.station || '')).rows }))} />}
             {/* 25-11-2026: the rework of one model in all the hours it ran, at once (Quality entry → rework grid) */}
             {(key === 'rework' || key === 'rejects') && onManyHours && (
               <button type="button" data-testid={key === 'rework' ? 'rw-many' : 'rj-many'} title={`Fill the ${key === 'rework' ? 'rework' : 'rejection'} of one model in all the hours it ran, at once`} onClick={() => onManyHours((f[key].find((x) => x.model) || {}).model || (r.models || []).slice().sort((a, b) => (b.quantity || 0) - (a.quantity || 0))[0]?.model || '', key)}

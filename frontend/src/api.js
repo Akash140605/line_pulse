@@ -388,6 +388,8 @@ export const api = {
 
   companies: (opts) => get('companies.php', {}, opts),
   models: (companyId, opts) => get('models.php', { companyId }, opts),
+  // 07-12-2026: Quality entry model picker — the model of a scanned barcode (every MES model of a line: lineModels below)
+  barcodeModel: (line, code, opts) => get('barcode_model.php', { line: String(line), code: String(code).trim() }, { noCache: true, ...opts }),
   /** Model master of one line (model → company), for filters on the Main / management pages. */
   lineModels: (line, opts) => get('models.php', { line }, opts),
   availableDates: (f, opts) => get('available_dates.php', { ...f }, opts),

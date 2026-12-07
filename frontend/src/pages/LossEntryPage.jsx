@@ -328,7 +328,7 @@ export default function LossEntryPage({ canEdit = false, isAdmin = false, mode =
  * note and loss part stay as they are (utils/reworkGrid.js).
  */
 function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kind = 'rework', onKind = null }) {
-  const freeText = useFreeText();
+  const freeText = true;   // 07-12-2026: the defect is typed (with suggestions) by every login, as cause / action
   const KL = kind === 'rejects' ? 'Rejection' : 'Rework';   // 25-11-2026: the same grid for the rejection
   const hrs = L.rows.filter((r) => (!r.future && !r.closed) || r.e[kind].length).map((r) => r.hour);   // an hour with rows saved is always shown
   const made = Object.fromEntries(L.rows.map((r) => [r.hour, r.qty || 0]));
@@ -508,7 +508,7 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
                   </td>
                   <td className="px-0.5 py-0.5">
                     {freeText ? (<>
-                      <input aria-label={`Row ${i + 1} defect`} title={g.reason} list={`rg-def-${g.id}`} value={g.reason} placeholder="Defect…" onChange={(e) => pickDefect(i, e.target.value)} className={`${sel} ${bad(i) && !String(g.reason || '').trim() ? 'border-red-500 bg-red-50' : ''}`} />
+                      <input aria-label={`Row ${i + 1} defect`} title={g.reason} list={`rg-def-${g.id}`} value={g.reason} placeholder="Type or pick the defect…" autoComplete="off" onChange={(e) => pickDefect(i, e.target.value)} className={`${sel} ${bad(i) && !String(g.reason || '').trim() ? 'border-red-500 bg-red-50' : ''}`} />
                       <datalist id={`rg-def-${g.id}`}>{defs.map((d) => <option key={d.reason} value={d.reason} />)}</datalist>
                     </>) : (
                       <select aria-label={`Row ${i + 1} defect`} title={g.reason} value={g.reason} onChange={(e) => pickDefect(i, e.target.value)} className={`${sel} ${bad(i) && !String(g.reason || '').trim() ? 'border-red-500 bg-red-50' : ''}`}>

@@ -1180,33 +1180,50 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
           })()}
           {f[key].length === 0 ? null : (   /* nothing entered: only Quick add and "Add …" (keeps the dialog short) */
             <div className="mt-2">
-              <div className={`hidden gap-2 border-b border-slate-200 pb-1 text-fs-13 font-bold text-slate-500 sm:grid ${cols}`} aria-hidden>
+              {!station && <div className={`hidden gap-2 border-b border-slate-200 pb-1 text-fs-13 font-bold text-slate-500 sm:grid ${cols}`} aria-hidden>
                 {station && <span>Station</span>}<span>Model</span><span>{station ? 'Defect' : 'Reason'}</span><span className="text-center">{unit === 'min' ? 'Minutes' : 'Qty'}</span><span>Department</span><span />
-              </div>
-              <div className="divide-y divide-slate-100">
+              </div>}
+              <div className={station ? 'lp-qcards' : 'divide-y divide-slate-100'}>
                 {f[key].map((row, i) => {
                   const masterDept = row.reason ? (station ? qDept(key, row) : deptOf(reasons, kind, row.reason)) || '' : '';
+                  // 07-12-2026: rework / rejection as a card — every field with its label, in the order they are filled
+                  const F = (a, l, req, node) => (station ? <div className="lp-qf" data-a={a}><span className="lp-qf-l">{l}{req && <b aria-hidden> *</b>}</span>{node}</div> : node);
+                  const numInput = (
+                      <input type="number" inputMode="numeric" min="0" max={num === 'min' ? limit : undefined} list={num === 'min' ? 'ole-minutes' : undefined} aria-label={`${title} ${i + 1} ${unit}`} placeholder="0" value={row[num]} onChange={(e) => setRow(key, i, num, e.target.value)}
+                        title={row.auto ? 'Filled automatically from the scans — type to change it' : undefined} data-auto={row.auto && Number(row[num]) > 0 ? '1' : undefined}
+                        style={row.auto && Number(row[num]) > 0 ? { background: '#f0f9ff', borderColor: '#38bdf8', color: '#0c4a6e' } : undefined}
+                        className={`${cell} col-span-2 text-center font-mono text-fs-16 font-extrabold sm:col-span-1`} />);
+                  const need = station ? [!row.station && 'station', !row.model && 'model', !row.reason && 'defect', !(Number(row[num]) > 0) && 'qty'].filter(Boolean) : [];
                   return (
-                    <div key={i} className="mb-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2 sm:mb-0 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0">
-                    <div className={`grid grid-cols-6 items-center gap-2 sm:py-1 ${cols}`}>
-                      {station && (
+                    <div key={i} data-row={`${key}-${i + 1}`} className={station ? `lp-qcard ${need.length ? '' : 'is-ready'}` : 'mb-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2 sm:mb-0 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0'}>
+                    {station && (
+                      <div className="lp-qcard-head">
+                        <span className="lp-qcard-no" aria-hidden>{i + 1}</span>
+                        <span className="lp-qcard-title">{title} {i + 1}</span>
+                        <span className="lp-qcard-sum">{[row.model, row.reason, Number(row[num]) > 0 ? `${row[num]} ${unit}` : ''].filter(Boolean).join(' · ') || 'New entry'}</span>
+                        <span className={`lp-qcard-st ${need.length ? 'is-todo' : 'is-ok'}`} title={need.length ? `Still to fill: ${need.join(', ')}` : 'All required fields filled'}>{need.length ? `${need.length} to fill` : '✓ Ready'}</span>
+                        <button type="button" onClick={() => delRow(key, i)} aria-label={`Remove ${title} ${i + 1}`} title="Remove this entry" className="lp-qcard-del"><Trash2 size={16} /></button>
+                      </div>
+                    )}
+                    <div className={station ? 'lp-qcard-grid' : `grid grid-cols-6 items-center gap-2 sm:py-1 ${cols}`}>
+                      {station && F('st', 'Station', true, (
                         <select aria-label={`${title} ${i + 1} station`} value={row.station || ''} onChange={(e) => setRow(key, i, 'station', e.target.value)} className={`${cell} col-span-6 sm:col-span-1 ${Number(row[num]) > 0 && !row.station ? 'border-red-400' : ''}`}>
                           <option value="">Station…</option>
                           {stations.filter((x) => key !== 'rework' || x.rework).map((x) => <option key={x.reason} value={x.reason} title={x.reason}>{x.code ? `${x.code} — ${x.reason}` : x.reason}</option>)}
                           {row.station && !stations.some((x) => x.reason === row.station) && <option value={row.station}>{row.station}</option>}
                         </select>
-                      )}
-                      {station ? (
+                      ))}
+                      {station ? F('mo', 'Model', true, (
                         // 07-12-2026: rejection / rework — any model of the line (search, company chips, or scan the piece's barcode)
                         <ModelPicker label={`${title} ${i + 1} model`} value={row.model} onChange={(m) => setRow(key, i, 'model', m)} line={L.line} hour={r.models} day={dayMs}
                           className={`${cell} col-span-6 sm:col-span-1`} />
-                      ) : (
+                      )) : (
                       <select aria-label={`${title} ${i + 1} model`} value={row.model} onChange={(e) => (key === 'losses' ? pickLossModel(i, e.target.value) : setRow(key, i, 'model', e.target.value))} className={`${cell} col-span-6 sm:col-span-1 ${key === 'losses' && !idle && Number(row.min) > 0 && !row.model ? 'border-red-400' : ''}`}>
                         <option value="">{idle ? 'No model ran' : 'Model…'}</option>
                         {[...new Set([...pickList, ...(row.model && !pickList.includes(row.model) ? [row.model] : [])])].map((m) => <option key={m} value={m}>{m}</option>)}
                       </select>
                       )}
-                      {row.manual ? (
+                      {F('de', 'Defect', true, row.manual ? (
                         // a reason that is not in the list, typed here (kept as written, with the department chosen beside it)
                         <div className="col-span-4 flex min-w-0 items-center gap-1 sm:col-span-1">
                           <input aria-label={`${title} ${i + 1} reason`} value={row.reason} maxLength={60} autoFocus placeholder={station ? 'Type the defect' : 'Type the reason'}
@@ -1235,12 +1252,15 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                         {row.reason && !(station ? defectsAt(kind, row.station) : reasons[kind]).some((x) => x.reason === row.reason) && <option value={row.reason}>{row.reason}</option>}
                         {freeText && <option value="__new">✎ {station ? 'Write a new defect…' : 'Write a new reason…'}</option>}
                       </select>
-                      )}
-                      <input type="number" inputMode="numeric" min="0" max={num === 'min' ? limit : undefined} list={num === 'min' ? 'ole-minutes' : undefined} aria-label={`${title} ${i + 1} ${unit}`} placeholder="0" value={row[num]} onChange={(e) => setRow(key, i, num, e.target.value)}
-                        title={row.auto ? 'Filled automatically from the scans — type to change it' : undefined} data-auto={row.auto && Number(row[num]) > 0 ? '1' : undefined}
-                        style={row.auto && Number(row[num]) > 0 ? { background: '#f0f9ff', borderColor: '#38bdf8', color: '#0c4a6e' } : undefined}
-                        className={`${cell} col-span-2 text-center font-mono text-fs-16 font-extrabold sm:col-span-1`} />
-                      {row.manual && row.deptNew ? (
+                      ))}
+                      {station ? F('qt', 'Qty', true, (
+                        <div className="lp-qstep">
+                          <button type="button" aria-label={`${title} ${i + 1}: one piece less`} disabled={!(Number(row[num]) > 0)} onClick={() => setRow(key, i, num, String(Math.max(0, (Number(row[num]) || 0) - 1)))}>−</button>
+                          {numInput}
+                          <button type="button" aria-label={`${title} ${i + 1}: one piece more`} onClick={() => setRow(key, i, num, String((Number(row[num]) || 0) + 1))}>+</button>
+                        </div>
+                      )) : numInput}
+                      {F('dp', 'Department', false, row.manual && row.deptNew ? (
                         // a department that is not in the list, typed here (like a new reason)
                         <div className="col-span-5 flex min-w-0 items-center gap-1 sm:col-span-1">
                           <input aria-label={`${title} ${i + 1} department`} value={row.dept || ''} maxLength={40} autoFocus placeholder="Type the department"
@@ -1266,27 +1286,27 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                         title="This reason has no department in the master — pick one from the list or write it"
                         onChange={(e) => setRow(key, i, 'dept', e.target.value)}
                         className={`${cell} col-span-5 text-fs-13 sm:col-span-1 ${row.reason && Number(row[num]) > 0 && !String(row.dept || '').trim() ? 'border-amber-400 bg-amber-50/50' : ''}`} />
-                      )}
-                      <button type="button" onClick={() => delRow(key, i)} aria-label={`Remove ${title} ${i + 1}`} className="col-span-1 flex h-9 w-9 items-center justify-center justify-self-end rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"><Trash2 size={16} /></button>
+                      ))}
+                      {!station && <button type="button" onClick={() => delRow(key, i)} aria-label={`Remove ${title} ${i + 1}`} className="col-span-1 flex h-9 w-9 items-center justify-center justify-self-end rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"><Trash2 size={16} /></button>}
                     </div>
                     {station && (
                       // 20-11-2026: category, root cause and action of the defect, and whether the machine was dismantled
-                      <div className="grid grid-cols-6 items-center gap-2 pb-2 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_auto]" aria-label={`${title} ${i + 1} details`}>
-                        <select aria-label={`${title} ${i + 1} category`} value={row.cat || ''} onChange={(e) => setRow(key, i, 'cat', e.target.value)} className={`${cell} col-span-3 text-fs-13 sm:col-span-1 ${row.cat ? '' : 'text-slate-500'}`} title="Category of the defect">
+                      <div className="lp-qd" aria-label={`${title} ${i + 1} details`}>
+                        {F('ca', 'Category', false, <select aria-label={`${title} ${i + 1} category`} value={row.cat || ''} onChange={(e) => setRow(key, i, 'cat', e.target.value)} className={`${cell} col-span-3 text-fs-13 sm:col-span-1 ${row.cat ? '' : 'text-slate-500'}`} title="Category of the defect">
                           <option value="">Category…</option>
                           {QCATS.map((c) => <option key={c} value={c}>{c}</option>)}
-                        </select>
-                        <label className={`col-span-3 flex h-11 cursor-pointer items-center gap-2 rounded-md border px-2 text-fs-13 font-bold sm:order-last sm:col-span-1 ${Number(row.dismantle) > 0 ? 'border-red-400 bg-red-50 text-red-800' : 'border-slate-300 bg-white text-slate-700'}`} title="The machine was opened up (dismantled) for this defect">
+                        </select>)}
+                        {F('ds', 'Dismantled?', false, <label className={`lp-qdis flex h-11 cursor-pointer items-center gap-2 rounded-md border px-2 text-fs-13 font-bold sm:order-last sm:col-span-1 ${Number(row.dismantle) > 0 ? 'border-red-400 bg-red-50 text-red-800' : 'border-slate-300 bg-white text-slate-700'}`} title="The machine was opened up (dismantled) for this defect">
                           <input type="checkbox" className="h-4 w-4 accent-red-600" aria-label={`${title} ${i + 1} dismantled`} checked={Number(row.dismantle) > 0}
                             onChange={(e) => setRow(key, i, 'dismantle', e.target.checked ? String(Math.max(1, Number(row.qty) || 1)) : '')} />
-                          Dismantled
+                          {Number(row.dismantle) > 0 ? 'Yes — dismantled' : 'No'}
                           {Number(row.dismantle) > 0 && Number(row.qty) > 1 && (
                             <input type="number" inputMode="numeric" min="1" max={Number(row.qty) || undefined} aria-label={`${title} ${i + 1} dismantled pieces`} value={row.dismantle}
                               onChange={(e) => setRow(key, i, 'dismantle', e.target.value)} className={`h-8 w-14 rounded border px-1 text-center font-mono ${Number(row.dismantle) > Number(row.qty) ? 'border-red-500 bg-red-100' : 'border-slate-300 bg-white'}`} />
                           )}
-                        </label>
-                        <input aria-label={`${title} ${i + 1} root cause`} placeholder="Root cause" maxLength={200} value={row.cause || ''} onChange={(e) => setRow(key, i, 'cause', e.target.value)} className={`${cell} col-span-6 text-fs-13 sm:col-span-1`} />
-                        <input aria-label={`${title} ${i + 1} action`} placeholder="Action taken" maxLength={200} value={row.action || ''} onChange={(e) => setRow(key, i, 'action', e.target.value)} className={`${cell} col-span-6 text-fs-13 sm:col-span-1`} />
+                        </label>)}
+                        {F('rc', 'Root cause', false, <input aria-label={`${title} ${i + 1} root cause`} placeholder="Why did it happen?" maxLength={200} value={row.cause || ''} onChange={(e) => setRow(key, i, 'cause', e.target.value)} className={`${cell} col-span-6 text-fs-13 sm:col-span-1`} />)}
+                        {F('ac', 'Action taken', false, <input aria-label={`${title} ${i + 1} action`} placeholder="What was done to fix it?" maxLength={200} value={row.action || ''} onChange={(e) => setRow(key, i, 'action', e.target.value)} className={`${cell} col-span-6 text-fs-13 sm:col-span-1`} />)}
                       </div>
                     )}
                     {key === 'losses' && row.reason && (

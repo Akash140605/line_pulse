@@ -7045,3 +7045,42 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 @media (min-width: 640px) {
   .le-row-q { grid-template-columns: minmax(130px, 170px) minmax(180px, 260px) minmax(0, 1fr) 76px 120px 36px !important; }
 }
+/* 07-12-2026: Quality entry — each rework / rejection a card: labelled fields in the order they are filled
+   (Station → Model → Defect → Qty, then Category / Department / Dismantled, then Root cause / Action) */
+.lp-qcards { display: flex; flex-direction: column; gap: 10px; }
+.lp-qcard { display: grid; gap: 10px 12px; padding: 10px 12px 12px; border: 1px solid #cbd5e1; border-left: 4px solid #f59e0b; border-radius: 10px; background: #fff;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.6fr) 150px;
+  grid-template-areas: "hd hd hd hd" "st mo de qt" "ca dp ds ds" "rc rc ac ac"; }
+.lp-qcard.is-ready { border-left-color: #16a34a; }
+.lp-qcard-grid, .lp-qcard .lp-qd { display: contents; }
+.lp-qcard-head { grid-area: hd; display: flex; align-items: center; gap: 10px; min-width: 0; padding-bottom: 6px; border-bottom: 1px solid #f1f5f9; }
+.lp-qcard-no { width: 24px; height: 24px; flex-shrink: 0; display: grid; place-items: center; border-radius: 999px; background: #1F3864; color: #fff; font-size: 13px; font-weight: 800; }
+.lp-qcard-title { white-space: nowrap; font-size: 14px; font-weight: 800; color: #0f172a; }
+.lp-qcard-sum { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #475569; }
+.lp-qcard-st { flex-shrink: 0; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.lp-qcard-st.is-todo { background: #FEF3C7; color: #92400E; }
+.lp-qcard-st.is-ok { background: #DCFCE7; color: #166534; }
+.lp-qcard-del { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border-radius: 6px; color: #94a3b8; }
+.lp-qcard-del:hover { background: #fef2f2; color: #b91c1c; }
+.lp-qf { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.lp-qf > :not(.lp-qf-l) { width: 100%; }
+.lp-qf-l { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #64748b; }
+.lp-qf-l b { color: #dc2626; }
+.lp-qf[data-a=st] { grid-area: st; } .lp-qf[data-a=mo] { grid-area: mo; } .lp-qf[data-a=de] { grid-area: de; } .lp-qf[data-a=qt] { grid-area: qt; }
+.lp-qf[data-a=ca] { grid-area: ca; } .lp-qf[data-a=dp] { grid-area: dp; } .lp-qf[data-a=ds] { grid-area: ds; } .lp-qf[data-a=rc] { grid-area: rc; } .lp-qf[data-a=ac] { grid-area: ac; }
+.lp-qf[data-a=dp] > span:not(.lp-qf-l) { display: flex; align-items: center; height: 40px; padding: 0 10px; border-radius: 6px; background: #f8fafc; border: 1px dashed #cbd5e1; }
+.lp-qdis { height: 40px !important; }
+.lp-qstep { display: flex; align-items: stretch; height: 40px; }
+.lp-qstep > button { width: 38px; flex-shrink: 0; border: 1px solid #cbd5e1; background: #f8fafc; font-size: 20px; font-weight: 800; color: #1F3864; line-height: 1; }
+.lp-qstep > button:first-child { border-radius: 6px 0 0 6px; border-right: 0; }
+.lp-qstep > button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.lp-qstep > button:hover:not(:disabled) { background: #EEF3FB; }
+.lp-qstep > button:disabled { color: #cbd5e1; }
+.lp-qstep > input { min-width: 0; flex: 1 1 auto; height: 40px !important; border-radius: 0 !important; }
+@media (max-width: 1023px) {
+  .lp-qcard { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "hd hd" "st mo" "de de" "qt ca" "dp ds" "rc ac"; }
+}
+@media (max-width: 639px) {
+  .lp-qcard { grid-template-areas: "hd hd" "st st" "mo mo" "de de" "qt ca" "dp ds" "rc rc" "ac ac"; }
+  .lp-qcard-sum { display: none; }
+}

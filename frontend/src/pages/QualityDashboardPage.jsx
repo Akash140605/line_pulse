@@ -279,7 +279,7 @@ function FtyTable({ rows, rtyT, target }) {
   const days = useMemo(() => {
     const m = new Map();
     for (const r of rows || []) { const a = m.get(r.date) || []; a.push(r); m.set(r.date, a); }
-    return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([date, rs]) => ({ date, rows: rs.sort((a, b) => Number(a.line) - Number(b.line)), total: rs.reduce((a, r) => a + r.qty, 0) }));
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([date, rs]) => ({ date, rows: rs.sort((a, b) => Number(a.line) - Number(b.line)), total: rs.reduce((a, r) => a + r.qty, 0) }));   // 07-12-2026: oldest day first (01 → today), as asked
   }, [rows]);
   // the sheet's colours on every header cell (the app's table style would paint them light blue)
   const HS = { wordBreak: 'normal', overflowWrap: 'normal', hyphens: 'none', background: NAVY, color: '#fff' };   // 27-11-2026: whole words only (no "Leaka ge")

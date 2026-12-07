@@ -48,7 +48,7 @@ export const OLE_LINES = ['1', '2', '3', '4'];   // the page shows the lines of 
  *   the total time instead. Older entries ({stopMin, reason, rejects, rework} as numbers) are read too.
  */
 /** Category of a rejection / rework row (20-11-2026, as the plant's quality sheet). */
-export const QCATS = ['Production', 'Assy', 'Part', 'Process', 'Moulding', 'Kitting Store', 'Plastic Store'];   // Moulding: as the plant's rework sheet · the two stores (23-11-2026)
+export const QCATS = ['Production', 'Assy', 'Part', 'Process', 'Moulding', 'Kitting Store', 'Plastic Store', 'Sub Assy', 'Printing'];   // Moulding: as the plant's rework sheet · the two stores (23-11-2026)
 export function normEntry(e) {
   const x = e || {};
   // rejection / rework rows also carry the quality station that caught the piece (LQC, FQC, leak test …)

@@ -89,13 +89,14 @@ export function gridEntries({ grid, rows, hours, date, line, deptOf = () => '', 
 }
 
 /** what is wrong in the grid before a save: rows with a number need a station and a defect; a box may not pass the pieces the hour made */
-export function gridProblems(grid, made = {}, modelQty = {}) {
+export function gridProblems(grid, made = {}, modelQty = {}, deptOf = null) {
   const p = [];
   grid.forEach((g, i) => {
     const any = Object.values(g.q).some((v) => num(v) > 0);
     if (!any) return;
     if (!g.station) p.push({ row: i, text: `Row ${i + 1}: choose the stage` });
     if (!String(g.reason || '').trim()) p.push({ row: i, text: `Row ${i + 1}: choose the defect` });
+    else if (deptOf && !String(g.dept || deptOf(g) || '').trim()) p.push({ row: i, text: `Row ${i + 1}: choose the department` });   // 07-12-2026
     const tot = Object.values(g.q).reduce((x, v) => x + num(v), 0);
     if (!g.disAll && num(g.disN) > tot) p.push({ row: i, text: `Row ${i + 1}: ${num(g.disN)} dismantled — the row has only ${tot} pcs` });
   });

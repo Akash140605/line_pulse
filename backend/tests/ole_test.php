@@ -27,6 +27,10 @@ $q = ole_clean(['date' => '2026-11-04', 'line' => 1, 'hour' => 10, 'rejects' => 
     ['station' => 'HVIR', 'reason' => 'Water leak', 'qty' => 3, 'cat' => 'assy', 'cause' => ' Hose clamp loose ', 'action' => 'Torque check added', 'dismantle' => 2],
     ['station' => 'HVIR', 'reason' => 'Water leak', 'qty' => 1, 'cat' => 'Other', 'dismantle' => '0']]], $r);
 ok('quality row: category (list spelling), root cause, action, dismantled kept', ($q['rejects'][0]['cat'] ?? '') === 'Assy' && $q['rejects'][0]['cause'] === 'Hose clamp loose' && $q['rejects'][0]['action'] === 'Torque check added' && $q['rejects'][0]['dismantle'] === 2, $q['rejects'][0]);
+// 07-12-2026: the plant's defect types Sub Assy and Printing are kept
+$q2 = ole_clean(['date' => '2026-11-04', 'line' => 1, 'hour' => 10, 'rework' => [
+    ['station' => 'HVIR', 'reason' => 'Water leak', 'qty' => 1, 'cat' => 'printing'], ['station' => 'HVIR', 'reason' => 'Water leak', 'qty' => 1, 'cat' => 'SUB ASSY']]], $r);
+ok('defect types Printing / Sub Assy kept (list spelling)', ($q2['rework'][0]['cat'] ?? '') === 'Printing' && ($q2['rework'][1]['cat'] ?? '') === 'Sub Assy', $q2['rework']);
 $st = ole_clean(['date' => '2026-11-23', 'line' => 2, 'hour' => 10, 'rework' => [['station' => 'LQC', 'reason' => 'Wrong part issued', 'qty' => 2, 'cat' => 'kitting store'], ['station' => 'LQC', 'reason' => 'Tub scratch', 'qty' => 1, 'cat' => 'Plastic Store'], ['station' => 'LQC', 'reason' => 'X', 'qty' => 1, 'cat' => 'Store']]], $r);
 ok('rework row: Kitting Store / Plastic Store categories kept (23-11-2026)', ($st['rework'][0]['cat'] ?? '') === 'Kitting Store' && ($st['rework'][1]['cat'] ?? '') === 'Plastic Store' && !isset($st['rework'][2]['cat']), $st['rework'] ?? null);
 ok('quality row: unknown category and 0 dismantled dropped', !isset($q['rejects'][1]['cat']) && !isset($q['rejects'][1]['dismantle']), $q['rejects'][1]);

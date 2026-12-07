@@ -50,7 +50,7 @@ require_once __DIR__ . '/../lib/ui.php';
 require_once __DIR__ . '/../lib/clock.php';
 
 const OLE_KINDS = ['stop', 'loss', 'reject', 'rework'];
-const OLE_QCATS = ['Production', 'Assy', 'Part', 'Process', 'Moulding', 'Kitting Store', 'Plastic Store'];   // category of a rejection / rework row (20-11-2026)
+const OLE_QCATS = ['Production', 'Assy', 'Part', 'Process', 'Moulding', 'Kitting Store', 'Plastic Store', 'Sub Assy', 'Printing'];   // category of a rejection / rework row (20-11-2026)
 /** KPI entry fields (SAWM KPI report) and their upper limit */
 const OLE_KPI_FIELDS = ['osd' => 1e9, 'bom' => 1e6, 'otPlan' => 1e5, 'otUnplan' => 1e5, 'wo7' => 1e7, 'trc3' => 1e9, 'wip7' => 1e9, 'dismantle' => 1e5];
 const OLE_DEFAULT_REASONS = [

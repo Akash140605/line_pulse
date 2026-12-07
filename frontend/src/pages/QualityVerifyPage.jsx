@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { RW_DEPTS, rwDept } from '../utils/reworkLists';
 import { CheckCircle2, XCircle, RotateCcw, RefreshCw, ChevronLeft, ChevronRight, ShieldCheck, PencilLine, Plus, Trash2 } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
-import { useAuth, DEPTS as PLANT_DEPTS } from '../components/AuthGate';
+import { useAuth } from '../components/AuthGate';
 import ModelPicker from '../components/ModelPicker';
 import { normReasons } from '../components/OleParts';
 import HeaderBar, { segGroup, segBtn, arrowBtn, fieldCls } from '../components/HeaderBar';
@@ -25,19 +26,18 @@ const ein = 'h-9 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2
 function RowEditor({ rows, setRows, line, reasons }) {
   const stations = (reasons.station || []).map((x) => x.reason);
   const listed = new Map([...(reasons.rework || []), ...(reasons.reject || [])].map((x) => [String(x.reason).toLowerCase(), x]));
-  const depts = [...new Set([...PLANT_DEPTS, ...[...listed.values()].map((x) => x.dept)].filter(Boolean))];
+  const depts = RW_DEPTS;   // 07-12-2026: only the plant's nine departments
   const set = (i, k, v) => setRows((a) => a.map((x, j) => {
     if (j !== i) return x;
     const o = { ...x, [k]: v };
     // a defect from the list brings its department (unless one was chosen for this row)
-    if (k === 'reason') { const m = listed.get(String(v).trim().toLowerCase()); if (m && (!x.dept || x.deptAuto)) { o.dept = m.dept || ''; o.deptAuto = true; } }
+    if (k === 'reason') { const m = listed.get(String(v).trim().toLowerCase()); if (m && (!x.dept || x.deptAuto)) { o.dept = rwDept(m.dept); o.deptAuto = true; } }
     if (k === 'dept') o.deptAuto = false;
     return o;
   }));
   return (
     <div className="flex flex-col gap-2" data-testid="qv-editor">
       <datalist id="qv-def">{[...listed.values()].map((x) => <option key={x.reason} value={x.reason} />)}</datalist>
-      <datalist id="qv-dept">{depts.map((d) => <option key={d} value={d} />)}</datalist>
       {rows.map((x, i) => {
         const V = (v, l, node, req = false) => <div className="lp-qf" data-v={v}><span className="lp-qf-l"><span>{l}{req && <b aria-hidden> *</b>}</span></span>{node}</div>;
         return (
@@ -50,7 +50,7 @@ function RowEditor({ rows, setRows, line, reasons }) {
               </select>), true)}
             {V('mo', 'Model', <ModelPicker label={`Row ${i + 1} model`} value={x.model} onChange={(m) => set(i, 'model', m)} line={line} className={`${ein} ${x.model ? '' : 'border-amber-400'}`} />, true)}
             {V('de', 'Defect', <input aria-label={`Row ${i + 1} defect`} list="qv-def" value={x.reason} maxLength={60} placeholder="Pick or write the defect" onChange={(e) => set(i, 'reason', e.target.value)} className={`${ein} font-semibold ${x.reason.trim() ? '' : 'border-amber-400'}`} />, true)}
-            {V('dp', 'Department', <input aria-label={`Row ${i + 1} department`} list="qv-dept" value={x.dept} maxLength={40} placeholder="Pick or write" onChange={(e) => set(i, 'dept', e.target.value)} className={ein} />)}
+            {V('dp', 'Department', <select aria-label={`Row ${i + 1} department`} value={x.dept} onChange={(e) => set(i, 'dept', e.target.value)} className={`${ein} ${x.dept ? '' : 'border-amber-400'}`}><option value="">Department…</option>{[...new Set([...depts, x.dept].filter(Boolean))].map((d) => <option key={d} value={d}>{d}</option>)}</select>)}
             {V('qt', 'Qty', <input aria-label={`Row ${i + 1} qty`} type="number" min="1" inputMode="numeric" value={x.qty} onChange={(e) => set(i, 'qty', e.target.value)} className={`${ein} text-right font-mono font-bold ${Number(x.qty) > 0 ? '' : 'border-amber-400'}`} />, true)}
             {V('ds', 'Dismantled', <input aria-label={`Row ${i + 1} dismantled`} type="number" min="0" inputMode="numeric" value={x.dismantle} placeholder="0" onChange={(e) => set(i, 'dismantle', e.target.value)} className={`${ein} text-right font-mono ${Number(x.dismantle) > Number(x.qty) ? 'border-red-500 bg-red-50' : ''}`} />)}
             <button type="button" data-v="x" aria-label={`Remove row ${i + 1}`} title="Remove this row" onClick={() => setRows((a) => a.filter((_, j) => j !== i))} className="lp-vrow-del grid h-9 w-9 place-items-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"><Trash2 size={16} /></button>

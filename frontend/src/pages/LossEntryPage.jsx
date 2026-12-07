@@ -865,6 +865,9 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
   const [fitRef, fitH] = useFitHeight(inline);   // 24-11-2026: the form fills the screen; only its middle scrolls
   const QM = mode === 'quality';
   const freeText = useFreeText();
+  // 07-12-2026: a new defect (and its department) can be written by everyone in Quality entry; a new LOSS reason still
+  // only with the free-text rule (KPI setup → Rules) or as admin
+  const freeOf = (station) => freeText || !!station;
   // 19-11-2026: the reason (loss / rejection / rework / defect) is picked from a side drawer: { title, list, grouped, pick, now }
   const [rp, setRp] = useState(null);
   const rpOpen = React.useRef(false); rpOpen.current = !!rp;
@@ -1197,7 +1200,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                         className={`${cell} col-span-2 text-center font-mono text-fs-16 font-extrabold sm:col-span-1`} />);
                   const need = station ? [!row.station && 'station', !row.model && 'model', !row.reason && 'defect', !(Number(row[num]) > 0) && 'qty', row.manual && !String(row.dept || '').trim() && 'department'].filter(Boolean) : [];
                   // 07-12-2026: a defect that is not in the list yet — written by hand, with its department
-                  const newDef = freeText && !row.manual ? <button type="button" data-testid="q-newdef" className="lp-qf-x" title="A defect that is not in the list: write it, and choose its department"
+                  const newDef = freeOf(station) && !row.manual ? <button type="button" data-testid="q-newdef" className="lp-qf-x" title="A defect that is not in the list: write it, and choose its department"
                     onClick={() => edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: '', dept: '', deptPick: false } : o)) }))}>+ New defect</button> : null;
                   return (
                     <div key={i} data-row={`${key}-${i + 1}`} className={station ? `lp-qcard ${need.length ? '' : 'is-ready'}` : 'mb-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2 sm:mb-0 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0'}>
@@ -1243,7 +1246,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                           e.preventDefault();
                           const list = station ? defectsAt(kind, row.station) : reasons[kind];
                           const recent = withRecent(list, recentOf(recentScope(kind, L.line, station ? row.station : ''))).recent;
-                          setRp({ title: `${title} ${i + 1} — ${station ? 'defect' : 'reason'}`, sub: station ? shortSt(row.station) : `${L.name} · ${p2(r.hour)}:00`, list, recent, grouped: !station && kind === 'loss', now: row.reason, newLabel: !freeText ? null : station ? 'Write a new defect…' : 'Write a new reason…',
+                          setRp({ title: `${title} ${i + 1} — ${station ? 'defect' : 'reason'}`, sub: station ? shortSt(row.station) : `${L.name} · ${p2(r.hour)}:00`, list, recent, grouped: !station && kind === 'loss', now: row.reason, newLabel: !freeOf(station) ? null : station ? 'Write a new defect…' : 'Write a new reason…',
                             pick: (v, item) => (v === '__new' ? edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: '', dept: '' } : o)) }))
                               : item?.manual ? edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: v, dept: item.dept || '' } : o)) }))
                                 : setRow(key, i, 'reason', v)) });
@@ -1255,7 +1258,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                           // the long loss list (the HPR reasons) grouped by department
                           : [...new Set(reasons.loss.map((x) => x.dept))].map((dp) => <optgroup key={dp} label={dp}>{reasons.loss.filter((x) => x.dept === dp).map((x) => <option key={x.reason} value={x.reason}>{x.dept ? `${x.reason} — ${x.dept}` : x.reason}</option>)}</optgroup>)}
                         {row.reason && !(station ? defectsAt(kind, row.station) : reasons[kind]).some((x) => x.reason === row.reason) && <option value={row.reason}>{row.reason}</option>}
-                        {freeText && <option value="__new">✎ {station ? 'Write a new defect…' : 'Write a new reason…'}</option>}
+                        {freeOf(station) && <option value="__new">✎ {station ? 'Write a new defect…' : 'Write a new reason…'}</option>}
                       </select>
                       ), newDef)}
                       {station ? F('qt', 'Qty', true, (
@@ -1279,7 +1282,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                           <option value="">Department…</option>
                           {[...new Set([...(station ? PLANT_DEPTS : []), ...DEPTS])].map((d) => <option key={d} value={d}>{d}</option>)}
                           {row.dept && ![...PLANT_DEPTS, ...DEPTS].includes(row.dept) && <option value={row.dept}>{row.dept}</option>}
-                          {freeText && <option value="__new">✎ Write a new department…</option>}
+                          {freeOf(station) && <option value="__new">✎ Write a new department…</option>}
                         </select>
                       ) : !row.reason ? (
                       <span className="col-span-5 text-fs-13 text-slate-400 sm:col-span-1">—</span>

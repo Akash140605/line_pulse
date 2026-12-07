@@ -40,6 +40,7 @@ export const PAGES = [
   { id: 'rwkdash', label: 'Rework dashboard', icon: RotateCcw, color: 'text-sky-300' },
   { id: 'oleentry', label: 'Loss entry', icon: ClipboardList, color: 'text-sky-300' },
   { id: 'qentry', label: 'Quality entry', icon: ClipboardList, color: 'text-amber-300' },
+  { id: 'qverify', label: 'Quality verification', icon: ClipboardList, color: 'text-emerald-300' },
   { id: 'rca', label: 'RCA Entry', icon: Wrench, color: 'text-sky-300' },
   { id: 'capaday', label: 'Daily CAPA — rework', icon: ClipboardList, color: 'text-amber-300' },
   { id: 'idleday', label: 'Daily CAPA — idle time', icon: ClipboardList, color: 'text-sky-300' },

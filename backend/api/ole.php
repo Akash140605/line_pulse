@@ -28,6 +28,9 @@
  *        RCA of one loss (one reason of one kind on one line and day): admin, or a login of the responsible department
  * GET also returns rca: { "date|line|kind|reason": {...} } of the period,
  *     and days: { "date|line": {reason, note, by, at} } — whole-day planned stops (holiday, no plan, shutdown …)
+ * POST { action:'verify', items:[{date, line, hour, status: ok|wrong|clear, note}] }   (07-12-2026) a second person checks the
+ *        Quality entry of an hour: OK, or wrong with a note. Admin, or a login with the Quality verification page (qverify);
+ *        not one's own entry (except the admin). GET answers verify:{"date|line|hour": {status, note, by, at, sig, state}}
  * POST { action:'day', date, line, off:true|false, reason, note }   whole-day planned stop of one line on one day
  *        (same logins as save): that line-day is left out of OLE (no time, no OLE), so a closed day does not lower the month
  * POST { action:'kpi', date, line, osd, bom, otPlan, otUnplan, wo7, trc3, wip7, dismantle, note }   (19-11-2026) what the
@@ -460,7 +463,14 @@ if ($body === null) {
         if (($r['date'] ?? '') < $start || ($r['date'] ?? '') > $end || !auth_line_ok((int)($r['line'] ?? 0))) continue;
         $kpi[$k] = $r;
     }
-    store_send(json_encode(['entries' => (object)$out, 'reasons' => ole_reasons(), 'rca' => (object)$rca, 'days' => (object)$days, 'dayReasons' => OLE_DAY_REASONS, 'setup' => (object)$setup, 'kpi' => (object)$kpi], JSON_UNESCAPED_UNICODE));
+    // 07-12-2026: verification of the Quality entry, with its state against the entry as it is now
+    require_once __DIR__ . '/../lib/oleverify.php';
+    $ver = [];
+    foreach ((store_read('ole_verify', ['items' => []])['items'] ?? []) as $k => $r) {
+        if (($r['date'] ?? '') < $start || ($r['date'] ?? '') > $end || !auth_line_ok((int)($r['line'] ?? 0))) continue;
+        $ver[$k] = $r + ['state' => ov_state($r, $all['entries'][$k] ?? null)];
+    }
+    store_send(json_encode(['entries' => (object)$out, 'reasons' => ole_reasons(), 'rca' => (object)$rca, 'days' => (object)$days, 'dayReasons' => OLE_DAY_REASONS, 'setup' => (object)$setup, 'kpi' => (object)$kpi, 'verify' => (object)$ver], JSON_UNESCAPED_UNICODE));
     exit;
 }
 
@@ -602,7 +612,41 @@ try {
         echo json_encode(['ok' => true, 'moved' => $moved], JSON_UNESCAPED_UNICODE);
         exit;
     }
-    if (!in_array($action, ['save', 'day', 'setup', 'kpi'], true)) store_fail(400, 'action must be save, day, setup, kpi, reasons or rca');
+    if ($action === 'verify') {   // 07-12-2026: Quality verification (see the head of this file)
+        require_once __DIR__ . '/../lib/oleverify.php';
+        $vOwn = $isAdmin ? [] : array_values(array_map('strval', (array)($me['pages'] ?? [])));
+        if (!$isAdmin && !$vOwn) {
+            $mv = ui_clean(store_read('ui_settings'))['management']['pages'] ?? [];
+            $vOwn = array_values(array_map(fn($p) => (string)$p['id'], array_filter($mv, fn($p) => !empty($p['on']))));
+        }
+        if (!$isAdmin && !($me && ($me['role'] ?? '') === 'management' && in_array('qverify', $vOwn, true))) store_fail(403, 'This login cannot verify the Quality entry (page Quality verification).');
+        $items = array_slice(array_values((array)($body['items'] ?? [])), 0, OV_MAX_ITEMS);
+        if (!$items) store_fail(400, 'items missing');
+        $clean = array_map('ov_clean_item', $items);
+        $who = (string)($me['user'] ?? 'admin'); $now = ems_now();
+        $entries = store_read('ole_hourly', ['entries' => []])['entries'] ?? [];
+        foreach ($clean as $c) {
+            if (!auth_line_ok($c['line'])) store_fail(403, "This login cannot verify Line {$c['line']}.");
+            $k = $c['date'] . '|' . $c['line'] . '|' . $c['hour'];
+            if ($c['status'] === 'clear') continue;
+            if (!ov_has_quality($entries[$k] ?? null)) store_fail(400, "Nothing filled to verify: Line {$c['line']} {$c['date']} " . sprintf('%02d:00', $c['hour']) . '.');
+            if (!$isAdmin && strcasecmp((string)($entries[$k]['updatedBy'] ?? ''), $who) === 0) store_fail(403, 'Your own entry is verified by another person.');
+        }
+        $out = [];
+        store_update('ole_verify', function (array $d) use ($clean, $entries, $who, $now, &$out) {
+            $l = $d['items'] ?? [];
+            foreach ($clean as $c) {
+                $k = $c['date'] . '|' . $c['line'] . '|' . $c['hour'];
+                if ($c['status'] === 'clear') { unset($l[$k]); $out[$k] = null; continue; }
+                $l[$k] = $c + ['by' => $who, 'at' => $now, 'sig' => ov_sig($entries[$k])];
+                $out[$k] = $l[$k] + ['state' => $c['status']];
+            }
+            return ['items' => $l];
+        }, ['items' => []]);
+        echo json_encode(['ok' => true, 'items' => (object)$out], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if (!in_array($action, ['save', 'day', 'setup', 'kpi'], true)) store_fail(400, 'action must be save, day, setup, kpi, reasons, rca or verify');
     $canFill = $isAdmin || ($me && ($me['role'] ?? '') === 'management' && !empty($me['oleEdit']));
     if (!$canFill) store_fail(403, 'This login cannot fill the OLE entries. The admin can allow it under Users and passwords.');
     // A login with its own page list (Users & logins) fills only what its pages show: Loss entry → stoppage / loss

@@ -359,6 +359,7 @@ export const api = {
   saveOleReasons: (reasons) => post('ole.php', {}, { action: 'reasons', reasons }),
   /** Whole-day planned stop of one line on one day (off = false takes it back): that line-day gets no OLE. */
   saveOleDay: (day) => post('ole.php', {}, { action: 'day', ...day }),
+  saveOleVerify: (items) => post('ole.php', {}, { action: 'verify', items }),   // 07-12-2026: Quality verification
   /** Morning entry of one line on one day (manpower, start, lunch, tea breaks, close; clear: true removes it). */
   saveOleSetup: (su) => post('ole.php', {}, { action: 'setup', ...su }),
   saveOleKpi: (row) => post('ole.php', {}, { action: 'kpi', ...row }),

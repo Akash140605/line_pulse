@@ -13,7 +13,7 @@ import { REPORTS } from '../utils/reportDefs';
  */
 const card = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm';
 const btn = 'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-fs-13 font-bold';
-const ENTRY_PAGES = new Set(['daily', 'oleentry', 'qentry', 'lqentry', 'kpientry']);
+const ENTRY_PAGES = new Set(['daily', 'oleentry', 'qentry', 'qverify', 'lqentry', 'kpientry']);
 const ROLE = { admin: 'Admin (everything)', management: 'Management / line login', tv: 'TV screen' };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dmyt = (s) => (s ? `${String(s).slice(8, 10)}-${String(s).slice(5, 7)}-${String(s).slice(0, 4)} ${String(s).slice(11, 16)}` : '—');

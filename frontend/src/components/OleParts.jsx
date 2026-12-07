@@ -103,7 +103,7 @@ function pcWrite(k, patch) {
 }
 /** Reasons of a whole-day planned stop (same list as backend/api/ole.php OLE_DAY_REASONS). */
 export const DAY_REASONS = ['Holiday / weekly off', 'No production plan', 'Planned maintenance shutdown', 'Stock taking / audit', 'Planned power shutdown', 'Model trial / line setting', 'Other'];
-const EMPTY_ENT = { entries: {}, reasons: normReasons(null), rca: {}, days: {}, dayReasons: DAY_REASONS, setup: {}, kpi: {} };
+const EMPTY_ENT = { entries: {}, reasons: normReasons(null), rca: {}, days: {}, dayReasons: DAY_REASONS, setup: {}, kpi: {}, verify: {} };
 
 /**
  * Production (all_lines.php, the login's lines) and the OLE entries / reasons / RCA of a period.
@@ -178,7 +178,7 @@ export function useOleData({ start, end, ids, paused = false, pollEntries = fals
     const { start, end, key } = argsRef.current;
     try {
       const e = await api.oleEntries(start, end);
-      const v = { entries: e?.entries || {}, reasons: normReasons(e?.reasons), rca: e?.rca || {}, days: e?.days || {}, dayReasons: Array.isArray(e?.dayReasons) && e.dayReasons.length ? e.dayReasons : DAY_REASONS, setup: e?.setup || {}, kpi: e?.kpi || {} };
+      const v = { entries: e?.entries || {}, reasons: normReasons(e?.reasons), rca: e?.rca || {}, days: e?.days || {}, dayReasons: Array.isArray(e?.dayReasons) && e.dayReasons.length ? e.dayReasons : DAY_REASONS, setup: e?.setup || {}, kpi: e?.kpi || {}, verify: e?.verify || {} };   // verify: 07-12-2026 Quality verification
       if (argsRef.current.key !== key) return;   // another period was chosen meanwhile
       setEnt(v); setEntReady(true); pcWrite(key, { ent: v });
     } catch (x) { setErr(`Entries could not be read: ${x.message}`); }

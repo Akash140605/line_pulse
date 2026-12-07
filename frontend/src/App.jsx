@@ -89,6 +89,7 @@ const MethodPlanPage = lazy(() => import('./pages/MethodPlanPage'));
 const AssemblyPlanPage = lazy(() => import('./pages/AssemblyPlanPage'));
 const OlePage = lazy(() => import('./pages/OlePage'));
 const LossEntryPage = lazy(() => import('./pages/LossEntryPage'));
+const QualityVerifyPage = lazy(() => import('./pages/QualityVerifyPage'));
 const QualityEntryPage = lazy(() => import('./pages/LossEntryPage').then((m) => ({ default: m.QualityEntryPage })));
 const KpiDashboardPage = lazy(() => import('./pages/KpiDashboardPage'));
 const RcaDashboardPage = lazy(() => import('./pages/RcaDashboardPage'));
@@ -147,7 +148,7 @@ function PhoneFold({ summary, children }) {
     </div>
   );
 }
-const OWN_PERIOD_PAGES = ['live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
+const OWN_PERIOD_PAGES = ['live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
 
 // 02-12-2026: the lines of "Live lines [2]" (the big two-card live view)
 const LIVE2_LINES = ['1', '2'];
@@ -170,7 +171,7 @@ const todayStr = () => serverToday();   // DB server ka din (is PC ki ghadi gala
 
 /* ───────────── Main view: all four lines together ───────────── */
 // pages that work for all lines together; the others (hourly, takt, spread …) need one line, so Main does not list them
-const MAIN_PAGE_IDS = ['live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
+const MAIN_PAGE_IDS = ['live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
 // one-line pages the admin also opens from Main: the line's own page with Line 1–4 buttons above it (like management)
 const MAIN_LINE_PAGES = ['hourly'];
 // Main pages without their own line buttons keep the Line 1–4 / Main switch in the header; the others pick lines on the page
@@ -320,6 +321,9 @@ function MainView({ line, onLineChange, ui }) {
           )}
           {page === 'qentry' && (
             <ErrorBoundary key="qentry"><Suspense fallback={PAGE_FALLBACK}><QualityEntryPage canEdit isAdmin /></Suspense></ErrorBoundary>
+          )}
+          {page === 'qverify' && (
+            <ErrorBoundary key="qverify"><Suspense fallback={PAGE_FALLBACK}><QualityVerifyPage canVerify /></Suspense></ErrorBoundary>
           )}
           {page === 'lqentry' && (
             <ErrorBoundary key="lqentry"><Suspense fallback={PAGE_FALLBACK}><LossQualityEntryPage canEdit isAdmin /></Suspense></ErrorBoundary>
@@ -718,6 +722,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'ole' && <OlePage />}
               {page === 'oleentry' && <LossEntryPage canEdit={!readOnly} isAdmin={!readOnly} />}
               {page === 'qentry' && <QualityEntryPage canEdit={!readOnly} isAdmin={!readOnly} />}
+              {page === 'qverify' && <QualityVerifyPage canVerify={!readOnly} />}
               {page === 'lqentry' && <LossQualityEntryPage canEdit={!readOnly} isAdmin={!readOnly} />}
               {page === 'rca' && <RcaPage isAdmin={!readOnly} />}
               {(page === 'capaday' || page === 'idleday') && <DailyCapaPage key={page} kind={page === 'capaday' ? 'rework' : 'idle'} isAdmin={!readOnly} />}
@@ -872,7 +877,7 @@ function ManagementView() {
   // Every page counts only when it is ticked: Loss entry does not bring Quality entry with it (and the other way round).
   const own = Array.isArray(me?.pages) && me.pages.length ? me.pages : null;
   const base = own ? mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }) : mgmtPages(ui);
-  const pages0 = base.filter((p) => !['ole', 'daily', 'qdash', 'adash', 'pdash', 'lossrs', 'firsthour', 'rwkdash', 'rcadash', 'kpidash', 'kpientry', 'lqentry', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'quality'].includes(p.id) || OLE_LINES.some((l) => LINE_IDS.includes(l)));
+  const pages0 = base.filter((p) => !['ole', 'daily', 'qdash', 'adash', 'pdash', 'lossrs', 'firsthour', 'rwkdash', 'rcadash', 'kpidash', 'kpientry', 'lqentry', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'quality'].includes(p.id) || OLE_LINES.some((l) => LINE_IDS.includes(l)));
   // Morning entry is the first job of the day: first in the list (and the page a supervisor opens on)
   const pages = [...pages0.filter((p) => p.id === 'daily'), ...pages0.filter((p) => p.id !== 'daily')];
   // FPY / RTY only for a login that has the Quality page (the admin chooses: Setup → Management view or the login's own pages)
@@ -939,6 +944,7 @@ function ManagementView() {
               {page === 'ole' && <OlePage />}
               {page === 'oleentry' && <LossEntryPage canEdit={!!me?.oleEdit} />}
               {page === 'qentry' && <QualityEntryPage canEdit={!!me?.oleEdit} />}
+              {page === 'qverify' && <QualityVerifyPage canVerify />}
               {page === 'lqentry' && <LossQualityEntryPage canEdit={!!me?.oleEdit} />}
               {page === 'reports' && <ReportsPage />}
               {page === 'rca' && <RcaPage myDept={me?.dept || ''} />}

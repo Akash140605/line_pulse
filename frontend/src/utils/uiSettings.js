@@ -45,6 +45,7 @@ export const MGMT_CATALOG = [
   { id: 'custprod', label: 'Customer production', icon: Building2, color: 'text-sky-300', kind: 'main', about: 'Pieces made per customer and model, day by day, with the lines\' day totals — the plant\'s Customer wise production workbook as a dashboard, and its Excel (Plan / Backlog to fill).' },
   { id: 'oleentry', label: 'Loss entry', icon: ClipboardList, color: 'text-sky-300', kind: 'main', about: 'Lost minutes of every hour with model and reason, and the target of the hour (only logins allowed to fill).' },
   { id: 'qentry', label: 'Quality entry', icon: ClipboardList, color: 'text-amber-300', kind: 'main', about: 'Rejection and rework of every hour with station, model and defect (only logins allowed to fill).' },
+  { id: 'qverify', label: 'Quality verification', icon: ClipboardList, color: 'text-emerald-300', kind: 'main', about: 'A second person checks every hour filled in the Quality entry: correct, or wrong with a note (the filler then corrects it).' },
   { id: 'rca', label: 'RCA Entry', icon: Wrench, color: 'text-sky-300', kind: 'main', about: 'Every loss goes to the department of its reason; the department writes and submits the RCA.' },
   { id: 'capaday', label: 'Daily CAPA — rework', icon: ClipboardList, color: 'text-amber-300', kind: 'main', about: 'One day, one line: the top 5 defects (rework + rejection) with department, 6M, root cause, corrective and preventive action, responsibility and target date — marked when RTY is under 97 %. Saved as their RCA.' },
   { id: 'master', label: 'Model master', icon: Database, color: 'text-sky-300', kind: 'main', about: 'Company, model, cycle time and lines of every model — view and export (only the admin changes it).' },
@@ -83,10 +84,10 @@ export const MGMT_CATALOG = [
 ];
 // 23-11-2026: no separate rejection any more (a piece is reworked or dismantled) — these pages are left out everywhere
 export const RETIRED_PAGES = new Set(['rejan', 'rejection']);
-export const MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2'];
+export const MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2'];
 /** 24-11-2026: the review pages of management, switched on once for a Setup saved before (mgmtV < 2) — mirrors UI_MGMT_REVIEW in ui.php */
 export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour'];
-export const ADMIN_IDS = ['overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
+export const ADMIN_IDS = ['overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
 export const KPI_LIST = [
   ['produced', 'Produced'], ['plan', 'Plan so far'], ['achievement', 'Achievement %'], ['short', 'Short pieces'], ['lost', 'Lost time'], ['running', 'Lines running / ₹ loss'],
 ];
@@ -209,7 +210,7 @@ function apqBench(x, int) {
 export const FOLDER_DEFAULT = [
   { name: 'Overview', ids: ['dash', 'overview', 'live', 'live2', 'summary', 'oleview', 'lossrs', 'firsthour', 'oleformula', 'olecal', 'olemonth', 'oledrill', 'ole'] },
   // 20-11-2026: the entry pages in their own folder "Entry" (not under Availability)
-  { name: 'Entry', ids: ['daily', 'asmplan', 'lqentry', 'oleentry', 'qentry', 'kpientry', 'entrydash'] },
+  { name: 'Entry', ids: ['daily', 'asmplan', 'lqentry', 'oleentry', 'qentry', 'qverify', 'kpientry', 'entrydash'] },
   { name: 'Availability', ids: ['adash', 'olea', 'idleday', 'lossan', 'losses'] },
   { name: 'Performance', ids: ['pdash', 'olep', 'hourly', 'analysis', 'distribution', 'stdcycle', 'control', 'trends'] },
   { name: 'Quality', ids: ['qdash', 'oleq', 'rca', 'capaday', 'capatrack', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection'] },
@@ -219,7 +220,7 @@ export const FOLDER_DEFAULT = [
   { name: 'Reports', ids: ['kpidash', 'reports', 'custprod', 'serials', 'repcmp', 'formulas', 'setup', 'tunnel'] },
 ];
 export const FOLDER_IDS = [...new Set(FOLDER_DEFAULT.flatMap((f) => f.ids))];
-const ENTRY_IDS = ['daily', 'lqentry', 'oleentry', 'qentry', 'kpientry', 'entrydash'];
+const ENTRY_IDS = ['daily', 'lqentry', 'oleentry', 'qentry', 'qverify', 'kpientry', 'entrydash'];
 export function normalizeFolders(list, v = 2) {
   let src = Array.isArray(list) && list.length ? list : FOLDER_DEFAULT;
   // 20-11-2026 (once, folders saved before): the entry pages move into a new folder "Entry" after the first folder

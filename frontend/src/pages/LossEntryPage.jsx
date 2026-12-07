@@ -288,7 +288,7 @@ export default function LossEntryPage({ canEdit = false, isAdmin = false, mode =
         <div className="grid items-start gap-3" style={{ gridTemplateColumns: sideHours ? `minmax(0,1fr) ${wideScreen ? 250 : 220}px` : 'minmax(0,1fr)' }}>
           {!sideHours && <HourSlots strip auto={autoNL} L={L} sel={selRow.hour} onPick={(h) => { if (h !== selRow.hour) go(() => setSel(h))(); }} TG={TG} has={hasEntry} QM={QM} noRun={noRun} lastAt={lastShow} />}
           {/* left: the form of the chosen hour (the line is chosen with the Line buttons above) */}
-          <HourDialog em={EM} dayCyc={TG.dayCyc} inline autoNo={autoNL(selRow)} mode={mode} target={TG.by[selRow.hour]} key={`${line}|${date}|${selRow.hour}|${rev}`} L={L} r={selRow} date={date} reasons={D.ent.reasons} nowMin={endM} lastScanHour={lastH}
+          <HourDialog vf={D.ent.verify?.[`${date}|${line}|${selRow.hour}`]} em={EM} dayCyc={TG.dayCyc} inline autoNo={autoNL(selRow)} mode={mode} target={TG.by[selRow.hour]} key={`${line}|${date}|${selRow.hour}|${rev}`} L={L} r={selRow} date={date} reasons={D.ent.reasons} nowMin={endM} lastScanHour={lastH}
             scans={dsOf(selRow)} scanFail={!!DS.failed[selRow.hour]} onDirty={setDirty} onManyHours={mode !== 'loss' && canEdit && EM.manyHours ? (m, k) => { if (leaveOk()) { setDirty(false); setRgrid({ model: m, kind: k }); } } : null}
             prev={L.rows.filter((x) => x.hour < selRow.hour && hasEntry(x)).pop() || null} next={after(selRow)}
             onClose={() => { setDirty(false); setRev((v) => v + 1); }}
@@ -309,7 +309,7 @@ export default function LossEntryPage({ canEdit = false, isAdmin = false, mode =
       {dayDlg && L && <DayOffDialog L={L} line={line} date={date} reasons={D.ent.dayReasons} onClose={() => setDayDlg(false)}
         onSaved={async (txt) => { setDayDlg(false); setMsg(txt); await D.reloadEnt(); }} />}
       {fill && L && (
-        <HourDialog em={EM} dayCyc={TG.dayCyc} autoNo={autoNL(L.rows.find((x) => x.hour === fill.hour))} mode={mode} target={TG.by[fill.hour]} key={fill.hour} L={L} r={L.rows.find((x) => x.hour === fill.hour) || fill} date={date} reasons={D.ent.reasons} nowMin={endM} lastScanHour={lastH}
+        <HourDialog vf={D.ent.verify?.[`${date}|${line}|${fill.hour}`]} em={EM} dayCyc={TG.dayCyc} autoNo={autoNL(L.rows.find((x) => x.hour === fill.hour))} mode={mode} target={TG.by[fill.hour]} key={fill.hour} L={L} r={L.rows.find((x) => x.hour === fill.hour) || fill} date={date} reasons={D.ent.reasons} nowMin={endM} lastScanHour={lastH}
           scans={dsOf(fill)} scanFail={!!DS.failed[fill.hour]} onDirty={setDirty} onManyHours={mode !== 'loss' && canEdit && EM.manyHours ? (m, k) => { if (leaveOk()) { setDirty(false); setFill(null); setRgrid({ model: m, kind: k }); } } : null}
           prev={L.rows.filter((x) => x.hour < fill.hour && hasEntry(x)).pop() || null} next={after(fill)}
           onClose={() => { if (leaveOk()) { setDirty(false); setFill(null); } }}
@@ -861,7 +861,7 @@ const PART = {
  * Quality mode: rejection and rework rows (station, model, defect, pieces). Quick-reason chips, "Copy", "Save & next".
  * Empty rows are not saved; the part of the hour the other page fills is kept as it is.
  */
-function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, onSaved, nowMin = null, lastScanHour = null, inline = false, mode = 'loss', target = null, scans: given, scanFail: givenFail = false, onDirty = null, onManyHours = null, em = {}, dayCyc = null }) {
+function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next, onClose, onSaved, nowMin = null, lastScanHour = null, inline = false, mode = 'loss', target = null, scans: given, scanFail: givenFail = false, onDirty = null, onManyHours = null, em = {}, dayCyc = null }) {
   const [fitRef, fitH] = useFitHeight(inline);   // 24-11-2026: the form fills the screen; only its middle scrolls
   const QM = mode === 'quality';
   const freeText = useFreeText();
@@ -943,7 +943,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
     // 20-11-2026: a dismantle defect (Defect Tag "Dismantle" list: tub leak, drain assy leak, base breakage …) ticks "Dismantled" by itself
     if (key !== 'losses' && key !== 'stops') {
       if (k === 'reason') Object.assign(o, applyDefect(row, v, key));
-      if (k === 'reason' && !row.manual) o.dept = '';   // 07-12-2026: another defect → its own department again (a changed one was for the old defect)
+      if (k === 'reason' && !row.manual) { o.dept = ''; o.deptNew = false; }   // 07-12-2026: another defect → its own department again (a changed one was for the old defect)
       if (['cat', 'cause', 'action'].includes(k) && row.hintAuto?.[k]) { o.hintAuto = { ...row.hintAuto }; delete o.hintAuto[k]; }   // written by the user now
       if (k === 'qty' && row.disAuto && Number(v) > 0) o.dismantle = String(v);
       if (k === 'dismantle') o.disAuto = false;
@@ -1268,7 +1268,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                           <button type="button" aria-label={`${title} ${i + 1}: one piece more`} onClick={() => setRow(key, i, num, String((Number(row[num]) || 0) + 1))}>+</button>
                         </div>
                       )) : numInput}
-                      {F('dp', 'Department', !!row.manual, row.manual && row.deptNew ? (
+                      {F('dp', 'Department', !!row.manual, row.deptNew && (row.manual || station) ? (
                         // a department that is not in the list, typed here (like a new reason)
                         <div className="col-span-5 flex min-w-0 items-center gap-1 sm:col-span-1">
                           <input aria-label={`${title} ${i + 1} department`} value={row.dept || ''} maxLength={40} autoFocus placeholder="Type the department"
@@ -1290,9 +1290,10 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                       // 07-12-2026: the department starts from the defect master and can be changed here (a row's own choice is kept and saved)
                       <select aria-label={`${title} ${i + 1} department`} data-testid="q-dept" value={String(row.dept || '').trim() || masterDept}
                         title={String(row.dept || '').trim() && row.dept !== masterDept ? `Changed — the defect master says ${masterDept}` : 'Department from the defect master — change it if needed'}
-                        onChange={(e) => setRow(key, i, 'dept', e.target.value === masterDept ? '' : e.target.value)}
+                        onChange={(e) => (e.target.value === '__new' ? edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, deptNew: true, dept: '' } : o)) })) : setRow(key, i, 'dept', e.target.value === masterDept ? '' : e.target.value))}
                         className={`${cell} col-span-5 text-fs-13 sm:col-span-1 ${String(row.dept || '').trim() && row.dept !== masterDept ? 'border-violet-400 bg-violet-50/50 font-semibold' : ''}`}>
                         {[...new Set([masterDept, ...PLANT_DEPTS, ...DEPTS, String(row.dept || '').trim()].filter(Boolean))].map((d) => <option key={d} value={d}>{d === masterDept ? `${d} (from defect)` : d}</option>)}
+                        <option value="__new">✎ Write a new department…</option>
                       </select>
                       ) : masterDept ? (
                       <span className="col-span-5 break-words text-fs-13 sm:col-span-1" title="Responsible department (from the reason master)"><span aria-label={`${title} ${i + 1} department`} className="font-semibold text-slate-700">{masterDept}</span></span>
@@ -1421,6 +1422,15 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
               {timeParts.map(part)}
             </div>
             <div className="flex min-w-0 flex-col gap-3">
+              {/* 07-12-2026: what the verifier said about this hour's Quality entry */}
+              {qualityParts.length > 0 && vf && ['ok', 'wrong', 'changed'].includes(vf.state) && (
+                <div data-testid="q-verify" data-state={vf.state} role="status"
+                  className={`rounded-lg border px-3 py-2 text-fs-14 font-semibold ${vf.state === 'ok' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : vf.state === 'wrong' ? 'border-red-300 bg-red-50 text-red-900' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>
+                  {vf.state === 'ok' ? '✓ Verified' : vf.state === 'wrong' ? '✗ Marked wrong' : '↻ Changed after verification — to be verified again'}
+                  <span className="font-normal"> · {vf.by || '—'}{vf.at ? ` · ${dmy(String(vf.at).slice(0, 10))} ${String(vf.at).slice(11, 16)}` : ''}</span>
+                  {vf.state === 'wrong' && vf.note && <span className="mt-0.5 block font-bold">“{vf.note}” — correct it and save the hour</span>}
+                </div>
+              )}
               {qualityParts.map(part)}
             </div>
           </div>

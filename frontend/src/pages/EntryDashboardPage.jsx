@@ -336,12 +336,12 @@ export default function EntryDashboardPage({ onOpen = null, canOpen = [] }) {
     const sheet = (x) => {
       const L = F[x.k];
       const cols = x.k === 'loss'
-        ? [['Date', 12], ['Line', 8], ['Hour', 9], ['Model', 24], ['Reason', 28], ['Department', 18], ['Minutes', 10], ['Part', 18], ['Note', 30]]
-        : [['Date', 12], ['Line', 8], ['Hour', 9], ['Station', 16], ['Model', 24], ['Defect', 28], ['Department', 18], ['Qty', 10], ['Note', 30]];
+        ? [['Date', 12], ['Line', 8], ['Hour', 9], ['Model', 24], ['Reason', 28], ['Department', 18], ['Minutes', 10], ['Part', 18], ['Note', 30], ['Entered by', 16], ['Entered at', 17]]
+        : [['Date', 12], ['Line', 8], ['Hour', 9], ['Station', 16], ['Model', 24], ['Defect', 28], ['Department', 18], ['Qty', 10], ['Note', 30], ['Entered by', 16], ['Entered at', 17]];
       const head = cols.map(([h]) => ({ v: h, s: 'head' }));
       const body = L.map((r) => [{ v: dmy(r.date), s: 'center' }, { v: `Line ${r.line}`, s: 'center' }, { v: `${p2(r.hour)}-${p2(r.hour + 1)}`, s: 'center' },
         ...(x.k === 'loss' ? [] : [{ v: r.station, s: 'text' }]), { v: r.model, s: 'textBold' }, { v: r.reason, s: 'text' }, { v: r.dept, s: 'text' }, { v: r.v, s: 'int' },
-        ...(x.k === 'loss' ? [{ v: r.part, s: 'text' }] : []), { v: r.note, s: 'text' }]);
+        ...(x.k === 'loss' ? [{ v: r.part, s: 'text' }] : []), { v: r.note, s: 'text' }, { v: r.by || '', s: 'text' }, { v: r.at ? atTxt(r.at) : '', s: 'center' }]);   // 07-12-2026: who wrote it
       const tot = cols.map((c, i) => (i === 0 ? { v: 'Total', s: 'totalLabel' } : c[0] === 'Minutes' || c[0] === 'Qty' ? { v: total(x.k), s: 'totalInt' } : null));
       return { name: x.label, cols: cols.map(([, w]) => ({ width: w })), rows: [head, ...body, tot], freezeRow: 1, headerRow: 1 };
     };
@@ -405,8 +405,8 @@ export default function EntryDashboardPage({ onOpen = null, canOpen = [] }) {
             <table className="w-full text-fs-14" aria-label={`${t.label} entries table`}>
               <thead className="sticky top-0 z-10">
                 <tr className="bg-[#e3ecf8] text-left text-fs-12 text-dixon-navy">
-                  {['Date', 'Line', 'Hour', ...(tk === 'loss' ? [] : ['Station']), 'Model', t.what, 'Department', tk === 'loss' ? 'Minutes' : 'Qty'].map((h, _i, a) => (
-                    <th key={h} className={`whitespace-nowrap border-b border-slate-300 px-3 py-2 font-extrabold ${h === a[a.length - 1] ? 'text-right' : ''}`}>{h}</th>
+                  {['Date', 'Line', 'Hour', ...(tk === 'loss' ? [] : ['Station']), 'Model', t.what, 'Department', tk === 'loss' ? 'Minutes' : 'Qty', 'Entered by'].map((h) => (
+                    <th key={h} className={`whitespace-nowrap border-b border-slate-300 px-3 py-2 font-extrabold ${h === 'Minutes' || h === 'Qty' ? 'text-right' : ''}`}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -421,6 +421,8 @@ export default function EntryDashboardPage({ onOpen = null, canOpen = [] }) {
                     <td className="px-3 font-semibold text-slate-900">{r.reason || '—'}{r.part && <span className="block text-fs-12 font-normal text-slate-500">Part: {r.part}</span>}{r.note && <span className="block text-fs-12 font-normal text-slate-500">Note: {r.note}</span>}</td>
                     <td className="px-3">{r.dept || '—'}</td>
                     <td className="whitespace-nowrap px-3 text-right font-mono font-extrabold tabular-nums">{tk === 'loss' ? `${nf(r.v)}′` : nf(r.v)}</td>
+                    {/* 07-12-2026: who wrote the hour, and when */}
+                    <td className="whitespace-nowrap px-3" data-testid="ed-by"><span className="font-semibold text-slate-900">{r.by || '—'}</span>{r.at && <span className="block font-mono text-fs-12 text-slate-500">{atTxt(r.at)}</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -428,6 +430,7 @@ export default function EntryDashboardPage({ onOpen = null, canOpen = [] }) {
                 <tr className="border-t-2 border-slate-300 bg-slate-50 font-bold">
                   <td className="px-3 py-2" colSpan={tk === 'loss' ? 6 : 7}>Total · {ent(rows.length)}</td>
                   <td className="whitespace-nowrap px-3 text-right font-mono">{tk === 'loss' ? hrsTxt(total(tk)) : nf(total(tk))}</td>
+                  <td />
                 </tr>
               </tfoot>
             </table>

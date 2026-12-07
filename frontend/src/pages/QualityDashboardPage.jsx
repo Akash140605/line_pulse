@@ -263,49 +263,7 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
             </section>
           </div>
 
-          <div className="grid grid-cols-1 gap-3">   {/* 27-11-2026: Models full width (as asked) */}
-            <section className={card} aria-label="Models">
-              <Title right={worstText(Q.worstModel, (n) => n)}>Models</Title>
-              {!Q.models.length ? <Empty /> : (() => {
-                const q = mQ.trim().toLowerCase();
-                const val = (r, k) => (k === 'name' || k === 'top' || k === 'company' ? String(r[k] || '') : r[k] ?? -1);
-                const list = Q.models.map((r) => ({ ...r, company: coOf(r.name) })).filter((r) => !q || r.name.toLowerCase().includes(q) || r.company.toLowerCase().includes(q) || String(r.top || '').toLowerCase().includes(q))
-                  .slice().sort((a, b) => { const x = val(a, mSort.k), y = val(b, mSort.k); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * mSort.dir || b.bad - a.bad; });
-                const head = (k, l, right) => (
-                  <th className={`${th} ${right ? 'text-right' : ''}`} aria-sort={mSort.k === k ? (mSort.dir > 0 ? 'ascending' : 'descending') : undefined}>
-                    <button type="button" data-testid={`qd-msort-${k}`} onClick={() => setMSort((o) => ({ k, dir: o.k === k ? -o.dir : k === 'name' || k === 'top' || k === 'company' ? 1 : -1 }))} className={`inline-flex items-center gap-1 font-bold ${mSort.k === k ? 'text-[#2E75B6]' : ''}`}>{l}<span aria-hidden="true" className="text-fs-11">{mSort.k === k ? (mSort.dir > 0 ? '▲' : '▼') : '↕'}</span></button></th>);
-                return (<>
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <input type="search" value={mQ} onChange={(e) => setMQ(e.target.value)} placeholder="Search company, model or defect" aria-label="Search company, model or defect" data-testid="qd-mq"
-                      className="h-8 w-56 rounded-md border border-slate-300 bg-white px-2 text-fs-13 focus:border-blue-500 focus:outline-none" />
-                    <select aria-label="Sort models" value={`${mSort.k}|${mSort.dir}`} onChange={(e) => { const [k, d] = e.target.value.split('|'); setMSort({ k, dir: Number(d) }); }} className="h-8 rounded-md border border-slate-300 bg-white px-2 text-fs-13" data-testid="qd-msort">
-                      {[['bad|-1', 'Defect most first'], ['pct|-1', 'Defect % high → low'], ['pct|1', 'Defect % low → high'], ['made|-1', 'Production most first'], ['name|1', 'Model A → Z'], ['company|1', 'Company A → Z']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-                      {!['bad|-1', 'pct|-1', 'pct|1', 'made|-1', 'name|1', 'company|1'].includes(`${mSort.k}|${mSort.dir}`) && <option value={`${mSort.k}|${mSort.dir}`}>{mSort.k} {mSort.dir > 0 ? '↑' : '↓'}</option>}
-                    </select>
-                    <span className="ml-auto text-fs-12 text-slate-500">{list.length} of {Q.models.length} models · click a model for its defects</span>
-                  </div>
-                  <div className="max-h-[360px] overflow-auto">
-                    <table className="w-full text-fs-13" style={{ borderCollapse: 'separate', borderSpacing: 0 }} data-testid="qd-models">
-                      <thead className="sticky top-0 z-10 bg-[#EEF3FA] shadow-[0_1px_0_#CBD5E1]"><tr>{head('company', 'Company')}{head('name', 'Model')}{head('made', 'Production', true)}{head('bad', 'Defect', true)}{head('pct', '%', true)}{head('top', 'Top defect')}</tr></thead>
-                      <tbody>
-                        {list.map((r) => (
-                          <tr key={r.name} className="cursor-pointer hover:bg-blue-50" title={`${r.name} — click for its defects`} onClick={() => setPick({ field: 'model', value: r.name })}>
-                            <td className={`${td} whitespace-nowrap text-fs-12 font-bold uppercase text-slate-600`}>{r.company || '—'}</td>
-                            <td className={`${td} whitespace-nowrap font-semibold text-[#1F3864]`}>{r.name}</td>
-                            <td className={`${td} text-right font-mono`}>{nf(r.made)}</td>
-                            <td className={`${td} text-right font-mono font-bold`}>{nf(r.bad)}</td>
-                            <td className={`${td} text-right font-mono font-bold ${r.bad ? rateTone(r.pct) : 'text-slate-500'}`}>{pc(r.pct)}</td>
-                            <td className={`${td} break-words text-slate-700`} title={r.top}>{r.top || '—'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>);
-              })()}
-            </section>
-            {/* 27-11-2026: Line × hour of the day taken off (as asked) */}
-          </div>
+          {/* 07-12-2026: Models table taken off (as asked) */}
         </div>
       )}
     </div>

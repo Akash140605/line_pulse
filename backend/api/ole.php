@@ -31,6 +31,8 @@
  * POST { action:'verify', items:[{date, line, hour, status: ok|wrong|clear, note}] }   (07-12-2026) a second person checks the
  *        Quality entry of an hour: OK, or wrong with a note. Admin, or a login with the Quality verification page (qverify);
  *        not one's own entry (except the admin). GET answers verify:{"date|line|hour": {status, note, by, at, sig, state}}
+ *        An item with fix:{rejects, rework} (status ok) corrects the hour's quality rows and verifies it at once: the rows
+ *        are cleaned as on save, the loss part and the filler (updatedBy) stay, fixedBy / fixedAt are added; no rows → "No defects".
  * POST { action:'day', date, line, off:true|false, reason, note }   whole-day planned stop of one line on one day
  *        (same logins as save): that line-day is left out of OLE (no time, no OLE), so a closed day does not lower the month
  * POST { action:'kpi', date, line, osd, bom, otPlan, otUnplan, wo7, trc3, wip7, dismantle, note }   (19-11-2026) what the
@@ -332,8 +334,11 @@ function ole_clean(array $e, array $reasons): array
             if ($n === false || $n < 1 || $n > $max) throw new InvalidArgumentException("$field: $numKey must be a whole number 1–$max");
             $reason = ole_txt($r['reason'] ?? '', 60);
             $manual = false;
-            if (isset($dept[strtolower($reason)])) [$reason, $dp, $own] = $dept[strtolower($reason)];
-            elseif ($reason === '') [$reason, $dp, $own] = ['Not given', 'Not set', ''];
+            if (isset($dept[strtolower($reason)])) {
+                [$reason, $dp, $own] = $dept[strtolower($reason)];
+                // 07-12-2026: rejection / rework — the department chosen on the row (Quality entry dropdown) wins over the master's
+                if ($numKey === 'qty') { $given = ole_txt($r['dept'] ?? '', 40); if ($given !== '') $dp = $given; }
+            } elseif ($reason === '') [$reason, $dp, $own] = ['Not given', 'Not set', ''];
             else {   // a reason typed on the entry page is kept as written, with the department chosen there
                 $dp = ole_txt($r['dept'] ?? '', 40); $dp = $dp !== '' ? $dp : 'Not set'; $own = ''; $manual = true;
             }
@@ -625,12 +630,41 @@ try {
         $clean = array_map('ov_clean_item', $items);
         $who = (string)($me['user'] ?? 'admin'); $now = ems_now();
         $entries = store_read('ole_hourly', ['entries' => []])['entries'] ?? [];
+        // 07-12-2026: corrections made on the verification page (fix) — cleaned like a save, checked before anything is written
+        $fixes = [];
+        foreach ($items as $i => $it) {
+            if (!is_array($it) || !isset($it['fix'])) continue;
+            $c = $clean[$i];
+            if ($c['status'] !== 'ok') store_fail(400, 'A correction is saved as verified (status ok).');
+            $k = $c['date'] . '|' . $c['line'] . '|' . $c['hour'];
+            $old = (array)($entries[$k] ?? []);
+            if (!ov_has_quality($old ?: null)) store_fail(400, "Nothing filled to correct: Line {$c['line']} {$c['date']} " . sprintf('%02d:00', $c['hour']) . '.');
+            $f = (array)$it['fix'];
+            $q = ole_clean(['date' => $c['date'], 'line' => $c['line'], 'hour' => $c['hour'], 'stops' => [], 'losses' => [],
+                'rejects' => (array)($f['rejects'] ?? []), 'rework' => (array)($f['rework'] ?? [])], ole_reasons());
+            $fixes[$k] = ['rejects' => $q['rejects'], 'rework' => $q['rework']];
+        }
         foreach ($clean as $c) {
             if (!auth_line_ok($c['line'])) store_fail(403, "This login cannot verify Line {$c['line']}.");
             $k = $c['date'] . '|' . $c['line'] . '|' . $c['hour'];
             if ($c['status'] === 'clear') continue;
             if (!ov_has_quality($entries[$k] ?? null)) store_fail(400, "Nothing filled to verify: Line {$c['line']} {$c['date']} " . sprintf('%02d:00', $c['hour']) . '.');
             if (!$isAdmin && strcasecmp((string)($entries[$k]['updatedBy'] ?? ''), $who) === 0) store_fail(403, 'Your own entry is verified by another person.');
+        }
+        if ($fixes) {
+            store_update('ole_hourly', function (array $d) use ($fixes, $who, $now, &$entries) {
+                $l = $d['entries'] ?? [];
+                foreach ($fixes as $k => $q) {
+                    $e = (array)($l[$k] ?? []);
+                    if (!$e) continue;
+                    $e['rejects'] = $q['rejects']; $e['rework'] = $q['rework'];
+                    if (!$q['rejects'] && !$q['rework']) { $e['noQ'] = true; $e['noQBy'] = $who; $e['noQAt'] = $now; }
+                    else unset($e['noQ'], $e['noQBy'], $e['noQAt']);
+                    $e['fixedBy'] = $who; $e['fixedAt'] = $now;   // the filler (updatedBy) stays
+                    $l[$k] = $e; $entries[$k] = $e;
+                }
+                return ['entries' => $l];
+            }, ['entries' => []]);
         }
         $out = [];
         store_update('ole_verify', function (array $d) use ($clean, $entries, $who, $now, &$out) {
@@ -643,7 +677,8 @@ try {
             }
             return ['items' => $l];
         }, ['items' => []]);
-        echo json_encode(['ok' => true, 'items' => (object)$out], JSON_UNESCAPED_UNICODE);
+        $fixed = []; foreach (array_keys($fixes) as $k) $fixed[$k] = $entries[$k] ?? null;
+        echo json_encode(['ok' => true, 'items' => (object)$out, 'entries' => (object)$fixed], JSON_UNESCAPED_UNICODE);
         exit;
     }
     if (!in_array($action, ['save', 'day', 'setup', 'kpi'], true)) store_fail(400, 'action must be save, day, setup, kpi, reasons, rca or verify');

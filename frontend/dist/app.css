@@ -7088,3 +7088,22 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .lp-qf-l { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .lp-qf-x { border-radius: 4px; padding: 0 4px; font-size: 12px; font-weight: 800; letter-spacing: 0; text-transform: none; color: #1d4ed8; }
 .lp-qf-x:hover { background: #eff6ff; text-decoration: underline; }
+/* 07-12-2026: Quality verification — a row being corrected (labelled fields in the Quality entry's order) */
+.lp-vrow { display: grid; gap: 8px 10px; padding: 8px 10px; border: 1px solid #bfdbfe; border-radius: 8px; background: #f8fbff;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "ty st" "mo mo" "de de" "dp qt" "ds x" "rc rc" "ac ac"; }
+.lp-vrow .lp-qf[data-v=ty] { grid-area: ty; } .lp-vrow .lp-qf[data-v=st] { grid-area: st; } .lp-vrow .lp-qf[data-v=mo] { grid-area: mo; }
+.lp-vrow .lp-qf[data-v=de] { grid-area: de; } .lp-vrow .lp-qf[data-v=dp] { grid-area: dp; } .lp-vrow .lp-qf[data-v=qt] { grid-area: qt; }
+.lp-vrow .lp-qf[data-v=ds] { grid-area: ds; } .lp-vrow .lp-qf[data-v=rc] { grid-area: rc; } .lp-vrow .lp-qf[data-v=ac] { grid-area: ac; }
+.lp-vrow-del { grid-area: x; align-self: end; justify-self: end; }
+@media (min-width: 1024px) {
+  .lp-vrow { grid-template-columns: 8rem minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.4fr) minmax(0, 1fr) 5.5rem 5.5rem 2.5rem;
+    grid-template-areas: "ty st mo de dp qt ds x" "rc rc rc rc ac ac ac ac"; }
+}
+/* utilities the new pages use that the prebuilt CSS does not have */
+.rounded-t-xl { border-top-left-radius: .75rem; border-top-right-radius: .75rem; }
+.min-w-\[16rem\] { min-width: 16rem; }
+.focus\:ring-red-400:focus { --tw-ring-color: #f87171; }
+.bg-emerald-50\/60 { background-color: rgb(236 253 245 / .6); }
+.focus\:border-emerald-600:focus { border-color: #059669; }
+.hover\:bg-red-100:hover { background-color: #fee2e2; }
+@media (min-width: 640px) { .sm\:inline-flex { display: inline-flex; } }

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, XCircle, RotateCcw, RefreshCw, ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, XCircle, RotateCcw, RefreshCw, ChevronLeft, ChevronRight, ShieldCheck, PencilLine, Plus, Trash2 } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
-import { useAuth } from '../components/AuthGate';
+import { useAuth, DEPTS as PLANT_DEPTS } from '../components/AuthGate';
+import ModelPicker from '../components/ModelPicker';
+import { normReasons } from '../components/OleParts';
 import HeaderBar, { segGroup, segBtn, arrowBtn, fieldCls } from '../components/HeaderBar';
 import { dmy, p2, nf } from '../components/OleParts';
 import { serverToday } from '../utils/serverTime';
@@ -15,6 +17,54 @@ import { verifyRows, verifyCounts, filterVerify, VSTATE } from '../utils/qVerify
  */
 const addDays = (d, n) => { const t = new Date(`${d}T12:00:00`); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
 const atTxt = (s) => (s ? `${dmy(String(s).slice(0, 10))} ${String(s).slice(11, 16)}` : '');
+const FIELDS = ['station', 'model', 'reason', 'dept', 'qty', 'dismantle', 'cat', 'cause', 'action'];
+const toDraft = (rows) => rows.map((x) => ({ ...Object.fromEntries(FIELDS.map((f) => [f, x[f] == null ? '' : String(x[f])])), kind: x.kind === 'Rejection' ? 'Rejection' : 'Rework' }));
+const ein = 'h-9 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-fs-13 focus:outline-none focus:ring-2 focus:ring-blue-500';
+
+/** 07-12-2026: the rows of one hour, editable on the verification page (Type, Station, Model, Defect, Department, Qty …) */
+function RowEditor({ rows, setRows, line, reasons }) {
+  const stations = (reasons.station || []).map((x) => x.reason);
+  const listed = new Map([...(reasons.rework || []), ...(reasons.reject || [])].map((x) => [String(x.reason).toLowerCase(), x]));
+  const depts = [...new Set([...PLANT_DEPTS, ...[...listed.values()].map((x) => x.dept)].filter(Boolean))];
+  const set = (i, k, v) => setRows((a) => a.map((x, j) => {
+    if (j !== i) return x;
+    const o = { ...x, [k]: v };
+    // a defect from the list brings its department (unless one was chosen for this row)
+    if (k === 'reason') { const m = listed.get(String(v).trim().toLowerCase()); if (m && (!x.dept || x.deptAuto)) { o.dept = m.dept || ''; o.deptAuto = true; } }
+    if (k === 'dept') o.deptAuto = false;
+    return o;
+  }));
+  return (
+    <div className="flex flex-col gap-2" data-testid="qv-editor">
+      <datalist id="qv-def">{[...listed.values()].map((x) => <option key={x.reason} value={x.reason} />)}</datalist>
+      <datalist id="qv-dept">{depts.map((d) => <option key={d} value={d} />)}</datalist>
+      {rows.map((x, i) => {
+        const V = (v, l, node, req = false) => <div className="lp-qf" data-v={v}><span className="lp-qf-l"><span>{l}{req && <b aria-hidden> *</b>}</span></span>{node}</div>;
+        return (
+          <div key={i} className="lp-vrow" data-testid="qv-erow">
+            {V('ty', 'Type', <select aria-label={`Row ${i + 1} type`} value={x.kind} onChange={(e) => set(i, 'kind', e.target.value)} className={ein}><option>Rework</option><option>Rejection</option></select>)}
+            {V('st', 'Station', (
+              <select aria-label={`Row ${i + 1} station`} value={x.station} onChange={(e) => set(i, 'station', e.target.value)} className={`${ein} ${x.station ? '' : 'border-amber-400'}`}>
+                <option value="">Station…</option>
+                {[...new Set([...stations, x.station].filter(Boolean))].map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>), true)}
+            {V('mo', 'Model', <ModelPicker label={`Row ${i + 1} model`} value={x.model} onChange={(m) => set(i, 'model', m)} line={line} className={`${ein} ${x.model ? '' : 'border-amber-400'}`} />, true)}
+            {V('de', 'Defect', <input aria-label={`Row ${i + 1} defect`} list="qv-def" value={x.reason} maxLength={60} placeholder="Pick or write the defect" onChange={(e) => set(i, 'reason', e.target.value)} className={`${ein} font-semibold ${x.reason.trim() ? '' : 'border-amber-400'}`} />, true)}
+            {V('dp', 'Department', <input aria-label={`Row ${i + 1} department`} list="qv-dept" value={x.dept} maxLength={40} placeholder="Pick or write" onChange={(e) => set(i, 'dept', e.target.value)} className={ein} />)}
+            {V('qt', 'Qty', <input aria-label={`Row ${i + 1} qty`} type="number" min="1" inputMode="numeric" value={x.qty} onChange={(e) => set(i, 'qty', e.target.value)} className={`${ein} text-right font-mono font-bold ${Number(x.qty) > 0 ? '' : 'border-amber-400'}`} />, true)}
+            {V('ds', 'Dismantled', <input aria-label={`Row ${i + 1} dismantled`} type="number" min="0" inputMode="numeric" value={x.dismantle} placeholder="0" onChange={(e) => set(i, 'dismantle', e.target.value)} className={`${ein} text-right font-mono ${Number(x.dismantle) > Number(x.qty) ? 'border-red-500 bg-red-50' : ''}`} />)}
+            <button type="button" data-v="x" aria-label={`Remove row ${i + 1}`} title="Remove this row" onClick={() => setRows((a) => a.filter((_, j) => j !== i))} className="lp-vrow-del grid h-9 w-9 place-items-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"><Trash2 size={16} /></button>
+            {V('rc', 'Root cause', <input aria-label={`Row ${i + 1} root cause`} value={x.cause} maxLength={200} placeholder="Why did it happen?" onChange={(e) => set(i, 'cause', e.target.value)} className={ein} />)}
+            {V('ac', 'Action taken', <input aria-label={`Row ${i + 1} action`} value={x.action} maxLength={200} placeholder="What was done to fix it?" onChange={(e) => set(i, 'action', e.target.value)} className={ein} />)}
+          </div>
+        );
+      })}
+      <button type="button" data-testid="qv-addrow" onClick={() => setRows((a) => [...a, { kind: a[a.length - 1]?.kind || 'Rework', station: a[a.length - 1]?.station || '', model: a[a.length - 1]?.model || '', reason: '', dept: '', qty: '1', dismantle: '', cat: '', cause: '', action: '' }])}
+        className="inline-flex h-9 w-fit items-center gap-1.5 rounded-md px-2 text-fs-13 font-bold text-blue-700 hover:bg-blue-50"><Plus size={15} aria-hidden /> Add row</button>
+    </div>
+  );
+}
+
 const TONE = { amber: 'bg-amber-100 text-amber-900 border-amber-300', green: 'bg-emerald-100 text-emerald-900 border-emerald-300', red: 'bg-red-100 text-red-900 border-red-300' };
 
 export default function QualityVerifyPage({ canVerify = true }) {
@@ -24,7 +74,10 @@ export default function QualityVerifyPage({ canVerify = true }) {
   const [date, setDate] = useState(today);
   const [line, setLine] = useState('all');
   const [show, setShow] = useState('todo');
-  const [data, setData] = useState({ entries: {}, verify: {} });
+  const [data, setData] = useState({ entries: {}, verify: {}, reasons: normReasons(null) });
+  const [editAt, setEditAt] = useState(null);   // 07-12-2026: key of the hour being corrected
+  const [draft, setDraft] = useState([]);
+  const [fixNote, setFixNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -33,7 +86,7 @@ export default function QualityVerifyPage({ canVerify = true }) {
 
   const load = useCallback(async () => {
     setBusy(true); setErr('');
-    try { const e = await api.oleEntries(date, date); setData({ entries: e?.entries || {}, verify: e?.verify || {} }); }
+    try { const e = await api.oleEntries(date, date); setData({ entries: e?.entries || {}, verify: e?.verify || {}, reasons: normReasons(e?.reasons) }); }
     catch (x) { setErr(`Entries could not be read: ${x.message}`); }
     finally { setBusy(false); }
   }, [date]);
@@ -48,12 +101,25 @@ export default function QualityVerifyPage({ canVerify = true }) {
     setBusy(true); setErr(''); setMsg('');
     try {
       const j = await api.saveOleVerify(items);
-      setData((d) => { const v = { ...d.verify }; for (const [k, x] of Object.entries(j?.items || {})) { if (x) v[k] = x; else delete v[k]; } return { ...d, verify: v }; });
-      setMsg(done); setWrongAt(null); setNote('');
+      setData((d) => {
+        const v = { ...d.verify }; for (const [k, x] of Object.entries(j?.items || {})) { if (x) v[k] = x; else delete v[k]; }
+        const en = { ...d.entries }; for (const [k, x] of Object.entries(j?.entries || {})) if (x) en[k] = x;   // a corrected hour
+        return { ...d, verify: v, entries: en };
+      });
+      setMsg(done); setWrongAt(null); setNote(''); setEditAt(null);
     } catch (x) { setErr(x.message); }
     finally { setBusy(false); }
   };
   const it = (r, status, n = '') => ({ date: r.date, line: Number(r.line), hour: r.hour, status, note: n });
+  const startEdit = (r) => { setEditAt(r.key); setDraft(toDraft(r.rows)); setFixNote(''); setWrongAt(null); setErr(''); };
+  const saveFix = (r) => {
+    const bad = draft.findIndex((x) => !x.station || !String(x.model).trim() || !x.reason.trim() || !(Number(x.qty) > 0));
+    if (bad >= 0) { setErr(`Row ${bad + 1}: fill station, model, defect and qty (or remove the row).`); return; }
+    if (draft.some((x) => Number(x.dismantle) > Number(x.qty))) { setErr('Dismantled pieces cannot be more than the qty of the row.'); return; }
+    const row = (x) => ({ station: x.station, model: String(x.model).trim(), reason: x.reason.trim(), dept: x.dept.trim(), qty: Number(x.qty), ...(Number(x.dismantle) > 0 ? { dismantle: Number(x.dismantle) } : {}), ...(x.cat ? { cat: x.cat } : {}), ...(x.cause.trim() ? { cause: x.cause.trim() } : {}), ...(x.action.trim() ? { action: x.action.trim() } : {}) });
+    const fix = { rework: draft.filter((x) => x.kind === 'Rework').map(row), rejects: draft.filter((x) => x.kind === 'Rejection').map(row) };
+    send([{ ...it(r, 'ok', fixNote.trim() || 'Corrected on verification'), fix }], `Line ${r.line} ${p2(r.hour)}:00 corrected and verified.`);
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="qverify-page">
@@ -109,7 +175,9 @@ export default function QualityVerifyPage({ canVerify = true }) {
               <span className={`ml-auto rounded-full border px-2.5 py-0.5 text-fs-12 font-extrabold ${TONE[S.tone]}`} data-testid="qv-state">{S.label}</span>
             </header>
             <div className="overflow-x-auto px-4 py-2">
-              {r.noQ ? (
+              {editAt === r.key ? (
+                <RowEditor rows={draft} setRows={setDraft} line={r.line} reasons={data.reasons} />
+              ) : r.noQ ? (
                 <p className="text-fs-14 font-semibold text-emerald-800">“No defects” in this hour</p>
               ) : (
                 <table className="w-full text-fs-14" aria-label={`Line ${r.line} ${p2(r.hour)}:00 entries`}>
@@ -138,8 +206,17 @@ export default function QualityVerifyPage({ canVerify = true }) {
                   {r.v.note && <span className={`ml-1 font-semibold ${r.state === 'wrong' ? 'text-red-800' : ''}`}>— “{r.v.note}”</span>}
                 </span>
               )}
+              {r.fixedBy && <span className="text-fs-13 text-blue-800" data-testid="qv-fixed">Corrected by <b>{r.fixedBy}</b>{r.fixedAt ? ` · ${atTxt(r.fixedAt)}` : ''}</span>}
               {canVerify && (r.own ? (
                 <span className="ml-auto text-fs-13 font-semibold text-slate-500">Your own entry — another person verifies it</span>
+              ) : editAt === r.key ? (
+                <div className="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+                  <input aria-label="What was corrected" value={fixNote} maxLength={300} onChange={(e) => setFixNote(e.target.value)} placeholder="What was corrected? (optional)"
+                    className="h-9 min-w-[14rem] flex-1 rounded-md border border-slate-300 px-2 text-fs-14 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <button type="button" data-testid="qv-fixsave" disabled={busy} onClick={() => saveFix(r)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-600 px-3 text-fs-13 font-bold text-white hover:bg-emerald-700 disabled:opacity-50"><CheckCircle2 size={15} aria-hidden /> Save correction &amp; verify</button>
+                  <button type="button" onClick={() => setEditAt(null)} className="h-9 rounded-md border border-slate-300 px-3 text-fs-13 font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                </div>
               ) : wrongAt === r.key ? (
                 <div className="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
                   <input aria-label="What is wrong" autoFocus value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="What is wrong? e.g. qty is 3, model is 70DLIM 5"
@@ -151,6 +228,8 @@ export default function QualityVerifyPage({ canVerify = true }) {
                 </div>
               ) : (
                 <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <button type="button" data-testid="qv-edit" disabled={busy} onClick={() => startEdit(r)} title="Correct the rows of this hour here, then save it as verified"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md border border-blue-600 bg-white px-3 text-fs-13 font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"><PencilLine size={15} aria-hidden /> Edit</button>
                   {r.state !== 'ok' && <button type="button" data-testid="qv-ok" disabled={busy} onClick={() => send([it(r, 'ok')], `Line ${r.line} ${p2(r.hour)}:00 verified.`)}
                     className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-600 px-3 text-fs-13 font-bold text-white hover:bg-emerald-700 disabled:opacity-50"><CheckCircle2 size={15} aria-hidden /> Correct</button>}
                   {r.state !== 'wrong' && <button type="button" data-testid="qv-wrong" disabled={busy} onClick={() => { setWrongAt(r.key); setNote(''); }}

@@ -25,7 +25,7 @@ export function verifyRows(entries = {}, verify = {}, { lines = null, me = '' } 
     const v = verify?.[key] || null;
     const rows = [...(e.rejects || []).map((r) => ({ ...r, kind: 'Rejection' })), ...(e.rework || []).map((r) => ({ ...r, kind: 'Rework' }))];
     const by = e.updatedBy || e.noQBy || '';
-    out.push({ key, date: e.date, line, hour: Number(e.hour), rows, noQ: !!e.noQ && !rows.length, by, at: e.updatedAt || e.noQAt || '', v,
+    out.push({ key, date: e.date, line, hour: Number(e.hour), rows, noQ: !!e.noQ && !rows.length, by, at: e.updatedAt || e.noQAt || '', v, fixedBy: e.fixedBy || '', fixedAt: e.fixedAt || '',
       state: v && ['ok', 'wrong', 'changed'].includes(v.state) ? v.state : 'pending', own: !!me && by.toLowerCase() === String(me).toLowerCase() });
   }
   return out.sort((a, b) => a.line.localeCompare(b.line, undefined, { numeric: true }) || a.hour - b.hour);

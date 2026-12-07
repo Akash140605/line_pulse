@@ -7107,3 +7107,19 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .focus\:border-emerald-600:focus { border-color: #059669; }
 .hover\:bg-red-100:hover { background-color: #fee2e2; }
 @media (min-width: 640px) { .sm\:inline-flex { display: inline-flex; } }
+/* 07-12-2026: Loss entry — each loss a card like the Quality entry (Model → Reason → Minutes → Department, Part) */
+.lp-qcard.lp-qcard--loss { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.7fr) 150px minmax(0, 1fr); grid-template-areas: "hd hd hd hd" "mo de qt dp" "pt pt pt pt"; border-left-color: #f59e0b; }
+.lp-qcard.lp-qcard--loss.is-ready { border-left-color: #16a34a; }
+.lp-qf[data-a=pt] { grid-area: pt; }
+@media (max-width: 1023px) { .lp-qcard.lp-qcard--loss { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "hd hd" "mo de" "qt dp" "pt pt"; } }
+@media (max-width: 639px) { .lp-qcard.lp-qcard--loss { grid-template-areas: "hd hd" "mo mo" "de de" "qt dp" "pt pt"; } }
+.lp-vcard{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1fr) 90px 100px;grid-template-areas:"hd hd hd hd hd" "mo de dp qt dm" "rc rc rc rc rc";gap:8px 14px;padding:10px 14px;border:1px solid #e2e8f0;border-left:4px solid #3b82f6;border-radius:10px;background:#fff}
+.lp-vcard.is-rej{border-left-color:#dc2626}
+.lp-vcard-hd{grid-area:hd;display:flex;align-items:center;gap:8px;min-width:0;padding-bottom:6px;border-bottom:1px solid #f1f5f9}
+.lp-vf{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lp-vf[data-a=mo]{grid-area:mo}.lp-vf[data-a=de]{grid-area:de}.lp-vf[data-a=dp]{grid-area:dp}.lp-vf[data-a=qt]{grid-area:qt}.lp-vf[data-a=dm]{grid-area:dm}.lp-vf[data-a=rc]{grid-area:rc}
+.lp-vf-l{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#64748b}
+.lp-vf-v{font-size:14px;font-weight:600;color:#1e293b;padding:6px 10px;border-radius:6px;background:#f8fafc;border:1px solid #f1f5f9;overflow-wrap:anywhere;min-height:34px}
+@media (max-width:1023px){.lp-vcard{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"hd hd" "mo de" "dp dp" "qt dm" "rc rc"}}
+@media (max-width:639px){.lp-vcard{grid-template-areas:"hd hd" "mo mo" "de de" "dp dp" "qt dm" "rc rc"}}
+.lp-vnum{background:#1e3a5f}

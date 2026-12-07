@@ -174,29 +174,35 @@ export default function QualityVerifyPage({ canVerify = true }) {
               <span className="text-fs-13 text-slate-600">Entered by <b className="text-slate-900">{r.by || '—'}</b>{r.at ? ` · ${atTxt(r.at)}` : ''}</span>
               <span className={`ml-auto rounded-full border px-2.5 py-0.5 text-fs-12 font-extrabold ${TONE[S.tone]}`} data-testid="qv-state">{S.label}</span>
             </header>
-            <div className="overflow-x-auto px-4 py-2">
+            <div className="px-4 py-3">
               {editAt === r.key ? (
                 <RowEditor rows={draft} setRows={setDraft} line={r.line} reasons={data.reasons} />
               ) : r.noQ ? (
                 <p className="text-fs-14 font-semibold text-emerald-800">“No defects” in this hour</p>
               ) : (
-                <table className="w-full text-fs-14" aria-label={`Line ${r.line} ${p2(r.hour)}:00 entries`}>
-                  <thead><tr className="text-left text-fs-12 uppercase tracking-wide text-slate-500">
-                    {['Type', 'Station', 'Model', 'Defect', 'Department', 'Qty', 'Dismantled', 'Root cause / action'].map((h) => <th key={h} className={`whitespace-nowrap py-1 pr-4 font-bold ${h === 'Qty' || h === 'Dismantled' ? 'text-right' : ''}`}>{h}</th>)}
-                  </tr></thead>
-                  <tbody>{r.rows.map((x, i) => (
-                    <tr key={i} className="border-t border-slate-100 align-top">
-                      <td className="whitespace-nowrap py-1.5 pr-4 font-semibold">{x.kind}</td>
-                      <td className="py-1.5 pr-4">{x.station || '—'}</td>
-                      <td className="py-1.5 pr-4 font-mono font-semibold">{x.model || '—'}</td>
-                      <td className="py-1.5 pr-4 font-bold text-slate-900">{x.reason || '—'}{x.cat ? <span className="block text-fs-12 font-normal text-slate-500">{x.cat}</span> : null}</td>
-                      <td className="py-1.5 pr-4">{x.dept || '—'}</td>
-                      <td className="py-1.5 pr-4 text-right font-mono font-extrabold">{nf(Number(x.qty) || 0)}</td>
-                      <td className="py-1.5 pr-4 text-right font-mono">{Number(x.dismantle) > 0 ? nf(Number(x.dismantle)) : '—'}</td>
-                      <td className="py-1.5 pr-4 text-fs-13 text-slate-600">{[x.cause, x.action].filter(Boolean).join(' → ') || '—'}</td>
-                    </tr>
-                  ))}</tbody>
-                </table>
+                <div className="flex flex-col gap-2" aria-label={`Line ${r.line} ${p2(r.hour)}:00 entries`}>
+                  {r.rows.map((x, i) => {
+                    const rc = [x.cause, x.action].filter(Boolean).join(' → ');
+                    const F = (a, l, v, cls = '') => (
+                      <div className="lp-vf" data-a={a}><span className="lp-vf-l">{l}</span><span className={`lp-vf-v ${cls}`}>{v}</span></div>
+                    );
+                    return (
+                      <div key={i} className={`lp-vcard ${/rej/i.test(x.kind) ? 'is-rej' : ''}`} data-testid="qv-row">
+                        <div className="lp-vcard-hd">
+                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full lp-vnum text-fs-12 font-extrabold text-white">{i + 1}</span>
+                          <b className="text-fs-14 text-slate-900">{x.kind}</b>
+                          {x.station ? <span className="truncate text-fs-13 text-slate-500">{x.station}</span> : null}
+                        </div>
+                        {F('mo', 'Model', x.model || '—', 'font-mono')}
+                        {F('de', 'Defect', <>{x.reason || '—'}{x.cat ? <small className="block text-fs-12 font-normal text-slate-500">{x.cat}</small> : null}</>, 'font-bold text-slate-900')}
+                        {F('dp', 'Department', x.dept || '—')}
+                        {F('qt', 'Qty', nf(Number(x.qty) || 0), 'font-mono text-fs-18 font-extrabold')}
+                        {F('dm', 'Dismantled', Number(x.dismantle) > 0 ? nf(Number(x.dismantle)) : '—', 'font-mono')}
+                        {rc ? F('rc', 'Root cause / action', rc, 'font-normal text-slate-700') : null}
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
             <footer className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-2">

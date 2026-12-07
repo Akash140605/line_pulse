@@ -1186,26 +1186,28 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
           })()}
           {f[key].length === 0 ? null : (   /* nothing entered: only Quick add and "Add …" (keeps the dialog short) */
             <div className="mt-2">
-              {!station && <div className={`hidden gap-2 border-b border-slate-200 pb-1 text-fs-13 font-bold text-slate-500 sm:grid ${cols}`} aria-hidden>
+              {!(station || key === 'losses') && <div className={`hidden gap-2 border-b border-slate-200 pb-1 text-fs-13 font-bold text-slate-500 sm:grid ${cols}`} aria-hidden>
                 {station && <span>Station</span>}<span>Model</span><span>{station ? 'Defect' : 'Reason'}</span><span className="text-center">{unit === 'min' ? 'Minutes' : 'Qty'}</span><span>Department</span><span />
               </div>}
-              <div className={station ? 'lp-qcards' : 'divide-y divide-slate-100'}>
+              <div className={station || key === 'losses' ? 'lp-qcards' : 'divide-y divide-slate-100'}>
                 {f[key].map((row, i) => {
                   const masterDept = row.reason ? (station ? qDept(key, row) : deptOf(reasons, kind, row.reason)) || '' : '';
                   // 07-12-2026: rework / rejection as a card — every field with its label, in the order they are filled
-                  const F = (a, l, req, node, extra = null) => (station ? <div className="lp-qf" data-a={a}><span className="lp-qf-l"><span>{l}{req && <b aria-hidden> *</b>}</span>{extra}</span>{node}</div> : node);
+                  const card = station || key === 'losses';   // 07-12-2026: loss rows as cards too (same layout as the Quality entry)
+                  const F = (a, l, req, node, extra = null) => (card ? <div className="lp-qf" data-a={a}><span className="lp-qf-l"><span>{l}{req && <b aria-hidden> *</b>}</span>{extra}</span>{node}</div> : node);
                   const numInput = (
                       <input type="number" inputMode="numeric" min="0" max={num === 'min' ? limit : undefined} list={num === 'min' ? 'ole-minutes' : undefined} aria-label={`${title} ${i + 1} ${unit}`} placeholder="0" value={row[num]} onChange={(e) => setRow(key, i, num, e.target.value)}
                         title={row.auto ? 'Filled automatically from the scans — type to change it' : undefined} data-auto={row.auto && Number(row[num]) > 0 ? '1' : undefined}
                         style={row.auto && Number(row[num]) > 0 ? { background: '#f0f9ff', borderColor: '#38bdf8', color: '#0c4a6e' } : undefined}
                         className={`${cell} col-span-2 text-center font-mono text-fs-16 font-extrabold sm:col-span-1`} />);
-                  const need = station ? [!row.station && 'station', !row.model && 'model', !row.reason && 'defect', !(Number(row[num]) > 0) && 'qty', row.manual && !String(row.dept || '').trim() && 'department'].filter(Boolean) : [];
+                  const need = station ? [!row.station && 'station', !row.model && 'model', !row.reason && 'defect', !(Number(row[num]) > 0) && 'qty', row.manual && !String(row.dept || '').trim() && 'department'].filter(Boolean)
+                    : card ? [!idle && !row.model && 'model', !row.reason && 'reason', !(Number(row[num]) > 0) && 'minutes', row.manual && !String(row.dept || '').trim() && 'department'].filter(Boolean) : [];
                   // 07-12-2026: a defect that is not in the list yet — written by hand, with its department
-                  const newDef = freeOf(station) && !row.manual ? <button type="button" data-testid="q-newdef" className="lp-qf-x" title="A defect that is not in the list: write it, and choose its department"
-                    onClick={() => edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: '', dept: '', deptPick: false } : o)) }))}>+ New defect</button> : null;
+                  const newDef = freeOf(station) && !row.manual ? <button type="button" data-testid="q-newdef" className="lp-qf-x" title={station ? 'A defect that is not in the list: write it, and choose its department' : 'A reason that is not in the list: write it, and choose its department'}
+                    onClick={() => edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: '', dept: '', deptPick: false } : o)) }))}>{station ? '+ New defect' : '+ New reason'}</button> : null;
                   return (
-                    <div key={i} data-row={`${key}-${i + 1}`} className={station ? `lp-qcard ${need.length ? '' : 'is-ready'}` : 'mb-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2 sm:mb-0 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0'}>
-                    {station && (
+                    <div key={i} data-row={`${key}-${i + 1}`} className={card ? `lp-qcard ${station ? '' : 'lp-qcard--loss'} ${need.length ? '' : 'is-ready'}` : 'mb-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2 sm:mb-0 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0'}>
+                    {card && (
                       <div className="lp-qcard-head">
                         <span className="lp-qcard-no" aria-hidden>{i + 1}</span>
                         <span className="lp-qcard-title">{title} {i + 1}</span>
@@ -1214,7 +1216,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                         <button type="button" onClick={() => delRow(key, i)} aria-label={`Remove ${title} ${i + 1}`} title="Remove this entry" className="lp-qcard-del"><Trash2 size={16} /></button>
                       </div>
                     )}
-                    <div className={station ? 'lp-qcard-grid' : `grid grid-cols-6 items-center gap-2 sm:py-1 ${cols}`}>
+                    <div className={card ? 'lp-qcard-grid' : `grid grid-cols-6 items-center gap-2 sm:py-1 ${cols}`}>
                       {station && F('st', 'Station', true, (
                         <select aria-label={`${title} ${i + 1} station`} value={row.station || ''} onChange={(e) => setRow(key, i, 'station', e.target.value)} className={`${cell} col-span-6 sm:col-span-1 ${Number(row[num]) > 0 && !row.station ? 'border-red-400' : ''}`}>
                           <option value="">Station…</option>
@@ -1226,13 +1228,13 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                         // 07-12-2026: rejection / rework — any model of the line (search, company chips, or scan the piece's barcode)
                         <ModelPicker label={`${title} ${i + 1} model`} value={row.model} onChange={(m) => setRow(key, i, 'model', m)} line={L.line} hour={r.models} day={dayMs}
                           className={`${cell} col-span-6 sm:col-span-1`} />
-                      )) : (
+                      )) : F('mo', 'Model', !idle, (
                       <select aria-label={`${title} ${i + 1} model`} value={row.model} onChange={(e) => (key === 'losses' ? pickLossModel(i, e.target.value) : setRow(key, i, 'model', e.target.value))} className={`${cell} col-span-6 sm:col-span-1 ${key === 'losses' && !idle && Number(row.min) > 0 && !row.model ? 'border-red-400' : ''}`}>
                         <option value="">{idle ? 'No model ran' : 'Model…'}</option>
                         {[...new Set([...pickList, ...(row.model && !pickList.includes(row.model) ? [row.model] : [])])].map((m) => <option key={m} value={m}>{m}</option>)}
                       </select>
-                      )}
-                      {F('de', row.manual ? 'New defect' : 'Defect', true, row.manual ? (
+                      ))}
+                      {F('de', station ? (row.manual ? 'New defect' : 'Defect') : (row.manual ? 'New reason' : 'Reason'), true, row.manual ? (
                         // a reason that is not in the list, typed here (kept as written, with the department chosen beside it)
                         <div className="col-span-4 flex min-w-0 items-center gap-1 sm:col-span-1">
                           <input aria-label={`${title} ${i + 1} reason`} value={row.reason} maxLength={60} autoFocus placeholder={station ? 'Type the defect' : 'Type the reason'}
@@ -1262,11 +1264,11 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                         {freeOf(station) && <option value="__new">✎ {station ? 'Write a new defect…' : 'Write a new reason…'}</option>}
                       </select>
                       ), newDef)}
-                      {station ? F('qt', 'Qty', true, (
+                      {card ? F('qt', station ? 'Qty' : 'Minutes', true, (
                         <div className="lp-qstep">
-                          <button type="button" aria-label={`${title} ${i + 1}: one piece less`} disabled={!(Number(row[num]) > 0)} onClick={() => setRow(key, i, num, String(Math.max(0, (Number(row[num]) || 0) - 1)))}>−</button>
+                          <button type="button" aria-label={`${title} ${i + 1}: one ${station ? 'piece' : 'minute'} less`} disabled={!(Number(row[num]) > 0)} onClick={() => setRow(key, i, num, String(Math.max(0, (Number(row[num]) || 0) - 1)))}>−</button>
                           {numInput}
-                          <button type="button" aria-label={`${title} ${i + 1}: one piece more`} onClick={() => setRow(key, i, num, String((Number(row[num]) || 0) + 1))}>+</button>
+                          <button type="button" aria-label={`${title} ${i + 1}: one ${station ? 'piece' : 'minute'} more`} disabled={num === 'min' && Number(row[num]) >= limit} onClick={() => setRow(key, i, num, String((Number(row[num]) || 0) + 1))}>+</button>
                         </div>
                       )) : numInput}
                       {F('dp', 'Department', !!row.manual, row.deptNew ? (
@@ -1305,7 +1307,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                         onChange={(e) => setRow(key, i, 'dept', e.target.value)}
                         className={`${cell} col-span-5 text-fs-13 sm:col-span-1 ${row.reason && Number(row[num]) > 0 && !String(row.dept || '').trim() ? 'border-amber-400 bg-amber-50/50' : ''}`} />
                       ))}
-                      {!station && <button type="button" onClick={() => delRow(key, i)} aria-label={`Remove ${title} ${i + 1}`} className="col-span-1 flex h-9 w-9 items-center justify-center justify-self-end rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"><Trash2 size={16} /></button>}
+                      {!card && <button type="button" onClick={() => delRow(key, i)} aria-label={`Remove ${title} ${i + 1}`} className="col-span-1 flex h-9 w-9 items-center justify-center justify-self-end rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"><Trash2 size={16} /></button>}
                     </div>
                     {station && (
                       // 20-11-2026: category, root cause and action of the defect, and whether the machine was dismantled
@@ -1328,7 +1330,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                       </div>
                     )}
                     {key === 'losses' && row.reason && (
-                      <div className="pb-2 sm:pl-1"><input aria-label={`${title} ${i + 1} part involved`} placeholder="Part involved (optional) — e.g. Control table, Motor" maxLength={60} value={row.part || ''} onChange={(e) => setRow(key, i, 'part', e.target.value)} className={`${cell} w-full sm:max-w-md text-fs-13`} /></div>
+                      F('pt', 'Part involved', false, <input aria-label={`${title} ${i + 1} part involved`} placeholder="Optional — e.g. Control table, Motor" maxLength={60} value={row.part || ''} onChange={(e) => setRow(key, i, 'part', e.target.value)} className={`${cell} w-full text-fs-13`} />)
                     )}
                     </div>
                   );

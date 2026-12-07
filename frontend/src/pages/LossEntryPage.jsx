@@ -1081,6 +1081,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
     if (missing) { setErr(f.losses.some((row) => row.auto && Number(row.min) > 0 && !row.reason) ? 'Choose the reason of every loss row — or remove the rows that are not a loss.' : 'Choose a reason for every row with a number.'); return; }
     if (noModel) { setErr('Choose the model of every loss row.'); return; }
     if (noStation) { setErr('Choose the quality station (LQC, FQC, leak test …) of every rejection / rework row.'); return; }
+    if (['rejects', 'rework'].some((key) => f[key].some((row) => row.manual && Number(row.qty) > 0 && !String(row.dept || '').trim()))) { setErr('Choose the department of the new defect.'); return; }   // 07-12-2026
     if (['rejects', 'rework'].some((key) => f[key].some((row) => Number(row.dismantle) > Number(row.qty)))) { setErr('Dismantled pieces cannot be more than the rejected / reworked pieces of the row.'); return; }
     const pick = (key, num) => f[key].filter((row) => Number(row[num]) > 0).map((row) => ({ ...(num === 'qty' ? { station: row.station || '' } : {}), model: row.model, reason: row.manual ? row.reason.trim() : row.reason, ...(row.manual ? { dept: String(row.dept || '').trim() } : num === 'qty' ? { dept: String(row.dept || '').trim() || qDept(key, row) } : !deptOf(reasons, key === 'stops' ? 'stop' : 'loss', row.reason) && String(row.dept || '').trim() ? { dept: String(row.dept).trim() } : {}), [num]: Number(row[num]), ...(key === 'losses' && String(row.part || '').trim() ? { part: String(row.part).trim() } : {}),
       // 20-11-2026: quality row — category, root cause, action, pieces dismantled
@@ -1188,13 +1189,16 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                 {f[key].map((row, i) => {
                   const masterDept = row.reason ? (station ? qDept(key, row) : deptOf(reasons, kind, row.reason)) || '' : '';
                   // 07-12-2026: rework / rejection as a card — every field with its label, in the order they are filled
-                  const F = (a, l, req, node) => (station ? <div className="lp-qf" data-a={a}><span className="lp-qf-l">{l}{req && <b aria-hidden> *</b>}</span>{node}</div> : node);
+                  const F = (a, l, req, node, extra = null) => (station ? <div className="lp-qf" data-a={a}><span className="lp-qf-l"><span>{l}{req && <b aria-hidden> *</b>}</span>{extra}</span>{node}</div> : node);
                   const numInput = (
                       <input type="number" inputMode="numeric" min="0" max={num === 'min' ? limit : undefined} list={num === 'min' ? 'ole-minutes' : undefined} aria-label={`${title} ${i + 1} ${unit}`} placeholder="0" value={row[num]} onChange={(e) => setRow(key, i, num, e.target.value)}
                         title={row.auto ? 'Filled automatically from the scans — type to change it' : undefined} data-auto={row.auto && Number(row[num]) > 0 ? '1' : undefined}
                         style={row.auto && Number(row[num]) > 0 ? { background: '#f0f9ff', borderColor: '#38bdf8', color: '#0c4a6e' } : undefined}
                         className={`${cell} col-span-2 text-center font-mono text-fs-16 font-extrabold sm:col-span-1`} />);
-                  const need = station ? [!row.station && 'station', !row.model && 'model', !row.reason && 'defect', !(Number(row[num]) > 0) && 'qty'].filter(Boolean) : [];
+                  const need = station ? [!row.station && 'station', !row.model && 'model', !row.reason && 'defect', !(Number(row[num]) > 0) && 'qty', row.manual && !String(row.dept || '').trim() && 'department'].filter(Boolean) : [];
+                  // 07-12-2026: a defect that is not in the list yet — written by hand, with its department
+                  const newDef = freeText && !row.manual ? <button type="button" data-testid="q-newdef" className="lp-qf-x" title="A defect that is not in the list: write it, and choose its department"
+                    onClick={() => edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: '', dept: '', deptPick: false } : o)) }))}>+ New defect</button> : null;
                   return (
                     <div key={i} data-row={`${key}-${i + 1}`} className={station ? `lp-qcard ${need.length ? '' : 'is-ready'}` : 'mb-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2 sm:mb-0 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0'}>
                     {station && (
@@ -1224,7 +1228,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                         {[...new Set([...pickList, ...(row.model && !pickList.includes(row.model) ? [row.model] : [])])].map((m) => <option key={m} value={m}>{m}</option>)}
                       </select>
                       )}
-                      {F('de', 'Defect', true, row.manual ? (
+                      {F('de', row.manual ? 'New defect' : 'Defect', true, row.manual ? (
                         // a reason that is not in the list, typed here (kept as written, with the department chosen beside it)
                         <div className="col-span-4 flex min-w-0 items-center gap-1 sm:col-span-1">
                           <input aria-label={`${title} ${i + 1} reason`} value={row.reason} maxLength={60} autoFocus placeholder={station ? 'Type the defect' : 'Type the reason'}
@@ -1253,7 +1257,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                         {row.reason && !(station ? defectsAt(kind, row.station) : reasons[kind]).some((x) => x.reason === row.reason) && <option value={row.reason}>{row.reason}</option>}
                         {freeText && <option value="__new">✎ {station ? 'Write a new defect…' : 'Write a new reason…'}</option>}
                       </select>
-                      ))}
+                      ), newDef)}
                       {station ? F('qt', 'Qty', true, (
                         <div className="lp-qstep">
                           <button type="button" aria-label={`${title} ${i + 1}: one piece less`} disabled={!(Number(row[num]) > 0)} onClick={() => setRow(key, i, num, String(Math.max(0, (Number(row[num]) || 0) - 1)))}>−</button>
@@ -1261,7 +1265,7 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                           <button type="button" aria-label={`${title} ${i + 1}: one piece more`} onClick={() => setRow(key, i, num, String((Number(row[num]) || 0) + 1))}>+</button>
                         </div>
                       )) : numInput}
-                      {F('dp', 'Department', false, row.manual && row.deptNew ? (
+                      {F('dp', 'Department', !!row.manual, row.manual && row.deptNew ? (
                         // a department that is not in the list, typed here (like a new reason)
                         <div className="col-span-5 flex min-w-0 items-center gap-1 sm:col-span-1">
                           <input aria-label={`${title} ${i + 1} department`} value={row.dept || ''} maxLength={40} autoFocus placeholder="Type the department"
@@ -1270,11 +1274,11 @@ function HourDialog({ autoNo = false, L, r, date, reasons, prev, next, onClose, 
                             className="grid h-9 w-8 shrink-0 place-items-center rounded-md border border-slate-300 text-slate-500 hover:bg-slate-100">☰</button>
                         </div>
                       ) : row.manual ? (
-                        <select aria-label={`${title} ${i + 1} department`} value={row.dept || ''} title="Department responsible for this reason" className={`${cell} col-span-5 text-fs-13 sm:col-span-1`}
+                        <select aria-label={`${title} ${i + 1} department`} value={row.dept || ''} title="Department responsible for this reason" className={`${cell} col-span-5 text-fs-13 sm:col-span-1 ${station && !String(row.dept || '').trim() ? 'border-amber-400 bg-amber-50/50' : ''}`}
                           onChange={(e) => (e.target.value === '__new' ? edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, deptNew: true, dept: '' } : o)) })) : setRow(key, i, 'dept', e.target.value))}>
                           <option value="">Department…</option>
-                          {DEPTS.map((d) => <option key={d} value={d}>{d}</option>)}
-                          {row.dept && !DEPTS.includes(row.dept) && <option value={row.dept}>{row.dept}</option>}
+                          {[...new Set([...(station ? PLANT_DEPTS : []), ...DEPTS])].map((d) => <option key={d} value={d}>{d}</option>)}
+                          {row.dept && ![...PLANT_DEPTS, ...DEPTS].includes(row.dept) && <option value={row.dept}>{row.dept}</option>}
                           {freeText && <option value="__new">✎ Write a new department…</option>}
                         </select>
                       ) : !row.reason ? (

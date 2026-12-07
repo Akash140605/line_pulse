@@ -1447,3 +1447,7 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
   .lp-qcard { grid-template-areas: "hd hd" "st st" "mo mo" "de de" "qt ca" "dp ds" "rc rc" "ac ac"; }
   .lp-qcard-sum { display: none; }
 }
+/* 07-12-2026: "+ New defect" beside the Defect label */
+.lp-qf-l { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.lp-qf-x { border-radius: 4px; padding: 0 4px; font-size: 12px; font-weight: 800; letter-spacing: 0; text-transform: none; color: #1d4ed8; }
+.lp-qf-x:hover { background: #eff6ff; text-decoration: underline; }

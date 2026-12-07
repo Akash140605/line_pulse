@@ -58,7 +58,7 @@ describe('targets of the day', () => {
     expect(settingsOn(st, '2026-11-01').targets[7].cycle).toBe(20);
     expect(targetsOn({ targets: { 1: { cycle: 9 } } }, '2026-11-01')[1].cycle).toBe(9);   // no periods: today's targets
   });
-  it('loss of each day uses its own method: 1 h, 120 pcs at 20 s (A) = 100 % … at 30 s (D) = 150 %', () => {
+  it('loss of each day uses its own method: 1 h, 120 qty at 20 s (A) = 100 % … at 30 s (D) = 150 %', () => {
     const hours = (d) => [[d, 10, 7, 120]];
     const line = { line: '1', name: 'Line 1', ok: true, models: [{ mmId: 7, model: 'M7' }], daily: [], dhm: [...hours('2026-11-14'), ...hours('2026-11-16')] };
     const shift = { start: '10:00', end: '11:00', lunchStart: '13:00', lunchEnd: '13:30' };

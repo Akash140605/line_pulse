@@ -54,7 +54,7 @@ describe('quality facts', () => {
 });
 
 describe('production of the slice', () => {
-  it('one row per line × day × hour × model; pieces no model claims get model ""; failed lines and hours to come left out', () => {
+  it('one row per line × day × hour × model; qty no model claims get model ""; failed lines and hours to come left out', () => {
     expect(prod).toEqual([
       { date: '2026-10-05', line: '1', hour: 9, model: 'WT70', qty: 60 },
       { date: '2026-10-05', line: '1', hour: 9, model: 'WT80', qty: 40 },
@@ -73,7 +73,7 @@ describe('production of the slice', () => {
     expect(madeOf(prodIn(prod, { filters: [{ dim: 'line', value: '1' }], skip: ['line'] }))).toBe(350);
     expect(madeOf(prodIn(prod, { from: '2026-10-06', to: '2026-10-06' }))).toBe(200);
   });
-  it('pieces made per line / model / hour / day and per bucket of the trend', () => {
+  it('qty made per line / model / hour / day and per bucket of the trend', () => {
     expect([...madeBy(prod, 'line')]).toEqual([['1', 150], ['2', 200]]);
     expect([...madeBy(prod, 'model')]).toEqual([['WT70', 60], ['WT80', 90], ['WT90', 150], ['', 50]]);
     expect([...madeBy(prod, 'hour')]).toEqual([['9', 100], ['10', 50], ['11', 200]]);
@@ -83,7 +83,7 @@ describe('production of the slice', () => {
 });
 
 describe('rates', () => {
-  it('rate % and PPM of the pieces made; nothing made → no rate', () => {
+  it('rate % and PPM of the qty made; nothing made → no rate', () => {
     expect(rateOf(11, 350)).toBeCloseTo(3.142857, 5);
     expect(ppmOf(11, 350)).toBeCloseTo(31428.57, 1);
     expect(rateOf(3, 0)).toBe(null);
@@ -95,7 +95,7 @@ describe('rates', () => {
     expect(pctText(0.0002)).toBe('<0.001%');
     expect(ppmText(31428.57)).toBe('31,429 PPM');
   });
-  it('groups with their rate: a production dimension against its own pieces, the others against the slice', () => {
+  it('groups with their rate: a production dimension against its own qty, the others against the slice', () => {
     const byLine = withRate(groupBy(rej, 'line'), 'line', prod, madeOf(prod));
     expect(byLine.map((g) => [g.key, g.value, g.made, Math.round(g.rate * 100) / 100])).toEqual([['1', 6, 150, 4], ['2', 5, 200, 2.5]]);
     const byModel = withRate(groupBy(rej, 'model'), 'model', prod, madeOf(prod));
@@ -105,7 +105,7 @@ describe('rates', () => {
     const top1 = withRate(groupBy(rej, 'defect', 'value', { top: 1 }), 'defect', prod, 350);
     expect(top1[1].others && top1[1].rate === null).toBe(true);
   });
-  it('totals of a slice: pieces, entries, days, made, rate, PPM, top defect / station / model', () => {
+  it('totals of a slice: qty, entries, days, made, rate, PPM, top defect / station / model', () => {
     const K = qualityKpis(rej, madeOf(prod));
     expect([K.total, K.entries, K.days, K.lines, K.made]).toEqual([11, 4, 2, 2, 350]);
     expect(Math.round(K.rate * 100) / 100).toBe(3.14);
@@ -136,8 +136,8 @@ describe('drill on station and defect', () => {
   });
 });
 
-describe('axis of pieces', () => {
-  it('whole-number steps: 9 pcs → 0 / 5 / 10, 3 pcs → 0 / 1 / 2 / 3, 140 → 0 / 50 / 100 / 150', () => {
+describe('axis of qty', () => {
+  it('whole-number steps: 9 qty → 0 / 5 / 10, 3 qty → 0 / 1 / 2 / 3, 140 → 0 / 50 / 100 / 150', () => {
     expect(ticksOf(9, 4, INT_STEPS)).toEqual([0, 5, 10]);
     expect(ticksOf(3, 4, INT_STEPS)).toEqual([0, 1, 2, 3]);
     expect(ticksOf(140, 4, INT_STEPS)).toEqual([0, 50, 100, 150]);

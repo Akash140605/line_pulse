@@ -16,7 +16,7 @@ import { serverToday, serverNow } from '../utils/serverTime';
  */
 const METHODS = {
   A: { name: 'Most common cycle', add: null, chip: 'bg-slate-700 text-white', soft: 'border-slate-400 bg-slate-50' },
-  B: { name: '% of pieces within', add: 0, chip: 'bg-sky-700 text-white', soft: 'border-sky-400 bg-sky-50' },
+  B: { name: '% of qty within', add: 0, chip: 'bg-sky-700 text-white', soft: 'border-sky-400 bg-sky-50' },
   C: { name: 'Average cycle', add: 0, chip: 'bg-blue-700 text-white', soft: 'border-blue-400 bg-blue-50' },
   D: { name: 'Model master', add: 0, chip: 'bg-violet-700 text-white', soft: 'border-violet-400 bg-violet-50' },
 };
@@ -85,7 +85,7 @@ export default function MethodPlanPage({ canEdit = false }) {
             <p className="mt-0.5 text-fs-14 leading-snug text-slate-700">
               Change a line's target method <b>from a date</b>. From that day on, its targets come from the new method; the days before
               keep the method they had, so their target, achievement, OLE, loss ₹, HPR and KPI do not change.
-              Methods: <b>A</b> most common cycle + allowance · <b>B</b> % of pieces within · <b>C</b> average cycle · <b>D</b> Model master.
+              Methods: <b>A</b> most common cycle + allowance · <b>B</b> % of qty within · <b>C</b> average cycle · <b>D</b> Model master.
             </p>
           </div>
         </div>
@@ -151,7 +151,7 @@ export default function MethodPlanPage({ canEdit = false }) {
               <input type="number" min="0" max="30" step="0.5" aria-label="Allowance seconds of the change" placeholder={String(form.method === 'A' ? rule.add : 0)} value={form.add} onChange={(e) => setForm((f) => ({ ...f, add: e.target.value }))} className={`${inp} mt-1 block w-24`} />
             </label>
             {form.method === 'B' && (
-              <label className="text-fs-13 font-bold text-slate-700">B: % of pieces
+              <label className="text-fs-13 font-bold text-slate-700">B: % of qty
                 <input type="number" min="50" max="95" step="5" aria-label="B percent of the change" value={form.pct} onChange={(e) => setForm((f) => ({ ...f, pct: e.target.value }))} className={`${inp} mt-1 block w-24`} />
               </label>
             )}

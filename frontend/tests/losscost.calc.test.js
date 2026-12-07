@@ -126,7 +126,7 @@ describe('loss bifurcation tree', () => {
     const t = lossTree({ total: { availRs: 5000, perfRs: -800, qualRs: 0, idleMin: 60, speedMin: 20, perfMin: -10, rework: 0 }, slow: [{ name: 'WTT90', line: '1', min: 20 }] });
     expect(t[1].rs).toBe(-800); expect(t[1].rows).toEqual([]); expect(t[1].name).toMatch(/ran faster/);
   });
-  it('quality: stage → defect, pieces without a stage are their own row', () => {
+  it('quality: stage → defect, qty without a stage are their own row', () => {
     const Q = T[2]; expect(sum(Q.rows)).toBe(1100);
     expect(Q.rows.map((r) => [r.name, r.qty, Math.round(r.rs)])).toEqual([['LQC', 15, 825], ['FQC', 3, 165], ['Not entered with a stage', 2, 110]]);
     expect(Q.rows[0].rows.map((r) => [r.name, Math.round(r.rs)])).toEqual([['Scratch', 550], ['Dent', 275]]);

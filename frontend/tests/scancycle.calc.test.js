@@ -37,7 +37,7 @@ describe('model Actual CT matches Achieved, hour by hour', () => {
     // KSAZ ran slow (26 s vs 24): its time share gives it more target than its pieces
     expect(sh.find((y) => y.x.mmId === 2).t).toBeGreaterThan(70);
   });
-  it('model row: Achieved = Std ÷ Actual, Time Lost = short pieces × std; the 20:00 hour no longer 211 s', () => {
+  it('model row: Achieved = Std ÷ Actual, Time Lost = short qty × std; the 20:00 hour no longer 211 s', () => {
     const { R, L } = day(dhm);
     const P = modelPerf(R, ['1']);
     for (const p of P) {
@@ -49,7 +49,7 @@ describe('model Actual CT matches Achieved, hour by hour', () => {
     expect(h20.act).toBeLessThan(40);
     expect(h20.actSrc).toBe('plan');
   });
-  it('hour by hour: each hour Actual × pieces = target × std, and the total equals the row', () => {
+  it('hour by hour: each hour Actual × qty = target × std, and the total equals the row', () => {
     const { R } = day(dhm);
     for (const name of ['80DBRG', 'KSAZ']) {
       const hs = modelHours(R, '1', name);
@@ -59,7 +59,7 @@ describe('model Actual CT matches Achieved, hour by hour', () => {
       expect(hs.reduce((a, h) => a + h.lostMin, 0)).toBeCloseTo(p.lostMin, 6);
     }
   });
-  it('an older answer without gaps: shared by pieces, still matched', () => {
+  it('an older answer without gaps: shared by qty, still matched', () => {
     const { R } = day(dhm.map((r) => r.slice(0, 4)));
     const p = modelPerf(R, ['1']).find((x) => x.model === '80DBRG');
     expect(p.act * p.ach).toBeCloseTo(p.std, 0);

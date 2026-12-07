@@ -33,8 +33,8 @@ function exportXlsx(cmp, rows, opts, range) {
   const MS = cmp.methods || METHODS;
   const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
   const r0 = (v) => (v == null ? null : Math.round(v));
-  const title = (t, n) => ({ rows: [[{ v: t, s: 'title' }], [{ v: `${range.start} to ${range.end} · Method A: most common cycle (gaps ${opts.lowA ?? 1}–${opts.capA} s) · Method B: ${opts.pctB} % of pieces within (gaps ${opts.lowA ?? 1}–${opts.capA} s) · Method C: control chart mean (gaps ${opts.lowA ?? 1}–${opts.capA} s) · Method D: Model master cycle + ${opts.addD ?? 0} s`, s: 'subtitle' }], []], merges: [`A1:${colName(n - 1)}1`, `A2:${colName(n - 1)}2`] });
-  const L = [['Line', 12], ['Actual pcs', 12], ...MS.flatMap((m) => [[`Target ${m}`, 12], [`Achieved ${m} %`, 11], [`Short ${m}`, 11], [`Loss ${m} ₹`, 14]]), ['Target in force (by date)', 14], ['Achieved in force %', 12]];
+  const title = (t, n) => ({ rows: [[{ v: t, s: 'title' }], [{ v: `${range.start} to ${range.end} · Method A: most common cycle (gaps ${opts.lowA ?? 1}–${opts.capA} s) · Method B: ${opts.pctB} % of qty within (gaps ${opts.lowA ?? 1}–${opts.capA} s) · Method C: control chart mean (gaps ${opts.lowA ?? 1}–${opts.capA} s) · Method D: Model master cycle + ${opts.addD ?? 0} s`, s: 'subtitle' }], []], merges: [`A1:${colName(n - 1)}1`, `A2:${colName(n - 1)}2`] });
+  const L = [['Line', 12], ['Actual qty', 12], ...MS.flatMap((m) => [[`Target ${m}`, 12], [`Achieved ${m} %`, 11], [`Short ${m}`, 11], [`Loss ${m} ₹`, 14]]), ['Target in force (by date)', 14], ['Achieved in force %', 12]];
   const s1 = title('Target methods — line comparison', L.length);
   const h1 = s1.rows.length + 1;
   s1.rows.push(L.map(([h]) => ({ v: h, s: 'head' })));
@@ -45,7 +45,7 @@ function exportXlsx(cmp, rows, opts, range) {
       ...MS.flatMap((m) => [{ v: r0(l[m]?.target), s: st('int') }, { v: r1(l[m]?.pct), s: st('dec1') }, { v: r0(l[m]?.short), s: st('int') }, { v: r0(l[m]?.rsTotal), s: st('int') }]),
       { v: r0(l.saved.target), s: st('int') }, { v: r1(l.saved.pct), s: st('dec1') }]);
   }
-  const M = [['Line', 8], ['Model', 26], ['Company', 14], ['Qty', 10], [`Eliminated < ${opts.lowA ?? 1} s`, 11], [`Eliminated > ${opts.capA} s`, 11], ...METHODS.flatMap((m) => [[`${m} cycle (s)`, 10], ...(m === 'A' ? [[`A target cycle (+${opts.addA ?? 3} s)`, 12]] : []), [`${m} pcs/hr`, 10], [`${m} valid scans`, 11], [`${m} pieces covered`, 11], [`${m} pieces covered (%)`, 12]]), ['A vs B (%)', 10], ['Saved target (s)', 11]];
+  const M = [['Line', 8], ['Model', 26], ['Company', 14], ['Qty', 10], [`Eliminated < ${opts.lowA ?? 1} s`, 11], [`Eliminated > ${opts.capA} s`, 11], ...METHODS.flatMap((m) => [[`${m} cycle (s)`, 10], ...(m === 'A' ? [[`A target cycle (+${opts.addA ?? 3} s)`, 12]] : []), [`${m} qty/hr`, 10], [`${m} valid scans`, 11], [`${m} qty covered`, 11], [`${m} qty covered (%)`, 12]]), ['A vs B (%)', 10], ['Saved target (s)', 11]];
   const s2 = title('Target methods — model by model', M.length);
   const h2 = s2.rows.length + 1;
   s2.rows.push(M.map(([h]) => ({ v: h, s: 'head' })));
@@ -138,11 +138,11 @@ export default function TargetMethodsPage({ latestDate, fixedLine = null, canApp
         <div className="mt-3 grid md:grid-cols-2 xl:grid-cols-4 gap-2">
           <div className="rounded-xl border-l-4 border-l-[#C2410C] border border-slate-200 bg-slate-50/40 px-3 py-2">
             <div className="font-bold text-fs-14 text-[#9A3412]">Method A — most common cycle</div>
-            <div className="text-fs-13 text-slate-700 leading-snug">Gaps below <b>{opts.lowA ?? 1} s</b> (double scans) and above <b>{opts.capA} s</b> (stops, changeovers) are removed. The second in which <b>the most pieces</b> were made, <b>+ {opts.addA ?? 3} s</b> allowance = target cycle. Used automatically on every screen (last 30 days) — target qty and loss are counted against it.</div>
+            <div className="text-fs-13 text-slate-700 leading-snug">Gaps below <b>{opts.lowA ?? 1} s</b> (double scans) and above <b>{opts.capA} s</b> (stops, changeovers) are removed. The second in which <b>the most qty</b> were made, <b>+ {opts.addA ?? 3} s</b> allowance = target cycle. Used automatically on every screen (last 30 days) — target qty and loss are counted against it.</div>
           </div>
           <div className="rounded-xl border-l-4 border-l-[#12866F] border border-slate-200 bg-sky-50/40 px-3 py-2">
             <div className="font-bold text-fs-14 text-[#0F6B58]">Method B — {opts.pctB} % rule</div>
-            <div className="text-fs-13 text-slate-700 leading-snug">The target is the cycle time within which <b>{opts.pctB} % of the pieces</b> were made, counted on the same valid scans as Method A and Control charts (gaps above {opts.capA} s removed). More reachable target.</div>
+            <div className="text-fs-13 text-slate-700 leading-snug">The target is the cycle time within which <b>{opts.pctB} % of the qty</b> were made, counted on the same valid scans as Method A and Control charts (gaps above {opts.capA} s removed). More reachable target.</div>
           </div>
           <div className="rounded-xl border-l-4 border-l-[#7A4FB8] border border-slate-200 bg-blue-50/40 px-3 py-2">
             <div className="font-bold text-fs-14 text-[#5B3A8E]">Method C — control chart</div>
@@ -173,7 +173,7 @@ export default function TargetMethodsPage({ latestDate, fixedLine = null, canApp
           <label className="text-fs-13 font-semibold text-slate-700">Remove gaps below (s)<input type="number" min="0" max="60" step="0.1" className={`${numIn} block`} aria-label="Lowest valid gap seconds" title="Gaps shorter than this (double scans, glitches) are eliminated" defaultValue={opts.lowA ?? 1} onBlur={(e) => setOpt('lowA', e.target.value, 0, Math.min(60, opts.capA - 0.1))} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
           <label className="text-fs-13 font-semibold text-slate-700">A: remove gaps above (s)<input type="number" min="5" max="120" className={`${numIn} block`} aria-label="Method A gap limit seconds" defaultValue={opts.capA} onBlur={(e) => setOpt('capA', e.target.value, 5, 120)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
           <label className="text-fs-13 font-semibold text-slate-700">A: allowance added (s)<input type="number" min="0" max="30" className={`${numIn} block`} aria-label="Method A allowance seconds" defaultValue={opts.addA ?? 3} onBlur={(e) => setOpt('addA', e.target.value, 0, 30)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
-          <label className="text-fs-13 font-semibold text-slate-700">B: share of pieces (%)<input type="number" min="50" max="95" className={`${numIn} block`} aria-label="Method B percent" defaultValue={opts.pctB} onBlur={(e) => setOpt('pctB', e.target.value, 50, 95)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
+          <label className="text-fs-13 font-semibold text-slate-700">B: share of qty (%)<input type="number" min="50" max="95" className={`${numIn} block`} aria-label="Method B percent" defaultValue={opts.pctB} onBlur={(e) => setOpt('pctB', e.target.value, 50, 95)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
           <label className="text-fs-13 font-semibold text-slate-700">D: allowance added (s)<input type="number" min="0" max="30" className={`${numIn} block`} aria-label="Method D allowance seconds" defaultValue={opts.addD ?? 0} onBlur={(e) => setOpt('addD', e.target.value, 0, 30)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
         </div>
         {rows.length > 0 && (() => {
@@ -226,15 +226,15 @@ export default function TargetMethodsPage({ latestDate, fixedLine = null, canApp
                     <span className="font-mono text-fs-30 font-bold" style={{ color: st === 'ok' ? '#15803D' : st === 'watch' ? '#B45309' : st ? '#B91C1C' : '#475569' }}>{pc(t.pct)}</span>
                     <span className="text-fs-13 font-semibold text-slate-600">achieved</span>
                   </div>
-                  <div className="text-fs-13 text-slate-700 font-medium">target {nf(t.target)} pcs · short {nf(t.short)}{t.rsTotal != null ? ` · ${rupees(t.rsTotal, { short: true })}` : ''}</div>
+                  <div className="text-fs-13 text-slate-700 font-medium">target {nf(t.target)} qty · short {nf(t.short)}{t.rsTotal != null ? ` · ${rupees(t.rsTotal, { short: true })}` : ''}</div>
                   {m === 'D' && (() => { const all = inLines.reduce((a, r) => a + r.qty, 0), inM = inLines.filter((r) => r.D).reduce((a, r) => a + r.qty, 0); const n = inLines.filter((r) => r.D).length;
-                    return <div className={`mt-0.5 text-fs-12 font-semibold ${all && inM / all < 0.8 ? 'text-amber-700' : 'text-slate-500'}`} title="Only the models with a Model master cycle get a D target">Master covers {n} of {inLines.length} models · {all ? Math.round((inM / all) * 100) : 0}% of pieces</div>; })()}
+                    return <div className={`mt-0.5 text-fs-12 font-semibold ${all && inM / all < 0.8 ? 'text-amber-700' : 'text-slate-500'}`} title="Only the models with a Model master cycle get a D target">Master covers {n} of {inLines.length} models · {all ? Math.round((inM / all) * 100) : 0}% of qty</div>; })()}
                 </div>
               );
             })}
           </div>
 
-          <Card title={`Line-wise: actual vs target ${MS.join(' vs ')}`} sub={`Pieces in the period. The % above each target bar = achievement against that target.${filtered ? ' Line totals use all models (the line time is shared); the model charts below follow the company / model filter.' : ''}`}>
+          <Card title={`Line-wise: actual vs target ${MS.join(' vs ')}`} sub={`Qty in the period. The % above each target bar = achievement against that target.${filtered ? ' Line totals use all models (the line time is shared); the model charts below follow the company / model filter.' : ''}`}>
             <div className="h-[300px] mt-2" aria-label="Line comparison chart">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={lineChart} margin={{ top: 22, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%">
@@ -261,7 +261,7 @@ export default function TargetMethodsPage({ latestDate, fixedLine = null, canApp
                 <tbody>
                   {[...cmp.lines, ...(cmp.lines.length > 1 ? [cmp.total] : [])].map((l) => {
                     const tot = l.line === 'all';
-                    const loss = (x) => (x.rsTotal != null ? rupees(x.rsTotal, { short: true }) : x.short != null ? `${nf(x.short)} pcs` : '—');
+                    const loss = (x) => (x.rsTotal != null ? rupees(x.rsTotal, { short: true }) : x.short != null ? `${nf(x.short)} qty` : '—');
                     return (
                       <tr key={l.line} className={`border-b border-slate-100 font-mono ${tot ? 'bg-slate-100 font-bold' : ''}`}>
                         <td className="px-2.5 py-1.5 font-sans font-bold whitespace-nowrap">{!tot && <span className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5" style={{ background: LCOL[l.line] }} />}{l.name}</td>
@@ -276,7 +276,7 @@ export default function TargetMethodsPage({ latestDate, fixedLine = null, canApp
             </div>
           </Card>
 
-          <Card title="Model-wise: pieces per hour" sub={`Top ${top.length} models by quantity — target A, B, C and D in pieces per hour (C = control chart average speed, gaps ${opts.lowA ?? 1}–${opts.capA} s; D = Model master cycle).`}>
+          <Card title="Model-wise: qty per hour" sub={`Top ${top.length} models by quantity — target A, B, C and D in qty per hour (C = control chart average speed, gaps ${opts.lowA ?? 1}–${opts.capA} s; D = Model master cycle).`}>
             {top.length ? (
               <div className="mt-2" style={{ height: Math.max(260, top.length * 46) }} aria-label="Model comparison chart">
                 <ResponsiveContainer width="100%" height="100%">
@@ -284,7 +284,7 @@ export default function TargetMethodsPage({ latestDate, fixedLine = null, canApp
                     <CartesianGrid stroke="#E2E8F0" horizontal={false} />
                     <XAxis type="number" tick={tick} />
                     <YAxis type="category" dataKey="name" tick={{ ...tick, fontSize: fs(11) }} width={150} interval={0} />
-                    <Tooltip formatter={(v) => `${nf(v)} pcs/hr`} />
+                    <Tooltip formatter={(v) => `${nf(v)} qty/hr`} />
                     <Legend wrapperStyle={{ fontSize: fs(12) }} />
                     <Bar dataKey="Method A" fill={C.A} isAnimationActive={false}><LabelList dataKey="Method A" position="right" style={{ fontSize: fs(11), fill: '#9A3412' }} /></Bar>
                     <Bar dataKey="Method B" fill={C.B} isAnimationActive={false}><LabelList dataKey="Method B" position="right" style={{ fontSize: fs(11), fill: '#0F6B58' }} /></Bar>
@@ -293,14 +293,14 @@ export default function TargetMethodsPage({ latestDate, fixedLine = null, canApp
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            ) : <Empty>No model with enough pieces in this period.</Empty>}
+            ) : <Empty>No model with enough qty in this period.</Empty>}
           </Card>
 
-          <Card title="All models" sub={`Cycle in seconds per piece; pcs/hr = 3600 ÷ cycle. Valid = scans each method keeps after its filter (A, B and C: gaps ${opts.lowA ?? 1}–${opts.capA} s). Covered = valid scans at the target speed or faster (pcs · %).`}>
+          <Card title="All models" sub={`Cycle in seconds per unit; qty/hr = 3600 ÷ cycle. Valid = scans each method keeps after its filter (A, B and C: gaps ${opts.lowA ?? 1}–${opts.capA} s). Covered = valid scans at the target speed or faster (qty · %).`}>
             <div className="overflow-auto max-h-[520px] mt-2 border border-slate-200 rounded-lg">
               <table className="w-full text-fs-13" aria-label="Model comparison">
                 <thead className="sticky top-0 bg-white z-10"><tr className="text-left text-slate-600 border-b border-slate-200">
-                  {['Line', 'Model', 'Qty', 'A cycle (s)', `A target (+${opts.addA ?? 3} s)`, 'A pcs/hr', 'A valid scans', 'A pcs at or faster', 'B cycle (s)', 'B pcs/hr', 'B valid scans', 'B pcs at or faster', 'C cycle (s)', 'C pcs/hr', 'C valid scans', 'C pcs at or faster', 'D master (s)', 'D pcs/hr', 'A vs B %', 'Saved target (s)'].map((h) => <th key={h} className="px-2.5 py-2 font-semibold whitespace-nowrap" style={{ color: TXT[h[0]] && h[1] === ' ' ? TXT[h[0]] : undefined }}>{h}</th>)}
+                  {['Line', 'Model', 'Qty', 'A cycle (s)', `A target (+${opts.addA ?? 3} s)`, 'One/hr', 'A valid scans', 'One at or faster', 'B cycle (s)', 'B qty/hr', 'B valid scans', 'B qty at or faster', 'C cycle (s)', 'C qty/hr', 'C valid scans', 'C qty at or faster', 'D master (s)', 'D qty/hr', 'A vs B %', 'Saved target (s)'].map((h) => <th key={h} className="px-2.5 py-2 font-semibold whitespace-nowrap" style={{ color: TXT[h[0]] && h[1] === ' ' ? TXT[h[0]] : undefined }}>{h}</th>)}
                 </tr></thead>
                 <tbody>
                   {rows.map((r) => (
@@ -308,7 +308,7 @@ export default function TargetMethodsPage({ latestDate, fixedLine = null, canApp
                       <td className="px-2.5 py-1.5 font-sans whitespace-nowrap">L{r.line}</td>
                       <td className="px-2.5 font-sans font-semibold whitespace-nowrap">{r.model}{r.company ? <span className="block text-fs-11 font-normal text-slate-500">{r.company}</span> : null}</td>
                       <td className="px-2.5">{nf(r.qty)}</td>
-                      {r.tooFew ? <><td colSpan={14} className="px-2.5 font-sans text-slate-500">too few pieces</td><td className="px-2.5 font-bold whitespace-nowrap" style={{ color: TXT.D }}>{r.D ? `${ct1(r.D.sec)} s` : '—'}</td><td className="px-2.5">{nf(r.D?.pph)}</td><td className="px-2.5">—</td></> : (
+                      {r.tooFew ? <><td colSpan={14} className="px-2.5 font-sans text-slate-500">too few qty</td><td className="px-2.5 font-bold whitespace-nowrap" style={{ color: TXT.D }}>{r.D ? `${ct1(r.D.sec)} s` : '—'}</td><td className="px-2.5">{nf(r.D?.pph)}</td><td className="px-2.5">—</td></> : (
                         <>
                           {['A', 'B', 'C'].map((m) => <React.Fragment key={m}><td className="px-2.5 font-bold whitespace-nowrap" style={{ color: TXT[m] }}>{r[m] ? `${ct1(r[m].sec)} s` : '—'}</td>{m === 'A' && <td className="px-2.5 whitespace-nowrap"><span className="rounded bg-slate-100 px-1.5 py-0.5 font-extrabold text-slate-950" title={`target cycle = ${ct1(r.A?.sec)} s + ${r.A?.add} s`}>{r.A ? `${ct1(r.A.target)} s` : '—'}</span></td>}<td className="px-2.5">{nf(r[m]?.pph)}</td><td className="px-2.5" title={`scans with gaps ${opts.lowA ?? 1}–${opts.capA} s`}>{nf(r[m]?.kept)}</td><td className="px-2.5 whitespace-nowrap" title={`${nf(r[m]?.upTo)} valid scans at ${r[m]?.sec} s or faster`}>{nf(r[m]?.upTo)} · {pc(r[m]?.share)}</td></React.Fragment>)}
                           <td className="px-2.5 font-bold whitespace-nowrap" style={{ color: TXT.D }} title={r.D ? `Model master ${ct1(r.D.master)} s${opts.addD ? ` + ${opts.addD} s` : ''}` : 'Not in the Model master'}>{r.D ? `${ct1(r.D.sec)} s` : '—'}</td>

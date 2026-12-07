@@ -97,8 +97,8 @@ function QList({ rows, fmt, onPick, active = null, label, dot = null, prevOn = f
               </span>
               <span className="flex items-baseline gap-1.5 whitespace-nowrap">
                 <span className={`font-mono tabular-nums ${by === 'rate' ? 'text-fs-12 font-semibold text-slate-600' : 'text-fs-13 font-bold text-slate-900'}`}>{fmt(r.value)}</span>
-                <span className={`font-mono tabular-nums ${by === 'rate' ? 'text-fs-13 font-bold text-slate-900' : 'text-fs-11 font-semibold text-slate-500'}`} title={r.made != null ? `${fmt(r.value)} of ${nfx(r.made)} pieces made` : 'Share of the slice'}>
-                  {r.rate != null ? pctText(r.rate) : r.made === 0 ? 'no pcs made' : `${r.share.toFixed(0)}%`}
+                <span className={`font-mono tabular-nums ${by === 'rate' ? 'text-fs-13 font-bold text-slate-900' : 'text-fs-11 font-semibold text-slate-500'}`} title={r.made != null ? `${fmt(r.value)} of ${nfx(r.made)} qty made` : 'Share of the slice'}>
+                  {r.rate != null ? pctText(r.rate) : r.made === 0 ? 'no qty made' : `${r.share.toFixed(0)}%`}
                 </span>
               </span>
               <span className="col-span-2 flex h-2.5 items-center">
@@ -146,7 +146,7 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
   const pick = (dim) => (value) => { if (value != null) setFilters(setFilter(filters, dim, value)); };
   const back = () => setFilters(filters.slice(0, -1));
   const meas = measure;
-  const fmt = (v) => (meas === 'count' ? `${Math.round(v)}` : `${nfx(v)} pcs`);
+  const fmt = (v) => (meas === 'count' ? `${Math.round(v)}` : `${nfx(v)} qty`);
   const axis = (v) => `${Math.round(v)}`;
   const word = Q.label.toLowerCase();   // "rejection" / "rework"
 
@@ -302,10 +302,10 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
           ...[['Period', periodText], ['Drill path', ctx], ['Lines', ids.map((l) => `Line ${l}`).join(', ')],
             [`Qty ${Q.done}`, nfx(K.total)], ['Entries', K.entries], [`Days with ${word}`, K.days],
             ['Production qty', madeSlice == null ? 'not read' : nfx(madeSlice)], [`${Q.label} rate`, pctText(K.rate)], ['PPM', ppmText(K.ppm)],
-            ['Top defect', K.topDefect ? `${K.topDefect.key} · ${nfx(K.topDefect.value)} pcs (${K.topDefect.share.toFixed(1)}%)` : '—'],
-            ['Top station', K.topStation ? `${stText(K.topStation.key)} · ${nfx(K.topStation.value)} pcs` : '—'],
-            ...(cmpOn ? [['Previous period', prevText], [`Previous pieces ${Q.done}`, nfx(KP.total)]] : []),
-            ['Rate', 'pieces ÷ pieces made in the same line / day / hour / model slice (station, defect and department: of all the pieces made)']]
+            ['Top defect', K.topDefect ? `${K.topDefect.key} · ${nfx(K.topDefect.value)} qty (${K.topDefect.share.toFixed(1)}%)` : '—'],
+            ['Top station', K.topStation ? `${stText(K.topStation.key)} · ${nfx(K.topStation.value)} qty` : '—'],
+            ...(cmpOn ? [['Previous period', prevText], [`Previous qty ${Q.done}`, nfx(KP.total)]] : []),
+            ['Rate', 'qty ÷ qty made in the same line / day / hour / model slice (station, defect and department: of all the qty made)']]
             .map(([a, b]) => [{ v: a, s: 'metaLabel' }, { v: b, s: 'metaValue' }])] },
       groupSheet('Defects', 'defect', all('defect')), groupSheet('Categories', 'cat', all('cat')), groupSheet('Stations', 'station', all('station'), (r) => (r.others ? r.label : r.key)),
       groupSheet('Lines', 'line', all('line')), groupSheet('Models', 'model', all('model')), groupSheet('Days', 'date', withRate(groupBy(sliceOf(['date']), 'date', meas), 'date', prodOf(['date']), madeOf(prodOf(['date'])))),
@@ -333,7 +333,7 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
   ) : (
     // a small rate reads better in PPM (quality's own unit): 30 PPM rather than 0.003 %
     <Kpi label={`${Q.label} rate`} aria="Rate" value={K.rate != null && K.rate > 0 && K.rate < 0.1 ? ppmText(K.ppm) : pctText(K.rate)} bar="#57534e"
-      sub={<>{K.rate != null && K.rate > 0 && K.rate < 0.1 ? pctText(K.rate) : ppmText(K.ppm)} · of {nfx(madeSlice)} pcs made{filters.some((f) => !['line', 'date', 'span', 'hour', 'model'].includes(f.dim)) && <span className="block font-normal text-slate-500">Station / defect / department: of all the pieces made</span>}</>} />
+      sub={<>{K.rate != null && K.rate > 0 && K.rate < 0.1 ? pctText(K.rate) : ppmText(K.ppm)} · of {nfx(madeSlice)} qty made{filters.some((f) => !['line', 'date', 'span', 'hour', 'model'].includes(f.dim)) && <span className="block font-normal text-slate-500">Station / defect / department: of all the qty made</span>}</>} />
   );
   const blank = (rws) => rws.length > 0 && rws.every((r) => r.key === '');
 
@@ -404,7 +404,7 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
               sub={<>{K.entries} entr{K.entries === 1 ? 'y' : 'ies'} · {K.days} day{K.days === 1 ? '' : 's'}{cmpOn && <><br /><Delta value={total} prev={totalPrev} fmt={fmt} /> <span className="font-normal text-slate-500">vs {prevText}</span></>}</>} />
             {rateTile}
             <Kpi label="Top defect" aria="Top defect" text value={K.topDefect ? K.topDefect.key : '—'} bar="#eda100"
-              sub={K.topDefect ? <>{nfx(K.topDefect.value)} pcs · {K.topDefect.share.toFixed(0)}% of the {word}{K.topStation && <><br />Top station <b>{stText(K.topStation.key)}</b> · {nfx(K.topStation.value)} pcs</>}</> : null}>
+              sub={K.topDefect ? <>{nfx(K.topDefect.value)} qty · {K.topDefect.share.toFixed(0)}% of the {word}{K.topStation && <><br />Top station <b>{stText(K.topStation.key)}</b> · {nfx(K.topStation.value)} qty</>}</> : null}>
               {K.topDefect && active('defect') !== K.topDefect.key && <button type="button" onClick={() => pick('defect')(K.topDefect.key)} className="mt-1 text-fs-12 font-bold text-blue-700 hover:underline">Only this defect →</button>}
             </Kpi>
             <Kpi label="RCA" aria="RCA status" value={`${(() => { const s = new Map(); for (const f of slice) if (f.rcaKey) s.set(f.rcaKey, f.rca); return [...s.values()].filter((x) => x === 'pending').length; })()} pending`} bar="#d03b3b"
@@ -426,7 +426,7 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
 
           {tab === 'overview' && (<>
           <Panel label="Trend" title={`${showRate ? `${Q.label} rate` : Q.label} by ${grain === 'day' ? 'day' : grain === 'week' ? 'week' : 'month'}`}
-            sub={`${dmy(effNoDay.from)} – ${dmy(effNoDay.to)}${showRate ? ' · % of the pieces made' : ''}`}
+            sub={`${dmy(effNoDay.from)} – ${dmy(effNoDay.to)}${showRate ? ' · % of the qty made' : ''}`}
             right={(
               <div className="flex flex-wrap items-center gap-2">
                 {rateTrend && <Seg label="Show">{[['pcs', meas === 'count' ? 'Entries' : 'Qty'], ['rate', 'Rate %']].map(([k, l]) => <button key={k} type="button" aria-pressed={trendBy === k} className={segBtn(trendBy === k, 'navy')} onClick={() => setTrendBy(k)}>{l}</button>)}</Seg>}
@@ -460,7 +460,7 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
             <Panel label="Defect Pareto" title={active('station') ? `Defects at ${stText(active('station'))}` : 'Defect-wise Pareto'}>
               <ParetoBars rows={defects} valueText={fmt} onPick={pick('defect')} active={active('defect')} label="Defects" prevOn={cmpOn} />
             </Panel>
-            <Panel label="By station" title="By station" sub={`Where the ${word} was found (LQC, FQC, leak test …); the rate is of all the pieces made.`}>
+            <Panel label="By station" title="By station" sub={`Where the ${word} was found (LQC, FQC, leak test …); the rate is of all the qty made.`}>
               <QList rows={stations} fmt={fmt} onPick={pick('station')} active={active('station')} label="Stations" dot={(k) => stColor(stSeries(k))} prevOn={cmpOn} />
             </Panel>
           </div>
@@ -468,12 +468,12 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
 
           {tab === 'where' && (<>
           <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-            <Panel label="By line" title="By line" sub="Rate = of the pieces each line made."><QList rows={lines} fmt={fmt} onPick={pick('line')} active={active('line')} label="Lines" dot={lineColor} prevOn={cmpOn} /></Panel>
-            <Panel label="By model" title="By model" sub={modelBy === 'rate' ? 'Highest rate first (of the pieces of each model).' : `Models with the most ${word} (top 12).`}
+            <Panel label="By line" title="By line" sub="Rate = of the qty each line made."><QList rows={lines} fmt={fmt} onPick={pick('line')} active={active('line')} label="Lines" dot={lineColor} prevOn={cmpOn} /></Panel>
+            <Panel label="By model" title="By model" sub={modelBy === 'rate' ? 'Highest rate first (of the qty of each model).' : `Models with the most ${word} (top 12).`}
               right={prod && meas === 'value' ? <Seg label="Rank models by">{[['value', 'Qty'], ['rate', 'Rate %']].map(([k, l]) => <button key={k} type="button" aria-pressed={modelBy === k} className={segBtn(modelBy === k, 'navy')} onClick={() => setModelBy(k)}>{l}</button>)}</Seg> : null}>
               {blank(models) ? <p className="py-6 text-center text-fs-13 font-semibold text-slate-500">No model written with these entries.</p> : <QList rows={models} fmt={fmt} onPick={pick('model')} active={active('model')} label="Models" prevOn={cmpOn && modelBy !== 'rate'} by={modelBy === 'rate' && prod && meas === 'value' ? 'rate' : 'value'} />}
             </Panel>
-            <Panel label="By category" title="By category" sub={<>Production · Assy · Part · Process{dismantled > 0 && <> · <b className="text-red-700" data-testid="dismantled-total">{nfx(dismantled)} pcs dismantled</b></>}</>}>
+            <Panel label="By category" title="By category" sub={<>Production · Assy · Part · Process{dismantled > 0 && <> · <b className="text-red-700" data-testid="dismantled-total">{nfx(dismantled)} qty dismantled</b></>}</>}>
               <QList rows={cats} fmt={fmt} onPick={pick('cat')} active={active('cat')} label="Categories" prevOn={cmpOn} />
             </Panel>
             <Panel label="By department" title="By department">

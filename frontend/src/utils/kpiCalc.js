@@ -182,12 +182,12 @@ export function computeKpis(X) {
   const hit = X.hours.filter((h) => h.qty >= h.plan).length;
   o.hourly = { value: pct(hit, X.hours.length), detail: X.hours.length ? `${hit} of ${X.hours.length} hours made their target` : 'No hour with a target' };
   const sh = [...X.byShift.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  o.shift = { value: X.qty || (sh.length ? sh.reduce((s, [, q]) => s + q, 0) : null), detail: sh.length ? sh.map(([k, q]) => `${k} ${fmtN(q)}`).join(' · ') : 'No pieces', top: sh.map(([name, qty]) => ({ name, qty })) };
+  o.shift = { value: X.qty || (sh.length ? sh.reduce((s, [, q]) => s + q, 0) : null), detail: sh.length ? sh.map(([k, q]) => `${k} ${fmtN(q)}`).join(' · ') : 'No qty', top: sh.map(([name, qty]) => ({ name, qty })) };
   const md = [...X.byModel.values()].sort((a, b) => b.qty - a.qty);
-  o.modelwise = { value: md.length ? md.reduce((s, m) => s + m.qty, 0) : null, detail: md.length ? `${md.length} models · top ${md[0].model} ${fmtN(md[0].qty)}` : 'No pieces', top: md.slice(0, 8).map((m) => ({ name: m.model, qty: m.qty })) };
+  o.modelwise = { value: md.length ? md.reduce((s, m) => s + m.qty, 0) : null, detail: md.length ? `${md.length} models · top ${md[0].model} ${fmtN(md[0].qty)}` : 'No qty', top: md.slice(0, 8).map((m) => ({ name: m.model, qty: m.qty })) };
   o.lineeff = { value: pct(X.stdSec / 60, X.plannedMin), detail: X.plannedMin > 0 ? `std time ${fmtN(X.stdSec / 60)} min of ${fmtN(X.plannedMin)} min available` : 'No available time' };
-  o.uph = { value: X.actualMin > 0 ? X.qty / (X.actualMin / 60) : null, detail: X.actualMin > 0 ? `${fmtN(X.qty)} pcs in ${(X.actualMin / 60).toFixed(1)} running h` : 'No running time' };
-  o.schedule = { value: pct(X.planMet, X.planSum), detail: X.planSum > 0 ? `${fmtN(X.planMet)} of ${fmtN(X.planSum)} planned pcs made model-wise · ${X.planDays} plan day(s)` : 'No Assembly Plan for this period' };
+  o.uph = { value: X.actualMin > 0 ? X.qty / (X.actualMin / 60) : null, detail: X.actualMin > 0 ? `${fmtN(X.qty)} qty in ${(X.actualMin / 60).toFixed(1)} running h` : 'No running time' };
+  o.schedule = { value: pct(X.planMet, X.planSum), detail: X.planSum > 0 ? `${fmtN(X.planMet)} of ${fmtN(X.planSum)} planned qty made model-wise · ${X.planDays} plan day(s)` : 'No Assembly Plan for this period' };
   // Line performance
   const st = R.stationct.filter((r) => num(r.cycleSec) > 0);
   const takt = st.length ? (st.find((r) => num(r.taktSec) > 0)?.taktSec || null) : null;
@@ -197,7 +197,7 @@ export function computeKpis(X) {
     o.takt = { value: tk > 0 ? pct(num(slow.cycleSec), tk) : null, detail: `slowest station ${slow.station} ${num(slow.cycleSec)} s vs takt ${tk ? tk.toFixed(1) : '—'} s · ${st.length} time studies`, top: st.slice(0, 8).map((r) => ({ name: r.station, qty: num(r.cycleSec) })) };
   } else {
     const cyc = X.qty > 0 ? (X.actualMin * 60) / X.qty : null, std = X.qty > 0 ? X.stdSec / X.qty : null;
-    o.takt = { value: cyc && std ? pct(cyc, std) : null, detail: cyc && std ? `line cycle ${cyc.toFixed(1)} s vs std ${std.toFixed(1)} s (no station time study yet)` : 'No pieces' };
+    o.takt = { value: cyc && std ? pct(cyc, std) : null, detail: cyc && std ? `line cycle ${cyc.toFixed(1)} s vs std ${std.toFixed(1)} s (no station time study yet)` : 'No qty' };
   }
   o.lossmin = { value: X.qty || X.plannedMin ? X.lossMin : null, detail: X.lossBy.size ? `top: ${top(X.lossBy, 1)[0].name}` : 'No loss written', top: top(X.lossBy, 8) };
   o.lossrs = { value: X.qty || X.plannedMin ? X.lossRs : null, detail: `${fmtN(X.lossMin)} loss min × manpower × ₹ per man-hour` };
@@ -205,7 +205,7 @@ export function computeKpis(X) {
   // Quality
   const fp = firstPass(R.tests, ['Function', 'HVIR', 'Leak', 'Performance']);
   o.fpy = fp.n ? { value: fp.value, detail: `${fmtN(fp.ok)} of ${fmtN(fp.n)} first tests passed (test results)` }
-    : { value: X.qty > 0 ? pct(Math.max(0, X.qty - X.rejects - X.rework), X.qty) : null, detail: X.qty > 0 ? `${fmtN(X.qty)} pcs − ${fmtN(X.rework)} rework − ${fmtN(X.rejects)} rejected (no test results yet)` : 'No pieces' };
+    : { value: X.qty > 0 ? pct(Math.max(0, X.qty - X.rejects - X.rework), X.qty) : null, detail: X.qty > 0 ? `${fmtN(X.qty)} qty − ${fmtN(X.rework)} rework − ${fmtN(X.rejects)} rejected (no test results yet)` : 'No qty' };
   o.rejpct = { value: X.qty > 0 ? pct(X.rejects, X.qty) : null, detail: `${fmtN(X.rejects)} rejected of ${fmtN(X.qty)}` };
   o.rwkpct = { value: X.qty > 0 ? pct(X.rework, X.qty) : null, detail: `${fmtN(X.rework)} reworked of ${fmtN(X.qty)}` };
   const defs = top(X.defBy, 8);
@@ -216,7 +216,7 @@ export function computeKpis(X) {
   const rejV = [...X.rejBy.entries()].reduce((s, [m, v]) => s + v.qty * (cost[m] || 0), 0);
   const rwV = X.rework * X.reworkRs;
   const scrapUsed = scrapV > 0 ? scrapV : rejV;
-  o.copq = { value: X.qty || scrapUsed || rwV ? scrapUsed + rwV : null, detail: `scrap ₹ ${fmtN(scrapUsed)} (${scrapV > 0 ? 'scrap entries' : 'rejected pcs × material cost'}) + rework ₹ ${fmtN(rwV)}` };
+  o.copq = { value: X.qty || scrapUsed || rwV ? scrapUsed + rwV : null, detail: `scrap ₹ ${fmtN(scrapUsed)} (${scrapV > 0 ? 'scrap entries' : 'rejected qty × material cost'}) + rework ₹ ${fmtN(rwV)}` };
   // Testing & traceability
   const traced = new Set([...R.trace, ...R.tests].map((r) => String(r.serial || '')).filter(Boolean));
   const SC = X.sc;
@@ -224,7 +224,7 @@ export function computeKpis(X) {
   if (SC && SC.n > 0) {
     o.trace = { value: pct(SC.linked, SC.n), detail: `${fmtN(SC.linked)} of ${fmtN(SC.n)} scans: serial ↔ carton linked, with model, customer, line, date and time · ${fmtN(SC.cats.dup || 0)} serials scanned twice were blocked${opTxt}` };
   } else {
-    o.trace = { value: R.trace.length || R.tests.length ? Math.min(100, pct(traced.size, X.qty) ?? 0) : null, detail: `${fmtN(traced.size)} serials with a record of ${fmtN(X.qty)} pcs` };
+    o.trace = { value: R.trace.length || R.tests.length ? Math.min(100, pct(traced.size, X.qty) ?? 0) : null, detail: `${fmtN(traced.size)} serials with a record of ${fmtN(X.qty)} qty` };
   }
   const cpOk = R.childpart.filter((r) => r.result === 'OK').length, stops = R.childpart.filter((r) => r.stopped === 'Yes').length;
   const cpTxt = R.childpart.length ? ` · child part entries: ${fmtN(R.childpart.length)} scans, ${R.childpart.length - cpOk} NG, ${stops} line stops` : '';
@@ -237,14 +237,14 @@ export function computeKpis(X) {
   }
   for (const [id, kinds, label] of [['functest', ['Function'], 'function'], ['hvir', ['HVIR'], 'HVIR / safety'], ['leak', ['Leak', 'Performance'], 'leak / performance']]) {
     const f = firstPass(R.tests, kinds);
-    o[id] = { value: f.value, detail: (f.n ? `${fmtN(f.ok)} of ${fmtN(f.n)} ${label} tests passed first time` : `No ${label} test result yet`) + (id === 'hvir' && X.sc?.cats?.hvir ? ` · the scanner's HVIR interlock sent back ${fmtN(X.sc.cats.hvir)} pcs not tested` : '') };
+    o[id] = { value: f.value, detail: (f.n ? `${fmtN(f.ok)} of ${fmtN(f.n)} ${label} tests passed first time` : `No ${label} test result yet`) + (id === 'hvir' && X.sc?.cats?.hvir ? ` · the scanner's HVIR interlock sent back ${fmtN(X.sc.cats.hvir)} qty not tested` : '') };
   }
   const fOk = R.fpa.filter((r) => r.result === 'OK').length;
   o.fpalpa = { value: pct(fOk, R.fpa.length), detail: R.fpa.length ? `${R.fpa.filter((r) => r.type === 'FPA').length} FPA · ${R.fpa.filter((r) => r.type === 'LPA').length} LPA · ${R.fpa.length - fOk} NG` : 'No FPA / LPA yet' };
   // Manpower
   const mp = R.manpower;
   const mhUsed = X.mhMixed > 0 ? X.mhMixed : sum(mp, 'normalHrs') + sum(mp, 'otHrs');
-  o.upmh = { value: mhUsed > 0 ? X.qty / mhUsed : null, detail: mhUsed > 0 ? `${fmtN(X.qty)} pcs ÷ ${fmtN(mhUsed)} man-h (${X.mhEntryDays ? `manpower entry for ${X.mhEntryDays} line-day(s), Morning entry for the rest` : 'Morning entry manpower'})` : 'No manpower' };
+  o.upmh = { value: mhUsed > 0 ? X.qty / mhUsed : null, detail: mhUsed > 0 ? `${fmtN(X.qty)} qty ÷ ${fmtN(mhUsed)} man-h (${X.mhEntryDays ? `manpower entry for ${X.mhEntryDays} line-day(s), Morning entry for the rest` : 'Morning entry manpower'})` : 'No manpower' };
   const stdOf = Object.fromEntries((X.masters.stations || []).map((s) => [`${s.line || ''}|${s.code}`, num(s.stdMan)]));
   const dStd = R.deploy.reduce((s, r) => s + (num(r.std) || stdOf[`${r.line}|${r.station}`] || stdOf[`|${r.station}`] || 0), 0);
   o.manstation = { value: pct(sum(R.deploy, 'actual'), dStd), detail: R.deploy.length ? `${fmtN(sum(R.deploy, 'actual'))} actual of ${fmtN(dStd)} standard` : 'No station manpower yet' };
@@ -263,7 +263,7 @@ export function computeKpis(X) {
     for (const l of X.ids) { const r = rateOf(l); if (r) lc += (X.mhMorning / Math.max(1, X.ids.length)) * num(r.perHour) + (otH / Math.max(1, X.ids.length)) * num(r.otPerHour); }
     how = 'man-hours × wage rates';
   }
-  o.labourcost = { value: lc > 0 && X.qty > 0 ? lc / X.qty : null, detail: lc > 0 ? `₹ ${fmtN(lc)} (${how}) ÷ ${fmtN(X.qty)} pcs` : 'No wages entered yet' };
+  o.labourcost = { value: lc > 0 && X.qty > 0 ? lc / X.qty : null, detail: lc > 0 ? `₹ ${fmtN(lc)} (${how}) ÷ ${fmtN(X.qty)} qty` : 'No wages entered yet' };
   // Maintenance
   const bd = R.breakdown.map((r) => ({ ...r, down: spanMin(r.start, r.end) || 0, repair: spanMin(r.attend || r.start, r.end) || 0 }));
   const bdMin = bd.reduce((s, r) => s + r.down, 0);
@@ -287,11 +287,11 @@ export function computeKpis(X) {
   const oq = sum(ord, 'qty');
   const byOrdModel = new Map(); for (const r of ord) byOrdModel.set(normModel(r.model), (byOrdModel.get(normModel(r.model)) || 0) + num(r.qty));
   const linked = [...byOrdModel.entries()].reduce((s, [m, q]) => s + Math.min(q, X.byModel.get(m)?.qty || 0), 0);
-  o.sapord = { value: pct(linked, oq), detail: oq > 0 ? `${fmtN(linked)} MES pcs linked of ${fmtN(oq)} order qty · ${ord.length} orders` : 'No production order entered' };
+  o.sapord = { value: pct(linked, oq), detail: oq > 0 ? `${fmtN(linked)} MES qty linked of ${fmtN(oq)} order qty · ${ord.length} orders` : 'No production order entered' };
   const sq = sum(R.scrap, 'qty'), sp = R.scrap.filter((r) => r.posted === 'Yes').reduce((s, r) => s + num(r.qty), 0);
   o.scrappost = { value: pct(sp, sq), detail: sq > 0 ? `${fmtN(sp)} of ${fmtN(sq)} scrap qty posted` : 'No scrap entered' };
   const fq = R.fg.filter((r) => r.posted === 'Yes').reduce((s, r) => s + num(r.qty), 0);
-  o.fgxfer = { value: R.fg.length ? pct(fq, X.qty) : null, detail: R.fg.length ? `${fmtN(fq)} posted of ${fmtN(X.qty)} pcs made` : 'No FG transfer entered' };
+  o.fgxfer = { value: R.fg.length ? pct(fq, X.qty) : null, detail: R.fg.length ? `${fmtN(fq)} posted of ${fmtN(X.qty)} qty made` : 'No FG transfer entered' };
   for (const k of KPIS) if (!o[k.id]) o[k.id] = { value: null, detail: '' };
   return o;
 }

@@ -21,7 +21,7 @@ const MODELS = [
 
 describe('buildExplorerRows', () => {
   const rows = buildExplorerRows(MODELS, { win: { min: 1, max: 22 } });
-  it('one row per model with pieces, days, line and company', () => {
+  it('one row per model with qty, days, line and company', () => {
     expect(rows).toHaveLength(5);
     const r = rows.find((x) => x.mmId === 1);
     expect(r).toMatchObject({ pcs: 1200, days: 2, line: '3', lineName: 'Line 3', company: 'SAMSUNG', key: '3:1' });
@@ -54,9 +54,9 @@ describe('buildExplorerRows', () => {
   });
 });
 
-describe('assignPqClass — A = first 80 % of pieces, B = up to 95 %, C = rest', () => {
+describe('assignPqClass — A = first 80 % of qty, B = up to 95 %, C = rest', () => {
   const rows = assignPqClass(buildExplorerRows(MODELS, { win: { min: 1, max: 22 } }));
-  it('share and cumulative share in pieces order', () => {
+  it('share and cumulative share in qty order', () => {
     const top = rows.find((r) => r.mmId === 1);
     expect(top.share).toBeCloseTo(1200 / 2120 * 100, 6);
     expect(top.rank).toBe(1);
@@ -91,7 +91,7 @@ describe('filterRows — every filter is "any of the selected"; filters combine 
     const withKg = all.map((r) => (r.mmId === 3 ? { ...r, kg: 42 } : r));
     expect(filterRows(withKg, { ...EMPTY_FILTERS, kgMin: 40 }).map((r) => r.mmId)).toEqual([3]);
   });
-  it('search in model, code and company; minimum pieces', () => {
+  it('search in model, code and company; minimum qty', () => {
     expect(filterRows(all, { ...EMPTY_FILTERS, q: 'midea' }).map((r) => r.mmId)).toEqual([3]);
     expect(filterRows(all, { ...EMPTY_FILTERS, minPcs: 200 })).toHaveLength(3);
   });
@@ -99,7 +99,7 @@ describe('filterRows — every filter is "any of the selected"; filters combine 
 
 describe('sortRows / toggleSort', () => {
   const all = assignPqClass(buildExplorerRows(MODELS, { win: { min: 1, max: 22 } }));
-  it('by pieces descending, then by company ascending', () => {
+  it('by qty descending, then by company ascending', () => {
     expect(sortRows(all, [{ key: 'pcs', dir: 'desc' }]).map((r) => r.mmId)).toEqual([1, 3, 2, 4, 5]);
     expect(sortRows(all, [{ key: 'company', dir: 'asc' }, { key: 'pcs', dir: 'desc' }]).map((r) => r.mmId)).toEqual([4, 5, 3, 1, 2]);
   });
@@ -120,7 +120,7 @@ describe('sortRows / toggleSort', () => {
 
 describe('groupRows / explorerKpis / optionCounts', () => {
   const all = assignPqClass(buildExplorerRows(MODELS, { win: { min: 1, max: 22 } }));
-  it('group by company: models, pieces, share, weighted mean cycle', () => {
+  it('group by company: models, qty, share, weighted mean cycle', () => {
     const g = groupRows(all, 'company');
     const s = g.find((x) => x.value === 'SAMSUNG');
     expect(s).toMatchObject({ models: 2, pcs: 1500 });

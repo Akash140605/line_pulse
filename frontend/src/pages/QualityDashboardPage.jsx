@@ -17,6 +17,7 @@ import { ChevronRight, Layers } from 'lucide-react';
 import { exportPanel } from '../utils/domExcel';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { fs } from '../theme';
+import RateVal from '../components/RateVal';
 
 import { useSharedState } from '../utils/sharedFilter';
 /**
@@ -36,10 +37,10 @@ const td = 'border-b border-slate-100 px-2 py-1.5';
 function Tile({ name, value, sub, tone = 'text-slate-900', onClick, testid, spark = null, status = null }) {
   const C = onClick ? 'button' : 'div';
   return (
-    <C type={onClick ? 'button' : undefined} onClick={onClick} data-testid={testid} title={typeof sub === 'string' ? `${name}: ${value} — ${sub}` : undefined}
+    <C type={onClick ? 'button' : undefined} onClick={onClick} data-testid={testid} title={typeof sub === 'string' && typeof value !== 'object' ? `${name}: ${value} — ${sub}` : undefined}
       className={`lp-tile min-w-0 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm ${status ? `lp-st-${status}` : ''} ${onClick ? 'lp-ed-hit cursor-pointer hover:bg-slate-50' : ''}`}>
       <div className="text-fs-13 font-bold text-slate-600">{name}</div>
-      <div className={`mt-1 break-words font-extrabold leading-tight tabular-nums ${typeof value === 'string' && !/\d/.test(value) && value.length > 9 ? 'text-fs-18' : 'font-mono text-fs-28'} ${tone}`} title={String(value)}>{value}</div>   {/* 25-11-2026: a name (top stage, category) in a smaller font */}
+      <div className={`mt-1 break-words font-extrabold leading-tight tabular-nums ${typeof value === 'string' && !/\d/.test(value) && value.length > 9 ? 'text-fs-18' : 'font-mono text-fs-28'} ${tone}`} title={typeof value === 'object' ? undefined : String(value)}>{value}</div>   {/* 25-11-2026: a name (top stage, category) in a smaller font */}
       {spark}
       {sub && <div className="lp-tsub mt-1 break-words text-fs-12 text-slate-600">{sub}</div>}
     </C>
@@ -86,12 +87,12 @@ function EntriesTable({ rows, stage = false, lineLbl, testid }) {
     && (!q || `${r.model} ${r.defect} ${r.cause} ${r.action}`.toLowerCase().includes(q)))
     .sort((a, b) => { const x = val[srt.k](a), y = val[srt.k](b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * srt.d || String(a.date).localeCompare(String(b.date)) || Number(a.line) - Number(b.line); });
   const pcs = list.reduce((a, r) => a + (r.total || 0), 0);
-  const cols = [['date', 'Date'], ['line', 'Line'], ['hour', 'Hour'], ...(stage ? [['stage', 'Stage']] : []), ['model', 'Model'], ['defect', 'Defect'], ['cat', 'Category'], ['total', 'Pcs'], ['dismantle', 'Dismantle'], ['cause', 'Cause'], ['action', 'Corrective action']];
+  const cols = [['date', 'Date'], ['line', 'Line'], ['hour', 'Hour'], ...(stage ? [['stage', 'Stage']] : []), ['model', 'Model'], ['defect', 'Defect'], ['cat', 'Category'], ['total', 'Qty'], ['dismantle', 'Dismantle'], ['cause', 'Cause'], ['action', 'Corrective action']];
   const sel = 'h-8 rounded-md border border-slate-300 bg-white px-2 text-fs-12 font-semibold';
   return (
     <>
       <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-fs-13 font-extrabold text-[#1F3864]">Entries · {nf(list.length)}{list.length !== (rows || []).length ? ` of ${nf((rows || []).length)}` : ''} <span className="font-semibold text-slate-500">· {nf(pcs)} pcs</span></span>
+        <span className="mr-1 text-fs-13 font-extrabold text-[#1F3864]">Entries · {nf(list.length)}{list.length !== (rows || []).length ? ` of ${nf((rows || []).length)}` : ''} <span className="font-semibold text-slate-500">· {nf(pcs)} qty</span></span>
         {stage && stages.length > 1 && <select aria-label="Stage" value={f.stage} onChange={(e) => setF((o) => ({ ...o, stage: e.target.value }))} className={sel}><option value="all">All stages</option>{stages.map((x) => <option key={x} value={x}>{x}</option>)}</select>}
         {lines.length > 1 && <select aria-label="Line" value={f.line} onChange={(e) => setF((o) => ({ ...o, line: e.target.value }))} className={sel}><option value="all">All lines</option>{lines.map((x) => <option key={x} value={String(x)}>{lineLbl(x)}</option>)}</select>}
         {cats.length > 1 && <select aria-label="Category" value={f.cat} onChange={(e) => setF((o) => ({ ...o, cat: e.target.value }))} className={sel}><option value="all">All categories</option>{cats.map((x) => <option key={x} value={x}>{x}</option>)}</select>}
@@ -206,7 +207,7 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
             <Tile testid="qd-bad" name="Reject" value={nf(t.bad)} sub={`${nf(t.defects)} reasons`} tone={t.bad ? 'text-red-700' : 'text-slate-900'} status={t.bad ? 'bad' : 'good'} spark={<Sparkline label="Rejects by day" values={dayQ.map((d) => d.bad)} good="down" color="#DC2626" />} />
             <Tile testid="qd-pass" name="Rework Passed" value={nf(Math.max(0, (t.rwk || 0) - (t.dismantle || 0)))} sub={`passed after rework${t.rej ? ` · ${nf(t.rej)} rejected` : ''}`} tone="text-slate-900" />
             <Tile testid="qd-dis" name="Dismantle" value={nf(t.dismantle)} sub={t.bad ? `${Math.round((t.dismantle / t.bad) * 100)}% of the rejects` : '—'} tone={t.dismantle ? 'text-red-700' : 'text-slate-900'} />
-            <Tile testid="qd-pct" name="Reject %" value={pc(t.pct)} sub={`reject ÷ production · limit ${limit.toFixed(1)}%`} tone={rateTone(t.pct)} status={t.pct == null ? null : t.pct <= limit ? 'good' : 'bad'} spark={<Sparkline label="Reject % by day" values={dayQ.map((d) => d.pct)} target={limit} good="down" color="#DC2626" />} />
+            <Tile testid="qd-pct" name="Reject %" value={<RateVal target={limit} actual={t.pct} fmt={pc} of={`${nf(t.bad)} of ${nf(t.made)} total qty`} />} sub={`${nf(t.bad)} of ${nf(t.made)} total qty`} tone={rateTone(t.pct)} status={t.pct == null ? null : t.pct <= limit ? 'good' : 'bad'} spark={<Sparkline label="Reject % by day" values={dayQ.map((d) => d.pct)} target={limit} good="down" color="#DC2626" />} />
             <Tile testid="qd-rty" name="RTY (%)" value={yp(S?.all.rty ?? t.rty)} sub={`Π of the 6 stages · target ${qs.rtyTarget}%`} tone={yTone(S?.all.rty ?? t.rty, rtyT)} status={(S?.all.rty ?? t.rty) == null ? null : (S?.all.rty ?? t.rty) >= rtyT ? 'good' : 'bad'} spark={<Sparkline label="RTY by day" values={dayQ.map((d) => d.rty)} target={rtyT} color="#16A34A" />} />
           </section>
 
@@ -226,13 +227,14 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
               <Title right={worstText(Q.worstLine, lineName)}>Line by line</Title>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-13">
-                  <thead><tr><th className={th}>Line</th><th className={`${th} text-right`}>Production</th><th className={`${th} text-right`}>Defect</th><th className={`${th} text-right`}>%</th><th className={`${th} text-right`}>Dismantle</th><th className={`${th} text-right`}>FPY</th><th className={th}>Top defect</th><th className={`${th} text-right`}>RCA</th></tr></thead>
+                  <thead><tr><th className={th}>Line</th><th className={`${th} text-right`}>Production</th><th className={`${th} text-right`}>Defect</th><th className={`${th} text-right`} title="Rework % allowed (100 − FPY target)">Target %</th><th className={`${th} text-right`}>Actual %</th><th className={`${th} text-right`}>Dismantle</th><th className={`${th} text-right`}>FPY</th><th className={th}>Top defect</th><th className={`${th} text-right`}>RCA</th></tr></thead>
                   <tbody>
                     {Q.lines.map((r) => (
                       <tr key={r.line} className="cursor-pointer hover:bg-slate-50" title={`Only ${lineName(r.line)}`} onClick={() => setSel(sel === r.line ? 'all' : r.line)}>
                         <td className={`${td} whitespace-nowrap font-bold text-slate-800`}>{lineName(r.line)}</td>
                         <td className={`${td} text-right font-mono`}>{nf(r.made)}</td>
                         <td className={`${td} text-right font-mono font-bold`}>{nf(r.bad)}</td>
+                        <td className={`${td} text-right font-mono text-slate-600`}>{limit.toFixed(2)}%</td>
                         <td className={`${td} text-right font-mono font-bold ${rateTone(r.pct)}`}>{pc(r.pct)}</td>
                         <td className={`${td} text-right font-mono`}>{nf(r.dismantle)}</td>
                         <td className={`${td} text-right font-mono font-bold ${yTone(r.fpy, fpyT)}`}>{yp(r.fpy)}</td>
@@ -248,15 +250,15 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
 
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
             <section className={card} aria-label="Top defects">
-              <Title right="pcs · share · Σ running">Top defects (Pareto)</Title>
+              <Title right="qty · share · Σ running">Top defects (Pareto)</Title>
               <Ranked rows={Q.defects} label="Top defects" onPick={(r) => setPick({ field: 'defect', value: r.name })} right={(r) => <>{nf(r.bad)} <span className="text-fs-11 font-semibold text-slate-500">{Math.round(r.share || 0)}% · Σ{Math.round(r.cum || 0)}</span></>} />
             </section>
             <section className={card} aria-label="Category">
-              <Title right="pcs · share">Category</Title>
+              <Title right="qty · share">Category</Title>
               <Ranked rows={Q.cats} label="Category" onPick={(r) => setPick({ field: 'cat', value: r.name })} right={(r) => <>{nf(r.bad)} <span className="text-fs-11 font-semibold text-slate-500">{Math.round(r.share || 0)}%</span></>} />
             </section>
             <section className={card} aria-label="Stations">
-              <Title right="pcs · stage FPY · click for details">Stations</Title>
+              <Title right="qty · stage FPY · click for details">Stations</Title>
               {/* 27-11-2026: all six stages, 0 where nothing was found; a click opens the stage */}
               <Ranked rows={S ? KPI_STAGES.map((n, i) => ({ name: n, bad: S.all.stages?.[i] || 0, fpy: S.all.fpy?.[i] ?? (S.all.qty ? 1 : null), idx: i })) : Q.stations} label="Stations" onPick={S ? (r) => setStage({ idx: r.idx, line: sel === 'all' ? '' : String(sel) }) : null}
                 right={(r) => <>{nf(r.bad)} <span className={`text-fs-11 font-semibold ${yTone(r.fpy, fpyT)}`}>{yp(r.fpy)}</span></>} />
@@ -334,6 +336,21 @@ function FtyTable({ rows, rtyT, target }) {
                 </tr>
               )))}
             </tbody>
+            {/* 07-12-2026: the whole period in one row — total qty, defects, stage FPY and RTY (target first, then the actual) */}
+            {(() => { const T = stageSummary(rows || []); const dis = (rows || []).reduce((x, r) => x + (r.dismantle || 0), 0); return (
+              <tfoot className="sticky bottom-0 z-10" data-testid="qd-fty-total">
+                <tr className="bg-[#DCE6F2] font-extrabold text-[#1F3864]">
+                  <td colSpan={2} className={`${C} font-sans`}>Total · {days.length} {days.length === 1 ? 'day' : 'days'}</td>
+                  <td colSpan={2} className={C} title="Total qty of the period">{nf(T.qty)}</td>
+                  <td className={`${C} ${T.defects ? 'text-red-700' : ''}`}>{nf(T.defects)}</td>
+                  <td className={C}>{nf(dis)}</td>
+                  {T.stages.map((n, s2) => <td key={`tn${s2}`} className={`${C} ${n ? 'text-red-700' : ''}`}>{n || ''}</td>)}
+                  {T.fpy.map((v, s2) => <td key={`tf${s2}`} className={C}>{p2d(v)}</td>)}
+                  <td className={C}>{Number(target).toFixed(2)}%</td>
+                  <td className={C}><span className={`lp-pill ${T.rty >= rtyT ? 'lp-pill-ok' : 'lp-pill-bad'}`}>{p2d(T.rty)}</span></td>
+                </tr>
+              </tfoot>
+            ); })()}
           </table>
         </div>
       )}
@@ -355,7 +372,7 @@ function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
     <section className={card} aria-label="Assembly stages">
       <div className="lp-vh mb-2">
         <h3 style={{ margin: 0 }} className="lp-vh-t text-fs-15 font-extrabold uppercase text-[#1F3864]">Assembly stages · FPY and RTY</h3>
-        <span className="lp-vh-s text-fs-12 font-semibold text-slate-500">stage FPY = 1 − defects at the stage ÷ pieces made · <b>stage target {qs.fpyTarget}%</b> · RTY = product of the 6 stages{worst ? <> · weakest: <b className="text-red-700">{KPI_STAGES[worst[1]]}</b></> : ''}</span>
+        <span className="lp-vh-s text-fs-12 font-semibold text-slate-500">stage FPY = 1 − defects at the stage ÷ qty made · <b>stage target {qs.fpyTarget}%</b> · RTY = product of the 6 stages{worst ? <> · weakest: <b className="text-red-700">{KPI_STAGES[worst[1]]}</b></> : ''}</span>
       </div>
       {/* 30-11-2026: the stages as a flow of cards — status bar on top, share of all the defects, the weakest marked; RTY as the result card */}
       <div className="lp-stflow flex items-stretch gap-1 overflow-x-auto pb-1" role="list" aria-label="Stages in line order">
@@ -364,20 +381,23 @@ function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
           const isWorst = worst && worst[1] === i;
           return (
             <React.Fragment key={name}>
-              <button type="button" role="listitem" data-testid={`qd-stage-${i}`} onClick={() => onPick(i)} style={{ minWidth: 132, '--st': bar(a.fpy[i], stT) }} className={`lp-stcard flex-1 cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${isWorst ? 'lp-stcard-worst' : ''}`} title={`${name}: ${nf(a.stages[i])} pcs with a defect of ${nf(a.qty)} made — click for the details`}>
+              <button type="button" role="listitem" data-testid={`qd-stage-${i}`} onClick={() => onPick(i)} style={{ minWidth: 132, '--st': bar(a.fpy[i], stT) }} className={`lp-stcard flex-1 cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${isWorst ? 'lp-stcard-worst' : ''}`} title={`${name}: ${nf(a.stages[i])} qty with a defect of ${nf(a.qty)} made — click for the details`}>
                 <div className="flex items-center gap-1.5 text-fs-12 font-bold uppercase tracking-wide text-slate-600"><span className="lp-stnum">{i + 1}</span><span className="truncate">{STAGE_SHORT[i]}</span></div>
-                <div className="mt-1.5 flex items-center gap-1.5"><span className={`font-mono text-fs-24 font-extrabold leading-none tabular-nums ${tone(a.fpy[i], stT)}`}>{ypc(a.fpy[i])}</span>{isWorst && <span className="lp-stbadge ml-auto">Weakest</span>}</div>
+                {/* 07-12-2026: target first, then the actual; the defects out of the total qty */}
+                <div className="mt-1 flex items-baseline gap-1 text-fs-12 font-semibold text-slate-500" data-testid={`qd-stage-tgt-${i}`}>Target <b className="font-mono text-slate-800">{qs.fpyTarget}%</b></div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5"><span className="text-fs-11 font-bold uppercase text-slate-500">Actual</span><span className={`font-mono text-fs-24 font-extrabold leading-none tabular-nums ${tone(a.fpy[i], stT)}`}>{ypc(a.fpy[i])}</span>{isWorst && <span className="lp-stbadge ml-auto">Weakest</span>}</div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" title={`${Math.round(share * 100)}% of all the defects`}><div className="h-full rounded-full" style={{ width: `${a.stages[i] ? Math.max(4, share * 100) : 0}%`, background: a.stages[i] ? '#F87171' : '#CBD5E1' }} /></div>
-                <div className="mt-1.5 flex items-center justify-between gap-1 whitespace-nowrap text-fs-12 text-slate-600"><span><b className={a.stages[i] ? 'text-red-700' : 'text-slate-700'}>{nf(a.stages[i])}</b> defect{totalDef && a.stages[i] ? <span className="text-slate-500"> · {Math.round(share * 100)}%</span> : null}</span><span className="font-bold text-blue-700">Details ›</span></div>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-fs-12 text-slate-600"><span className="whitespace-nowrap" data-testid={`qd-stage-qty-${i}`} title={totalDef && a.stages[i] ? `${Math.round(share * 100)}% of all the defects` : undefined}><b className={a.stages[i] ? 'text-red-700' : 'text-slate-700'}>{nf(a.stages[i])}</b> defect <span className="text-slate-500">of {nf(a.qty)} qty</span></span><span className="ml-auto whitespace-nowrap font-bold text-blue-700">Details ›</span></div>
               </button>
               <div className="lp-starrow grid place-items-center" aria-hidden="true"><ChevronRight size={18} /></div>
             </React.Fragment>
           );
         })}
-        <div role="listitem" className={`lp-rtycard min-w-[150px] flex-1 ${a.rty != null && a.rty >= rtyT ? 'lp-rty-ok' : 'lp-rty-bad'}`} title="Rolled throughput yield: the share of pieces that pass all six stages first time">
+        <div role="listitem" className={`lp-rtycard min-w-[150px] flex-1 ${a.rty != null && a.rty >= rtyT ? 'lp-rty-ok' : 'lp-rty-bad'}`} title="Rolled throughput yield: the share of qty that pass all six stages first time">
           <div className="flex items-center gap-2 text-fs-12 font-extrabold uppercase tracking-wide text-white/80">RTY<span className="lp-rtypill ml-auto">{a.rty == null ? '—' : a.rty >= rtyT ? '▲ on target' : '▼ below target'}</span></div>
-          <div className="mt-1.5 font-mono text-fs-28 font-extrabold leading-none tabular-nums text-white">{ypc(a.rty)}</div>
-          <div className="mt-2 text-fs-12 font-semibold text-white/80">target {qs.rtyTarget}% · {nf(a.qty)} made</div>
+          <div className="mt-1 text-fs-12 font-semibold text-white/80">Target <b className="font-mono text-white">{qs.rtyTarget}%</b></div>
+          <div className="mt-0.5 flex items-baseline gap-1.5"><span className="text-fs-11 font-bold uppercase text-white/80">Actual</span><span className="font-mono text-fs-28 font-extrabold leading-none tabular-nums text-white">{ypc(a.rty)}</span></div>
+          <div className="mt-2 text-fs-12 font-semibold text-white/80" data-testid="qd-rty-qty">Total qty {nf(a.qty)}</div>
         </div>
       </div>
       <div className="mt-3 overflow-x-auto">
@@ -393,7 +413,7 @@ function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
                 <td className="px-2 py-1.5 font-bold">{KPI_LINES.find((k) => k.line === r.line)?.label || `Line ${r.line}`}</td>
                 <td className="px-2 py-1.5 text-right font-mono">{nf(r.qty)}</td>
                 {r.fpy.map((v, i) => (
-                  <td key={i} onClick={() => onPick(i, r.line)} className={`cursor-pointer px-2 py-1.5 text-right font-mono hover:bg-blue-50 ${r.stages[i] ? `font-bold ${tone(v, stT)}` : 'text-slate-400'}`} title={`${r.stages[i]} pcs — click for the details`}>
+                  <td key={i} onClick={() => onPick(i, r.line)} className={`cursor-pointer px-2 py-1.5 text-right font-mono hover:bg-blue-50 ${r.stages[i] ? `font-bold ${tone(v, stT)}` : 'text-slate-400'}`} title={`${r.stages[i]} qty — click for the details`}>
                     {r.qty ? ypc(v) : '—'}{r.stages[i] ? <span className="ml-1 text-fs-11 font-semibold text-slate-600">({r.stages[i]})</span> : null}
                   </td>
                 ))}
@@ -423,10 +443,10 @@ function PickDrawer({ pick, sheet, onClose, group, period }) {
   const groups = [field === 'model' ? ['defect', 'Defect-wise'] : ['model', 'Model-wise'], ...(field === 'cat' ? [['defect', 'Defect-wise']] : []), ['line', 'Line-wise'], ['stage', 'Stage-wise']];
   const box = 'rounded-lg border border-slate-200 bg-white p-2.5', h4 = 'mb-1.5 text-fs-12 font-extrabold uppercase tracking-wide text-[#1F3864]';
   return (
-    <MesDrawer title={`${what} · ${value}`} sub={`${group} · ${period} · ${nf(tot)} pcs${dis ? ` · ${nf(dis)} dismantled` : ''}`} icon={Layers} onClose={onClose} label={`${value} details`} width={64} bodyClass="p-3">
+    <MesDrawer title={`${what} · ${value}`} sub={`${group} · ${period} · ${nf(tot)} qty${dis ? ` · ${nf(dis)} dismantled` : ''}`} icon={Layers} onClose={onClose} label={`${value} details`} width={64} bodyClass="p-3">
       <div className="flex flex-col gap-3" data-testid="qd-pick">
         <div className="grid grid-cols-3 gap-2">
-          {[['Defect pcs', nf(tot), 'text-red-700'], ['Dismantle', nf(dis), dis ? 'text-red-700' : 'text-slate-900'], ['Entries', nf(rows.length), 'text-slate-900']].map(([k, v, c]) => (
+          {[['Defect qty', nf(tot), 'text-red-700'], ['Dismantle', nf(dis), dis ? 'text-red-700' : 'text-slate-900'], ['Entries', nf(rows.length), 'text-slate-900']].map(([k, v, c]) => (
             <div key={k} className={box}><div className="text-fs-12 font-semibold text-slate-500">{k}</div><div className={`font-mono text-fs-20 font-extrabold ${c}`}>{v}</div></div>))}
         </div>
         <div className="grid gap-3 md:grid-cols-2">
@@ -467,7 +487,7 @@ function StageDrawer({ S, sheet, stations, pick, setPick, onClose, fpyT, group, 
     !list.length ? <div className="text-fs-12 text-slate-500">Nothing written</div> : (
       <div className="flex flex-col gap-1" data-testid={testid}>
         {list.slice(0, top).map((x) => (
-          <div key={x.key} className="grid items-center gap-2 text-fs-12" style={{ gridTemplateColumns: 'minmax(0,1.3fr) minmax(0,1fr) 64px' }} title={`${label(x.key)}: ${nf(x.total)} pcs${x.dismantle ? ` · ${nf(x.dismantle)} dismantled` : ''}`}>
+          <div key={x.key} className="grid items-center gap-2 text-fs-12" style={{ gridTemplateColumns: 'minmax(0,1.3fr) minmax(0,1fr) 64px' }} title={`${label(x.key)}: ${nf(x.total)} qty${x.dismantle ? ` · ${nf(x.dismantle)} dismantled` : ''}`}>
             <span className="break-words font-semibold leading-tight text-slate-800">{label(x.key)}</span>
             <span className="h-2.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-[#1F3864]" style={{ width: `${Math.max(3, (x.total / max(list)) * 100)}%` }} /></span>
             <span className="text-right font-mono font-bold text-slate-900">{nf(x.total)} <span className="font-normal text-slate-500">{d.total ? `${Math.round((x.total / d.total) * 100)}%` : ''}</span></span>
@@ -480,7 +500,7 @@ function StageDrawer({ S, sheet, stations, pick, setPick, onClose, fpyT, group, 
     !list.length ? <div className="text-fs-12 text-slate-500">Nothing written</div> : (
       <div className="flex items-end gap-1 overflow-x-auto pb-0.5" style={{ height: 96 }} data-testid={testid}>
         {list.map((x) => (
-          <div key={x.key} className="flex flex-1 flex-col items-center justify-end gap-0.5" style={{ height: "100%", minWidth: 30 }} title={`${label(x.key)}: ${nf(x.total)} pcs`}>
+          <div key={x.key} className="flex flex-1 flex-col items-center justify-end gap-0.5" style={{ height: "100%", minWidth: 30 }} title={`${label(x.key)}: ${nf(x.total)} qty`}>
             <span className="font-mono text-fs-11 font-bold text-slate-800">{nf(x.total)}</span>
             <span className="w-full rounded-t bg-[#1F3864]" style={{ height: `${Math.max(4, (x.total / max(list)) * 60)}px` }} />
             <span className="whitespace-nowrap font-mono text-fs-11 text-slate-600">{label(x.key, true)}</span>
@@ -490,7 +510,7 @@ function StageDrawer({ S, sheet, stations, pick, setPick, onClose, fpyT, group, 
     ));
   const tiles = [
     ['Stage FPY', idx >= 0 ? ypc(fpy) : '—', fpy == null ? 'text-slate-700' : fpy >= stT ? 'text-emerald-700' : 'text-red-700', idx >= 0 ? `target ${(stT * 100).toFixed(1)}%` : 'not one of the 6 stages'],
-    ['Defect pcs', nf(d.total), d.total ? 'text-red-700' : 'text-slate-900', `of ${nf(made)} made`],
+    ['Defect qty', nf(d.total), d.total ? 'text-red-700' : 'text-slate-900', `of ${nf(made)} made`],
     ['Share', allDef ? `${Math.round((d.total / allDef) * 100)}%` : '—', 'text-slate-900', `of all ${nf(allDef)} defects`],
     ['Dismantle', nf(d.dismantle), d.dismantle ? 'text-red-700' : 'text-slate-900', d.total ? `${Math.round((d.dismantle / d.total) * 100)}% of these` : '—'],
   ];
@@ -529,7 +549,7 @@ function StageDrawer({ S, sheet, stations, pick, setPick, onClose, fpyT, group, 
               <div className={box}>
                 <div className={h4}>By line</div>
                 <table className="w-full border-collapse text-fs-12">
-                  <thead><tr className="text-left text-slate-600"><th className="py-1">Line</th><th className="py-1 text-right">Production</th><th className="py-1 text-right">Pcs</th><th className="py-1 text-right">FPY</th><th className="py-1 text-right">Dismantle</th></tr></thead>
+                  <thead><tr className="text-left text-slate-600"><th className="py-1">Line</th><th className="py-1 text-right">Production</th><th className="py-1 text-right">Qty</th><th className="py-1 text-right">FPY</th><th className="py-1 text-right">Dismantle</th></tr></thead>
                   <tbody>
                     {S.lines.filter((r) => !line || r.line === String(line)).map((r) => {
                       const g = d.lines.find((x) => x.key === r.line);

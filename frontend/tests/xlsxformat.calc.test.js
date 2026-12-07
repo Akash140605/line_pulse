@@ -56,7 +56,7 @@ describe('Excel number formats', () => {
     expect(formatCell('1.25', '+0.0;-0.0;0.0')).toBe('+1.3');
     expect(formatCell('-1.25', '+0.0;-0.0;0.0')).toBe('-1.3');
     expect(formatCell('5', '#;#,##0')).toBe('5');
-    expect(formatCell('12', '0" pcs"')).toBe('12 pcs');
+    expect(formatCell('12', '0" qty"')).toBe('12 qty');
     expect(formatCell('-5', '#,##0 ;(#,##0)')).toBe('(5)');
   });
   it('what it does not draw falls back to the value: scientific, conditions', () => {

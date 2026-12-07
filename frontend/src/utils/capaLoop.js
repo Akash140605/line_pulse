@@ -54,7 +54,7 @@ export function issuesFromEntries(entries, ids = null) {
         const it = { date, line: String(line), kind, reason: x.reason || 'Not given' };
         if (!needsRca(it)) continue;
         const key = rcaKey(it);
-        const o = m.get(key) || { ...it, key, dept: x.dept || '', value: 0, unit: num === 'min' ? 'min' : 'pcs', hours: [], models: [] };
+        const o = m.get(key) || { ...it, key, dept: x.dept || '', value: 0, unit: num === 'min' ? 'min' : 'qty', hours: [], models: [] };
         o.value += Number(x[num]) || 0;
         if (!o.hours.includes(Number(hour))) o.hours.push(Number(hour));
         if (x.model && !o.models.includes(x.model)) o.models.push(x.model);

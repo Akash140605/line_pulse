@@ -516,7 +516,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           {pickHour != null && (
             <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
               <div className="flex items-center justify-between mb-2">
-                <div className="text-fs-14 font-extrabold text-slate-900" data-testid="hour-pick-title">{pickRow?.title || pickRow?.label || (pickHour === 'lunch' ? 'Lunch' : `${pad(pickHour)}-${pad(pickHour + 1)}`)} <span className="font-mono text-slate-600">· {pickRow?.total ?? 0} pcs{pickHour === 'lunch' ? ' scanned in lunch' : ''}</span></div>
+                <div className="text-fs-14 font-extrabold text-slate-900" data-testid="hour-pick-title">{pickRow?.title || pickRow?.label || (pickHour === 'lunch' ? 'Lunch' : `${pad(pickHour)}-${pad(pickHour + 1)}`)} <span className="font-mono text-slate-600">· {pickRow?.total ?? 0} qty{pickHour === 'lunch' ? ' scanned in lunch' : ''}</span></div>
                 <button type="button" onClick={() => setPickHour(null)} className="text-fs-13 font-bold text-blue-600 hover:underline">Close</button>
               </div>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">

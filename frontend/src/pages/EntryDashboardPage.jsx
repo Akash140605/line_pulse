@@ -20,11 +20,11 @@ import { useSharedState } from '../utils/sharedFilter';
 const card = 'rounded-md border border-slate-300 bg-white shadow-sm';
 const TABS = [
   { k: 'loss', label: 'Loss', unit: 'min', num: 'min', what: 'Reason', color: '#DC2626' },
-  { k: 'rej', label: 'Rejection', unit: 'pcs', num: 'qty', what: 'Defect', color: '#F97316' },
-  { k: 'rwk', label: 'Rework', unit: 'pcs', num: 'qty', what: 'Defect', color: '#2563EB' },
+  { k: 'rej', label: 'Rejection', unit: 'qty', num: 'qty', what: 'Defect', color: '#F97316' },
+  { k: 'rwk', label: 'Rework', unit: 'qty', num: 'qty', what: 'Defect', color: '#2563EB' },
 ];
 const hrsTxt = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${p2(Math.round(min % 60))} m` : `${Math.round(min)} min`);
-const valTxt = (t, v) => (t.unit === 'min' ? hrsTxt(v) : `${nf(v)} pcs`);
+const valTxt = (t, v) => (t.unit === 'min' ? hrsTxt(v) : `${nf(v)} qty`);
 const ent = (n) => `${n} entr${n === 1 ? 'y' : 'ies'}`;
 const atTxt = (s) => (s ? `${dmy(String(s).slice(0, 10))} ${String(s).slice(11, 16)}` : '—');
 
@@ -376,8 +376,8 @@ export default function EntryDashboardPage({ onOpen = null, canOpen = [] }) {
         </div>
         <div className={`grid grid-cols-2 gap-px bg-slate-200 ${F.rej.length ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
           <Kpi label="Loss" color={TABS[0].color} value={hrsTxt(total('loss'))} sub={ent(F.loss.length)} />
-          {F.rej.length > 0 && <Kpi label="Rejection" color={TABS[1].color} value={`${nf(total('rej'))} pcs`} sub={ent(F.rej.length)} />}
-          <Kpi label="Rework" color={TABS[2].color} value={`${nf(total('rwk'))} pcs`} sub={ent(F.rwk.length)} />
+          {F.rej.length > 0 && <Kpi label="Rejection" color={TABS[1].color} value={`${nf(total('rej'))} qty`} sub={ent(F.rej.length)} />}
+          <Kpi label="Rework" color={TABS[2].color} value={`${nf(total('rwk'))} qty`} sub={ent(F.rwk.length)} />
           <Kpi label="Hours filled" value={nf(F.hours)} sub="hours with an entry" />
           <Kpi label="Last entry" value={last ? `${last.by || '—'}` : '—'} sub={last ? atTxt(last.at) : 'nothing written'} />
         </div>

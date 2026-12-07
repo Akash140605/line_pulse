@@ -73,7 +73,7 @@ function HourStrip({ rows }) {
           const col = r.future ? 'transparent' : ST[st].bar;
           const h = (r.qty / max) * 100, p = r.planFull ? (r.planFull / max) * 100 : null;
           return (
-            <div key={r.hour} className="relative flex-1 h-full flex items-end" title={`${r.label}: ${r.qty} pcs${r.planFull ? ` · plan ${Math.round(r.plan ?? 0)}${r.running ? ' so far' : ''}` : ''}`}>
+            <div key={r.hour} className="relative flex-1 h-full flex items-end" title={`${r.label}: ${r.qty} qty${r.planFull ? ` · plan ${Math.round(r.plan ?? 0)}${r.running ? ' so far' : ''}` : ''}`}>
               {!r.future && <div className="w-full rounded-t-sm" style={{ height: `${Math.max(2, h)}%`, background: col, opacity: r.running ? 0.75 : 1 }} />}
               {r.future && <div className="w-full h-[2px] bg-slate-200" />}
               {p != null && !r.future && <div className="absolute left-[-1px] right-[-1px] h-[3px] bg-slate-900 rounded" style={{ bottom: `calc(${p}% - 1px)` }} />}
@@ -231,7 +231,7 @@ export default function CommandView({ settings: view = DEFAULT_VIEW }) {
       if (!t.ok) { out.push({ sev: 9, st: 'off', text: `${t.name} — no data from the line` }); continue; }
       if (t.backup) out.push({ sev: 8, st: 'off', text: `${t.name} — server offline, numbers are from ${t.backup.kind === 'snapshot' ? 'the last data read' : 'the backup copy'} (scans up to ${String(t.backup.upTo || '').slice(11, 16) || '—'})` });
       if (t.idleMin != null && t.idleMin >= 15 && nowMin < 21 * 60) out.push({ sev: 8, st: 'behind', text: `${t.name} — stopped, no scan for ${t.idleMin} min` });
-      if (t.st === 'behind') out.push({ sev: 5 + (100 - (t.pct || 0)) / 100, st: 'behind', text: `${t.name} — ${pctTxt(t.pct)} of plan, ${nf(t.short)} pcs short` });
+      if (t.st === 'behind') out.push({ sev: 5 + (100 - (t.pct || 0)) / 100, st: 'behind', text: `${t.name} — ${pctTxt(t.pct)} of plan, ${nf(t.short)} qty short` });
       else if (t.st === 'watch') out.push({ sev: 3, st: 'watch', text: `${t.name} — ${pctTxt(t.pct)} of plan, close` });
       if (t.model && !t.targetCycle) out.push({ sev: 2, st: 'none', text: `${t.name} — running model has no target` });
     }
@@ -256,13 +256,13 @@ export default function CommandView({ settings: view = DEFAULT_VIEW }) {
       {/* plant KPIs (tiles chosen on the Setup page) */}
       {V.showKpis && (() => {
         const k = [
-          kpiOn('produced') && <Kpi key="produced" label="Produced" value={nf(plant.actual)} sub="pieces, all lines" />,
+          kpiOn('produced') && <Kpi key="produced" label="Produced" value={nf(plant.actual)} sub="qty, all lines" />,
           kpiOn('plan') && <Kpi key="plan" label="Plan so far" value={nf(plant.plan)} sub={plant.plan == null ? 'set model targets' : 'up to now, lunch excluded'} />,
           kpiOn('achievement') && <Kpi key="ach" label="Achievement" value={pctTxt(plant.pct)} sub={ST[pSt].label} st={pSt} />,
-          kpiOn('short') && <Kpi key="short" label="Short" value={plant.short == null ? '—' : nf(plant.short)} sub="pieces below plan" st={plant.short > 0 ? pSt : plant.short === 0 ? 'ok' : null} />,
+          kpiOn('short') && <Kpi key="short" label="Short" value={plant.short == null ? '—' : nf(plant.short)} sub="qty below plan" st={plant.short > 0 ? pSt : plant.short === 0 ? 'ok' : null} />,
           kpiOn('lost') && <Kpi key="lost" label="Lost time" value={dur(plant.lost)} sub="line time" st={plant.lost > 0 ? pSt : plant.lost === 0 ? 'ok' : null} />,
           kpiOn('running') && (plant.rates
-            ? <Kpi key="rs" label="Loss today" value={rupees(plant.rs, { short: true })} sub="pieces + line time" st={plant.rs > 0 ? pSt : 'ok'} />
+            ? <Kpi key="rs" label="Loss today" value={rupees(plant.rs, { short: true })} sub="qty + line time" st={plant.rs > 0 ? pSt : 'ok'} />
             : <Kpi key="run" label="Lines running" value={`${plant.running} / ${plant.count}`} sub="scan in the last 15 min" st={plant.running === plant.count ? 'ok' : plant.running ? 'watch' : 'behind'} />),
         ].filter(Boolean);
         const cols = { 1: 'xl:grid-cols-1', 2: 'xl:grid-cols-2', 3: 'xl:grid-cols-3', 4: 'xl:grid-cols-4', 5: 'xl:grid-cols-5', 6: 'xl:grid-cols-6' }[k.length];

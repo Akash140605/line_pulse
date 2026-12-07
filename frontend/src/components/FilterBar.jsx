@@ -114,9 +114,9 @@ export default function FilterBar({
 
       <label
         className="ml-auto flex items-center gap-1.5 text-fs-12 font-bold text-slate-600"
-        title="Models with fewer than this many pieces across the selected range (rework, line setup, one-off scans) are excluded from cycle-time averages so they cannot skew the numbers."
+        title="Models with fewer than this many qty across the selected range (rework, line setup, one-off scans) are excluded from cycle-time averages so they cannot skew the numbers."
       >
-        <span>Min pcs</span>
+        <span>Min qty</span>
         <input
           type="number"
           min={1}

@@ -359,7 +359,7 @@ export default function ModelMasterPage({ readOnly = false }) {
           <div className="mt-3 max-h-[64vh] overflow-auto rounded-lg border border-slate-200">
             <fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
             <table className="w-full text-fs-13">
-              <thead className="sticky top-0 z-10 bg-slate-100"><tr className="text-left text-fs-12 text-slate-600">{['#', 'Company', 'Model', 'Cycle time (s)', 'Pcs / hr', 'Lines', ...EXTRA.map(([, l]) => l), 'Note', ''].map((h, i) => <th key={i} className="px-2 py-1.5 font-bold whitespace-nowrap">{h}</th>)}</tr></thead>
+              <thead className="sticky top-0 z-10 bg-slate-100"><tr className="text-left text-fs-12 text-slate-600">{['#', 'Company', 'Model', 'Cycle time (s)', 'Qty / hr', 'Lines', ...EXTRA.map(([, l]) => l), 'Note', ''].map((h, i) => <th key={i} className="px-2 py-1.5 font-bold whitespace-nowrap">{h}</th>)}</tr></thead>
               <tbody>
                 {shown.slice(0, limit).map((r, i) => {
                   const p = problems[r.id]; const changed = JSON.stringify(r) !== JSON.stringify(saved.find((x) => x.id === r.id));

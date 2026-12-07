@@ -13,10 +13,10 @@ function head(title, sub, width) {
 
 /** mx = lossMatrix(...); meta = { start, end }. Returns { fileName, sheets }. */
 export function lossMatrixWorkbook(mx, meta) {
-  const sub = `${dmy(meta.start)} to ${dmy(meta.end)} · ₹ = short pcs × ₹ per piece + lost time × ₹ per line-hour · days under 5 % of target not counted`;
+  const sub = `${dmy(meta.start)} to ${dmy(meta.end)} · ₹ = short qty × ₹ per unit + lost time × ₹ per line-hour · days under 5 % of target not counted`;
   // 1) line summary
-  const C1 = [['Line', 12], ['Actual (pcs)', 12], ['Target (pcs)', 12], ['Achievement (%)', 12], ['Short (pcs)', 11], ['Lost time (h)', 11],
-    ['₹ pieces', 14], ['₹ line time', 14], ['₹ total', 14], ['Rejected', 10], ['Days counted', 10], ['₹ / piece', 10], ['₹ / line-hour', 12]];
+  const C1 = [['Line', 12], ['Actual (qty)', 12], ['Target (qty)', 12], ['Achievement (%)', 12], ['Short (qty)', 11], ['Lost time (h)', 11],
+    ['₹ qty', 14], ['₹ line time', 14], ['₹ total', 14], ['Rejected', 10], ['Days counted', 10], ['₹ / qty', 10], ['₹ / line-hour', 12]];
   const s1 = head('Target and loss — line summary', sub, C1.length);
   const h1 = s1.rows.length + 1;
   s1.rows.push(C1.map(([h]) => ({ v: h, s: 'head' })));
@@ -31,7 +31,7 @@ export function lossMatrixWorkbook(mx, meta) {
   s1.rows.push(lineRow('Total', mx.grand, null, true));
 
   // 2) daily ₹ matrix
-  const C2 = [['Date', 12], ...mx.lines.map((l) => [`${l.name} ₹`, 14]), ['Total ₹', 14], ...mx.lines.map((l) => [`${l.name} short pcs`, 12]), ['Total short pcs', 12]];
+  const C2 = [['Date', 12], ...mx.lines.map((l) => [`${l.name} ₹`, 14]), ['Total ₹', 14], ...mx.lines.map((l) => [`${l.name} short qty`, 12]), ['Total short qty', 12]];
   const s2 = head('Daily loss in ₹ — lines side by side', sub, C2.length);
   const h2 = s2.rows.length + 1;
   s2.rows.push(C2.map(([h]) => ({ v: h, s: 'head' })));
@@ -42,8 +42,8 @@ export function lossMatrixWorkbook(mx, meta) {
     ...mx.lines.map((l) => ({ v: r0(l.total.short), s: 'totalInt' })), { v: r0(mx.grand.short), s: 'totalInt' }]);
 
   // 3) every line-day
-  const C3 = [['Date', 12], ['Line', 10], ['Actual (pcs)', 11], ['Target (pcs)', 11], ['Achievement (%)', 11], ['Short (pcs)', 10], ['Lost time (min)', 11],
-    ['₹ pieces', 13], ['₹ line time', 13], ['₹ total', 13], ['Rejected', 9], ['Pcs with target (%)', 12], ['Counted', 9]];
+  const C3 = [['Date', 12], ['Line', 10], ['Actual (qty)', 11], ['Target (qty)', 11], ['Achievement (%)', 11], ['Short (qty)', 10], ['Lost time (min)', 11],
+    ['₹ qty', 13], ['₹ line time', 13], ['₹ total', 13], ['Rejected', 9], ['Qty with target (%)', 12], ['Counted', 9]];
   const s3 = head('Daily loss — every line and day', sub, C3.length);
   const h3 = s3.rows.length + 1;
   s3.rows.push(C3.map(([h]) => ({ v: h, s: 'head' })));
@@ -72,7 +72,7 @@ export function mainWorkbook(lines, mx, meta) {
   const base = lossMatrixWorkbook(mx, meta);
   const ok = (lines || []).filter((l) => l.ok);
   const days = [...new Set(ok.flatMap((l) => (l.daily || []).map((r) => r.d)))].sort();
-  const C1 = [['Date', 12], ...ok.map((l) => [`${l.name} (pcs)`, 13]), ['Total (pcs)', 13], ...ok.map((l) => [`${l.name} rejected`, 12])];
+  const C1 = [['Date', 12], ...ok.map((l) => [`${l.name} (qty)`, 13]), ['Total (qty)', 13], ...ok.map((l) => [`${l.name} rejected`, 12])];
   const s1 = head('Daily production — all lines', meta.period || `${dmy(meta.start)} to ${dmy(meta.end)}`, C1.length);
   const h1 = s1.rows.length + 1;
   s1.rows.push(C1.map(([h]) => ({ v: h, s: 'head' })));

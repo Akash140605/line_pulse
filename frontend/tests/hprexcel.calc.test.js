@@ -28,7 +28,7 @@ describe('HPR: no target before the shift', () => {
   const rows = [{ hour: 8, qty: 20, extra: true, models: [{ mmId: 1, model: 'A', quantity: 20 }], entry: null }, row(10),
     { hour: 21, qty: 15, extra: true, models: [{ mmId: 2, model: 'B', quantity: 15 }], entry: null }];
   const H = hprHours({ rows, shift: MASTER, targets: T, date: '2026-11-24', line: '1' });
-  it('08-09: no target, pieces kept', () => {
+  it('08-09: no target, qty kept', () => {
     const e = H.find((h) => h.hour === 8);
     expect(e.target).toBe(null); expect(e.qty).toBe(20); expect(e.models[0].target).toBe(null);
     const n = H.find((h) => h.hour === 21);   // 21-22 at night after a 21:00 end: no target either

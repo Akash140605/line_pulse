@@ -501,14 +501,14 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
     <div className={`hm2 lp-hm-wrap rounded-xl bg-white shadow-sm ${tight ? 'p-1.5' : 'p-2'}`} style={{ border: '1px solid #E2E8F0' }}>
       {/* head: title, what the colours mean, min qty, help — one short row */}
       <div className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 pr-10">
-        <div className="min-w-0" title="Pieces of every hour and % of its plan · click a cell for its scans">
-          <h2 className="text-fs-15 font-extrabold text-slate-900">Hourly matrix <span className="text-fs-12 font-semibold normal-case text-slate-500">· pieces and % of plan · click a cell for its scans</span></h2>
+        <div className="min-w-0" title="Qty of every hour and % of its plan · click a cell for its scans">
+          <h2 className="text-fs-15 font-extrabold text-slate-900">Hourly matrix <span className="text-fs-12 font-semibold normal-case text-slate-500">· qty and % of plan · click a cell for its scans</span></h2>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fs-12 font-semibold text-slate-600" aria-label="Legend">
           {hasPlan ? <>{legend(SOFT.ok.bg, 'Plan reached (100%+)', { border: `1px solid ${SOFT.ok.edge}66` })}{legend(SOFT.close.bg, `${ACH_ORANGE_FROM}–99%`, { border: `1px solid ${SOFT.close.edge}66` })}{legend(SOFT.bad.bg, `Below ${ACH_ORANGE_FROM}%`, { border: `1px solid ${SOFT.bad.edge}66` })}</> : legend(NO_TONE.bg, 'No target', { border: '1px solid #CBD5E1' })}
           {legend('#F8FAFC', 'Outside shift — no plan', { border: '1px solid #CBD5E1' })}
           {legend('transparent', 'Running hour (plan so far)', { border: '2px dashed #1E3A8A' })}
-          {legend('transparent', `Below ${minQty} pcs — left out`, { border: '1.5px dashed #64748B' })}
+          {legend('transparent', `Below ${minQty} qty — left out`, { border: '1.5px dashed #64748B' })}
         </div>
         <div className="ml-auto flex items-center gap-1.5">
           <div className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-0.5">
@@ -573,7 +573,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                   </th>
                 );
               })}
-              <th className="hm2-h" style={{ position: 'sticky', top: 0, right: 0, zIndex: 30, width: 104 }} title="Average pieces per hour over the days, and the average cycle">Avg / hour</th>
+              <th className="hm2-h" style={{ position: 'sticky', top: 0, right: 0, zIndex: 30, width: 104 }} title="Average qty per hour over the days, and the average cycle">Avg / hour</th>
             </tr>
           </thead>
           <tbody>
@@ -619,9 +619,9 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                     const pc = plan && qty > 0 ? pctOf(ratio) : null;
                     const tip = [
                       `${fmtDate(date)} · ${isWork ? spec.label : hourRangeLabel(hour)}`,
-                      `${qty} pcs${qtyKnown == null && isWork ? ' (whole hour — lunch split still loading)' : ''}`,
+                      `${qty} qty${qtyKnown == null && isWork ? ' (whole hour — lunch split still loading)' : ''}`,
                       state === 'outside' ? 'Outside the shift: no plan' : state === 'future' ? 'Not started yet' : plan ? `Plan ${plan}${state === 'running' ? ` so far (of ${full} for the whole hour)` : ''} → ${pc ?? 0}%${pc >= 100 ? ' · reached' : ` · ${Math.max(0, plan - qty)} short`}` : 'No plan (no target cycle for these models)',
-                      below ? `Below ${minQty} pcs: left out of the totals` : '', rowOff ? 'Hour left out of the totals' : '',
+                      below ? `Below ${minQty} qty: left out of the totals` : '', rowOff ? 'Hour left out of the totals' : '',
                     ].filter(Boolean).join('\n');
                     return (
                       <td key={date} className="hm2-td" onMouseEnter={() => setHoverCell({ date, hour })} onMouseLeave={() => setHoverCell(null)}>
@@ -655,10 +655,10 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
           </tbody>
           <tfoot>
             {[
-              ['Total pcs', 'Pieces of the counted hours (hour ticked, not below the min qty)', (d) => nf0(dateStats[d]?.totalQty), nf0(grandStats.totalQty), () => '#0F172A'],
+              ['Total qty', 'Qty of the counted hours (hour ticked, not below the min qty)', (d) => nf0(dateStats[d]?.totalQty), nf0(grandStats.totalQty), () => '#0F172A'],
               ...(hasPlan ? [
                 ['Target', 'Plan of the same hours: each hour\'s model mix × its target cycle (the running hour: the minutes gone so far)', (d) => nf0(dayPA(d).pl), nf0(allPA.pl), () => '#0F172A'],
-                ['Achieved', 'Total pcs ÷ target of the counted hours', (d) => { const x = dayPA(d); return pctTxt(x.q, x.pl); }, pctTxt(allPA.q, allPA.pl), (d) => (d ? achColor(dayPA(d).q, dayPA(d).pl) : achColor(allPA.q, allPA.pl))],
+                ['Achieved', 'Total qty ÷ target of the counted hours', (d) => { const x = dayPA(d); return pctTxt(x.q, x.pl); }, pctTxt(allPA.q, allPA.pl), (d) => (d ? achColor(dayPA(d).q, dayPA(d).pl) : achColor(allPA.q, allPA.pl))],
               ] : []),
               ['Avg cycle', 'Average of the counted hours\' average cycle', (d) => (dateStats[d]?.avgCycle != null ? fmtSeconds(dateStats[d].avgCycle) : '—'), grandStats.avgCycle != null ? fmtSeconds(grandStats.avgCycle) : '—', () => '#0E7490'],
             ].map(([label, tip, val, all, color], i, arr) => {

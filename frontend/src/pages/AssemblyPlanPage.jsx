@@ -77,7 +77,7 @@ export default function AssemblyPlanPage() {
     try {
       const r = await api.saveOlePlan({ date, rows: clear ? [] : clean, clear });
       setSaved(r?.plan || null); if (clear) setRows([]); setDirty(false); setBad([]);
-      setMsg({ ok: true, text: clear ? `The plan of ${dmy(date)} is removed.` : `Saved: ${clean.length} rows, ${nf(T.all.plan)} pcs for ${dmy(date)}.` });
+      setMsg({ ok: true, text: clear ? `The plan of ${dmy(date)} is removed.` : `Saved: ${clean.length} rows, ${nf(T.all.plan)} qty for ${dmy(date)}.` });
     } catch (x) { setMsg({ ok: false, text: String(x.message || x) }); }
     setBusy('');
   };
@@ -163,7 +163,7 @@ export default function AssemblyPlanPage() {
         </table>
       </section>
       <p className="text-fs-12 text-slate-500">Time = plan × the Model master cycle time of the model; the line starts with its shift and the models run in the order of the table; lunch and tea breaks are not working time. * = model not in the Model master (the line&apos;s average cycle is used).</p>
-      <p className="text-fs-12 text-slate-500">The saved plan shows on the Live lines page for the admin only — after the hour bars of each line: the day&apos;s plan, pieces made, what should be made by this time and the %. It is not shown on the TV.</p>
+      <p className="text-fs-12 text-slate-500">The saved plan shows on the Live lines page for the admin only — after the hour bars of each line: the day&apos;s plan, qty made, what should be made by this time and the %. It is not shown on the TV.</p>
     </div>
   );
 }

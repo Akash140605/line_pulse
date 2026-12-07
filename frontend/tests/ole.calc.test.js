@@ -62,8 +62,8 @@ describe('one line, one day', () => {
     expect(h9.Q).toBeCloseTo(196 / 200);
     expect(h9.ole).toBeCloseTo((50 / 60) * (3000 / (50 * 60)) * (196 / 200));
   });
-  it('hour without pieces: A 100 %, P 0 → OLE 0', () => { expect(h10.qty).toBe(0); expect(h10.P).toBe(0); expect(h10.ole).toBe(0); });
-  it('day = sums of the hours, then the formulas; an hour after 21:00 with pieces is an extra hour that does not change OLE', () => {
+  it('hour without qty: A 100 %, P 0 → OLE 0', () => { expect(h10.qty).toBe(0); expect(h10.P).toBe(0); expect(h10.ole).toBe(0); });
+  it('day = sums of the hours, then the formulas; an hour after 21:00 with qty is an extra hour that does not change OLE', () => {
     setCfg0({ pMode: 'std' });
     const h21 = d.rows.find((r) => r.hour === 21);
     expect(h21.extra).toBe(true); expect(h21.qty).toBe(5); expect(h21.totalMin).toBeCloseTo(75 / 60, 1); expect(h21.P).toBeCloseTo(1, 1); expect(h21.A).toBe(1);
@@ -78,7 +78,7 @@ describe('one line, one day', () => {
     expect(d.outsideQty).toBe(0);
     setCfg0({ pMode: 'plan' });
   });
-  it('extra hour: entries are not used; an early hour counts its pieces', () => {
+  it('extra hour: entries are not used; an early hour counts its qty', () => {
     const x = oleLineDay({ hours, targets, entries: { 21: { stops: [{ reason: 'No plan', min: 45 }] } } }).rows.find((r) => r.hour === 21);
     expect(x.stopMin).toBe(0); expect(x.A).toBe(1);
     expect(oleLineDay({ hours: [{ hour: 8, quantity: 0, models: [] }], targets }).rows.some((r) => r.hour === 8)).toBe(false);
@@ -175,7 +175,7 @@ describe('reasons, departments, models', () => {
 });
 
 describe('performance only over models with a std cycle, model loss', () => {
-  it('a model without std cycle does not pull performance down (09–10 of Line 2: 153 pcs, 13 with std)', () => {
+  it('a model without std cycle does not pull performance down (09–10 of Line 2: 153 qty, 13 with std)', () => {
     const hrs = [{ hour: 9, quantity: 153, models: [{ mmId: 7, model: 'WT70', quantity: 13 }, { mmId: 99, model: 'NEW', quantity: 140 }] }];
     const d = oleLineDay({ hours: hrs, targets, entries: {}, nowMin: 9 * 60 + 54 });
     const r = d.rows[0];
@@ -183,7 +183,7 @@ describe('performance only over models with a std cycle, model loss', () => {
     expect(r.P).toBeCloseTo(195 / (54 * 60 * (13 / 153)));
     expect(r.P).toBeGreaterThan(0.5);
   });
-  it('no piece with a std cycle → no performance, no OLE (not 0 %)', () => {
+  it('no qty with a std cycle → no performance, no OLE (not 0 %)', () => {
     const r = oleLineDay({ hours: [{ hour: 9, quantity: 50, models: [{ mmId: 99, model: 'NEW', quantity: 50 }] }], targets, entries: {} }).rows[0];
     expect(r.P).toBe(null); expect(r.ole).toBe(null);
   });
@@ -229,7 +229,7 @@ describe('quality: FPY and RTY', () => {
     expect(m.WT70.fpy).toBeCloseTo(94 / 100); expect(m.WT80.fpy).toBe(1);
     expect(q.defects[0]).toEqual({ name: 'Wiring', rej: 0, rwk: 4, models: [{ name: 'WT70', rej: 0, rwk: 4, value: 4 }] });   // 20-11-2026: with its models
   });
-  it('no pieces → no yield', () => { const z = qualityOf([], ['LQC']); expect(z.fpy).toBe(null); expect(z.rty).toBe(null); });
+  it('no qty → no yield', () => { const z = qualityOf([], ['LQC']); expect(z.fpy).toBe(null); expect(z.rty).toBe(null); });
   it("admin's setup: order kept, a station out of RTY is not multiplied, an old name counts for the station", () => {
     const setup = [{ reason: 'Line QC', code: 'LQC', aliases: ['LQC'] }, { reason: 'FQC', code: 'FQC' }, { reason: 'OQC audit', code: 'OQC', rty: false, type: 'audit' }];
     const r2 = [...rows, { qty: 0, models: [], e: normEntry({ rejects: [{ station: 'OQC audit', reason: 'Cosmetic', qty: 5 }] }) }];
@@ -251,19 +251,19 @@ describe('quality: FPY and RTY', () => {
 
 describe('closed days: no OLE for a line that did not run', () => {
   const made = [{ hour: 9, quantity: 100, models: [{ mmId: 7, model: 'WT70', quantity: 100 }] }];
-  it('no piece and nothing entered → closed (idle), no time, no OLE', () => {
+  it('no qty and nothing entered → closed (idle), no time, no OLE', () => {
     const d = oleLineDay({ hours: [], targets });
     expect(d.closed).toBe('idle'); expect(d.total.totalMin).toBe(0); expect(d.total.ole).toBe(null);
   });
-  it('whole-day planned stop without pieces → closed (planned)', () => {
+  it('whole-day planned stop without qty → closed (planned)', () => {
     const d = oleLineDay({ hours: [], targets, dayOff: { reason: 'Holiday / weekly off' } });
     expect(d.closed).toBe('planned'); expect(d.total.totalMin).toBe(0); expect(d.dayOff.reason).toBe('Holiday / weekly off');
   });
-  it('no pieces but a breakdown entered → counted, OLE 0', () => {
+  it('no qty but a breakdown entered → counted, OLE 0', () => {
     const d = oleLineDay({ hours: [], targets, entries: { 9: { losses: [{ model: 'WT70', reason: 'Breakdown', min: 60 }] } } });
     expect(d.closed).toBe(null); expect(d.total.totalMin).toBe(60); expect(d.total.ole).toBe(0);   // up to the last hour with a loss entered
   });
-  it('a whole-day stop on a day with pieces is not used', () => {
+  it('a whole-day stop on a day with qty is not used', () => {
     const d = oleLineDay({ hours: made, targets, dayOff: { reason: 'No production plan' } });
     expect(d.closed).toBe(null); expect(d.dayOffIgnored).toBe(true); expect(d.total.qty).toBe(100); expect(d.total.totalMin).toBeGreaterThan(0);
   });
@@ -326,7 +326,7 @@ describe('losses by line and by department', () => {
     { key: 'c', date: '2026-11-05', line: '1', kind: 'loss', reason: 'Breakdown', dept: 'Maintenance', value: 1, unit: 'min' },
     { key: 'd', date: '2026-11-05', line: '2', kind: 'reject', reason: 'Water leak', dept: 'Production', value: 2, unit: 'pcs' },
   ];
-  it('by line: one row a line, in line order, with its minutes and pieces', () => {
+  it('by line: one row a line, in line order, with its minutes and qty', () => {
     const g = groupIssues(issues, {}, 'line');
     expect(g.map((x) => x.name)).toEqual(['Line 1', 'Line 2']);
     expect(g[0].lossMin).toBe(7); expect(g[1].lossMin).toBe(4); expect(g[1].rejQty).toBe(2);
@@ -380,7 +380,7 @@ describe('admin OLE formulas', () => {
     setOleConfig(std);
     expect(oleLineDay({ hours: h, targets: { 7: { cycle: 15 } } }).total.totalMin).toBe(60);
   });
-  it('more choices (18-11-2026): model loss in A or P, empty hour idle, no-std pieces at the average, final-check quality', () => {
+  it('more choices (18-11-2026): model loss in A or P, empty hour idle, no-std qty at the average, final-check quality', () => {
     const h = [{ hour: 9, quantity: 200, models: [{ mmId: 7, model: 'WT70', quantity: 150 }, { mmId: 99, model: 'NEW', quantity: 50 }] }, { hour: 10, quantity: 0, models: [] }];
     const ent = { 9: { losses: [{ model: 'WT70', reason: 'Breakdown', min: 10 }], rejects: [{ station: 'LQC', reason: 'x', qty: 3 }, { station: 'FQC', reason: 'y', qty: 2 }] } };
     const run = (c) => { setOleConfig({ ...std, aEnd: 'shiftEnd', ...c }); return oleLineDay({ hours: h, targets: { 7: { cycle: 15 } }, entries: ent }).rows; };
@@ -438,8 +438,8 @@ describe('admin: colours and time', () => {
     setOleConfig({ ...OLE_CFG_DEFAULT, good: 80, watch: 50 }); expect(okFrom()).toBe(0.8); expect(watchFrom()).toBe(0.5);
     setOleConfig({ ...OLE_CFG_DEFAULT }); expect(okFrom()).toBe(0.85); expect(watchFrom()).toBe(0.6);
   });
-  it('time: 6.3 h or 6h 18m', () => {
-    setOleConfig({ ...OLE_CFG_DEFAULT }); expect(hm2(378)).toBe('6.3 h'); expect(hm2(15)).toBe('0.3 h');
+  it('time: 6.30 h or 6h 18m (two digits after the point, 02-12-2026)', () => {
+    setOleConfig({ ...OLE_CFG_DEFAULT }); expect(hm2(378)).toBe('6.30 h'); expect(hm2(15)).toBe('0.25 h');
     setOleConfig({ ...OLE_CFG_DEFAULT, timeFmt: 'hm' }); expect(hm2(378)).toBe('6h 18m'); expect(hm2(15)).toBe('15m');
     setOleConfig({ ...OLE_CFG_DEFAULT });
   });
@@ -461,7 +461,7 @@ describe('quality counts the rework (25-11-2026)', () => {
 });
 
 // 26-11-2026: Quality shows the dismantled pieces with the rework (written on the rework rows), summed over hours
-describe('dismantled pieces', () => {
+describe('dismantled qty', () => {
   it('an hour counts the dismantle of its rework rows; a total adds the hours', () => {
     setCfg0({ ...DEF0 });
     const ent = { 9: { rework: [{ model: 'WT70', reason: 'Leak', qty: 5, dismantle: 2 }, { model: 'WT70', reason: 'Noise', qty: 3, dismantle: 1 }] }, 10: { rework: [{ model: 'WT70', reason: 'Leak', qty: 2, dismantle: 9 }] } };
@@ -476,7 +476,7 @@ describe('dismantled pieces', () => {
 
 // 26-11-2026: the good pieces shown beside Quality are the same pieces Q counts
 import { goodOf as goodOf0, oleSum as oleSum0 } from '../src/utils/ole';
-describe('good pieces = what Quality counts', () => {
+describe('good qty = what Quality counts', () => {
   it('rework counts (default): good = made − rejected − reworked, and Q = good ÷ made', () => {
     setCfg0({ ...DEF0, qMode: 'rejRework' });
     const t = { qty: 1000, rejects: 0, rework: 1 };

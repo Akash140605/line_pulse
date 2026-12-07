@@ -139,7 +139,7 @@ export default function ReportsPage() {
     for (const d of ctx.R.days || []) for (const l of made.lines) {
       const ole = (d.byLine?.[l]?.rows || []).reduce((a, r) => a + (r.future ? 0 : r.qty || 0), 0);
       const sr = dprD.find((x) => x.date === d.date && x.line === String(l))?.total || 0;
-      if (ole !== sr) out.push(`Line ${l} ${dmy(d.date)}: ${sr} serials vs ${ole} pcs`);
+      if (ole !== sr) out.push(`Line ${l} ${dmy(d.date)}: ${sr} serials vs ${ole} qty`);
     }
     return out;
   }, [dprD, ctx, made]);
@@ -244,20 +244,20 @@ export default function ReportsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-fs-16 font-extrabold text-slate-900">{title}</h3>
             <span className="rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-bold text-slate-700">{rows.length} rows · {cols.length} columns</span>
-            {rep.dpr && dprD && <span className="rounded bg-sky-50 px-2 py-0.5 text-fs-12 font-bold text-sky-800">{dprD.length} sheets (one per line and day) · {dprD.reduce((a, d) => a + d.total, 0).toLocaleString('en-IN')} pcs</span>}
+            {rep.dpr && dprD && <span className="rounded bg-sky-50 px-2 py-0.5 text-fs-12 font-bold text-sky-800">{dprD.length} sheets (one per line and day) · {dprD.reduce((a, d) => a + d.total, 0).toLocaleString('en-IN')} qty</span>}
             {rep.srl && srlD && <span className="rounded bg-sky-50 px-2 py-0.5 text-fs-12 font-bold text-sky-800" data-testid="srl-info">Summary + {srlD.lines.filter((l) => l.total).length} line sheets · {srlD.total.toLocaleString('en-IN')} scans</span>}
             {rep.srl && srlD && <label className="inline-flex items-center gap-1.5 text-fs-12 font-bold text-slate-700">Brand
               <select data-testid="srl-brand" value={srlBrand} onChange={(e) => setSrlBrand(e.target.value)} className="h-8 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-semibold">
                 <option value="">All brands</option>{srlD.brands.map((b) => <option key={b} value={b}>{b}</option>)}
               </select></label>}
-            {rep.cust && custD && <span className="rounded bg-sky-50 px-2 py-0.5 text-fs-12 font-bold text-sky-800">Summery + {custD.customers.length} customer sheets · {custD.total.toLocaleString('en-IN')} pcs</span>}
+            {rep.cust && custD && <span className="rounded bg-sky-50 px-2 py-0.5 text-fs-12 font-bold text-sky-800">Summery + {custD.customers.length} customer sheets · {custD.total.toLocaleString('en-IN')} qty</span>}
             <div className="ml-auto flex gap-2">
               <button type="button" onClick={excel} disabled={!rows.length || !cols.length} className={`${btn} border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Download size={15} />Excel</button>
               <button type="button" onClick={csv} disabled={!rows.length || !cols.length} className={`${btn} border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}><FileText size={15} />CSV</button>
               {rep.dpr && dprD && <button type="button" onClick={printDpr} disabled={!dprD.length} className={`${btn} border-slate-300 bg-white text-slate-800 hover:bg-slate-50`} data-testid="dpr-print"><Printer size={15} />Print</button>}
             </div>
           </div>
-          {rep.dpr && dprCheck.length > 0 && <p className="mt-2 text-fs-12 font-semibold text-amber-800" data-testid="dpr-check">Pieces differ from the line screens (a piece without a serial, or a serial scanned twice): {dprCheck.join(' · ')}</p>}
+          {rep.dpr && dprCheck.length > 0 && <p className="mt-2 text-fs-12 font-semibold text-amber-800" data-testid="dpr-check">Qty differ from the line screens (one without a serial, or a serial scanned twice): {dprCheck.join(' · ')}</p>}
           {!rows.length ? <p className="mt-3 text-fs-14 text-slate-500">Nothing in this period for these lines.</p> : (
             <div className="mt-3 max-h-[60vh] overflow-auto rounded-lg border border-slate-200">
               <table className="w-full text-fs-13">

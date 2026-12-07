@@ -83,7 +83,7 @@ export default function CustomerProductionPage() {
       {!C ? <PageLoader label="Reading the production" sub={periodText} /> : (
         <>
           <div className="lp-kpis grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Tile testid="cp-total" name="Pieces made" value={nf(C.total)} sub={`${groupNameOf(IDS)} · ${periodText}`} />
+            <Tile testid="cp-total" name="Qty made" value={nf(C.total)} sub={`${groupNameOf(IDS)} · ${periodText}`} />
             <Tile testid="cp-cust" name="Customers" value={nf(C.customers.length)} sub={C.customers[0] ? `Top: ${C.customers[0].name} · ${nf(C.customers[0].total)}` : '—'} />
             <Tile testid="cp-models" name="Models" value={nf(models)} sub="made in the period" />
             <Tile testid="cp-avg" name="Average / day" value={worked.length ? nf(Math.round(C.total / worked.length)) : '—'} sub={`${worked.length} day${worked.length === 1 ? '' : 's'} with production`} />
@@ -92,7 +92,7 @@ export default function CustomerProductionPage() {
 
           <div className={range.start !== range.end ? 'grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]' : 'grid gap-3'}>
             <section className={card} aria-label="Pieces by customer" title="Click a customer for its models and days">
-              <Title right={IDS.length > 1 ? <span className="inline-flex flex-wrap items-center gap-2">{IDS.map((l, i) => <span key={l} className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: (LINE_COLOR[l] || NAVY) }} />L{l}</span>)}</span> : `${C.customers.length} customers`}>Pieces by customer</Title>
+              <Title right={IDS.length > 1 ? <span className="inline-flex flex-wrap items-center gap-2">{IDS.map((l, i) => <span key={l} className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: (LINE_COLOR[l] || NAVY) }} />L{l}</span>)}</span> : `${C.customers.length} customers`}>Qty by customer</Title>
               {!top.length ? <p className="py-4 text-center text-fs-13 font-semibold text-slate-500">Nothing made in this period.</p> : (
                 <div className="flex flex-col gap-1" role="list">
                   {top.map((c) => (
@@ -115,9 +115,9 @@ export default function CustomerProductionPage() {
                 <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Show">
                   <button type="button" aria-pressed={!split} onClick={() => setSplit(false)} className={`px-2 py-0.5 text-fs-12 font-bold ${!split ? 'bg-blue-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>Total</button>
                   <button type="button" aria-pressed={split} onClick={() => setSplit(true)} className={`border-l border-slate-300 px-2 py-0.5 text-fs-12 font-bold ${split ? 'bg-blue-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>Line by line</button>
-                </span>}>Pieces made per day</Title>
+                </span>}>Qty made per day</Title>
               <p className="mb-1 text-fs-12 text-slate-600">
-                Number on each bar = pieces made that day ({groupNameOf(IDS)}). Dashed line = average {nf(avg)} / day.
+                Number on each bar = qty made that day ({groupNameOf(IDS)}). Dashed line = average {nf(avg)} / day.
               </p>
               {split && (
                 <div className="mb-1 flex flex-wrap gap-3 text-fs-12 font-semibold text-slate-700">
@@ -137,7 +137,7 @@ export default function CustomerProductionPage() {
                         return (
                           <div className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-fs-12 shadow">
                             <div className="font-bold text-slate-900">{x.title}</div>
-                            <div className="font-extrabold text-slate-900">Total {nf(x.total)} pcs</div>
+                            <div className="font-extrabold text-slate-900">Total {nf(x.total)} qty</div>
                             {C.lines.filter((l) => x[`L${l.line}`]).map((l) => <div key={l.line} className="text-slate-700">Line {l.line}: {nf(x[`L${l.line}`])}</div>)}
                           </div>
                         );
@@ -163,7 +163,7 @@ export default function CustomerProductionPage() {
 
           {IDS.length > 1 && C.customers.length > 0 && (
             <section className={card} aria-label="Customer by line">
-              <Title right="pieces · share of the customer · its models">Customer × line</Title>
+              <Title right="qty · share of the customer · its models">Customer × line</Title>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label="Pieces per customer and line">
                   <thead><tr className="bg-[#DCE6F2] text-[#1F3864]">
@@ -179,7 +179,7 @@ export default function CustomerProductionPage() {
                         <td className="px-2 py-1.5 text-right font-mono font-extrabold">{nf(c.total)}</td>
                         <td className="px-2 py-1.5 text-right font-mono">{C.total ? `${((c.total / C.total) * 100).toFixed(1)}%` : '—'}</td>
                         <td className="px-2 py-1.5 text-right font-mono">{c.models.length}</td>
-                        <td className="px-2 py-1.5 font-mono text-slate-700" title={c.models[0] ? `${c.models[0].model}: ${nf(c.models[0].total)} pcs` : ''}>{c.models[0] ? <>{c.models[0].model} <span className="text-fs-11 text-slate-500">{nf(c.models[0].total)}</span></> : '—'}</td>
+                        <td className="px-2 py-1.5 font-mono text-slate-700" title={c.models[0] ? `${c.models[0].model}: ${nf(c.models[0].total)} qty` : ''}>{c.models[0] ? <>{c.models[0].model} <span className="text-fs-11 text-slate-500">{nf(c.models[0].total)}</span></> : '—'}</td>
                       </tr>
                     ))}
                     <tr className="bg-slate-50 font-extrabold">
@@ -253,15 +253,15 @@ export default function CustomerProductionPage() {
               <MesDrawer title={cust.name} sub={`${groupNameOf(IDS)} · ${periodText}`} onClose={() => setCust(null)} label={`${cust.name} details`} width={60} fit bodyClass="p-3">
                 <div className="flex flex-col gap-3" data-testid="cp-cust-drawer">
                   <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-                    <Tile name="Pieces" value={nf(cust.total)} sub={C.total ? `${Math.round((cust.total / C.total) * 100)}% of all pieces` : ''} />
+                    <Tile name="Qty" value={nf(cust.total)} sub={C.total ? `${Math.round((cust.total / C.total) * 100)}% of all qty` : ''} />
                     <Tile name="Models" value={nf(cust.models.length)} sub={cust.models[0] ? `top ${cust.models[0].model}` : ''} />
                     <Tile name="Days" value={nf(ds.length)} sub={ds.length ? `${dmy(ds[0])} – ${dmy(ds[ds.length - 1])}` : ''} />
                     <Tile name="Lines" value={nf(IDS.filter((l) => cust.byLine?.[l]).length)} sub={IDS.filter((l) => cust.byLine?.[l]).map((l) => `L${l} ${nf(cust.byLine[l])}`).join(' · ')} />
                   </div>
                   <section>
-                    <Title right="pieces · days made · best day">Models</Title>
+                    <Title right="qty · days made · best day">Models</Title>
                     <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label={`${cust.name} models`}>
-                      <thead><tr>{['Model', 'Pieces', 'Share', 'Days', 'Best day'].map((h, i) => <th key={h} className={`${td} bg-slate-50 text-left font-extrabold ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+                      <thead><tr>{['Model', 'Qty', 'Share', 'Days', 'Best day'].map((h, i) => <th key={h} className={`${td} bg-slate-50 text-left font-extrabold ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
                       <tbody>
                         {cust.models.map((m) => {
                           const md = Object.entries(m.byDate).sort((a, b) => b[1] - a[1])[0];
@@ -279,7 +279,7 @@ export default function CustomerProductionPage() {
                     </table>
                   </section>
                   <section>
-                    <Title right="pieces made each day">Day by day</Title>
+                    <Title right="qty made each day">Day by day</Title>
                     <div className="flex flex-col gap-1">
                       {ds.map((d) => (
                         <div key={d} className="grid items-center gap-2 text-fs-13" style={{ gridTemplateColumns: '7rem minmax(0,1fr) 5rem' }}>

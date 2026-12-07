@@ -25,8 +25,8 @@ import { ct1 } from '../utils/ct';
  * Before saving, the page shows what each method would have given in a chosen period (target, achievement, loss).
  */
 const METHODS = {
-  A: { name: 'Most common cycle', short: 'A', text: 'The second in which the most pieces were made + allowance. Strictest target.', tone: 'border-slate-500 bg-slate-50 text-slate-950', dot: 'bg-slate-500' },
-  B: { name: '% of pieces within', short: 'B', text: 'The second within which the chosen % of pieces were made. Most reachable.', tone: 'border-sky-500 bg-sky-50 text-sky-950', dot: 'bg-sky-500' },
+  A: { name: 'Most common cycle', short: 'A', text: 'The second in which the most qty were made + allowance. Strictest target.', tone: 'border-slate-500 bg-slate-50 text-slate-950', dot: 'bg-slate-500' },
+  B: { name: '% of qty within', short: 'B', text: 'The second within which the chosen % of qty were made. Most reachable.', tone: 'border-sky-500 bg-sky-50 text-sky-950', dot: 'bg-sky-500' },
   C: { name: 'Average cycle', short: 'C', text: 'The average running cycle (stops left out). In between A and B.', tone: 'border-blue-500 bg-blue-50 text-blue-950', dot: 'bg-blue-500' },
   D: { name: 'Model master', short: 'D', text: 'The cycle time of the Model master (+ allowance). A model not in the master has no target (—).', tone: 'border-violet-500 bg-violet-50 text-violet-950', dot: 'bg-violet-500' },
 };
@@ -198,7 +198,7 @@ export default function LineTargetsPage({ canEdit = false }) {
                     <input type="number" min="0" max="30" step="0.5" disabled={!canEdit} aria-label={`Allowance seconds line ${v.line}`} value={d.add} onChange={(e) => setLine(v.line, { add: e.target.value })} className={`${inp} block mt-1`} />
                   </label>
                   {d.method === 'B' && (
-                    <label className="text-fs-13 font-semibold text-slate-700">B: % of pieces
+                    <label className="text-fs-13 font-semibold text-slate-700">B: % of qty
                       <input type="number" min="50" max="95" step="5" disabled={!canEdit} aria-label={`B percent line ${v.line}`} value={d.pct} onChange={(e) => setLine(v.line, { pct: e.target.value })} className={`${inp} block mt-1`} />
                     </label>
                   )}
@@ -209,7 +209,7 @@ export default function LineTargetsPage({ canEdit = false }) {
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full text-fs-13 tabular-nums" aria-label={`Line ${v.line} methods compared`}>
                     <thead><tr className="border-b-2 border-slate-300 text-left text-fs-12 text-slate-600">
-                      {['Method', 'Models', 'Target pcs', 'Made pcs', 'Achieved %', 'Short pcs', 'Loss time'].map((h) => <th key={h} className="px-2 py-1.5 font-semibold whitespace-nowrap">{h}</th>)}
+                      {['Method', 'Models', 'Target qty', 'Made qty', 'Achieved %', 'Short qty', 'Loss time'].map((h) => <th key={h} className="px-2 py-1.5 font-semibold whitespace-nowrap">{h}</th>)}
                     </tr></thead>
                     <tbody>
                       {Object.keys(METHODS).map((k) => {
@@ -237,7 +237,7 @@ export default function LineTargetsPage({ canEdit = false }) {
                   <div className="mt-2 max-h-72 overflow-auto">
                     <table className="w-full text-fs-13 tabular-nums" aria-label={`Line ${v.line} model targets`}>
                       <thead className="sticky top-0 bg-white"><tr className="border-b-2 border-slate-300 text-left text-slate-600">
-                        {['Model', 'Qty', 'A (s)', 'B (s)', 'C (s)', 'D master (s)', 'Target (s)', 'Target pcs/hr'].map((h) => <th key={h} className="px-2 py-1 font-semibold">{h}</th>)}
+                        {['Model', 'Qty', 'A (s)', 'B (s)', 'C (s)', 'D master (s)', 'Target (s)', 'Target qty/hr'].map((h) => <th key={h} className="px-2 py-1 font-semibold">{h}</th>)}
                       </tr></thead>
                       <tbody>
                         {v.rows.map((r) => {

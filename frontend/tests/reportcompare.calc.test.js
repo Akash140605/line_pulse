@@ -197,7 +197,7 @@ describe('the plant files', () => {
       const C = fileChecks(P, { rate: 65, otX: 2, otFrom: '18:00' });
       expect(C.every((c) => c.checked > 0 || !c.bad.length)).toBe(true);
       if (type === 'hpr') expect(C.find((c) => c.id === 'hr-loss').uses).toMatch(/Line 1: 96 people.*Line 3: 94 people.*Line 4: 80 people/);
-      if (type === 'rwk') expect(C.find((c) => c.id === 'rw-inr').uses).toMatch(/₹55 per piece/);
+      if (type === 'rwk') expect(C.find((c) => c.id === 'rw-inr').uses).toMatch(/₹55 per unit/);
       if (type === 'kpi') expect(C.find((c) => c.id === 'fty-rty').bad).toHaveLength(0);
     });
   }

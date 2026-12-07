@@ -62,7 +62,7 @@ function Histogram({ gaps, cap, a }) {
         ))}
       </div>
       <div className="flex gap-[3px] mt-0.5">{counts.map((_, i) => <span key={i} className={`flex-1 text-center text-fs-10 font-mono ${i + 1 === a ? 'font-extrabold text-slate-800' : 'text-slate-500'}`}>{i + 1}</span>)}</div>
-      <div className="text-fs-12 text-slate-600 mt-1">seconds per piece (a gap of 9.4 s counts in the 10 s bar) · orange = Method A, the second with the most pieces</div>
+      <div className="text-fs-12 text-slate-600 mt-1">seconds per unit (a gap of 9.4 s counts in the 10 s bar) · orange = Method A, the second with the most qty</div>
     </div>
   );
 }
@@ -271,9 +271,9 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
         <ol className="mt-3 grid gap-2 md:grid-cols-4 text-fs-14">
           {[
             ['1', 'Data', <>Every scan of the model from <b>{dmy(rule.from)}</b> to <b>{rule.to && rule.to < to ? dmy(rule.to) : 'today'}</b>, all lines{rule.to && rule.to < to ? ' (fixed: later days do not change the targets)' : ''}.</>],
-            ['2', 'Clean', <>Gap between two pieces of the same model. Only gaps <b>{rule.low}–{rule.cap} s</b> count (shorter = double scan / glitch, longer = stop, changeover, break) — both are eliminated.</>],
-            ['3', 'Method A', <>The whole second with the <b>most pieces</b> (needs at least {rule.min} valid gaps).</>],
-            ['4', 'Target', <>Target cycle = <b>the line's method + allowance</b> ({LINE_IDS.map((l) => { const c = lineCfg(rule, l); return `L${l} ${c.method}${c.method === 'B' ? ` ${c.pct}%` : ''} + ${c.add} s`; }).join(' · ')}) · target pcs/hr = 3600 ÷ target cycle · loss = target − actual. Change it on <b>Line target method</b>.</>],
+            ['2', 'Clean', <>Gap between two qty of the same model. Only gaps <b>{rule.low}–{rule.cap} s</b> count (shorter = double scan / glitch, longer = stop, changeover, break) — both are eliminated.</>],
+            ['3', 'Method A', <>The whole second with the <b>most qty</b> (needs at least {rule.min} valid gaps).</>],
+            ['4', 'Target', <>Target cycle = <b>the line's method + allowance</b> ({LINE_IDS.map((l) => { const c = lineCfg(rule, l); return `L${l} ${c.method}${c.method === 'B' ? ` ${c.pct}%` : ''} + ${c.add} s`; }).join(' · ')}) · target qty/hr = 3600 ÷ target cycle · loss = target − actual. Change it on <b>Line target method</b>.</>],
           ].map(([n, t, x]) => (
             <li key={n} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
               <div className="text-fs-13 font-extrabold text-blue-800">{n} · {t}</div>
@@ -314,7 +314,7 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
               <Check ok={autoReady ? badAuto.length === 0 && missingAuto.length === 0 : null} title="Target = the line's method + allowance for every model">
                 {badAuto.length || missingAuto.length ? <>{badAuto.length + missingAuto.length} model(s) differ: {[...badAuto, ...missingAuto].slice(0, 4).map((r) => `${r.model} (L${r.line})`).join(', ')} — press “Work out again”.</> : <>{withT.length} models checked, all equal.</>}
               </Check>
-              <Check ok={badPph.length === 0} title="Target pcs/hr = 3600 ÷ target cycle">{badPph.length ? `${badPph.length} model(s) off.` : `${withA.length} models checked.`}</Check>
+              <Check ok={badPph.length === 0} title="Target qty/hr = 3600 ÷ target cycle">{badPph.length ? `${badPph.length} model(s) off.` : `${withA.length} models checked.`}</Check>
               <Check ok={badForce.length === 0} title="Every screen uses the target in force (locked › automatic › saved)">{badForce.length ? `${badForce.length} model(s) differ: ${badForce.slice(0, 4).map((r) => r.model).join(', ')}.` : `${rows.filter((r) => r.inForce != null).length} models with a target, all as expected.`}</Check>
               {liveChecks.map(({ l, row, t, real }) => (
                 <Check key={l.line} ok={t != null && real != null ? true : null} title={`Line ${l.line} now: ${l.model || '—'}`}>
@@ -366,7 +366,7 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
             <div className="overflow-auto max-h-[620px]">
               <table className="w-full text-fs-14 tabular-nums" aria-label="Every model">
                 <thead className="sticky top-0 z-10 bg-white"><tr className="border-b-2 border-slate-300 text-left text-fs-13 text-slate-600">
-                  {['Line', 'Model · customer', 'Valid gaps', 'A: most common (s)', 'Line method', 'Target (s)', 'Target pcs/hr', 'In force (s)', 'Target source', ...(canEdit ? ['Lock a target'] : [])].map((h) => <th key={h} className="px-2.5 py-2 font-semibold whitespace-nowrap">{h}</th>)}
+                  {['Line', 'Model · customer', 'Valid gaps', 'A: most common (s)', 'Line method', 'Target (s)', 'Target qty/hr', 'In force (s)', 'Target source', ...(canEdit ? ['Lock a target'] : [])].map((h) => <th key={h} className="px-2.5 py-2 font-semibold whitespace-nowrap">{h}</th>)}
                 </tr></thead>
                 <tbody>
                   {shown.map((r) => {
@@ -404,11 +404,11 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
             <section className="rounded-2xl border-2 border-blue-200 bg-white shadow-sm p-4 sm:p-5" aria-label="Model calculation">
               <h3 className="text-fs-16 font-bold text-slate-900">{selRow.model} · Line {selRow.line} — calculation</h3>
               <ol className="mt-2 space-y-1 text-fs-14 text-slate-800 list-decimal pl-5">
-                <li>{nf(selRow.qty)} pieces since {dmy(rule.from)}; <b>{nf(selGaps.length)}</b> gaps between {rule.low} and {rule.cap} s are kept — eliminated: <b>{nf(selRow.belowLow)}</b> below {rule.low} s, <b>{nf(selRow.aboveCap)}</b> above {rule.cap} s.</li>
+                <li>{nf(selRow.qty)} qty since {dmy(rule.from)}; <b>{nf(selGaps.length)}</b> gaps between {rule.low} and {rule.cap} s are kept — eliminated: <b>{nf(selRow.belowLow)}</b> below {rule.low} s, <b>{nf(selRow.aboveCap)}</b> above {rule.cap} s.</li>
                 {selRow.A ? (
                   <>
-                    <li>Most pieces were made in the <b>{selRow.A.sec} s</b> bar → Method A = {d1(selRow.A.sec)} s ({d1(selRow.A.share)}% of the kept gaps were {d1(selRow.A.sec)} s or faster).</li>
-                    <li>Line {selRow.line} uses <b>Method {selRow.cfg.method}</b>{selRow.cfg.method === 'B' ? ` (${selRow.cfg.pct}% rule)` : ''}: {d1(selRow[selRow.cfg.method]?.sec)} s + {selRow.cfg.add} s allowance = <b>{d1(selRow.expect)} s</b> → target = 3600 ÷ {d1(selRow.expect)} = <b>{nf(selRow.expect ? 3600 / selRow.expect : null)} pcs/hr</b>. (A {d1(selRow.A.sec)} s · B {d1(selRow.B?.sec)} s · C {d1(selRow.C?.sec)} s)</li>
+                    <li>Most qty were made in the <b>{selRow.A.sec} s</b> bar → Method A = {d1(selRow.A.sec)} s ({d1(selRow.A.share)}% of the kept gaps were {d1(selRow.A.sec)} s or faster).</li>
+                    <li>Line {selRow.line} uses <b>Method {selRow.cfg.method}</b>{selRow.cfg.method === 'B' ? ` (${selRow.cfg.pct}% rule)` : ''}: {d1(selRow[selRow.cfg.method]?.sec)} s + {selRow.cfg.add} s allowance = <b>{d1(selRow.expect)} s</b> → target = 3600 ÷ {d1(selRow.expect)} = <b>{nf(selRow.expect ? 3600 / selRow.expect : null)} qty/hr</b>. (A {d1(selRow.A.sec)} s · B {d1(selRow.B?.sec)} s · C {d1(selRow.C?.sec)} s)</li>
                   </>
                 ) : <li>Fewer than {rule.min} valid gaps: no automatic target — the saved target is used{selRow.saved != null ? ` (${d1(selRow.saved)} s)` : ' (none saved)'}.</li>}
                 <li>In force on every screen: <b>{selRow.inForce != null ? `${d1(selRow.inForce)} s` : 'no target'}</b> ({SRC[selRow.src][0]}).</li>

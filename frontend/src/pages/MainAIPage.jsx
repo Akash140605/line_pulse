@@ -137,7 +137,7 @@ export default function MainAIPage({ today }) {
                       <>
                         <div className="mt-2 flex items-baseline gap-2">
                           <span className="font-mono text-fs-24 font-bold">{nf(d?.actual ?? 0)}</span>
-                          <span className="text-fs-13 text-slate-600">{d?.target != null ? `of ${nf(d.target)} target · ${pc(d.pct)}` : 'pcs · no target'}</span>
+                          <span className="text-fs-13 text-slate-600">{d?.target != null ? `of ${nf(d.target)} target · ${pc(d.pct)}` : 'qty · no target'}</span>
                         </div>
                         <div className="mt-1 h-2 rounded bg-slate-100"><div className={`h-2 rounded ${d?.pct >= 100 ? 'bg-sky-500' : d?.pct >= 90 ? 'bg-slate-500' : 'bg-red-500'}`} style={{ width: `${w}%` }} /></div>
                         <div className="mt-2 grid grid-cols-3 gap-2 text-fs-12">
@@ -154,7 +154,7 @@ export default function MainAIPage({ today }) {
               })}
             </div>
             <div className="mt-3 text-fs-13 text-slate-700">
-              Period {ctx.range.start} → {ctx.range.end}: <b>{nf(b.period.actual)}</b> pcs{b.period.target ? <>; lines with targets <b>{nf(b.period.actualPlanned)}</b> of <b>{nf(b.period.target)}</b> ({pc(b.period.pct)}), short <b>{nf(b.period.short)}</b></> : ''}{b.period.rsTotal != null ? <>, loss <b className="text-red-700">{rupees(b.period.rsTotal)}</b></> : ''}.
+              Period {ctx.range.start} → {ctx.range.end}: <b>{nf(b.period.actual)}</b> qty{b.period.target ? <>; lines with targets <b>{nf(b.period.actualPlanned)}</b> of <b>{nf(b.period.target)}</b> ({pc(b.period.pct)}), short <b>{nf(b.period.short)}</b></> : ''}{b.period.rsTotal != null ? <>, loss <b className="text-red-700">{rupees(b.period.rsTotal)}</b></> : ''}.
             </div>
           </Card>
 
@@ -163,7 +163,7 @@ export default function MainAIPage({ today }) {
               {[...b.actions, ...(ins?.actions || [])].map((a, i) => (
                 <li key={a.key} className="flex items-start gap-3 rounded-lg border border-slate-200 px-3 py-2">
                   <span className="shrink-0 h-6 w-6 rounded-full bg-dixon-navy text-white text-fs-12 font-bold flex items-center justify-center">{i + 1}</span>
-                  <div className="min-w-0"><div className="text-fs-14 font-bold text-slate-900">{a.title}{a.rs != null ? <span className="ml-2 font-mono text-fs-13 text-red-700">{rupees(a.rs)}</span> : a.gain >= 1 ? <span className="ml-2 font-mono text-fs-13 text-red-700">{nf(a.gain)} pcs</span> : null}</div><div className="text-fs-13 text-slate-700 leading-snug">{a.detail}</div></div>
+                  <div className="min-w-0"><div className="text-fs-14 font-bold text-slate-900">{a.title}{a.rs != null ? <span className="ml-2 font-mono text-fs-13 text-red-700">{rupees(a.rs)}</span> : a.gain >= 1 ? <span className="ml-2 font-mono text-fs-13 text-red-700">{nf(a.gain)} qty</span> : null}</div><div className="text-fs-13 text-slate-700 leading-snug">{a.detail}</div></div>
                 </li>
               ))}
               {!b.actions.length && !(ins?.actions || []).length && <li className="text-fs-14 text-slate-700">Nothing urgent — all lines are on target.</li>}
@@ -212,16 +212,16 @@ function EntriesCard({ x }) {
     <Card title="Losses & quality — this week vs last week" sub={`From the Loss / Quality entry pages: ${x.week.from} → ${x.week.to} against ${x.week.prevFrom} → ${x.week.prevTo}.`}>
       <div className="mt-2 flex flex-wrap gap-1.5 text-fs-12 font-semibold" aria-label="Entries totals">
         <span className="rounded-full bg-slate-100 px-2 py-0.5">Loss {tot('loss', 'min')}</span>
-        {x.rejects?.length > 0 && <span className="rounded-full bg-slate-100 px-2 py-0.5">Rejection {tot('reject', 'pcs')}</span>}
-        <span className="rounded-full bg-slate-100 px-2 py-0.5">Rework {tot('rework', 'pcs')}</span>
+        {x.rejects?.length > 0 && <span className="rounded-full bg-slate-100 px-2 py-0.5">Rejection {tot('reject', 'qty')}</span>}
+        <span className="rounded-full bg-slate-100 px-2 py-0.5">Rework {tot('rework', 'qty')}</span>
         <span className={`rounded-full px-2 py-0.5 ${x.pending ? 'bg-red-100 text-red-800' : 'bg-slate-100'}`}>{x.pending} without RCA (30 days)</span>
         <span className={`rounded-full px-2 py-0.5 ${x.overdue ? 'bg-red-100 text-red-800' : 'bg-slate-100'}`}>{x.overdue} RCA overdue</span>
         <span className={`rounded-full px-2 py-0.5 ${x.stuck.length ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`}>{x.stuck.length} action{x.stuck.length === 1 ? '' : 's'} not working</span>
       </div>
       <div className={`mt-3 grid gap-4 ${x.rejects?.length ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
         <T title="Loss reasons" rows={x.losses} unit="min" />
-        {x.rejects?.length > 0 && <T title="Rejection defects" rows={x.rejects} unit="pcs" />}
-        <T title="Rework defects" rows={x.rework} unit="pcs" />
+        {x.rejects?.length > 0 && <T title="Rejection defects" rows={x.rejects} unit="qty" />}
+        <T title="Rework defects" rows={x.rework} unit="qty" />
       </div>
       {x.stuck.length > 0 && (
         <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-fs-13 text-red-900" aria-label="RCA actions not working">

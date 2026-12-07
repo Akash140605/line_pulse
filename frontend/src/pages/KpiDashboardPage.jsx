@@ -142,9 +142,9 @@ export default function KpiDashboardPage() {
         <div ref={bodyRef} className="flex flex-col gap-3">
           {/* the period in boxes (as the Summary's columns) */}
           <section className="lp-kpis grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6" aria-label="KPIs of the period">
-            <Tile testid="kpi-prod" name="Production" actual={T.qty} target={T.plan} fmt={nf} unit="pcs" sub={T.ach != null ? <>Achieved <b className={`font-mono ${tone(T.ach, 100)}`}>{T.ach.toFixed(1)}%</b></> : 'No plan'} />
-            <Tile testid="kpi-uph" name="UPH" actual={T.uphA} target={T.uphT} sub="pieces per hour" />
-            <Tile testid="kpi-upph" name="UPPH" actual={T.upphA} target={T.upphT} fmt={d2} sub={T.manHours ? `pieces per man-hour · ${nf(T.manHours)} man-hr` : 'needs the manpower of the morning entry'} />
+            <Tile testid="kpi-prod" name="Production" actual={T.qty} target={T.plan} fmt={nf} unit="qty" sub={T.ach != null ? <>Achieved <b className={`font-mono ${tone(T.ach, 100)}`}>{T.ach.toFixed(1)}%</b></> : 'No plan'} />
+            <Tile testid="kpi-uph" name="UPH" actual={T.uphA} target={T.uphT} sub="qty per hour" />
+            <Tile testid="kpi-upph" name="UPPH" actual={T.upphA} target={T.upphT} fmt={d2} sub={T.manHours ? `qty per man-hour · ${nf(T.manHours)} man-hr` : 'needs the manpower of the morning entry'} />
             <Tile testid="kpi-rty" name="RTY" actual={T.rty} target={KPI_RTY_TARGET} fmt={(v) => (v == null ? '—' : `${v.toFixed(2)}%`)} sub="average of the line-days" />
             <Tile testid="kpi-mp" name="Manpower" actual={MP.last?.total ?? null} fmt={nf} unit="persons" sub={<>{MP.last ? `at open, ${dmy(MP.last.date)}` : 'No morning entry'}{MP.stdTot ? <> · std <b className="font-mono">{nf(MP.stdTot)}</b></> : null}{MP.avg ? <> · avg <b className="font-mono">{nf(MP.avg)}</b></> : null}</>} />
             <Tile testid="kpi-ot" name="Actual OT" actual={E.otPlan == null && E.otUnplan == null ? null : ot} fmt={(v) => (v == null ? '—' : v.toLocaleString('en-IN', { maximumFractionDigits: 1 }))} unit="man-hr" sub={E.otPlan == null && E.otUnplan == null ? 'KPI entry not filled' : <>Planned <b className="font-mono">{d1(E.otPlan ?? 0)}</b> · Unplanned <b className="font-mono">{d1(E.otUnplan ?? 0)}</b></>} />
@@ -266,7 +266,7 @@ export default function KpiDashboardPage() {
                 </div>
               </section>
               <section className={card} aria-label="UPPH by day">
-                <Title right="pieces per man-hour">UPPH — target vs actual</Title>
+                <Title right="qty per man-hour">UPPH — target vs actual</Title>
                 {!trend.some((r) => r.upphA != null) ? <p className="grid h-[240px] place-items-center text-center text-fs-14 font-semibold text-slate-500">UPPH needs the manpower of the Morning entry for these days.</p> : <div className="h-[240px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={trend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>

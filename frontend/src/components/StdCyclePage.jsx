@@ -212,8 +212,8 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
 
           <NumField label="Minimum cycle (s)" value={minSec} step={0.5} onChange={setMinSec} />
           <NumField label="Maximum cycle (s)" value={maxSec} step={1} onChange={setMaxSec} />
-          <NumField label="Minimum pieces per run" value={minPieces} step={10} onChange={setMinPieces} />
-          <NumField label="Rework pieces allowed" value={maxRework} step={1} onChange={setMaxRework} />
+          <NumField label="Minimum qty per run" value={minPieces} step={10} onChange={setMinPieces} />
+          <NumField label="Rework qty allowed" value={maxRework} step={1} onChange={setMaxRework} />
           <NumField label="Stop threshold (s)" value={breakSec} step={30} onChange={setBreakSec} />
         </div>
         
@@ -259,21 +259,21 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
           </div>
 
           <div className="sc-up sc-hover" style={{ animationDelay: '140ms' }}>
-            <Card title="Method B — Continuous run" sub={`Runs of at least ${minPieces} pieces; up to ${maxRework} rework pieces ignored per run`}
-              formula={`cycle = Σ gaps with no rework and within [${minSec} s, ${maxSec} s] ÷ count · a run is valid when pieces ≥ ${minPieces} · a run ends at a gap above ${breakSec} s or at more than ${maxRework} rework pieces`}>
+            <Card title="Method B — Continuous run" sub={`Runs of at least ${minPieces} qty; up to ${maxRework} rework qty ignored per run`}
+              formula={`cycle = Σ gaps with no rework and within [${minSec} s, ${maxSec} s] ÷ count · a run is valid when qty ≥ ${minPieces} · a run ends at a gap above ${breakSec} s or at more than ${maxRework} rework qty`}>
               <div className="rounded-xl bg-gradient-to-br from-blue-50 to-white border border-blue-200 px-4 py-4">
                 <div className="text-fs-12 uppercase tracking-wide font-extrabold text-blue-700">Standard cycle time · rework excluded</div>
                 <div className="font-mono tabular-nums text-fs-40 leading-none font-extrabold text-blue-800 mt-1">
                   {bClean == null ? '—' : bClean.toFixed(2)}<span className="text-fs-20 font-bold text-slate-600"> s</span>
                 </div>
                 <div className="text-fs-13 font-semibold text-slate-600 mt-1">
-                  {int(S.validRuns)} valid of {int(S.totalRuns)} runs · {int(S.pieces)} pieces · including rework time: {f1(S.incl)} s
+                  {int(S.validRuns)} valid of {int(S.totalRuns)} runs · {int(S.pieces)} qty · including rework time: {f1(S.incl)} s
                 </div>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
-                <Stat label="Valid runs" value={int(S.validRuns)} sub={`≥ ${minPieces} pieces`} bar="bg-blue-500" />
+                <Stat label="Valid runs" value={int(S.validRuns)} sub={`≥ ${minPieces} qty`} bar="bg-blue-500" />
                 <Stat label="Qty" value={int(S.pieces)} sub="in valid runs" bar="bg-blue-500" />
-                <Stat label="Rework excluded" value={int(S.rework)} sub="other-model pieces" bar="bg-slate-500" />
+                <Stat label="Rework excluded" value={int(S.rework)} sub="other-model qty" bar="bg-slate-500" />
                 <Stat label="Median run" value={`${f1(S.medianRun)} s`} sub="per-run cycle" bar="bg-sky-500" />
               </div>
             </Card>
@@ -321,8 +321,8 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
 
           <div className="xl:col-span-6 sc-up" style={{ animationDelay: '320ms' }}>
             <Card title="Method B — Runs"
-              sub={`${int(S.totalRuns)} runs found; ${int(shortRuns)} shorter than ${minPieces} pieces are excluded from the standard`}
-              formula="rework = other-model pieces between two pieces of this model (excluded from the cycle) · clean cycle = gaps without rework ÷ count">
+              sub={`${int(S.totalRuns)} runs found; ${int(shortRuns)} shorter than ${minPieces} qty are excluded from the standard`}
+              formula="rework = other-model qty between two qty of this model (excluded from the cycle) · clean cycle = gaps without rework ÷ count">
               {runs.length ? (
                 <div className="max-h-[300px] overflow-auto rounded-lg border border-slate-200">
                   <table className="w-full text-fs-13 tabular-nums">

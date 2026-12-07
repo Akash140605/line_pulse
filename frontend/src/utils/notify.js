@@ -73,7 +73,7 @@ export function buildNotices({ date, nowMin, rows = null, lineSet = {}, entries 
     if (want('noCycle') && autoReady) {
       const tg = Object.fromEntries(Object.entries(lineSet).map(([l, s]) => [l, s?.targets || {}]));
       for (const m of missingOf(rows, tg)) {
-        push('noCycle', m.line, { id: `noCycle|${date}|${m.line}|${m.mmId}`, at: nowMin, title: `${nameOf(m.line)}: cycle time missing`, text: `${m.company ? `${m.company} · ` : ''}${m.model} (${nf(m.qty)} pcs today) has no cycle time. Please enter it in the Model master.` });
+        push('noCycle', m.line, { id: `noCycle|${date}|${m.line}|${m.mmId}`, at: nowMin, title: `${nameOf(m.line)}: cycle time missing`, text: `${m.company ? `${m.company} · ` : ''}${m.model} (${nf(m.qty)} qty today) has no cycle time. Please enter it in the Model master.` });
       }
     }
     for (const r of rows) {
@@ -87,10 +87,10 @@ export function buildNotices({ date, nowMin, rows = null, lineSet = {}, entries 
         if (end > nowMin || workSecInHour(S.shift, hr) <= 0) continue;
         const qty = Number(h.quantity) || 0; const t = plan?.targets?.[hr];
         if (want('lowHour') && t > 0 && qty < t * (R.lowHour.pct / 100)) {
-          push('lowHour', L, { id: `lowHour|${date}|${L}|${hr}`, at: end, title: `${nameOf(L)}, ${span(hr)}: below target`, text: `${nf(qty)} of ${nf(t)} pcs produced (${Math.floor((qty / t) * 100)}% of target).` });
+          push('lowHour', L, { id: `lowHour|${date}|${L}|${hr}`, at: end, title: `${nameOf(L)}, ${span(hr)}: below target`, text: `${nf(qty)} of ${nf(t)} qty produced (${Math.floor((qty / t) * 100)}% of target).` });
         }
         if (want('lossPending') && entries && (last == null || hr <= last) && t > 0 && qty < t && nowMin >= end + R.lossPending.min && !entries[`${date}|${L}|${hr}`]) {
-          push('lossPending', L, { id: `lossPending|${date}|${L}|${hr}`, at: end + R.lossPending.min, title: `${nameOf(L)}, ${span(hr)}: loss entry pending`, text: `${nf(t - qty)} pcs short of target. Please record the reason in the Loss entry.` });
+          push('lossPending', L, { id: `lossPending|${date}|${L}|${hr}`, at: end + R.lossPending.min, title: `${nameOf(L)}, ${span(hr)}: loss entry pending`, text: `${nf(t - qty)} qty short of target. Please record the reason in the Loss entry.` });
         }
       }
     }
@@ -113,7 +113,7 @@ export function buildNotices({ date, nowMin, rows = null, lineSet = {}, entries 
       by[L] = (by[L] || 0) + (Array.isArray(rj) ? rj.reduce((a, x) => a + (Number(x?.qty) || 0), 0) : (Number(rj) || 0));
     }
     for (const [L, n] of Object.entries(by)) {
-      if (n > R.rejects.pcs) push('rejects', L, { id: `rejects|${date}|${L}|${Math.floor(n / Math.max(1, R.rejects.pcs))}`, at: nowMin, title: `${nameOf(L)}: high rejection`, text: `${nf(n)} pieces rejected today (limit ${nf(R.rejects.pcs)}).` });
+      if (n > R.rejects.pcs) push('rejects', L, { id: `rejects|${date}|${L}|${Math.floor(n / Math.max(1, R.rejects.pcs))}`, at: nowMin, title: `${nameOf(L)}: high rejection`, text: `${nf(n)} qty rejected today (limit ${nf(R.rejects.pcs)}).` });
     }
   }
   // 27-11-2026: the CAPA loop — late steps and defects that came back, one alert per line (its own department for a dept login)

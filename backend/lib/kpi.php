@@ -91,7 +91,7 @@ const KPI_COLLECTIONS = [
         ['k' => 'values', 'label' => 'Values (e.g. HV 1.5 kV, IR 120 MΩ)', 'type' => 'text'],
         ['k' => 'note', 'label' => 'Note', 'type' => 'text'],
     ]],
-    'fpa' => ['page' => 'kpitest', 'label' => 'FPA / LPA audit (first / last piece approval)', 'fields' => [
+    'fpa' => ['page' => 'kpitest', 'label' => 'FPA / LPA audit (first / last unit approval)', 'fields' => [
         ['k' => 'shift', 'label' => 'Shift', 'type' => 'shift'],
         ['k' => 'type', 'label' => 'Type', 'type' => 'select', 'opts' => ['FPA', 'LPA'], 'req' => true],
         ['k' => 'trigger', 'label' => 'For', 'type' => 'select', 'opts' => ['Shift start', 'Model change', 'Shift end']],

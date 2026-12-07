@@ -39,7 +39,7 @@ describe('rca action effectiveness', () => {
     expect(by['Power cut'].before).toBe(20); expect(by['Power cut'].after).toBe(0); expect(by['Power cut'].status).toBe('effective');
   });
   it('too early: fewer than 3 working days after the action', () => { expect(by['Material shortage'].status).toBe('early'); });
-  it('came back: nothing before the action, loss after', () => { expect(by['No power'].status).toBe('new'); expect(by['No power'].unit).toBe('pcs'); });
+  it('came back: nothing before the action, loss after', () => { expect(by['No power'].status).toBe('new'); expect(by['No power'].unit).toBe('qty'); });
   it('reasons without an action and planned stops are left out; not effective first', () => {
     expect(by['Minor stops']).toBeUndefined(); expect(by['Tea break']).toBeUndefined();
     expect(R[0].reason).toBe('Breakdown');

@@ -72,7 +72,7 @@ export default function CapaVerifyPage({ isAdmin = true }) {
       const daysAfter = aFrom <= aTo ? Math.round((new Date(`${aTo}T00:00:00Z`) - new Date(`${aFrom}T00:00:00Z`)) / 864e5) + 1 : 0;
       const vs = verifyState(r);
       const due = vs === 'toverify' && !!(r.targetDate || r.closeDate) && (r.closeDate || r.targetDate) <= today;
-      return { ...r, dept: deptName(r.dept) || guessDept(r.kind, r.reason), unit: r.kind === 'stop' || r.kind === 'loss' ? 'min' : 'pcs', before, after, daysAfter, vs, due, nWhy: (r.whys || []).filter(Boolean).length };
+      return { ...r, dept: deptName(r.dept) || guessDept(r.kind, r.reason), unit: r.kind === 'stop' || r.kind === 'loss' ? 'min' : 'qty', before, after, daysAfter, vs, due, nWhy: (r.whys || []).filter(Boolean).length };
     }).sort((a, b) => (b.due - a.due) || ((a.vs === 'toverify' ? 0 : 1) - (b.vs === 'toverify' ? 0 : 1)) || b.date.localeCompare(a.date));
   }, [data, range.start, range.end, IDS.join(), today]); // eslint-disable-line react-hooks/exhaustive-deps
 

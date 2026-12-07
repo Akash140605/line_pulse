@@ -25,7 +25,7 @@ const dmy = (s) => { const [y, m, d] = String(s || '').split('-'); return d ? `$
 /* one colour per method, used the same way everywhere on the page */
 const M = {
   A: { name: 'Method A', get hint() { const w = vw(); return `most common cycle (gaps ${w.lo}–${w.cap} s) + ${METHOD_DEFAULTS.addA} s = target`; }, band: 'bg-blue-50 text-blue-900', dot: 'bg-blue-600', text: 'text-blue-800' },
-  B: { name: 'Method B', get hint() { const w = vw(); return `${METHOD_DEFAULTS.pctB} % of pieces within (valid scans, gaps ${w.lo}–${w.cap} s)`; }, band: 'bg-sky-50 text-sky-900', dot: 'bg-sky-600', text: 'text-sky-800' },
+  B: { name: 'Method B', get hint() { const w = vw(); return `${METHOD_DEFAULTS.pctB} % of qty within (valid scans, gaps ${w.lo}–${w.cap} s)`; }, band: 'bg-sky-50 text-sky-900', dot: 'bg-sky-600', text: 'text-sky-800' },
   C: { name: 'Method C', get hint() { const w = vw(); return `control chart average (gaps ${w.lo}–${w.cap} s)`; }, band: 'bg-blue-50 text-blue-900', dot: 'bg-blue-600', text: 'text-blue-800' },
 };
 
@@ -165,7 +165,7 @@ export default function MainModelsPage({ latestDate }) {
           {/* ── key numbers ── */}
           <section aria-label="Summary" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Kpi label="Models" value={nf(rows.length)} sub={filtered ? `of ${nf(rowsAll.length)} in the period` : `${coOpts.length} customers`} />
-            <Kpi label="Qty (pcs)" value={nf(tot)} sub="All scans in the period" />
+            <Kpi label="Qty (qty)" value={nf(tot)} sub="All scans in the period" />
             <Kpi label={`Qty valid (${LOW}–${CAP} s)`} value={nf(totKept)} sub={tot ? `${d1((totKept / tot) * 100)} % of the qty kept` : ''} accent="border-l-blue-600" />
             <Kpi label="Max achieved CT %" value={wShare == null ? '—' : `${d1(wShare)} %`} sub="Weighted by valid scans" />
           </section>
@@ -195,9 +195,9 @@ export default function MainModelsPage({ latestDate }) {
                     <Th k="qty" className="border-l border-slate-200">Qty</Th>
                     <Th k="kept">Qty valid ({LOW}–{CAP} s)</Th>
                     <Th k="share">Max achieved CT %</Th>
-                    <Th k="a" className="border-l border-slate-200">Cycle s</Th><Th k="at">Target s (+{METHOD_DEFAULTS.addA})</Th><th scope="col" className="px-2.5 py-2 text-right font-semibold">pcs/hr</th>
-                    <Th k="b" className="border-l border-slate-200">Cycle s</Th><th scope="col" className="px-2.5 py-2 text-right font-semibold">pcs/hr</th>
-                    <Th k="c" className="border-l border-slate-200">Cycle s</Th><th scope="col" className="px-2.5 py-2 text-right font-semibold">pcs/hr</th>
+                    <Th k="a" className="border-l border-slate-200">Cycle s</Th><Th k="at">Target s (+{METHOD_DEFAULTS.addA})</Th><th scope="col" className="px-2.5 py-2 text-right font-semibold">qty/hr</th>
+                    <Th k="b" className="border-l border-slate-200">Cycle s</Th><th scope="col" className="px-2.5 py-2 text-right font-semibold">qty/hr</th>
+                    <Th k="c" className="border-l border-slate-200">Cycle s</Th><th scope="col" className="px-2.5 py-2 text-right font-semibold">qty/hr</th>
                     <Th k="ba" className="border-l border-slate-200">B − A</Th>
                     <Th k="ca">C − A (s)</Th>
                   </tr>
@@ -263,7 +263,7 @@ export default function MainModelsPage({ latestDate }) {
                           <div className="text-fs-11 font-bold uppercase">{M[k].name}</div>
                           <div className="leading-tight"><b className="text-fs-16">{s ?? '—'}</b> s</div>
                           {t != null && <div className="text-fs-12 font-bold">target {d1(t)} s</div>}
-                          <div className="text-fs-12 opacity-80">{nf(p)} pcs/hr</div>
+                          <div className="text-fs-12 opacity-80">{nf(p)} qty/hr</div>
                         </div>
                       ))}
                     </div>
@@ -271,7 +271,7 @@ export default function MainModelsPage({ latestDate }) {
                 </li>
               ))}
               {!rows.length && <li className="py-10 text-center text-slate-600">No model in this period{filtered ? ' with this filter' : ''}.</li>}
-              {rows.length > 0 && <li className="bg-slate-900 px-4 py-3 text-white font-semibold flex justify-between"><span>Total</span><span>{nf(tot)} pcs · <span className="text-blue-200">{nf(totKept)}</span> after &gt;{CAP} s</span></li>}
+              {rows.length > 0 && <li className="bg-slate-900 px-4 py-3 text-white font-semibold flex justify-between"><span>Total</span><span>{nf(tot)} qty · <span className="text-blue-200">{nf(totKept)}</span> after &gt;{CAP} s</span></li>}
             </ul>
           </section>
         </>

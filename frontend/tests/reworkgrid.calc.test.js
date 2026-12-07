@@ -46,15 +46,15 @@ describe('rework grid of the day', () => {
     expect(e9.rejects).toEqual(rows[0].e.rejects);
     expect(e9.note).toBe('n9');
   });
-  it('a row with pieces needs station and defect; not more than the hour made', () => {
+  it('a row with qty needs station and defect; not more than the hour made', () => {
     const g = [{ id: 'x', model: 'A', station: '', reason: '', q: { 9: '200' }, dis: {} }];
     const p = gridProblems(g, { 9: 150 });
-    expect(p.map((x) => x.text)).toEqual(['Row 1: choose the stage', 'Row 1: choose the defect', 'Row 1, 09:00 — 200 pcs, the hour made only 150']);
+    expect(p.map((x) => x.text)).toEqual(['Row 1: choose the stage', 'Row 1: choose the defect', 'Row 1, 09:00 — 200 qty, the hour made only 150']);
   });
 });
 
 import { rcaHint, rcaSuggest } from '../src/utils/rcaBook';
-describe('dismantled: some of the pieces', () => {
+describe('dismantled: some of the qty', () => {
   it('a number for the row: saved hours kept, the rest from the first hours', async () => {
     const { disOf } = await import('../src/utils/reworkGrid');
     expect(disOf({ q: { 9: 2, 10: 3 }, dis: {}, disN: '3' })).toEqual({ 9: 2, 10: 1 });
@@ -67,7 +67,7 @@ describe('dismantled: some of the pieces', () => {
     const g = gridFromRows(rows); g[1].disN = '1';
     const out = gridEntries({ grid: g, rows, hours: [9, 10, 11], date: '2026-11-25', line: '1' });
     expect(out[0].rework.find((x) => x.model === 'B').dismantle).toBe(1);
-    expect(gridProblems([{ id: 'x', model: 'A', station: 'FQC', reason: 'Dirty', q: { 9: '2' }, dis: {}, disN: '5' }]).map((p) => p.text)).toEqual(['Row 1: 5 dismantled — the row has only 2 pcs']);
+    expect(gridProblems([{ id: 'x', model: 'A', station: 'FQC', reason: 'Dirty', q: { 9: '2' }, dis: {}, disN: '5' }]).map((p) => p.text)).toEqual(['Row 1: 5 dismantled — the row has only 2 qty']);
   });
 });
 

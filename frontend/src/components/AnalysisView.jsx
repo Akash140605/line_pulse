@@ -55,7 +55,7 @@ export default function AnalysisView({ analysis, focusDate, onOpenSettings, busy
         <div>
           <div className="text-fs-12 uppercase tracking-wide text-sky-200 font-bold">{fmtDate(focusDate)}{k.live ? ' · LIVE' : ''}</div>
           <div className="text-fs-20 font-extrabold">
-            {hasTakt ? <>Takt {fmtSeconds(k.takt)} <span className="text-sky-200 font-semibold text-fs-16">· target {k.target} pcs · {(k.availSec / 3600).toFixed(1)} hr available</span></>
+            {hasTakt ? <>Takt {fmtSeconds(k.takt)} <span className="text-sky-200 font-semibold text-fs-16">· target {k.target} qty · {(k.availSec / 3600).toFixed(1)} hr available</span></>
               : 'Takt is not set — the analysis is based on the theoretical cycle time'}
           </div>
         </div>

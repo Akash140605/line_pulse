@@ -19,53 +19,53 @@ import { oleOf, oleConfig } from '../utils/ole';
 const S = (key, title, sub, items, short = title) => ({ key, title, sub, items, short });
 const SECTIONS = [
   S('live', 'Live screen & TV', 'The line card, the TV and Plant overview — today, live.', [
-    ['Produced today', 'COUNT of good scans of the line today (Status ≠ FALSE)', 'Every good scan is one piece. "Today" is the date of the database server, not of this PC.', ''],
+    ['Produced today', 'COUNT of good scans of the line today (Status ≠ FALSE)', 'Every good scan is one unit. "Today" is the date of the database server, not of this PC.', ''],
     ['This hour', 'COUNT of good scans in the running clock hour', 'Scans inside the lunch window are shown as lunch, not as output of the hour.', ''],
-    ['Hour target (live)', 'working seconds of the hour gone so far × share of pieces with a target ÷ target cycle of those models', 'Lunch and tea breaks are not working seconds. It rises through the hour. Several models in one hour: their target cycles weighted by their pieces. A model without a target adds nothing to the target.', 'Setup → Masters → Shift & lunch'],
+    ['Hour target (live)', 'working seconds of the hour gone so far × share of qty with a target ÷ target cycle of those models', 'Lunch and tea breaks are not working seconds. It rises through the hour. Several models in one hour: their target cycles weighted by their qty. A model without a target adds nothing to the target.', 'Setup → Masters → Shift & lunch'],
     ['Target today (so far)', 'Σ hour targets of the hours worked up to now', 'An hour without scans keeps the target of the model before it, so a stop shows as a shortfall.', ''],
-    ['Model cycle', '(last scan − first scan of the run − lunch / tea breaks) ÷ (pieces of the run − 1)', 'Run = the pieces of the running model since the line last changed to it. Every gap counts (no 22 s filter): it is the real speed of the model.', ''],
-    ['Line avg cycle', '(last scan − first scan of the day − lunch / breaks) ÷ (pieces − 1)', 'The whole line today, every model and every stop.', ''],
+    ['Model cycle', '(last scan − first scan of the run − lunch / tea breaks) ÷ (qty of the run − 1)', 'Run = the qty of the running model since the line last changed to it. Every gap counts (no 22 s filter): it is the real speed of the model.', ''],
+    ['Line avg cycle', '(last scan − first scan of the day − lunch / breaks) ÷ (qty − 1)', 'The whole line today, every model and every stop.', ''],
     ['Against target', 'model cycle − target cycle  (≤ 0 = at or faster than target)', 'Shown only when the model has a target cycle.', ''],
-    ['No target', 'model not in the Model master, or in it without a cycle time → no target ("—")', 'Its pieces are drawn hatched ("No target") on the hour bars, counted in production but not against the target. Click the model or the Model cycle tile for its details.', 'Model master'],
-    ['Achieved', 'pieces of models with a target ÷ target pieces so far × 100', 'Pieces of a model without a target are left out (shown as "N no target" under Today).', ''],
+    ['No target', 'model not in the Model master, or in it without a cycle time → no target ("—")', 'Its qty are drawn hatched ("No target") on the hour bars, counted in production but not against the target. Click the model or the Model cycle tile for its details.', 'Model master'],
+    ['Achieved', 'qty of models with a target ÷ target qty so far × 100', 'Qty of a model without a target are left out (shown as "N no target" under Today).', ''],
   ]),
   S('shift', 'Shift & working time', 'Every target and OLE starts from the shift master of the line.', [
     ['Shift time', 'shift end − shift start', 'From the line\'s shift master — or, for one day, from that day\'s Morning entry of the line.', 'Setup → Masters → Shift & lunch · Morning entry'],
     ['Working time', 'shift time − lunch − tea breaks', 'Lunch and tea breaks are no working time: no target, not in OLE planned time (they never lower Availability).', 'Setup → Masters → Shift & lunch'],
     ['Working minutes of an hour', '60 − lunch / break minutes inside that hour (today: only up to now)', 'e.g. tea 11:00–11:10 → the 11:00 hour has 50 working minutes.', ''],
-    ['Extra hour (EXTRA)', 'a clock hour before the shift start or after the shift end with scans (default before 09:00 / after 21:00)', 'Only outside the shift — an hour inside the shift is never EXTRA, even with no target. Its pieces count in production and quality. It does not move OLE: its time = the std time of its pieces.', 'Setup → Masters → Shift & lunch'],
+    ['Extra hour (EXTRA)', 'a clock hour before the shift start or after the shift end with scans (default before 09:00 / after 21:00)', 'Only outside the shift — an hour inside the shift is never EXTRA, even with no target. Its qty count in production and quality. It does not move OLE: its time = the std time of its qty.', 'Setup → Masters → Shift & lunch'],
     ['Today in OLE', 'time of today ends at the line\'s last scan (never after now)', 'So an hour still running does not count as lost before it is over.', ''],
   ]),
   S('daily', 'Morning entry, loss analysis & HPR', 'The supervisor\'s morning entry, the management loss Pareto and the plant HPR Excel.', [
     ['Morning entry', 'manpower, line start, lunch, tea breaks and close time of one line for one day', 'For that day it replaces the shift master: hour targets, live screens, OLE and the HPR use these times. A line without an entry keeps the shift master.', 'Morning entry page'],
     ['Loss ₹ (lost time)', 'rate × minutes lost ÷ 60 × manpower × (overtime factor from the overtime time)', 'Manpower = that day\'s morning entry of the line; a line-day without it has no ₹. Default ₹65 per man-hour, ×2 from 18:00.', 'Setup → Masters → Loss ₹ & HPR'],
-    ['Department Pareto', 'Σ minutes (or ₹ / pieces) of the entered losses per department, biggest first; cumulative % = running sum ÷ total', 'Blue bars make up the first 80 %. Click a department for the Pareto of its reasons.', 'Loss analysis page'],
+    ['Department Pareto', 'Σ minutes (or ₹ / qty) of the entered losses per department, biggest first; cumulative % = running sum ÷ total', 'Blue bars make up the first 80 %. Click a department for the Pareto of its reasons.', 'Loss analysis page'],
     ['Drill-down', 'every click adds a step (department, reason, line, day, week, hour, model, owner, part); all charts and tables show only that slice', 'A list keeps all its own values (the picked one marked) so another can be picked; a second click or Back steps out. Compared with the same number of days just before.', 'Loss analysis page'],
     ['Lost vs target (HPR way)', 'short hour: working minutes ÷ target × (target − made); split over the reasons written in that hour by their minutes', 'A short hour without a reason counts as "Reason not written". The department totals equal the "Line Loss" block of the HPR Excel.', 'Loss analysis → Lost vs target (HPR)'],
     ['Reason written for %', '(lost time of short hours that have a reason) ÷ (lost time of all short hours) × 100', 'Shows how much of the lost time has a reason on the Loss entry page; the list of short hours without a reason says where to fill.', 'Loss analysis page'],
     ['HPR: Tgt of an hour', 'the hour\'s plan of the line screen (working seconds × share ÷ target cycle)', 'One row per model of the hour; the hour\'s cells are merged over its rows. Lunch hour: "13:30-14:00" with half the target.', 'Reports → HPR'],
     ['HPR: Gap · I/T · %Efficiency', 'TTL − Tgt · working minutes of the slot ÷ Tgt × Gap · TTL ÷ Tgt', 'I/T is negative when time was lost. Line loss by department (top of the sheet) = I/T of the hours with a reason, split by the minutes entered per department.', ''],
-    ['HPR: UPH · UPPH', 'pieces ÷ working hours · pieces ÷ manpower (per hour) and pieces ÷ (manpower × working hours) for the day', '', ''],
+    ['HPR: UPH · UPPH', 'qty ÷ working hours · qty ÷ manpower (per hour) and qty ÷ (manpower × working hours) for the day', '', ''],
   ]),
   S('targets', 'Targets', 'Each line has one target method (A, B, C or D) plus an allowance in seconds.', [
-    ['Target pieces / hour', '3600 ÷ target cycle', '', ''],
-    ['Method A — most common', 'the whole second with the most pieces (gaps from the low limit up to the gap limit) + allowance', 'Usually the strictest.', 'Line target method'],
-    ['Method B — % rule', 'smallest whole second within which B % (default 70 %) of the valid pieces were made + allowance', 'Usually the easiest to reach.', 'Line target method'],
+    ['Target qty / hour', '3600 ÷ target cycle', '', ''],
+    ['Method A — most common', 'the whole second with the most qty (gaps from the low limit up to the gap limit) + allowance', 'Usually the strictest.', 'Line target method'],
+    ['Method B — % rule', 'smallest whole second within which B % (default 70 %) of the valid qty were made + allowance', 'Usually the easiest to reach.', 'Line target method'],
     ['Method C — average', 'mean of the valid gaps (low limit … gap limit), to 0.1 s + allowance', 'The average running speed.', 'Line target method'],
     ['Method D — Model master', 'cycle time in the Model master + allowance (normally 0)', 'Found by material code, else company + model name, else model name (the closest spelling). Not in the master or no cycle there → no target.', 'Model master · Line target method'],
-    ['Valid gaps (A, B, C)', 'gap between two pieces of the same model from the low limit (default 1 s) up to the gap limit (default 22 s)', 'Longer gaps are stops, changeovers or breaks; shorter ones are double scans. A model needs at least the minimum number of gaps.', 'Target rule & check'],
+    ['Valid gaps (A, B, C)', 'gap between two qty of the same model from the low limit (default 1 s) up to the gap limit (default 22 s)', 'Longer gaps are stops, changeovers or breaks; shorter ones are double scans. A model needs at least the minimum number of gaps.', 'Target rule & check'],
     ['Data window (A, B, C)', 'scans from the rule\'s start date to its end date', 'A fixed window: later months do not change the targets.', 'Target rule & check'],
     ['Too few gaps on a line', 'the same model\'s target from another line (A, B, C lines only)', 'Marked "from Line N". A Method D line takes only the master.', ''],
     ['Locked target', 'a target the administrator locked always wins', 'A target locked from the master counts only while the master still has a cycle for it.', 'Line target method'],
   ]),
   S('hourly', 'Hourly analysis', 'Hour by hour against plan, for one line and one day.', [
-    ['Plan of an hour', 'working seconds of the hour × share ÷ target cycle of the hour', 'Share = pieces of models with a target ÷ all pieces of the hour. Target cycle of the hour = Σ(pieces × target cycle) ÷ Σ pieces of the models that have a target.', ''],
-    ['Mixed hour', 'a model without a target ran too → its share of the hour gets no target', 'e.g. 141 pcs without a target + 23 pcs at 20.57 s: target = 3600 s × 23 ÷ 164 ÷ 20.57 s ≈ 25, compared with the 23.', ''],
+    ['Plan of an hour', 'working seconds of the hour × share ÷ target cycle of the hour', 'Share = qty of models with a target ÷ all qty of the hour. Target cycle of the hour = Σ(qty × target cycle) ÷ Σ qty of the models that have a target.', ''],
+    ['Mixed hour', 'a model without a target ran too → its share of the hour gets no target', 'e.g. 141 qty without a target + 23 qty at 20.57 s: target = 3600 s × 23 ÷ 164 ÷ 20.57 s ≈ 25, compared with the 23.', ''],
     ['Hour without scans', 'keeps the target cycle of the hour before (else after)', 'An idle hour gets a plan, so lost time is visible.', ''],
-    ['Hour with pieces but no target', 'plan not defined ("—")', 'No model of that hour has a target cycle.', 'Model master'],
-    ['Diff / %', 'pieces with a target − plan · pieces with a target ÷ plan × 100', 'OK ≥ 100 % · watch ≥ 90 % · behind below.', ''],
-    ['Day / part of day', 'Σ pieces · Σ plan of its hours', 'Part 1 = shift start → lunch, Part 2 = lunch end → shift end. Lunch has no target.', ''],
-    ['Needed per hour', '(day target − pieces) ÷ remaining working hours', 'Pieces per hour still needed to reach the day target.', ''],
+    ['Hour with qty but no target', 'plan not defined ("—")', 'No model of that hour has a target cycle.', 'Model master'],
+    ['Diff / %', 'qty with a target − plan · qty with a target ÷ plan × 100', 'OK ≥ 100 % · watch ≥ 90 % · behind below.', ''],
+    ['Day / part of day', 'Σ qty · Σ plan of its hours', 'Part 1 = shift start → lunch, Part 2 = lunch end → shift end. Lunch has no target.', ''],
+    ['Needed per hour', '(day target − qty) ÷ remaining working hours', 'Qty per hour still needed to reach the day target.', ''],
   ]),
   S('ole', 'OLE — Overall OLE, OLE calendar, OLE dashboard', 'OLE = Availability × Performance × Quality.', [
     ['Total time', 'working time of the shift (lunch and tea breaks out)', 'Today: up to the last scan. A finished day: OLE_AEND', 'Setup → Masters → Shift & lunch / OLE formulas'],
@@ -73,7 +73,7 @@ const SECTIONS = [
     ['Run time', 'OLE_RUN', '', ''],
     ['Plan Target Qty (shift)', 'Σ hour plans of the shift (working seconds × share ÷ target cycle)', 'The same plan as the HPR / SAWM KPI report.', ''],
     ['Target Qty (run time)', 'hour plan × run minutes ÷ working minutes of the hour', 'Minutes the line stood (idle) come off the target, so a stop lowers only Availability. e.g. 15 min idle in a 60 min hour with plan 180 → target 135.', ''],
-    ['Ideal (std) time', 'Σ pieces of each model × its target cycle', 'Pieces of a model without a target cycle are left out of Performance.', ''],
+    ['Ideal (std) time', 'Σ qty of each model × its target cycle', 'Qty of a model without a target cycle are left out of Performance.', ''],
     ['Availability  A', 'OLE_A', '', 'Setup → Masters → OLE formulas'],
     ['Performance  P', 'OLE_P', 'OLE_PNOTE', 'Setup → Masters → OLE formulas → Performance ='],
     ['Quality  Q', 'OLE_Q', '', 'Setup → Masters → OLE formulas'],
@@ -82,26 +82,26 @@ const SECTIONS = [
     ['Loss written against a model', 'OLE_PLOSS', 'The model ran below its std: stays in the run time, lowers Performance (not Availability).', 'Loss entry · Setup → OLE formulas'],
     ['Slow running', 'OLE_SLOW', 'All the performance loss of the hour, written or not — it lowers Performance.', ''],
     ['Lost time', 'idle time + slow running', '', ''],
-    ['Day, line, month, year', 'add the minutes and pieces first, then the same formulas', 'Never an average of percentages, so a short day weighs less than a full day.', ''],
-    ['Closed day', 'no pieces and (line off all day or nothing entered) → no OLE', 'A day with no pieces but idle time entered counts: OLE 0 %.', 'Loss entry'],
+    ['Day, line, month, year', 'add the minutes and qty first, then the same formulas', 'Never an average of percentages, so a short day weighs less than a full day.', ''],
+    ['Closed day', 'no qty and (line off all day or nothing entered) → no OLE', 'A day with no qty but idle time entered counts: OLE 0 %.', 'Loss entry'],
     ['Plant Efficiency trend', 'one point per day of the month of the chosen date', 'The trend always shows the whole month; every other card shows the chosen day.', 'Plant Efficiency page'],
     ['Monthly OLE (year)', 'financial year: April → March', 'e.g. FY 2026-27 = Apr 2026 … Mar 2027.', 'Monthly OLE page'],
   ], 'OLE'),
   S('quality', 'Quality — Good Qty, Rework, FPY / RTY', 'From the rejection and rework rows of Loss entry (station = where it was caught).', [
-    ['Actual Qty', 'COUNT of good scans (pieces made)', '', ''],
-    ['Good Qty', 'OLE_GOOD', 'The pieces that count as good in Quality — the same as the Q of OLE.', 'Setup → Masters → OLE formulas'],
+    ['Actual Qty', 'COUNT of good scans (qty made)', '', ''],
+    ['Good Qty', 'OLE_GOOD', 'The qty that count as good in Quality — the same as the Q of OLE.', 'Setup → Masters → OLE formulas'],
     ['Rework [Passed + Dism.]', 'rework = reworked and passed + dismantled', 'Shown as "36 [28 + 8]": 36 reworked, 28 passed after rework, 8 dismantled.', 'Loss entry'],
     ['FPY — first-pass yield', '(input − rejected − reworked) ÷ input', 'Right first time.', ''],
     ['Station FPY', '(input − rejected there − reworked there) ÷ input', '', 'Setup → Quality stations'],
-    ['RTY — rolled throughput yield', 'Π station FPY of the stations counted in RTY', 'The chance a piece passes every station right first time. Click RTY on the OLE card for the stage-wise FPY: defect pcs, FPY, top defect and the weakest stage.', 'Setup → Quality stations'],
+    ['RTY — rolled throughput yield', 'Π station FPY of the stations counted in RTY', 'The chance one passes every station right first time. Click RTY on the OLE card for the stage-wise FPY: defect qty, FPY, top defect and the weakest stage.', 'Setup → Quality stations'],
     ['Final yield', '(input − rejected) ÷ input', '', ''],
     ['Rejection rate', 'false scans ÷ (good + false scans) × 100', 'Rejections page.', ''],
   ], 'Quality'),
   S('production', 'Analysis pages — production', 'Cycle time vs takt, spread, model analysis, trends.', [
-    ['Quantity (pcs)', 'COUNT of successful scans (Status ≠ FALSE)', 'Each valid scan equals one piece.', ''],
+    ['Quantity (qty)', 'COUNT of successful scans (Status ≠ FALSE)', 'Each valid scan equals one unit.', ''],
     ['Active hours', 'COUNT of hours that have ≥ 1 scan', 'Zero-production hours are not counted.', ''],
-    ['Pcs / active hour', 'Quantity ÷ Active hours', 'Productivity rate.', ''],
-    ['Theoretical cycle', '3600 ÷ qty in the hour  (day: active hours × 3600 ÷ qty)', 'Average time per piece derived from output, including idle time.', ''],
+    ['Qty / active hour', 'Quantity ÷ Active hours', 'Productivity rate.', ''],
+    ['Theoretical cycle', '3600 ÷ qty in the hour  (day: active hours × 3600 ÷ qty)', 'Average time per unit derived from output, including idle time.', ''],
   ], 'Production'),
   S('cycle', 'Analysis pages — actual cycle time', 'Per scan, from the gaps of the same model.', [
     ['Cycle (per scan)', 'scan time − previous scan time of the SAME model, SAME day', 'First scan = no cycle. An overnight gap is never a cycle.', ''],
@@ -111,7 +111,7 @@ const SECTIONS = [
     ['Idle threshold', 'idle only if gap ≥ N seconds (default 60)', 'Short micro-stops are not counted as idle.', 'Outlier settings (line page)'],
     ['Min gap', 'cycle < min seconds → dropped', 'Removes double scans.', 'Outlier settings (line page)'],
     ['Line idle time', 'gaps between scans of ANY model > outlier cap AND ≥ idle threshold, each counted once, clipped per hour', 'The real line downtime of the analysis pages.', ''],
-    ['Low-volume model', 'range qty < min pcs', 'Left out of the cycle average, included in quantity.', 'Min pcs (line page)'],
+    ['Low-volume model', 'range qty < min qty', 'Left out of the cycle average, included in quantity.', 'Min qty (line page)'],
   ], 'Cycle statistics'),
   S('takt', 'Analysis pages — takt & plan', 'The takt of Cycle time vs takt.', [
     ['Available time', 'working hours of the takt window × 3600', 'From Cycle time vs takt → Set takt.', 'Cycle time vs takt'],
@@ -163,12 +163,12 @@ function Examples() {
   );
   return (
     <div className="grid gap-3 xl:grid-cols-3">
-      <Card title="Example · OLE of one day" sub="Shift 09:00–21:00, lunch 13:00–13:30, tea 11:00–11:10 and 17:00–17:10 · 1 500 pcs, target cycle 22 s, 15 rejected">
+      <Card title="Example · OLE of one day" sub="Shift 09:00–21:00, lunch 13:00–13:30, tea 11:00–11:10 and 17:00–17:10 · 1 500 qty, target cycle 22 s, 15 rejected">
         <div className="mt-2 divide-y divide-slate-100">
           <Step k="Total time" f="720 − 30 − 10 − 10" v={`${work} min`} />
           <Step k="Run time" f={`${work} − 70 idle time`} v={`${o.actualMin} min`} />
           {pMode === 'std' && <Step k="Ideal time" f="1 500 × 22 s ÷ 60" v={`${o.stdSec / 60} min`} />}
-          {pMode !== 'std' && <Step k={pMode === 'run' ? 'Target (run)' : 'Plan target'} f={`${pMode === 'run' ? o.actualMin : work} min × 60 ÷ 22 s`} v={`${n0(planQty)} pcs`} />}
+          {pMode !== 'std' && <Step k={pMode === 'run' ? 'Target (run)' : 'Plan target'} f={`${pMode === 'run' ? o.actualMin : work} min × 60 ÷ 22 s`} v={`${n0(planQty)} qty`} />}
           <Step k="Availability" f={`${o.actualMin} ÷ ${o.plannedMin}`} v={pc(o.A)} />
           <Step k="Performance" f={pMode === 'std' ? `${o.stdSec / 60} ÷ ${oleConfig().pBase === 'planned' ? o.plannedMin : o.actualMin}` : `1 500 ÷ ${n0(planQty)}`} v={pc(o.P)} />
           <Step k="Quality" f="(1 500 − 15) ÷ 1 500" v={pc(o.Q)} />
@@ -176,7 +176,7 @@ function Examples() {
           <Step k="Perf. loss" f={`100 % − ${pc(o.P)}`} v={pc(o.P != null ? Math.max(0, 1 - o.P) : null)} />
           {pMode === 'std'
             ? <Step k="Slow running" f={`${o.actualMin} − ${o.stdSec / 60}`} v={`${Math.round(o.speedMin)} min`} />
-            : <Step k="Pieces short" f={`${n0(planQty)} − 1 500`} v={`${n0(short)} pcs`} />}
+            : <Step k="Qty short" f={`${n0(planQty)} − 1 500`} v={`${n0(short)} qty`} />}
           {pMode === 'run' && <Step k="Lost time" f={`70 idle + ${n0(short)} × 22 s ÷ 60`} v={`${70 + Math.round((short * 22) / 60)} min`} />}
           {pMode === 'std' && <Step k="Lost time" f={`70 + ${Math.round(o.speedMin)}`} v={`${70 + Math.round(o.speedMin)} min`} />}
         </div>
@@ -184,14 +184,14 @@ function Examples() {
       <Card title="Example · hour target" sub="The 11:00 hour with tea 11:00–11:10, model target cycle 20 s">
         <div className="mt-2 divide-y divide-slate-100">
           <Step k="Working time" f="60 − 10 min tea" v={`${hourSec / 60} min`} />
-          <Step k="Hour target" f={`${hourSec} s ÷ 20 s`} v={`${Math.round(hourSec / 20)} pcs`} />
-          <Step k="At 11:30 (live)" f={`${(30 - 10) * 60} s ÷ 20 s`} v={`${(30 - 10) * 3} pcs`} />
+          <Step k="Hour target" f={`${hourSec} s ÷ 20 s`} v={`${Math.round(hourSec / 20)} qty`} />
+          <Step k="At 11:30 (live)" f={`${(30 - 10) * 60} s ÷ 20 s`} v={`${(30 - 10) * 3} qty`} />
           <Step k="Two models" f="(100 × 20 s + 50 × 26 s) ÷ 150" v={`${((100 * 20 + 50 * 26) / 150).toFixed(1)} s`} />
-          <Step k="No-target model" f="3600 s × 23 ÷ 164 ÷ 20 s" v={`${Math.round((3600 * 23) / 164 / 20)} pcs`} />
+          <Step k="No-target model" f="3600 s × 23 ÷ 164 ÷ 20 s" v={`${Math.round((3600 * 23) / 164 / 20)} qty`} />
         </div>
-        <p className="mt-2 text-fs-12 text-slate-600">Two models in one hour (100 pcs with a 20 s target, 50 pcs with 26 s): the hour's target cycle is weighted by their pieces. 141 pcs of a model without a target + 23 with one: only the 23's share of the hour gets a target.</p>
+        <p className="mt-2 text-fs-12 text-slate-600">Two models in one hour (100 qty with a 20 s target, 50 qty with 26 s): the hour's target cycle is weighted by their qty. 141 qty of a model without a target + 23 with one: only the 23's share of the hour gets a target.</p>
       </Card>
-      <Card title="Example · model cycle" sub="Model ran 10:00:00 → 11:20:00 without changing, 201 pcs, tea 11:00–11:10">
+      <Card title="Example · model cycle" sub="Model ran 10:00:00 → 11:20:00 without changing, 201 qty, tea 11:00–11:10">
         <div className="mt-2 divide-y divide-slate-100">
           <Step k="Time of the run" f="11:20 − 10:00" v="80 min" />
           <Step k="Minus tea" f="80 − 10" v="70 min" />
@@ -259,9 +259,9 @@ function LineParams({ takt, outlier, minQty }) {
     ['Idle threshold', `${outlier.idle ?? 60}s`, 'Line idle = no scan ≥ this long'],
     ['Outlier filter', outlier.mode === 'auto' ? `Auto · ${outlier.mult}× median · max ${outlier.max}s` : outlier.mode === 'fixed' ? `Fixed · ${outlier.max}s` : 'Off', `min gap ${outlier.min}s`],
     ['Takt window', `${String(takt.startHour).padStart(2, '0')}:00 – ${String(takt.endHour).padStart(2, '0')}:00`, takt.lunchHour != null ? `lunch ${takt.lunchHour}:00 excluded → ${hrs.length} hr` : `${hrs.length} hr`],
-    ['Takt (global)', takt.taktSec > 0 ? fmtSeconds(takt.taktSec) : 'not set', takt.taktSec > 0 ? `target ${Math.round((hrs.length * 3600) / takt.taktSec)} pcs/day` : 'Cycle time vs takt → Set takt'],
+    ['Takt (global)', takt.taktSec > 0 ? fmtSeconds(takt.taktSec) : 'not set', takt.taktSec > 0 ? `target ${Math.round((hrs.length * 3600) / takt.taktSec)} qty/day` : 'Cycle time vs takt → Set takt'],
     ['Model-wise takt overrides', Object.keys(takt.models || {}).length, ''],
-    ['Low-volume threshold', `${minQty} pcs`, 'Range total per model'],
+    ['Low-volume threshold', `${minQty} qty`, 'Range total per model'],
   ];
   return (
     <Card title="Parameters in force right now" sub="Analysis pages of this line (cycle time vs takt, spread, trends, control charts)">
@@ -294,16 +294,16 @@ export default function FormulasPage({ takt = null, outlier = null, minQty = nul
   const cfg = oleConfig();
   const pMode = cfg.pMode || 'run';
   const fill = (t) => String(t)
-    .replace('OLE_AEND', cfg.aEnd === 'shiftEnd' ? 'up to the shift close.' : 'up to its last scan (hours after the last piece with no loss written are not counted).')
+    .replace('OLE_AEND', cfg.aEnd === 'shiftEnd' ? 'up to the shift close.' : 'up to its last scan (hours after the last unit with no loss written are not counted).')
     .replace('OLE_PLOSS', cfg.lossIn === 'avail' ? 'off (admin choice: model loss counts in Availability)' : 'minutes entered on Loss entry against a model')
     .replace('OLE_ALOSS', `${cfg.lossIn === 'avail' ? 'every minute entered on Loss entry' : 'minutes entered on Loss entry without a model (line stood)'}${cfg.aLoss === 'unplanned' ? ' (old planned stops come off the time first)' : ' + planned stops'}${cfg.aIdle === 'idle' ? ' + hours without scans and nothing written' : ''}`)
     .replace('OLE_RUN', cfg.aLoss === 'unplanned' ? 'total time − planned stop − loss' : 'total time − loss')
     .replace('OLE_A', cfg.aLoss === 'unplanned' ? 'run time ÷ (total time − planned stop)' : 'run time ÷ total time')
-    .replace('OLE_PNOTE', pMode === 'run' ? 'Admin choice "Actual ÷ target of run time": a stop lowers only Availability, Performance shows only slow running.' : pMode === 'plan' ? 'Admin choice "Actual ÷ shift plan": a stop lowers Availability and Performance both.' : 'Admin choice "Std time ÷ run time" (only the share of the time of the pieces with a target cycle).')
-    .replace('OLE_SLOW', pMode === 'std' ? 'run time − ideal time' : `${pMode === 'run' ? 'Target Qty (run time)' : 'Plan Target Qty'} − Actual Qty (pieces short; × target cycle = minutes)`)
+    .replace('OLE_PNOTE', pMode === 'run' ? 'Admin choice "Actual ÷ target of run time": a stop lowers only Availability, Performance shows only slow running.' : pMode === 'plan' ? 'Admin choice "Actual ÷ shift plan": a stop lowers Availability and Performance both.' : 'Admin choice "Std time ÷ run time" (only the share of the time of the qty with a target cycle).')
+    .replace('OLE_SLOW', pMode === 'std' ? 'run time − ideal time' : `${pMode === 'run' ? 'Target Qty (run time)' : 'Plan Target Qty'} − Actual Qty (qty short; × target cycle = minutes)`)
     .replace('OLE_GOOD', cfg.qMode === 'rejRework' ? 'Actual Qty − rejected − rework' : 'Actual Qty − rejected')
-    .replace('OLE_P', `${pMode === 'run' ? 'Actual Qty ÷ Target Qty (run time)' : pMode === 'plan' ? 'Actual Qty ÷ Plan Target Qty (shift)' : `ideal time ÷ ${cfg.pBase === 'planned' ? 'planned time' : 'run time'}`}${cfg.pCap ? ' (max 100 %)' : ''}${pMode === 'std' && cfg.pNoStd === 'avg' ? '; pieces without a std cycle take the hour\'s average std' : ''}`)
-    .replace('OLE_Q', `${cfg.qMode === 'rejRework' ? '(pieces − rejected − rework) ÷ pieces' : '(pieces − rejected) ÷ pieces'}${cfg.qStations === 'final' ? ' (only what final-check stations found)' : ''}`);
+    .replace('OLE_P', `${pMode === 'run' ? 'Actual Qty ÷ Target Qty (run time)' : pMode === 'plan' ? 'Actual Qty ÷ Plan Target Qty (shift)' : `ideal time ÷ ${cfg.pBase === 'planned' ? 'planned time' : 'run time'}`}${cfg.pCap ? ' (max 100 %)' : ''}${pMode === 'std' && cfg.pNoStd === 'avg' ? '; qty without a std cycle take the hour\'s average std' : ''}`)
+    .replace('OLE_Q', `${cfg.qMode === 'rejRework' ? '(qty − rejected − rework) ÷ qty' : '(qty − rejected) ÷ qty'}${cfg.qStations === 'final' ? ' (only what final-check stations found)' : ''}`);
   const SECT = SECTIONS.map((s) => ({ ...s, items: s.items.map((it) => it.map(fill)) }));
   const shown0 = useMemo(() => SECT.map((s) => ({ ...s, items: query ? s.items.filter((it) => it.join(' ').toLowerCase().includes(query) || s.title.toLowerCase().includes(query)) : s.items })).filter((s) => s.items.length), [query, JSON.stringify(cfg)]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = only && only !== 'all' ? shown0.filter((s) => s.key === only) : shown0;

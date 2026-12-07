@@ -101,7 +101,7 @@ function OleFormulas({ ole, onSave }) {
   const changed = JSON.stringify(f) !== JSON.stringify(ole);
   const num = (v) => (v === '' || v == null ? '' : Number(v));
   const badF = ['A', 'P', 'Q'].map((k) => (!(f[`good${k}`] >= 50 && f[`good${k}`] <= 100) ? `${k} good from: 50–100` : !(f[`watch${k}`] >= 0 && f[`watch${k}`] <= f[`good${k}`]) ? `${k} watch from: 0 to its good` : '')).find(Boolean);
-  const bad = badF ? badF : !(f.good >= 50 && f.good <= 100) ? 'Good from: 50–100' : !(f.watch >= 0 && f.watch <= f.good) ? 'Watch from: 0 to good' : !(f.fewPcs >= 1 && f.fewPcs <= 100) ? 'Few pieces: 1–100'
+  const bad = badF ? badF : !(f.good >= 50 && f.good <= 100) ? 'Good from: 50–100' : !(f.watch >= 0 && f.watch <= f.good) ? 'Watch from: 0 to good' : !(f.fewPcs >= 1 && f.fewPcs <= 100) ? 'Few qty: 1–100'
     : Object.values(f.stdMp || {}).some((v) => v !== '' && !(Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 1000)) ? 'Std manpower: 0–1000'
     : f.mpSync && !OLE_LINE_IDS.some((l) => Number(f.stdMp?.[l]) > 0) ? 'Std manpower of a line' : '';
   const save = async () => {
@@ -180,7 +180,7 @@ function OleFormulas({ ole, onSave }) {
           <div className="flex flex-wrap gap-3">
             {numIn('OLE good from', 'good', 50, 100, '%', 'Good from')}
             {numIn('OLE watch from', 'watch', 0, 100, '%', 'Watch from')}
-            {numIn('Few pieces below', 'fewPcs', 1, 100, 'pcs')}
+            {numIn('Few qty below', 'fewPcs', 1, 100, 'qty')}
           </div>
           {/* 19-11-2026: each factor its own benchmark (green from · amber from; below = red), as the MES */}
           <div className="mt-3 grid gap-2 sm:grid-cols-3" aria-label="A P Q benchmarks">

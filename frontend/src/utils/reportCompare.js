@@ -56,8 +56,8 @@ export const deptKey = (s) => { const t = low(s); if (!t) return ''; for (const 
 const M = (id, rep, label, kind, unit = '', sum = ['count', 'money', 'min'].includes(kind)) => ({ id, rep, label, kind, unit, sum });
 /** the measures, in the order they are shown */
 export const MEASURES = Object.fromEntries([
-  M('kpi.plan', 'kpi', 'Plan (Summary)', 'count', 'pcs'),
-  M('kpi.qty', 'kpi', 'Actual (Summary)', 'count', 'pcs'),
+  M('kpi.plan', 'kpi', 'Plan (Summary)', 'count', 'qty'),
+  M('kpi.qty', 'kpi', 'Actual (Summary)', 'count', 'qty'),
   M('kpi.uphT', 'kpi', 'UPH target', 'dec'),
   M('kpi.uphA', 'kpi', 'UPH actual', 'dec'),
   M('kpi.upphT', 'kpi', 'UPPH target', 'dec'),
@@ -69,19 +69,19 @@ export const MEASURES = Object.fromEntries([
   M('kpi.wo7', 'kpi', '>7 days WO', 'dec', '', true),
   M('kpi.trc3', 'kpi', 'TRC lying >3 days', 'dec', '', true),
   M('kpi.wip7', 'kpi', 'WIP lying >7 days', 'dec', '', true),
-  M('fty.qty', 'kpi', 'Line production (FTY & RTY)', 'count', 'pcs'),
-  M('fty.defects', 'kpi', 'Defects (FTY & RTY)', 'count', 'pcs'),
-  M('fty.dismantle', 'kpi', 'Dismantled', 'count', 'pcs'),
-  ...KPI_STAGES.map((s, i) => M(`fty.s${i}`, 'kpi', `Defects at ${s}`, 'count', 'pcs')),
+  M('fty.qty', 'kpi', 'Line production (FTY & RTY)', 'count', 'qty'),
+  M('fty.defects', 'kpi', 'Defects (FTY & RTY)', 'count', 'qty'),
+  M('fty.dismantle', 'kpi', 'Dismantled', 'count', 'qty'),
+  ...KPI_STAGES.map((s, i) => M(`fty.s${i}`, 'kpi', `Defects at ${s}`, 'count', 'qty')),
   ...KPI_STAGES.map((s, i) => M(`fty.f${i}`, 'kpi', `FPY ${s}`, 'ratio')),
   M('fty.rty', 'kpi', 'RTY (FTY & RTY)', 'ratio'),
-  M('mdl.plan', 'kpi', 'Model plan (day sheet)', 'count', 'pcs'),
-  M('mdl.qty', 'kpi', 'Model actual (day sheet)', 'count', 'pcs'),
+  M('mdl.plan', 'kpi', 'Model plan (day sheet)', 'count', 'qty'),
+  M('mdl.qty', 'kpi', 'Model actual (day sheet)', 'count', 'qty'),
   M('mdl.uphT', 'kpi', 'Model UPH target', 'dec'),
   M('mdl.uphA', 'kpi', 'Model UPH actual', 'dec'),
-  M('hpr.tgt', 'hpr', 'Target of the day', 'count', 'pcs'),
-  M('hpr.prod', 'hpr', 'Production of the day', 'count', 'pcs'),
-  M('hpr.gap', 'hpr', 'Gap of the day', 'count', 'pcs'),
+  M('hpr.tgt', 'hpr', 'Target of the day', 'count', 'qty'),
+  M('hpr.prod', 'hpr', 'Production of the day', 'count', 'qty'),
+  M('hpr.gap', 'hpr', 'Gap of the day', 'count', 'qty'),
   M('hpr.itMin', 'hpr', 'I/T of the day (min)', 'min', 'min'),
   M('hpr.loss', 'hpr', 'Loss ₹ of the day', 'money', '₹'),
   M('hpr.mp', 'hpr', 'M/P', 'count', '', false),
@@ -92,20 +92,20 @@ export const MEASURES = Object.fromEntries([
   M('hpr.uph1A', 'hpr', 'Ach UPH (1st hr)', 'count', '', false),
   M('hpr.upphT', 'hpr', 'TGT UPPH', 'dec'),
   M('hpr.upphA', 'hpr', 'Ach UPPH', 'dec'),
-  M('hr.tgt', 'hpr', 'Hour target', 'count', 'pcs'),
-  M('hr.ttl', 'hpr', 'Hour production (TTL)', 'count', 'pcs'),
-  M('hr.gap', 'hpr', 'Hour gap', 'count', 'pcs'),
+  M('hr.tgt', 'hpr', 'Hour target', 'count', 'qty'),
+  M('hr.ttl', 'hpr', 'Hour production (TTL)', 'count', 'qty'),
+  M('hr.gap', 'hpr', 'Hour gap', 'count', 'qty'),
   M('hr.it', 'hpr', 'Hour I/T (min)', 'min', 'min'),
   M('hr.loss', 'hpr', 'Hour loss ₹', 'money', '₹'),
-  M('hm.qty', 'hpr', 'Model pieces in the hour', 'count', 'pcs'),
+  M('hm.qty', 'hpr', 'Model qty in the hour', 'count', 'qty'),
   M('hr.dept', 'hpr', 'Loss department', 'text'),
   M('hr.reason', 'hpr', 'Loss reason (wording)', 'text'),
-  M('rw.line', 'rwk', 'Rework pieces of the day', 'count', 'pcs'),
+  M('rw.line', 'rwk', 'Rework qty of the day', 'count', 'qty'),
   M('rw.inr', 'rwk', 'Rework ₹ of the day', 'money', '₹'),
-  M('rw.stage', 'rwk', 'Pieces at the stage', 'count', 'pcs'),
-  M('rw.def', 'rwk', 'Pieces of the defect', 'count', 'pcs'),
-  M('rw.model', 'rwk', 'Pieces of the model', 'count', 'pcs'),
-  M('rw.hour', 'rwk', 'Pieces in the hour', 'count', 'pcs'),
+  M('rw.stage', 'rwk', 'Qty at the stage', 'count', 'qty'),
+  M('rw.def', 'rwk', 'Qty of the defect', 'count', 'qty'),
+  M('rw.model', 'rwk', 'Qty of the model', 'count', 'qty'),
+  M('rw.hour', 'rwk', 'Qty in the hour', 'count', 'qty'),
 ].map((m, i) => [m.id, { ...m, order: i }]));
 
 export const REPORT_NAMES = { kpi: 'SAWM KPI report', hpr: 'HPR — hourly production report', rwk: 'Hourly rework data (IPQC)' };
@@ -778,11 +778,11 @@ export function fileChecks(P, { rate = 65, otX = 2, otFrom = '18:00' } = {}) {
     const cH = check('sum-hours', 'Summary UPH target = plan ÷ hours');
     const hs = new Map();
     for (const s of R.sum) if (s['kpi.uphT'] > 0 && s['kpi.plan'] > 0) { cH.checked += 1; const k = `Line ${s.line}`; const h = r2(s['kpi.plan'] / s['kpi.uphT']); const m = hs.get(k) || new Map(); m.set(h, (m.get(h) || 0) + 1); hs.set(k, m); }
-    if (hs.size) cH.uses = `Summary UPH = plan ÷ ${[...hs.entries()].sort().map(([l, m]) => `${[...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h]) => `${h} h`).join(' / ')} (${l})`).join(', ')} — Dixon MES: plan ÷ the hours the plan gave the models (pieces × std cycle).`;
+    if (hs.size) cH.uses = `Summary UPH = plan ÷ ${[...hs.entries()].sort().map(([l, m]) => `${[...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h]) => `${h} h`).join(' / ')} (${l})`).join(', ')} — Dixon MES: plan ÷ the hours the plan gave the models (qty × std cycle).`;
   }
   if (P.type === 'rwk') {
     const cT = check('rw-total', 'Total = sum of the hours');
-    const cI = check('rw-inr', 'INR = pieces × ₹ per piece');
+    const cI = check('rw-inr', 'INR = qty × ₹ per unit');
     const per = [];
     for (const r of R.rows) {
       if (r.total != null && r.hours.length) { cT.checked += 1; const s = r.hours.reduce((a, x) => a + x.v, 0); if (!near(s, r.total, 0.5)) bad(cT, r, `${r.stage} · ${r.defect}`, r.total, s, `hours ${r.hours.map((x) => `${pad(x.h)}:${x.v}`).join(' ')}`); }
@@ -791,8 +791,8 @@ export function fileChecks(P, { rate = 65, otX = 2, otFrom = '18:00' } = {}) {
     const top = mode(per.map((p) => p.k));
     if (top) {
       cI.checked = per.length;
-      for (const p of per) if (Math.abs(p.k - top[0]) > 0.01) bad(cI, p.r, `${p.r.stage} · ${p.r.defect}`, p.r.inr, r2(p.r.total * top[0]), `this row uses ₹${p.k} per piece`);
-      cI.uses = `₹${top[0]} per piece in ${top[1]} of ${per.length} rows.`;
+      for (const p of per) if (Math.abs(p.k - top[0]) > 0.01) bad(cI, p.r, `${p.r.stage} · ${p.r.defect}`, p.r.inr, r2(p.r.total * top[0]), `this row uses ₹${p.k} per unit`);
+      cI.uses = `₹${top[0]} per unit in ${top[1]} of ${per.length} rows.`;
     }
   }
   return out;

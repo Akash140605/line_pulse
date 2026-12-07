@@ -9,7 +9,7 @@ describe('live hour bars: no production → no target', () => {
     { hour: 10, quantity: 0, models: [] },
     { hour: 11, quantity: 8, models: [{ mmId: 1, model: 'A', quantity: 8 }] },
   ];
-  it('the idle hour has no target, the hours that made pieces keep theirs', () => {
+  it('the idle hour has no target, the hours that made qty keep theirs', () => {
     const p = hourPlanOf({ hours, shift: '09:00-21:00', targets, nowMin: 12 * 60 + 30 });
     expect(p.targets[9]).toBe(180);
     expect(p.targets[10]).toBeUndefined();
@@ -28,7 +28,7 @@ describe('SAWM KPI plan: plant day of 11.25 h, ends at the last scan', () => {
   for (let h = 9; h <= 21; h++) hrs.push({ hour: h, quantity: h === 21 ? 12 : 170, models: [{ mmId: 1, model: 'A', quantity: h === 21 ? 12 : 170 }] });
   const L = oleLineDay({ hours: hrs, targets, entries: {}, shift: SHIFT_PLANT });
   const R = { days: [{ date: '2026-11-03', byLine: { 1: { ok: true, ...L } } }] };
-  it('plan = 11.25 h × 180 = 2025 (tea break out); the 12 pieces after 21:00 are actual with no plan', () => {
+  it('plan = 11.25 h × 180 = 2025 (tea break out); the 12 qty after 21:00 are actual with no plan', () => {
     const d = kpiDays({ R, targetsOf: () => targets, shiftOf: () => SHIFT_PLANT, lines: ['1'], lastScans: { '2026-11-03|1': 21 * 60 + 5 } });
     const x = d[0].lines['1'];
     expect(Math.round(x.plan)).toBe(2025);
@@ -99,7 +99,7 @@ describe('Loss entry hour target: model without cycle time, idle hour', () => {
 });
 
 // 01-12-2026: pieces made before the shift (08:00–09:00) do not lift Performance / Achieved of the day
-describe('extra hour before the shift: target = its pieces', () => {
+describe('extra hour before the shift: target = its qty', () => {
   const targets = { 1: { cycle: 24 } };
   const mk = (early) => {
     const hrs = [];
@@ -112,7 +112,7 @@ describe('extra hour before the shift: target = its pieces', () => {
     expect(planTargetOf(L.total)).toBe(600);
     expect(Math.round(L.total.P * 1000)).toBe(667);
   });
-  it('200 early pieces: target 800, made 600 — not 100 % of 600', () => {
+  it('200 early qty: target 800, made 600 — not 100 % of 600', () => {
     const L = mk(200);
     expect(L.total.qty).toBe(600);
     expect(planTargetOf(L.total)).toBe(800);

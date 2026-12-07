@@ -205,7 +205,7 @@ export default function StdModelList({ models, start, end, kgMap, settings, onKg
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search model, code or company"
             aria-label="Search models"
             className="h-9 w-72 max-w-full rounded-lg border border-slate-300 px-3 text-fs-13 font-semibold focus:outline-2 focus:outline-blue-600" />
-          <span className="text-fs-13 font-semibold text-slate-600" title="Simple mean of each model's Method A value. Each model has equal weight, regardless of its piece count.">Mean of model Method A values (unweighted): <span className="font-mono font-extrabold text-slate-900">{f1(overallA)} s</span></span>
+          <span className="text-fs-13 font-semibold text-slate-600" title="Simple mean of each model's Method A value. Each model has equal weight, regardless of its qty count.">Mean of model Method A values (unweighted): <span className="font-mono font-extrabold text-slate-900">{f1(overallA)} s</span></span>
         </div>
 
         {loading && <div className="py-10 text-center text-fs-14 font-semibold text-slate-600">Loading all models…</div>}

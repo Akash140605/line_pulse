@@ -88,11 +88,11 @@ export function advise({ per = [], isToday = true, nowMin = 0, now = new Date(),
         const freq = new Map(); for (const d of wk) for (const x of d.losses) freq.set(x.reason, (freq.get(x.reason) || 0) + 1);
         const [fr] = top(freq, 1);
         const rate = f?.recent || f?.rate || null;
-        add({ sev: 'now', kind: 'stopped', line: L, weight: Math.min(90, ago), title: `${name} stopped — no piece for ${Math.round(ago)} min`,
-          situation: `Last piece at ${String(p.live.lastScan).slice(11, 16)}${p.live.model ? ` (${p.live.model})` : ''}.`,
+        add({ sev: 'now', kind: 'stopped', line: L, weight: Math.min(90, ago), title: `${name} stopped — no qty for ${Math.round(ago)} min`,
+          situation: `Last qty at ${String(p.live.lastScan).slice(11, 16)}${p.live.model ? ` (${p.live.model})` : ''}.`,
           cause: [rec.length ? `Written for this hour: ${rec.map((x) => `${x.reason} ${x.min} min`).join(', ')}` : 'No reason written yet for this stop',
             ...(fr ? [`Most frequent stop on ${name} this week: ${fr[0]} (${fr[1]} times) — check this first`] : [])],
-          risk: rate ? `Every 10 more minutes ≈ ${nf(rate / 6)} pcs lost${f?.target ? `; today's target ${nf(f.target)} gets harder` : ''}.` : 'Pieces are lost every minute the line stands.',
+          risk: rate ? `Every 10 more minutes ≈ ${nf(rate / 6)} qty lost${f?.target ? `; today's target ${nf(f.target)} gets harder` : ''}.` : 'Qty are lost every minute the line stands.',
           actions: ['Supervisor: go to the line now and find why it stopped', fr ? `If it is ${fr[0]} again → ${KIND_STEPS[lossKind(fr[0])].owner} at once` : 'Breakdown → call Maintenance; parts → call Store', `Write the reason in Loss entry for ${hh(hNow)} as soon as it runs`],
           owner: 'Production supervisor', by: 'Now' });
       }
@@ -108,15 +108,15 @@ export function advise({ per = [], isToday = true, nowMin = 0, now = new Date(),
       const cause = [];
       if (tr.length) cause.push(`Time lost today: ${tr.map(([r, m]) => `${r} ${Math.round(m)} min`).join(', ')}`);
       if (lostMin != null && lostMin - entered >= 20) cause.push(`${minTxt(lostMin - entered)} of the lost time has no reason written — the cause is not known yet`);
-      if (f.recent && f.need && f.recent < f.need) cause.push(`Running at ${nf(f.recent)} pcs/hr, needs ${nf(f.need)} pcs/hr to reach the target`);
+      if (f.recent && f.need && f.recent < f.need) cause.push(`Running at ${nf(f.recent)} qty/hr, needs ${nf(f.need)} qty/hr to reach the target`);
       const otMin = f.recent > 0 ? Math.ceil((gap / f.recent) * 60) : null;
       const k = tr.length ? lossKind(tr[0][0]) : 'speed';
-      add({ sev: 'today', kind: 'target', line: L, weight: Math.min(90, (gap / f.target) * 300), title: `${name} will miss today's target by ≈ ${nf(gap)} pcs`,
-        situation: `Expected ${nf(f.projected)} of ${nf(f.target)} pcs at shift end.`, cause: cause.length ? cause : ['Speed below the plan through the day'],
-        risk: `${nf(gap)} pcs short today${otMin ? ` — ${minTxt(otMin)} of overtime at the present speed to make them up` : ''}.`,
-        actions: [f.need ? `Hold ${nf(f.need)} pcs/hr from now (now ${nf(f.recent)}) — supervisor to watch every hour` : 'Watch the output every hour',
+      add({ sev: 'today', kind: 'target', line: L, weight: Math.min(90, (gap / f.target) * 300), title: `${name} will miss today's target by ≈ ${nf(gap)} qty`,
+        situation: `Expected ${nf(f.projected)} of ${nf(f.target)} qty at shift end.`, cause: cause.length ? cause : ['Speed below the plan through the day'],
+        risk: `${nf(gap)} qty short today${otMin ? ` — ${minTxt(otMin)} of overtime at the present speed to make them up` : ''}.`,
+        actions: [f.need ? `Hold ${nf(f.need)} qty/hr from now (now ${nf(f.recent)}) — supervisor to watch every hour` : 'Watch the output every hour',
           tr.length ? `Fix first: ${tr[0][0]} (${Math.round(tr[0][1])} min today) → ${KIND_STEPS[k].owner}` : 'Find the slowest station and support it',
-          otMin ? `If not recovered by 2 hours before shift end: plan ${minTxt(otMin)} overtime or tell PPC to move ${nf(gap)} pcs to tomorrow` : 'Tell PPC early if the plan cannot be met'],
+          otMin ? `If not recovered by 2 hours before shift end: plan ${minTxt(otMin)} overtime or tell PPC to move ${nf(gap)} qty to tomorrow` : 'Tell PPC early if the plan cannot be met'],
         owner: 'Production head', by: `Before ${p2(Math.floor(p.shift.end / 60))}:${p2(p.shift.end % 60)}` });
     }
 
@@ -155,7 +155,7 @@ export function advise({ per = [], isToday = true, nowMin = 0, now = new Date(),
       add({ sev: 'week', kind: `chronic-${k}`, line: L, weight: Math.min(90, o.min / 5), title: `${o.reason} keeps coming back on ${name}: ${o.days.size} of 7 days, ${minTxt(o.min)}`,
         situation: `${o.dept ? `${o.dept} · ` : ''}${hrs.length ? `mostly at ${hrs.join(', ')}` : 'at different hours'}${mdl.length ? ` · models ${mdl.join(', ')}` : ''}.`,
         cause: [`A repeat, not a one-off: ${o.days.size} days this week`, ...(hrs.length ? [`Same hour again and again (${hrs.join(', ')}) — points to a fixed cause (start-up, a shift change, a delivery time)`] : []), ...(mdl.length ? [`Linked to ${mdl.join(', ')}`] : []), open ? 'An RCA is open but the loss continues — its action is not working' : 'No RCA closed for it this month'],
-        risk: `≈ ${minTxt(o.min)} a week${pcsOf(o.min) ? ` (≈ ${nf(pcsOf(o.min))} pcs)` : ''} will keep being lost — ≈ ${minTxt((o.min / 7) * 26)} a month.`,
+        risk: `≈ ${minTxt(o.min)} a week${pcsOf(o.min) ? ` (≈ ${nf(pcsOf(o.min))} qty)` : ''} will keep being lost — ≈ ${minTxt((o.min / 7) * 26)} a month.`,
         actions: [...S.steps, `${o.dept || S.owner}: 5-Why RCA with one action and a date within 48 hours`], owner: o.dept || S.owner, by: '48 hours' });
     }
 
@@ -173,11 +173,11 @@ export function advise({ per = [], isToday = true, nowMin = 0, now = new Date(),
       const own = most(o.causes); const ownA = most(o.actions); const cat = most(o.cats)[0] || '';
       const mdl = top(o.models, 2).map(([m]) => m);
       add({ sev: o.today >= 5 ? 'today' : 'week', kind: 'defect', line: L, weight: Math.min(90, o.qty * 2 + o.dismantle * 5),
-        title: `${o.reason}${o.station ? ` at ${o.station}` : ''} on ${name}: ${o.qty} pcs in ${o.days.size} day${o.days.size > 1 ? 's' : ''}${o.today ? ` (${o.today} today)` : ''}`,
+        title: `${o.reason}${o.station ? ` at ${o.station}` : ''} on ${name}: ${o.qty} qty in ${o.days.size} day${o.days.size > 1 ? 's' : ''}${o.today ? ` (${o.today} today)` : ''}`,
         situation: `${o.kind === 'reject' ? 'Rejection' : 'Rework'}${cat ? ` · ${cat}` : ''}${mdl.length ? ` · models ${mdl.join(', ')}` : ''}${o.dismantle ? ` · ${o.dismantle} dismantled` : ''}.`,
         cause: [...(own.length ? [`Written by the line: ${own.join('; ')}`] : []), ...(h.c.length ? [`Likely (plant history): ${h.c.slice(0, 3).join('; ')}`] : []), ...(!own.length && !h.c.length ? ['No root cause written yet'] : [])],
-        risk: `≈ ${Math.round(o.qty / Math.max(1, o.days.size))} pcs a day more rework${o.dismantle ? ' and dismantling (costly)' : ''}; FPY of ${name} goes down.`,
-        actions: [...(ownA.length ? [`Continue / check: ${ownA[0]}`] : []), ...h.a.slice(0, 2).map((a) => `Proven action (plant history): ${a}`), `${o.station || 'Quality'}: check the first pieces of every model change for this defect`, ...(cat === 'Moulding' || cat === 'Part' ? ['Raise it to the supplier / moulding with the photos (SQA)'] : [])].slice(0, 4),
+        risk: `≈ ${Math.round(o.qty / Math.max(1, o.days.size))} qty a day more rework${o.dismantle ? ' and dismantling (costly)' : ''}; FPY of ${name} goes down.`,
+        actions: [...(ownA.length ? [`Continue / check: ${ownA[0]}`] : []), ...h.a.slice(0, 2).map((a) => `Proven action (plant history): ${a}`), `${o.station || 'Quality'}: check the first unit of every model change for this defect`, ...(cat === 'Moulding' || cat === 'Part' ? ['Raise it to the supplier / moulding with the photos (SQA)'] : [])].slice(0, 4),
         owner: CAT_OWNER[cat] || 'Quality / Production', by: o.today >= 5 ? 'Today' : '3 days' });
     }
 
@@ -198,7 +198,7 @@ export function advise({ per = [], isToday = true, nowMin = 0, now = new Date(),
       const ahead = isToday && (h + 1) * 60 > nowMin;
       const why = first ? 'start of the shift (line not ready when the shift starts)' : lunchAfter ? 'restart after lunch' : last ? 'end of the shift' : 'a fixed time — look at deliveries, shift change or breaks at that hour';
       const acts = first ? ['Material, jigs and operators at the stations 10 min before the shift', 'Pre-shift checklist + first-piece check done before the start time']
-        : lunchAfter ? ['Staggered lunch for the bottleneck stations, or a relief operator', 'Line leader restarts the line on time and checks the first pieces'] : last ? ['Keep the material for the last hour at the line before', 'Do not start a model change in the last hour'] : ['Find what happens at this hour (deliveries, meetings, changeovers) and move it'];
+        : lunchAfter ? ['Staggered lunch for the bottleneck stations, or a relief operator', 'Line leader restarts the line on time and checks the first unit'] : last ? ['Keep the material for the last hour at the line before', 'Do not start a model change in the last hour'] : ['Find what happens at this hour (deliveries, meetings, changeovers) and move it'];
       const tr = [...rs.values()].filter((x) => x.hours.has(h)).sort((a, b) => b.min - a.min)[0];
       add({ sev: ahead ? 'today' : 'week', kind: 'pattern', line: L, weight: (1 - o.sum / o.n) * 100, title: `${hh(h)} is short on ${name} ${o.low} of ${o.n} days — it will likely be short ${ahead ? 'again today' : 'tomorrow'}`,
         situation: `That hour makes ${Math.round((o.sum / o.n) * 100)}% of its target on average.`, cause: [`Pattern: ${why}`, ...(tr ? [`Reason written most at this hour: ${tr.reason}`] : [])],

@@ -22,7 +22,7 @@ describe('methods', () => {
     expect(r.A.pph).toBe(240);           // 3600 ÷ 15
     expect(modelMethods({ ...model, mmId: 7 }, { addA: 0 }).A.pph).toBe(300);
   });
-  it('B = second within which 70 % of the valid pieces (gaps 1–22 s, as Control charts) were made', () => {
+  it('B = second within which 70 % of the valid qty (gaps 1–22 s, as Control charts) were made', () => {
     expect(r.B.kept).toBe(90);           // same valid scans as A: 30 s and 600 s gaps left out
     expect(r.B.sec).toBe(16);            // 70 % of 90 = 63: 60 (67 %) by 14 s, 80 (89 %) by 16 s
     expect(r.B.upTo).toBe(80);

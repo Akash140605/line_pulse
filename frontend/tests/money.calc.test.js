@@ -31,7 +31,7 @@ describe('one day', () => {
     expect(Math.round(dl.short)).toBe(115);
     expect(dl.avgCycle).toBeCloseTo(60, 6);
   });
-  it('₹ = short pcs × value + lost hours × line cost', () => {
+  it('₹ = short qty × value + lost hours × line cost', () => {
     expect(Math.round(dl.rsPcs)).toBe(11500);    // 115 × ₹100
     expect(Math.round(dl.lostSec)).toBe(6900);   // 115 × 60 s
     expect(Math.round(dl.rsTime)).toBe(6900);    // 1.917 h × ₹3600
@@ -50,7 +50,7 @@ describe('one day', () => {
     expect(Math.round(r.rows[0].rsTotal)).toBe(75 * 100 + 75 * 60);
     expect(Math.round(r.open.minutes)).toBe(115 - 95);
   });
-  it('model value used for its pieces (weighted)', () => {
+  it('model value used for its qty (weighted)', () => {
     const h2 = groupDhm([['2026-10-20', 9, 1, 30], ['2026-10-20', 9, 2, 30]])['2026-10-20'];
     const d2 = dayLoss({ date: '2026-10-20', hours: h2, settings });
     expect(d2.value).toBe(200);
@@ -59,7 +59,7 @@ describe('one day', () => {
     const d3 = dayLoss({ date: '2026-10-20', hours: groupDhm(dhmDay('2026-10-20', 50, 9))['2026-10-20'], settings });
     expect([d3.hasPlan, d3.target, d3.rsTotal, d3.coverage]).toEqual([false, null, null, 0]);
   });
-  it('without rates: pieces and time, no rupees', () => {
+  it('without rates: qty and time, no rupees', () => {
     const d4 = dayLoss({ date: '2026-10-20', hours, settings: { shift: SHIFT, targets } });
     expect([Math.round(d4.short), d4.rsPcs, d4.rsTime, d4.rsTotal]).toEqual([115, null, null, null]);
   });

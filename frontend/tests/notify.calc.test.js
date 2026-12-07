@@ -69,7 +69,7 @@ describe('the alerts of the day', () => {
     expect(ids).toContain('lossPending|2026-11-23|1|10');      // ended 11:00, 40 min ago
     expect(ids).not.toContain('lowHour|2026-11-23|1|11');      // not finished
     expect(ids).toContain('morning|2026-11-23|1');
-    expect(n.find((x) => x.id === 'lowHour|2026-11-23|1|10').text).toBe('100 of 180 pcs produced (55% of target).');
+    expect(n.find((x) => x.id === 'lowHour|2026-11-23|1|10').text).toBe('100 of 180 qty produced (55% of target).');
   });
   it('a saved entry or morning entry ends the alert; the supervisor sees only Line 1', () => {
     const n = buildNotices({ date, nowMin: 11 * 60 + 40, rows, lineSet, entries: { '2026-11-23|1|10': { losses: [{ min: 20 }] } }, setups: { '2026-11-23|1': { mp: 100 } }, cfg, me: sup, autoReady: true });
@@ -85,11 +85,11 @@ describe('the alerts of the day', () => {
     const ent = { '2026-11-23|1|9': { rejects: [{ qty: 7 }] }, '2026-11-23|1|10': { rejects: [{ qty: 6 }] } };
     const r = buildNotices({ date, nowMin: 700, rows: null, entries: ent, cfg, me: qa });
     expect(r.map((x) => x.rule)).toEqual(['rejects']);
-    expect(r[0].text).toBe('13 pieces rejected today (limit 10).');
+    expect(r[0].text).toBe('13 qty rejected today (limit 10).');
   });
   it('older entries with the rejected quantity as a number, and odd data, do not fail', () => {
     const ent = { '2026-11-23|1|9': { rejects: 8 }, '2026-11-23|1|10': { rejects: [{ qty: 5 }] }, '2026-11-23|2|9': { rejects: null }, 'bad': 3, '2026-11-23|3|9': null };
     const r = buildNotices({ date, nowMin: 700, rows: null, entries: ent, cfg, me: qa });
-    expect(r.map((x) => x.text)).toEqual(['13 pieces rejected today (limit 10).']);
+    expect(r.map((x) => x.text)).toEqual(['13 qty rejected today (limit 10).']);
   });
 });

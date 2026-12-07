@@ -40,7 +40,7 @@ describe('shift: two segments around lunch', () => {
 const T = { 1: { cycle: 15 }, 2: { cycle: 20 } };   // model 1: 240 pcs/hr, model 2: 180 pcs/hr
 
 describe('model targets', () => {
-  it('target of a model; pcs/hr ↔ cycle', () => {
+  it('target of a model; qty/hr ↔ cycle', () => {
     expect([targetOf(T, 1), targetOf(T, '2'), targetOf(T, 3), targetOf(T, null)]).toEqual([15, 20, null, null]);
     expect(pphOf(15)).toBe(240);
     expect(cycleOfPph(240)).toBe(15);
@@ -147,7 +147,7 @@ describe('model history', () => {
     { date: '2026-10-24', quantity: 2000, activeHours: 10, avgActualCycleSeconds: 16 },
     { date: '2026-10-26', quantity: 1800, activeHours: 8, avgActualCycleSeconds: 14.5 },
   ];
-  it('day rows: newest first, achieved pcs/hr, differences to target', () => {
+  it('day rows: newest first, achieved qty/hr, differences to target', () => {
     const h = historyRows(days, 15);
     expect(h.map((r) => r.date)).toEqual(['2026-10-26', '2026-10-24']);   // day without production left out
     expect(h[0]).toMatchObject({ qty: 1800, pph: 225, targetPph: 240, pphDiff: -15, cycleDiff: -0.5, status: 'ok', targetQty: 1920 });
@@ -217,16 +217,16 @@ describe('model without a target does not add to the hour target', () => {
     expect(h12.noTgtModels).toEqual(['RMSA1005REALME']);
     expect(h12.pct).toBeCloseTo((23 / h12.plan) * 100, 6);
   });
-  it('an hour of only a model without a target: no target, all its pieces shown as no target', () => {
+  it('an hour of only a model without a target: no target, all its qty shown as no target', () => {
     expect(h13.plan).toBe(null); expect(h13.noTgtQty).toBe(42);
   });
-  it('day: no-target pieces are not compared with the target', () => {
+  it('day: no-target qty are not compared with the target', () => {
     expect(d.total.noTgtQty).toBe(3 + 141 + 42);
     expect(d.total.tgtQty).toBe(d.total.qty - 186);
     expect(d.total.pct).toBeCloseTo((d.total.tgtQty / d.total.plan) * 100, 6);
     expect(h11.plan).toBeCloseTo((3600 * 118 / 121) / 20.57, 6);
   });
-  it('hour bars: targets and the no-target pieces per hour', () => {
+  it('hour bars: targets and the no-target qty per hour', () => {
     const p = hourPlanOf({ hours, shift: SH, targets: T, nowMin: 13 * 60 + 50 });
     expect(p.targets[12]).toBe(Math.round(h12.plan));
     expect(p.targets[13]).toBeUndefined();

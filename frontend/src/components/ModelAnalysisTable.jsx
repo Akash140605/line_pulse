@@ -160,7 +160,7 @@ export default function ModelAnalysisTable({ models, lowVolumeModels, minQty, sh
       {lowVolumeModels && lowVolumeModels.length > 0 && (
         <div className="border-t border-slate-200 px-5 py-2">
           <h3 className="text-slate-600 text-fs-13 uppercase tracking-wide mb-2">
-            Low-volume / rework models (&lt; {minQty} pcs today)
+            Low-volume / rework models (&lt; {minQty} qty today)
           </h3>
           <div className="flex flex-wrap gap-1.5">
             {lowVolumeModels.map((m) => (
@@ -169,7 +169,7 @@ export default function ModelAnalysisTable({ models, lowVolumeModels, minQty, sh
                 className="bg-white border border-slate-200/70 rounded-md px-2.5 py-1.5 text-fs-13 font-mono text-slate-700"
                 title={`avg ${ct1(m.avgActualCycleSeconds)}s · min ${ct1(m.minActualCycleSeconds)}s · max ${ct1(m.maxActualCycleSeconds)}s (unreliable, low sample size)`}
               >
-                {m.model} <span className="text-slate-700">·</span> {m.quantity} pcs
+                {m.model} <span className="text-slate-700">·</span> {m.quantity} qty
               </div>
             ))}
           </div>

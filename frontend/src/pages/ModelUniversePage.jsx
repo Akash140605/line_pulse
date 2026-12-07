@@ -145,7 +145,7 @@ export default function ModelUniversePage() {
                               onEnter={() => enter.current(b.m)} onLeave={leave.current} onPick={() => pick.current(b.m)} />
                           ))}
                           <div className="lp3-plabel" style={{ transform: 'translateZ(1px)' }} onClick={(e) => { e.stopPropagation(); setCompany((x) => (x === p.c.name ? 'all' : p.c.name)); }}
-                            title={`${p.c.name}: ${p.c.models.length} models · ${nf(p.c.qty)} pcs — click to show only this company`}>
+                            title={`${p.c.name}: ${p.c.models.length} models · ${nf(p.c.qty)} qty — click to show only this company`}>
                             <b>{p.c.name}</b><span>{nf(p.c.qty)}{p.more > 0 ? ` · +${p.more}` : ''}</span>
                           </div>
                         </div>
@@ -186,7 +186,7 @@ export default function ModelUniversePage() {
   const tipM = hover?.m || null;
   const rows = useMemo(() => (shown ? shown.flatMap((c) => c.models).sort(SORTS[sort]) : []), [shown, sort]);
   const excel = () => {
-    const head = ['Company', 'Model', 'Model Code', 'Std Cycle (s) — Model Master', 'Actual avg cycle (s)', 'Pieces', 'Line-days', 'Lines', 'Segment', 'Capacity', 'Type'];
+    const head = ['Company', 'Model', 'Model Code', 'Std Cycle (s) — Model Master', 'Actual avg cycle (s)', 'Qty', 'Line-days', 'Lines', 'Segment', 'Capacity', 'Type'];
     const body = rows.map((m) => [m.company, m.model, m.code, m.std ?? '', m.actual ?? '', m.qty, m.days, m.lines.map((l) => `L${l}`).join(', '), m.segment, m.capacity, m.type]);
     downloadXlsx(buildXlsx([{ name: 'Models', title: `Models ${periodText}`, cols: head.map((h, i) => ({ width: [20, 30, 14, 14, 14, 12, 10, 12, 14, 12, 12][i] })), rows: [head.map((v) => ({ v, s: 'hprHead' })), ...body.map((r) => r.map((v) => ({ v })))] }]),
       `Model_3D_${range.start}_${range.end}.xlsx`);
@@ -236,11 +236,11 @@ export default function ModelUniversePage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Tile name="Companies" value={nf(T.companies)} sub={shown[0] ? `Top: ${shown[0].name} · ${nf(shown[0].qty)} pcs` : '—'} />
+            <Tile name="Companies" value={nf(T.companies)} sub={shown[0] ? `Top: ${shown[0].name} · ${nf(shown[0].qty)} qty` : '—'} />
             <Tile name="Models" value={nf(T.models)} sub={`${nf(T.ran)} made in the period${withMaster ? ` · ${nf(T.models - T.ran)} from the master only` : ''}`} />
-            <Tile name="Pieces" value={nf(T.qty)} sub={`${groupNameOf(IDS)} · ${periodText}`} />
-            <Tile name="Std cycle (weighted)" value={T.std != null ? `${ct1(T.std)} s` : '—'} sub="Model Master, weighted by pieces" />
-            <Tile name="No std cycle" value={nf(T.noStd)} sub={T.noStd ? `${nf(T.noStdQty)} pcs made without a master cycle` : 'every model has a cycle time'} />
+            <Tile name="Qty" value={nf(T.qty)} sub={`${groupNameOf(IDS)} · ${periodText}`} />
+            <Tile name="Std cycle (weighted)" value={T.std != null ? `${ct1(T.std)} s` : '—'} sub="Model Master, weighted by qty" />
+            <Tile name="No std cycle" value={nf(T.noStd)} sub={T.noStd ? `${nf(T.noStdQty)} qty made without a master cycle` : 'every model has a cycle time'} />
           </div>
 
           <section className={card} aria-label="3D view">
@@ -253,7 +253,7 @@ export default function ModelUniversePage() {
               <div ref={stage} className="lp3-stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { up(); setHover(null); }}
                 onClick={() => { if (!drag.current?.moved) setPin(null); }} role="img" aria-label="3D view of companies and models">
                 <div className="lp3-hud" style={{ top: 12, left: 12 }}>
-                  <button type="button" className={`lp3-btn${height === 'qty' ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); setHeight('qty'); }}>Height: Pieces</button>
+                  <button type="button" className={`lp3-btn${height === 'qty' ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); setHeight('qty'); }}>Height: Qty</button>
                   <button type="button" className={`lp3-btn${height === 'std' ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); setHeight('std'); }}>Height: Cycle time</button>
                   <button type="button" className={`lp3-btn${color === 'cycle' ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); setColor('cycle'); }}>Colour: Cycle</button>
                   <button type="button" className={`lp3-btn${color === 'company' ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); setColor('company'); }}><Layers size={14} aria-hidden />Company</button>
@@ -279,7 +279,7 @@ export default function ModelUniversePage() {
                   {color === 'cycle'
                     ? [...CYCLE_BANDS, NO_STD].map((b) => <span key={b.id}><i style={{ background: b.color }} />{b.label}</span>)
                     : shown.slice(0, 12).map((c) => <span key={c.name}><i style={{ background: c.color }} />{c.name}</span>)}
-                  <span style={{ opacity: 0.8 }}>· height = {height === 'qty' ? 'pieces' : 'std cycle'}</span>
+                  <span style={{ opacity: 0.8 }}>· height = {height === 'qty' ? 'qty' : 'std cycle'}</span>
                 </div>
               </div>
             )}
@@ -296,13 +296,13 @@ export default function ModelUniversePage() {
               <h3 className="lp-caps border-l-4 border-dixon-navy pl-2 text-fs-15 font-extrabold tracking-wide text-dixon-navy">All models</h3>
               <span className="text-fs-13 text-slate-600">{nf(rows.length)} models · sort:</span>
               <div className={segGroup} role="group" aria-label="Sort">
-                {[['qty', 'Pieces'], ['std', 'Cycle time'], ['company', 'Company'], ['model', 'Model']].map(([k, t]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)} className={segBtn(sort === k, 'navy')}>{t}</button>)}
+                {[['qty', 'Qty'], ['std', 'Cycle time'], ['company', 'Company'], ['model', 'Model']].map(([k, t]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)} className={segBtn(sort === k, 'navy')}>{t}</button>)}
               </div>
             </div>
             <div className="max-h-[520px] overflow-auto rounded-lg border border-slate-200">
               <table className="w-full border-collapse text-fs-13">
                 <thead className="sticky top-0 z-10 bg-dixon-navy text-white">
-                  <tr>{['Company', 'Model', 'Std cycle', 'Actual cycle', 'Pieces', 'Lines'].map((h, i) => <th key={h} scope="col" className={`whitespace-nowrap px-2.5 py-2 font-bold ${i > 1 ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr>
+                  <tr>{['Company', 'Model', 'Std cycle', 'Actual cycle', 'Qty', 'Lines'].map((h, i) => <th key={h} scope="col" className={`whitespace-nowrap px-2.5 py-2 font-bold ${i > 1 ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr>
                 </thead>
                 <tbody>
                   {rows.slice(0, 800).map((m) => (
@@ -337,7 +337,7 @@ function ModelCard({ m, big = false }) {
         <span className="text-slate-500">Std cycle</span>
         <b className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: b.color }} aria-hidden />{m.std != null ? `${ct1(m.std)} s` : 'not in master'}</b>
         <span className="text-slate-500">Actual cycle</span><b>{m.actual != null ? `${ct1(m.actual)} s` : '—'}</b>
-        <span className="text-slate-500">Pieces</span><b className="font-mono">{nf(m.qty)}</b>
+        <span className="text-slate-500">Qty</span><b className="font-mono">{nf(m.qty)}</b>
         <span className="text-slate-500">Lines</span><b>{m.lines.length ? m.lines.map((l) => `Line ${l}`).join(', ') : '—'}</b>
         {m.code && <><span className="text-slate-500">Model code</span><b className="font-mono">{m.code}</b></>}
         {big && m.master && m.master !== m.model && <><span className="text-slate-500">Master name</span><b className="font-mono">{m.master}</b></>}

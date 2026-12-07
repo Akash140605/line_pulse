@@ -123,7 +123,7 @@ describe('computeAnalysis — live day (synthetic, hand-computed)', () => {
     expect([h13.future, h13.status, h13.cumActual, h13.cumPlan]).toEqual([true, 'future', null, null]);
   });
   it('projection insight', () => {
-    expect(A.insights.some((i) => i.title === 'Projection: 400 pcs — target of 400 will be reached' && i.level === 'good')).toBe(true);
+    expect(A.insights.some((i) => i.title === 'Projection: 400 qty — target of 400 will be reached' && i.level === 'good')).toBe(true);
   });
 });
 

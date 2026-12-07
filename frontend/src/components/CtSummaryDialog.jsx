@@ -50,7 +50,7 @@ export default function CtSummaryDialog({ rows, opts, range, lineText, onClose }
               <label key={c.key} className={`flex items-center gap-3 rounded-lg px-3 py-2 text-fs-14 cursor-pointer hover:bg-slate-50 ${sel.has(c.key) ? 'text-slate-900' : 'text-slate-500'}`}>
                 <input type="checkbox" className="h-4 w-4 accent-blue-700" checked={sel.has(c.key)} onChange={() => toggle(c.key)} aria-label={c.label} />
                 <span className="font-semibold">{c.label}</span>
-                <span className="ml-auto font-mono text-fs-13 text-slate-600">{c.models} models · {nf(c.qty)} pcs</span>
+                <span className="ml-auto font-mono text-fs-13 text-slate-600">{c.models} models · {nf(c.qty)} qty</span>
               </label>
             ))}
             {!list.length && <div className="py-6 text-center text-fs-14 text-slate-600">No model with enough scans in this period.</div>}

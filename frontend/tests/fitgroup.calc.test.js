@@ -45,7 +45,7 @@ describe('Daily CAPA: containment action = what the line did at once', () => {
     expect(withContainment({ rootCause: 'x' }, { action: 'Rework' }).capa).toEqual({ correction: 'Rework' });
   });
   it('one written on the CAPA form stays; nothing done at once changes nothing', () => {
-    const own = { capa: { correction: 'Segregated 20 pcs' } };
+    const own = { capa: { correction: 'Segregated 20 qty' } };
     expect(withContainment(own, { action: 'Adjustment done' })).toBe(own);
     const none = { capa: { correction: '' } };
     expect(withContainment(none, { action: '  ' })).toBe(none);

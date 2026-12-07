@@ -79,7 +79,7 @@ export function serialSheets(rows, { date, lineLabel }) {
   const s2 = {
     name: 'By model', title: `By model — ${lineLabel} — ${date}`,
     cols: [{ width: 7 }, { width: 14 }, { width: 26 }, { width: 13 }, { width: 9 }, { width: 9 }, { width: 10 }, { width: 10 }, { width: 26 }, { width: 26 }],
-    rows: [['Line', 'Company', 'Model', 'Model code', 'Pieces', 'Cartons', 'First scan', 'Last scan', 'First serial', 'Last serial'].map((v) => ({ v, s: 'head' })),
+    rows: [['Line', 'Company', 'Model', 'Model code', 'Qty', 'Cartons', 'First scan', 'Last scan', 'First serial', 'Last serial'].map((v) => ({ v, s: 'head' })),
       ...bm.map((o) => [T(`Line ${o.line}`), T(o.company), { v: o.model || '', s: 'textBold' }, T(o.code), { v: o.qty, s: 'int' }, { v: o.cartons, s: 'int' }, T(o.first.at.slice(11, 19)), T(o.last.at.slice(11, 19)), T(o.first.serial), T(o.last.serial)]),
       [{ v: 'Total', s: 'totalLabel' }, { v: '', s: 'totalLabel' }, { v: '', s: 'totalLabel' }, { v: '', s: 'totalLabel' }, { v: rows.length, s: 'totalInt' }, { v: bm.reduce((a, o) => a + o.cartons, 0), s: 'totalInt' }, { v: '', s: 'totalLabel' }, { v: '', s: 'totalLabel' }, { v: '', s: 'totalLabel' }, { v: '', s: 'totalLabel' }]],
     freezeRow: 1, headerRow: 1,

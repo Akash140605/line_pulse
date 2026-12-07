@@ -110,8 +110,8 @@ describe('forecast', () => {
 describe('day report', () => {
   const b = brief(ctxPast);
   it('headline, score and sections', () => {
-    expect(b.headline).toMatch(new RegExp(`Line 2: ${total} pcs on 23 Oct`));
-    expect(b.headline).toMatch(/of the day target \(678 pcs/);
+    expect(b.headline).toMatch(new RegExp(`Line 2: ${total} qty on 23 Oct`));
+    expect(b.headline).toMatch(/of the day target \(678 qty/);
     expect(b.score).toBeGreaterThan(0);
     expect(b.score).toBeLessThan(100);
     expect(b.sections.map((s) => s.key)).toEqual(['production', 'time', 'cycle', 'quality']);
@@ -119,7 +119,7 @@ describe('day report', () => {
     expect(b.sections[1].points.join(' ')).toMatch(/Machine breakdown 25 min/);
     expect(b.sections[2].points.join(' ')).toMatch(/no target: WT75B3200RR/);
   });
-  it('actions are ranked by the pieces they recover', () => {
+  it('actions are ranked by the qty they recover', () => {
     const g = b.actions.map((a) => a.gain);
     expect(g).toEqual([...g].sort((x, y) => y - x));
     const keys = b.actions.map((a) => a.key);
@@ -135,28 +135,28 @@ describe('day report', () => {
 
 describe('questions (English and Hinglish)', () => {
   it('production, target, best hour', () => {
-    expect(ask('aaj kitna production hua?', ctxPast).title).toBe(`${total} pcs`);
+    expect(ask('aaj kitna production hua?', ctxPast).title).toBe(`${total} qty`);
     expect(ask('target kitna hua', ctxPast).title).toMatch(/^Target \d+%/);
     expect(ask('best hour kaunsa tha', ctxPast).title).toBe('Best hour 16-17');
     expect(ask('sabse kam kab bana', ctxPast).title).toMatch(/^Weakest hour/);
   });
   it('an hour: "12 baje", "3 baje" = 15:00, "15-16"', () => {
-    expect(ask('12 baje kya hua', ctxPast).title).toBe('12-13: 20 pcs');
-    expect(ask('3 baje kya hua', ctxPast).title).toBe('15-16: 50 pcs');
-    expect(ask('15-16 me kitna bana', ctxPast).title).toBe('15-16: 50 pcs');
+    expect(ask('12 baje kya hua', ctxPast).title).toBe('12-13: 20 qty');
+    expect(ask('3 baje kya hua', ctxPast).title).toBe('15-16: 50 qty');
+    expect(ask('15-16 me kitna bana', ctxPast).title).toBe('15-16: 50 qty');
   });
   it('another day of the period', () => {
-    expect(ask('kal kitna bana', ctxPast).title).toBe('22 Oct: 660 pcs');
-    expect(ask('20-10 ka production', ctxPast).title).toBe('20 Oct: 650 pcs');
+    expect(ask('kal kitna bana', ctxPast).title).toBe('22 Oct: 660 qty');
+    expect(ask('20-10 ka production', ctxPast).title).toBe('20 Oct: 650 qty');
     expect(ask('1-10 ka production', ctxPast).title).toMatch(/^No data for/);
   });
   it('reasons, actions, stops, rejection, cycle, model by name, top models', () => {
     const w = ask('line peeche kyun hai', ctxPast);
     expect(w.bullets.length).toBeGreaterThan(2);
-    expect(ask('kya karna chahiye', ctxPast).bullets[0]).toMatch(/pcs\)/);
+    expect(ask('kya karna chahiye', ctxPast).bullets[0]).toMatch(/qty\)/);
     expect(ask('line kitni der band rahi', ctxPast).title).toBe('Stops: 30 min');
     expect(ask('rejection kitna hai', ctxPast).bullets[0]).toBe('Duplicate scan: 10');
-    expect(ask('cycle time', ctxPast).title).toBe('Cycle: 62.0 s');
+    expect(ask('cycle time', ctxPast).title).toBe('Cycle: 62.00 s');
     const m = ask('WT65R2200LL ka cycle', ctxPast);
     expect(m.title).toBe('WT65R2200LL (SAMSUNG)');
     expect(m.lines.join(' ')).toMatch(/33% slower than target/);

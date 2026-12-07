@@ -57,7 +57,7 @@ describe('alerts', () => {
 describe('brief and text', () => {
   const b = plantBrief(ctx);
   it('headline, rows and actions', () => {
-    expect(b.headline).toMatch(/^All lines: 655 pcs today so far — lines with targets at 74% \(490 of 660 pcs\)/);
+    expect(b.headline).toMatch(/^All lines: 655 qty today so far — lines with targets at 74% \(490 of 660 qty\)/);
     expect(b.rows.map((r) => r.status)).toEqual(['ok', 'stopped', 'no-target', 'offline']);
     expect(b.actions[0].title).toBe("Recover Line 2's shortfall");
     expect(b.score).toBeGreaterThan(0);
@@ -75,7 +75,7 @@ describe('questions', () => {
     expect(plantAsk('line 2 kaisi chal rahi hai', ctx).title).toBe('Line 2 — 27 Oct');
     expect(plantAsk('line 1 vs line 2', ctx).table.rows.length).toBe(2);
     expect(plantAsk('is period ka total loss', ctx).title).toMatch(/^Period loss: ₹/);
-    expect(plantAsk('kal kitna bana', ctx).title).toBe('26 Oct: 1,150 pcs');
+    expect(plantAsk('kal kitna bana', ctx).title).toBe('26 Oct: 1,150 qty');
     expect(plantAsk('kaunsi line band hai', ctx).bullets.length).toBe(2);
     expect(plantAsk('target poora hoga?', ctx).title).toBe('Forecast to shift end');
     expect(plantAsk('help', ctx).bullets.length).toBeGreaterThan(3);

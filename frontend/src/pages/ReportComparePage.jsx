@@ -63,13 +63,13 @@ const HOW = {
     ['TGT UPH', 'Their file: day target ÷ hours typed in the formula.', 'Dixon MES: day target ÷ working hours of the shift.'],
   ],
   kpi: [
-    ['Plan of a model', 'Their file: from the plant\'s plan (typed in).', 'Dixon MES: the line\'s hourly plan shared over the models of the hour by their pieces.'],
+    ['Plan of a model', 'Their file: from the plant\'s plan (typed in).', 'Dixon MES: the line\'s hourly plan shared over the models of the hour by their qty.'],
     ['UPH / UPPH', 'Their file: UPH target = 3600 ÷ cycle; UPPH ÷ a fixed number of people per line (see the checks).', 'Dixon MES: UPH target = 3600 ÷ target cycle in force that day; UPPH ÷ M/P of the morning entry.'],
     ['FPY / RTY', 'Both: stage FPY = 1 − stage defects ÷ production; RTY = product of the six FPY.', 'Differences come from the defect counts (Quality entry stages) or the production.'],
   ],
   rwk: [
-    ['Pieces', 'Their file: typed per hour by IPQC.', 'Dixon MES: the rework and rejection rows of the Quality entry page, hour by hour.'],
-    ['₹', 'Both: pieces × ₹55.', ''],
+    ['Qty', 'Their file: typed per hour by IPQC.', 'Dixon MES: the rework and rejection rows of the Quality entry page, hour by hour.'],
+    ['₹', 'Both: qty × ₹55.', ''],
   ],
   cell: [['Cell by cell', 'Every cell of the same sheet and the same place (B7 against B7): a number is the same only when it is equal (a gap up to 2 % shows as a small difference); text is the same when it reads the same (capitals and extra spaces aside).', 'Use it for two files of the same layout (two versions of one report).']],
 };

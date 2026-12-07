@@ -452,7 +452,7 @@ function SecondDist({ a, maxSec, defTarget, defSrc, canSet, onSetStd, simple = f
               {!simple && <Stat label="Cycles compared" value={int(R.n)} sub={pick != null ? `${lossBin?.label} only` : 'all data'} bar="bg-slate-400" />}
               <Stat label="Slower than target" value={int(R.slowN)} sub={`${f1(R.n ? (R.slowN / R.n) * 100 : 0)}% of compared`} tone={R.slowN ? 'text-red-600' : 'text-emerald-600'} bar="bg-red-500" />
               <Stat label="Extra time lost" value={dur(R.loss)} sub={`${f1(R.loss / 60, 1)} min · ${f1(R.loss / 3600, 2)} h`} tone="text-red-600" bar="bg-red-500" />
-              <Stat label="Lost output" value={`${f1(R.lostPcs, 1)} pcs`} sub="extra time ÷ target" tone="text-red-600" bar="bg-orange-500" />
+              <Stat label="Lost output" value={`${f1(R.lostPcs, 1)} qty`} sub="extra time ÷ target" tone="text-red-600" bar="bg-orange-500" />
               {!simple && <Stat label="Share of run time" value={`${f1(R.pctTime)}%`} sub="extra ÷ time compared" bar="bg-amber-500" />}
               <Stat label="Faster than target" value={int(R.fastN)} sub={`saved ${dur(R.gain)}`} tone="text-emerald-600" bar="bg-emerald-500" />
             </div>
@@ -465,7 +465,7 @@ function SecondDist({ a, maxSec, defTarget, defSrc, canSet, onSetStd, simple = f
                 {R.slowN > 0
                   ? <li>Average slow cycle = <Num>{f1(R.avgSlow, 2)}s</Num>, average extra = <Num>{f1(R.avgExtra, 2)}s</Num>; total extra = {f1(R.avgExtra, 2)} × {int(R.slowN)} = <Num>{f1(R.loss, 1)}s</Num> ({dur(R.loss)}).</li>
                   : <li>No cycle is slower than the target, so the loss is <Num>0s</Num>.</li>}
-                <li>Lost output = {f1(R.loss, 1)} ÷ {tg} = <Num>{f1(R.lostPcs, 1)} pcs</Num>.</li>
+                <li>Lost output = {f1(R.loss, 1)} ÷ {tg} = <Num>{f1(R.lostPcs, 1)} qty</Num>.</li>
                 <li>Share of run time = {f1(R.loss, 1)} ÷ {f1(R.time, 1)} = <Num>{f1(R.pctTime)}%</Num>.</li>
                 {R.fastN > 0 && <li>{int(R.fastN)} cycles faster than target saved {dur(R.gain)}. This is reported separately and is not netted off; net loss = {dur(R.loss - R.gain)}.</li>}
               </ol>
@@ -548,7 +548,7 @@ function SecondDist({ a, maxSec, defTarget, defSrc, canSet, onSetStd, simple = f
                 <div className="px-3 pt-2 text-fs-14 font-bold text-slate-900">Loss table by date{pick != null ? ` (${lossBin?.label} only)` : ''}</div>
                 <table className="w-full text-fs-13">
                   <thead className="sticky top-0 z-10 bg-white"><tr className="border-b border-slate-200 text-left">
-                    {['Date', 'Compared', 'Slow', 'Extra time', 'Lost pcs', '% of time'].map((h) => <th key={h} className={thCls}>{h}</th>)}
+                    {['Date', 'Compared', 'Slow', 'Extra time', 'Lost qty', '% of time'].map((h) => <th key={h} className={thCls}>{h}</th>)}
                   </tr></thead>
                   <tbody>
                     {R.days.map((d) => (
@@ -616,7 +616,7 @@ const FORMULAS = [
   ['Cpk', 'Cpk = (upper limit − mean) ÷ (3σ)', 'Upper limit = manual Standard, otherwise Takt. ≥ 1.33 capable · 1–1.33 marginal · < 1 not capable.'],
   ['Within limit', 'within = valid cycles ≤ upper limit ÷ N valid × 100', ''],
   ['Loss vs target', 'extra = actual − target (only if actual > target)   ·   Loss = Σ extra', 'Compared cycle by cycle, not by bin average.'],
-  ['Lost output', 'lost pcs = Loss ÷ target', 'Pieces that could have been produced in the lost time.'],
+  ['Lost output', 'lost qty = Loss ÷ target', 'Qty that could have been produced in the lost time.'],
   ['Share of run time', '% = Loss ÷ Σ actual (compared cycles) × 100', ''],
 ];
 
@@ -961,7 +961,7 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
                   ) : (
                     <button type="button" onClick={() => { setAchMsg(''); setAchAsk(true); }} disabled={!sumRows.some((r) => r.achieved)}
                       className="inline-flex h-9 items-center gap-1.5 rounded-md border border-blue-700 bg-white px-3 text-fs-13 font-bold text-blue-800 hover:bg-blue-50 disabled:opacity-50"
-                      title="Target cycle of every model in this table = its achieved cycle + 3 s (pcs/hr = 3600 ÷ target cycle)">Use achieved + 3 s as targets</button>
+                      title="Target cycle of every model in this table = its achieved cycle + 3 s (qty/hr = 3600 ÷ target cycle)">Use achieved + 3 s as targets</button>
                   ))}
                   {achMsg && <span role="status" className={`text-fs-13 font-bold ${achMsg.startsWith('Not') ? 'text-red-700' : 'text-emerald-700'}`}>{achMsg}</span>}
                   <button type="button" onClick={exportSummary} disabled={!sumRows.length} title="Excel: this table with line, period, date, lid and achieved cycle"
@@ -976,7 +976,7 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
                 {['full', 'half', 'glass', 'none', 'unknown'].map((k) => (
                   <span key={k} className="inline-flex items-center gap-1"><LidIcon type={k} />{LID[k].xl}</span>
                 ))}
-                <span className="text-slate-600">· Achieved cycle = tallest bar of the model's 1-second histogram (valid cycles) · covered = valid cycles at the achieved second or faster · target cycle = achieved + 3 s · target pcs/hr = 3600 ÷ target cycle</span>
+                <span className="text-slate-600">· Achieved cycle = tallest bar of the model's 1-second histogram (valid cycles) · covered = valid cycles at the achieved second or faster · target cycle = achieved + 3 s · target qty/hr = 3600 ÷ target cycle</span>
               </div>}
               <div className="mt-2 max-h-[560px] overflow-auto">
                 <table className="w-full text-fs-13">
@@ -1024,7 +1024,7 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
                           {D && <td className={`px-2.5 ${removed > 15 ? 'font-semibold text-red-600' : ''}`}>{f1(removed)}%</td>}
                           {!D && <td className="px-2.5 font-semibold text-teal-700">{sec(a.mu)}</td>}
                           <td className="whitespace-nowrap px-2.5" title={sr.achieved != null ? `${int(sr.achievedCount)} valid cycles were ${sr.achieved - 1}–${sr.achieved} s; ${int(sr.achievedUpTo)} of ${int(a.vals.length)} were ${sr.achieved} s or faster` : ''}>
-                            {sr.achieved != null ? (<><span className="rounded bg-teal-50 px-1.5 py-0.5 font-extrabold text-teal-800">{ct1(sr.achieved)} s</span>{D ? <span className="ml-1.5 text-fs-12 text-slate-700">≤ {sr.achieved} s: <b>{int(sr.achievedUpTo)}</b> pcs · <b>{f1(sr.achievedUpToShare, 0)}%</b></span> : <span className="ml-1.5 text-fs-12 text-slate-600">{f1(sr.achievedUpToShare, 0)}% at or faster</span>}</>) : '—'}
+                            {sr.achieved != null ? (<><span className="rounded bg-teal-50 px-1.5 py-0.5 font-extrabold text-teal-800">{ct1(sr.achieved)} s</span>{D ? <span className="ml-1.5 text-fs-12 text-slate-700">≤ {sr.achieved} s: <b>{int(sr.achievedUpTo)}</b> qty · <b>{f1(sr.achievedUpToShare, 0)}%</b></span> : <span className="ml-1.5 text-fs-12 text-slate-600">{f1(sr.achievedUpToShare, 0)}% at or faster</span>}</>) : '—'}
                           </td>
                           <td className="whitespace-nowrap px-2.5" onClick={(e) => e.stopPropagation()}>
                             {sr.achieved != null ? (() => {
@@ -1149,7 +1149,7 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
             </div>
 
             <Card title="Cycle time by second: occurrences and loss"
-              formula={fx('bin s = (s−1, s] seconds  ·  valid = Min ≤ gap ≤ Max  ·  above = gap > Max  ·  extra = actual − target  ·  Loss = Σ extra  ·  lost pcs = Loss ÷ target')}>
+              formula={fx('bin s = (s−1, s] seconds  ·  valid = Min ≤ gap ≤ Max  ·  above = gap > Max  ·  extra = actual − target  ·  Loss = Σ extra  ·  lost qty = Loss ÷ target')}>
               <SecondDist a={dist} maxSec={opt.max} defTarget={dDefTarget} defSrc={dDefSrc} canSet={!isAll && dist.m.mmId !== 'ALL' && !!onSetStd} onSetStd={onSetStd} simple={!D} />
             </Card>
 

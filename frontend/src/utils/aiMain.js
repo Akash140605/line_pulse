@@ -74,17 +74,17 @@ export function plantAlerts(ctx) {
       const t = new Date(p.live.lastScan.replace(' ', 'T'));
       const ago = (ctx.now - t) / 60000;
       const inLunch = p.shift.lunchStart != null && ctx.nowMin >= p.shift.lunchStart && ctx.nowMin < p.shift.lunchEnd;
-      if (!inLunch && ago >= 15 && ago < 24 * 60) add(ago >= 30 ? 'bad' : 'warn', 'stopped', `${p.name} has not scanned for ${Math.round(ago)} min`, `Last piece at ${p.live.lastScan.slice(11, 16)}${p.live.model ? ` (${p.live.model})` : ''}. Check the line now and record the reason.`, { line: p.line });
+      if (!inLunch && ago >= 15 && ago < 24 * 60) add(ago >= 30 ? 'bad' : 'warn', 'stopped', `${p.name} has not scanned for ${Math.round(ago)} min`, `Last qty at ${p.live.lastScan.slice(11, 16)}${p.live.model ? ` (${p.live.model})` : ''}. Check the line now and record the reason.`, { line: p.line });
     }
-    if (ctx.isToday && ctx.nowMin > p.shift.start + 30 && !dl && p.hasTargets) add('bad', 'no-production', `${p.name}: no production today`, `The shift started at ${fmtMin(p.shift.start)} and no piece has been scanned yet.`, { line: p.line });
+    if (ctx.isToday && ctx.nowMin > p.shift.start + 30 && !dl && p.hasTargets) add('bad', 'no-production', `${p.name}: no production today`, `The shift started at ${fmtMin(p.shift.start)} and no qty has been scanned yet.`, { line: p.line });
     if (dl?.hasPlan && !dl.skipped && dl.pct != null && dl.pct < 90) {
       add(dl.pct < 75 ? 'bad' : 'warn', 'target', `${p.name} at ${pc(dl.pct)} of target ${ctx.isToday ? 'so far' : `on ${fmtDay(ctx.focus)}`}`,
-        `${nf(dl.actual)} of ${nf(dl.target)} pcs — short ${nf(dl.short)} pcs (${hm(dl.lostSec)})${dl.rsTotal != null ? `, loss ${rupees(dl.rsTotal)}` : ''}.`, { line: p.line });
+        `${nf(dl.actual)} of ${nf(dl.target)} qty — short ${nf(dl.short)} qty (${hm(dl.lostSec)})${dl.rsTotal != null ? `, loss ${rupees(dl.rsTotal)}` : ''}.`, { line: p.line });
     }
     if (dl && !dl.hasPlan) add('info', 'no-target', `${p.name} has no model targets for ${ctx.isToday ? 'today' : fmtDay(ctx.focus)}`, 'Set targets (Main → Target and loss → "Set targets from achieved cycle", or on the line page) to see target and loss.', { line: p.line });
     const f = lineForecast(p, ctx);
-    if (f?.state === 'live' && f.verdict === 'will-miss') add('warn', 'forecast', `${p.name} will miss today's target`, `Expected ${nf(f.projected)} of ${nf(f.target)} pcs at ${fmtMin(p.shift.end)}. Needs ${nf(f.need)} pcs/hr from now; making ${nf(f.recent)} pcs/hr.`, { line: p.line });
-    if (dl && dl.actual > 50 && dl.rej / (dl.actual + dl.rej) > 0.03) add('warn', 'rejection', `${p.name} rejection ${pc((dl.rej / (dl.actual + dl.rej)) * 100)}`, `${nf(dl.rej)} rejected scans vs ${nf(dl.actual)} good pieces ${ctx.isToday ? 'today' : `on ${fmtDay(ctx.focus)}`}.`, { line: p.line });
+    if (f?.state === 'live' && f.verdict === 'will-miss') add('warn', 'forecast', `${p.name} will miss today's target`, `Expected ${nf(f.projected)} of ${nf(f.target)} qty at ${fmtMin(p.shift.end)}. Needs ${nf(f.need)} qty/hr from now; making ${nf(f.recent)} qty/hr.`, { line: p.line });
+    if (dl && dl.actual > 50 && dl.rej / (dl.actual + dl.rej) > 0.03) add('warn', 'rejection', `${p.name} rejection ${pc((dl.rej / (dl.actual + dl.rej)) * 100)}`, `${nf(dl.rej)} rejected scans vs ${nf(dl.actual)} good qty ${ctx.isToday ? 'today' : `on ${fmtDay(ctx.focus)}`}.`, { line: p.line });
     if (dl?.hasPlan && dl.short > 0 && dl.lostSec >= 1800) {
       const rec = p.losses.filter((e) => e.date === ctx.focus).reduce((s, e) => s + (Number(e.minutes) || 0), 0);
       if (rec < (dl.lostSec / 60) * 0.5) add('info', 'unrecorded', `${p.name}: ${hm(dl.lostSec - rec * 60)} of lost time has no reason`, `${rec ? `${rec} min recorded in the loss register; ` : 'Nothing recorded in the loss register; '}record the reasons on the line page so the loss can be acted on.`, { line: p.line });
@@ -94,9 +94,9 @@ export function plantAlerts(ctx) {
   const withRs = ctx.per.filter((p) => p.total?.rsTotal != null);
   if (withRs.length > 1) {
     const w = [...withRs].sort((a, b) => b.total.rsTotal - a.total.rsTotal)[0];
-    if (w.total.rsTotal > 0) add('info', 'worst-line', `Biggest loss in the period: ${w.name} ${rupees(w.total.rsTotal, { short: true })}`, `${nf(w.total.short)} pcs short over ${w.total.plannedDays} days (${pc(w.total.pct)} of target).`, { line: w.line });
+    if (w.total.rsTotal > 0) add('info', 'worst-line', `Biggest loss in the period: ${w.name} ${rupees(w.total.rsTotal, { short: true })}`, `${nf(w.total.short)} qty short over ${w.total.plannedDays} days (${pc(w.total.pct)} of target).`, { line: w.line });
   }
-  if (!ctx.anyRates) add('info', 'rates', '₹ rates are not set', 'Set ₹ per piece and ₹ per line-hour in Main → Target and loss → Rates to see the loss in rupees.');
+  if (!ctx.anyRates) add('info', 'rates', '₹ rates are not set', 'Set ₹ per unit and ₹ per line-hour in Main → Target and loss → Rates to see the loss in rupees.');
   const order = { bad: 0, warn: 1, info: 2, good: 3 };
   return out.sort((a, b) => order[a.level] - order[b.level] || String(a.line ?? 9).localeCompare(String(b.line ?? 9)));
 }
@@ -111,13 +111,13 @@ export function plantBrief(ctx) {
   const dayTarget = fc.reduce((s, x) => s + (x.f?.target ?? 0), 0) || null;
   const alerts = plantAlerts(ctx);
   const when = ctx.isToday ? 'today so far' : `on ${fmtDay(ctx.focus)}`;
-  let headline = `All lines: ${nf(day.actual)} pcs ${when}`;
+  let headline = `All lines: ${nf(day.actual)} qty ${when}`;
   if (day.target) headline += day.actualPlanned !== day.actual
-    ? ` — lines with targets at ${pc(day.pct)} (${nf(day.actualPlanned)} of ${nf(day.target)} pcs)`
-    : ` — ${pc(day.pct)} of target (${nf(day.target)} pcs)`;
+    ? ` — lines with targets at ${pc(day.pct)} (${nf(day.actualPlanned)} of ${nf(day.target)} qty)`
+    : ` — ${pc(day.pct)} of target (${nf(day.target)} qty)`;
   if (day.rsTotal != null) headline += `, loss ${rupees(day.rsTotal)}`;
   headline += '.';
-  if (ctx.isToday && projected != null) headline += ` Forecast at shift end: ${nf(projected)} pcs${dayTarget ? ` vs ${nf(dayTarget)} target` : ''}.`;
+  if (ctx.isToday && projected != null) headline += ` Forecast at shift end: ${nf(projected)} qty${dayTarget ? ` vs ${nf(dayTarget)} target` : ''}.`;
 
   // health: target 50, lines running 20, quality 15, loss recorded 15
   const parts = [];
@@ -142,9 +142,9 @@ export function plantBrief(ctx) {
   for (const r of rows) {
     if (r.status === 'offline') actions.push({ key: `off${r.line}`, title: `Bring ${r.name} back online`, gain: 0, detail: 'Check the line PC / SQL server and the network. Its data is missing.' });
     if (r.dl?.hasPlan && r.dl.short > 0) actions.push({ key: `short${r.line}`, title: `Recover ${r.name}'s shortfall`, gain: r.dl.short, rs: r.dl.rsTotal,
-      detail: `${nf(r.dl.short)} pcs short (${hm(r.dl.lostSec)})${r.dl.rsTotal != null ? ` = ${rupees(r.dl.rsTotal)}` : ''}. Open its cell in the daily loss matrix to see the hours and reasons.` });
+      detail: `${nf(r.dl.short)} qty short (${hm(r.dl.lostSec)})${r.dl.rsTotal != null ? ` = ${rupees(r.dl.rsTotal)}` : ''}. Open its cell in the daily loss matrix to see the hours and reasons.` });
   }
-  if (!ctx.anyRates) actions.push({ key: 'rates', title: 'Set ₹ rates', gain: 0, detail: 'Main → Target and loss → Rates: ₹ per piece and ₹ per line-hour for each line.' });
+  if (!ctx.anyRates) actions.push({ key: 'rates', title: 'Set ₹ rates', gain: 0, detail: 'Main → Target and loss → Rates: ₹ per unit and ₹ per line-hour for each line.' });
   const noT = rows.filter((r) => r.status === 'no-target');
   if (noT.length) actions.push({ key: 'targets', title: 'Set model targets', gain: 0, detail: `${noT.map((r) => r.name).join(', ')} — use "Set targets from achieved cycle".` });
   actions.sort((a, b) => (b.rs ?? b.gain) - (a.rs ?? a.gain));
@@ -158,9 +158,9 @@ export function plantText(b, ctx) {
   for (const r of b.rows) {
     if (r.status === 'offline') { L.push(`• ${r.name}: offline`); continue; }
     const d = r.dl;
-    L.push(`• ${r.name}: ${nf(d?.actual ?? 0)} pcs${d?.target ? ` / ${nf(d.target)} target (${pc(d.pct)})` : ''}${d?.rsTotal != null ? `, loss ${rupees(d.rsTotal)}` : ''}${r.f?.state === 'live' ? `, forecast ${nf(r.f.projected)}` : ''}${r.running ? ` — running ${r.running}` : ''}`);
+    L.push(`• ${r.name}: ${nf(d?.actual ?? 0)} qty${d?.target ? ` / ${nf(d.target)} target (${pc(d.pct)})` : ''}${d?.rsTotal != null ? `, loss ${rupees(d.rsTotal)}` : ''}${r.f?.state === 'live' ? `, forecast ${nf(r.f.projected)}` : ''}${r.running ? ` — running ${r.running}` : ''}`);
   }
-  if (b.period?.rsTotal != null || b.period?.short != null) L.push('', `PERIOD: ${nf(b.period.actual)} pcs, short ${nf(b.period.short)} pcs${b.period.rsTotal != null ? `, loss ${rupees(b.period.rsTotal)}` : ''}`);
+  if (b.period?.rsTotal != null || b.period?.short != null) L.push('', `PERIOD: ${nf(b.period.actual)} qty, short ${nf(b.period.short)} qty${b.period.rsTotal != null ? `, loss ${rupees(b.period.rsTotal)}` : ''}`);
   const top = b.alerts.filter((a) => a.level !== 'info' && a.level !== 'good').slice(0, 6);
   if (top.length) { L.push('', 'ALERTS'); top.forEach((a) => L.push(`• ${a.title}`)); }
   if (b.actions.length) { L.push('', 'WHAT TO DO'); b.actions.slice(0, 5).forEach((a, i) => L.push(`${i + 1}. ${a.title} — ${a.detail}`)); }
@@ -193,7 +193,7 @@ function lineSummary(p, ctx, d) {
   if (!p.ok) return `${p.name}: offline (${String(p.error || '').slice(0, 60)}).`;
   if (!dl) return `${p.name}: no production on ${fmtDay(d)}.`;
   const f = d === ctx.today ? lineForecast(p, ctx) : null;
-  return `${p.name}: ${nf(dl.actual)} pcs${dl.hasPlan ? ` of ${nf(dl.target)} target (${pc(dl.pct)}), short ${nf(dl.short)} pcs, ${hm(dl.lostSec)} lost` : ' (no model targets)'}${dl.rsTotal != null ? `, loss ${rupees(dl.rsTotal)}` : ''}${f?.state === 'live' ? `; forecast ${nf(f.projected)} pcs at ${fmtMin(p.shift.end)}${f.verdict ? ` (${VERDICT[f.verdict]})` : ''}` : ''}${dl.skipped ? ' — not counted (below 5% of target)' : ''}.`;
+  return `${p.name}: ${nf(dl.actual)} qty${dl.hasPlan ? ` of ${nf(dl.target)} target (${pc(dl.pct)}), short ${nf(dl.short)} qty, ${hm(dl.lostSec)} lost` : ' (no model targets)'}${dl.rsTotal != null ? `, loss ${rupees(dl.rsTotal)}` : ''}${f?.state === 'live' ? `; forecast ${nf(f.projected)} qty at ${fmtMin(p.shift.end)}${f.verdict ? ` (${VERDICT[f.verdict]})` : ''}` : ''}${dl.skipped ? ' — not counted (below 5% of target)' : ''}.`;
 }
 
 export function plantAsk(question, ctx) {
@@ -227,7 +227,7 @@ export function plantAsk(question, ctx) {
   if (has(q, /forecast|banega|ho jayega|ho payega|poora|pura|reach|projection|end tak|complete/)) {
     if (!ctx.isToday) return res('Forecast', ['The forecast is for today; today has no data in the loaded period.']);
     const rows = sel.filter((p) => p.ok).map((p) => ({ p, f: lineForecast(p, ctx) }));
-    return res('Forecast to shift end', [], { bullets: rows.map(({ p, f }) => !f ? `${p.name}: no production yet.` : f.state === 'early' ? `${p.name}: too early for a forecast.` : f.state === 'closed' ? `${p.name}: shift ended at ${nf(f.projected)} pcs.` : `${p.name}: about ${nf(f.projected)} pcs${f.target ? ` vs ${nf(f.target)} target — ${VERDICT[f.verdict]}; needs ${nf(f.need)} pcs/hr, making ${nf(f.recent)} pcs/hr` : ''}.`), follow: ['Kaunsi line band hai?'] });
+    return res('Forecast to shift end', [], { bullets: rows.map(({ p, f }) => !f ? `${p.name}: no production yet.` : f.state === 'early' ? `${p.name}: too early for a forecast.` : f.state === 'closed' ? `${p.name}: shift ended at ${nf(f.projected)} qty.` : `${p.name}: about ${nf(f.projected)} qty${f.target ? ` vs ${nf(f.target)} target — ${VERDICT[f.verdict]}; needs ${nf(f.need)} qty/hr, making ${nf(f.recent)} qty/hr` : ''}.`), follow: ['Kaunsi line band hai?'] });
   }
 
   if (has(q, /kyu|kyun|why|problem|issue|dikkat|alert|peeche|behind|kya hua/)) {
@@ -243,8 +243,8 @@ export function plantAsk(question, ctx) {
     if (!list.length) return res('Biggest loss', ['No line has a target in this period, so no loss can be worked out. Set model targets first.']);
     const w = list[0];
     const x = scope === 'day' ? w.days[d] : w.total;
-    return res(`Biggest loss: ${w.name}`, [`${scope === 'day' ? fmtDay(d) : 'Loaded period'}: ${w.name} is short ${nf(x.short)} pcs (${hm(x.lostSec)})${x.rsTotal != null ? ` = ${rupees(x.rsTotal)}` : ''}, ${pc(x.pct)} of target.`],
-      { bullets: list.map((p) => { const y = scope === 'day' ? p.days[d] : p.total; return `${p.name}: ${y.rsTotal != null ? rupees(y.rsTotal) : `${nf(y.short)} pcs`}`; }), follow: [`${w.name} kaisi chal rahi hai?`] });
+    return res(`Biggest loss: ${w.name}`, [`${scope === 'day' ? fmtDay(d) : 'Loaded period'}: ${w.name} is short ${nf(x.short)} qty (${hm(x.lostSec)})${x.rsTotal != null ? ` = ${rupees(x.rsTotal)}` : ''}, ${pc(x.pct)} of target.`],
+      { bullets: list.map((p) => { const y = scope === 'day' ? p.days[d] : p.total; return `${p.name}: ${y.rsTotal != null ? rupees(y.rsTotal) : `${nf(y.short)} qty`}`; }), follow: [`${w.name} kaisi chal rahi hai?`] });
   }
   if (has(q, /sabse (acha|accha|best)|best|top line|highest output|sabse zyada (bana|production)/)) {
     const list = ctx.per.filter((p) => p.ok && p.days[d]).sort((a, b) => (b.days[d].pct ?? -1) - (a.days[d].pct ?? -1) || b.days[d].actual - a.days[d].actual);
@@ -256,11 +256,11 @@ export function plantAsk(question, ctx) {
     const period = has(q, /period|month|mahina|week|hafta|total loss|is period|sab din|overall/) && !day;
     if (period) {
       const g = sumLoss(sel.flatMap((p) => Object.values(p.days)));
-      return res(`Period loss: ${g.rsTotal != null ? rupees(g.rsTotal, { short: true }) : `${nf(g.short)} pcs`}`, [`${fmtDay(ctx.range?.start)} – ${fmtDay(ctx.range?.end)}${lineNums.length ? ` · ${sel.map((p) => p.name).join(', ')}` : ' · all lines'}: ${nf(g.actual)} pcs${g.target ? `; lines with targets ${nf(g.actualPlanned)} of ${nf(g.target)} pcs (${pc(g.pct)})` : ''}, short ${nf(g.short)} pcs, ${hm(g.lostSec)} lost${g.rsTotal != null ? ` = ${rupees(g.rsTotal)} (${rupees(g.rsPcs)} pieces + ${rupees(g.rsTime)} line time)` : ''}.`],
-        { bullets: sel.filter((p) => p.ok).map((p) => `${p.name}: ${p.total?.rsTotal != null ? rupees(p.total.rsTotal) : p.total?.short != null ? `${nf(p.total.short)} pcs short` : 'no targets'}`), follow: ['Sabse zyada loss kis line ka?'] });
+      return res(`Period loss: ${g.rsTotal != null ? rupees(g.rsTotal, { short: true }) : `${nf(g.short)} qty`}`, [`${fmtDay(ctx.range?.start)} – ${fmtDay(ctx.range?.end)}${lineNums.length ? ` · ${sel.map((p) => p.name).join(', ')}` : ' · all lines'}: ${nf(g.actual)} qty${g.target ? `; lines with targets ${nf(g.actualPlanned)} of ${nf(g.target)} qty (${pc(g.pct)})` : ''}, short ${nf(g.short)} qty, ${hm(g.lostSec)} lost${g.rsTotal != null ? ` = ${rupees(g.rsTotal)} (${rupees(g.rsPcs)} qty + ${rupees(g.rsTime)} line time)` : ''}.`],
+        { bullets: sel.filter((p) => p.ok).map((p) => `${p.name}: ${p.total?.rsTotal != null ? rupees(p.total.rsTotal) : p.total?.short != null ? `${nf(p.total.short)} qty short` : 'no targets'}`), follow: ['Sabse zyada loss kis line ka?'] });
     }
     const g = sumLoss(sel.map((p) => p.days[d]).filter(Boolean));
-    return res(`Loss ${fmtDay(d)}: ${g.rsTotal != null ? rupees(g.rsTotal) : `${nf(g.short)} pcs`}`, [!ctx.anyRates ? '₹ rates are not set, so the loss is in pieces and time.' : null], { bullets: sel.map((p) => lineSummary(p, ctx, d)), follow: ['Is period ka total loss?'] });
+    return res(`Loss ${fmtDay(d)}: ${g.rsTotal != null ? rupees(g.rsTotal) : `${nf(g.short)} qty`}`, [!ctx.anyRates ? '₹ rates are not set, so the loss is in qty and time.' : null], { bullets: sel.map((p) => lineSummary(p, ctx, d)), follow: ['Is period ka total loss?'] });
   }
 
   if (has(q, /target/)) {
@@ -279,7 +279,7 @@ export function plantAsk(question, ctx) {
 
   if (has(q, /kitna|kitne|total|production|qty|pcs|bana|bani|output|summary|report|overall/)) {
     const g = sumLoss(ctx.per.map((p) => p.days[d]).filter(Boolean));
-    return res(`${fmtDay(d)}: ${nf(g.actual)} pcs`, [g.target ? `All lines: ${nf(g.actual)} pcs; lines with targets ${nf(g.actualPlanned)} of ${nf(g.target)} (${pc(g.pct)})${g.rsTotal != null ? `, loss ${rupees(g.rsTotal)}` : ''}.` : null], { bullets: ctx.per.map((p) => lineSummary(p, ctx, d)), follow: ['Sabse zyada loss kis line ka?', 'Target poora hoga?'] });
+    return res(`${fmtDay(d)}: ${nf(g.actual)} qty`, [g.target ? `All lines: ${nf(g.actual)} qty; lines with targets ${nf(g.actualPlanned)} of ${nf(g.target)} (${pc(g.pct)})${g.rsTotal != null ? `, loss ${rupees(g.rsTotal)}` : ''}.` : null], { bullets: ctx.per.map((p) => lineSummary(p, ctx, d)), follow: ['Sabse zyada loss kis line ka?', 'Target poora hoga?'] });
   }
 
   return res('Not understood', ['I could not match the question. Try one of these, or type "help".'], { follow: PLANT_SUGGESTIONS.slice(0, 6) });

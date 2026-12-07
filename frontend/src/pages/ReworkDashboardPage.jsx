@@ -5,7 +5,11 @@ import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
 import { PageLoader } from '../components/Loader';
 import { PeriodBar } from '../components/PeriodBar';
 import { serverToday } from '../utils/serverTime';
-import { nf, dmy, useOleData, useOleLines, groupNameOf } from '../components/OleParts';
+import { nf, dmy, useOleData, useOleLines, groupNameOf, DEFAULT_QUALITY } from '../components/OleParts';
+import { useAllLineSettings } from '../hooks/useLineSettings';
+import { oleRange, stationsFor } from '../utils/ole';
+import { qualityDash } from '../utils/qualityDash';
+import RateVal from '../components/RateVal';
 import { exportPanel } from '../utils/domExcel';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { reworkSheet, reworkXlsxSheet, groupRows, hourCol, RWK_RATE } from '../utils/reworkReport';
@@ -30,7 +34,7 @@ function Tile({ name, value, sub, tone = 'text-slate-900', testid }) {
   return (
     <div className="lp-tile min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm" data-testid={testid}>
       <div className="text-fs-13 font-bold text-slate-600">{name}</div>
-      <div className={`mt-1 break-words font-extrabold leading-tight tabular-nums ${typeof value === 'string' && !/\d/.test(value) && value.length > 9 ? 'text-fs-18' : 'font-mono text-fs-28'} ${tone}`} title={String(value)}>{value}</div>   {/* 25-11-2026: a name (top stage, category) in a smaller font */}
+      <div className={`mt-1 break-words font-extrabold leading-tight tabular-nums ${typeof value === 'string' && !/\d/.test(value) && value.length > 9 ? 'text-fs-18' : 'font-mono text-fs-28'} ${tone}`} title={typeof value === 'object' ? undefined : String(value)}>{value}</div>   {/* 25-11-2026: a name (top stage, category) in a smaller font */}
       {sub && <div className="mt-1 break-words text-fs-12 text-slate-600" title={typeof sub === 'string' ? sub : undefined}>{sub}</div>}
     </div>
   );
@@ -73,6 +77,15 @@ export default function ReworkDashboardPage() {
     return reworkSheet({ entries: D.ent.entries || {}, start: range.start, end: range.end, ids: IDS, stations: D.ent.reasons?.station || [], companyOf: (m) => co.get(m) || '',
       kinds: kind === 'both' ? ['rework', 'reject'] : [kind], rate: RWK_RATE });
   }, [D.al, D.ent, range.start, range.end, IDS.join(), kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 07-12-2026: the qty made in the lines and period shown (as the Quality dashboard) → rework % against its target
+  const settings = useAllLineSettings(ALL);
+  const made = useMemo(() => {
+    if (!D.al) return null;
+    const R = oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: ALL });
+    const st = stationsFor(D.ent.reasons?.station || [], IDS, { all: true });
+    return qualityDash({ days: R.days, ids: IDS.map(String), stations: st, sheet: [] }).total.made;
+  }, [D.al, settings, D.ent, range.start, range.end, today, D.endMin, IDS.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rwTarget = 100 - ({ ...DEFAULT_QUALITY, ...(D.ent.reasons?.quality || {}) }).fpyTarget;
   const rows = useMemo(() => (S ? (pick ? S.rows.filter((r) => (r[pick.field] || 'Not given') === pick.key) : S.rows) : []), [S, pick]);
   const total = rows.reduce((a, r) => a + r.total, 0);
   const money = rows.reduce((a, r) => a + r.rs, 0);
@@ -118,37 +131,39 @@ export default function ReworkDashboardPage() {
               <button type="button" onClick={() => setPick(null)} className="ml-auto rounded-md border border-blue-300 bg-white px-2 py-0.5 font-bold hover:bg-blue-100">Show all ✕</button>
             </div>
           )}
-          <section className="lp-kpis grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6" aria-label="Rework totals">
-            <Tile testid="rw-total" name={rejN ? `${word} + rejected pcs` : `${word} pcs`} value={nf(total)} sub={rejN ? `${nf(total - rejN)} rework · ${nf(rejN)} rejected` : `${rows.length} entries`} tone={total ? 'text-red-700' : 'text-slate-900'} />
-            <Tile testid="rw-rs" name="Loss (INR)" value={rs(money)} sub={`₹${RWK_RATE} per piece`} />
-            <Tile testid="rw-dis" name="Dismantled" value={nf(dis)} sub={total ? `${Math.round((dis / total) * 100)}% of the pieces` : '—'} tone={dis ? 'text-red-700' : 'text-slate-900'} />
+          <section className="lp-kpis grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7" aria-label="Rework totals">
+            <Tile testid="rw-total" name={rejN ? `${word} + rejected qty` : `${word} qty`} value={nf(total)} sub={rejN ? `${nf(total - rejN)} rework · ${nf(rejN)} rejected` : `${rows.length} entries`} tone={total ? 'text-red-700' : 'text-slate-900'} />
+            <Tile testid="rw-pct" name={`${word} %`} value={<RateVal target={rwTarget} actual={made ? (total / made) * 100 : null} fmt={(v) => (v == null ? '—' : `${v.toFixed(2)}%`)} of={made == null ? 'reading the production…' : `${nf(total)} of ${nf(made)} total qty`} />}
+              sub={made == null ? 'reading the production…' : `${nf(total)} of ${nf(made)} total qty`} tone={made && (total / made) * 100 > rwTarget ? 'text-red-700' : 'text-emerald-700'} />
+            <Tile testid="rw-rs" name="Loss (INR)" value={rs(money)} sub={`₹${RWK_RATE} per unit`} />
+            <Tile testid="rw-dis" name="Dismantled" value={nf(dis)} sub={total ? `${Math.round((dis / total) * 100)}% of the qty` : '—'} tone={dis ? 'text-red-700' : 'text-slate-900'} />
             <Tile testid="rw-defects" name="Defect types" value={nf(defects.length)} sub={defects[0] ? `Top: ${defects[0].key}` : '—'} />
-            <Tile testid="rw-stage" name="Top stage" value={stages[0]?.key || '—'} sub={stages[0] ? `${nf(stages[0].total)} pcs` : ''} />
-            <Tile testid="rw-cat" name="Top category" value={cats[0]?.key || '—'} sub={cats[0] ? `${nf(cats[0].total)} pcs` : ''} />
+            <Tile testid="rw-stage" name="Top stage" value={stages[0]?.key || '—'} sub={stages[0] ? `${nf(stages[0].total)} qty` : ''} />
+            <Tile testid="rw-cat" name="Top category" value={cats[0]?.key || '—'} sub={cats[0] ? `${nf(cats[0].total)} qty` : ''} />
           </section>
 
           {/* 26-11-2026: as on OLE Quality — why parts are reworked (Pareto) and where they were caught */}
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
             <section className={`${card} xl:col-span-2`} aria-label="Why parts are reworked">
               <Title right="Pareto of the defects">Why parts are reworked</Title>
-              <Pareto rows={defects.map((d) => ({ label: d.key, value: d.total }))} unit=" pcs" color="#EB5757" empty="No rework in this period." />
+              <Pareto rows={defects.map((d) => ({ label: d.key, value: d.total }))} unit=" qty" color="#EB5757" empty="No rework in this period." />
             </section>
             <section className={card} aria-label="Rework by stage">
               <Title right="where it was caught">By stage</Title>
-              <Donut rows={stages.map((d) => ({ label: d.key || 'No stage', value: d.total }))} unit=" pcs" centre="pcs reworked" empty="No rework in this period." />
+              <Donut rows={stages.map((d) => ({ label: d.key || 'No stage', value: d.total }))} unit=" qty" centre="qty reworked" empty="No rework in this period." />
             </section>
           </div>
 
           <div className={`grid grid-cols-1 gap-3 ${range.start !== range.end ? 'xl:grid-cols-2' : ''}`}>
             <section className={card} aria-label="By hour of the day">
-              <Title right="pieces">Hour of the day</Title>
+              <Title right="qty">Hour of the day</Title>
               <div className="h-[220px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={hours} margin={{ top: 18, right: 8, left: 0, bottom: 0 }} barCategoryGap="18%">
                     <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                     <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} angle={hours.length > 12 ? -35 : 0} textAnchor={hours.length > 12 ? 'end' : 'middle'} height={hours.length > 12 ? 44 : 24} />
                     <YAxis tick={tick()} tickLine={false} axisLine={false} width={34} allowDecimals={false} />
-                    <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} formatter={(v) => [nf(v), 'Pieces']} />
+                    <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} formatter={(v) => [nf(v), 'Qty']} />
                     <Bar dataKey="n" fill={NAVY} radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false}><LabelList dataKey="n" position="top" style={{ fontSize: fs(11), fill: '#334155', fontWeight: 700 }} formatter={(v) => (v ? v : '')} /></Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -156,7 +171,7 @@ export default function ReworkDashboardPage() {
             </section>
             {range.start !== range.end && (   // 26-11-2026: one day has no day by day
             <section className={card} aria-label="Day by day">
-              <Title right="pieces · click a day to see only it">Day by day</Title>
+              <Title right="qty · click a day to see only it">Day by day</Title>
               <div className="h-[220px]">
                 {!days.length ? <p className="grid h-full place-items-center text-fs-13 font-semibold text-slate-500">Nothing in this period.</p> : (
                   <ResponsiveContainer width="100%" height="100%">
@@ -164,7 +179,7 @@ export default function ReworkDashboardPage() {
                       <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                       <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} />
                       <YAxis tick={tick()} tickLine={false} axisLine={false} width={34} allowDecimals={false} />
-                      <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} labelFormatter={(_, p) => p?.[0]?.payload?.title || ''} formatter={(v) => [nf(v), 'Pieces']} />
+                      <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} labelFormatter={(_, p) => p?.[0]?.payload?.title || ''} formatter={(v) => [nf(v), 'Qty']} />
                       <Bar dataKey="n" fill="#5B8DC9" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
                         {days.map((d) => <Cell key={d.date} fill={act('date') === d.date ? '#1F3864' : '#5B8DC9'} />)}
                         <LabelList dataKey="n" position="top" style={{ fontSize: fs(10.5), fill: '#334155', fontWeight: 700 }} formatter={(v) => (v ? v : '')} />

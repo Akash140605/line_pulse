@@ -38,7 +38,7 @@ export function reportMeta(meta) {
     ['Models in report', String(meta.count)],
     ['Method A window', `${s.minSec} – ${s.maxSec} s (gaps outside are ignored)`],
     ['Method B runs', meta.bDone
-      ? `≥ ${s.minPieces} pcs per run · ≤ ${s.maxRework} rework pcs · run breaks at a stop > ${s.breakSec} s`
+      ? `≥ ${s.minPieces} qty per run · ≤ ${s.maxRework} rework qty · run breaks at a stop > ${s.breakSec} s`
       : 'not computed (press "Compute Method B" before export)'],
     ...(meta.query ? [['Filter', `"${meta.query}"`]] : []),
   ];
@@ -46,7 +46,7 @@ export function reportMeta(meta) {
 
 const NOTES = [
   'Method A = mean of all scan gaps inside the [min, max] window, for the whole period.',
-  'Method B = mean of gaps inside the window with no rework next to them, over continuous runs with enough pieces.',
+  'Method B = mean of gaps inside the window with no rework next to them, over continuous runs with enough qty.',
   'B vs A (%) = (B − A) ÷ A × 100. Weight source: list = written in the master-list item name · confirmed = confirmed by the production team · from code / series = read from the model code · manual = entered on the page.',
 ];
 

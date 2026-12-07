@@ -37,7 +37,7 @@ function CustomTooltip({ active, payload }) {
     <div className="bg-white border border-blue-600/30 rounded-lg px-3 py-2 text-fs-13 font-mono shadow-xl shadow-slate-300/50 min-w-[210px]">
       <div className="flex items-center justify-between mb-2 pb-2 border-b border-slate-200">
         <span className="text-slate-900 font-semibold">{row.label || hourRangeLabel(row.hour)}</span>
-        <span className="text-slate-700 font-semibold">{row.quantity} pcs</span>
+        <span className="text-slate-700 font-semibold">{row.quantity} qty</span>
       </div>
 
       {row.isLunch ? <div className="text-slate-700">Scans during the lunch break (no target)</div> : (
@@ -78,7 +78,7 @@ function CustomTooltip({ active, payload }) {
       )}
       {row.excludedQuantity > 0 && (
         <div className="text-red-600 mt-1">
-          {row.excludedQuantity} pcs excluded from cycle avg (low-volume)
+          {row.excludedQuantity} qty excluded from cycle avg (low-volume)
         </div>
       )}
       <div className="text-slate-700 mt-2 italic">click bar for detail →</div>

@@ -12,7 +12,7 @@ const rows = [
 const tg = { 3: { 11: { cycle: 14 } } };
 
 describe('models without a cycle time', () => {
-  it('today\'s pieces per model, only the ones without a target, 3 pieces or more, failed lines left out', () => {
+  it('today\'s qty per model, only the ones without a target, 3 qty or more, failed lines left out', () => {
     expect(missingOf(rows, tg)).toEqual([{ key: '3|10', line: '3', mmId: 10, model: 'WT80F4560GD', company: 'SAMSUNG', qty: 108 }]);
   });
   it('a target found on the line → nothing to ask', () => {

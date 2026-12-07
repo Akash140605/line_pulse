@@ -37,7 +37,7 @@ export function exportCycleSummary(rows, opts, range, lineText, sel = null) {
   const all = rows.filter((r) => r.A && r.B).sort((a, b) => b.qty - a.qty);
   const lo = opts.lowA ?? 1, hi = opts.capA;
   // valid scans = gaps lo … hi s: gaps below lo (double scans, glitches) and above hi (stops) are eliminated
-  const head = ['S.No.', 'Line', 'Model', 'Model code', 'Company', 'Qty (pcs)', `Eliminated < ${lo} s`, `Eliminated > ${hi} s`, `Qty after <${lo} s & >${hi} s eliminated`, 'Max achieved CT (in %)', 'Method A cycle (s)', 'Method B cycle (s)', 'B − A (s)', 'Avg cycle (s)', 'Avg − A (s)'];
+  const head = ['S.No.', 'Line', 'Model', 'Model code', 'Company', 'Qty (qty)', `Eliminated < ${lo} s`, `Eliminated > ${hi} s`, `Qty after <${lo} s & >${hi} s eliminated`, 'Max achieved CT (in %)', 'Method A cycle (s)', 'Method B cycle (s)', 'B − A (s)', 'Avg cycle (s)', 'Avg − A (s)'];
   const W = [6, 9, 24, 11, 13, 11, 11, 11, 15, 13, 12, 12, 9, 11, 10];
   const lc = colName(head.length - 1);
   const mk = (name, list) => {

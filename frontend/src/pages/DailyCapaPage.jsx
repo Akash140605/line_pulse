@@ -88,7 +88,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
   const D = useOleData({ start: from, end: to, ids: IDS });
   const days = useMemo(() => (D.al ? (oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: from, end: to, today, nowMin: D.endMin, ids: IDS }).days || []) : []),
     [D.al, settings, D.ent.entries, from, to, today, D.endMin, IDS]);
-  const unit = kind === 'rework' ? 'pcs' : 'min';
+  const unit = kind === 'rework' ? 'qty' : 'min';
   const perDay = useMemo(() => days.map((d) => {
     const rows = d.byLine?.[line]?.rows || [];
     return { date: d.date, made: rows.reduce((a, r) => a + (Number(r.qty) || 0), 0), every: topOf(rows, kind, 0) };
@@ -122,7 +122,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
               return (
                 <tr key={`${b.key}|${k}|${it.part || ''}`} data-testid="capa-range-row" style={i === 0 ? { borderTop: '2px solid #94A3B8' } : undefined}>
                   {i === 0 && <td rowSpan={b.list.length} className={`${c} bg-slate-50`} data-testid="capa-range-day"><div className={`font-extrabold text-[#1F3864] ${isDay ? 'font-mono' : ''}`}>{isDay ? dmy(b.key) : b.key}</div>
-                    <div className="text-fs-12 text-slate-600">{unit === 'min' ? hm(b.total) : `${nf(b.total)} pcs`}{isDay && kind === 'rework' && b.made > 0 ? <> · made {nf(b.made)}</> : null}</div>
+                    <div className="text-fs-12 text-slate-600">{unit === 'min' ? hm(b.total) : `${nf(b.total)} qty`}{isDay && kind === 'rework' && b.made > 0 ? <> · made {nf(b.made)}</> : null}</div>
                     {b.n > b.list.length && <div className="text-fs-11 text-slate-500">top {b.list.length} of {b.n}</div>}</td>}
                   <td className={`${c} font-mono font-bold text-slate-500`}>{i + 1}</td>
                   {!isDay && <td className={`${c} font-mono text-fs-12 font-bold text-[#1F3864]`}>{dmy(it.date)}</td>}
@@ -164,7 +164,7 @@ function CmEntry({ i, t, r, k, can, miss, set, setCm, setWhy, addWhy, dropWhy, d
       <div className="lp-cm-issue">
         <label className={lbl}><span className="lp-cm-title">☐ Issue description</span>
           <textarea aria-label={`Row ${i + 1} issue description`} disabled={!can} rows={2} maxLength={1000} value={c.problem || ''} onChange={(e) => setCm(k, 'problem', e.target.value)}
-            placeholder={`${t.reason} — ${nf(t.value)} ${kind === 'rework' ? 'pcs' : 'min'}${[...t.models.keys()][0] ? ` on ${[...t.models.keys()][0]}` : ''} (written like this when left empty)`} className={inp} /></label>
+            placeholder={`${t.reason} — ${nf(t.value)} ${kind === 'rework' ? 'qty' : 'min'}${[...t.models.keys()][0] ? ` on ${[...t.models.keys()][0]}` : ''} (written like this when left empty)`} className={inp} /></label>
       </div>
       <div className="lp-cm-type">
         <fieldset className="lp-capa-col" data-testid="capa-cm-type">
@@ -352,7 +352,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
     const m = new Map(); for (const x of l?.models || []) m.set(x.model, l?.mmCo?.[String(x.mmId)] || x.company || '');
     return m;
   }, [D.al, line]);
-  const cmExtraOf = (t) => { const md = [...(t?.models || new Map()).entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ''; return { model: md, customer: coOf.get(md) || '', qty: t?.value, unit: kind === 'rework' ? 'pcs' : 'min', stage: [...(t?.stages || new Map()).keys()].join(', ') }; };
+  const cmExtraOf = (t) => { const md = [...(t?.models || new Map()).entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ''; return { model: md, customer: coOf.get(md) || '', qty: t?.value, unit: kind === 'rework' ? 'qty' : 'min', stage: [...(t?.stages || new Map()).keys()].join(', ') }; };
   const cmOf = async (items, name, key) => {
     setPdfBusy(key); setMsg(null);
     try { downloadBlob(await cmPdf(items, capaHead(uiSet?.capa), api.fileUrl), name); }
@@ -407,7 +407,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
   const th = 'border border-slate-300 bg-[#DCE6F2] px-1.5 py-1.5 text-left text-fs-12 font-bold text-[#1F3864] whitespace-nowrap';
   const td = 'border border-slate-200 px-1 py-1 align-top';
   const inp = 'w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-fs-13 focus:border-blue-500 focus:outline-none disabled:bg-slate-50';
-  const unit = kind === 'rework' ? 'pcs' : 'min';
+  const unit = kind === 'rework' ? 'qty' : 'min';
   const total = top.reduce((a, t) => a + t.value, 0);
   const everyRow = useMemo(() => topOf(rows, kind, 0), [rows, kind]);
   const disAll = everyRow.reduce((a, t) => a + t.dis, 0), allQty = everyRow.reduce((a, t) => a + t.value, 0);

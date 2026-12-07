@@ -19,8 +19,8 @@ export const card = 'rounded-2xl border border-slate-200 bg-white shadow-sm p-4 
 export const KINDS = [
   { key: 'stops', kind: 'stop', title: 'Planned stoppage', num: 'min', unit: 'min', add: 'Add planned stoppage', hint: 'Known in advance: tea break, meeting, planned maintenance, no plan … — taken out of the planned time, does not lower OLE.' },
   { key: 'losses', kind: 'loss', title: 'Loss', num: 'min', unit: 'min', add: 'Add loss', perModel: true },
-  { key: 'rejects', kind: 'reject', title: 'Rejection', num: 'qty', unit: 'pcs', add: 'Add rejection', station: true, hint: 'Pieces rejected: the station that caught them (LQC, FQC, leak test …), model and defect — lowers Quality.' },
-  { key: 'rework', kind: 'rework', title: 'Rework', num: 'qty', unit: 'pcs', add: 'Add rework', station: true, hint: 'Pieces repaired and passed: station, model and defect — they stay in the good qty but lower first-pass yield.' },
+  { key: 'rejects', kind: 'reject', title: 'Rejection', num: 'qty', unit: 'qty', add: 'Add rejection', station: true, hint: 'Qty rejected: the station that caught them (LQC, FQC, leak test …), model and defect — lowers Quality.' },
+  { key: 'rework', kind: 'rework', title: 'Rework', num: 'qty', unit: 'qty', add: 'Add rework', station: true, hint: 'Qty repaired and passed: station, model and defect — they stay in the good qty but lower first-pass yield.' },
 ];
 const DEFAULT_REASONS = {
   stop: [['Tea break', 'Prod'], ['Meeting / training', 'Prod'], ['Planned maintenance (PM)', 'Maint'], ['Planned model changeover', 'Prod'], ['No production plan', 'PPC'], ['Trial / sample run', 'Engineering'], ['5S / cleaning', 'Prod'], ['Other planned', 'Prod']],
@@ -391,7 +391,7 @@ export function HourTable({ L, date, onFill = null, TG = null, onRetry = null, b
                     </td>
                     <td className="px-1.5 py-1.5 font-mono whitespace-nowrap">{r.future ? '—' : hm(r.actualMin)}</td>
                     {TG && <td className="px-1.5 py-1.5 font-mono">{TG.by[r.hour] != null ? nf(TG.by[r.hour]) : '—'}</td>}
-                    <td className="px-1.5 py-1.5 font-mono font-bold" title={r.models.map((m) => `${m.model}: ${m.quantity} pcs`).join('\n')}>{r.future && !r.qty ? '—' : nf(r.qty)}</td>
+                    <td className="px-1.5 py-1.5 font-mono font-bold" title={r.models.map((m) => `${m.model}: ${m.quantity} qty`).join('\n')}>{r.future && !r.qty ? '—' : nf(r.qty)}</td>
                     <td className="px-1.5 py-1.5 font-mono">{stdC ? stdC.toFixed(1) : '—'}{r.noStdQty > 0 && <span className="text-slate-500">*</span>}</td>
                     <td className="px-1.5 py-1.5 font-mono whitespace-nowrap">{r.stdSec ? hm(r.stdSec / 60) : '—'}</td>
                     <td className="px-1.5 py-1.5" title={e.rejects.map((x) => `${x.station || 'station —'} · ${x.reason}: ${x.qty}`).join('\n')}>
@@ -423,7 +423,7 @@ export function HourTable({ L, date, onFill = null, TG = null, onRetry = null, b
             </tbody>
           </table>
           <div className="mt-2 flex flex-col gap-0.5 text-fs-13 text-slate-500">
-            {t.noStdQty > 0 && <span>* {nf(t.noStdQty)} pcs without a std cycle</span>}
+            {t.noStdQty > 0 && <span>* {nf(t.noStdQty)} qty without a std cycle</span>}
           </div>
           {sum.station.length > 0 && <QualityByStation stations={sum.station} qty={t.qty} name={L.name} />}
           {models.length > 0 && (
@@ -431,7 +431,7 @@ export function HourTable({ L, date, onFill = null, TG = null, onRetry = null, b
               <div className="text-fs-12 font-bold uppercase tracking-wide text-slate-500">Idle time by model — {L.name}</div>
               <table className="mt-1 text-fs-13 tabular-nums" aria-label={`${L.name} loss by model`}>
                 <thead><tr className="text-left text-fs-12 text-slate-500"><th className="pr-4 font-semibold">Model</th><th className="pr-4 font-semibold">Idle time</th><th className="pr-4 font-semibold">Rejection</th><th className="font-semibold">Rework</th></tr></thead>
-                <tbody>{models.map((m) => <tr key={m.name}><td className="pr-4 font-bold text-slate-900">{m.name}</td><td className="pr-4 font-mono">{m.stopMin + m.lossMin ? hm(m.stopMin + m.lossMin) : '—'}</td><td className="pr-4 font-mono">{m.rejQty ? `${nf(m.rejQty)} pcs` : '—'}</td><td className="font-mono">{m.rwQty ? `${nf(m.rwQty)} pcs` : '—'}</td></tr>)}</tbody>
+                <tbody>{models.map((m) => <tr key={m.name}><td className="pr-4 font-bold text-slate-900">{m.name}</td><td className="pr-4 font-mono">{m.stopMin + m.lossMin ? hm(m.stopMin + m.lossMin) : '—'}</td><td className="pr-4 font-mono">{m.rejQty ? `${nf(m.rejQty)} qty` : '—'}</td><td className="font-mono">{m.rwQty ? `${nf(m.rwQty)} qty` : '—'}</td></tr>)}</tbody>
               </table>
             </div>
           )}
@@ -527,8 +527,8 @@ export function DeptDrill({ issues, rca, title, onDay = null }) {
                   <td className="px-2 font-mono whitespace-nowrap">{d.lossMin ? `${nf(d.lossMin)} min` : '—'}</td>
                   <td className="px-2"><div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100" title="idle time (dark) + planned stop (light)"><div className="h-full bg-sky-600" style={{ width: `${(d.lossMin / maxMin) * 100}%` }} /><div className="h-full bg-sky-200" style={{ width: `${(d.stopMin / maxMin) * 100}%` }} /></div></td>
                   <td className="px-2 font-mono whitespace-nowrap">{d.stopMin ? `${nf(d.stopMin)} min` : '—'}</td>
-                  <td className="px-2 font-mono">{d.rejQty ? `${nf(d.rejQty)} pcs` : '—'}</td>
-                  <td className="px-2 font-mono">{d.rwQty ? `${nf(d.rwQty)} pcs` : '—'}</td>
+                  <td className="px-2 font-mono">{d.rejQty ? `${nf(d.rejQty)} qty` : '—'}</td>
+                  <td className="px-2 font-mono">{d.rwQty ? `${nf(d.rwQty)} qty` : '—'}</td>
                   <td className="px-2 font-mono">{d.issues}</td>
                   <td className="px-2">{rcaCell(d)}</td>
                   <td className="px-1 text-slate-400"><ChevronRight size={16} /></td>

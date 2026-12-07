@@ -21,3 +21,5 @@ const low = (s) => String(s ?? '').trim().toLowerCase();
 export const rwDept = (d) => DEPT_OLD[low(d)] || '';
 /** a defect type as a name of the list ('' when it is not one of them) */
 export const rwCat = (c) => CAT_OLD[low(c)] || '';
+/** a saved department kept only when it is (or reads as) one of the nine — Quality, Engineering … → '' (chosen again) */
+export const rwKeep = (d) => (RW_DEPTS.includes(d) ? d : rwDept(d));

@@ -56,7 +56,7 @@ function YieldChart({ slots }) {
       <div className="mb-1 flex flex-wrap gap-3 text-fs-12 text-slate-600"><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-blue-800" />FPY</span><span><i className="mr-1 inline-block h-0.5 w-3 bg-red-600 align-middle" />RTY</span><span className="text-slate-400">scale {pc(lo, 0)} – 100%</span></div>
       <div className="flex min-h-0 flex-1 items-end gap-1 border-b border-slate-200">
         {slots.map((s) => (
-          <div key={s.key} className="relative flex h-full min-w-0 flex-1 flex-col justify-end" title={`${s.title}: FPY ${pc(s.fpy)} · RTY ${pc(s.rty)} · ${nf(s.qty)} pcs`}>
+          <div key={s.key} className="relative flex h-full min-w-0 flex-1 flex-col justify-end" title={`${s.title}: FPY ${pc(s.fpy)} · RTY ${pc(s.rty)} · ${nf(s.qty)} qty`}>
             {s.fpy != null && <div className="mb-0.5 text-center font-mono text-fs-11 font-bold text-slate-700">{(s.fpy * 100).toFixed(s.fpy >= 0.995 ? 0 : 1)}</div>}
             <div className="mx-auto w-full max-w-[44px] rounded-t bg-blue-800" style={{ height: `${h(s.fpy)}%`, opacity: s.qty ? 1 : 0.15 }} />
             {s.rty != null && <div className="absolute inset-x-0 mx-auto h-0.5 max-w-[52px] bg-red-600" style={{ bottom: `${h(s.rty)}%` }} />}
@@ -122,8 +122,8 @@ export default function QualityPage({ onOpen = null, isAdmin = false }) {
             <Big name="FPY" value={Q.fpy} target={qs.fpyTarget / 100} sub={`${nf(Q.qty - Q.rej - Q.rwk)} of ${nf(Q.qty)} right first time`} help="(input − rejected − reworked) ÷ input" />
             <Big name="RTY" value={Q.rty} target={qs.rtyTarget / 100} sub={`${inRty.length} stages`} help={`product of the stage FPYs: ${inRty.map((st) => st.label).join(' × ')}`} />
             <Big name="Final yield" value={Q.finalYield} sub={`Good ${nf(Q.qty - Q.rej)} of ${nf(Q.qty)}`} help="(input − rejected) ÷ input — the Quality of OLE" />
-            <Small name="Rejected" value={nf(Q.rej)} unit="pcs" sub={Q.qty ? `${pc(Q.rej / Q.qty, 2)} of ${nf(Q.qty)}` : '—'} tone={Q.rej ? 'text-red-700' : 'text-slate-900'} />
-            <Small name="Reworked" value={nf(Q.rwk)} unit="pcs" sub={Q.qty ? `${pc(Q.rwk / Q.qty, 2)} · DPHU ${Q.dphu == null ? '—' : Q.dphu.toFixed(2)}` : '—'} tone={Q.rwk ? 'text-amber-700' : 'text-slate-900'} />
+            <Small name="Rejected" value={nf(Q.rej)} unit="qty" sub={Q.qty ? `${pc(Q.rej / Q.qty, 2)} of ${nf(Q.qty)}` : '—'} tone={Q.rej ? 'text-red-700' : 'text-slate-900'} />
+            <Small name="Reworked" value={nf(Q.rwk)} unit="qty" sub={Q.qty ? `${pc(Q.rwk / Q.qty, 2)} · DPHU ${Q.dphu == null ? '—' : Q.dphu.toFixed(2)}` : '—'} tone={Q.rwk ? 'text-amber-700' : 'text-slate-900'} />
           </section>
 
           {/* 19-11-2026: as the FTY & RTY sheet of the SAWM KPI report */}

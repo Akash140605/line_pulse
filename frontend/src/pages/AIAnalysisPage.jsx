@@ -265,7 +265,7 @@ export default function AIAnalysisPage({ ctx, onPickHour, busy }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-x-2">
                         <span className="text-fs-14 font-bold text-slate-900">{a.title}</span>
-                        {a.gain >= 1 && <span className="font-mono text-fs-13 font-bold text-sky-700">+{fmtN(a.gain)} pcs</span>}
+                        {a.gain >= 1 && <span className="font-mono text-fs-13 font-bold text-sky-700">+{fmtN(a.gain)} qty</span>}
                       </div>
                       <div className="text-fs-13 text-slate-700 leading-snug">{a.detail}</div>
                     </div>

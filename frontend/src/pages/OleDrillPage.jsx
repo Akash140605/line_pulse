@@ -19,12 +19,12 @@ const card = 'rounded-md border border-slate-300 bg-white shadow-sm';
 const FACTORS = {
   A: { name: 'Availability', loss: 'Idle time', unit: 'min', of: (t) => t.lossMin || 0 },
   P: { name: 'Performance', loss: 'Performance loss', unit: 'min', of: (t) => t.speedMin || 0 },
-  Q: { name: 'Quality', loss: 'Rejected', unit: 'pcs', of: (t) => t.rejects || 0 },
+  Q: { name: 'Quality', loss: 'Rejected', unit: 'qty', of: (t) => t.rejects || 0 },
 };
 const pc = (v) => (v == null ? '—' : `${Math.round(v * 1000) / 10}%`);
 const tone = (v) => (v == null ? 'text-slate-400' : v >= okFrom() ? 'text-emerald-700' : v >= watchFrom() ? 'text-amber-700' : 'text-red-700');
 const bar = (v) => (v == null ? '#CBD5E1' : v >= okFrom() ? '#059669' : v >= watchFrom() ? '#D97706' : '#DC2626');
-const lossTxt = (f, v) => (FACTORS[f].unit === 'min' ? hm(Math.max(0, v)) : `${nf(v)} pcs`);
+const lossTxt = (f, v) => (FACTORS[f].unit === 'min' ? hm(Math.max(0, v)) : `${nf(v)} qty`);
 
 /** reasons of the chosen factor in some hour rows: A = idle rows (no model), P = model rows + not written, Q = defects */
 function reasonsOf(f, rows) {
@@ -117,8 +117,8 @@ export default function OleDrillPage() {
   }, [f, scopeRows, path.model]);
   const entriesOfModel = path.model && scopeRows[0] ? [
     ...(scopeRows[0].e?.losses || []).filter((x) => x.model === path.model).map((x) => ['Loss', x.reason, x.dept, `${x.min} min`, x.part]),
-    ...(scopeRows[0].e?.rejects || []).filter((x) => x.model === path.model).map((x) => ['Rejection', x.reason, x.dept, `${x.qty} pcs`, x.station]),
-    ...(scopeRows[0].e?.rework || []).filter((x) => x.model === path.model).map((x) => ['Rework', x.reason, x.dept, `${x.qty} pcs`, x.station]),
+    ...(scopeRows[0].e?.rejects || []).filter((x) => x.model === path.model).map((x) => ['Rejection', x.reason, x.dept, `${x.qty} qty`, x.station]),
+    ...(scopeRows[0].e?.rework || []).filter((x) => x.model === path.model).map((x) => ['Rework', x.reason, x.dept, `${x.qty} qty`, x.station]),
   ] : [];
 
   const crumbs = [
@@ -180,7 +180,7 @@ export default function OleDrillPage() {
                             <td className="px-3 text-right font-mono">{nf(x.qty)}</td>
                             <td className="px-3 text-right font-mono">{x.std ? `${ct1(x.std)} s` : '—'}</td>
                             <td className="px-3 text-right font-mono">{x.loss ? `${x.loss} min` : '—'}</td>
-                            <td className="px-3 text-right font-mono">{x.rej ? `${x.rej} pcs` : '—'}</td>
+                            <td className="px-3 text-right font-mono">{x.rej ? `${x.rej} qty` : '—'}</td>
                             <td className="px-3 text-right text-blue-700"><ChevronRight size={16} className="inline" aria-hidden /></td>
                           </tr>
                         ) : (

@@ -57,7 +57,7 @@ ok('origins', [store_origin_ok(null), store_origin_ok('http://localhost:5173'), 
 ok('money clean', money_clean(['pcValue' => '150', 'hourCost' => 12000.456, 'values' => ['12' => '220', '13' => '', '14' => 0]]),
    ['pcValue' => 150.0, 'hourCost' => 12000.46, 'values' => ['12' => 220.0]]);
 ok('money empty = not set', money_clean([]), ['pcValue' => null, 'hourCost' => null, 'values' => []]);
-ok('money negative refused', err(fn() => money_clean(['pcValue' => -5])), 'Value per piece must be a number from 0 to 10000000');
+ok('money negative refused', err(fn() => money_clean(['pcValue' => -5])), 'Value per unit must be a number from 0 to 10000000');
 ok('money text refused', err(fn() => money_clean(['hourCost' => 'abc'])), 'Line cost per hour must be a number from 0 to 100000000');
 ok('money bad model id refused', err(fn() => money_clean(['values' => ['x' => 5]])), 'Model values need model ids');
 

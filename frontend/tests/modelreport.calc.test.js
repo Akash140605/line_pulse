@@ -39,7 +39,7 @@ describe('buildModelRows — P-Q numbers', () => {
     expect(rows.map((r) => r.cls)).toEqual(['A', 'A', 'B', 'C']);
     expect(totals.clsCount).toEqual({ A: 2, B: 1, C: 1 });
   });
-  it('days made, peak day, pcs/hr, company', () => {
+  it('days made, peak day, qty/hr, company', () => {
     expect(rows[0].days).toBe(2);
     expect(rows[0].peakDate).toBe('2026-10-01');
     expect(rows[0].peakQty).toBe(400);
@@ -191,18 +191,18 @@ describe('long-gap time is easy to read', () => {
   it('under 2 h in minutes, from 2 h in hours', () => {
     const base = { rank: 1, cls: 'A', qty: 10, share: 10, days: 1, activeHours: 1, perHr: 10, mean: null, rejQty: 0 };
     expect(explainModel({ ...base, stopMin: 95 }, 1)).toContain('95 min lost in long gaps');
-    expect(explainModel({ ...base, stopMin: 1873 }, 1)).toContain('31.2 h lost in long gaps');
+    expect(explainModel({ ...base, stopMin: 1873 }, 1)).toContain('31.22 h lost in long gaps');
   });
 });
 
 import { achievedByModel } from '../src/utils/modelReport';
-describe('achievedByModel — achieved cycle, covered pieces and target per model', () => {
+describe('achievedByModel — achieved cycle, covered qty and target per model', () => {
   const models = [
     { mmId: 7, days: { '2026-10-26': { g: [14, 14, 14, 13, 15, 15, 400] }, '2026-10-27': { g: [14, 12, 0.5] } } },
     { mmId: 8, days: { '2026-10-27': { g: [] } } },
   ];
   const r = achievedByModel(models);
-  it('mode second, ≤ achieved pieces and share of valid cycles, target pcs/hr', () => {
+  it('mode second, ≤ achieved qty and share of valid cycles, target qty/hr', () => {
     // valid: ≥ 1 s and ≤ 3 × median(14) = 42 s → 14,14,14,13,15,15,14,12 (400 s and 0.5 s left out)
     expect(r['7'].ach).toBe(14);
     expect(r['7'].achQty).toBe(6);            // 14 ×4, 13, 12

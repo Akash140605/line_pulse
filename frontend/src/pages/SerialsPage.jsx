@@ -89,7 +89,7 @@ export default function SerialsPage() {
       </HeaderBar>
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Day totals">
-        <div className={tile}><div className="flex items-center gap-1.5 text-fs-12 font-bold uppercase text-slate-500"><PackageCheck size={14} aria-hidden />Pieces</div><div className="font-mono text-fs-28 font-extrabold text-slate-900" data-testid="tot-qty">{nf(T.qty)}</div><div className="text-fs-12 text-slate-500">{lineLabel} · {dmy(date)}</div></div>
+        <div className={tile}><div className="flex items-center gap-1.5 text-fs-12 font-bold uppercase text-slate-500"><PackageCheck size={14} aria-hidden />Qty</div><div className="font-mono text-fs-28 font-extrabold text-slate-900" data-testid="tot-qty">{nf(T.qty)}</div><div className="text-fs-12 text-slate-500">{lineLabel} · {dmy(date)}</div></div>
         <div className={tile}><div className="flex items-center gap-1.5 text-fs-12 font-bold uppercase text-slate-500"><Barcode size={14} aria-hidden />Serial numbers</div><div className="font-mono text-fs-28 font-extrabold text-slate-900">{nf(T.serials)}</div><div className="text-fs-12 text-slate-500">different serials</div></div>
         <div className={tile}><div className="flex items-center gap-1.5 text-fs-12 font-bold uppercase text-slate-500"><Boxes size={14} aria-hidden />Cartons</div><div className="font-mono text-fs-28 font-extrabold text-slate-900" data-testid="tot-cartons">{nf(T.cartons)}</div><div className="text-fs-12 text-slate-500">different carton numbers</div></div>
         <div className={tile}><div className="flex items-center gap-1.5 text-fs-12 font-bold uppercase text-slate-500"><Clock size={14} aria-hidden />Last scan</div><div className="font-mono text-fs-28 font-extrabold text-slate-900">{T.last ? T.last.at.slice(11, 16) : '—'}</div><div className="truncate text-fs-12 text-slate-500" title={T.last ? `${T.last.model} · ${T.last.serial}` : ''}>{T.last ? `Line ${T.last.line} · ${T.last.model}` : 'no scan'}</div></div>
@@ -107,7 +107,7 @@ export default function SerialsPage() {
 
       {hours.length > 0 && (
         <section className={card} aria-label="Pieces per hour">
-          <h3 className="text-fs-16 font-bold text-slate-900">Pieces per hour · {lineLabel}</h3>
+          <h3 className="text-fs-16 font-bold text-slate-900">Qty per hour · {lineLabel}</h3>
           <div className="mt-3 flex items-end gap-1.5 overflow-x-auto pb-1" style={{ height: 150 }}>
             {hours.map((h) => { const t = Object.values(H[h]).reduce((a, v) => a + v, 0); return (
               <div key={h} className="flex min-w-[2.6rem] flex-1 flex-col items-center justify-end gap-1" title={Object.entries(H[h]).map(([l, n]) => `Line ${l}: ${n}`).join('\n')}>
@@ -124,15 +124,15 @@ export default function SerialsPage() {
         <h3 className="text-fs-16 font-bold text-slate-900">By model</h3>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-fs-14 tabular-nums" aria-label="Pieces and cartons by model">
-            <thead><tr className="border-b-2 border-slate-300 text-left text-fs-12 text-slate-600">{['Line', 'Company', 'Model', 'Pieces', 'Cartons', 'First scan', 'Last scan', 'First serial', 'Last serial', ''].map((h, i) => <th key={i} className="px-2 py-1.5 font-semibold whitespace-nowrap">{h}</th>)}</tr></thead>
+            <thead><tr className="border-b-2 border-slate-300 text-left text-fs-12 text-slate-600">{['Line', 'Company', 'Model', 'Qty', 'Cartons', 'First scan', 'Last scan', 'First serial', 'Last serial', ''].map((h, i) => <th key={i} className="px-2 py-1.5 font-semibold whitespace-nowrap">{h}</th>)}</tr></thead>
             <tbody>
               {BM.map((o) => { const k = `${o.line}|${o.mmId}`; return (
                 <tr key={k} className={`border-b border-slate-100 ${model === k ? 'bg-blue-50' : ''}`}>
                   <td className="px-2 py-1.5 font-semibold">Line {o.line}</td><td className="px-2">{o.company}</td><td className="px-2 font-mono font-bold text-slate-900">{o.model}</td>
-                  <td className="px-2 font-mono font-bold">{nf(o.qty)}</td><td className="px-2 font-mono">{nf(o.cartons)}{o.noCarton ? <span className="ml-1 text-fs-12 text-amber-700" title="pieces without a carton number">({o.noCarton} without)</span> : null}</td>
+                  <td className="px-2 font-mono font-bold">{nf(o.qty)}</td><td className="px-2 font-mono">{nf(o.cartons)}{o.noCarton ? <span className="ml-1 text-fs-12 text-amber-700" title="qty without a carton number">({o.noCarton} without)</span> : null}</td>
                   <td className="px-2 font-mono">{o.first.at.slice(11, 19)}</td><td className="px-2 font-mono">{o.last.at.slice(11, 19)}</td>
                   <td className="px-2 font-mono text-fs-13">{o.first.serial || '—'}</td><td className="px-2 font-mono text-fs-13">{o.last.serial || '—'}</td>
-                  <td className="px-2"><button type="button" onClick={() => setModel(model === k ? '' : k)} className="text-fs-13 font-bold text-blue-700 hover:underline">{model === k ? 'Show all' : 'Show pieces'}</button></td>
+                  <td className="px-2"><button type="button" onClick={() => setModel(model === k ? '' : k)} className="text-fs-13 font-bold text-blue-700 hover:underline">{model === k ? 'Show all' : 'Show qty'}</button></td>
                 </tr>
               ); })}
               {!BM.length && <tr><td colSpan={10} className="px-2 py-4 text-slate-500">{busy ? 'Reading…' : 'No scan on this day.'}</td></tr>}
@@ -144,7 +144,7 @@ export default function SerialsPage() {
       <section className={card} aria-label="Serial and carton list">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-fs-16 font-bold text-slate-900">Serial &amp; carton numbers</h3>
-          <span className="text-fs-13 text-slate-500">{list.length === rows.length ? `${nf(rows.length)} pieces, newest first` : `${nf(list.length)} of ${nf(rows.length)} pieces`}</span>
+          <span className="text-fs-13 text-slate-500">{list.length === rows.length ? `${nf(rows.length)} qty, newest first` : `${nf(list.length)} of ${nf(rows.length)} qty`}</span>
           <label className="ml-auto flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5">
             <Search size={14} className="text-slate-500" aria-hidden />
             <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setShow(PAGE); }} placeholder="Serial, carton, model…" aria-label="Search serial or carton" className="w-56 bg-transparent text-fs-14 outline-none" />

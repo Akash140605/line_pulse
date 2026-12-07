@@ -103,7 +103,7 @@ export default function FirstHourPage() {
                         </div>
                         {h === 9 && showTgt ? (
                           <div className="text-fs-12 font-bold text-slate-600" data-testid={`fh-tile-${l}-tgt`}>Target {tg(latest, l) == null ? '—' : nf(tg(latest, l))}{tg(latest, l) != null && <span className={`ml-1 ${achCls(ach(val(latest, l, 9), tg(latest, l)))}`}>{ach(val(latest, l, 9), tg(latest, l))}%</span>}</div>
-                        ) : <div className="text-fs-11 font-semibold text-slate-500">pcs</div>}
+                        ) : <div className="text-fs-11 font-semibold text-slate-500">qty</div>}
                       </div>
                     ))}
                   </div>
@@ -112,8 +112,8 @@ export default function FirstHourPage() {
             </section>
           )}
           <section className={card} aria-label="First hour production day by day">
-            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">First hour production · day by day <span className="ml-2 text-fs-12 font-semibold text-slate-500">pieces scanned in each hour, line by line</span></h3>
-            {!dates.length ? <p className="text-fs-13 font-semibold text-slate-500">No pieces in these hours in the period.</p> : (
+            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">First hour production · day by day <span className="ml-2 text-fs-12 font-semibold text-slate-500">qty scanned in each hour, line by line</span></h3>
+            {!dates.length ? <p className="text-fs-13 font-semibold text-slate-500">No qty in these hours in the period.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-15" data-testid="fh-table">
                   <thead>
@@ -146,7 +146,7 @@ export default function FirstHourPage() {
                         </React.Fragment>))}
                     </tr>
                     <tr className="bg-slate-50 font-semibold text-slate-700">
-                      <td className={td} title="Average of the days the line made pieces in these hours">Average a day</td>
+                      <td className={td} title="Average of the days the line made qty in these hours">Average a day</td>
                       {IDS.map((l) => (
                         <React.Fragment key={l}>
                           {H.map(([h]) => <React.Fragment key={h}><td className={`${td} text-center font-mono tabular-nums`}>{days(l) ? nf(Math.round(sumL(l, h) / days(l))) : '—'}</td>{h === 9 && has9 && <><td className={`${td} text-right font-mono tabular-nums`}>{tDays(l) ? nf(Math.round(sumT(l) / tDays(l))) : '—'}</td><td className={td} /></>}</React.Fragment>)}
@@ -159,7 +159,7 @@ export default function FirstHourPage() {
           </section>
         </div>
       )}
-      <p className="flex items-center gap-1.5 text-fs-12 font-semibold text-slate-500"><Sunrise size={14} aria-hidden="true" /> Pieces scanned between 08:00 and 10:00 each day (all models). {showTgt ? 'Target 09–10 = the hour target of Live lines (the models of the hour at their target cycle); Ach. % = pieces ÷ target.' : ''}</p>
+      <p className="flex items-center gap-1.5 text-fs-12 font-semibold text-slate-500"><Sunrise size={14} aria-hidden="true" /> Qty scanned between 08:00 and 10:00 each day (all models). {showTgt ? 'Target 09–10 = the hour target of Live lines (the models of the hour at their target cycle); Ach. % = qty ÷ target.' : ''}</p>
     </div>
   );
 }

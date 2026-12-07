@@ -26,7 +26,7 @@ export default function CycleDrill({ lineId, lineName, date, model, company, run
     let alive = true;
     const h0 = from ? Number(String(from).slice(11, 13)) : null;
     const h1 = run?.lastScan ? Number(String(run.lastScan).slice(11, 13)) : new Date().getHours();
-    if (h0 == null || !lineId || !date) { setSt({ loading: false, err: 'The start of this run is not known yet (needs 2 pieces in a row).', scans: [], capped: false }); return undefined; }
+    if (h0 == null || !lineId || !date) { setSt({ loading: false, err: 'The start of this run is not known yet (needs 2 qty in a row).', scans: [], capped: false }); return undefined; }
     // every hour the model ran in today (a model that ran before and runs again is added up), else the hours of this run
     const mine = (hourModels || []).filter((x) => x.model === model && Number(x.qty) > 0).map((x) => Number(x.hour));
     let hrs = []; if (mine.length) hrs = [...new Set(mine)].sort((a, b) => a - b); else for (let h = h0; h <= h1; h += 1) hrs.push(h);
@@ -71,12 +71,12 @@ export default function CycleDrill({ lineId, lineName, date, model, company, run
             <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }} data-testid="cycle-drill-sum">
                 <div style={box}><div style={cap}>Model cycle time</div><div style={{ ...val, color: target && D.cycle > target * 1.005 ? '#B91C1C' : '#047857' }} data-testid="cycle-drill-cycle">{sec(D.cycle)}</div><div style={{ fontSize: 12, color: '#475569' }}>target {target ? `${ct1(target)} s` : '— (none)'}</div></div>
-                <div style={box}><div style={cap}>Pieces today</div><div style={val}>{D.n}</div><div style={{ fontSize: 12, color: '#475569' }}>{D.runs} run{D.runs > 1 ? 's' : ''} · {D.nGaps} gaps</div></div>
+                <div style={box}><div style={cap}>Qty today</div><div style={val}>{D.n}</div><div style={{ fontSize: 12, color: '#475569' }}>{D.runs} run{D.runs > 1 ? 's' : ''} · {D.nGaps} gaps</div></div>
                 <div style={box}><div style={cap}>First → last scan</div><div style={{ ...val, fontSize: 15 }}>{D.rows[0].at} → {D.rows[D.rows.length - 1].at}</div><div style={{ fontSize: 12, color: '#475569' }}>on this model {sec(D.spanSec)}{D.breakSec > 0 ? ` − ${sec(D.breakSec)} break` : ''}</div></div>
-                <div style={box}><div style={cap}>Time lost against target</div><div style={{ ...val, color: lost > 0 ? '#B91C1C' : '#047857' }}>{lost == null ? '—' : sec(lost)}</div><div style={{ fontSize: 12, color: '#475569' }}>{lost != null && D.yard ? `≈ ${Math.floor(lost / D.yard)} pcs` : ''}</div></div>
+                <div style={box}><div style={cap}>Time lost against target</div><div style={{ ...val, color: lost > 0 ? '#B91C1C' : '#047857' }}>{lost == null ? '—' : sec(lost)}</div><div style={{ fontSize: 12, color: '#475569' }}>{lost != null && D.yard ? `≈ ${Math.floor(lost / D.yard)} qty` : ''}</div></div>
               </div>
               <p style={{ margin: '8px 0 0', fontSize: 12, color: '#475569' }}>
-                <b>Model cycle time</b> = time on this model today (every run of it added up, lunch / tea break out) ÷ gaps between its pieces = {sec(D.workSec)} ÷ {D.nGaps} = <b>{sec(D.cycle)}</b>. Every gap inside a run is counted; the time the line made another model is not.
+                <b>Model cycle time</b> = time on this model today (every run of it added up, lunch / tea break out) ÷ gaps between its qty = {sec(D.workSec)} ÷ {D.nGaps} = <b>{sec(D.cycle)}</b>. Every gap inside a run is counted; the time the line made another model is not.
                 {cycle != null && Math.abs(cycle - D.cycle) > 0.6 ? ` The card shows ${sec(cycle)} — it is read a few seconds apart.` : ''}
                 {!D.usedTarget ? ` No target cycle for this model: the gaps are judged against the middle gap of the run (${sec(D.yard)}).` : ''}
                 {st.capped ? ` The run is longer than ${MAX_HOURS} hours — the last ${MAX_HOURS} hours are shown.` : ''}{st.bad ? ` ${st.bad} hour(s) could not be read.` : ''}
@@ -92,7 +92,7 @@ export default function CycleDrill({ lineId, lineName, date, model, company, run
                 return (<>
                   <h3 style={h3}>Runs of this model today · {D.runList.length}</h3>
                   <table style={{ width: '100%', borderCollapse: 'collapse' }} data-testid="cycle-drill-runs">
-                    <thead><tr>{[['Run'], ['First scan'], ['Last scan'], ['Pieces'], ['Gaps', 'The gaps between the pieces of the run: pieces − 1'], ['Time', 'From the first to the last scan of the run (lunch / tea break out)'], ['Cycle', 'Time ÷ Gaps']].map(([h, tt], i) => <th key={h} title={tt} style={{ ...th, position: 'static', textAlign: i > 2 ? 'right' : 'left' }}>{h}</th>)}</tr></thead>
+                    <thead><tr>{[['Run'], ['First scan'], ['Last scan'], ['Qty'], ['Gaps', 'The gaps between the qty of the run: qty − 1'], ['Time', 'From the first to the last scan of the run (lunch / tea break out)'], ['Cycle', 'Time ÷ Gaps']].map(([h, tt], i) => <th key={h} title={tt} style={{ ...th, position: 'static', textAlign: i > 2 ? 'right' : 'left' }}>{h}</th>)}</tr></thead>
                     <tbody>{D.runList.map((r) => (
                       <tr key={r.run}><td style={{ ...td, fontWeight: 700 }}>{r.run}{r.run === D.runList.length ? ' · now' : ''}</td><td style={{ ...td, ...mono }}>{r.from}</td><td style={{ ...td, ...mono }}>{r.to}</td>
                         <td style={{ ...num, fontWeight: 700 }}>{r.n}</td><td style={num}>{r.gaps}</td><td style={num}>{sec(r.sec)}{r.breakSec > 0 ? <span style={{ color: '#64748B' }}> (−{sec(r.breakSec)} break)</span> : ''}</td>
@@ -101,8 +101,8 @@ export default function CycleDrill({ lineId, lineName, date, model, company, run
                         <td style={{ ...num, fontWeight: 800 }}>{tP}</td><td style={{ ...num, fontWeight: 800 }}>{tG}</td><td style={{ ...num, fontWeight: 800 }}>{sec(tS)}</td><td style={{ ...num, fontWeight: 800 }}>{sec(tG ? tS / tG : null)}</td></tr></tbody>
                   </table>
                   <p style={{ margin: '6px 0 0', fontSize: 12, color: '#475569' }} data-testid="cycle-drill-runs-note">
-                    Cycle = Time ÷ Gaps: run {big.run} has {big.n} pieces, so {big.gaps} gaps between them — {sec(big.sec)} ÷ {big.gaps} = {sec(big.cycle)}.
-                    {' '}All runs: {tP} pieces in {D.runList.length} runs = {tG} gaps; {sec(tS)} ÷ {tG} = <b>{sec(tG ? tS / tG : null)}</b>.
+                    Cycle = Time ÷ Gaps: run {big.run} has {big.n} qty, so {big.gaps} gaps between them — {sec(big.sec)} ÷ {big.gaps} = {sec(big.cycle)}.
+                    {' '}All runs: {tP} qty in {D.runList.length} runs = {tG} gaps; {sec(tS)} ÷ {tG} = <b>{sec(tG ? tS / tG : null)}</b>.
                     {' '}{D.runList[0].from} → {last.to} = {sec(wall)}: {sec(tS)} on this model{D.breakSec > 0 ? ` + ${sec(D.breakSec)} break` : ''} + {sec(D.betweenSec)} between the runs (the line made another model) — not counted.
                   </p>
                 </>);
@@ -131,7 +131,7 @@ export default function CycleDrill({ lineId, lineName, date, model, company, run
                 <span style={{ marginLeft: 'auto', display: 'inline-flex' }} role="group" aria-label="Slot size">{[5, 10, 30].map((m) => <button key={m} type="button" aria-pressed={slotMin === m} onClick={() => setSlotMin(m)} style={seg(slotMin === m)}>{m} min</button>)}</span>
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse' }} data-testid="cycle-drill-slots">
-                <thead><tr>{['From', 'Pieces', 'Average cycle', 'Longest gap', ''].map((h, i) => <th key={h || 'bar'} style={{ ...th, position: 'static', textAlign: i && i < 4 ? 'right' : 'left' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['From', 'Qty', 'Average cycle', 'Longest gap', ''].map((h, i) => <th key={h || 'bar'} style={{ ...th, position: 'static', textAlign: i && i < 4 ? 'right' : 'left' }}>{h}</th>)}</tr></thead>
                 <tbody>{D.slots.map((s) => { const slow = D.yard && s.avg > D.yard * 1.005; return (
                   <tr key={s.from}><td style={{ ...td, ...mono }}>{s.from}</td><td style={{ ...td, ...mono, textAlign: 'right', fontWeight: 700 }}>{s.n}</td>
                     <td style={{ ...td, ...mono, textAlign: 'right', fontWeight: 700, color: slow ? '#B91C1C' : '#047857' }}>{sec(s.avg)}</td><td style={{ ...td, ...mono, textAlign: 'right' }}>{sec(s.max)}</td>

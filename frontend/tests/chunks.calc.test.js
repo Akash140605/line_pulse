@@ -8,7 +8,7 @@ describe('oleChunks', () => {
   it('month up to today: whole weeks of the calendar, the rest day by day, today alone', () => {
     expect(oleChunks('2026-11-01', '2026-11-17', '2026-11-17')).toEqual([['2026-11-01', '2026-11-07'], ['2026-11-08', '2026-11-14'], ['2026-11-15', '2026-11-15'], ['2026-11-16', '2026-11-16'], ['2026-11-17', '2026-11-17']]);
   });
-  it('tomorrow asks the same pieces again plus yesterday', () => {
+  it('tomorrow asks the same qty again plus yesterday', () => {
     const a = oleChunks('2026-11-01', '2026-11-17', '2026-11-17');
     const b = oleChunks('2026-11-01', '2026-11-18', '2026-11-18');
     expect(b.slice(0, 4)).toEqual(a.slice(0, 4));
@@ -34,7 +34,7 @@ describe('oleChunks', () => {
 });
 
 describe('oleChunks — long period (Monthly OLE, 19-11-2026)', () => {
-  it('a finished whole month is one piece when the period is longer than two months', () => {
+  it('a finished whole month is one unit when the period is longer than two months', () => {
     const p = oleChunks('2026-01-01', '2026-12-31', '2026-11-19');
     expect(p.slice(0, 2)).toEqual([['2026-01-01', '2026-01-31'], ['2026-02-01', '2026-02-28']]);
     expect(p.some(([a, b]) => a === '2026-10-01' && b === '2026-10-31')).toBe(true);
@@ -42,7 +42,7 @@ describe('oleChunks — long period (Monthly OLE, 19-11-2026)', () => {
     expect(p[p.length - 1]).toEqual(['2026-11-19', '2026-12-31']);
     expect(p.length).toBeLessThan(20);
   });
-  it('every day of the year is in exactly one piece', () => {
+  it('every day of the year is in exactly one unit', () => {
     const p = oleChunks('2026-01-01', '2026-12-31', '2026-11-19');
     const days = new Set(); let n = 0;
     for (const [s, e] of p) for (let d = new Date(s); d <= new Date(e); d.setDate(d.getDate() + 1)) { days.add(d.toDateString()); n += 1; }

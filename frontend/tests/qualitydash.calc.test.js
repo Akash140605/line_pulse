@@ -52,7 +52,7 @@ describe('quality dashboard', () => {
     const one = qualityDash({ days, ids: ['2'], stations: ST, sheet: sheet.filter((r) => r.line === '2') });
     expect([one.total.made, one.total.bad, one.total.rcaOpen]).toEqual([200, 3, 1]);
   });
-  it('no pieces → no rate', () => { expect(pct(3, 0)).toBe(null); expect(ppm(0, 10)).toBe(0); });
+  it('no qty → no rate', () => { expect(pct(3, 0)).toBe(null); expect(ppm(0, 10)).toBe(0); });
   it('Excel: seven sheets that build', () => {
     const S = qualitySheets(Q, { period: '24-11-2026 – 25-11-2026' });
     expect(S.map((s) => s.name)).toEqual(['Summary', 'By line', 'Trend', 'Stations', 'Defects', 'Models', 'Category']);

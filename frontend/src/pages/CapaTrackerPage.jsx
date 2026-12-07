@@ -213,7 +213,7 @@ export default function CapaTrackerPage({ isAdmin = false, myDept = '' }) {
                         <tr key={r.key} className={r.esc === 3 ? 'bg-red-50' : r.late > 0 ? 'bg-amber-50/50' : ''} data-testid="ct-row">
                           <td className={`${td} whitespace-nowrap`}>{dmy(r.date)}</td>
                           <td className={`${td} whitespace-nowrap`}>Line {r.line}</td>
-                          <td className={`${td} font-semibold`}>{r.reason}<div className="text-fs-11 font-normal text-slate-500">{KIND_LABEL[r.kind]} · {r.unit === 'min' ? `${Math.round(r.value)} min` : `${nf(r.value)} pcs`}{r.models?.length ? ` · ${r.models.slice(0, 2).join(', ')}` : ''}</div></td>
+                          <td className={`${td} font-semibold`}>{r.reason}<div className="text-fs-11 font-normal text-slate-500">{KIND_LABEL[r.kind]} · {r.unit === 'min' ? `${Math.round(r.value)} min` : `${nf(r.value)} qty`}{r.models?.length ? ` · ${r.models.slice(0, 2).join(', ')}` : ''}</div></td>
                           <td className={`${td} whitespace-nowrap`}>{r.dept}</td>
                           <td className={`${td} whitespace-nowrap`}><StageChip stage={r.stage} /></td>
                           <td className={td} style={{ minWidth: 220 }}>

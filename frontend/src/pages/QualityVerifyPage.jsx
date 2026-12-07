@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RW_DEPTS, rwDept } from '../utils/reworkLists';
+import { RW_DEPTS, rwDept, rwKeep } from '../utils/reworkLists';
 import { CheckCircle2, XCircle, RotateCcw, RefreshCw, ChevronLeft, ChevronRight, ShieldCheck, PencilLine, Plus, Trash2 } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
 import { useAuth } from '../components/AuthGate';
@@ -19,7 +19,7 @@ import { verifyRows, verifyCounts, filterVerify, VSTATE } from '../utils/qVerify
 const addDays = (d, n) => { const t = new Date(`${d}T12:00:00`); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
 const atTxt = (s) => (s ? `${dmy(String(s).slice(0, 10))} ${String(s).slice(11, 16)}` : '');
 const FIELDS = ['station', 'model', 'reason', 'dept', 'qty', 'dismantle', 'cat', 'cause', 'action'];
-const toDraft = (rows) => rows.map((x) => ({ ...Object.fromEntries(FIELDS.map((f) => [f, x[f] == null ? '' : String(x[f])])), kind: x.kind === 'Rejection' ? 'Rejection' : 'Rework' }));
+const toDraft = (rows) => rows.map((x) => ({ ...Object.fromEntries(FIELDS.map((f) => [f, x[f] == null ? '' : String(x[f])])), kind: x.kind === 'Rejection' ? 'Rejection' : 'Rework', dept: rwKeep(x.dept) }));   // 07-12-2026: no Quality etc. kept as a default
 const ein = 'h-9 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-fs-13 focus:outline-none focus:ring-2 focus:ring-blue-500';
 
 /** 07-12-2026: the rows of one hour, editable on the verification page (Type, Station, Model, Defect, Department, Qty …) */
@@ -115,7 +115,8 @@ export default function QualityVerifyPage({ canVerify = true }) {
   const saveFix = (r) => {
     const bad = draft.findIndex((x) => !x.station || !String(x.model).trim() || !x.reason.trim() || !(Number(x.qty) > 0));
     if (bad >= 0) { setErr(`Row ${bad + 1}: fill station, model, defect and qty (or remove the row).`); return; }
-    if (draft.some((x) => Number(x.dismantle) > Number(x.qty))) { setErr('Dismantled pieces cannot be more than the qty of the row.'); return; }
+    if (draft.some((x) => Number(x.qty) > 0 && !String(x.dept || '').trim())) { setErr('Choose the department of every row.'); return; }
+    if (draft.some((x) => Number(x.dismantle) > Number(x.qty))) { setErr('Dismantled qty cannot be more than the qty of the row.'); return; }
     const row = (x) => ({ station: x.station, model: String(x.model).trim(), reason: x.reason.trim(), dept: x.dept.trim(), qty: Number(x.qty), ...(Number(x.dismantle) > 0 ? { dismantle: Number(x.dismantle) } : {}), ...(x.cat ? { cat: x.cat } : {}), ...(x.cause.trim() ? { cause: x.cause.trim() } : {}), ...(x.action.trim() ? { action: x.action.trim() } : {}) });
     const fix = { rework: draft.filter((x) => x.kind === 'Rework').map(row), rejects: draft.filter((x) => x.kind === 'Rejection').map(row) };
     send([{ ...it(r, 'ok', fixNote.trim() || 'Corrected on verification'), fix }], `Line ${r.line} ${p2(r.hour)}:00 corrected and verified.`);

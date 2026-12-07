@@ -52,7 +52,7 @@ export function parseMis(rows) {
     const hours = {};
     for (const [ci, h] of hourCols) { const n = Math.round(Number(String(r[ci] || '').replace(/,/g, ''))); if (n > 0) hours[h] = (hours[h] || 0) + n; }
     const total = Object.values(hours).reduce((a, v) => a + v, 0);
-    if (!total) { bad.push({ row: i + 1, why: `no pieces under the hours (${r[C.defect] || 'no defect'})` }); continue; }
+    if (!total) { bad.push({ row: i + 1, why: `no qty under the hours (${r[C.defect] || 'no defect'})` }); continue; }
     const action = sentence(r[C.action]);
     items.push({ date, line, stage: tidy(r[C.stage]), brand: tidy(r[C.brand]), model: tidy(r[C.model]), cat: sentence(r[C.cat]), dept: deptOf(r[C.dept]),
       defect: sentence(r[C.defect]) || 'Not given', cause: sentence(r[C.cause]), action, dism: /dism[ae]nt/i.test(action), total, hours });

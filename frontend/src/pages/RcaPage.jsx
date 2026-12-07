@@ -137,8 +137,8 @@ export function lossFacts(entries, i) {
 const sortV = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]);
 /** the problem as the line would say it: what, how many, where, which model, when */
 export function problemText(i, F) {
-  const u = i.kind === 'stop' || i.kind === 'loss' ? 'min' : 'pcs';
-  const q = u === 'min' ? `${nf(F.value)} min` : `${nf(F.value)} pcs${F.dis ? ` (${nf(F.value - F.dis)} passed after rework, ${nf(F.dis)} dismantled)` : ''}`;
+  const u = i.kind === 'stop' || i.kind === 'loss' ? 'min' : 'qty';
+  const q = u === 'min' ? `${nf(F.value)} min` : `${nf(F.value)} qty${F.dis ? ` (${nf(F.value - F.dis)} passed after rework, ${nf(F.dis)} dismantled)` : ''}`;
   const st = sortV(F.stages).map(([s]) => s).join(', ');
   const md = sortV(F.models).map(([m, v]) => `${m} ${nf(v)}`).join(', ');
   const hr = [...F.hours.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => `${p2(h)}:00–${p2(h + 1)}:00 (${nf(v)})`).join(', ');
@@ -166,7 +166,7 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
       setF((o) => ({ ...o,
         rootCause: o.rootCause || fx.cause, action: o.action || fx.action, owner: o.owner || fx.owner,
         capa: { ...o.capa, equip: o.capa.equip || sortV(fx.stages).map(([s]) => s).join(', ').slice(0, 80), problem: o.capa.problem || problemText(i, fx).slice(0, 1000),
-          correction: o.capa.correction || (i.kind === 'rework' || i.kind === 'reject' ? `Suspect pieces checked and reworked${fx.dis ? `; ${nf(fx.dis)} dismantled` : ''}.` : ''), caResp: o.capa.caResp || o.owner || fx.owner },
+          correction: o.capa.correction || (i.kind === 'rework' || i.kind === 'reject' ? `Suspect qty checked and reworked${fx.dis ? `; ${nf(fx.dis)} dismantled` : ''}.` : ''), caResp: o.capa.caResp || o.owner || fx.owner },
       }));
     }).catch(() => setFacts({ found: false }));
     return () => { live = false; };
@@ -204,7 +204,7 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
     catch (e) { setErr(`PDF could not be made: ${e.message}`); } finally { setPdfBusy(false); }
   };
   // 05-12-2026: the plant's Counter measure sheet (Counter_measure_format.ppt) of this RCA as PDF
-  const cmExtra = () => (F?.found ? { model: sortV(F.models)[0]?.[0] || '', qty: F.value, unit: i.kind === 'stop' || i.kind === 'loss' ? 'min' : 'pcs', stage: sortV(F.stages).map(([s0]) => s0).join(', ') } : {});
+  const cmExtra = () => (F?.found ? { model: sortV(F.models)[0]?.[0] || '', qty: F.value, unit: i.kind === 'stop' || i.kind === 'loss' ? 'min' : 'qty', stage: sortV(F.stages).map(([s0]) => s0).join(', ') } : {});
   const cmPdfOf = async () => {
     setPdfBusy('cm'); setErr('');
     try { const r = record(); downloadBlob(await cmPdf([{ rec: r, extra: cmExtra() }], head, api.fileUrl), cmFileName(r)); }
@@ -244,7 +244,7 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
                 <div><div className="text-fs-11 font-bold uppercase text-slate-500">Department</div><b>{deptName(i.dept || x?.dept) || guessDept(i.kind, i.reason)}</b></div>
                 {i.kind === 'stop' || i.kind === 'loss'
                   ? <div><div className="text-fs-11 font-bold uppercase text-slate-500">Idle time</div><b className="font-mono text-red-700">{nf(F.value)} min</b></div>
-                  : <div data-testid="rca-qty"><div className="text-fs-11 font-bold uppercase text-slate-500">Rework · passed · dismantle</div><b className="font-mono text-red-700">{nf(F.value)}</b> · <b className="font-mono text-emerald-700">{nf(F.value - F.dis)}</b> · <b className="font-mono text-amber-700">{nf(F.dis)}</b> pcs</div>}
+                  : <div data-testid="rca-qty"><div className="text-fs-11 font-bold uppercase text-slate-500">Rework · passed · dismantle</div><b className="font-mono text-red-700">{nf(F.value)}</b> · <b className="font-mono text-emerald-700">{nf(F.value - F.dis)}</b> · <b className="font-mono text-amber-700">{nf(F.dis)}</b> qty</div>}
                 <div><div className="text-fs-11 font-bold uppercase text-slate-500">Stage</div>{sortV(F.stages).map(([s, v]) => <div key={s}><b>{s}</b>{F.stages.size > 1 && <span className="font-mono text-slate-500"> · {nf(v)}</span>}</div>)}{!F.stages.size && '—'}</div>
                 <div><div className="text-fs-11 font-bold uppercase text-slate-500">Model</div>{sortV(F.models).map(([m, v]) => <div key={m} className="flex justify-between gap-2"><span className="font-mono">{m}</span><b className="font-mono">{nf(v)}</b></div>)}{!F.models.size && '—'}</div>
                 <div data-testid="rca-hours"><div className="text-fs-11 font-bold uppercase text-slate-500">Hour</div>{[...F.hours.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => <div key={h} className="flex justify-between gap-2"><span className="font-mono">{p2(h)}:00–{p2(h + 1)}:00</span><b className="font-mono">{nf(v)}</b></div>)}</div>
@@ -256,7 +256,7 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
             <label className={L}>Date<input disabled className={inp} value={dmy(i.date)} aria-label="Date" /></label>
           </div>
           <label className={L}>Identification of problem <span className="font-normal text-slate-500">(what · how many · where · model · hour)</span><textarea disabled={!canWrite} className={ta} value={f.capa.problem} maxLength={1000} onChange={(e) => setC('problem', e.target.value)} placeholder={`${KIND_TEXT[i.kind]}: ${i.reason} — Line ${i.line}, ${dmy(i.date)} (written like this when left empty)`} aria-label="Identification of problem" /></label>
-          <label className={L}>Containment action <span className="font-normal text-slate-500">(done at once on the line)</span><textarea disabled={!canWrite} className={ta} value={f.capa.correction} maxLength={1000} onChange={(e) => setC('correction', e.target.value)} placeholder={i.kind === 'stop' || i.kind === 'loss' ? 'e.g. material arranged, line restarted, operator shifted' : 'e.g. WIP and line stock checked 100%, suspect pieces segregated and reworked'} aria-label="Correction" /></label>
+          <label className={L}>Containment action <span className="font-normal text-slate-500">(done at once on the line)</span><textarea disabled={!canWrite} className={ta} value={f.capa.correction} maxLength={1000} onChange={(e) => setC('correction', e.target.value)} placeholder={i.kind === 'stop' || i.kind === 'loss' ? 'e.g. material arranged, line restarted, operator shifted' : 'e.g. WIP and line stock checked 100%, suspect qty segregated and reworked'} aria-label="Correction" /></label>
           <fieldset className={sec} aria-label="Why-why analysis">
             <legend className={leg}>Why-why analysis <span className="font-normal text-slate-500">({f.whys.filter((w) => w.trim()).length} of {MIN_WHY} needed)</span></legend>
             {f.whys.map((w, k) => (

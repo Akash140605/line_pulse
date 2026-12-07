@@ -95,7 +95,7 @@ describe('stdReport', () => {
     expect(m['Method B runs']).toMatch(/not computed/);
     expect(m.Filter).toBeUndefined();
     const m2 = Object.fromEntries(reportMeta({ ...meta, bDone: true, query: 'wt' }));
-    expect(m2['Method B runs']).toBe('≥ 200 pcs per run · ≤ 3 rework pcs · run breaks at a stop > 300 s');
+    expect(m2['Method B runs']).toBe('≥ 200 qty per run · ≤ 3 rework qty · run breaks at a stop > 300 s');
     expect(m2.Filter).toBe('"wt"');
   });
   it('printable HTML escapes text and formats numbers', () => {

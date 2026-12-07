@@ -38,14 +38,14 @@ const TIME_KINDS = ['loss', 'stop'];
 export const TYPES = [
   { id: 'loss', label: 'Idle time', unit: 'min', kinds: ['loss', 'stop'] },   // rows saved as planned stops are idle time too
   { id: 'time', label: 'All time losses', unit: 'min', kinds: ['loss', 'stop', 'unwritten'] },
-  { id: 'reject', label: 'Rejection', unit: 'pcs', kinds: ['reject'] },
-  { id: 'rework', label: 'Rework', unit: 'pcs', kinds: ['rework'] },
+  { id: 'reject', label: 'Rejection', unit: 'qty', kinds: ['reject'] },
+  { id: 'rework', label: 'Rework', unit: 'qty', kinds: ['rework'] },
 ];
 export const typeOf = (id) => TYPES.find((t) => t.id === id) || TYPES[0];
 /** The measures a type offers (HPR lost time only for all time losses — the HPR's own scope). */
 export function measuresOf(typeId) {
   const t = typeOf(typeId);
-  if (t.unit === 'pcs') return [['value', 'Qty'], ['count', 'Entries']];
+  if (t.unit === 'qty') return [['value', 'Qty'], ['count', 'Entries']];
   return [['value', 'Minutes'], ['rs', 'Loss ₹'], ...(t.id === 'time' ? [['hpr', 'Lost vs target (HPR)']] : []), ['count', 'Entries']];
 }
 
@@ -102,7 +102,7 @@ export function buildFacts({ entries = {}, start = '', end = '', ids = null, set
         const rk = `${date}|${line}|${kind}|${reason}`;
         const rec = rca?.[rk] || null;
         const f = {
-          id: `${key}|${kind}|${n++}`, date, line: String(line), hour, kind, unit: num === 'min' ? 'min' : 'pcs',
+          id: `${key}|${kind}|${n++}`, date, line: String(line), hour, kind, unit: num === 'min' ? 'min' : 'qty',
           reason, dept: deptOfRow(x, kind, deptName), owner: tidy(x.owner) || ownerOfReason(kind, reason), model: tidy(x.model), part: tidy(x.part),
           station: tidy(x.station), cat: x.cat || '', brand: tidy(x.brand), cause: tidy(x.cause), action: tidy(x.action), dismantle: Number(x.dismantle) || 0, value, mp: mp == null || mp === '' ? null : Number(mp),
           rs: num === 'min' ? lossRs(value, mp, hour, hpr) : null, hpr: null,
@@ -427,13 +427,13 @@ export const rsText = (v) => (v == null ? '—' : `₹${Math.round(v).toLocaleSt
 export function valueText(v, measure, unit = 'min') {
   if (measure === 'rs') return rsText(v);
   if (measure === 'count') return `${Math.round(v)}`;
-  if (unit === 'pcs' && measure === 'value') return `${Math.round(v).toLocaleString('en-IN')} pcs`;
+  if (unit === 'qty' && measure === 'value') return `${Math.round(v).toLocaleString('en-IN')} qty`;
   return minText(v);
 }
 /** Short axis text: 0 / 30m / 1 h / 20 h, ₹10K. */
 export function axisText(v, measure, unit = 'min') {
   if (measure === 'rs') return v >= 1000 ? `₹${Math.round(v / 100) / 10}K` : `₹${Math.round(v)}`;
-  if (measure === 'count' || unit === 'pcs') return `${Math.round(v)}`;
+  if (measure === 'count' || unit === 'qty') return `${Math.round(v)}`;
   if (v === 0) return '0';
   return v >= 60 && v % 60 === 0 ? `${v / 60} h` : v >= 60 ? `${Math.round((v / 60) * 10) / 10} h` : `${Math.round(v)}m`;
 }

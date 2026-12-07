@@ -14,13 +14,13 @@ describe('hour status', () => {
     expect(hourStatus(row(9, { e: E({ noLoss: true, noQ: true }) }))).toMatchObject({ loss: 'done', quality: 'done' });
     expect(hourStatus(row(9, { speedMin: 0 })).loss).toBe('auto');
   });
-  it('future, after last scan, lunch without pieces, extra hour without pieces → not counted', () => {
+  it('future, after last scan, lunch without qty, extra hour without qty → not counted', () => {
     expect(hourStatus(row(18, { future: true, qty: 0 })).loss).toBe('future');
     expect(hourStatus(row(17, { afterLast: true, qty: 0 })).loss).toBe('na');
     expect(hourStatus(row(13, { lunch: true, qty: 0 })).loss).toBe('na');
     expect(hourStatus(row(8, { extra: true, qty: 0 })).quality).toBe('na');
   });
-  it('an extra hour with pieces needs quality but no loss', () => {
+  it('an extra hour with qty needs quality but no loss', () => {
     expect(hourStatus(row(8, { extra: true }))).toMatchObject({ loss: 'na', quality: 'pending' });
   });
   it('today: the running hour is not pending yet', () => {
@@ -57,7 +57,7 @@ describe('line-day and totals', () => {
 });
 
 describe('target achieved → No loss by itself (23-11-2026)', () => {
-  it('pieces ≥ target > 0', () => {
+  it('qty ≥ target > 0', () => {
     expect(targetMet({ qty: 90 }, 87)).toBe(true);
     expect(targetMet({ qty: 87 }, 87)).toBe(true);
     expect(targetMet({ qty: 86 }, 87)).toBe(false);

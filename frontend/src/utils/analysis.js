@@ -146,8 +146,8 @@ function buildInsights({ kpis, hours, modelRows, rejection, settings, W }) {
   else {
     if (kpis.live && kpis.projected !== null) {
       const short = kpis.target - kpis.projected;
-      add(short > 0 ? 'bad' : 'good', short > 0 ? `Projection: ${kpis.projected} pcs — ${short} below target` : `Projection: ${kpis.projected} pcs — target of ${kpis.target} will be reached`,
-        `So far ${kpis.qty} pcs, plan ${Math.round(kpis.planToNow)} pcs. Current rate ${(kpis.qty / kpis.elapsedWin).toFixed(1)}/hr vs required ${(3600 / takt).toFixed(1)}/hr.`);
+      add(short > 0 ? 'bad' : 'good', short > 0 ? `Projection: ${kpis.projected} qty — ${short} below target` : `Projection: ${kpis.projected} qty — target of ${kpis.target} will be reached`,
+        `So far ${kpis.qty} qty, plan ${Math.round(kpis.planToNow)} qty. Current rate ${(kpis.qty / kpis.elapsedWin).toFixed(1)}/hr vs required ${(3600 / takt).toFixed(1)}/hr.`);
     } else if (!kpis.live && kpis.target) {
       const a = kpis.achievement;
       add(a >= 100 ? 'good' : a >= 90 ? 'info' : 'bad', `Target achievement ${a?.toFixed(0)}% (${kpis.qty}/${kpis.target})`, `Plan based on takt ${fmtSeconds(takt)} and ${kpis.availSec / 3600} available hours.`);
@@ -164,7 +164,7 @@ function buildInsights({ kpis, hours, modelRows, rejection, settings, W }) {
   if (active.length) {
     const best = [...active].sort((a, b) => b.qty - a.qty)[0];
     const worst = [...active].sort((a, b) => a.qty - b.qty)[0];
-    add('info', `Best hour ${best.label} (${best.qty} pcs), weakest ${worst.label} (${worst.qty} pcs)`, `Spread ${(((best.qty - worst.qty) / best.qty) * 100).toFixed(0)}% — aim to repeat the best hour's rhythm in the other hours.`);
+    add('info', `Best hour ${best.label} (${best.qty} qty), weakest ${worst.label} (${worst.qty} qty)`, `Spread ${(((best.qty - worst.qty) / best.qty) * 100).toFixed(0)}% — aim to repeat the best hour's rhythm in the other hours.`);
   }
   const first = done.find((h) => h.qty > 0);
   if (first && first.hour > settings.startHour) add('warn', `Production started at ${first.label}`, `${first.hour - settings.startHour} hour(s) idle at start — check line start-up and material readiness.`);
@@ -177,7 +177,7 @@ function buildInsights({ kpis, hours, modelRows, rejection, settings, W }) {
   const post = done.find((h) => h.hour === lunchEndHour);
   if (post && post.qty > 0 && active.length > 2) {
     const avgQ = active.reduce((a, h) => a + h.qty, 0) / active.length;
-    if (post.qty < avgQ * 0.85) add('warn', `Slow ramp-up after lunch (${post.label}: ${post.qty} pcs)`, `${((post.qty / avgQ) * 100).toFixed(0)}% of the average hour — the restart took longer than usual.`);
+    if (post.qty < avgQ * 0.85) add('warn', `Slow ramp-up after lunch (${post.label}: ${post.qty} qty)`, `${((post.qty / avgQ) * 100).toFixed(0)}% of the average hour — the restart took longer than usual.`);
   }
   const multi = active.filter((h) => h.models >= 3);
   if (multi.length) add('info', `${multi.length} hour(s) with 3+ models running`, 'A high model mix causes changeover loss. Planning similar models together will stabilise the cycle.');
@@ -186,7 +186,7 @@ function buildInsights({ kpis, hours, modelRows, rejection, settings, W }) {
     add(m >= 60 ? 'bad' : m >= 20 ? 'warn' : 'info', `Line idle ${m} min (${kpis.idleGaps} stop${kpis.idleGaps > 1 ? 's' : ''})`,
       'No model was scanned during these stops (other than lunch): breakdown, material wait or changeover. Each stop is counted once; find the reason for each.');
   }
-  if (kpis.excludedQty > 0) add('info', `${kpis.excludedQty} pcs of low-volume models excluded from the cycle average`, 'Quantity is counted; they are only excluded from the cycle average.');
+  if (kpis.excludedQty > 0) add('info', `${kpis.excludedQty} qty of low-volume models excluded from the cycle average`, 'Quantity is counted; they are only excluded from the cycle average.');
 
   const bad = modelRows.filter((m) => m.status === 'behind').sort((a, b) => (b.lostSec || 0) - (a.lostSec || 0)).slice(0, 3);
   if (bad.length) add('bad', `Models slower than takt: ${bad.map((m) => `${m.model} (${fmtSeconds(m.avg)} vs ${fmtSeconds(m.takt)})`).join(', ')}`, 'Their cycle is above takt — address these first.');

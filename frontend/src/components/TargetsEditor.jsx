@@ -92,11 +92,11 @@ function TargetsForm({ models, avgCycle, todayIds, targets, focus, onSave, savin
           ))}
         </div>
       </div>
-      <div className="text-fs-13 font-semibold text-slate-700">Enter the target as <b>pieces per hour</b> or as <b>cycle seconds per piece</b> — the other is filled in. Empty = no target. "Use" takes the model's average cycle of the selected period.</div>
+      <div className="text-fs-13 font-semibold text-slate-700">Enter the target as <b>qty per hour</b> or as <b>cycle seconds per unit</b> — the other is filled in. Empty = no target. "Use" takes the model's average cycle of the selected period.</div>
       <div className="border border-slate-300 rounded-lg max-h-[46dvh] overflow-auto">
         <table className="w-full text-fs-13">
           <thead className="sticky top-0 bg-slate-100 z-10"><tr className="text-left text-slate-800 uppercase tracking-wide border-b-2 border-slate-300">
-            {['Company', 'Model', 'Avg cycle (period)', 'Target pcs / hr', 'Target cycle (s)', ''].map((h) => <th key={h} className="px-2 py-2 font-extrabold whitespace-nowrap">{h}</th>)}
+            {['Company', 'Model', 'Avg cycle (period)', 'Target qty / hr', 'Target cycle (s)', ''].map((h) => <th key={h} className="px-2 py-2 font-extrabold whitespace-nowrap">{h}</th>)}
           </tr></thead>
           <tbody>
             {rows.map((m) => {

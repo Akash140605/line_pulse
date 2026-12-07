@@ -715,7 +715,7 @@ function DayPlanBar({ p, small: small0 = false }) {
     const tgtIn = showNow && (barPx * h(p.should)) / 100 >= 22;
     return (
       <div ref={boxRef} data-testid="day-plan" className="lp-dayplan shrink-0 flex flex-col px-2 py-1.5" style={{ width: 176 }}
-        title={`Assembly plan of the day: ${nfI(p.plan)} pcs${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
+        title={`Assembly plan of the day: ${nfI(p.plan)} qty${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
         <div className="shrink-0 text-center leading-none"><span className="font-extrabold uppercase tracking-wide whitespace-nowrap" style={{ fontSize: 12, color: '#5B6B82', letterSpacing: '.07em' }}>Today plan</span></div>
         <div className="mt-1 flex shrink-0 justify-center gap-1.5 font-mono leading-none">
           <span data-testid="day-plan-plan" className="text-center font-extrabold tabular-nums whitespace-nowrap" style={{ width: W3, color: '#334155', fontSize: 14 }}>{nfI(p.plan)}</span>
@@ -746,7 +746,7 @@ function DayPlanBar({ p, small: small0 = false }) {
   }
   return (
     <div ref={boxRef} data-testid="day-plan" className={`lp-dayplan shrink-0 flex flex-col justify-center overflow-hidden ${small ? 'px-1.5' : 'gap-0.5 px-2 py-1.5'}`} style={{ width: small ? 150 : 176, paddingTop: ultra ? 0 : small ? 2 : undefined, paddingBottom: ultra ? 0 : small ? 2 : undefined }}
-      title={`Assembly plan of the day: ${nfI(p.plan)} pcs${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
+      title={`Assembly plan of the day: ${nfI(p.plan)} qty${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
       {!ultra && <div className="shrink-0 text-center leading-none"><span className="font-extrabold uppercase tracking-wide whitespace-nowrap" style={{ fontSize: tiny ? 10 : small ? 11 : 12, color: '#5B6B82', letterSpacing: '.07em' }}>Today plan</span></div>}
       {row('Plan', p.plan, null, 'day-plan-plan')}
       {showNow && row('Target', p.should, NOW_C, 'day-plan-now')}
@@ -886,7 +886,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
     <div className="h-full min-h-0 flex gap-2">
     <div className="h-full min-h-0 min-w-0 flex-1 flex flex-col">
       <div className="flex items-center justify-between mb-1 shrink-0">
-        <div className={`${small ? 'text-fs-14' : 'text-fs-12'} font-bold uppercase tracking-wide text-sky-100 cursor-help whitespace-nowrap`} title={hint || undefined}>{small ? 'By hour' : 'Output by hour (pcs)'}{hint && <span className="ml-1 normal-case font-normal text-sky-200/80" aria-hidden>ⓘ</span>}</div>
+        <div className={`${small ? 'text-fs-14' : 'text-fs-12'} font-bold uppercase tracking-wide text-sky-100 cursor-help whitespace-nowrap`} title={hint || undefined}>{small ? 'By hour' : 'Output by hour (qty)'}{hint && <span className="ml-1 normal-case font-normal text-sky-200/80" aria-hidden>ⓘ</span>}</div>
         {hourTargets && (
           <div className={`flex flex-wrap items-center justify-end ${small ? 'gap-x-2.5 text-fs-13 lp-legend-sm' : 'gap-x-4 gap-y-1 text-fs-12'} font-bold text-sky-100`} aria-label="Legend">
             {/* 30-11-2026: what the bar colours mean, small, beside the legend (the big cards only) */}
@@ -897,7 +897,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
             {std && fitHours ? null : std
               ? <span className="inline-flex items-center gap-1.5" title={`Actual: green when the target is met, orange ${ACH_ORANGE_FROM}–99 %, red below ${ACH_ORANGE_FROM} %`}><span className="inline-flex gap-px" aria-hidden><i className="inline-block h-3 w-1.5" style={{ background: ACH_GREEN, borderRadius: "2px 0 0 2px" }} /><i className="inline-block h-3 w-1.5" style={{ background: ACH_ORANGE }} /><i className="inline-block h-3 w-1.5" style={{ background: ACH_RED, borderRadius: "0 2px 2px 0" }} /></span>Actual</span>
               : <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: MET }} aria-hidden />Actual</span>}
-            {anyNt && <span className="inline-flex items-center gap-1.5" title={std ? 'Pieces of a model without a cycle time (not in the Model master): light blue on top of the actual bar, not counted against the target' : 'Pieces of a model without a cycle time (not in the Model master): their own light-blue bar, not counted against the target'}><i className="inline-block h-3 w-4 rounded-sm" style={{ background: std ? NO_CYCLE : NO_TGT }} aria-hidden />No cycle time</span>}
+            {anyNt && <span className="inline-flex items-center gap-1.5" title={std ? 'Qty of a model without a cycle time (not in the Model master): light blue on top of the actual bar, not counted against the target' : 'Qty of a model without a cycle time (not in the Model master): their own light-blue bar, not counted against the target'}><i className="inline-block h-3 w-4 rounded-sm" style={{ background: std ? NO_CYCLE : NO_TGT }} aria-hidden />No cycle time</span>}
             <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: 'repeating-linear-gradient(45deg, rgba(203,213,225,.45) 0 3px, transparent 3px 6px)' }} aria-hidden />Lunch</span>
           </div>
         )}
@@ -925,7 +925,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
               <div className="mb-1.5 flex shrink-0 items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="text-fs-14 font-extrabold text-white">{lbl}</div>
-                  <div className="text-fs-12 font-semibold text-slate-300">{selQty} pcs made{extra ? ' · extra hour (outside the shift, no target)' : ''}</div>
+                  <div className="text-fs-12 font-semibold text-slate-300">{selQty} qty made{extra ? ' · extra hour (outside the shift, no target)' : ''}</div>
                 </div>
                 {p != null && <span className="rounded-md px-2 py-0.5 font-mono text-fs-15 font-extrabold" style={{ background: col, color: '#0B1020' }}>{Math.round(p)}%</span>}
                 {extra && <span className="rounded-md bg-violet-500 px-2 py-0.5 text-fs-12 font-extrabold text-white">EXTRA</span>}
@@ -936,7 +936,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                   <div className="rounded-md bg-white/10 px-1 py-1"><div className="text-fs-11 font-bold uppercase tracking-wide text-slate-300">Target</div><div className="font-mono text-fs-16 font-extrabold text-white">{t ?? '—'}</div></div>
                   <div className="rounded-md bg-white/10 px-1 py-1"><div className="text-fs-11 font-bold uppercase tracking-wide text-slate-300">Made</div><div className="font-mono text-fs-16 font-extrabold" style={{ color: col }}>{t != null ? tq : r0.quantity}</div></div>
                   <div className="rounded-md bg-white/10 px-1 py-1"><div className="text-fs-11 font-bold uppercase tracking-wide text-slate-300">{t != null ? 'vs Target' : 'No cycle'}</div><div className={`font-mono text-fs-16 font-extrabold ${t != null ? (tq >= t ? 'text-emerald-300' : 'text-red-300') : 'text-white'}`}>{t != null ? (tq - t > 0 ? `+${tq - t}` : tq - t < 0 ? `−${t - tq}` : '0') : nt}</div></div>
-                  {nt > 0 && t != null && <div className="col-span-3 text-left text-fs-11 font-semibold text-sky-200">+ {nt} pcs of a model without a cycle time (own light-blue bar, not counted)</div>}
+                  {nt > 0 && t != null && <div className="col-span-3 text-left text-fs-11 font-semibold text-sky-200">+ {nt} qty of a model without a cycle time (own light-blue bar, not counted)</div>}
                 </div>
               )}
               <div className="mb-1 shrink-0 text-fs-11 font-bold uppercase tracking-wide text-slate-400">Models in this hour</div>
@@ -984,7 +984,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                     const f = Math.max(7, Math.min(small ? fs(9) : fs(11), room / len));
                     return <span className="lp-lunchtxt" style={{ fontSize: f, top: `calc((100% - ${chipH}px) / 2)` }}><span className="lp-lunchword">Lunch</span>{lunch.from}–{lunch.to}</span>;
                   })()}
-                  {lunch.qty != null && <span className={`relative mb-0.5 rounded bg-slate-200 px-0.5 font-mono font-extrabold leading-none text-dixon-navy ${small ? 'text-fs-10' : 'text-fs-11'}`} title="Pieces scanned during lunch">{lunch.qty}</span>}
+                  {lunch.qty != null && <span className={`relative mb-0.5 rounded bg-slate-200 px-0.5 font-mono font-extrabold leading-none text-dixon-navy ${small ? 'text-fs-10' : 'text-fs-11'}`} title="Qty scanned during lunch">{lunch.qty}</span>}
                 </div>
                 <span className="text-fs-11 mt-0.5 leading-none text-center text-slate-200" aria-hidden>🍽</span>
               </div>
@@ -1141,7 +1141,7 @@ function ModelDayDrawer({ name, list, hourModels, total, running, lineName, date
           <button type="button" onClick={onClose} aria-label="Close" style={{ border: '1px solid #CBD5E1', borderRadius: 6, padding: '2px 10px', fontWeight: 800, background: '#fff', cursor: 'pointer' }}>✕</button>
         </div>
         <div data-testid="model-day-pieces" style={{ marginTop: 12, border: '1px solid #E2E8F0', borderRadius: 8, padding: '6px 10px', background: '#F8FAFC' }}>
-          <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#64748B' }}>Pieces today</div>
+          <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#64748B' }}>Qty today</div>
           <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 22, fontWeight: 800, color: '#0F172A' }}>{m.qty.toLocaleString('en-IN')}</div>
         </div>
         <div style={{ marginTop: 16, fontSize: 13, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569' }}>Hour by hour</div>
@@ -1150,7 +1150,7 @@ function ModelDayDrawer({ name, list, hourModels, total, running, lineName, date
           // 01-12-2026: bigger hours (as asked) — a plain row, nothing opens on a click
           <div key={r.hour} data-testid="model-day-hour" style={{ display: 'grid', gridTemplateColumns: '142px 1fr 66px', alignItems: 'center', gap: 10, padding: '9px 0', borderBottom: '1px solid #EEF2F7', color: '#0F172A' }}>
             <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 17, fontWeight: 800, whiteSpace: 'nowrap' }}>{p2(r.hour)}:00–{p2(r.hour + 1)}:00</span>
-            <span style={{ height: 14, borderRadius: 4, background: '#E2E8F0', overflow: 'hidden' }} title={r.first ? `first piece at ${r.first}` : undefined}><span style={{ display: 'block', height: '100%', width: `${(Number(r.qty) / top) * 100}%`, background: '#2E75B6' }} /></span>
+            <span style={{ height: 14, borderRadius: 4, background: '#E2E8F0', overflow: 'hidden' }} title={r.first ? `first unit at ${r.first}` : undefined}><span style={{ display: 'block', height: '100%', width: `${(Number(r.qty) / top) * 100}%`, background: '#2E75B6' }} /></span>
             <b style={{ fontFamily: 'ui-monospace, monospace', fontSize: 18, fontWeight: 800, textAlign: 'right' }}>{Number(r.qty).toLocaleString('en-IN')}</b>
           </div>
         ))}
@@ -1241,7 +1241,7 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
     const share = total > 0 ? Math.round((m.qty / total) * 100) : null;
     return (
       <li key={k} data-testid="model-tile" role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick ? () => onPick(m.name) : undefined} onKeyDown={onPick ? (e) => e.key === 'Enter' && onPick(m.name) : undefined}
-        className={`lp-mrow relative overflow-hidden rounded-md shrink-0 ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} style={{ padding: `0 8px`, height: FIT_ROW_H, display: 'flex', alignItems: 'center', cursor: onPick ? 'pointer' : undefined }} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs${share != null ? ` (${share}% of today)` : ''}`}>
+        className={`lp-mrow relative overflow-hidden rounded-md shrink-0 ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} style={{ padding: `0 8px`, height: FIT_ROW_H, display: 'flex', alignItems: 'center', cursor: onPick ? 'pointer' : undefined }} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} qty${share != null ? ` (${share}% of today)` : ''}`}>
         <div className="relative flex w-full items-baseline gap-1.5 min-w-0">
           {/* 30-11-2026: its number in the order the models ran today (1 = ran first) */}
           <span data-testid="model-seq" className="shrink-0 self-center rounded-full bg-white/10 text-center font-mono font-extrabold text-sky-100" style={{ fontSize: 11, minWidth: 18, height: 18, lineHeight: '18px' }} title="Order the models ran in today">{list.indexOf(m) + 1}</span>
@@ -1252,7 +1252,7 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
           {/* 01-12-2026: the RUNNING mark has its own place — a long model name is cut, the mark never */}
           {on && <span data-testid="model-running" className="lp-run-badge shrink-0 self-center">RUNNING</span>}
           <span className="shrink-0 whitespace-nowrap leading-none">
-            <span className="font-mono tabular-nums font-extrabold text-white" style={{ fontSize: fQty }}>{m.qty.toLocaleString('en-IN')}</span><span className="ml-0.5 font-bold text-sky-200" style={{ fontSize: 10 }}>pcs</span>
+            <span className="font-mono tabular-nums font-extrabold text-white" style={{ fontSize: fQty }}>{m.qty.toLocaleString('en-IN')}</span><span className="ml-0.5 font-bold text-sky-200" style={{ fontSize: 10 }}>qty</span>
           </span>
         </div>
       </li>
@@ -1264,14 +1264,14 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
     // 27-11-2026: a small card with several models — one line a model (company · model ... pcs · %), so more of them show at once
     if ((sm && !smBig) || (!sm && !big)) {
       return (
-        <li key={k} data-testid="model-tile" role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick ? () => onPick(m.name) : undefined} onKeyDown={onPick ? (e) => e.key === 'Enter' && onPick(m.name) : undefined} className={`lp-mrow rounded-md shrink-0 ${onPick ? 'cursor-pointer hover:bg-white/10 ' : ''}${sm ? 'px-1.5 py-[1px]' : 'px-2 py-1'} ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} pcs`}>
+        <li key={k} data-testid="model-tile" role={onPick ? 'button' : undefined} tabIndex={onPick ? 0 : undefined} onClick={onPick ? () => onPick(m.name) : undefined} onKeyDown={onPick ? (e) => e.key === 'Enter' && onPick(m.name) : undefined} className={`lp-mrow rounded-md shrink-0 ${onPick ? 'cursor-pointer hover:bg-white/10 ' : ''}${sm ? 'px-1.5 py-[1px]' : 'px-2 py-1'} ${on ? 'lp-mrow-on bg-sky-400/15 ring-1 ring-sky-300/70' : 'bg-white/[.04]'}`} title={[m.company, m.name].filter(Boolean).join(' · ') + ` — ${m.qty} qty`}>
           <div className="flex items-baseline gap-1.5 min-w-0">
             <span data-testid="model-seq" className="shrink-0 self-center rounded-full bg-white/10 text-center font-mono font-extrabold text-sky-100" style={{ fontSize: sm ? 10 : 11, minWidth: sm ? 16 : 18, height: sm ? 16 : 18, lineHeight: sm ? '16px' : '18px' }} title="Order the models ran in today">{list.indexOf(m) + 1}</span>
             <span className="min-w-0 flex-1 truncate leading-tight">
               {m.company && <span className={`lp-tvm-co mr-1 font-sans font-extrabold uppercase tracking-wide text-sky-300 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>{m.company}</span>}
               <span className={`lp-tvm-name font-mono font-bold text-slate-100 ${sm ? '' : m.name.length > 18 ? 'text-fs-15' : 'text-fs-17'}`} style={sm ? { fontSize: (m.name.length + (m.company || '').length) > 24 ? 10 : (m.name.length + (m.company || '').length) > 18 ? 11 : 12, letterSpacing: (m.name.length + (m.company || '').length) > 24 ? '-.02em' : undefined } : undefined}>{m.name}</span>{on && <span className="lp-run-badge ml-1.5 align-middle">RUNNING</span>}
             </span>
-            <span className="shrink-0 whitespace-nowrap leading-none"><span className={`lp-tvm-qty font-mono tabular-nums font-extrabold text-white ${sm ? 'text-fs-14' : 'text-fs-20'}`}>{m.qty.toLocaleString('en-IN')}</span><span className={`lp-tvm-pcs ml-0.5 font-bold text-sky-200 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>pcs</span></span>
+            <span className="shrink-0 whitespace-nowrap leading-none"><span className={`lp-tvm-qty font-mono tabular-nums font-extrabold text-white ${sm ? 'text-fs-14' : 'text-fs-20'}`}>{m.qty.toLocaleString('en-IN')}</span><span className={`lp-tvm-pcs ml-0.5 font-bold text-sky-200 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>qty</span></span>
           </div>
           <div className={`${sm ? 'mt-px h-[2px]' : 'mt-0.5 h-1'} rounded-full bg-white/10 overflow-hidden`} aria-hidden><div className="h-full rounded-full" style={{ width: `${(m.qty / top) * 100}%`, background: on ? 'linear-gradient(90deg,#38BDF8,#34D399)' : 'linear-gradient(90deg,#2E75B6,#7DD3FC)' }} /></div>
         </li>
@@ -1287,7 +1287,7 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
           </span>
           {/* 27-11-2026: how many of each model — the pieces, "pcs" and its share of the day */}
           <span className="shrink-0 flex flex-col items-end leading-none">
-            <span className="whitespace-nowrap"><span className={`font-mono tabular-nums ${sm ? (smBig ? 'text-fs-22' : 'text-fs-16') : big ? 'text-fs-34' : 'text-fs-24'} font-extrabold text-white`}>{m.qty.toLocaleString('en-IN')}</span><span className={`ml-0.5 font-bold text-sky-200 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>pcs</span></span>
+            <span className="whitespace-nowrap"><span className={`font-mono tabular-nums ${sm ? (smBig ? 'text-fs-22' : 'text-fs-16') : big ? 'text-fs-34' : 'text-fs-24'} font-extrabold text-white`}>{m.qty.toLocaleString('en-IN')}</span><span className={`ml-0.5 font-bold text-sky-200 ${sm ? 'text-fs-10' : 'text-fs-12'}`}>qty</span></span>
           </span>
         </div>
         <div className={`${smBig ? 'mt-1 h-1.5' : sm ? 'mt-[2px] h-[3px]' : big ? 'mt-2 h-2' : 'mt-1 h-1.5'} rounded-full bg-white/10 overflow-hidden`} aria-hidden><div className="h-full rounded-full" style={{ width: `${(m.qty / top) * 100}%`, background: on ? 'linear-gradient(90deg,#38BDF8,#34D399)' : 'linear-gradient(90deg,#2E75B6,#7DD3FC)' }} /></div>
@@ -1301,7 +1301,7 @@ function TvModels({ list: list0, running, total, sm = false, cols: colsIn = 1, f
         {extra}
       </div>
       <div ref={boxRef} className={`relative min-h-0 overflow-hidden ${clipNow ? '' : 'flex-1'} ${sm || fit ? 'mt-0.5' : 'mt-1.5'}`} style={fit ? { height: FIT_BOX, flex: 'none' } : clipNow ? { height: clipNow } : undefined}>
-        {!list.length && <div className={`${sm ? 'text-fs-11' : 'text-fs-18'} font-semibold text-slate-300`}>No pieces yet</div>}
+        {!list.length && <div className={`${sm ? 'text-fs-11' : 'text-fs-18'} font-semibold text-slate-300`}>No qty yet</div>}
         {list.length > 0 && (
           <ul ref={listRef} className={`${cols > 1 ? 'grid' : 'flex flex-col'} ${sm ? 'gap-[3px]' : fit ? 'gap-1' : 'gap-1.5'}`} style={{ ...(cols > 1 ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: 10 } : null), ...(roll ? { transform: `translateY(-${offset}px)`, transition: anim ? 'transform .7s ease' : 'none' } : null) }}>
             {list.map((m, i) => row(m, `a${i}`))}
@@ -1385,10 +1385,10 @@ function ModelDetailsBody({ model, company, mRow, target, cycle, run }) {
   const rows = [
     ['Company', company || mRow?.company || '—'], ['Model', model || '—'],
     ...(mRow ? [['Material code', mRow.code], ['Description', mRow.desc], ['Segment', mRow.segment], ['Capacity', mRow.capacity], ['Type', mRow.type]].filter(([, v]) => v) : []),
-    ['Target cycle', target ? `${ct1(target)} s · ${Math.floor(3600 / Number(target))} pcs/hr` : '— (no target)'],
-    ['Actual cycle', cycle != null ? `${fmtSeconds(cycle)}${run?.runFirst ? ` · since ${hms(run.runFirst)}, ${run.runQty} pcs in a row` : ''}` : '— (needs 2 pieces in a row)'],
-    ...(target && cycle != null ? [['Against target', cycle <= Number(target) ? 'At or faster than target' : `${(cycle - Number(target)).toFixed(2)} s slower per piece`]] : []),
-    ...(run?.qty != null ? [['Made today', `${run.qty} pcs${run.firstScan ? ` · first ${hms(run.firstScan)}` : ''}${run.lastScan ? ` · last ${hms(run.lastScan)}` : ''}`]] : []),
+    ['Target cycle', target ? `${ct1(target)} s · ${Math.floor(3600 / Number(target))} qty/hr` : '— (no target)'],
+    ['Actual cycle', cycle != null ? `${fmtSeconds(cycle)}${run?.runFirst ? ` · since ${hms(run.runFirst)}, ${run.runQty} qty in a row` : ''}` : '— (needs 2 qty in a row)'],
+    ...(target && cycle != null ? [['Against target', cycle <= Number(target) ? 'At or faster than target' : `${(cycle - Number(target)).toFixed(2)} s slower per unit`]] : []),
+    ...(run?.qty != null ? [['Made today', `${run.qty} qty${run.firstScan ? ` · first ${hms(run.firstScan)}` : ''}${run.lastScan ? ` · last ${hms(run.lastScan)}` : ''}`]] : []),
   ];
   return (
         <div data-testid="model-details-body">
@@ -1396,7 +1396,7 @@ function ModelDetailsBody({ model, company, mRow, target, cycle, run }) {
           <dl className="mt-3 divide-y divide-slate-100 text-fs-14">
             {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1.5"><dt className="text-slate-600">{k}</dt><dd className="text-right font-semibold break-all">{v}</dd></div>)}
           </dl>
-          <p className="mt-3 text-fs-12 text-slate-500">Actual cycle = (last scan − first scan of this run − lunch / breaks) ÷ (pieces − 1), every gap counted.</p>
+          <p className="mt-3 text-fs-12 text-slate-500">Actual cycle = (last scan − first scan of this run − lunch / breaks) ÷ (qty − 1), every gap counted.</p>
         </div>
   );
 }
@@ -1552,14 +1552,14 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   // compared with the target — they are said under it ("N no cycle time"), like their own light-blue bar
   const hourShown = hourQty != null && hourTarget != null && hourNt > 0 ? Math.max(0, hourQty - hourNt) : hourQty;
   const H = {
-    today: `Produced today: every good piece scanned on this line since the first scan of the day.`,
-    hour: `This hour${hourLabel ? ` (${hourLabel})` : ''}: pieces scanned in this hour${hourLabel && hourLabel.includes(':') ? ' (lunch scans not counted)' : ''}${hourNt > 0 && hourTarget != null ? ` — ${hourNt} pcs of a model without a cycle time are not in this number (own light-blue bar)` : ''}.`
+    today: `Produced today: every good qty scanned on this line since the first scan of the day.`,
+    hour: `This hour${hourLabel ? ` (${hourLabel})` : ''}: qty scanned in this hour${hourLabel && hourLabel.includes(':') ? ' (lunch scans not counted)' : ''}${hourNt > 0 && hourTarget != null ? ` — ${hourNt} qty of a model without a cycle time are not in this number (own light-blue bar)` : ''}.`
       + (hourTarget != null && tcTxt ? `\nTarget ${hourTarget} = working seconds of the hour so far ÷ target cycle ${tcTxt} (rises through the hour).` : '\nNo target cycle for this model.'),
-    cycle: `Model cycle: actual time per piece of the running model${model ? ` (${model})` : ''} today — every run of it added up (a model that ran before and runs again carries on): time on this model (lunch / breaks out) ÷ gaps between its pieces, every gap inside a run counted, the time on other models not — click for the scans — compared with that model's target cycle.`
+    cycle: `Model cycle: actual time per unit of the running model${model ? ` (${model})` : ''} today — every run of it added up (a model that ran before and runs again carries on): time on this model (lunch / breaks out) ÷ gaps between its qty, every gap inside a run counted, the time on other models not — click for the scans — compared with that model's target cycle.`
       + (tcTxt ? `\nTarget cycle ${tcTxt} = the line's target method (Line target method page — Method D: cycle time of the Model master) + allowance.` : '')
-      + (cyc != null && tcTxt ? `\n${cyc <= Number(targetCycle) ? 'At or faster than target.' : `${(cyc - Number(targetCycle)).toFixed(2)} s slower than target per piece.`}` : ''),
-    fresh: `New pieces since the last refresh (every ${intervalSec} s).`,
-    bars: `Output by hour: pieces scanned in each hour. Yellow = current hour. Striped = lunch (its own scans). The hour after lunch (e.g. 13:30) is shorter, so its target is smaller. Click a bar for the models.`,
+      + (cyc != null && tcTxt ? `\n${cyc <= Number(targetCycle) ? 'At or faster than target.' : `${(cyc - Number(targetCycle)).toFixed(2)} s slower than target per unit.`}` : ''),
+    fresh: `New qty since the last refresh (every ${intervalSec} s).`,
+    bars: `Output by hour: qty scanned in each hour. Yellow = current hour. Striped = lunch (its own scans). The hour after lunch (e.g. 13:30) is shorter, so its target is smaller. Click a bar for the models.`,
   };
   // target of the day so far (sum of the hour targets up to now) and the pieces of every model made today
   const dayTarget = hourTargets ? Object.values(hourTargets).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
@@ -1572,8 +1572,8 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   const achDay = dayTarget > 0 && tgtTotal != null ? ((tgtTotal / dayTarget) * 100).toFixed(1) : null;   // one decimal (18-11-2026)
   const noTgtTxt = noTgtDay > 0 ? `${noTgtDay} no cycle time` : '';
   const todayHint = H.today + (dayTarget > 0 ? `\nTarget ${Math.round(dayTarget)} = sum of the hour targets up to now (only the time of models with a target).` : '')
-    + (noTgtDay > 0 ? `\n${noTgtDay} pcs of models without a target (${noTgtNames.join(', ') || 'not in the Model master'}) are not counted in Achieved.` : '')
-    + (achDay != null ? `\nAchieved ${achDay}% = ${tgtTotal} pcs with a target ÷ target ${Math.round(dayTarget)}.` : '');
+    + (noTgtDay > 0 ? `\n${noTgtDay} qty of models without a target (${noTgtNames.join(', ') || 'not in the Model master'}) are not counted in Achieved.` : '')
+    + (achDay != null ? `\nAchieved ${achDay}% = ${tgtTotal} qty with a target ÷ target ${Math.round(dayTarget)}.` : '');
   const modelsToday = useMemo(() => {
     const by = new Map();
     const co = (m) => m.company || m.companyTitle || (modelCompany && m.mmId != null ? modelCompany[String(m.mmId)] : '') || '';
@@ -1593,7 +1593,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   const modelQty = model ? (run?.qty ?? modelsToday.find((m) => m.name === model)?.qty ?? null) : null;
   const tiles = (
     <>
-      <Tile compact={compact} hint={todayHint} label={compact ? 'Today' : 'Produced today'} value={shown} sub={noTgtTxt ? `pcs · ${noTgtTxt}` : 'pcs'}
+      <Tile compact={compact} hint={todayHint} label={compact ? 'Today' : 'Produced today'} value={shown} sub={noTgtTxt ? `qty · ${noTgtTxt}` : 'qty'}
         target={dayTarget > 0 ? Math.round(dayTarget) : null} targetLabel="Target" gap gapValue={noTgtDay > 0 ? tgtTotal : null} foot={dayTarget > 0 && noTgtTxt ? noTgtTxt : null}
         tone="text-white" />
       <Tile compact={compact} hint={H.hour} label={compact ? 'This hour' : hourLabel ? `Hour ${hourLabel}` : 'This hour'} value={hourShown ?? '—'}
@@ -1603,7 +1603,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
       <Tile compact={compact} hint={H.cycle} label="Model cycle" value={fmtSeconds(cyc)} onOpen={model ? () => setShowModel(true) : null}
         sub={!tcTxt && model ? (mRow ? (Number(mRow.cycle) > 0 ? 'No target' : 'No cycle in master') : 'Not in master') : compact ? 'actual' : 'Running model'} target={tcTxt} foot={lineFoot}
         tone="text-white" />
-      <Tile compact={compact} hint={H.fresh} label={compact ? 'New' : 'New pieces'} value={last.n > 0 ? `+${last.n}` : '0'} sub={last.n > 0 ? `at ${last.at}` : (compact ? 'none' : 'Since refresh')} tone="text-white" />
+      <Tile compact={compact} hint={H.fresh} label={compact ? 'New' : 'New qty'} value={last.n > 0 ? `+${last.n}` : '0'} sub={last.n > 0 ? `at ${last.at}` : (compact ? 'none' : 'Since refresh')} tone="text-white" />
     </>
   );
 
@@ -1632,7 +1632,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             <span title={hint} className={`lp-tvt-c ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="lp-tvt-ft font-mono font-bold text-sky-100">—</span> : pill(c)}</span>
           </React.Fragment>
         ))}
-        {noTgtDay > 0 && <span className="lp-tvt-foot text-sky-100" style={f(14)}>{noTgtDay} pcs without a cycle time — not counted in Achieved</span>}
+        {noTgtDay > 0 && <span className="lp-tvt-foot text-sky-100" style={f(14)}>{noTgtDay} qty without a cycle time — not counted in Achieved</span>}
       </div>
     );
   })();
@@ -1786,13 +1786,13 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                   </div>
                 );
               })()}
-              {noTgtDay > 0 && <span className="sr-only">{noTgtDay} pcs of models without a cycle time — not counted in Achieved</span>}
+              {noTgtDay > 0 && <span className="sr-only">{noTgtDay} qty of models without a cycle time — not counted in Achieved</span>}
             </div>
             {!tall && <TvModels sm list={modelsToday} running={model} total={total} onPick={tv ? null : setPickM} />}   {/* 02-12-2026: a click on a model opens the hours it ran (as the big card) */}
           </div>
           {/* 30-11-2026: the models in two columns and a lower strip (was a third of the card) — the hour bars get the room */}
           {tall && <div className="min-h-0 flex flex-col shrink-0"><TvModels extra={upph && (upph.none ? <span data-testid="live-upph-none" className="whitespace-nowrap text-fs-12 font-semibold text-sky-100" style={{ opacity: 0.8 }} title="UPH / UPPH / Loss ₹ need the manpower of today — fill the Morning entry of this line">UPPH — Morning entry not filled</span> :
-            <span data-testid="live-upph" className="whitespace-nowrap text-fs-13 font-semibold text-sky-100" title={`Manpower of the day: ${upph.frozen ? 'frozen' : upph.stdUsed ? 'standard (the Morning entry is not filled)' : 'Morning entry'}. UPPH = pieces ÷ man-hours. Man-hours so far = ${upph.mp} people (${upph.frozen ? 'frozen manpower' : upph.stdUsed ? 'standard manpower — the Morning entry is not filled' : 'Morning entry'}) × ${upph.hours.toFixed(2)} h worked = ${upph.mh.toFixed(1)}.\nTarget ${upph.target} pcs → ${upph.tgtUpph == null ? '—' : upph.tgtUpph.toFixed(2)} · made ${upph.made} pcs → ${upph.achUpph.toFixed(2)}.\nLoss ₹ = (Tgt UPPH − Ach UPPH) × man-hours ÷ Tgt UPPH × ₹ ${upph.rate} (shift hours only).`}>
+            <span data-testid="live-upph" className="whitespace-nowrap text-fs-13 font-semibold text-sky-100" title={`Manpower of the day: ${upph.frozen ? 'frozen' : upph.stdUsed ? 'standard (the Morning entry is not filled)' : 'Morning entry'}. UPPH = qty ÷ man-hours. Man-hours so far = ${upph.mp} people (${upph.frozen ? 'frozen manpower' : upph.stdUsed ? 'standard manpower — the Morning entry is not filled' : 'Morning entry'}) × ${upph.hours.toFixed(2)} h worked = ${upph.mh.toFixed(1)}.\nTarget ${upph.target} qty → ${upph.tgtUpph == null ? '—' : upph.tgtUpph.toFixed(2)} · made ${upph.made} qty → ${upph.achUpph.toFixed(2)}.\nLoss ₹ = (Tgt UPPH − Ach UPPH) × man-hours ÷ Tgt UPPH × ₹ ${upph.rate} (shift hours only).`}>
               {/* 01-12-2026: UPH / UPPH / Loss are on the Loss in ₹ page only — the card shows the manpower of the day */}
               <span>M/P <b className="font-mono text-white">{upph.mp}</b>{upph.stdUsed ? ' std.' : ''}</span>
             </span>)} fit maxH={Math.max(96, Math.round(wbox.h * 0.38))} list={modelsToday} running={model} total={total} cols={wbox.w > 880 ? 3 : wbox.w > 520 ? 2 : 1} onPick={setPickM} /></div>}
@@ -1829,7 +1829,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                 {company && <span className="text-slate-300">{company} · </span>}{model ? wrapCode(model) : '—'}
               </button>
               {segment && <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-fs-12 font-bold text-sky-100" aria-label={`Segment ${segment}`}>{segment}</span>}
-              {last.n > 0 && <span className="ml-auto shrink-0 text-fs-13 text-slate-300 font-bold">+{last.n} pcs at {last.at}</span>}
+              {last.n > 0 && <span className="ml-auto shrink-0 text-fs-13 text-slate-300 font-bold">+{last.n} qty at {last.at}</span>}
             </div>
             <div className="mx-auto w-full max-w-[820px]">
               <Scene uid={uid} active={running} hourQty={hourShown} cartons={cartons} flashKey={last.key} deltaN={last.n} onDone={removeCarton} model={model} company={company} loaded={shown} />

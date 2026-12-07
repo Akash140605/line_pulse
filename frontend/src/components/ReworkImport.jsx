@@ -59,18 +59,18 @@ export default function ReworkImport({ onClose, onDone }) {
         <textarea value={text} onChange={(e) => setText(e.target.value)} aria-label="Paste the rework sheet" placeholder="Paste the sheet from Excel here …" rows={4} className="w-full rounded-lg border border-slate-300 p-2 font-mono text-fs-12" />
         <div className="flex gap-2"><button type="button" disabled={!text.trim() || !!busy} onClick={() => check(parseDelimited(text))} data-testid="ri-check" className="h-9 rounded-lg border border-[#1F3864] px-3 text-fs-13 font-bold text-[#1F3864] disabled:opacity-40">Check the pasted sheet</button>{busy && <span className="self-center text-fs-13 font-semibold text-slate-600">{busy}</span>}</div>
         {err && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
-        {done && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-fs-13 font-semibold text-emerald-800" data-testid="ri-done">Imported: {nf(done.pcs)} pcs of rework in {nf(done.days)} day-lines ({nf(done.hours)} hours). The dashboards and reports show it now.</div>}
+        {done && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-fs-13 font-semibold text-emerald-800" data-testid="ri-done">Imported: {nf(done.pcs)} qty of rework in {nf(done.days)} day-lines ({nf(done.hours)} hours). The dashboards and reports show it now.</div>}
         {plan && (
           <>
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-fs-13" data-testid="ri-summary">
-              <span><b className="font-mono">{nf(plan.items.length)}</b> rows · <b className="font-mono">{nf(plan.items.reduce((a, i) => a + i.total, 0))}</b> pcs in the sheet</span>
-              <span className="text-emerald-700"><b className="font-mono">{nf(add.length)}</b> day-lines to add · <b className="font-mono">{nf(add.reduce((a, d) => a + d.pcs, 0))}</b> pcs</span>
+              <span><b className="font-mono">{nf(plan.items.length)}</b> rows · <b className="font-mono">{nf(plan.items.reduce((a, i) => a + i.total, 0))}</b> qty in the sheet</span>
+              <span className="text-emerald-700"><b className="font-mono">{nf(add.length)}</b> day-lines to add · <b className="font-mono">{nf(add.reduce((a, d) => a + d.pcs, 0))}</b> qty</span>
               <span className="text-slate-600"><b className="font-mono">{nf(skip.length)}</b> day-lines already in Dixon MES — left as they are</span>
               {plan.bad.length > 0 && <span className="text-amber-700" title={plan.bad.map((b) => `row ${b.row}: ${b.why}`).join('\n')}><b className="font-mono">{plan.bad.length}</b> rows not read (hover)</span>}
             </div>
             <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: "42vh" }}>
               <table className="w-full border-collapse text-fs-13">
-                <thead className="sticky top-0"><tr>{['Date', 'Line', 'Rows', 'Pcs', 'Dismantled', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                <thead className="sticky top-0"><tr>{['Date', 'Line', 'Rows', 'Qty', 'Dismantled', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                 <tbody>{plan.days.map((d) => (
                   <tr key={`${d.date}|${d.line}`} className={`border-b border-slate-100 ${d.skip ? 'text-slate-400' : ''}`} data-testid="ri-day">
                     <td className="px-2 py-1 font-mono">{dmy(d.date)}</td><td className="px-2 py-1">Line {d.line}</td>
@@ -81,11 +81,11 @@ export default function ReworkImport({ onClose, onDone }) {
             </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={onClose} className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-300 px-4 text-fs-14 font-bold text-slate-700"><X size={15} />Cancel</button>
-              <button type="button" disabled={!plan.save.length || !!busy} onClick={run} data-testid="ri-run" className="h-10 rounded-lg bg-emerald-700 px-4 text-fs-14 font-bold text-white disabled:opacity-40">Import {nf(add.length)} day-lines ({nf(add.reduce((a, d) => a + d.pcs, 0))} pcs)</button>
+              <button type="button" disabled={!plan.save.length || !!busy} onClick={run} data-testid="ri-run" className="h-10 rounded-lg bg-emerald-700 px-4 text-fs-14 font-bold text-white disabled:opacity-40">Import {nf(add.length)} day-lines ({nf(add.reduce((a, d) => a + d.pcs, 0))} qty)</button>
             </div>
           </>
         )}
-        <p className="text-fs-12 text-slate-500">Stage, model, category, department, defect, root cause and action are kept as in the sheet; ACTION "Dismental" marks the pieces dismantled. A day and line that already has rework written in Dixon MES is never changed (no double count).</p>
+        <p className="text-fs-12 text-slate-500">Stage, model, category, department, defect, root cause and action are kept as in the sheet; ACTION "Dismental" marks the qty dismantled. A day and line that already has rework written in Dixon MES is never changed (no double count).</p>
       </div>
     </MesDrawer>
   );

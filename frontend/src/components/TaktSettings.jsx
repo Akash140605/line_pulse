@@ -65,7 +65,7 @@ export default function TaktSettings({ settings, models, onSave, onClose, shift,
           {onOpenTargets ? (
             <section className="space-y-2">
               <div className="text-fs-13 uppercase tracking-wide text-slate-700">Model-wise targets</div>
-              <div className="text-slate-800">Each model's own target (pieces per hour / cycle) is kept on the server for every screen.
+              <div className="text-slate-800">Each model's own target (qty per hour / cycle) is kept on the server for every screen.
                 <button type="button" onClick={onOpenTargets} className="ml-2 rounded-md border border-blue-600 px-2 py-0.5 text-fs-13 font-extrabold text-blue-800 hover:bg-blue-50">Open model targets</button>
               </div>
             </section>

@@ -35,3 +35,14 @@ describe('Production Assy counts under the Prod login (07-12-2026)', () => {
     expect(deptName('Purchase')).toBe('Purchase');
   });
 });
+
+import { rwKeep } from '../src/utils/reworkLists';
+describe('a saved department is kept only when it is one of the nine (07-12-2026)', () => {
+  it('Quality is not a default any more', () => {
+    expect(rwKeep('Quality')).toBe('');
+    expect(rwKeep('Engineering')).toBe('');
+    expect(rwKeep('Purchase')).toBe('Purchase');
+    expect(rwKeep('Prod')).toBe('Production Assy');
+    expect(rwKeep('')).toBe('');
+  });
+});

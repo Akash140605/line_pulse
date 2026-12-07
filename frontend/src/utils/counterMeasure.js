@@ -35,7 +35,7 @@ export function cmRows(r = {}, extra = {}, head = {}) {
   const H = capaHead(head);
   const lastW = (r.whys || []).reduce((a, w, k) => (tidy(w) ? k : a), -1);
   const whys = Array.from({ length: Math.max(5, lastW + 1) }, (_, k) => tidy(r.whys?.[k]));
-  const qty = extra.qty != null && extra.qty !== '' ? `${extra.qty}${extra.unit && extra.unit !== 'pcs' ? ` ${extra.unit}` : ''}` : '';
+  const qty = extra.qty != null && extra.qty !== '' ? `${extra.qty}${extra.unit && extra.unit !== 'qty' && extra.unit !== 'pcs' ? ` ${extra.unit}` : ''}` : '';
   const result = c.cmResult === 'OK' || c.cmResult === 'NG' ? c.cmResult : c.implemented === 'yes' ? 'OK' : c.implemented === 'no' || c.implemented === 'partly' ? 'NG' : '';
   const radical = [tidy(r.action), tidy(r.preventive) ? `Preventive: ${tidy(r.preventive)}` : ''].filter(Boolean).join('\n');
   return {

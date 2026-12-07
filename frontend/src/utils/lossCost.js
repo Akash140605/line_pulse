@@ -197,6 +197,6 @@ export function lossTree({ total, depts = [], reasons = [], slow = [], stageDef 
   return [
     { key: 'A', name: 'Availability · idle time', rs: total.availRs || 0, qty: total.idleMin || 0, unit: 'min', rows: A },
     { key: 'P', name: pRs >= 0 ? 'Performance · lost while running' : 'Performance · ran faster than the target (gain)', rs: pRs, qty: pMin, unit: 'min', rows: P },
-    { key: 'Q', name: 'Quality · rework', rs: total.qualRs || 0, qty: total.rework || 0, unit: 'pcs', rows: Q },
+    { key: 'Q', name: 'Quality · rework', rs: total.qualRs || 0, qty: total.rework || 0, unit: 'qty', rows: Q },
   ];
 }

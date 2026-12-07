@@ -19,8 +19,8 @@ export const NOTIFY_RULES = [
     param: { key: 'min', label: 'Alert after', unit: 'minutes from the end of the hour', kind: 'num', def: 30, min: 5, max: 240 } },
   { id: 'morning', label: 'Morning entry not submitted', about: 'A line is producing but its morning entry (manpower and shift) has not been saved by the set time.', sev: 'low', to: ['admin', 'sup'], page: 'daily',
     param: { key: 'at', label: 'Alert after', unit: '(time of day)', kind: 'time', def: '09:30' } },
-  { id: 'rejects', label: 'High rejection', about: 'The rejected quantity of a line today exceeds the set number of pieces.', sev: 'high', to: ['admin', 'dept', 'view'], page: 'qentry',
-    param: { key: 'pcs', label: 'Alert above', unit: 'rejected pieces per line per day', kind: 'num', def: 10, min: 1, max: 1000 } },
+  { id: 'rejects', label: 'High rejection', about: 'The rejected quantity of a line today exceeds the set number of qty.', sev: 'high', to: ['admin', 'dept', 'view'], page: 'qentry',
+    param: { key: 'pcs', label: 'Alert above', unit: 'rejected qty per line per day', kind: 'num', def: 10, min: 1, max: 1000 } },
   // 27-11-2026: the CAPA loop (utils/capaLoop.js) — a department login sees only its own department's CAPAs
   { id: 'capa', label: 'CAPA follow-up (loop)', about: 'A CAPA step is late — not written, action past its target, verification due — or the defect came back after the action. Shows the escalation (L1 owner · L2 department head · L3 plant head).', sev: 'high', to: ['admin', 'dept'], page: 'capatrack',
     param: { key: 'days', label: 'Alert when late by', unit: 'days or more (0 = on the due day)', kind: 'num', def: 1, min: 0, max: 30 } },

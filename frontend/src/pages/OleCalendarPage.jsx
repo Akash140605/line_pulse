@@ -190,7 +190,7 @@ export function DayDrawer({ date, day, ids, info, losses, onClose, co = null }) 
                           </tr>
                         );
                       }))}
-                      {!scope.some((l) => (day?.byLine[l]?.rows.find((r) => r.hour === hour)?.models || []).length) && <tr><td colSpan={10} className="px-2 py-2 text-fs-13 text-slate-500">No pieces made in this hour{hourT.lossMin + hourT.stopMin > 0 ? ' — see the losses below' : ' and no loss entered for it'}.</td></tr>}
+                      {!scope.some((l) => (day?.byLine[l]?.rows.find((r) => r.hour === hour)?.models || []).length) && <tr><td colSpan={10} className="px-2 py-2 text-fs-13 text-slate-500">No qty made in this hour{hourT.lossMin + hourT.stopMin > 0 ? ' — see the losses below' : ' and no loss entered for it'}.</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -200,7 +200,7 @@ export function DayDrawer({ date, day, ids, info, losses, onClose, co = null }) 
                 {(() => {
                   const list = scope.flatMap((l) => { const r = day?.byLine[l]?.rows.find((x) => x.hour === hour); const e = r?.e || normEntry(r?.entry); return [
                     ...e.stops.map((x) => [l, 'Idle time', x.reason, x.dept, `${x.min} min`]), ...e.losses.map((x) => [l, x.model && oleConfig().lossIn !== 'avail' ? 'Performance loss' : 'Idle time', x.reason, x.dept, `${x.min} min`]),
-                    ...e.rejects.map((x) => [l, 'Rejection', x.reason, x.dept, `${x.qty} pcs`]), ...e.rework.map((x) => [l, 'Rework', x.reason, x.dept, `${x.qty} pcs`])]; });
+                    ...e.rejects.map((x) => [l, 'Rejection', x.reason, x.dept, `${x.qty} qty`]), ...e.rework.map((x) => [l, 'Rework', x.reason, x.dept, `${x.qty} qty`])]; });
                   return !list.length ? <p className="text-fs-13 text-slate-500">Nothing entered</p> : (
                     <ul className="flex flex-col gap-1">{list.map((x, i) => <li key={i} className="flex justify-between gap-2 rounded bg-slate-50 px-2 py-1 text-fs-13"><span><b>{x[1]}</b> · {x[2] || 'Not given'}{x[3] ? <span className="text-slate-500"> · {x[3]}</span> : null}{ids.length > 1 ? <span className="text-slate-500"> · Line {x[0]}</span> : null}</span><span className="font-mono font-bold">{x[4]}</span></li>)}</ul>
                   );
@@ -370,7 +370,7 @@ export default function OleCalendarPage() {
                           <span className="flex items-center justify-between gap-1">
                             {isToday ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#1F3864] px-1 text-[11px] font-bold text-white">{Number(date.slice(8, 10))}</span>
                               : <span className={`text-fs-13 font-bold ${fut ? 'text-[#AAB2BD]' : 'text-[#334155]'}`}>{Number(date.slice(8, 10))}</span>}
-                            {fill ? <span className="lp-cal-pcs truncate font-semibold tabular-nums text-[#475569]">{nf(t.qty)} pcs</span>
+                            {fill ? <span className="lp-cal-pcs truncate font-semibold tabular-nums text-[#475569]">{nf(t.qty)} qty</span>
                               : isToday && <span className="text-[11px] font-bold tracking-[0.08em] text-[#1F4E79] lp-caps">Today</span>}
                           </span>
                           {fill ? (
@@ -392,7 +392,7 @@ export default function OleCalendarPage() {
                       <span className="text-[11px] font-bold text-[#777]">W{wi + 1}</span>
                       {wv == null ? <span className="text-fs-16 font-bold text-[#999]">—</span> : <>
                         <span className="lp-cal-wk font-extrabold tabular-nums" style={{ color: lvOf(wv, mk).ink }}>{pc(wv)}</span>
-                        <span className="truncate text-[11px] text-[#777] tabular-nums">{nf(wt.qty)} pcs</span>
+                        <span className="truncate text-[11px] text-[#777] tabular-nums">{nf(wt.qty)} qty</span>
                       </>}
                     </div>
                   </React.Fragment>
@@ -453,7 +453,7 @@ export default function OleCalendarPage() {
                       <div className="truncate text-[11px] tabular-nums text-[#555]">A {p0(t.A)} · P {p0(t.P)} · Q {p0(t.Q)}</div>
                     </div>
                     <div className="shrink-0 text-right leading-tight">
-                      <div className="text-fs-14 font-bold tabular-nums text-[#1F3864]">{nf(t.qty)} <span className="text-[11px] font-normal text-[#777]">pcs</span></div>
+                      <div className="text-fs-14 font-bold tabular-nums text-[#1F3864]">{nf(t.qty)} <span className="text-[11px] font-normal text-[#777]">qty</span></div>
                       <div className="text-[11px] tabular-nums text-[#777]">Target {nf(planTargetOf(t) ?? 0)}</div>
                     </div>
                   </div>

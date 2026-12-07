@@ -17,8 +17,8 @@ import { deptOfRow } from './deptRules';
 export const LOSS_KINDS = [
   { id: 'loss', label: 'Idle time', list: 'losses', num: 'min', unit: 'min' },
   { id: 'stop', label: 'Old planned stop', list: 'stops', num: 'min', unit: 'min' },
-  { id: 'reject', label: 'Rejection', list: 'rejects', num: 'qty', unit: 'pcs' },
-  { id: 'rework', label: 'Rework', list: 'rework', num: 'qty', unit: 'pcs' },
+  { id: 'reject', label: 'Rejection', list: 'rejects', num: 'qty', unit: 'qty' },
+  { id: 'rework', label: 'Rework', list: 'rework', num: 'qty', unit: 'qty' },
 ];
 const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 

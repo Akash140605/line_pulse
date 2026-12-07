@@ -50,7 +50,7 @@ describe('hour target from the scans', () => {
     const r = D.rows.find((x) => x.hour === 10);
     expect(scanHourTargets(D.rows, { 10: [...scA, ...scB] }).by[10]).toBe(Math.round(r.totalMin === 60 ? 174 : 174 * r.totalMin / 60));
   });
-  it('without scans the hour target is shared by pieces: each model gets the time its pieces need at std (HPR = SAWM KPI)', () => {
+  it('without scans the hour target is shared by qty: each model gets the time its qty need at std (HPR = SAWM KPI)', () => {
     // 22-11-2026 Line 2, 09-10: 160 for KSAZ 76 @24 s, FIPL80SWMRG 63 @21.05, FIPL80SWMBLG 15 @21.05, WTT85 1 @20.57
     const ms = splitHourTarget(160, [{ model: 'KSAZ', qty: 76, cycle: 24 }, { model: 'RG', qty: 63, cycle: 21.05 }, { model: 'BLG', qty: 15, cycle: 21.05 }, { model: 'W85', qty: 1, cycle: 20.57 }]);
     expect(ms.map((m) => m.target)).toEqual([78, 65, 16, 1]);

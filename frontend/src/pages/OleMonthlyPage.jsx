@@ -308,7 +308,7 @@ export default function OleMonthlyPage() {
                     </Bar>
                   </BarChart>
                 </ChartCard>
-                <ChartCard title="Rejection %" label={`Rejected pieces as % of the pieces made, per month ${fy}`}>
+                <ChartCard title="Rejection %" label={`Rejected qty as % of the qty made, per month ${fy}`}>
                   <LineChart data={rows} margin={{ top: 14, right: 18, left: 0, bottom: 0 }}>
                     <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                     <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} padding={{ left: 18, right: 18 }} />

@@ -46,7 +46,7 @@ export const REPORTS = [
   {
     // 20-11-2026: the plant's "Hrly. Rework data (IPQC)" sheet (Book1)
     id: 'rwk', name: 'Hourly rework data (IPQC)', src: 'ole', rwk: true,
-    about: 'The plant\'s rework sheet: date, stage, line, brand, model, category, defect, root cause, action, pieces hour by hour (09-10 … 20-21), total and ₹ loss.',
+    about: 'The plant\'s rework sheet: date, stage, line, brand, model, category, defect, root cause, action, qty hour by hour (09-10 … 20-21), total and ₹ loss.',
     cols: [['date', 'Date', 12, 'text', (r) => dmy(r.date)], ['stage', 'Stage', 18, 'text'], ['lineName', 'Line', 11, 'text'], ['brand', 'Brand', 11, 'text'], ['model', 'Model', 18, 'text'], ['cat', 'Category', 11, 'text'],
       ['defect', 'Defect', 26, 'text'], ['cause', 'Root cause', 24, 'text'], ['action', 'Action', 18, 'text'], ['total', 'Total', 8, 'int'], ['dismantle', 'Dismantled', 10, 'int'], ['rs', 'INR (Rs)', 10, 'int']],
     rows: ({ W }) => W?.rows || [],
@@ -78,11 +78,11 @@ export const REPORTS = [
     // 23-11-2026: the plant's "Customer_wise_production" workbook — Summary + one sheet per customer
     id: 'cust', name: 'Customer wise production', src: 'ole', cust: true,
     about: 'The plant\'s customer-wise workbook: Summary (customer × date, total, plan, backlog, balance, line totals) and one sheet per customer (model × date).',
-    cols: [['customer', 'Customer', 18, 'textBold'], ['custTotal', 'Customer total', 12, 'int'], ['model', 'Model', 24, 'text'], ['total', 'Pieces', 10, 'int'], ['days', 'Days made', 9, 'int'], ['best', 'Best day', 9, 'int']],
+    cols: [['customer', 'Customer', 18, 'textBold'], ['custTotal', 'Customer total', 12, 'int'], ['model', 'Model', 24, 'text'], ['total', 'Qty', 10, 'int'], ['days', 'Days made', 9, 'int'], ['best', 'Best day', 9, 'int']],
     rows: ({ C }) => custRows(C),
   },
   {
-    id: 'oleDay', name: 'OLE — day by line', src: 'ole', about: 'Every day and line: pieces, time, availability, performance, quality and OLE.',
+    id: 'oleDay', name: 'OLE — day by line', src: 'ole', about: 'Every day and line: qty, time, availability, performance, quality and OLE.',
     cols: [['date', 'Date', 12, 'text', (r) => dmy(r.date)], ['line', 'Line', 8, 'text', (r) => `Line ${r.line}`], ['qty', 'Qty', 10, 'int'], ['totalMin', 'Shift time (min)', 14, 'int'],
       ['stopMin', 'Planned stop (min)', 15, 'int'], ['plannedMin', 'Planned time (min)', 15, 'int'], ['lossMin', 'Idle time (min)', 17, 'int'], ['actualMin', 'Run time (min)', 13, 'int'],
       ['stdMin', 'Std time (min)', 13, 'dec1'], ['rejects', 'Rejected', 10, 'int'], ['rework', 'Rework', 9, 'int'], ['A', 'Availability %', 13, 'dec1'], ['P', 'Performance %', 13, 'dec1'],
@@ -101,7 +101,7 @@ export const REPORTS = [
     })))),
   },
   {
-    id: 'modelDay', name: 'Production — model by day', src: 'ole', about: 'Pieces of every model per day and line, with its std cycle.',
+    id: 'modelDay', name: 'Production — model by day', src: 'ole', about: 'Qty of every model per day and line, with its std cycle.',
     cols: [['date', 'Date', 12, 'text', (r) => dmy(r.date)], ['line', 'Line', 8, 'text', (r) => `Line ${r.line}`], ['model', 'Model', 30, 'textBold'], ['qty', 'Qty', 10, 'int'],
       ['std', 'Std cycle (s)', 12, 'dec1'], ['stdMin', 'Std time (min)', 13, 'dec1']],
     rows: ({ R, ids }) => R.days.flatMap((d) => ids.flatMap((l) => {
@@ -122,12 +122,12 @@ export const REPORTS = [
   },
   {
     id: 'targets', name: 'Targets in force per line', src: 'targets', about: 'The target cycle of every model on each line now, with where it comes from (Master, Locked, Auto method, Saved).',
-    cols: [['line', 'Line', 8, 'text', (r) => `Line ${r.line}`], ['company', 'Company', 16, 'text'], ['model', 'Model', 30, 'textBold'], ['cycle', 'Target cycle (s)', 15, 'dec1'], ['pph', 'Pcs / hr', 10, 'int'], ['source', 'Source', 16, 'text']],
+    cols: [['line', 'Line', 8, 'text', (r) => `Line ${r.line}`], ['company', 'Company', 16, 'text'], ['model', 'Model', 30, 'textBold'], ['cycle', 'Target cycle (s)', 15, 'dec1'], ['pph', 'Qty / hr', 10, 'int'], ['source', 'Source', 16, 'text']],
     rows: ({ T }) => T,
   },
   {
     id: 'master', name: 'Model master', src: 'master', about: 'Company, model, cycle time and lines of the model master.',
-    cols: [['company', 'Company', 18, 'text'], ['model', 'Model', 30, 'textBold'], ['cycle', 'Cycle time (s)', 14, 'dec1'], ['pph', 'Pcs / hr', 10, 'int'], ['lines', 'Lines', 12, 'text'], ['note', 'Note', 30, 'text'], ['updatedAt', 'Updated', 18, 'text']],
+    cols: [['company', 'Company', 18, 'text'], ['model', 'Model', 30, 'textBold'], ['cycle', 'Cycle time (s)', 14, 'dec1'], ['pph', 'Qty / hr', 10, 'int'], ['lines', 'Lines', 12, 'text'], ['note', 'Note', 30, 'text'], ['updatedAt', 'Updated', 18, 'text']],
     rows: ({ M }) => M,
   },
 ];

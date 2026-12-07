@@ -355,7 +355,7 @@ function activity_what(string $script, string $action, array $b, array $before, 
                     if (count($items) > 40) $what[] = '… and ' . (count($items) - 40) . ' more targets';
                 } elseif ($action === 'money') {
                     $m = $ok ? ($n['money'] ?? []) : (array)($b['money'] ?? []); $om = $o['money'] ?? null;
-                    $tx = fn($x) => $x ? '₹/piece ' . activity_num($x['pcValue'] ?? null) . ', ₹/hour ' . activity_num($x['hourCost'] ?? null) . ', ' . count((array)($x['values'] ?? [])) . ' model values' : 'not set';
+                    $tx = fn($x) => $x ? '₹/unit ' . activity_num($x['pcValue'] ?? null) . ', ₹/hour ' . activity_num($x['hourCost'] ?? null) . ', ' . count((array)($x['values'] ?? [])) . ' model values' : 'not set';
                     $what[] = activity_change('₹ rates · ' . (!empty($b['allLines']) ? 'every line' : "Line $L"), $tx($om), $tx($m), $om !== null);
                 }
                 break;

@@ -22,7 +22,7 @@ export const KPI_FIELDS = [
   { k: 'wo7', label: '> 7 days WO', unit: 'bal qty', step: '1', hint: 'Sum of the balance qty of work orders open more than 7 days' },
   { k: 'trc3', label: 'TRC lying > 3 days', unit: '₹', step: '0.01' },
   { k: 'wip7', label: 'WIP lying > 7 days', unit: '₹', step: '0.01' },
-  { k: 'dismantle', label: 'Dismantle', unit: 'pcs', step: '1', hint: 'Pieces dismantled (FTY & RTY sheet)' },
+  { k: 'dismantle', label: 'Dismantle', unit: 'qty', step: '1', hint: 'Qty dismantled (FTY & RTY sheet)' },
 ];
 const inp = 'h-10 w-full min-w-[84px] rounded-lg border border-slate-300 bg-white px-2 text-right font-mono text-fs-15 font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500';
 const fmt = (v) => (v == null || v === '' ? '' : String(v));

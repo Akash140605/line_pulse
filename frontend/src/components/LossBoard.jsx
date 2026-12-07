@@ -51,7 +51,7 @@ function RatesDialog({ settings, lines, onClose }) {
   return (
     <Modal title="₹ rates for the loss" sub="Used to convert lost production into rupees. Stored on the server for every screen." onClose={onClose}>
       <div className="rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-fs-13 text-blue-900 leading-snug">
-        <b>₹ pieces</b> = pieces short of target × value of one piece. <b>₹ line time</b> = time lost (short pieces × target cycle) × cost of the line for one hour (manpower + overhead).
+        <b>₹ qty</b> = qty short of target × value of one unit. <b>₹ line time</b> = time lost (short qty × target cycle) × cost of the line for one hour (manpower + overhead).
         Leave a box empty if you do not want that part.
       </div>
       <label className="mt-3 inline-flex items-center gap-2 text-fs-14 font-semibold text-slate-800">
@@ -62,7 +62,7 @@ function RatesDialog({ settings, lines, onClose }) {
           <div key={l} className="rounded-xl border border-slate-200 p-3">
             <div className="font-bold text-fs-14 mb-2"><span className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5" style={{ background: COLORS[l] }} />Line {l}</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <label className="text-fs-13 font-semibold text-slate-700">₹ per piece (default)
+              <label className="text-fs-13 font-semibold text-slate-700">₹ per unit (default)
                 <input type="number" min="0" step="any" inputMode="decimal" aria-label={`Rupees per piece Line ${l}`} className={inp} value={form[l].pcValue} onChange={(e) => set(l, 'pcValue', e.target.value)} placeholder="e.g. 150" />
               </label>
               <label className="text-fs-13 font-semibold text-slate-700">₹ per line-hour
@@ -70,13 +70,13 @@ function RatesDialog({ settings, lines, onClose }) {
               </label>
             </div>
             <button type="button" onClick={() => setOpen(open === l ? null : l)} className="mt-2 text-fs-13 font-semibold text-blue-700 hover:underline">
-              {open === l ? 'Hide' : 'Model-wise value per piece'} ({Object.values(form[l].values).filter((v) => Number(v) > 0).length} set)
+              {open === l ? 'Hide' : 'Model-wise value per unit'} ({Object.values(form[l].values).filter((v) => Number(v) > 0).length} set)
             </button>
             {open === l && (
               <div className="mt-2 max-h-64 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
                 {models(l).length ? models(l).map((m) => (
                   <div key={m.mmId} className="flex items-center gap-2 px-2 py-1.5">
-                    <div className="min-w-0 flex-1 text-fs-13"><div className="font-semibold break-words">{m.model}</div><div className="text-slate-600 text-fs-12">{m.company} · {nf(m.qty)} pcs</div></div>
+                    <div className="min-w-0 flex-1 text-fs-13"><div className="font-semibold break-words">{m.model}</div><div className="text-slate-600 text-fs-12">{m.company} · {nf(m.qty)} qty</div></div>
                     <input type="number" min="0" step="any" aria-label={`Rupees per piece ${m.model}`} className={`${inp} w-28`} placeholder={form[l].pcValue ? `${form[l].pcValue}` : '₹'}
                       value={form[l].values[m.mmId] ?? ''} onChange={(e) => setForm((f) => ({ ...f, [l]: { ...f[l], values: { ...f[l].values, [m.mmId]: e.target.value } } }))} />
                   </div>
@@ -125,10 +125,10 @@ function DeepDive({ mx, line, date, onClose, onNav }) {
 
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2">
         {[
-          ['Actual', nf(dl.actual), 'pcs'], ['Target', nf(dl.target), dl.coverage != null && dl.coverage < 100 ? `${Math.round(dl.coverage)}% of pcs have a target` : 'pcs'],
+          ['Actual', nf(dl.actual), 'qty'], ['Target', nf(dl.target), dl.coverage != null && dl.coverage < 100 ? `${Math.round(dl.coverage)}% of qty have a target` : 'pcs'],
           ['Achievement', pctT(dl.pct), dl.pct != null && dl.pct >= 100 ? 'target reached' : 'of target', pctTone(dl.pct)],
-          ['Short', nf(dl.short), 'pcs below target', dl.short > 0 ? 'text-red-700' : ''], ['Lost time', hm(dl.lostSec), dl.avgCycle ? `at ${ct1(dl.avgCycle)} s / pc` : ''],
-          ['Loss ₹', rupees(dl.rsTotal), dl.rsTotal == null ? 'Set ₹ rates' : `${rupees(dl.rsPcs)} pcs + ${rupees(dl.rsTime)} time`, dl.rsTotal ? 'text-red-700' : ''],
+          ['Short', nf(dl.short), 'qty below target', dl.short > 0 ? 'text-red-700' : ''], ['Lost time', hm(dl.lostSec), dl.avgCycle ? `at ${ct1(dl.avgCycle)} s / pc` : ''],
+          ['Loss ₹', rupees(dl.rsTotal), dl.rsTotal == null ? 'Set ₹ rates' : `${rupees(dl.rsPcs)} qty + ${rupees(dl.rsTime)} time`, dl.rsTotal ? 'text-red-700' : ''],
           ['Rejected', nf(dl.rej), 'false scans'],
         ].map(([l, v, s, tone]) => (
           <div key={l} className="rounded-xl border border-slate-200 bg-white px-3 py-2">
@@ -180,7 +180,7 @@ function DeepDive({ mx, line, date, onClose, onNav }) {
             <h4 className="text-fs-14 font-bold text-slate-800 mb-1.5">Which models</h4>
             <div className="overflow-x-auto border border-slate-200 rounded-lg">
               <table className="w-full text-fs-13">
-                <thead className="bg-slate-50"><tr className="text-left text-slate-600">{['Model', 'Qty', 'Target', '₹ per piece'].map((h) => <th key={h} className="px-2 py-1.5 font-semibold">{h}</th>)}</tr></thead>
+                <thead className="bg-slate-50"><tr className="text-left text-slate-600">{['Model', 'Qty', 'Target', '₹ per unit'].map((h) => <th key={h} className="px-2 py-1.5 font-semibold">{h}</th>)}</tr></thead>
                 <tbody>{dl.models.map((m) => <tr key={m.mmId} className="border-t border-slate-100"><td className="px-2 py-1 font-semibold">{m.model}</td><td className="px-2 font-mono">{nf(m.qty)}</td><td className="px-2 font-mono whitespace-nowrap">{m.target ? `${ct1(m.target)} s · ${Math.round(3600 / m.target)}/hr` : <span className="text-slate-700 font-sans">no target</span>}</td><td className="px-2 font-mono">{m.value != null ? rupees(m.value) : '—'}</td></tr>)}</tbody>
               </table>
             </div>
@@ -262,13 +262,13 @@ export default function LossBoard({ lines, range, period, latestDate, readOnly =
         )}>
         {!anyRates && (
           <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-fs-13 font-semibold text-slate-900">
-            <Info size={15} /> ₹ rates are not set yet — the loss is shown in pieces and time.
+            <Info size={15} /> ₹ rates are not set yet — the loss is shown in qty and time.
             {!readOnly && <button type="button" onClick={() => setRates(true)} className="rounded-md bg-slate-600 px-2.5 py-1 text-white font-bold">Set ₹ rates</button>}
           </div>
         )}
         {missing.length > 0 && !readOnly && (
           <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-fs-13 font-semibold text-blue-900">
-            <Target size={15} /> {missing.length} model{missing.length === 1 ? ' has' : 's have'} no target ({nf(missing.reduce((s, m) => s + m.qty, 0))} pcs in the period) — their hours take the target of the models around them, or none.
+            <Target size={15} /> {missing.length} model{missing.length === 1 ? ' has' : 's have'} no target ({nf(missing.reduce((s, m) => s + m.qty, 0))} qty in the period) — their hours take the target of the models around them, or none.
             {ask ? (
               <span className="inline-flex gap-1.5">
                 <button type="button" disabled={busy} onClick={setFromAchieved} className="rounded-md bg-blue-700 px-2.5 py-1 text-white font-bold disabled:opacity-50">{busy ? 'Setting…' : 'Yes, set them'}</button>
@@ -281,9 +281,9 @@ export default function LossBoard({ lines, range, period, latestDate, readOnly =
 
         <div className="mt-3 grid grid-cols-2 lg:grid-cols-5 gap-2">
           {[
-            ['Actual', nf(g.actual), g.actualPlanned != null && g.actualPlanned !== g.actual ? `pcs · ${nf(g.actualPlanned)} on line-days with a target` : 'pcs, all lines'], ['Target', nf(g.target), `${g.plannedDays} line-days with a target`],
-            ['Achievement', pctT(g.pct), 'Actual ÷ target', pctTone(g.pct)], ['Short', nf(g.short), `pcs · ${hm(g.lostSec)} lost`, g.short > 0 ? 'text-red-700' : ''],
-            ['Total loss', rupees(g.rsTotal, { short: true }), g.rsTotal != null ? `${rupees(g.rsPcs, { short: true })} pcs + ${rupees(g.rsTime, { short: true })} time` : 'Set ₹ rates', g.rsTotal ? 'text-red-700' : ''],
+            ['Actual', nf(g.actual), g.actualPlanned != null && g.actualPlanned !== g.actual ? `qty · ${nf(g.actualPlanned)} on line-days with a target` : 'qty, all lines'], ['Target', nf(g.target), `${g.plannedDays} line-days with a target`],
+            ['Achievement', pctT(g.pct), 'Actual ÷ target', pctTone(g.pct)], ['Short', nf(g.short), `qty · ${hm(g.lostSec)} lost`, g.short > 0 ? 'text-red-700' : ''],
+            ['Total loss', rupees(g.rsTotal, { short: true }), g.rsTotal != null ? `${rupees(g.rsPcs, { short: true })} qty + ${rupees(g.rsTime, { short: true })} time` : 'Set ₹ rates', g.rsTotal ? 'text-red-700' : ''],
           ].map(([l, v, s, tone]) => (
             <div key={l} className="rounded-xl border border-slate-200 px-3 py-2">
               <div className="text-fs-12 font-semibold text-slate-600">{l}</div>
@@ -296,7 +296,7 @@ export default function LossBoard({ lines, range, period, latestDate, readOnly =
         <div className="overflow-x-auto mt-3">
           <table className="w-full text-fs-13" aria-label="Line-wise target and loss">
             <thead><tr className="text-left text-slate-600 border-b border-slate-200">
-              {['Line', 'Actual', 'Target', 'Achieved', 'Short pcs', 'Lost time', '₹ pieces', '₹ line time', '₹ total', 'Rejected', 'Rates'].map((h) => <th key={h} className="px-2.5 py-2 font-semibold whitespace-nowrap">{h}</th>)}
+              {['Line', 'Actual', 'Target', 'Achieved', 'Short qty', 'Lost time', '₹ qty', '₹ line time', '₹ total', 'Rejected', 'Rates'].map((h) => <th key={h} className="px-2.5 py-2 font-semibold whitespace-nowrap">{h}</th>)}
             </tr></thead>
             <tbody>
               {mx.lines.map((l) => (
@@ -323,7 +323,7 @@ export default function LossBoard({ lines, range, period, latestDate, readOnly =
       <Card title="Daily loss matrix" sub="Day × line. Click a cell for the deep dive: hour by hour, reasons from the loss register and models."
         right={(
           <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 gap-0.5 text-fs-13 font-bold" role="group" aria-label="Matrix values">
-            {[['rs', '₹ loss'], ['pcs', 'Short pcs'], ['pct', 'Achieved %']].map(([k, l]) => (
+            {[['rs', '₹ loss'], ['pcs', 'Short qty'], ['pct', 'Achieved %']].map(([k, l]) => (
               <button key={k} type="button" aria-pressed={effMode === k} disabled={k === 'rs' && !anyRates} title={k === 'rs' && !anyRates ? 'Set ₹ rates first' : undefined} onClick={() => setMode(k)}
                 className={`rounded-md px-2.5 py-1 disabled:opacity-40 ${effMode === k ? 'bg-dixon-navy text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{l}</button>
             ))}
@@ -348,7 +348,7 @@ export default function LossBoard({ lines, range, period, latestDate, readOnly =
                           {x ? (
                             <button type="button" onClick={() => setDive({ line: l.line, date: d })} aria-label={`Deep dive Line ${l.line} ${d}`}
                               className={`w-full text-right font-mono px-1.5 py-0.5 rounded hover:ring-2 hover:ring-blue-400 ${x.skipped ? 'text-slate-400 line-through' : 'font-bold text-slate-900'}`}
-                              title={x.skipped ? `Not counted: below ${SKIP_PCT}% of target` : `${nf(x.actual)} / ${nf(x.target)} pcs · short ${nf(x.short)} · ${rupees(x.rsTotal)}`}>{show(x)}</button>
+                              title={x.skipped ? `Not counted: below ${SKIP_PCT}% of target` : `${nf(x.actual)} / ${nf(x.target)} qty · short ${nf(x.short)} · ${rupees(x.rsTotal)}`}>{show(x)}</button>
                           ) : <span className="text-slate-300 px-1.5">—</span>}
                         </td>
                       );

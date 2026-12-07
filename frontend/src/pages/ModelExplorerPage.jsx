@@ -204,7 +204,7 @@ export default function ModelExplorerPage({ line, latestDate, range: rangeProp }
             <input value={f.q} onChange={(e) => set('q')(e.target.value)} placeholder="Search model / code / company" className="w-full py-1.5 text-fs-13 outline-none" />
           </div>
           <div className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-2 py-1">
-            <span className="shrink-0 text-fs-13 font-bold text-slate-600">Min pcs</span>
+            <span className="shrink-0 text-fs-13 font-bold text-slate-600">Min qty</span>
             <input inputMode="numeric" value={f.minPcs} onChange={(e) => set('minPcs')(e.target.value)} className="w-full min-w-0 rounded-lg border border-slate-300 px-2 py-1 text-fs-13 font-mono" />
             <span className="shrink-0 text-fs-13 font-bold text-slate-600" title="valid cycle window (seconds)">Cycle</span>
             <input inputMode="numeric" value={win.min} onChange={(e) => setWin((w) => ({ ...w, min: e.target.value }))} className="w-12 rounded-lg border border-slate-300 px-1.5 py-1 text-fs-13 font-mono" aria-label="valid cycle minimum" />
@@ -236,14 +236,14 @@ export default function ModelExplorerPage({ line, latestDate, range: rangeProp }
             <Kpi label="Qty" value={n0(k.pcs)} sub={`${f1(k.sharePct)} % of ${n0(k.allPcs)}`} tone="text-sky-700" bar="bg-sky-600" />
             <Kpi label="Companies" value={`${k.companies}`} sub={isAll ? `${k.lines} lines` : `Line ${line}`} bar="bg-blue-600" />
             <Kpi label="Mean cycle" value={k.mean != null ? `${f1(k.mean)} s` : '—'} sub={`${n0(k.valid)} valid cycles`} tone="text-sky-700" bar="bg-sky-600" />
-            <Kpi label="Achieved (avg)" value={k.achievedAvg != null ? `${f1(k.achievedAvg)} s` : '—'} sub="weighted by pieces" tone="text-sky-700" bar="bg-sky-600" />
+            <Kpi label="Achieved (avg)" value={k.achievedAvg != null ? `${f1(k.achievedAvg)} s` : '—'} sub="weighted by qty" tone="text-sky-700" bar="bg-sky-600" />
             <Kpi label="Weight shipped" value={`${f1(k.weightT)} t`} sub={`${k.kgKnown} of ${k.models} models with weight`} tone="text-slate-700" bar="bg-slate-500" />
           </div>
 
           {!shown.length ? <Empty>No model matches these filters — change or clear a filter.</Empty> : (
             <>
               {/* ── charts (follow the filters; click a bar to filter) ── */}
-              <Card title="P-Q chart — filtered models" sub={`Top ${pq.length} of ${shown.length} · bars = pieces (colour = class over all models) · line = cumulative % of the filtered pieces`}>
+              <Card title="P-Q chart — filtered models" sub={`Top ${pq.length} of ${shown.length} · bars = qty (colour = class over all models) · line = cumulative % of the filtered qty`}>
                 <ResponsiveContainer width="100%" height={300}>
                   <ComposedChart data={pq} margin={{ top: 18, right: 8, left: 4, bottom: narrow ? 70 : 60 }}>
                     <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />

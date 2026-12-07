@@ -16,7 +16,7 @@ export function buildSheets({ range, focusDate, filters, settings, summary, dail
     ['Outlier filter', o.outlierMode === 'fixed' ? `Fixed > ${o.outlierMax}s` : o.outlierMode === 'off' ? 'Off' : `Auto > ${o.outlierMult} x median (max ${o.outlierMax ?? 300}s)`],
     ['Min gap (s)', o.outlierMin ?? ''],
     ['Idle threshold (s)', o.outlierIdle ?? ''],
-    ['Low-volume threshold (pcs)', o.minQty ?? ''],
+    ['Low-volume threshold (qty)', o.minQty ?? ''],
     ['Takt (s)', settings?.taktSec || 'not set'],
     ['Working window', settings ? `${settings.startHour}:00-${settings.endHour}:00 (lunch ${settings.lunchHour ?? 'none'})` : ''],
     ['Generated', serverNow().toLocaleString()],

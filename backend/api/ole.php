@@ -359,7 +359,7 @@ function ole_clean(array $e, array $reasons): array
                 $dm = $r['dismantle'] ?? null;
                 if ($dm !== null && $dm !== '' && $dm !== false && (string)$dm !== '0') {
                     $dn = filter_var($dm, FILTER_VALIDATE_INT);
-                    if ($dn === false || $dn < 0 || $dn > $n) throw new InvalidArgumentException("$field: dismantled pieces must be a whole number 0–$n");
+                    if ($dn === false || $dn < 0 || $dn > $n) throw new InvalidArgumentException("$field: dismantled qty must be a whole number 0–$n");
                     if ($dn > 0) $row['dismantle'] = $dn;
                 }
             }

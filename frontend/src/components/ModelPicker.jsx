@@ -120,7 +120,7 @@ export default function ModelPicker({ value = '', onChange, line, hour = [], day
             <input ref={inp} value={q} onChange={(e) => { setQ(e.target.value); setMsg(null); }} onKeyDown={onKey} aria-label="Search model, company or code — or scan a barcode"
               placeholder="Search model, company, code — or scan" className="min-w-0 flex-1 bg-transparent text-fs-15 outline-none" autoComplete="off" spellCheck={false} />
             {q && <button type="button" aria-label="Clear search" onClick={() => { setQ(''); inp.current?.focus(); }} className="rounded p-1 text-slate-400 hover:bg-slate-100"><X size={15} /></button>}
-            <span className="hidden items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-fs-11 font-bold text-slate-600 sm:inline-flex" title="A barcode scanner works here: scan the piece's label"><ScanBarcode size={13} aria-hidden /> scan ok</span>
+            <span className="hidden items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-fs-11 font-bold text-slate-600 sm:inline-flex" title="A barcode scanner works here: scan the qty's label"><ScanBarcode size={13} aria-hidden /> scan ok</span>
           </div>
           {companies.length > 1 && (
             // the companies of this hour / today / the line first as chips; every other brand in "More…"
@@ -150,7 +150,7 @@ export default function ModelPicker({ value = '', onChange, line, hour = [], day
                 <button type="button" role="option" aria-selected={o.model === value} data-i={i} onMouseEnter={() => setAct(i)} onClick={() => pick(o.model, { company: o.company, via: 'list' })}
                   className={`lp-mp-item ${i === act ? 'is-act' : ''} ${o.model === value ? 'is-cur' : ''}`}>
                   <span className="min-w-0 flex-1 truncate font-mono font-bold text-slate-900">{o.model}</span>
-                  {o.qty > 0 && <span className="shrink-0 font-mono text-fs-12 font-bold text-emerald-700">{o.qty} pcs</span>}
+                  {o.qty > 0 && <span className="shrink-0 font-mono text-fs-12 font-bold text-emerald-700">{o.qty} qty</span>}
                   {o.company && <span className="lp-mp-cochip">{o.company}</span>}
                   {o.code && <span className="hidden shrink-0 font-mono text-fs-11 text-slate-400 sm:inline">{o.code}</span>}
                 </button>
@@ -172,7 +172,7 @@ export default function ModelPicker({ value = '', onChange, line, hour = [], day
  * 07-12-2026: "Scan piece" — scan each repaired / rejected piece: its model is looked up and handed to onModel
  * (the form adds a row of 1 or +1 on that model's row). The box stays open for the next scan.
  */
-export function ScanPiece({ line, hour = [], day = [], onModel, label = 'Scan piece' }) {
+export function ScanPiece({ line, hour = [], day = [], onModel, label = 'Scan qty' }) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState(null);
@@ -191,14 +191,14 @@ export function ScanPiece({ line, hour = [], day = [], onModel, label = 'Scan pi
     inp.current?.focus();
   };
   if (!open) {
-    return <button type="button" data-testid="scan-piece" onClick={() => setOpen(true)} title="Scan the label of each piece: its model is found and the row filled (+1 per piece)"
+    return <button type="button" data-testid="scan-piece" onClick={() => setOpen(true)} title="Scan the label of each unit: its model is found and the row filled (+1 per unit)"
       className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-600 bg-white px-3 text-fs-14 font-bold text-emerald-800 hover:bg-emerald-50"><ScanBarcode size={15} aria-hidden /> {label}</button>;
   }
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50/60 px-2 py-1" data-testid="scan-box">
       <ScanBarcode size={16} className="text-emerald-700" aria-hidden />
       <input ref={inp} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } if (e.key === 'Escape') setOpen(false); }}
-        aria-label="Scan the piece barcode" placeholder="Scan the piece barcode…" autoComplete="off" spellCheck={false}
+        aria-label="Scan the piece barcode" placeholder="Scan the barcode…" autoComplete="off" spellCheck={false}
         className="h-8 w-56 min-w-0 rounded border border-emerald-300 bg-white px-2 font-mono text-fs-14 outline-none focus:border-emerald-600" />
       {n > 0 && <span className="text-fs-12 font-bold text-emerald-800">{n} scanned</span>}
       {msg && <span role="status" className={`text-fs-13 font-semibold ${msg.tone === 'bad' ? 'text-red-700' : msg.tone === 'ok' ? 'text-emerald-800' : 'text-sky-800'}`}>{msg.text}</span>}

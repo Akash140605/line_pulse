@@ -14,7 +14,7 @@ describe('Quality entry model picker', () => {
   ];
   const master = [{ model: 'WTT70DLIM\\BKSSBK4GTD', company: 'VOLTAS', lines: [1, 2] }, { model: 'ONLY L4', company: 'GODREJ', lines: [4] }, { model: 'wt70c3000rr', company: 'SAMSUNG' }];
   const O = modelOptions({ hour, day, mes, master, line: 1 });
-  it('this hour first (most pieces first), then the day, then every other model of the line — none twice', () => {
+  it('this hour first (most qty first), then the day, then every other model of the line — none twice', () => {
     expect(O.map((o) => [o.group, o.model])).toEqual([
       ['hour', '70DLIM 5'], ['hour', 'WTT70DLIM\\BKSSBK4GTD'], ['day', 'WT10C4260GG'],
       ['all', 'WTT80DBLGBLSSWH5GLDE'], ['all', 'WT70C3000RR'], ['all', 'DX10FGGR'],
@@ -40,7 +40,7 @@ describe('Quality entry model picker', () => {
     expect(codeMatchLocal('1200751A26L003334', O)?.model).toBe('70DLIM 5');
     expect(codeMatchLocal('9999999999', O)).toBe(null);
   });
-  it('Scan piece: +1 on the row of that model without a defect, else a new row of 1', () => {
+  it('Scan qty: +1 on the row of that model without a defect, else a new row of 1', () => {
     const blank = () => ({ station: 'LQC', model: '', reason: '', qty: '' });
     let r = addScannedPiece([], '70DLIM 5', blank);
     expect([r.rows, r.added]).toEqual([[{ station: 'LQC', model: '70DLIM 5', reason: '', qty: '1' }], true]);

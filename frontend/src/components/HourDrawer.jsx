@@ -225,7 +225,7 @@ function ModelCard({ m, minQty, excluded, onToggleExclude, clean }) {
             </span>
           )}
         </span>
-        <span className="font-mono text-slate-700 text-fs-13 font-semibold">{m.lunchQty ? `${m.quantity - m.lunchQty} pcs + ${m.lunchQty} lunch` : `${m.quantity} pcs`}</span>
+        <span className="font-mono text-slate-700 text-fs-13 font-semibold">{m.lunchQty ? `${m.quantity - m.lunchQty} qty + ${m.lunchQty} lunch` : `${m.quantity} qty`}</span>
       </div>
 
       <div className="flex gap-1.5 mt-2 text-fs-13 font-mono text-slate-600">
@@ -331,7 +331,7 @@ export default function HourDrawer({ detail, loading, onClose, minQuantityThresh
   if (!open) return null;
   // the MES detail drawer (components/MesDrawer.jsx): navy header with the hour, the scans below
   return (
-    <MesDrawer title={detail ? `Hour ${hourLabel || detail.label}` : 'Hour detail'} sub={detail ? (LS ? `${LS.workQty} pcs worked ${LS.to}–${pad2((detail.hour ?? 0) + 1)}:00 · ${LS.lunchQty} scanned in lunch ${LS.from}–${LS.to}` : `${detail.totalQuantity ?? ''} pcs scanned · hour detail`) : 'Loading…'} icon={Clock} onClose={onClose} label="Hour detail" width={42}>
+    <MesDrawer title={detail ? `Hour ${hourLabel || detail.label}` : 'Hour detail'} sub={detail ? (LS ? `${LS.workQty} qty worked ${LS.to}–${pad2((detail.hour ?? 0) + 1)}:00 · ${LS.lunchQty} scanned in lunch ${LS.from}–${LS.to}` : `${detail.totalQuantity ?? ''} qty scanned · hour detail`) : 'Loading…'} icon={Clock} onClose={onClose} label="Hour detail" width={42}>
         {loading && (
           <div className="p-2.5 text-slate-600 font-mono text-fs-13 flex items-center gap-1.5">
             <span className="inline-block w-2 h-2 rounded-full bg-sky-600 animate-pulse" />
@@ -407,7 +407,7 @@ export default function HourDrawer({ detail, loading, onClose, minQuantityThresh
                             {m.model} {m.modelCode && <span className="text-slate-600">({m.modelCode})</span>}
                           </span>
                           <span className="font-mono text-blue-300 text-fs-13 font-semibold">
-                            {m.reworkQuantity ?? m.quantity} pcs
+                            {m.reworkQuantity ?? m.quantity} qty
                           </span>
                         </div>
                       ))}

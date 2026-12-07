@@ -75,7 +75,7 @@ describe('loss analysis: department and reason Pareto', () => {
   it('line filter and other loss types', () => {
     expect(lossAnalysis({ entries, start: '2026-10-01', end: '2026-10-31', ids: ['2'], kind: 'loss' }).total).toBe(40);
     const R = lossAnalysis({ entries, start: '2026-10-01', end: '2026-10-31', kind: 'reject' });
-    expect([R.total, R.unit, R.dept[0].name, R.rs]).toEqual([3, 'pcs', 'Moulding QA', 0]);
+    expect([R.total, R.unit, R.dept[0].name, R.rs]).toEqual([3, 'qty', 'Moulding QA', 0]);
   });
   it('old department names (before the HPR list) count under the new ones', () => {
     const X = lossAnalysis({ entries: { '2026-10-05|1|9': { losses: [{ reason: 'Breakdown', dept: 'Maintenance', min: 7 }, { reason: 'Lift / Pick & Lift breakdown', dept: 'Maint', min: 3 }] } }, kind: 'loss' });

@@ -27,7 +27,7 @@ function CustomTooltip({ active, payload, avgQty }) {
     <div className="bg-white border border-blue-600/30 rounded-lg px-3 py-2 text-fs-14 font-mono shadow-xl shadow-slate-300/50 min-w-[200px]">
       <div className="flex items-center justify-between mb-2 pb-2 border-b border-slate-200">
         <span className="text-black font-bold">{fmtDate(row.date)}</span>
-        <span className="text-slate-700 font-bold">{row.quantity} pcs</span>
+        <span className="text-slate-700 font-bold">{row.quantity} qty</span>
       </div>
       <div className="space-y-1">
         <div className="flex justify-between gap-1.5"><span className="text-slate-700 font-semibold">actual avg</span><span className="text-sky-700 font-bold">{fmtSeconds(row.avgActualCycleSeconds)}</span></div>

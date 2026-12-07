@@ -15,7 +15,7 @@ describe('rework sheet (MIS) import', () => {
     expect(parseDate('1-Nov-26')).toBe('2026-11-01'); expect(parseDate('27-11-2026')).toBe('2026-11-27'); expect(parseDate('2026-11-05')).toBe('2026-11-05');
     expect(parseLine('Line-4 C2')).toBe('4'); expect(sentence('PULSATOR TOUCHING')).toBe('Pulsator touching'); expect(sentence('Base change')).toBe('Base change');
   });
-  it('one item per sheet row with its hours; a row without pieces is reported', () => {
+  it('one item per sheet row with its hours; a row without qty is reported', () => {
     const { items, bad } = parseMis(rows);
     expect(items.length).toBe(3);
     expect(items[0]).toMatchObject({ date: '2026-11-01', line: '1', stage: 'FUNCTIONAL', defect: 'Pulsator touching', cause: 'Cascade flash', total: 3, hours: { 9: 2, 10: 1 }, dism: false });
@@ -23,7 +23,7 @@ describe('rework sheet (MIS) import', () => {
     expect(items[0].dept).toBe('Moulding QA');
     expect(bad.length).toBe(1);
   });
-  it('fills only the days without rework; keeps the rejection and note of the hour; dismantle = the pieces', () => {
+  it('fills only the days without rework; keeps the rejection and note of the hour; dismantle = the qty', () => {
     const { items } = parseMis(rows);
     const ent = { '2026-11-02|3|5': { rework: [{ reason: 'Old', qty: 1 }] }, '2026-11-01|1|9': { rejects: [{ reason: 'R', qty: 2 }], rework: [], note: 'n' } };
     const p = planImport(items, ent);

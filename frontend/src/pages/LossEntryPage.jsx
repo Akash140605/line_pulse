@@ -25,7 +25,7 @@ import { FileUp, Save, Plus, Trash2, X, ListChecks, ChevronLeft, ChevronRight, C
 import useMediaQuery from '../hooks/useMediaQuery';
 import { api } from '../api';
 import { DEPTS } from '../components/AuthGate';
-import { RW_DEPTS, RW_CATS, rwDept, rwCat } from '../utils/reworkLists';
+import { RW_DEPTS, RW_CATS, rwDept, rwCat, rwKeep } from '../utils/reworkLists';
 import { guessDept } from '../utils/deptRules';
 const PLANT_DEPTS = DEPTS;   // the departments of the RCA logins (the HourDialog has its own DEPTS of the reason master)
 import { useAllLineSettings } from '../hooks/useLineSettings';
@@ -256,8 +256,8 @@ export default function LossEntryPage({ canEdit = false, isAdmin = false, mode =
         {L && (
           <div className="lp-le-day flex flex-wrap gap-2 text-fs-13" aria-label="Day so far">
             {/* 24-11-2026: line and date are in the filter strip above — not repeated here */}
-            {!QM && <span className="rounded-md bg-slate-100 px-2 py-0.5">Target <b className="font-mono">{TG.day ? nf(TG.day) : '—'} pcs</b></span>}
-            <span className="rounded-md bg-slate-100 px-2 py-0.5">Made <b className="font-mono">{nf(L.total.qty)} pcs</b></span>
+            {!QM && <span className="rounded-md bg-slate-100 px-2 py-0.5">Target <b className="font-mono">{TG.day ? nf(TG.day) : '—'} qty</b></span>}
+            <span className="rounded-md bg-slate-100 px-2 py-0.5">Made <b className="font-mono">{nf(L.total.qty)} qty</b></span>
             <span className="rounded-md bg-slate-100 px-2 py-0.5" aria-label="Last scan">Last scan <b className="font-mono">{lastShow ? lastShow.slice(11, 16) : '—'}</b></span>
             {!QM && L.mp != null && <span className="rounded-md bg-slate-100 px-2 py-0.5" title="Manpower on the line (morning entry)">MP <b className="font-mono">{nf(L.mp)}{L.stdMp ? ` / ${nf(L.stdMp)}` : ''}</b></span>}
             {/* 23-11-2026: the time lost against std (from the scans, model by model) and the loss already written — two numbers, never mixed */}
@@ -269,14 +269,14 @@ export default function LossEntryPage({ canEdit = false, isAdmin = false, mode =
                 return left > 0 ? <span className="lp-le-warn rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-900" title="Minutes lost against std in the hours that still need a reason (an hour that made its target or lost no time is left out)">To explain <b className="font-mono">{left} min</b></span> : null; })()}
             </>); })()}
             {!QM && <span className="rounded-md bg-slate-100 px-2 py-0.5" title="Whole day so far: Availability = run time ÷ working time">Availability <b className="font-mono">{pct(L.total.A)}</b></span>}
-            {!QM && <span className="rounded-md bg-slate-100 px-2 py-0.5" title="Whole day so far: OLE = std time of the pieces ÷ working time (an hour above std makes up for a slower one here; the hours list shows each hour)">OLE <b className="font-mono">{pct(L.total.ole)}</b></span>}
-            {QM && L.total.rejects > 0 && <span className="rounded-md bg-slate-100 px-2 py-0.5">Rejection <b className="font-mono">{nf(L.total.rejects)} pcs</b></span>}
-            {QM && <span className="rounded-md bg-slate-100 px-2 py-0.5">Rework <b className="font-mono">{nf(L.total.rework)} pcs</b></span>}
-            {QM && <span className="rounded-md bg-slate-100 px-2 py-0.5">Dismantled <b className="font-mono">{nf(L.rows.reduce((a, r) => a + r.e.rework.reduce((x, y) => x + (Number(y.dismantle) || 0), 0), 0))} pcs</b></span>}
+            {!QM && <span className="rounded-md bg-slate-100 px-2 py-0.5" title="Whole day so far: OLE = std time of the qty ÷ working time (an hour above std makes up for a slower one here; the hours list shows each hour)">OLE <b className="font-mono">{pct(L.total.ole)}</b></span>}
+            {QM && L.total.rejects > 0 && <span className="rounded-md bg-slate-100 px-2 py-0.5">Rejection <b className="font-mono">{nf(L.total.rejects)} qty</b></span>}
+            {QM && <span className="rounded-md bg-slate-100 px-2 py-0.5">Rework <b className="font-mono">{nf(L.total.rework)} qty</b></span>}
+            {QM && <span className="rounded-md bg-slate-100 px-2 py-0.5">Dismantled <b className="font-mono">{nf(L.rows.reduce((a, r) => a + r.e.rework.reduce((x, y) => x + (Number(y.dismantle) || 0), 0), 0))} qty</b></span>}
             {QM && <span className="rounded-md bg-slate-100 px-2 py-0.5">Quality <b className="font-mono">{pct(L.total.Q)}</b></span>}
             {date === today && (dirty
               ? <span className="rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-900" title="The numbers are not read again while an hour has changes that are not saved">Not saved — live update paused</span>
-              : <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800" title="Live — pieces and time are read again every 20 s, without reloading the page" aria-label="Live">● {D.updatedAt ? `${String(D.updatedAt.getHours()).padStart(2, '0')}:${String(D.updatedAt.getMinutes()).padStart(2, '0')}` : 'Live'}</span>)}
+              : <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800" title="Live — qty and time are read again every 20 s, without reloading the page" aria-label="Live">● {D.updatedAt ? `${String(D.updatedAt.getHours()).padStart(2, '0')}:${String(D.updatedAt.getMinutes()).padStart(2, '0')}` : 'Live'}</span>)}
           </div>
         )}
         {L && <ClosedNote L={L} today={date === today} className="mt-3" />}
@@ -284,7 +284,7 @@ export default function LossEntryPage({ canEdit = false, isAdmin = false, mode =
       </section>
 
       {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}
-      {!L && !D.err && <PageLoader label={`Reading Line ${line}`} sub="Hours, pieces and entries of the day" />}
+      {!L && !D.err && <PageLoader label={`Reading Line ${line}`} sub="Hours, qty and entries of the day" />}
       {L && L.ok && three && selRow && (
         <div className="grid items-start gap-3" style={{ gridTemplateColumns: sideHours ? `minmax(0,1fr) ${wideScreen ? 250 : 220}px` : 'minmax(0,1fr)' }}>
           {!sideHours && <HourSlots strip auto={autoNL} L={L} sel={selRow.hour} onPick={(h) => { if (h !== selRow.hour) go(() => setSel(h))(); }} TG={TG} has={hasEntry} QM={QM} noRun={noRun} lastAt={lastShow} />}
@@ -350,7 +350,8 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
   // 27-11-2026: never empty — the defect master's department, else the rule (category, then the words of the defect)
   const deptOfRow0 = (g) => (defectsAt(g.station).find((x) => x.reason === String(g.reason || '').trim()) || {}).dept || guessDept(kind, g.reason, g.cat);
   const deptOfRow = (g) => rwDept(deptOfRow0(g));   // 07-12-2026: only the plant's nine departments ('' → chosen by hand)
-  const start = useMemo(() => gridFromRows(L.rows, kind), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 07-12-2026: a saved department that is not one of the plant's nine (e.g. Quality) is not kept as a default → chosen again
+  const start = useMemo(() => gridFromRows(L.rows, kind).map((g) => ({ ...g, dept: rwKeep(g.dept) })), []); // eslint-disable-line react-hooks/exhaustive-deps
   const seq = useRef(start.length);
   // 25-11-2026: one model at a time (chips above the grid): only its rows and only the hours it ran — many hours at once
   const [fm, setFm] = useState(model0 && models.includes(model0) ? model0 : '');
@@ -432,7 +433,7 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
   const th = 'border-b border-slate-200 bg-[#DCE6F2] px-1 py-1 text-fs-12 font-extrabold text-[#1F3864]';
   const footer = (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-fs-13 text-slate-700">Total <b className="font-mono text-red-700">{nf(total)}</b> pcs · {entries.length ? <b>{entries.length} hour{entries.length > 1 ? 's' : ''} changed</b> : 'nothing changed'}</span>
+      <span className="text-fs-13 text-slate-700">Total <b className="font-mono text-red-700">{nf(total)}</b> qty · {entries.length ? <b>{entries.length} hour{entries.length > 1 ? 's' : ''} changed</b> : 'nothing changed'}</span>
       {err && <span role="alert" className="rounded bg-red-50 px-2 py-1 text-fs-13 font-bold text-red-700">{err}</span>}
       <span className="ml-auto" />
       <button type="button" onClick={close} className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-fs-14 font-bold text-slate-700 hover:bg-slate-50">Cancel</button>
@@ -440,7 +441,7 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
     </div>
   );
   return (
-    <MesDrawer title={`${KL} · many hours · Line ${line}`} sub={`${dmy(date)} · as the rework report: one row per stage, model and defect · the pieces under each hour · ${kind === 'rejects' ? 'rework' : 'rejection'} of the hours stays as it is`} icon={ListChecks} onClose={close} label={`${KL} of all hours`} width={96} bodyClass="p-3" footer={footer} excel={false}>
+    <MesDrawer title={`${KL} · many hours · Line ${line}`} sub={`${dmy(date)} · as the rework report: one row per stage, model and defect · the qty under each hour · ${kind === 'rejects' ? 'rework' : 'rejection'} of the hours stays as it is`} icon={ListChecks} onClose={close} label={`${KL} of all hours`} width={96} bodyClass="p-3" footer={footer} excel={false}>
       {onKind && (
         <div className="mb-2 inline-flex rounded-lg border border-slate-300 p-0.5" role="group" aria-label="Kind">
           {[['rework', 'Rework'], ['rejects', 'Rejection']].map(([k, t]) => (
@@ -454,7 +455,7 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
         <button type="button" aria-pressed={!fm} onClick={() => pickModel('')} className={`rounded-full border px-2.5 py-1 text-fs-12 font-bold ${!fm ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>All models · all hours</button>
         {models.map((m) => {
           const pcs = Object.values(mq[m] || {}).reduce((a, v) => a + v, 0); const nh = Object.values(mq[m] || {}).filter((v) => v > 0).length;
-          return <button key={m} type="button" data-testid="rg-model" aria-pressed={fm === m} onClick={() => pickModel(m)} title={`${m}: ${nf(pcs)} pcs in ${nh} hour${nh > 1 ? 's' : ''} — fill its rework of all those hours at once`} className={`rounded-full border px-2.5 py-1 text-fs-12 font-bold ${fm === m ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>{m} <span className={fm === m ? 'text-blue-100' : 'text-slate-500'}>· {nh} h · {nf(pcs)}</span></button>;
+          return <button key={m} type="button" data-testid="rg-model" aria-pressed={fm === m} onClick={() => pickModel(m)} title={`${m}: ${nf(pcs)} qty in ${nh} hour${nh > 1 ? 's' : ''} — fill its rework of all those hours at once`} className={`rounded-full border px-2.5 py-1 text-fs-12 font-bold ${fm === m ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>{m} <span className={fm === m ? 'text-blue-100' : 'text-slate-500'}>· {nh} h · {nf(pcs)}</span></button>;
         })}
       </div>
       {stagesIn.length > 0 && (
@@ -478,9 +479,9 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
               <th className={`${th} text-left`} style={{ minWidth: 112 }} title="Department responsible — filled from the defect, change it if needed">Department</th>
               <th className={`${th} text-left`} style={{ minWidth: 104 }}>Cause</th>
               <th className={`${th} text-left`} style={{ minWidth: 104 }}>Action</th>
-              {cols.map((h) => <th key={h} className={`${th} text-center font-mono`} style={{ minWidth: 40 }} title={`${p2(h)}:00–${p2(h + 1)}:00 · ${nf(fm ? mq[fm]?.[h] || 0 : made[h])} pcs ${fm ? `of ${fm} ` : ''}made`}>{p2(h)}<div className="text-fs-10 font-semibold text-slate-500">{nf(fm ? mq[fm]?.[h] || 0 : made[h])}</div></th>)}
+              {cols.map((h) => <th key={h} className={`${th} text-center font-mono`} style={{ minWidth: 40 }} title={`${p2(h)}:00–${p2(h + 1)}:00 · ${nf(fm ? mq[fm]?.[h] || 0 : made[h])} qty ${fm ? `of ${fm} ` : ''}made`}>{p2(h)}<div className="text-fs-10 font-semibold text-slate-500">{nf(fm ? mq[fm]?.[h] || 0 : made[h])}</div></th>)}
               <th className={`${th} text-right`}>Total</th>
-              <th className={`${th} text-center`} title="Pieces of the row dismantled">Dism. pcs</th>
+              <th className={`${th} text-center`} title="Qty of the row dismantled">Dism. qty</th>
               <th className={th} aria-label="Remove" />
             </tr>
           </thead>
@@ -540,7 +541,7 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
                     if (!run && !n(v)) return <td key={h} className="px-0.5 py-0.5"><div className="grid h-8 place-items-center rounded bg-slate-100 text-fs-11 text-slate-400" title={`${g.model} did not run ${p2(h)}:00–${p2(h + 1)}:00`}>·</div></td>;
                     return (
                       <td key={h} className="px-0.5 py-0.5">
-                        <input data-rg={`${vi}:${k}`} aria-label={`Row ${i + 1} ${p2(h)}:00 pieces`} inputMode="numeric" value={v === 0 ? '' : v} placeholder={g.model && mq[g.model]?.[h] ? String(mq[g.model][h]) : ''} title={g.model && mq[g.model]?.[h] ? `${g.model}: ${mq[g.model][h]} pcs made ${p2(h)}:00–${p2(h + 1)}:00` : undefined}
+                        <input data-rg={`${vi}:${k}`} aria-label={`Row ${i + 1} ${p2(h)}:00 pieces`} inputMode="numeric" value={v === 0 ? '' : v} placeholder={g.model && mq[g.model]?.[h] ? String(mq[g.model][h]) : ''} title={g.model && mq[g.model]?.[h] ? `${g.model}: ${mq[g.model][h]} qty made ${p2(h)}:00–${p2(h + 1)}:00` : undefined}
                           onChange={(e) => setQ(i, h, e.target.value)} onKeyDown={(e) => onKey(e, vi, k)} onPaste={(e) => onPaste(e, vi, k)} onFocus={(e) => e.target.select()}
                           className={`h-8 w-full rounded border text-center font-mono text-fs-14 font-bold lp-rg-box focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${over ? 'border-red-500 bg-red-50 text-red-700' : n(v) ? 'border-blue-300 bg-blue-50 text-slate-900' : 'border-slate-200 bg-white text-slate-900'}`} />
                       </td>
@@ -549,12 +550,12 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
                   <td className="px-1.5 text-right font-mono font-extrabold text-slate-900">{nf(rowSum(g))}</td>
                   <td className="px-0.5 text-center">
                     {/* 25-11-2026: how many of the row's pieces were dismantled (all of them for a dismantle defect; change it) */}
-                    <input aria-label={`Row ${i + 1} dismantled pieces`} inputMode="numeric" title="Pieces of this row dismantled (0 – the row's total)" value={g.disAll ? String(rowSum(g) || '') : g.disN ?? ''} placeholder="0"
+                    <input aria-label={`Row ${i + 1} dismantled pieces`} inputMode="numeric" title="Qty of this row dismantled (0 – the row's total)" value={g.disAll ? String(rowSum(g) || '') : g.disN ?? ''} placeholder="0"
                       onChange={(e) => set(i, { disN: e.target.value.replace(/[^0-9]/g, '').slice(0, 4), disAll: false, disSet: true })} onFocus={(e) => e.target.select()}
                       className={`lp-rg-box h-8 w-12 rounded border text-center font-mono text-fs-13 font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${bad(i) && !g.disAll && Number(g.disN) > rowSum(g) ? 'border-red-500 bg-red-50 text-red-700' : (g.disAll ? rowSum(g) : Number(g.disN)) > 0 ? 'border-red-300 bg-red-50 text-red-700' : 'border-slate-200 bg-white text-slate-900'}`} />
                   </td>
                   <td className="px-0.5 text-center">
-                    <button type="button" aria-label={`Remove row ${i + 1}`} title="Remove the row (its pieces of every hour)" onClick={() => setGrid((x) => x.filter((_, j) => j !== i))} className="grid h-8 w-8 place-items-center rounded text-slate-500 hover:bg-red-50 hover:text-red-700"><Trash2 size={15} aria-hidden /></button>
+                    <button type="button" aria-label={`Remove row ${i + 1}`} title="Remove the row (its qty of every hour)" onClick={() => setGrid((x) => x.filter((_, j) => j !== i))} className="grid h-8 w-8 place-items-center rounded text-slate-500 hover:bg-red-50 hover:text-red-700"><Trash2 size={15} aria-hidden /></button>
                   </td>
                 </tr>
               );
@@ -572,7 +573,7 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" data-testid="rg-add" onClick={() => setGrid((g) => [...g, blankRow(fs || vis[vis.length - 1]?.[0].station || g[g.length - 1]?.station || '')])} className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-300 bg-blue-50 px-3 text-fs-13 font-bold text-blue-800 hover:bg-blue-100"><Plus size={14} aria-hidden /> Add row{fm ? ` (${fm})` : ''}</button>
-        <span className="text-fs-12 text-slate-600">Grey box = the model did not run that hour · the faint number = its pieces in the hour · cause / action: choose a suggestion (plant MIS) or write · Enter = next row · paste a block from Excel into a box · the small number under the hour = pieces made · columns as the rework report: stage · model · category · defect · cause · action · hours</span>
+        <span className="text-fs-12 text-slate-600">Grey box = the model did not run that hour · the faint number = its qty in the hour · cause / action: choose a suggestion (plant MIS) or write · Enter = next row · paste a block from Excel into a box · the small number under the hour = qty made · columns as the rework report: stage · model · category · defect · cause · action · hours</span>
       </div>
     </MesDrawer>
   );
@@ -614,7 +615,7 @@ function HourSlots({ auto = () => false, L, sel, onPick, has, QM = false, noRun 
               <button key={r.hour} type="button" disabled={r.future} onClick={() => onPick(r.hour)} aria-pressed={on} aria-label={`Hour ${p2(r.hour)}:00 ${t.toLowerCase()}`}
                 className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-left disabled:cursor-default ${on ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600' : r.future ? 'border-slate-200 opacity-60' : 'border-slate-200 hover:bg-slate-50'}`}>
                 <span className={`block font-mono text-fs-14 ${on ? 'font-extrabold text-blue-900' : 'font-bold text-slate-900'}`}>{p2(r.hour)}–{p2(r.hour + 1)}</span>
-                {!r.future && <span className="block whitespace-nowrap text-fs-12 text-slate-600">{nf(r.qty)}{!QM && TG.by[r.hour] != null ? ` / ${nf(TG.by[r.hour])}` : ''} pcs</span>}
+                {!r.future && <span className="block whitespace-nowrap text-fs-12 text-slate-600">{nf(r.qty)}{!QM && TG.by[r.hour] != null ? ` / ${nf(TG.by[r.hour])}` : ''} qty</span>}
                 <span className={`mt-0.5 inline-block rounded border px-1.5 text-fs-11 font-extrabold ${c}`}>{t}</span>
               </button>
             );
@@ -689,7 +690,7 @@ function HourTiles({ auto = () => false, L, canEdit, onFill, QM = false, TG = { 
               <div className="mt-1 flex items-start justify-between gap-2 text-fs-14 text-slate-700">
                 <span className="min-w-0 break-words font-mono font-semibold">{r.models.length ? r.models.map((m) => m.model).join(', ') : <span className="font-sans font-normal text-slate-500">No scans</span>}</span>
                 <span className="shrink-0 text-right">
-                  <span className="block font-mono text-fs-16 font-extrabold text-slate-900">{nf(r.qty)}{!QM && TG.by[r.hour] != null ? <span className="text-fs-13 font-bold text-slate-500"> / {nf(TG.by[r.hour])}</span> : ''} pcs</span>
+                  <span className="block font-mono text-fs-16 font-extrabold text-slate-900">{nf(r.qty)}{!QM && TG.by[r.hour] != null ? <span className="text-fs-13 font-bold text-slate-500"> / {nf(TG.by[r.hour])}</span> : ''} qty</span>
                   {oleH != null && <span className={`block font-mono text-fs-13 font-bold ${oleH >= okFrom() ? 'text-emerald-700' : oleH >= watchFrom() ? 'text-amber-700' : 'text-red-700'}`} title="OLE of this hour">OLE {Math.round(oleH * 100)}%</span>}
                   {!QM && LOST[r.hour] > 0 && <span className="block font-mono text-fs-13 font-bold text-red-700" title="Minutes lost against std in this hour, model by model (from the scans)">Lost {LOST[r.hour]}′ vs std</span>}
                 </span>
@@ -721,7 +722,7 @@ function DayOffDialog({ L, line, date, reasons, onClose, onSaved }) {
   return (
     <MesDrawer title="Line off all day" sub={`${L.name} · ${dmy(date)}`} icon={CalendarOff} onClose={onClose} label={`Line off all day Line ${line}`} method="center" width={34} canExpand={false}>
         <div className="flex flex-col gap-3 px-5 py-4">
-          {made && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-fs-13 font-semibold text-amber-900">{L.name} made {nf(L.total.qty)} pcs on {dmy(date)}</p>}
+          {made && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-fs-13 font-semibold text-amber-900">{L.name} made {nf(L.total.qty)} qty on {dmy(date)}</p>}
           <div role="radiogroup" aria-label="Reason" className="grid gap-1.5 sm:grid-cols-2">
             {reasons.map((r) => (
               <button key={r} type="button" role="radio" aria-checked={reason === r} onClick={() => setReason(r)} className={`rounded-lg border px-3 py-2 text-left text-fs-14 font-semibold ${reason === r ? 'border-blue-700 bg-blue-50 text-blue-900 ring-1 ring-blue-700' : 'border-slate-300 bg-white text-slate-700 hover:border-blue-400'}`}>{r}</button>
@@ -798,7 +799,7 @@ function DayLostByModel({ L, date, nowMin, lastScanHour = null, DS }) {
       </div>
       {/* 23-11-2026: how each number is made, in one line */}
       <p className="mt-2 text-fs-12 text-slate-500" data-testid="lost-how">
-        <b>Run</b> = minutes the model was on the line (from one scan to the next) · <b>Std time</b> = pieces × std cycle ·
+        <b>Run</b> = minutes the model was on the line (from one scan to the next) · <b>Std time</b> = qty × std cycle ·
         <b> Lost vs std</b> = Run − Std time, model by model (a model faster than its std does not cover a slower one) ·
         <b> Not explained</b> = Lost − loss entered · hour <b>target</b> = Σ Run ÷ std cycle of each model with a cycle time.
       </p>
@@ -825,7 +826,7 @@ function LostVsStd({ mt, leftOf, fillAll, scanFail, autoRows = 0 }) {
       </div>
       {open && (
         <table className="w-full border-t border-red-100 text-fs-13 tabular-nums" aria-label="Lost time by model">
-          <thead><tr className="text-left text-fs-11 font-bold text-slate-500"><th className="px-3 py-1">Model</th><th className="px-1 text-right">Pcs</th><th className="px-1 text-right">Run</th><th className="px-1 text-right">Std</th><th className="px-1 text-right">Lost</th><th className="px-3 text-right">To explain</th></tr></thead>
+          <thead><tr className="text-left text-fs-11 font-bold text-slate-500"><th className="px-3 py-1">Model</th><th className="px-1 text-right">Qty</th><th className="px-1 text-right">Run</th><th className="px-1 text-right">Std</th><th className="px-1 text-right">Lost</th><th className="px-3 text-right">To explain</th></tr></thead>
           <tbody>
             {mt.rows.map((t) => {
               const l = leftOf(t.model);
@@ -898,7 +899,8 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
   // 25-11-2026: no empty row per model to start with — only the models that lost time get a row (filled from the scans);
   // an hour that met its target starts empty (Quick add / Add loss when there was a loss)
   const lossStart = QM ? start.losses : start.losses.length ? start.losses : [];
-  const [f, setF] = useState(() => ({ stops: start.stops, losses: lossStart, rejects: start.rejects, rework: start.rework, note: start.note }));
+  // 07-12-2026: a saved department that is not one of the plant's nine (e.g. Quality) is not kept as a default → chosen again
+  const [f, setF] = useState(() => ({ stops: start.stops, losses: lossStart, rejects: start.rejects.map((x) => ({ ...x, dept: rwKeep(x.dept) })), rework: start.rework.map((x) => ({ ...x, dept: rwKeep(x.dept) })), note: start.note }));
   // 23-11-2026: a change made by the user (not the minutes filled from the scans) marks the hour "not saved": the page
   // stops reading the line again under the form until it is saved or undone
   const [touched, setTouched] = useState(false);
@@ -1088,7 +1090,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
     if (noModel) { setErr('Choose the model of every loss row.'); return; }
     if (noStation) { setErr('Choose the quality station (LQC, FQC, leak test …) of every rejection / rework row.'); return; }
     if (['rejects', 'rework'].some((key) => f[key].some((row) => Number(row.qty) > 0 && !String(row.dept || '').trim() && (row.manual || !qDept(key, row))))) { setErr('Choose the department of every rejection / rework row.'); return; }   // 07-12-2026
-    if (['rejects', 'rework'].some((key) => f[key].some((row) => Number(row.dismantle) > Number(row.qty)))) { setErr('Dismantled pieces cannot be more than the rejected / reworked pieces of the row.'); return; }
+    if (['rejects', 'rework'].some((key) => f[key].some((row) => Number(row.dismantle) > Number(row.qty)))) { setErr('Dismantled qty cannot be more than the rejected / reworked qty of the row.'); return; }
     const pick = (key, num) => f[key].filter((row) => Number(row[num]) > 0).map((row) => ({ ...(num === 'qty' ? { station: row.station || '' } : {}), model: row.model, reason: row.manual ? row.reason.trim() : row.reason, ...(row.manual ? { dept: String(row.dept || '').trim() } : num === 'qty' ? { dept: String(row.dept || '').trim() || qDept(key, row) } : String(row.dept || '').trim() ? { dept: String(row.dept).trim() } : {}),   /* 07-12-2026: a department changed on a loss row is sent too */ [num]: Number(row[num]), ...(key === 'losses' && String(row.part || '').trim() ? { part: String(row.part).trim() } : {}),
       // 20-11-2026: quality row — category, root cause, action, pieces dismantled
       ...(num === 'qty' ? { ...(row.cat ? { cat: row.cat } : {}), ...(String(row.cause || '').trim() ? { cause: String(row.cause).trim() } : {}), ...(String(row.action || '').trim() ? { action: String(row.action).trim() } : {}), ...(row.brand ? { brand: row.brand } : {}), ...(Number(row.dismantle) > 0 ? { dismantle: Math.min(Number(row.qty), Math.round(Number(row.dismantle))) } : {}) } : {}) }));
@@ -1202,7 +1204,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                         title={row.auto ? 'Filled automatically from the scans — type to change it' : undefined} data-auto={row.auto && Number(row[num]) > 0 ? '1' : undefined}
                         style={row.auto && Number(row[num]) > 0 ? { background: '#f0f9ff', borderColor: '#38bdf8', color: '#0c4a6e' } : undefined}
                         className={`${cell} col-span-2 text-center font-mono text-fs-16 font-extrabold sm:col-span-1`} />);
-                  const need = station ? [!row.station && 'station', !row.model && 'model', !row.reason && 'defect', !(Number(row[num]) > 0) && 'qty', row.manual && !String(row.dept || '').trim() && 'department'].filter(Boolean)
+                  const need = station ? [!row.station && 'station', !row.model && 'model', !row.reason && 'defect', !(Number(row[num]) > 0) && 'qty', !String(row.dept || '').trim() && (row.manual || (row.reason && !qDept(key, row))) && 'department'].filter(Boolean)
                     : card ? [!idle && !row.model && 'model', !row.reason && 'reason', !(Number(row[num]) > 0) && 'minutes', row.manual && !String(row.dept || '').trim() && 'department'].filter(Boolean) : [];
                   // 07-12-2026: a defect that is not in the list yet — written by hand, with its department
                   const newDef = freeOf(station) && !row.manual ? <button type="button" data-testid="q-newdef" className="lp-qf-x" title={station ? 'A defect that is not in the list: write it, and choose its department' : 'A reason that is not in the list: write it, and choose its department'}
@@ -1350,7 +1352,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => addRow(key, num)} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-fs-14 font-bold text-blue-700 hover:bg-blue-50"><Plus size={16} aria-hidden /> {add}</button>
             {/* 07-12-2026: scan each piece — its model is found from the label, a row of 1 or +1 on that model's row */}
-            {station && <ScanPiece line={L.line} hour={r.models} day={dayMs} label={key === 'rework' ? 'Scan reworked piece' : 'Scan rejected piece'}
+            {station && <ScanPiece line={L.line} hour={r.models} day={dayMs} label={key === 'rework' ? 'Scan barcode · rework qty' : 'Scan barcode · rejection qty'}
               onModel={(m) => edit((x) => ({ ...x, [key]: addScannedPiece(x[key], m, () => blank(num, x[key][x[key].length - 1]?.station || '')).rows }))} />}
             {/* 25-11-2026: the rework of one model in all the hours it ran, at once (Quality entry → rework grid) */}
             {(key === 'rework' || key === 'rejects') && onManyHours && (
@@ -1450,7 +1452,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
         {/* foot: always visible */}
         <div style={inline ? { bottom: 28 } : undefined} className={`shrink-0 border-t border-slate-200 bg-white px-4 py-2 sm:px-5${inline ? ' sticky z-20 rounded-b-xl shadow-[0_-6px_14px_-10px_rgba(15,23,42,0.45)]' : ''}`}>
           {err && <div role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
-          {!err && tooMany && <div className="mb-2 text-fs-12 font-semibold text-amber-800">A rejection / rework row has more pieces than were made in this hour — check the number.</div>}
+          {!err && tooMany && <div className="mb-2 text-fs-12 font-semibold text-amber-800">A rejection / rework row has more qty than were made in this hour — check the number.</div>}
           <div className="flex flex-wrap items-center justify-end gap-2">
             {/* 24-11-2026: the note sits in the foot, beside the buttons */}
             <input className={`${inp} mr-auto h-10 min-w-0 flex-1 text-fs-15`} style={{ minWidth: 200 }} aria-label="Note" placeholder="Note (optional)" maxLength={300} value={f.note} onChange={(e) => edit((x) => ({ ...x, note: e.target.value }))} />

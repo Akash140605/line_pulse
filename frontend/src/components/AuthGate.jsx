@@ -81,7 +81,7 @@ function LoginPage() {
   const [caps, setCaps] = useState(false);
   const capsOf = (e) => { try { setCaps(!!e.getModifierState?.('CapsLock')); } catch { /* old browser */ } };
   const FEAT = [
-    [Radio, 'Live lines', 'Every line hour by hour — pieces, target, running model'],
+    [Radio, 'Live lines', 'Every line hour by hour — qty, target, running model'],
     [Gauge, 'OLE & losses', 'Availability, performance and quality of every line'],
     [ClipboardList, 'Loss & quality entry', 'Idle time, rework and dismantle — hour by hour'],
     [Wrench, 'RCA & CAPA', 'Every loss reaches its department for the root cause'],
@@ -114,7 +114,7 @@ function LoginPage() {
           <div className="lp-login-livechip inline-flex items-center gap-2.5 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-4 py-2 text-fs-16 font-extrabold uppercase tracking-wider text-emerald-200">
             <span className="lp-login-live" aria-hidden /> Live · Washing machine assembly
           </div>
-          <h2 className="lp-login-h2 mt-4 text-fs-40 font-extrabold leading-[1.1]">Every line.<br /><span className="lp-login-shine">Every hour. Every piece.</span></h2>
+          <h2 className="lp-login-h2 mt-4 text-fs-40 font-extrabold leading-[1.1]">Every line.<br /><span className="lp-login-shine">Every hour. Every qty.</span></h2>
           <p className="lp-login-lead mt-3 max-w-xl text-fs-16 text-sky-100/90">Live output, OLE, losses and root cause of every line — one screen for supervisors and management.</p>
           <div className="lp-login-stats mt-5 flex max-w-xl gap-3">
             {STATS.map(([n, suf, lab]) => (

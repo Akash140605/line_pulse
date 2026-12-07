@@ -32,12 +32,12 @@ describe('SAWM KPI report', () => {
     expect([stageOf('Hi-pot / electrical safety'), stageOf('Leak test'), stageOf('Run / performance test'), stageOf('LQC (line quality check)'), stageOf('Pre-Final Inspection'), stageOf('FQC (final quality check)'), stageOf('Sub-assembly')])
       .toEqual([0, 1, 2, 3, 4, 5, null]);
   });
-  it('only days and lines that made pieces', () => {
+  it('only days and lines that made qty', () => {
     const d = make();
     expect(d.map((x) => x.date)).toEqual(['2026-11-02']);
     expect(Object.keys(d[0].lines)).toEqual(['1']);
   });
-  it('plan per model = hour plan shared by pieces; an idle hour (no piece) has no plan (25-11-2026)', () => {
+  it('plan per model = hour plan shared by qty; an idle hour (no qty) has no plan (25-11-2026)', () => {
     const x = make()[0].lines[1];
     // hour 9: mix cycle (150×20 + 50×30) ÷ 200 = 22.5 s → 160 pcs; hour 10 made nothing → no target
     expect(Math.round(x.plan)).toBe(160);

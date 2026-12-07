@@ -9,12 +9,12 @@ describe('model-wise split of the hour target', () => {
   const s = splitHour(r);
   // 16-11-2026: a model without a target gets no share of the target; the hour's target covers only the share of the
   // hour of the models with one (173 of 176 pcs)
-  it('target pcs = working seconds × share × qty ÷ Σ(qty × target cycle) of the models with a target', () => {
+  it('target qty = working seconds × share × qty ÷ Σ(qty × target cycle) of the models with a target', () => {
     const need = 97 * 13 + 76 * 15;
     expect(s[0].plan).toBeCloseTo(3600 * (173 / 176) * 97 / need, 6);
     expect(s[1].plan).toBeCloseTo(3600 * (173 / 176) * 76 / need, 6);
   });
-  it('model without target: no target cycle, no target pcs', () => { expect(s[2].tc).toBe(null); expect(s[2].plan).toBe(null); });
+  it('model without target: no target cycle, no target qty', () => { expect(s[2].tc).toBe(null); expect(s[2].plan).toBe(null); });
   it('model targets add up to the hour target (its share) at the weighted cycle', () => {
     const sum = s.reduce((x, m) => x + (m.plan || 0), 0);
     const wc = (97 * 13 + 76 * 15) / 173;
@@ -44,6 +44,6 @@ describe('model-wise actual cycle of the day', () => {
   it('mean / median of the model\'s own gaps 1–22 s', () => {
     expect(a['7'].valid).toBe(4); expect(a['7'].mean).toBe(13.5); expect(a['7'].median).toBe(13.5); expect(a['7'].few).toBe(false);
   });
-  it('fewer than 10 pieces: shown but marked few', () => { expect(a['9'].few).toBe(true); expect(a['9'].mean).toBe(11.5); });
+  it('fewer than 10 qty: shown but marked few', () => { expect(a['9'].few).toBe(true); expect(a['9'].mean).toBe(11.5); });
   it('other day: nothing', () => { expect(modelActualCycles(models, '2026-10-29')).toEqual({}); });
 });

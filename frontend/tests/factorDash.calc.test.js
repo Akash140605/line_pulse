@@ -40,12 +40,12 @@ describe('availability dashboard', () => {
 
 describe('performance dashboard', () => {
   const P = perfDash(R, ['1', '2']);
-  it('totals: pieces against the plan target, std and actual cycle', () => {
+  it('totals: qty against the plan target, std and actual cycle', () => {
     expect([P.total.qty, P.total.target, P.total.short]).toEqual([700, 780, -80]);
     expect(P.total.std).toBe(20);
     expect(P.total.act).toBeCloseTo((260 * 60) / 700, 6);
   });
-  it('line by line with achievement; line × hour pieces against plan', () => {
+  it('line by line with achievement; line × hour qty against plan', () => {
     const l1 = P.lines.find((l) => l.line === '1');
     expect([l1.qty, l1.target]).toEqual([420, 450]);
     expect(P.heat.find((h) => h.line === '2').by[10]).toEqual({ qty: 100, plan: 150 });

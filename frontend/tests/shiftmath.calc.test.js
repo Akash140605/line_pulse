@@ -28,7 +28,7 @@ describe('takt analysis with the lunch window', () => {
 });
 
 describe('loss: lunch is not loss', () => {
-  it('hour 13 has 30 min available; 50 pcs × 36 s = 30 min used → no loss', () => {
+  it('hour 13 has 30 min available; 50 qty × 36 s = 30 min used → no loss', () => {
     const models = [{ mmId: 1, model: 'A', quantity: summary.totalQuantity, avgActualCycleSeconds: 36, hourly: hours.filter((h) => h.quantity).map((h) => ({ hour: h.hour, quantity: h.quantity })) }];
     const l = buildHourLoss({ summary, models, low: [], stds: { 1: 36 }, settings: S, focusDate: '2026-01-01', now: new Date(2026, 9, 27, 12) });
     const r13 = l.rows.find((r) => r.hour === 13);
@@ -72,7 +72,7 @@ describe('actual cycle of the running model = its continuous run (16-11-2026)', 
     // a run over the tea break and lunch: 10:00 → 14:00 = 240 min − 10 − 30 = 200 min over 1000 gaps = 12 s
     expect(runCycleOf(sh, { runFirst: '2026-11-16 10:00:00', runLast: '2026-11-16 14:00:00', runQty: 1001 })).toBe(12);
   });
-  it('one piece only: no cycle yet; an old server without the run: its average', () => {
+  it('one unit only: no cycle yet; an old server without the run: its average', () => {
     expect(runCycleOf(sh, { runFirst: '2026-11-16 10:00:00', runLast: '2026-11-16 10:00:00', runQty: 1, avgCycle: 14 })).toBe(null);
     expect(runCycleOf(sh, { avgCycle: 14 })).toBe(14);
     expect(runCycleOf(sh, null)).toBe(null);
@@ -113,7 +113,7 @@ describe('Model cycle time over every run of the model', () => {
   it('one run only: as before (this run)', () => {
     expect(runCycleOf(sh, { runFirst: '2026-12-01 09:10:00', lastScan: '2026-12-01 09:11:00', runQty: 3, runs: [['2026-12-01 09:10:00', '2026-12-01 09:11:00', 3]] })).toBe(30);
   });
-  it('a run of one piece adds nothing', () => {
+  it('a run of one unit adds nothing', () => {
     const run = { runFirst: '2026-12-01 09:10:00', lastScan: '2026-12-01 09:11:00', runQty: 3, runs: [['2026-12-01 09:00:00', '2026-12-01 09:00:00', 1], ['2026-12-01 09:10:00', '2026-12-01 09:11:00', 3]] };
     expect(runCycleOf(sh, run)).toBe(30);
   });

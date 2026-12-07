@@ -93,7 +93,7 @@ export function lossSummary(rows, stationList = null) {
         add(dept, deptOfRow(x, kind), f, x[num]);
         add(model, x.model || 'Model not given', f, x[num]);
         const k = `${kind}|${x.reason || 'Not given'}`;
-        const o = reason.get(k) || { kind, name: x.reason || 'Not given', dept: deptOfRow(x, kind), value: 0, unit: num === 'min' ? 'min' : 'pcs', byModel: new Map() };
+        const o = reason.get(k) || { kind, name: x.reason || 'Not given', dept: deptOfRow(x, kind), value: 0, unit: num === 'min' ? 'min' : 'qty', byModel: new Map() };
         o.value += x[num]; reason.set(k, o);
         if (x.model) o.byModel.set(x.model, (o.byModel.get(x.model) || 0) + x[num]);   // 20-11-2026: the models the reason was written on
         if (num === 'qty') {
@@ -386,7 +386,7 @@ export function issuesOf(days) {
           for (const x of list) {
             const it = { date: d.date, line: String(line), kind, reason: x.reason || 'Not given' };
             const k = rcaKey(it);
-            const o = m.get(k) || { ...it, key: k, dept: deptOfRow(x, kind), value: 0, unit: num === 'min' ? 'min' : 'pcs', hours: [], models: [] };
+            const o = m.get(k) || { ...it, key: k, dept: deptOfRow(x, kind), value: 0, unit: num === 'min' ? 'min' : 'qty', hours: [], models: [] };
             o.value += x[num];
             if (!o.hours.includes(r.hour)) o.hours.push(r.hour);
             if (x.model && !o.models.includes(x.model)) o.models.push(x.model);

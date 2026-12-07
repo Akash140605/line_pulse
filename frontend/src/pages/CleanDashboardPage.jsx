@@ -35,8 +35,8 @@ export { useHeaderSlot };
 const MEASURES = {
   ole: { name: 'OLE', what: 'Overall line effectiveness', how: (t) => `A × P × Q = ${pc(t.A)} × ${pc(t.P)} × ${pc(t.Q ?? 1)}` },
   A: { name: 'Availability', what: 'Share of the planned time the line ran', how: (t) => `Run time ÷ Planned time = ${hms(t.actualMin)} ÷ ${hms(t.plannedMin)}` },
-  P: { name: 'Performance', what: 'Std time of the pieces made ÷ the time they took', how: (t) => `Std time ÷ Run time = ${hms(t.stdSec / 60)} ÷ ${hms(t.actualMin)}` },
-  Q: { name: 'Quality', what: 'Good pieces ÷ pieces made', how: (t) => `Good ÷ Made = ${nf(goodOf(t))} ÷ ${nf(t.qty)}` },
+  P: { name: 'Performance', what: 'Std time of the qty made ÷ the time they took', how: (t) => `Std time ÷ Run time = ${hms(t.stdSec / 60)} ÷ ${hms(t.actualMin)}` },
+  Q: { name: 'Quality', what: 'Good qty ÷ qty made', how: (t) => `Good ÷ Made = ${nf(goodOf(t))} ÷ ${nf(t.qty)}` },
 };
 
 /** Overall: one panel — OLE gauge with its formula on the left, A / P / Q beside it (loss strip removed; losses are on each line card). */
@@ -83,7 +83,7 @@ function LineCard({ l, t, pendingN, sel, selLine, onPick }) {
     <section className={`${card} flex min-w-0 flex-col overflow-hidden`} aria-label={`Line ${l} measures`} style={{ borderTop: `4px solid ${LINE_COLOR[l] || '#1D4ED8'}` }}>
       <div className="flex items-center justify-between gap-2 px-3 pt-2">
         <h3 className="text-fs-17 font-extrabold text-slate-900">Line {l}</h3>
-        <span className="text-fs-12 font-semibold text-slate-500">{nf(t.qty)} pcs made</span>
+        <span className="text-fs-12 font-semibold text-slate-500">{nf(t.qty)} qty made</span>
       </div>
       <div className="grid grid-cols-1 gap-0 sm:grid-cols-[auto_minmax(0,1fr)]">
         <button type="button" onClick={() => pick('ole')} aria-pressed={on('ole')} aria-label={`Line ${l} OLE ${pc(t.ole)} — show details`}
@@ -106,7 +106,7 @@ function LineCard({ l, t, pendingN, sel, selLine, onPick }) {
         </div>
       </div>
       <div className="mt-auto grid grid-cols-4 border-t border-slate-200 bg-slate-50/60">
-        {[['lost', 'Lost time', hms(lost(t)), lost(t) > 0], ['loss', 'Idle time', hm2(Math.max(0, t.lossMin || 0)), t.lossMin > 0], t.rejects > 0 ? ['rej', 'Rejection', `${nf(t.rejects)} pcs`, true] : ['rej', 'Rework', `${nf(t.rework || 0)} pcs`, (t.rework || 0) > 0], ['rca', 'RCA open', nf(pendingN), pendingN > 0]].map(([id, label, value, warn]) => (
+        {[['lost', 'Lost time', hms(lost(t)), lost(t) > 0], ['loss', 'Idle time', hm2(Math.max(0, t.lossMin || 0)), t.lossMin > 0], t.rejects > 0 ? ['rej', 'Rejection', `${nf(t.rejects)} qty`, true] : ['rej', 'Rework', `${nf(t.rework || 0)} qty`, (t.rework || 0) > 0], ['rca', 'RCA open', nf(pendingN), pendingN > 0]].map(([id, label, value, warn]) => (
           <button key={id} type="button" onClick={() => pick(id)} aria-pressed={on(id)} aria-label={`Line ${l} ${label} ${value} — show details`}
             className={`flex min-w-0 flex-col border-r border-slate-200 px-2 py-1.5 text-left transition last:border-r-0 ${hl(id)}`}>
             <span className="truncate text-fs-11 font-bold text-slate-500">{label}</span>
@@ -151,7 +151,7 @@ function Drill({ id, R, IDS, oneDay, day, line, setLine, LS, issues, pending, on
     ? hoursOf(day?.byLine, ids).map((h) => ({ k: `${p2(h)}:00`, t: oleSum(ids.map((l) => day?.byLine[l]?.rows.find((r) => r.hour === h))) })).filter((x) => x.t.totalMin > 0 || x.t.qty > 0)
     : R.days.map((d) => ({ k: dmy(d.date).slice(0, 5), t: oleSum(ids.map((l) => d.byLine[l]?.total)) }));
   const data = slots.map((x) => ({ k: x.k, v: cols ? PLOT[id](x.t) : null }));
-  const reasons = id === 'rej' ? LS.reason.filter((x) => x.unit === 'pcs' && x.value > 0)
+  const reasons = id === 'rej' ? LS.reason.filter((x) => x.unit === 'qty' && x.value > 0)
     : id === 'stop' ? LS.reason.filter((x) => x.unit === 'min' && x.value > 0 && x.kind === '-')
       : ['lost', 'loss', 'A'].includes(id) ? LS.reason.filter((x) => x.unit === 'min' && x.value > 0 && x.kind !== '-') : [];
   const maxR = Math.max(1, ...reasons.map((x) => x.value));
@@ -178,7 +178,7 @@ function Drill({ id, R, IDS, oneDay, day, line, setLine, LS, issues, pending, on
               <tbody>{pending.slice(0, 30).map((i) => (
                 <tr key={i.key} className="border-b border-slate-100 last:border-b-0">
                   <td className={td}>{dmy(i.date)}</td><td className={td}>Line {i.line}</td><td className="px-2 text-fs-14">{i.kind === 'loss' ? 'Idle time' : i.kind === 'reject' ? 'Rejection' : 'Rework'}</td>
-                  <td className="px-2 text-fs-14 font-semibold">{i.reason}</td><td className="px-2 text-fs-14">{i.dept}</td><td className={td}>{i.unit === 'min' ? hms(i.value) : `${nf(i.value)} pcs`}</td>
+                  <td className="px-2 text-fs-14 font-semibold">{i.reason}</td><td className="px-2 text-fs-14">{i.dept}</td><td className={td}>{i.unit === 'min' ? hms(i.value) : `${nf(i.value)} qty`}</td>
                 </tr>))}</tbody>
             </table>
             <button type="button" onClick={() => onOpen('rca')} className="mt-2 rounded-md bg-blue-600 px-3 py-1.5 text-fs-13 font-bold text-white hover:bg-blue-700">Open RCA ›</button>
@@ -212,7 +212,7 @@ function Drill({ id, R, IDS, oneDay, day, line, setLine, LS, issues, pending, on
                     <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
                     <XAxis dataKey="k" tick={{ fontSize: 12, fill: '#334155' }} tickLine={false} interval="preserveStartEnd" />
                     <YAxis tick={{ fontSize: 12, fill: '#334155' }} tickLine={false} axisLine={false} width={44} domain={PCT.has(id) ? [0, Math.max(100, Math.ceil(Math.max(0, ...data.map((x) => x.v || 0)) / 25) * 25)] : [0, 'auto']} />
-                    <Tooltip formatter={(v) => [PCT.has(id) ? `${v}%` : id === 'rej' ? `${v} pcs` : hms(v), TITLE[id]]} />
+                    <Tooltip formatter={(v) => [PCT.has(id) ? `${v}%` : id === 'rej' ? `${v} qty` : hms(v), TITLE[id]]} />
                     {PCT.has(id) && <ReferenceLine y={85} stroke="#C00000" strokeDasharray="6 4" />}
                     {PCT.has(id)
                       ? <Area type="monotone" dataKey="v" stroke="#2E75B6" strokeWidth={2.5} fill="#2E75B6" fillOpacity={0.12} isAnimationActive={false}
@@ -233,7 +233,7 @@ function Drill({ id, R, IDS, oneDay, day, line, setLine, LS, issues, pending, on
                 <ol className="mt-1 flex flex-col gap-1.5">
                   {reasons.slice(0, 6).map((x, i) => (
                     <li key={`${x.kind}|${x.name}`}>
-                      <div className="flex items-baseline justify-between gap-2 text-fs-14">{drillTo ? <button type="button" onClick={() => drillTo([{ dim: 'reason', value: x.name }])} className="min-w-0 text-left font-semibold text-blue-800 hover:underline" title="Open in Loss analysis">{i + 1}. {x.name} ›</button> : <span className="min-w-0 font-semibold text-slate-800">{i + 1}. {x.name}</span>}<span className="shrink-0 font-mono font-bold">{x.unit === 'min' ? hms(x.value) : `${nf(x.value)} pcs`}</span></div>
+                      <div className="flex items-baseline justify-between gap-2 text-fs-14">{drillTo ? <button type="button" onClick={() => drillTo([{ dim: 'reason', value: x.name }])} className="min-w-0 text-left font-semibold text-blue-800 hover:underline" title="Open in Loss analysis">{i + 1}. {x.name} ›</button> : <span className="min-w-0 font-semibold text-slate-800">{i + 1}. {x.name}</span>}<span className="shrink-0 font-mono font-bold">{x.unit === 'min' ? hms(x.value) : `${nf(x.value)} qty`}</span></div>
                       <div className="mt-0.5 h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${id === 'stop' ? 'bg-slate-500' : 'bg-red-600'}`} style={{ width: `${(x.value / maxR) * 100}%` }} /></div>
                     </li>
                   ))}
@@ -245,7 +245,7 @@ function Drill({ id, R, IDS, oneDay, day, line, setLine, LS, issues, pending, on
                 <div className="mt-3 text-fs-14 font-bold text-slate-700">By department</div>
                 <ul className="mt-1 flex flex-col gap-1">
                   {depts.map((x) => (
-                    <li key={x.name} className="flex items-baseline justify-between gap-2 rounded-md bg-slate-50 px-2 py-1 text-fs-14">{drillTo ? <button type="button" onClick={() => drillTo([{ dim: 'dept', value: x.name }])} className="text-left font-semibold text-blue-800 hover:underline" title="Open in Loss analysis">{x.name} ›</button> : <span className="font-semibold">{x.name}</span>}<span className="font-mono font-bold">{id === 'rej' ? `${nf(x.rejQty)} pcs` : hms(x.stopMin + x.lossMin)}</span></li>
+                    <li key={x.name} className="flex items-baseline justify-between gap-2 rounded-md bg-slate-50 px-2 py-1 text-fs-14">{drillTo ? <button type="button" onClick={() => drillTo([{ dim: 'dept', value: x.name }])} className="text-left font-semibold text-blue-800 hover:underline" title="Open in Loss analysis">{x.name} ›</button> : <span className="font-semibold">{x.name}</span>}<span className="font-mono font-bold">{id === 'rej' ? `${nf(x.rejQty)} qty` : hms(x.stopMin + x.lossMin)}</span></li>
                   ))}
                 </ul>
               </>

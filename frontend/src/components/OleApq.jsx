@@ -89,7 +89,7 @@ function StageTable({ title, rows, total, label = (x) => x.name, testid }) {
     <div className="mb-3" data-testid={testid}>
       <div className="mb-1 text-fs-13 font-extrabold uppercase tracking-wide text-[#1F3864]">{title}</div>
       <table className="w-full text-fs-14">
-        <thead><tr className="bg-[#1F3864] text-left text-white">{[title.replace(/-wise$/, ''), 'Defect pcs', 'Rejected', 'Rework', 'Dism.', 'Share'].map((h, i) => <th key={h} className={`px-2 py-1.5 font-bold ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+        <thead><tr className="bg-[#1F3864] text-left text-white">{[title.replace(/-wise$/, ''), 'Defect qty', 'Rejected', 'Rework', 'Dism.', 'Share'].map((h, i) => <th key={h} className={`px-2 py-1.5 font-bold ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
         <tbody>
           {rows.map((x, i) => {
             const n = x.rej + x.rwk;
@@ -135,11 +135,11 @@ export function StageFpyHost() {
     const n = s.rej + s.rwk, D = s.detail || {};
     const many = (l) => (l?.length || 0) > 1;
     return (
-      <MesDrawer title={`${s.label || s.name} · ${t.title || 'Quality'}`} sub={`FPY ${yPct(s.fpy)} = 1 − ${nf(n)} defect pcs ÷ ${nf(t.qty)} pcs made`} onClose={() => setT(null)} onBack={() => setSel(null)}
+      <MesDrawer title={`${s.label || s.name} · ${t.title || 'Quality'}`} sub={`FPY ${yPct(s.fpy)} = 1 − ${nf(n)} defect qty ÷ ${nf(t.qty)} qty made`} onClose={() => setT(null)} onBack={() => setSel(null)}
         crumbs={[{ label: 'Stage-wise FPY', onClick: () => setSel(null) }, { label: s.label || s.name }]} label={`Stage ${s.label || s.name}`} width={60} fit minWidth={560}>
         <div className="p-2" data-testid="stage-detail">
           <div className="mb-3 grid grid-cols-3 gap-px overflow-hidden rounded border border-[#D4D4D4] bg-[#D4D4D4] text-center lp-stage-kpis">
-            {[['Defect pcs', nf(n), 'text-[#C00000]'], ['Rejected', nf(s.rej)], ['Rework', nf(s.rwk)], ['Dismantled', nf(s.dis)], ['FPY', yPct(s.fpy), 'text-[#0E6E2E]'], ['Of all defects', allBad > 0 ? `${Math.round((n / allBad) * 1000) / 10}%` : '—']].map(([k, v, c]) => (
+            {[['Defect qty', nf(n), 'text-[#C00000]'], ['Rejected', nf(s.rej)], ['Rework', nf(s.rwk)], ['Dismantled', nf(s.dis)], ['FPY', yPct(s.fpy), 'text-[#0E6E2E]'], ['Of all defects', allBad > 0 ? `${Math.round((n / allBad) * 1000) / 10}%` : '—']].map(([k, v, c]) => (
               <div key={k} className="bg-white px-2 py-1.5"><div className="text-fs-12 font-semibold text-[#555]">{k}</div><div className={`font-mono text-fs-16 font-extrabold ${c || 'text-[#1F3864]'}`}>{v}</div></div>))}
           </div>
           {!n ? <p className="p-3 text-fs-14 text-[#555]">No defect written at this stage in this period — FPY 100%.</p> : (<>
@@ -154,15 +154,15 @@ export function StageFpyHost() {
     );
   }
   return (
-    <MesDrawer title={`Stage-wise FPY · ${t.title || 'Quality'}`} sub={`RTY ${yPct(t.rty)} = product of the FPY of the ${st.filter((x) => x.rty).length} stages · ${nf(t.qty)} pcs made · click a stage for its details`} onClose={() => setT(null)} label="Stage-wise FPY" width={55} fit minWidth={520}>
+    <MesDrawer title={`Stage-wise FPY · ${t.title || 'Quality'}`} sub={`RTY ${yPct(t.rty)} = product of the FPY of the ${st.filter((x) => x.rty).length} stages · ${nf(t.qty)} qty made · click a stage for its details`} onClose={() => setT(null)} label="Stage-wise FPY" width={55} fit minWidth={520}>
       <div className="p-2" data-testid="stage-fpy">
         <div className="mb-2 grid grid-cols-3 gap-px overflow-hidden rounded border border-[#D4D4D4] bg-[#D4D4D4] text-center">
-          {[['Pieces made', nf(t.qty)], ['Right first time', `${nf(Math.max(0, (t.qty || 0) - (t.fpyBad || 0)))} pcs · FPY ${yPct(fpyOf(t))}`], ['RTY', yPct(t.rty)]].map(([k, v]) => (
+          {[['Qty made', nf(t.qty)], ['Right first time', `${nf(Math.max(0, (t.qty || 0) - (t.fpyBad || 0)))} qty · FPY ${yPct(fpyOf(t))}`], ['RTY', yPct(t.rty)]].map(([k, v]) => (
             <div key={k} className="bg-white px-2 py-1.5"><div className="text-fs-12 font-semibold text-[#555]">{k}</div><div className="font-mono text-fs-16 font-extrabold text-[#1F3864]">{v}</div></div>))}
         </div>
         {!st.length ? <p className="p-3 text-fs-14 text-[#555]">No stage set up and no defect written in this period.</p> : (
           <table className="w-full text-fs-14">
-            <thead><tr className="bg-[#1F3864] text-left text-white">{['Stage', 'Defect pcs', 'FPY', 'Top defect', ''].map((h, i) => <th key={h || i} className="px-2 py-1.5 font-bold">{h}</th>)}</tr></thead>
+            <thead><tr className="bg-[#1F3864] text-left text-white">{['Stage', 'Defect qty', 'FPY', 'Top defect', ''].map((h, i) => <th key={h || i} className="px-2 py-1.5 font-bold">{h}</th>)}</tr></thead>
             <tbody>
               {st.map((x) => (
                 <tr key={x.key} role="button" tabIndex={0} data-testid={`stage-row-${x.key}`} title={`${x.label || x.name}: every defect, model, line and day`}
@@ -175,7 +175,7 @@ export function StageFpyHost() {
                   <td className="w-6 px-1 py-1.5 text-right text-fs-16 font-bold text-[#1F3864]" aria-hidden="true">›</td>
                 </tr>))}
             </tbody>
-            <tfoot><tr className="bg-[#F3F3F3] font-bold"><td className="px-2 py-1.5">RTY</td><td className="px-2 py-1.5 text-right font-mono text-[#C00000]">{nf(t.fpyBad || 0)}</td><td className="px-2 py-1.5 text-right font-mono text-[#0E6E2E]">{yPct(t.rty)}</td><td colSpan={2} className="px-2 py-1.5 text-fs-12 font-semibold text-[#555]">FPY of each stage = 1 − its defects ÷ pieces made · RTY = all stage FPYs multiplied{worst ? ` · weakest: ${worst.label || worst.name}` : ''}</td></tr></tfoot>
+            <tfoot><tr className="bg-[#F3F3F3] font-bold"><td className="px-2 py-1.5">RTY</td><td className="px-2 py-1.5 text-right font-mono text-[#C00000]">{nf(t.fpyBad || 0)}</td><td className="px-2 py-1.5 text-right font-mono text-[#0E6E2E]">{yPct(t.rty)}</td><td colSpan={2} className="px-2 py-1.5 text-fs-12 font-semibold text-[#555]">FPY of each stage = 1 − its defects ÷ qty made · RTY = all stage FPYs multiplied{worst ? ` · weakest: ${worst.label || worst.name}` : ''}</td></tr></tfoot>
           </table>)}
       </div>
     </MesDrawer>

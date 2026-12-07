@@ -72,7 +72,7 @@ describe('Method B — continuousRuns / runStd', () => {
   const opts = { minPieces: 3, maxRework: 3, breakSec: 300, minGap: 1, maxGap: 22 };
   const runs = continuousRuns(rows, opts);
 
-  it('splits runs at the first piece, stops, too much rework and day changes', () => {
+  it('splits runs at the first unit, stops, too much rework and day changes', () => {
     expect(runs.map((r) => [r.date, r.startHour, r.pieces, r.valid])).toEqual([
       ['d1', 9, 4, true], ['d1', 9, 3, true], ['d1', 10, 2, false], ['d2', 9, 1, false],
     ]);

@@ -98,7 +98,7 @@ export function gridProblems(grid, made = {}, modelQty = {}, deptOf = null) {
     if (!String(g.reason || '').trim()) p.push({ row: i, text: `Row ${i + 1}: choose the defect` });
     else if (deptOf && !String(g.dept || deptOf(g) || '').trim()) p.push({ row: i, text: `Row ${i + 1}: choose the department` });   // 07-12-2026
     const tot = Object.values(g.q).reduce((x, v) => x + num(v), 0);
-    if (!g.disAll && num(g.disN) > tot) p.push({ row: i, text: `Row ${i + 1}: ${num(g.disN)} dismantled — the row has only ${tot} pcs` });
+    if (!g.disAll && num(g.disN) > tot) p.push({ row: i, text: `Row ${i + 1}: ${num(g.disN)} dismantled — the row has only ${tot} qty` });
   });
   // as the hour form: one row cannot have more pieces than the hour made
   // a row of a model: not more than that model made in the hour (25-11-2026)
@@ -107,7 +107,7 @@ export function gridProblems(grid, made = {}, modelQty = {}, deptOf = null) {
       if (g.q0 && num(g.q0[h]) === num(v)) continue;
       const lim = g.model && modelQty[g.model] ? modelQty[g.model][h] || 0 : made[h];
       if (num(v) > 0 && g.model && modelQty[g.model] && !lim) p.push({ row: i, hour: Number(h), text: `Row ${i + 1}, ${String(h).padStart(2, '0')}:00 — ${g.model} did not run this hour` });
-      else if (lim > 0 && num(v) > lim) p.push({ row: i, hour: Number(h), text: `Row ${i + 1}, ${String(h).padStart(2, '0')}:00 — ${num(v)} pcs, ${g.model && modelQty[g.model] ? g.model : 'the hour'} made only ${lim}` });
+      else if (lim > 0 && num(v) > lim) p.push({ row: i, hour: Number(h), text: `Row ${i + 1}, ${String(h).padStart(2, '0')}:00 — ${num(v)} qty, ${g.model && modelQty[g.model] ? g.model : 'the hour'} made only ${lim}` });
     }
   });
   return p;

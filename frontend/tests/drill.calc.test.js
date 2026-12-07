@@ -42,7 +42,7 @@ describe('facts', () => {
     expect(f[6].rs).toBe(null);                       // no morning entry → no manpower
     expect([f[0].rca, f[1].rca, f[3].rca, f[4].rca]).toEqual(['closed', 'pending', 'submitted', 'na']);
     expect([f[0].note, f[0].by, f[0].part, f[0].model]).toEqual(['motor late', 'sup1', 'Motor', 'WT70']);
-    expect(f[5].unit).toBe('pcs');
+    expect(f[5].unit).toBe('qty');
   });
   it('lines of the login only, period only', () => {
     expect(buildFacts({ entries, start: '2026-10-01', end: '2026-10-31', ids: ['2'] }).map((x) => x.line)).toEqual(['2', '2', '2']);

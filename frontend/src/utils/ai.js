@@ -152,9 +152,9 @@ export function anomalies(ctx) {
     const between = first != null && r.hour > first && r.hour < last;
     const start = first != null ? r.hour < first : ctx.isToday;
     const end = first != null && r.hour > last;
-    if (between) add('bad', 'idle', `No production in ${r.label}`, `0 pcs in a working hour between ${hl(first)} and ${hl(last)}. Probable cause: breakdown, material shortage or manpower. ${ctx.lossByHour[r.hour] ? `${ctx.lossByHour[r.hour]} min recorded in the loss register.` : 'No reason recorded yet — record it in the loss register.'}`, { hour: r.hour });
-    else if (start) add('warn', 'late-start', `Late start: no production in ${r.label}`, `The shift starts at ${fmtMin(ctx.sh.start)}; the first piece came ${first != null ? `in ${hl(first)}` : 'later'}. Check line start-up, material and manpower readiness.`, { hour: r.hour });
-    else if (end && ctx.shiftEndPassed) add('warn', 'early-stop', `No production in ${r.label} (after the last piece)`, `Production stopped after ${hl(last)} before the shift ended at ${fmtMin(ctx.sh.end)}.`, { hour: r.hour });
+    if (between) add('bad', 'idle', `No production in ${r.label}`, `0 qty in a working hour between ${hl(first)} and ${hl(last)}. Probable cause: breakdown, material shortage or manpower. ${ctx.lossByHour[r.hour] ? `${ctx.lossByHour[r.hour]} min recorded in the loss register.` : 'No reason recorded yet — record it in the loss register.'}`, { hour: r.hour });
+    else if (start) add('warn', 'late-start', `Late start: no production in ${r.label}`, `The shift starts at ${fmtMin(ctx.sh.start)}; the first unit came ${first != null ? `in ${hl(first)}` : 'later'}. Check line start-up, material and manpower readiness.`, { hour: r.hour });
+    else if (end && ctx.shiftEndPassed) add('warn', 'early-stop', `No production in ${r.label} (after the last unit)`, `Production stopped after ${hl(last)} before the shift ended at ${fmtMin(ctx.sh.end)}.`, { hour: r.hour });
   }
 
   // 2. weak hours: output far below the day's typical rate
@@ -164,8 +164,8 @@ export function anomalies(ctx) {
       const ratio = r.rate / M;
       if (ratio >= 0.7) continue;
       const causes = causesOf(ctx, r, medCycle);
-      add(ratio < 0.5 ? 'bad' : 'warn', 'low-hour', `Low output in ${r.label}: ${fmtN(r.qty)} pcs (${fmtPct(ratio * 100)} of a normal hour)`,
-        `A normal hour of this day makes about ${fmtN(M * (r.workSec / 3600))} pcs in the same working time. ${causes.length ? `Probable cause: ${causes.join('; ')}.` : 'No stop or cycle change found — check manpower and material flow.'}`,
+      add(ratio < 0.5 ? 'bad' : 'warn', 'low-hour', `Low output in ${r.label}: ${fmtN(r.qty)} qty (${fmtPct(ratio * 100)} of a normal hour)`,
+        `A normal hour of this day makes about ${fmtN(M * (r.workSec / 3600))} qty in the same working time. ${causes.length ? `Probable cause: ${causes.join('; ')}.` : 'No stop or cycle change found — check manpower and material flow.'}`,
         { hour: r.hour, causes, lostPcs: Math.max(0, M * (r.workSec / 3600) - r.qty) });
     }
   }
@@ -198,7 +198,7 @@ export function anomalies(ctx) {
   const behind = rows.filter((r) => r.status === 'behind' && !r.running && r.plan > 0);
   if (behind.length) {
     const short = sum(behind.map((r) => r.plan - r.qty));
-    add(behind.length >= 3 ? 'bad' : 'warn', 'target', `${behind.length} hour${behind.length === 1 ? '' : 's'} below 90% of target`, `${behind.map((r) => `${r.label} (${fmtN(r.qty)}/${fmtN(r.plan)})`).join(', ')}. Short by ${fmtN(short)} pcs in these hours.`);
+    add(behind.length >= 3 ? 'bad' : 'warn', 'target', `${behind.length} hour${behind.length === 1 ? '' : 's'} below 90% of target`, `${behind.map((r) => `${r.label} (${fmtN(r.qty)}/${fmtN(r.plan)})`).join(', ')}. Short by ${fmtN(short)} qty in these hours.`);
   }
 
   // 7. day compared with earlier days
@@ -207,16 +207,16 @@ export function anomalies(ctx) {
     const med = median(prevQ);
     if (!ctx.isToday && ctx.dayQty > 0) {
       const r = ctx.dayQty / med;
-      if (r < 0.8) add('bad', 'history', `Day output ${fmtPct((1 - r) * 100)} below the usual day`, `${fmtN(ctx.dayQty)} pcs vs median ${fmtN(med)} pcs of the ${prevQ.length} earlier days in the period.`);
-      else if (r > 1.15) add('good', 'history', `Strong day: ${fmtPct((r - 1) * 100)} above the usual day`, `${fmtN(ctx.dayQty)} pcs vs median ${fmtN(med)} pcs of the ${prevQ.length} earlier days.`);
+      if (r < 0.8) add('bad', 'history', `Day output ${fmtPct((1 - r) * 100)} below the usual day`, `${fmtN(ctx.dayQty)} qty vs median ${fmtN(med)} qty of the ${prevQ.length} earlier days in the period.`);
+      else if (r > 1.15) add('good', 'history', `Strong day: ${fmtPct((r - 1) * 100)} above the usual day`, `${fmtN(ctx.dayQty)} qty vs median ${fmtN(med)} qty of the ${prevQ.length} earlier days.`);
     } else if (ctx.isToday) {
       const done = rows.filter((r) => !r.running).map((r) => r.hour);
       const hist = done.length ? sum(done.map((h) => histHour(ctx, h) || 0)) : 0;
       const act = sum(rows.filter((r) => !r.running).map((r) => r.qty));
       if (hist > 0 && done.length >= 2) {
         const r = act / hist;
-        if (r < 0.85) add('warn', 'history', `Today is ${fmtPct((1 - r) * 100)} behind the usual pace`, `${fmtN(act)} pcs up to ${hl(done[done.length - 1])} vs ${fmtN(hist)} pcs in the same hours on an average earlier day.`);
-        else if (r > 1.1) add('good', 'history', `Today is ${fmtPct((r - 1) * 100)} ahead of the usual pace`, `${fmtN(act)} pcs up to ${hl(done[done.length - 1])} vs ${fmtN(hist)} pcs on an average earlier day.`);
+        if (r < 0.85) add('warn', 'history', `Today is ${fmtPct((1 - r) * 100)} behind the usual pace`, `${fmtN(act)} qty up to ${hl(done[done.length - 1])} vs ${fmtN(hist)} qty in the same hours on an average earlier day.`);
+        else if (r > 1.1) add('good', 'history', `Today is ${fmtPct((r - 1) * 100)} ahead of the usual pace`, `${fmtN(act)} qty up to ${hl(done[done.length - 1])} vs ${fmtN(hist)} qty on an average earlier day.`);
       }
     }
   }
@@ -225,11 +225,11 @@ export function anomalies(ctx) {
   const slow = ctx.models.map((m) => ({ m, t: targetOf(ctx.targets, m.mmId), c: N(m.avgActualCycleSeconds) }))
     .filter((x) => x.t && x.c && x.c > x.t * 1.1 && (N(x.m.quantity) || 0) >= 20)
     .sort((a, b) => (b.c - b.t) * b.m.quantity - (a.c - a.t) * a.m.quantity).slice(0, 3);
-  if (slow.length) add('warn', 'model', `Model${slow.length === 1 ? '' : 's'} slower than target: ${slow.map((x) => x.m.model).join(', ')}`, slow.map((x) => `${x.m.model}: ${fmtSec(x.c)} vs target ${fmtSec(x.t)} (${fmtN(x.m.quantity)} pcs)`).join('; ') + '.');
+  if (slow.length) add('warn', 'model', `Model${slow.length === 1 ? '' : 's'} slower than target: ${slow.map((x) => x.m.model).join(', ')}`, slow.map((x) => `${x.m.model}: ${fmtSec(x.c)} vs target ${fmtSec(x.t)} (${fmtN(x.m.quantity)} qty)`).join('; ') + '.');
 
   // 9. running model: current speed vs target
   const rc = N(ctx.running?.currentCycle), rt = targetOf(ctx.targets, ctx.running?.mmId);
-  if (ctx.isToday && rc && rt && rc > rt * 1.1) add('warn', 'running', `Running model ${ctx.running.model} is slower than target now`, `Last 20 pieces: ${fmtSec(rc)} per piece vs target ${fmtSec(rt)} (${fmtN(3600 / rc)} vs ${fmtN(pphOf(rt))} pcs/hr).`);
+  if (ctx.isToday && rc && rt && rc > rt * 1.1) add('warn', 'running', `Running model ${ctx.running.model} is slower than target now`, `Last 20 qty: ${fmtSec(rc)} per unit vs target ${fmtSec(rt)} (${fmtN(3600 / rc)} vs ${fmtN(pphOf(rt))} qty/hr).`);
 
   // 10. shortfall without a recorded reason
   const unrec = rows.filter((r) => !r.running && r.plan > 0 && r.plan - r.qty >= Math.max(5, r.plan * 0.1) && !ctx.lossByHour[r.hour]);
@@ -237,7 +237,7 @@ export function anomalies(ctx) {
 
   // 11. production during lunch
   const lq = ctx.td?.total.lunchQty || 0;
-  if (lq > 0) add('info', 'lunch', `${lq} pcs scanned during lunch`, `Lunch ${fmtMin(ctx.sh.lunchStart)}–${fmtMin(ctx.sh.lunchEnd)} has no target; these pieces are counted in the day total only.`);
+  if (lq > 0) add('info', 'lunch', `${lq} qty scanned during lunch`, `Lunch ${fmtMin(ctx.sh.lunchStart)}–${fmtMin(ctx.sh.lunchEnd)} has no target; these qty are counted in the day total only.`);
 
   const order = { bad: 0, warn: 1, info: 2, good: 3 };
   return out.sort((a, b) => order[a.level] - order[b.level] || (a.hour ?? 99) - (b.hour ?? 99));
@@ -278,7 +278,7 @@ export function forecast(ctx) {
   };
   if (!ctx.isToday || ctx.shiftEndPassed) {
     return { state: 'closed', qty, target: planFull, pct: planFull ? (qT / planFull) * 100 : null, diff: planFull != null ? qT - planFull : null, curve: curve(null),
-      text: planFull ? `Day closed at ${fmtN(qty)} pcs — ${fmtPct((qT / planFull) * 100)} of the ${fmtN(planFull)} pcs target (${qT >= planFull ? '+' : '−'}${fmtN(Math.abs(qT - planFull))})${nt ? `; ${fmtN(nt)} pcs of models without a target not counted` : ''}.` : `Day closed at ${fmtN(qty)} pcs (no model targets set).` };
+      text: planFull ? `Day closed at ${fmtN(qty)} qty — ${fmtPct((qT / planFull) * 100)} of the ${fmtN(planFull)} qty target (${qT >= planFull ? '+' : '−'}${fmtN(Math.abs(qT - planFull))})${nt ? `; ${fmtN(nt)} qty of models without a target not counted` : ''}.` : `Day closed at ${fmtN(qty)} qty (no model targets set).` };
   }
   const worked = ctx.rows;
   const elapsed = sum(worked.map((r) => r.workSec));
@@ -317,8 +317,8 @@ export function forecast(ctx) {
   return {
     state: 'live', qty, target: planFull, projected, low, high, rate, recentRate, dayRate, histRest: hist, remainingSec, need, chance, verdict, verdictText: verdict ? words[verdict] : null,
     shortBy: planFull > 0 ? Math.max(0, planFull - pT) : null, curve: curve({ rate: remainingSec > 0 ? restPcs / remH : 0 }),
-    text: `Expected at shift end (${fmtMin(ctx.sh.end)}): about ${fmtN(projected)} pcs (range ${fmtN(low)}–${fmtN(high)}).` +
-      (planFull > 0 ? ` Target ${fmtN(planFull)} pcs → ${words[verdict]}${verdict === 'on-track' ? '' : `; ${need != null ? `${fmtN(need)} pcs/hr needed for the rest of the shift vs ${fmtN(recentRate)} pcs/hr now` : ''}`}.` : ' Set model targets to see the target verdict.'),
+    text: `Expected at shift end (${fmtMin(ctx.sh.end)}): about ${fmtN(projected)} qty (range ${fmtN(low)}–${fmtN(high)}).` +
+      (planFull > 0 ? ` Target ${fmtN(planFull)} qty → ${words[verdict]}${verdict === 'on-track' ? '' : `; ${need != null ? `${fmtN(need)} qty/hr needed for the rest of the shift vs ${fmtN(recentRate)} qty/hr now` : ''}`}.` : ' Set model targets to see the target verdict.'),
   };
 }
 
@@ -356,20 +356,20 @@ export function brief(ctx) {
 
   // ---- headline ----
   const when = ctx.isToday ? 'so far today' : `on ${fmtDay(ctx.focusDate)}`;
-  let headline = `Line ${ctx.line}: ${fmtN(ctx.dayQty)} pcs ${when}`;
-  if (t.plan > 0) headline += ` — ${fmtPct(t.pct)} of the ${ctx.isToday ? 'target up to now' : 'day target'} (${fmtN(t.plan)} pcs, ${t.qty >= t.plan ? '+' : '−'}${fmtN(Math.abs(t.qty - t.plan))}).`;
+  let headline = `Line ${ctx.line}: ${fmtN(ctx.dayQty)} qty ${when}`;
+  if (t.plan > 0) headline += ` — ${fmtPct(t.pct)} of the ${ctx.isToday ? 'target up to now' : 'day target'} (${fmtN(t.plan)} qty, ${t.qty >= t.plan ? '+' : '−'}${fmtN(Math.abs(t.qty - t.plan))}).`;
   else headline += '.';
-  if (fc.state === 'live') headline += ` Forecast at shift end: ${fmtN(fc.projected)} pcs${fc.verdictText ? ` (${fc.verdictText.toLowerCase()})` : ''}.`;
+  if (fc.state === 'live') headline += ` Forecast at shift end: ${fmtN(fc.projected)} qty${fc.verdictText ? ` (${fc.verdictText.toLowerCase()})` : ''}.`;
 
   // ---- sections ----
   const sections = [];
   const prodPts = [];
-  if (t.planFull > 0) prodPts.push(`Day target ${fmtN(t.planFull)} pcs from the model-wise targets${ctx.isToday ? `; target up to now ${fmtN(t.plan)} pcs` : ''}.`);
-  for (const p of td.parts.filter((x) => x.work && x.started)) prodPts.push(`${p.label} (${fmtMin(p.from)}–${fmtMin(p.to)}): ${fmtN(p.qty)} pcs${p.hasPlan ? ` vs ${fmtN(p.plan)} target (${fmtPct(p.pct)})` : ''}${p.done ? '' : ' — running'}.`);
-  if (best) prodPts.push(`Best hour ${best.label}: ${fmtN(best.qty)} pcs (${fmtN(best.rate)} pcs/hr).`);
-  if (worst && worst !== best) prodPts.push(`Weakest hour ${worst.label}: ${fmtN(worst.qty)} pcs (${fmtN(worst.rate)} pcs/hr).`);
-  if (prevMed && !ctx.isToday) prodPts.push(`Usual day in this period: ${fmtN(prevMed)} pcs (median of ${ctx.prevDays.length} earlier days) → this day ${ctx.dayQty >= prevMed ? '+' : '−'}${fmtPct(Math.abs(ctx.dayQty / prevMed - 1) * 100)}.`);
-  if (t.lunchQty > 0) prodPts.push(`${t.lunchQty} pcs were scanned during lunch (no target).`);
+  if (t.planFull > 0) prodPts.push(`Day target ${fmtN(t.planFull)} qty from the model-wise targets${ctx.isToday ? `; target up to now ${fmtN(t.plan)} qty` : ''}.`);
+  for (const p of td.parts.filter((x) => x.work && x.started)) prodPts.push(`${p.label} (${fmtMin(p.from)}–${fmtMin(p.to)}): ${fmtN(p.qty)} qty${p.hasPlan ? ` vs ${fmtN(p.plan)} target (${fmtPct(p.pct)})` : ''}${p.done ? '' : ' — running'}.`);
+  if (best) prodPts.push(`Best hour ${best.label}: ${fmtN(best.qty)} qty (${fmtN(best.rate)} qty/hr).`);
+  if (worst && worst !== best) prodPts.push(`Weakest hour ${worst.label}: ${fmtN(worst.qty)} qty (${fmtN(worst.rate)} qty/hr).`);
+  if (prevMed && !ctx.isToday) prodPts.push(`Usual day in this period: ${fmtN(prevMed)} qty (median of ${ctx.prevDays.length} earlier days) → this day ${ctx.dayQty >= prevMed ? '+' : '−'}${fmtPct(Math.abs(ctx.dayQty / prevMed - 1) * 100)}.`);
+  if (t.lunchQty > 0) prodPts.push(`${t.lunchQty} qty were scanned during lunch (no target).`);
   sections.push({ key: 'production', title: 'Production and target', points: prodPts });
 
   const timePts = [];
@@ -385,7 +385,7 @@ export function brief(ctx) {
   sections.push({ key: 'time', title: 'Time and losses', points: timePts });
 
   const cycPts = [];
-  if (ctx.dayCycle) cycPts.push(`Average cycle ${fmtSec(ctx.dayCycle)} per piece (${fmtN(3600 / ctx.dayCycle)} pcs/hr when running)${rc && t.planFull > 0 ? ` vs target mix ${fmtSec(rc)} (${ctx.dayCycle <= rc ? 'faster' : `${fmtPct((ctx.dayCycle / rc - 1) * 100)} slower`})` : ''}.`);
+  if (ctx.dayCycle) cycPts.push(`Average cycle ${fmtSec(ctx.dayCycle)} per unit (${fmtN(3600 / ctx.dayCycle)} qty/hr when running)${rc && t.planFull > 0 ? ` vs target mix ${fmtSec(rc)} (${ctx.dayCycle <= rc ? 'faster' : `${fmtPct((ctx.dayCycle / rc - 1) * 100)} slower`})` : ''}.`);
   const dayModels = {};
   ctx.td.rows.forEach((r) => (r.models || []).forEach((m) => { dayModels[m.mmId] = dayModels[m.mmId] || { ...m, qty: 0 }; dayModels[m.mmId].qty += m.qty; }));
   const dm = Object.values(dayModels).sort((a, b) => b.qty - a.qty);
@@ -408,18 +408,18 @@ export function brief(ctx) {
   // ---- actions, ranked by pieces they can recover ----
   const actions = [];
   const per = rc || ctx.dayCycle;
-  if (per && ctx.idleSec >= 300) actions.push({ key: 'stops', title: 'Cut line stops', gain: ctx.idleSec / per, detail: `${fmtMins(ctx.idleSec)} of stops = about ${fmtN(ctx.idleSec / per)} pcs. ${reasons[0] ? `Biggest recorded reason: ${reasons[0][0]}.` : 'Record each stop with its reason to find the main cause.'}` });
+  if (per && ctx.idleSec >= 300) actions.push({ key: 'stops', title: 'Cut line stops', gain: ctx.idleSec / per, detail: `${fmtMins(ctx.idleSec)} of stops = about ${fmtN(ctx.idleSec / per)} qty. ${reasons[0] ? `Biggest recorded reason: ${reasons[0][0]}.` : 'Record each stop with its reason to find the main cause.'}` });
   const slowLoss = sum(ctx.rows.filter((r) => r.cycle && r.targetCycle && r.cycle > r.targetCycle && r.qty > 0).map((r) => ((r.cycle - r.targetCycle) * r.qty) / r.targetCycle));
-  if (slowLoss >= 5) actions.push({ key: 'cycle', title: 'Bring the cycle to target', gain: slowLoss, detail: `Hours running slower than the model target cost about ${fmtN(slowLoss)} pcs. Balance the bottleneck station of the slowest model.` });
+  if (slowLoss >= 5) actions.push({ key: 'cycle', title: 'Bring the cycle to target', gain: slowLoss, detail: `Hours running slower than the model target cost about ${fmtN(slowLoss)} qty. Balance the bottleneck station of the slowest model.` });
   const lateRows = ctx.rows.filter((r) => r.qty === 0 && (worked[0] ? r.hour < worked[0].hour : false));
   const lateGain = sum(lateRows.map((r) => r.plan || (typicalRate(ctx) || 0) * (r.workSec / 3600)));
-  if (lateGain >= 5) actions.push({ key: 'start', title: 'Start on time', gain: lateGain, detail: `No production in ${lateRows.map((r) => r.label).join(', ')} — about ${fmtN(lateGain)} pcs. Prepare material and manpower before ${fmtMin(ctx.sh.start)}.` });
+  if (lateGain >= 5) actions.push({ key: 'start', title: 'Start on time', gain: lateGain, detail: `No production in ${lateRows.map((r) => r.label).join(', ')} — about ${fmtN(lateGain)} qty. Prepare material and manpower before ${fmtMin(ctx.sh.start)}.` });
   const gapRows = ctx.rows.filter((r) => r.qty === 0 && !r.running && worked[0] && r.hour > worked[0].hour && r.hour < worked[worked.length - 1].hour);
   const gapGain = sum(gapRows.map((r) => r.plan || (typicalRate(ctx) || 0) * (r.workSec / 3600)));
-  if (gapGain >= 5) actions.push({ key: 'idle-hours', title: 'Remove idle hours', gain: gapGain, detail: `No production in ${gapRows.map((r) => r.label).join(', ')} — about ${fmtN(gapGain)} pcs. Record the reason (breakdown, material, manpower) and fix the cause.` });
+  if (gapGain >= 5) actions.push({ key: 'idle-hours', title: 'Remove idle hours', gain: gapGain, detail: `No production in ${gapRows.map((r) => r.label).join(', ')} — about ${fmtN(gapGain)} qty. Record the reason (breakdown, material, manpower) and fix the cause.` });
   const lowGain = sum(al.filter((a) => a.kind === 'low-hour').map((a) => a.lostPcs || 0));
-  if (lowGain >= 5) actions.push({ key: 'weak', title: 'Fix the weak hours', gain: lowGain, detail: `${al.filter((a) => a.kind === 'low-hour').map((a) => hl(a.hour)).join(', ')} made about ${fmtN(lowGain)} pcs less than a normal hour.` });
-  if (changeHours.length && per) actions.push({ key: 'mix', title: 'Group models to cut changeovers', gain: changeHours.length * (600 / per), detail: `Plan similar models together; ${changeHours.length} hour${changeHours.length === 1 ? '' : 's'} ran 3+ models (≈10 min changeover each = about ${fmtN(changeHours.length * (600 / per))} pcs).` });
+  if (lowGain >= 5) actions.push({ key: 'weak', title: 'Fix the weak hours', gain: lowGain, detail: `${al.filter((a) => a.kind === 'low-hour').map((a) => hl(a.hour)).join(', ')} made about ${fmtN(lowGain)} qty less than a normal hour.` });
+  if (changeHours.length && per) actions.push({ key: 'mix', title: 'Group models to cut changeovers', gain: changeHours.length * (600 / per), detail: `Plan similar models together; ${changeHours.length} hour${changeHours.length === 1 ? '' : 's'} ran 3+ models (≈10 min changeover each = about ${fmtN(changeHours.length * (600 / per))} qty).` });
   if (rs && N(rs.totalRejections) >= 5) actions.push({ key: 'quality', title: 'Reduce rejected scans', gain: N(rs.totalRejections), detail: `${rs.totalRejections} rejected scans${ctx.rejection.reasons?.[0] ? ` — mainly ${noDot(ctx.rejection.reasons[0].reason)}` : ''}.` });
   if (noT.length) actions.push({ key: 'targets', title: 'Set missing model targets', gain: 0, detail: `Use Model analysis → "Use achieved as targets" for ${noT.map((m) => m.model).slice(0, 3).join(', ')}${noT.length > 3 ? '…' : ''}.` });
   actions.sort((a, b) => b.gain - a.gain);
@@ -435,7 +435,7 @@ export function briefText(b, ctx) {
   for (const s of b.sections) { L.push('', s.title.toUpperCase()); s.points.forEach((p) => L.push(`• ${p}`)); }
   const top = b.alerts.filter((a) => a.level === 'bad' || a.level === 'warn').slice(0, 6);
   if (top.length) { L.push('', 'ALERTS'); top.forEach((a) => L.push(`• ${a.title}`)); }
-  if (b.actions.length) { L.push('', 'WHAT TO DO'); b.actions.slice(0, 5).forEach((a, i) => L.push(`${i + 1}. ${a.title}${a.gain >= 1 ? ` (+${fmtN(a.gain)} pcs)` : ''} — ${a.detail}`)); }
+  if (b.actions.length) { L.push('', 'WHAT TO DO'); b.actions.slice(0, 5).forEach((a, i) => L.push(`${i + 1}. ${a.title}${a.gain >= 1 ? ` (+${fmtN(a.gain)} qty)` : ''} — ${a.detail}`)); }
   return L.join('\n');
 }
 
@@ -521,10 +521,10 @@ export function ask(question, ctx) {
     const q2 = N(d.quantity) || 0;
     const mh = ctx.matrix[day] || {};
     const hrs = Object.values(mh).filter((h) => (N(h?.quantity) || 0) > 0).sort((a, b) => b.quantity - a.quantity);
-    const cmp = ctx.dayQty > 0 && !ctx.isToday ? ` ${fmtDay(ctx.focusDate)} made ${fmtN(ctx.dayQty)} pcs (${ctx.dayQty >= q2 ? '+' : '−'}${fmtN(Math.abs(ctx.dayQty - q2))}).` : (ctx.isToday ? ` Today so far: ${fmtN(ctx.dayQty)} pcs.` : '');
-    return res(`${fmtDay(day)}: ${fmtN(q2)} pcs`, [lineNote,
-      `${fmtDay(day)}: ${fmtN(q2)} pcs in ${N(d.activeHours) ?? '—'} production hours, ${d.distinctModels ?? '—'} models, average cycle ${fmtSec(N(d.avgActualCycleSeconds))}.${N(d.idleSeconds) ? ` Line stopped ${fmtMins(d.idleSeconds)} (${d.idleGaps} stops).` : ''}${cmp}`,
-      hrs.length ? `Best hour ${hl(hrs[0].hour)} with ${fmtN(hrs[0].quantity)} pcs; weakest ${hl(hrs[hrs.length - 1].hour)} with ${fmtN(hrs[hrs.length - 1].quantity)} pcs.` : null,
+    const cmp = ctx.dayQty > 0 && !ctx.isToday ? ` ${fmtDay(ctx.focusDate)} made ${fmtN(ctx.dayQty)} qty (${ctx.dayQty >= q2 ? '+' : '−'}${fmtN(Math.abs(ctx.dayQty - q2))}).` : (ctx.isToday ? ` Today so far: ${fmtN(ctx.dayQty)} qty.` : '');
+    return res(`${fmtDay(day)}: ${fmtN(q2)} qty`, [lineNote,
+      `${fmtDay(day)}: ${fmtN(q2)} qty in ${N(d.activeHours) ?? '—'} production hours, ${d.distinctModels ?? '—'} models, average cycle ${fmtSec(N(d.avgActualCycleSeconds))}.${N(d.idleSeconds) ? ` Line stopped ${fmtMins(d.idleSeconds)} (${d.idleGaps} stops).` : ''}${cmp}`,
+      hrs.length ? `Best hour ${hl(hrs[0].hour)} with ${fmtN(hrs[0].quantity)} qty; weakest ${hl(hrs[hrs.length - 1].hour)} with ${fmtN(hrs[hrs.length - 1].quantity)} qty.` : null,
       'For the full hour-by-hour view of that day, click it in the daily trend chart.'], { follow: ['Line peeche kyun hai?', 'Best hour kaunsa tha?'] });
   }
 
@@ -540,11 +540,11 @@ export function ask(question, ctx) {
     const medCycle = median(ctx.rows.filter((x) => x.qty >= 10 && x.cycle).map((x) => x.cycle));
     const causes = wr ? causesOf(ctx, wr, medCycle) : [];
     const M = typicalRate(ctx);
-    return res(`${r.label}: ${fmtN(r.qty + (r.lunchQty || 0))} pcs`, [lineNote,
-      `${r.label} on ${fmtDay(ctx.focusDate)}: ${fmtN(r.qty)} pcs in ${fmtMins(r.workSec)} working time${r.lunchQty ? ` (+${r.lunchQty} during lunch)` : ''}${r.plan > 0 ? `; target ${fmtN(r.plan)} (${fmtPct(r.pct)}, ${r.qty >= r.plan ? '+' : '−'}${fmtN(Math.abs(r.qty - r.plan))})` : ''}.`,
+    return res(`${r.label}: ${fmtN(r.qty + (r.lunchQty || 0))} qty`, [lineNote,
+      `${r.label} on ${fmtDay(ctx.focusDate)}: ${fmtN(r.qty)} qty in ${fmtMins(r.workSec)} working time${r.lunchQty ? ` (+${r.lunchQty} during lunch)` : ''}${r.plan > 0 ? `; target ${fmtN(r.plan)} (${fmtPct(r.pct)}, ${r.qty >= r.plan ? '+' : '−'}${fmtN(Math.abs(r.qty - r.plan))})` : ''}.`,
       r.cycle ? `Average cycle ${fmtSec(r.cycle)}${r.targetCycle ? ` vs target ${fmtSec(r.targetCycle)}` : ''}.` : null,
       r.models?.length ? `Models: ${r.models.map((m) => `${m.model} ${m.qty}`).join(', ')}.` : null,
-      M && wr ? `A normal hour of this day makes about ${fmtN(M * (r.workSec / 3600))} pcs in the same time.` : null,
+      M && wr ? `A normal hour of this day makes about ${fmtN(M * (r.workSec / 3600))} qty in the same time.` : null,
       causes.length ? `Notes: ${causes.join('; ')}.` : null,
       ctx.lossByHour[hour] ? null : (r.plan > 0 && r.qty < r.plan * 0.9 ? 'No loss reason recorded for this hour.' : null)], { follow: ['Best hour kaunsa tha?', 'Line peeche kyun hai?'] });
   }
@@ -556,17 +556,17 @@ export function ask(question, ctx) {
     const hrs = ctx.td.rows.filter((r) => (r.models || []).some((x) => String(x.mmId) === String(m.mmId))).map((r) => r.label);
     const c = N(m.avgActualCycleSeconds);
     return res(`${m.model}${m.companyTitle ? ` (${m.companyTitle})` : ''}`, [lineNote,
-      `${fmtDay(ctx.focusDate)}: ${fmtN(today)} pcs${hrs.length ? ` in ${hrs.join(', ')}` : ''}.`,
-      m.quantity != null ? `Selected period: ${fmtN(m.quantity)} pcs in ${m.activeHours ?? '—'} production hours; average cycle ${fmtSec(c)}${N(m.minActualCycleSeconds) != null ? ` (range ${fmtSec(m.minActualCycleSeconds)}–${fmtSec(m.maxActualCycleSeconds)})` : ''}.` : null,
-      tg ? `Target ${fmtSec(tg)} per piece (${fmtN(pphOf(tg))} pcs/hr)${c ? ` → ${c <= tg ? 'running at or faster than target' : `${fmtPct((c / tg - 1) * 100)} slower than target`}` : ''}.` : 'No target set for this model — set one in Model targets or Model analysis.',
-      ctx.running && String(ctx.running.mmId) === String(m.mmId) && ctx.running.currentCycle ? `Running now: last 20 pieces at ${fmtSec(ctx.running.currentCycle)} each.` : null], { follow: ['Top models', 'Running model ka cycle?'] });
+      `${fmtDay(ctx.focusDate)}: ${fmtN(today)} qty${hrs.length ? ` in ${hrs.join(', ')}` : ''}.`,
+      m.quantity != null ? `Selected period: ${fmtN(m.quantity)} qty in ${m.activeHours ?? '—'} production hours; average cycle ${fmtSec(c)}${N(m.minActualCycleSeconds) != null ? ` (range ${fmtSec(m.minActualCycleSeconds)}–${fmtSec(m.maxActualCycleSeconds)})` : ''}.` : null,
+      tg ? `Target ${fmtSec(tg)} per unit (${fmtN(pphOf(tg))} qty/hr)${c ? ` → ${c <= tg ? 'running at or faster than target' : `${fmtPct((c / tg - 1) * 100)} slower than target`}` : ''}.` : 'No target set for this model — set one in Model targets or Model analysis.',
+      ctx.running && String(ctx.running.mmId) === String(m.mmId) && ctx.running.currentCycle ? `Running now: last 20 qty at ${fmtSec(ctx.running.currentCycle)} each.` : null], { follow: ['Top models', 'Running model ka cycle?'] });
   }
 
   if (has(q, /forecast|predict|end tak|shift end|banega|ban jayega|ho jayega|ho payega|reach|projection|kitna aur|poora|pura|complete|achieve|hit/)) {
     const f = fc();
     const lines = [lineNote, f.text];
     if (f.state === 'live') {
-      lines.push(`Basis: recent rate ${fmtN(f.recentRate)} pcs/hr, day rate ${fmtN(f.dayRate)} pcs/hr${f.histRest != null ? `, earlier days ${fmtN(f.histRest)} pcs in the remaining hours` : ''}; ${fmtMins(f.remainingSec)} working time left.`);
+      lines.push(`Basis: recent rate ${fmtN(f.recentRate)} qty/hr, day rate ${fmtN(f.dayRate)} qty/hr${f.histRest != null ? `, earlier days ${fmtN(f.histRest)} qty in the remaining hours` : ''}; ${fmtMins(f.remainingSec)} working time left.`);
       if (f.chance != null) lines.push(`Chance of reaching the target: about ${fmtPct(f.chance)} (estimate from today's hour-to-hour variation).`);
     }
     return res('Forecast', lines, { follow: ['Line peeche kyun hai?', 'Kya karna chahiye?'] });
@@ -583,20 +583,20 @@ export function ask(question, ctx) {
   if (has(q, /kya kar|what (should|to) do|improve|sudhar|suggest|action|recommend|better/)) {
     const b = brief(ctx);
     if (!b.actions.length) return res('Nothing urgent', [lineNote, 'No action with a clear gain was found for this day.']);
-    return res('What to do (largest gain first)', [lineNote], { bullets: b.actions.slice(0, 5).map((a) => `${a.title}${a.gain >= 1 ? ` (+${fmtN(a.gain)} pcs)` : ''}: ${a.detail}`), follow: ['Line peeche kyun hai?'] });
+    return res('What to do (largest gain first)', [lineNote], { bullets: b.actions.slice(0, 5).map((a) => `${a.title}${a.gain >= 1 ? ` (+${fmtN(a.gain)} qty)` : ''}: ${a.detail}`), follow: ['Line peeche kyun hai?'] });
   }
 
   if (has(q, /best|sabse (jyada|zyada|acha|accha|tez)|highest|maximum|max /)) {
     const b = brief(ctx);
     if (!b.best) return res('Best hour', [lineNote, 'No full production hour yet.']);
-    return res(`Best hour ${b.best.label}`, [lineNote, `${b.best.label}: ${fmtN(b.best.qty)} pcs (${fmtN(b.best.rate)} pcs/hr)${b.best.cycle ? `, cycle ${fmtSec(b.best.cycle)}` : ''}${b.best.plan > 0 ? `, ${fmtPct(b.best.pct)} of its target` : ''}.`, b.worst && b.worst !== b.best ? `Weakest full hour: ${b.worst.label} with ${fmtN(b.worst.qty)} pcs (${fmtN(b.worst.rate)} pcs/hr).` : null], { follow: [`${b.worst ? b.worst.label.slice(0, 2) : '10'} baje kya hua?`] });
+    return res(`Best hour ${b.best.label}`, [lineNote, `${b.best.label}: ${fmtN(b.best.qty)} qty (${fmtN(b.best.rate)} qty/hr)${b.best.cycle ? `, cycle ${fmtSec(b.best.cycle)}` : ''}${b.best.plan > 0 ? `, ${fmtPct(b.best.pct)} of its target` : ''}.`, b.worst && b.worst !== b.best ? `Weakest full hour: ${b.worst.label} with ${fmtN(b.worst.qty)} qty (${fmtN(b.worst.rate)} qty/hr).` : null], { follow: [`${b.worst ? b.worst.label.slice(0, 2) : '10'} baje kya hua?`] });
   }
   if (has(q, /worst|sabse kam|lowest|minimum|kharab|slowest|weak/)) {
     const b = brief(ctx);
     if (!b.worst) return res('Weakest hour', [lineNote, 'No full production hour yet.']);
     const wr = ctx.rows.find((x) => x.hour === b.worst.hour);
     const causes = wr ? causesOf(ctx, wr, median(ctx.rows.filter((x) => x.qty >= 10 && x.cycle).map((x) => x.cycle))) : [];
-    return res(`Weakest hour ${b.worst.label}`, [lineNote, `${b.worst.label}: ${fmtN(b.worst.qty)} pcs (${fmtN(b.worst.rate)} pcs/hr)${b.worst.plan > 0 ? `, ${fmtPct(b.worst.pct)} of its target` : ''}.`, causes.length ? `Probable cause: ${causes.join('; ')}.` : null]);
+    return res(`Weakest hour ${b.worst.label}`, [lineNote, `${b.worst.label}: ${fmtN(b.worst.qty)} qty (${fmtN(b.worst.rate)} qty/hr)${b.worst.plan > 0 ? `, ${fmtPct(b.worst.pct)} of its target` : ''}.`, causes.length ? `Probable cause: ${causes.join('; ')}.` : null]);
   }
 
   if (has(q, /band|ruk|stop|idle|downtime|breakdown|loss|nuksan/)) {
@@ -614,9 +614,9 @@ export function ask(question, ctx) {
 
   if (has(q, /running|chal raha|chal rha|current|abhi|now/) && ctx.running?.model) {
     const r = ctx.running, tg = targetOf(ctx.targets, r.mmId);
-    return res(`Running: ${r.model}`, [lineNote, `${r.company ? `${r.company} · ` : ''}${r.model}${r.qty != null ? ` — ${fmtN(r.qty)} pcs today` : ''}.`,
-      r.currentCycle ? `Current speed: ${fmtSec(r.currentCycle)} per piece (${fmtN(3600 / r.currentCycle)} pcs/hr, last 20 pieces).` : null,
-      tg ? `Target ${fmtSec(tg)} (${fmtN(pphOf(tg))} pcs/hr)${r.currentCycle ? ` → ${r.currentCycle <= tg ? 'on or above target speed' : `${fmtPct((r.currentCycle / tg - 1) * 100)} slower than target`}` : ''}.` : 'No target set for this model.'], { follow: ['Target poora hoga?'] });
+    return res(`Running: ${r.model}`, [lineNote, `${r.company ? `${r.company} · ` : ''}${r.model}${r.qty != null ? ` — ${fmtN(r.qty)} qty today` : ''}.`,
+      r.currentCycle ? `Current speed: ${fmtSec(r.currentCycle)} per unit (${fmtN(3600 / r.currentCycle)} qty/hr, last 20 qty).` : null,
+      tg ? `Target ${fmtSec(tg)} (${fmtN(pphOf(tg))} qty/hr)${r.currentCycle ? ` → ${r.currentCycle <= tg ? 'on or above target speed' : `${fmtPct((r.currentCycle / tg - 1) * 100)} slower than target`}` : ''}.` : 'No target set for this model.'], { follow: ['Target poora hoga?'] });
   }
 
   if (has(q, /cycle|speed|takt|rate|pcs\/hr|per hour/)) {
@@ -627,18 +627,18 @@ export function ask(question, ctx) {
 
   if (has(q, /\btop\b|model|kaunsa model|which model/)) {
     const ms = [...ctx.models].sort((a, b) => b.quantity - a.quantity).slice(0, 8);
-    return res('Top models (selected period)', [lineNote], { table: { head: ['Model', 'Company', 'Pcs', 'Avg cycle', 'Target'], rows: ms.map((m) => [m.model, m.companyTitle || '', fmtN(m.quantity), fmtSec(N(m.avgActualCycleSeconds)), targetOf(ctx.targets, m.mmId) ? fmtSec(targetOf(ctx.targets, m.mmId)) : '—']) } });
+    return res('Top models (selected period)', [lineNote], { table: { head: ['Model', 'Company', 'Qty', 'Avg cycle', 'Target'], rows: ms.map((m) => [m.model, m.companyTitle || '', fmtN(m.quantity), fmtSec(N(m.avgActualCycleSeconds)), targetOf(ctx.targets, m.mmId) ? fmtSec(targetOf(ctx.targets, m.mmId)) : '—']) } });
   }
 
   if (has(q, /target/)) {
     const t = ctx.td.total;
     if (!(t.planFull > 0)) return res('Target', [lineNote, 'No model targets are set for the models of this day. Set them in "Model targets" (Overview) or with "Use achieved as targets" in Model analysis.']);
-    return res(`Target ${fmtPct(t.pct)}`, [lineNote, `${fmtN(t.qty)} pcs vs ${ctx.isToday ? `target up to now ${fmtN(t.plan)} (day target ${fmtN(t.planFull)})` : `day target ${fmtN(t.planFull)}`} → ${t.qty >= t.plan ? '+' : '−'}${fmtN(Math.abs(t.qty - t.plan))} pcs.`, ctx.isToday ? fc().text : null], { follow: ['Line peeche kyun hai?'] });
+    return res(`Target ${fmtPct(t.pct)}`, [lineNote, `${fmtN(t.qty)} qty vs ${ctx.isToday ? `target up to now ${fmtN(t.plan)} (day target ${fmtN(t.planFull)})` : `day target ${fmtN(t.planFull)}`} → ${t.qty >= t.plan ? '+' : '−'}${fmtN(Math.abs(t.qty - t.plan))} qty.`, ctx.isToday ? fc().text : null], { follow: ['Line peeche kyun hai?'] });
   }
 
   if (has(q, /production|kitna|kitne|qty|quantity|output|total|pcs|bana|bani|banaya|summary|report|brief|overall|kaisa|status|hal/)) {
     const b = brief(ctx);
-    return res(`${fmtN(ctx.dayQty)} pcs`, [lineNote, b.headline, b.score != null ? `Line health ${b.score}/100 (${b.grade}).` : null], { bullets: b.sections.find((s) => s.key === 'production').points, follow: ['Line peeche kyun hai?', 'Target poora hoga?'] });
+    return res(`${fmtN(ctx.dayQty)} qty`, [lineNote, b.headline, b.score != null ? `Line health ${b.score}/100 (${b.grade}).` : null], { bullets: b.sections.find((s) => s.key === 'production').points, follow: ['Line peeche kyun hai?', 'Target poora hoga?'] });
   }
 
   return res('Not understood', [lineNote, 'I could not match the question. Try one of these, or type "help".'], { follow: SUGGESTIONS.slice(0, 6) });

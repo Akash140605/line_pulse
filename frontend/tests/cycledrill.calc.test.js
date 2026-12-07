@@ -3,7 +3,7 @@ import { cycleDrill, secOfDay } from '../src/utils/cycleDrill';
 const at = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return `2026-12-01 ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`; };
 describe('Model cycle time drill-down', () => {
   it('reads the time of a scan', () => { expect(secOfDay('2026-12-01T10:05:33.000')).toBe(36333); expect(secOfDay('')).toBe(null); });
-  it('cycle = (last − first) ÷ (pieces − 1); gaps sorted into bands against the target', () => {
+  it('cycle = (last − first) ÷ (qty − 1); gaps sorted into bands against the target', () => {
     const t0 = 10 * 3600; const g = [20, 20, 25, 40, 100, 20];   // target 20: ok ok slow minor stop ok
     let t = t0; const scans = [{ scanDate: at(t) }]; for (const x of g) { t += x; scans.push({ scanDate: at(t) }); }
     const d = cycleDrill(scans.reverse(), { target: 20 });

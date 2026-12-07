@@ -40,12 +40,12 @@ export function fmtKpi(v, unit) {
   if (unit === '%') return `${v >= 100 || v === 0 ? v.toFixed(v === 100 || v === 0 ? 0 : 1) : v.toFixed(v < 1 ? 2 : 1)}%`;
   if (unit === '₹') return `₹ ${Math.round(v).toLocaleString('en-IN')}`;
   if (unit === '₹/pc') return `₹ ${v.toFixed(2)}`;
-  if (unit === 'pcs/h' || unit === 'pcs/man-h' || unit === 'h') return v.toFixed(unit === 'h' ? 1 : 2);
+  if (unit === 'qty/h' || unit === 'qty/man-h' || unit === 'h') return v.toFixed(unit === 'h' ? 1 : 2);
   if (unit === 'min') return `${Math.round(v).toLocaleString('en-IN')} min`;
   if (unit === 's') return `${v.toFixed(1)} s`;
   return Math.round(v).toLocaleString('en-IN');
 }
-const unitText = (u) => (u === '%' || u === '₹' || u === 'min' || u === 'count' ? '' : u === 'pcs' ? 'pcs' : u);
+const unitText = (u) => (u === '%' || u === '₹' || u === 'min' || u === 'count' ? '' : u === 'qty' ? 'qty' : u === 'qty/h' ? 'qty/h' : u === 'qty/man-h' ? 'qty/man-h' : u);   // 07-12-2026: one word everywhere: Qty
 
 function useRecs(colls, start, end, tick) {
   const [rows, setRows] = useState({});
@@ -147,7 +147,7 @@ function KpiCard({ k, v, s, onJump }) {
   );
 }
 
-function TopList({ title, rows, unit = 'pcs' }) {
+function TopList({ title, rows, unit = 'qty' }) {
   if (!rows?.length) return null;
   const max = Math.max(...rows.map((r) => r.qty || 0), 1);
   return (
@@ -249,7 +249,7 @@ export default function KpiGroupPage({ page }) {
                 {(v.top?.length || v.stations?.length || v.models?.length || v.machines?.length) ? (
                   <div className="mt-2 flex flex-wrap gap-2">
                     <TopList title={k.id === 'childpart' ? 'Refused scans by kind' : k.id === 'lossmin' ? 'Loss reasons' : k.id === 'bdreasons' ? 'Breakdown reasons' : k.id === 'shift' ? 'Shifts' : k.id === 'takt' ? 'Station cycle (s)' : k.id === 'spares' ? 'Below minimum (last count)' : k.id === 'modelwise' ? 'Models' : 'Defects'}
-                      rows={v.top} unit={k.id === 'lossmin' ? 'min' : k.id === 'takt' ? 's' : 'pcs'} />
+                      rows={v.top} unit={k.id === 'lossmin' ? 'min' : k.id === 'takt' ? 's' : 'qty'} />
                     <TopList title="Stations" rows={v.stations} />
                     <TopList title="Models" rows={v.models} />
                     <TopList title="Machines" rows={v.machines} />

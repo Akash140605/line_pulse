@@ -119,8 +119,8 @@ export default function LossAnalysisPage({ onOpen = null, canOpen = [] }) {
   const unit = T.unit;
   const fmt = (v) => vText(v, meas, unit);
   const axis = (v) => aText(v, meas, unit);
-  const axisSteps = unit === 'min' && (meas === 'value' || meas === 'hpr') ? MIN_STEPS : meas === 'count' || unit === 'pcs' ? INT_STEPS : null;
-  const cellFmt = (v) => (meas === 'rs' ? (v >= 1000 ? `${Math.round(v / 100) / 10}K` : `${Math.round(v)}`) : meas === 'count' || unit === 'pcs' ? `${Math.round(v)}` : v >= 120 ? `${Math.round(v / 6) / 10}h` : `${Math.round(v)}`);
+  const axisSteps = unit === 'min' && (meas === 'value' || meas === 'hpr') ? MIN_STEPS : meas === 'count' || unit === 'qty' ? INT_STEPS : null;
+  const cellFmt = (v) => (meas === 'rs' ? (v >= 1000 ? `${Math.round(v / 100) / 10}K` : `${Math.round(v)}`) : meas === 'count' || unit === 'qty' ? `${Math.round(v)}` : v >= 120 ? `${Math.round(v / 6) / 10}h` : `${Math.round(v)}`);
 
   // ── data: entries (fast) + production of the lines for the lost time (a period up to a month at once, longer when asked)
   const nDays = daysIn(range.start, range.end);
@@ -261,7 +261,7 @@ export default function LossAnalysisPage({ onOpen = null, canOpen = [] }) {
       groupSheet('Days', 'date', groupBy(sliceOf(['date']), 'date', meas)), groupSheet('Hours', 'hour', all('hour')),
       groupSheet('Models', 'model', all('model')), groupSheet('Owners', 'owner', all('owner')), groupSheet('Parts', 'part', all('part')),
       { name: 'Entries', cols: [{ width: 12 }, { width: 7 }, { width: 13 }, { width: 16 }, { width: 32 }, { width: 16 }, { width: 18 }, { width: 22 }, { width: 18 }, { width: 10 }, { width: 6 }, { width: 10 }, ...(meas === 'hpr' ? [{ width: 12 }] : []), { width: 12 }, { width: 30 }, { width: 30 }, { width: 28 }],
-        rows: [[{ v: title, s: 'title' }], [], head(['Date', 'Line', 'Hour', 'Type', 'Reason', 'Department', 'Owner', 'Model', 'Part involved', unit === 'pcs' ? 'Qty' : 'Minutes', 'M/P', 'Loss ₹', ...(meas === 'hpr' ? ['Lost vs target (min)'] : []), 'RCA', 'Root cause', 'Action', 'Note']),
+        rows: [[{ v: title, s: 'title' }], [], head(['Date', 'Line', 'Hour', 'Type', 'Reason', 'Department', 'Owner', 'Model', 'Part involved', unit === 'qty' ? 'Qty' : 'Minutes', 'M/P', 'Loss ₹', ...(meas === 'hpr' ? ['Lost vs target (min)'] : []), 'RCA', 'Root cause', 'Action', 'Note']),
           ...ents.map((f, i) => [{ v: dmy(f.date), s: z(i)('text') }, { v: `L${f.line}`, s: z(i)('center') }, { v: dimText('hour', f.hour), s: z(i)('center') }, { v: f.pseudo ? NOT_WRITTEN : DIMS.kind.text(f.kind), s: z(i)('text') },
             { v: f.reason, s: z(i)('text') }, { v: f.dept, s: z(i)('text') }, { v: f.owner || '', s: z(i)('text') }, { v: f.model || '', s: z(i)('text') }, { v: f.part || '', s: z(i)('text') }, { v: f.value || null, s: z(i)('int') }, { v: f.mp, s: z(i)('int') },
             { v: f.rs != null ? Math.round(f.rs) : null, s: z(i)('int') }, ...(meas === 'hpr' ? [{ v: f.hpr != null ? num(f.hpr) : null, s: z(i)('dec1') }] : []), { v: { pending: 'Pending', submitted: 'Submitted', closed: 'Closed', na: '—' }[f.rca] || '', s: z(i)('center') },
@@ -492,7 +492,7 @@ export default function LossAnalysisPage({ onOpen = null, canOpen = [] }) {
               <div className="overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full min-w-[60rem] text-fs-12 tabular-nums" aria-label="Entries table">
                   <thead className="bg-slate-50"><tr>
-                    {[['date', 'Day / hour'], ['line', 'Line'], ['reason', 'Reason'], ['dept', 'Department'], ['owner', 'Owner'], ['model', 'Model / part'], ['value', unit === 'pcs' ? 'Qty' : 'Minutes'], ...(unit === 'min' ? [['rs', 'Loss ₹']] : []), ['rca', 'RCA']].map(([k, l]) => (
+                    {[['date', 'Day / hour'], ['line', 'Line'], ['reason', 'Reason'], ['dept', 'Department'], ['owner', 'Owner'], ['model', 'Model / part'], ['value', unit === 'qty' ? 'Qty' : 'Minutes'], ...(unit === 'min' ? [['rs', 'Loss ₹']] : []), ['rca', 'RCA']].map(([k, l]) => (
                       <th key={k} className={`${th} ${['value', 'rs'].includes(k) ? 'text-right' : ''}`}><button type="button" onClick={() => sortBy(k)} className="inline-flex items-center gap-1 uppercase hover:text-slate-800" aria-label={`Sort by ${l}`}>{l}{sort.k === k ? (sort.dir > 0 ? ' ↑' : ' ↓') : <ArrowUpDown size={11} aria-hidden />}</button></th>
                     ))}
                   </tr></thead>
@@ -506,7 +506,7 @@ export default function LossAnalysisPage({ onOpen = null, canOpen = [] }) {
                           <td className="px-2 py-1.5"><i className="mr-1 inline-block h-2 w-2 rounded-sm align-middle" style={{ background: deptColor(f.dept) }} />{f.dept}</td>
                           <td className="px-2 py-1.5 text-slate-700">{f.owner || '—'}</td>
                           <td className="px-2 py-1.5 text-slate-700">{f.model || '—'}{f.part && <div className="text-fs-11 text-slate-500">Part: {f.part}</div>}</td>
-                          <td className="px-2 py-1.5 text-right font-mono font-bold text-slate-900">{unit === 'pcs' ? f.value : minText(f.value)}{meas === 'hpr' && f.hpr != null && <div className="text-fs-11 font-semibold text-slate-500">lost {minText(f.hpr)}</div>}</td>
+                          <td className="px-2 py-1.5 text-right font-mono font-bold text-slate-900">{unit === 'qty' ? f.value : minText(f.value)}{meas === 'hpr' && f.hpr != null && <div className="text-fs-11 font-semibold text-slate-500">lost {minText(f.hpr)}</div>}</td>
                           {unit === 'min' && <td className="px-2 py-1.5 text-right font-mono">{rsText(f.rs)}</td>}
                           <td className="px-2 py-1.5">{f.rca === 'na' ? <span className="text-slate-400">not needed</span> : <StatusChip st={f.rca} />}</td>
                         </tr>

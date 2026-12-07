@@ -62,12 +62,12 @@ describe('each model is judged on its own time (21-11-2026)', () => {
 });
 
 describe('model target by the time it ran (21-11-2026)', () => {
-  it('85DBLG ran 3 min 9 s at 20 s → about 9 pcs; the two add up to the hour target', async () => {
+  it('85DBLG ran 3 min 9 s at 20 s → about 9 qty; the two add up to the hour target', async () => {
     const { splitHourTarget } = await import('../src/utils/ole');
     const ms = splitHourTarget(180, [{ model: '70DLIM 5', qty: 220, cycle: 20, runMin: 56 + 51 / 60 }, { model: '85DBLG/FLRS5', qty: 6, cycle: 20, runMin: 3 + 9 / 60 }]);
     expect(ms.map((m) => m.target)).toEqual([171, 9]);
   });
-  it('without the minutes: by pieces × std cycle as before', async () => {
+  it('without the minutes: by qty × std cycle as before', async () => {
     const { splitHourTarget } = await import('../src/utils/ole');
     expect(splitHourTarget(180, [{ model: 'A', qty: 220, cycle: 20 }, { model: 'B', qty: 6, cycle: 20 }]).map((m) => m.target)).toEqual([175, 5]);
   });

@@ -221,7 +221,7 @@ export function activeFilterText(f = EMPTY_FILTERS) {
   if (kgMin != null || kgMax != null) o.push(`Weight ${range(kgMin, kgMax, 'kg')}`);
   if (achMin != null || achMax != null) o.push(`Achieved cycle ${range(achMin, achMax, 's')}`);
   if (String(f.q || '').trim()) o.push(`Search: "${String(f.q).trim()}"`);
-  if (num(f.minPcs) != null) o.push(`At least ${num(f.minPcs)} pieces`);
+  if (num(f.minPcs) != null) o.push(`At least ${num(f.minPcs)} qty`);
   return o;
 }
 
@@ -238,7 +238,7 @@ export const EXPLORER_COLUMNS = [
   ['Model', 24, (r) => r.model, 'textBold', 'model'],
   ['Model code', 12, (r) => r.code, 'center', 'code'],
   ['P-Q class', 7, (r) => r.cls, 'center', 'cls'],
-  ['Qty', 10, (r) => r.pcs, 'int', 'pcs'],
+  ['Qty', 10, (r) => r.pcs, 'int', 'qty'],
   ['Share (%)', 8, (r) => r1(r.share), 'dec1', 'share'],
   ['Cumulative (%)', 10, (r) => r1(r.cumPct), 'dec1', 'cumPct'],
   ['Days made', 7, (r) => r.days, 'int', 'days'],
@@ -248,9 +248,9 @@ export const EXPLORER_COLUMNS = [
   ['Weight shipped (t)', 10, (r) => r2(r.weightT), 'dec1', 'weightT'],
   ['Valid cycles', 9, (r) => r.valid, 'int', 'valid'],
   ['Achieved cycle (s)', 10, (r) => r.achieved, 'intA', 'achieved'],
-  ['Pcs ≤ achieved', 10, (r) => r.achievedQty, 'int', 'achievedQty'],
+  ['Qty ≤ achieved', 10, (r) => r.achievedQty, 'int', 'achievedQty'],
   ['Share ≤ achieved (%)', 10, (r) => r1(r.achievedShare), 'dec1', 'achievedShare'],
-  ['Target from achieved (pcs/hr)', 12, (r) => r1(r.achievedPph), 'dec1', 'achievedPph'],
+  ['Target from achieved (qty/hr)', 12, (r) => r1(r.achievedPph), 'dec1', 'achievedPph'],
   ['Mean cycle (s)', 9, (r) => r1(r.mean), 'valueA', 'mean'],
   ['Median (s)', 8, (r) => r1(r.median), 'dec1', 'median'],
   ['CV (%)', 7, (r) => r1(r.cv), 'dec1', 'cv'],
@@ -269,7 +269,7 @@ function headerBlock(title, meta, rowsShown, all, f, W) {
     ['Generated', dmyTime(meta.generatedAt)],
     ['Filters', filters.length ? filters.join(' · ') : 'none (all models)'],
     ['Models shown', `${rowsShown.length} of ${all.length}`],
-    ['Pieces shown', `${pcs.toLocaleString('en-IN')} of ${allPcs.toLocaleString('en-IN')} (${allPcs ? r1((pcs / allPcs) * 100) : 0} %)`],
+    ['Qty shown', `${pcs.toLocaleString('en-IN')} of ${allPcs.toLocaleString('en-IN')} (${allPcs ? r1((pcs / allPcs) * 100) : 0} %)`],
   ];
   if (meta.sort?.length) meta2.push(['Sorted by', meta.sort.map((s) => `${SORT_NAME[s.key] || s.key} ${s.dir === 'desc' ? '↓' : '↑'}`).join(', then ')]);
   for (const [l, v] of meta2) {
@@ -309,9 +309,9 @@ function modelsSheet(rows, all, f, meta) {
   out.push(tot);
   out.push([]);
   const notes = [
-    'P-Q class: models sorted by pieces over ALL models of the period — A = first 80 % of the pieces, B = up to 95 %, C = the rest (same rule as Model analysis). Share and cumulative are of all models.',
+    'P-Q class: models sorted by qty over ALL models of the period — A = first 80 % of the qty, B = up to 95 %, C = the rest (same rule as Model analysis). Share and cumulative are of all models.',
     'Achieved cycle = the whole second with the most valid cycles (tallest bar of the model\'s 1-second histogram). Mean / median / CV use valid cycles only.',
-    'Glass: from the master-list item, the model name, or the choice on the Control charts page. Weight: master list or the value typed on the Standard cycle time page. Weight shipped = pieces × kg ÷ 1000.',
+    'Glass: from the master-list item, the model name, or the choice on the Control charts page. Weight: master list or the value typed on the Standard cycle time page. Weight shipped = qty × kg ÷ 1000.',
   ];
   for (const n of notes) { const r = out.length + 1; out.push([{ v: n, s: 'note' }]); merges.push(`A${r}:${last}${r}`); }
   return {

@@ -93,7 +93,7 @@ export function qualitySheets(Q, { title = 'Quality', period = '', lineName = (l
   const sum = [
     [{ v: title, s: 'hprTitle' }], [{ v: period, s: 'hprNote' }], [],
     [H('Measure'), H('Value')],
-    [T('Pieces made'), I(t.made)], [T('Rework pieces'), I(t.bad)], [T('Rework %'), P(t.pct)], [T('PPM'), I(t.ppm)],
+    [T('Qty made'), I(t.made)], [T('Rework qty'), I(t.bad)], [T('Rework %'), P(t.pct)], [T('PPM'), I(t.ppm)],
     [T('Dismantled'), I(t.dismantle)], [T('FPY'), { v: t.fpy, s: 'hprPct' }], [T('RTY'), { v: t.rty, s: 'hprPct' }],
     [T('Defect types'), I(t.defects)], [T('RCA pending'), I(t.rcaOpen)],
   ];
@@ -106,11 +106,11 @@ export function qualitySheets(Q, { title = 'Quality', period = '', lineName = (l
       Q.trend.map((r) => [T(r.title), I(r.made), I(r.bad), P(r.pct), I(r.ppm), { v: r.fpy, s: 'hprPct' }]), [14, 10, 10, 10, 10, 9]),
     sheetOf('Stations', ['Station', 'Rework', 'FPY', 'In RTY', 'Top defect'],
       Q.stations.map((r) => [T(r.label), I(r.bad), { v: r.fpy, s: 'hprPct' }, T(r.rty ? 'Yes' : 'No'), T(r.top)]), [24, 10, 9, 8, 30]),
-    sheetOf('Defects', ['Defect', 'Pieces', 'Share %', 'Cumulative %', 'Models'],
+    sheetOf('Defects', ['Defect', 'Qty', 'Share %', 'Cumulative %', 'Models'],
       Q.defects.map((r) => [T(r.name), I(r.bad), P(r.share), P(r.cum), T(r.models.join(', '))]), [34, 9, 10, 13, 40]),
     sheetOf('Models', ['Company', 'Model', 'Made', 'Rework', 'Rework %', 'PPM', 'Top defect'],
       Q.models.map((r) => [T(companyOf(r.name) || ''), T(r.name), I(r.made), I(r.bad), P(r.pct), I(r.ppm), T(r.top)]), [14, 26, 10, 10, 10, 10, 30]),
-    sheetOf('Category', ['Category', 'Pieces', 'Dismantled', 'Share %'],
+    sheetOf('Category', ['Category', 'Qty', 'Dismantled', 'Share %'],
       Q.cats.map((r) => [T(r.name), I(r.bad), I(r.dismantle), P(r.share)]), [20, 10, 11, 10]),
   ];
 }

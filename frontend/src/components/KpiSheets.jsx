@@ -72,7 +72,7 @@ function SummaryCharts({ S }) {
   );
   return (
     <div className="mb-3 grid grid-cols-1 gap-2 lg:grid-cols-2 xl:grid-cols-3" data-testid="kpi-summary-charts">
-      {box('Production · plan vs actual', 'pieces a day, all lines shown', (
+      {box('Production · plan vs actual', 'qty a day, all lines shown', (
         <BarChart data={D} margin={{ top: 14, right: 6, left: 0, bottom: 0 }} barGap={1}>
           <CartesianGrid stroke={G} vertical={false} /><XAxis dataKey="k" tick={tk} interval={0} /><YAxis tick={tk} width={40} />
           <Tooltip labelFormatter={(_, p) => lab(p)} formatter={(v, n) => [d0(v), n]} /><Legend wrapperStyle={{ fontSize: 11 }} />
@@ -275,7 +275,7 @@ export function KpiFtySheet({ K, ids }) {
           <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8" data-testid="fty-period">
             {KPI_STAGES.map((s, k) => <Stat key={s} name={s} value={pc(P.fpy[k])} sub={`${nf(P.stages[k])} defect(s)`} cls={P.fpy[k] >= T ? 'text-emerald-700' : 'text-red-700'} />)}
             <Stat name="RTY (period)" value={pc(P.rty)} sub={`target ${KPI_RTY_T}%`} cls={P.rty >= T ? 'text-emerald-700' : 'text-red-700'} testid="fty-rty" />
-            <Stat name="Defects" value={nf(P.defects)} sub={`${nf(P.qty)} pcs · dismantle ${P.dismantle == null ? '—' : nf(P.dismantle)}`} />
+            <Stat name="Defects" value={nf(P.defects)} sub={`${nf(P.qty)} qty · dismantle ${P.dismantle == null ? '—' : nf(P.dismantle)}`} />
           </div>
         )}
         <div className="overflow-auto" style={{ maxHeight: 640 }}>

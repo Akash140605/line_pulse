@@ -43,10 +43,10 @@ function Tip({ active, payload, rows }) {
 
 const COLS = [
   ['rank', '#', 'r'], ['model', 'Model', 'l'], ['company', 'Company', 'l'], ['cls', 'P-Q class', 'c'], ['qty', 'Qty', 'r'], ['aValid', (v) => `Qty valid (${v.lowA}–${v.capA} s)`, 'r'], ['share', 'Share %', 'r'],
-  ['cumPct', 'Cumulative %', 'r'], ['days', 'Days made', 'r'], ['perHr', 'Pcs/hr', 'r'], ['mean', 'Avg cycle (s)', 'r'], ['median', 'Median cycle (s)', 'r'],
-  ['ach', 'A: most common (s)', 'r'], ['aTarget', 'Target cycle (A+3 s)', 'r'], ['achQty', 'Pcs at A or faster', 'r'], ['achShare', '% at A or faster', 'r'], ['achPph', 'Target A (pcs/hr)', 'r'],
-  ['bSec', 'B: 70 % rule (s)', 'r'], ['bValid', 'B valid scans', 'r'], ['bQty', 'Pcs at B or faster', 'r'], ['bPph', 'Target B (pcs/hr)', 'r'],
-  ['cSec', 'C: average (s)', 'r'], ['cValid', 'C valid scans', 'r'], ['cQty', 'Pcs at C or faster', 'r'], ['cPph', 'Target C (pcs/hr)', 'r'],
+  ['cumPct', 'Cumulative %', 'r'], ['days', 'Days made', 'r'], ['perHr', 'Qty/hr', 'r'], ['mean', 'Avg cycle (s)', 'r'], ['median', 'Median cycle (s)', 'r'],
+  ['ach', 'A: most common (s)', 'r'], ['aTarget', 'Target cycle (A+3 s)', 'r'], ['achQty', 'Qty at A or faster', 'r'], ['achShare', '% at A or faster', 'r'], ['achPph', 'Target A (qty/hr)', 'r'],
+  ['bSec', 'B: 70 % rule (s)', 'r'], ['bValid', 'B valid scans', 'r'], ['bQty', 'Qty at B or faster', 'r'], ['bPph', 'Target B (qty/hr)', 'r'],
+  ['cSec', 'C: average (s)', 'r'], ['cValid', 'C valid scans', 'r'], ['cQty', 'Qty at C or faster', 'r'], ['cPph', 'Target C (qty/hr)', 'r'],
   ['min', 'Fastest – slowest', 'r'], ['takt', 'Takt (s)', 'r'], ['vsTakt', 'vs takt %', 'r'], ['cv', 'Variation (CV)', 'r'], ['rejRate', 'Rejection %', 'r'],
   ['stopMin', 'Stop time (long gaps)', 'r'], ['totalKg', 'Weight', 'r'], ['trend', 'Daily qty', 'l'], ['health', 'Health vs line', 'l'],
 ];
@@ -254,14 +254,14 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
 
       {/* KPI tiles */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2">
-        <Stat label="Total production" value={n0(totals.qty)} sub={`${n0(Math.round(totals.perDay))} pcs / working day`} />
+        <Stat label="Total production" value={n0(totals.qty)} sub={`${n0(Math.round(totals.perDay))} qty / working day`} />
         <Stat label="Models made" value={totals.models} sub={`A ${totals.clsCount.A} · B ${totals.clsCount.B} · C ${totals.clsCount.C}`} bar="bg-blue-600" />
         <Stat label="Avg cycle (period)" value={s1(totals.avgCycle)} sub={`median ${s1(totals.medianCycle)} · P90 ${s1(totals.p90Cycle)}`} tone="text-sky-700" bar="bg-sky-500" />
         <Stat label="Top model" value={top3[0] ? `${top3[0].share.toFixed(1)}%` : '—'} sub={top3[0]?.model ?? '—'} bar="bg-blue-500" />
         <Stat label="Health vs line" value={<span><span className="text-sky-600">{counts.ok}</span> · <span className="text-slate-600">{counts.watch}</span> · <span className="text-red-600">{counts.behind}</span></span>} sub="healthy · watch · attention" bar="bg-sky-500" />
         {totals.kgCoverage >= 95
-          ? <Stat label="Weight shipped" value={`${(totals.totalKg / 1000).toFixed(1)} t`} sub={`weight known for ${totals.kgCoverage.toFixed(0)}% of pcs`} bar="bg-slate-500" />
-          : <Stat label="Weight shipped" value={totals.totalKg ? `≥ ${(totals.totalKg / 1000).toFixed(1)} t` : '—'} sub={<span className="text-slate-700">only {totals.kgCoverage.toFixed(0)}% of pcs have a weight — add the missing ones in Standard cycle time</span>} bar="bg-slate-500" />}
+          ? <Stat label="Weight shipped" value={`${(totals.totalKg / 1000).toFixed(1)} t`} sub={`weight known for ${totals.kgCoverage.toFixed(0)}% of qty`} bar="bg-slate-500" />
+          : <Stat label="Weight shipped" value={totals.totalKg ? `≥ ${(totals.totalKg / 1000).toFixed(1)} t` : '—'} sub={<span className="text-slate-700">only {totals.kgCoverage.toFixed(0)}% of qty have a weight — add the missing ones in Standard cycle time</span>} bar="bg-slate-500" />}
       </div>
 
       {/* P-Q chart */}
@@ -302,7 +302,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
                 <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
                 <XAxis dataKey="label" tick={{ ...tick, fontSize: fs(11) }} tickLine={false} interval={0} />
                 <YAxis tick={tick} tickLine={false} axisLine={false} width={50} tickFormatter={(v) => n0(v)} />
-                <Tooltip content={<Tip rows={(p) => [[null, `${dmy(p.date)} · ${n0(p.total)} pcs`], ...heads.map((m) => (p[`m${m.mmId}`] ? [m.model, n0(p[`m${m.mmId}`])] : null)), p.others ? ['Others', n0(p.others)] : null]} />} />
+                <Tooltip content={<Tip rows={(p) => [[null, `${dmy(p.date)} · ${n0(p.total)} qty`], ...heads.map((m) => (p[`m${m.mmId}`] ? [m.model, n0(p[`m${m.mmId}`])] : null)), p.others ? ['Others', n0(p.others)] : null]} />} />
                 <Legend wrapperStyle={{ fontSize: fs(11.5), fontFamily: 'monospace' }} iconSize={10} />
                 {heads.map((m, i) => <Bar key={m.mmId} dataKey={`m${m.mmId}`} name={m.model} stackId="d" fill={SERIES[i % SERIES.length]} maxBarSize={46} isAnimationActive={false} />)}
                 <Bar dataKey="others" name="Others" stackId="d" fill="#94A3B8" maxBarSize={46} isAnimationActive={false}>
@@ -366,7 +366,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
 
       {/* model table with explanation */}
       <Card title="All models — explained" sub={`${sorted.length} of ${tRows.length} models · ${own ? `${tLine === 'all' ? 'All lines' : `Line ${tLine}`} · ${tRange ? `${dmy(tRange.start)} to ${dmy(tRange.end)}` : 'pick both dates'} (table filter)` : 'dashboard period and line'}`}
-        formula={`Three targets, same maths as Target methods A/B/C. Valid scans = the scans each method keeps after its filter (A, B and C: gaps ${vo.lowA}–${vo.capA} s); ≤ pcs = valid scans at the method's cycle or faster. Method A = the whole second with the most cycles (gaps ${vo.lowA}–${vo.capA} s), ≤ A = cycles at that second or faster · Method B = smallest whole second within which 70 % of the pieces were made (gaps ${vo.lowA}–${vo.capA} s, same as Control charts) · Method C = control chart centre line = mean of the gaps ${vo.lowA}–${vo.capA} s · Target = 3600 ÷ cycle (pcs/hr) · Pcs/hr = qty ÷ active hours · vs Takt = (avg ÷ takt − 1) × 100 · Health vs THIS line (CV ${totals.lineCv ?? '—'}%, rej ${totals.rejRate.toFixed(1)}%): Attention if vs Takt > +10 % or CV ≥ 1.5× line or Rej ≥ 1.5× line · Watch if > 0 % or ≥ 1.2× line`}
+        formula={`Three targets, same maths as Target methods A/B/C. Valid scans = the scans each method keeps after its filter (A, B and C: gaps ${vo.lowA}–${vo.capA} s); ≤ qty = valid scans at the method's cycle or faster. Method A = the whole second with the most cycles (gaps ${vo.lowA}–${vo.capA} s), ≤ A = cycles at that second or faster · Method B = smallest whole second within which 70 % of the qty were made (gaps ${vo.lowA}–${vo.capA} s, same as Control charts) · Method C = control chart centre line = mean of the gaps ${vo.lowA}–${vo.capA} s · Target = 3600 ÷ cycle (qty/hr) · Qty/hr = qty ÷ active hours · vs Takt = (avg ÷ takt − 1) × 100 · Health vs THIS line (CV ${totals.lineCv ?? '—'}%, rej ${totals.rejRate.toFixed(1)}%): Attention if vs Takt > +10 % or CV ≥ 1.5× line or Rej ≥ 1.5× line · Watch if > 0 % or ≥ 1.2× line`}
         right={(
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative">
@@ -388,7 +388,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
               </span>
             ) : (
               <>
-              {[['A', 'border-slate-600 text-slate-900 hover:bg-slate-50', 'most common cycle'], ['B', 'border-sky-700 text-sky-900 hover:bg-sky-50', '70 % of pieces made within it'], ['C', 'border-blue-600 text-blue-900 hover:bg-blue-50', 'control chart average']].map(([m, cls, why]) => (
+              {[['A', 'border-slate-600 text-slate-900 hover:bg-slate-50', 'most common cycle'], ['B', 'border-sky-700 text-sky-900 hover:bg-sky-50', '70 % of qty made within it'], ['C', 'border-blue-600 text-blue-900 hover:bg-blue-50', 'control chart average']].map(([m, cls, why]) => (
                 <button key={m} type="button" disabled={!visible.some((r) => r[CYC[m]])} onClick={() => { setAchMsg(''); setAchAsk(m); }}
                   className={`rounded-lg border bg-white px-2.5 py-1.5 text-fs-13 font-bold disabled:opacity-50 ${cls}`}
                   title={`Target cycle of every model shown = its method ${m} cycle (${why})`}>Use method {m} as targets</button>

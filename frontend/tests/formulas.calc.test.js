@@ -17,7 +17,7 @@ describe('OLE = Availability × Performance × Quality', () => {
   it('Quality = good ÷ made = 114 / 120 = 95 %', () => close(r.Q, 0.95));
   it('OLE = 0.8333 × 0.8 × 0.95 = 63.33 %', () => close(r.ole, (50 / 60) * 0.8 * 0.95));
   it('speed loss = run time − std time = 50 − 40 = 10 min', () => close(r.speedMin, 10));
-  it('pieces without a std cycle do not pull Performance down', () => {
+  it('qty without a std cycle do not pull Performance down', () => {
     // 100 of 120 pieces have a std (2000 s); they used 100/120 of the 50 min → P = 2000 / (3000 × 100/120) = 80 %
     const x = oleOf({ ...t, stdSec: 2000, noStdQty: 20 });
     close(x.P, 2000 / (3000 * (100 / 120)));
@@ -35,10 +35,10 @@ describe('OLE = Availability × Performance × Quality', () => {
 });
 
 describe('Targets', () => {
-  it('pieces per hour = 3600 ÷ cycle; cycle from pieces per hour (2 decimals)', () => {
+  it('qty per hour = 3600 ÷ cycle; cycle from qty per hour (2 decimals)', () => {
     expect(pphOf(20)).toBe(180); expect(pphOf(24)).toBe(150); expect(cycleOfPph(175)).toBe(20.57);
   });
-  it('mix cycle = Σ(qty × cycle) ÷ Σ qty: 60 pcs @ 20 s + 40 pcs @ 30 s → 24 s', () => {
+  it('mix cycle = Σ(qty × cycle) ÷ Σ qty: 60 qty @ 20 s + 40 qty @ 30 s → 24 s', () => {
     const m = mixTarget([{ mmId: 1, qty: 60 }, { mmId: 2, qty: 40 }, { mmId: 3, qty: 5 }], { 1: { cycle: 20 }, 2: { cycle: 30 } });
     close(m.cycle, 24); expect(m.covered).toBe(100); expect(m.total).toBe(105);
     expect(targetOf({ 1: { cycle: 20 } }, 3)).toBe(null);
@@ -67,7 +67,7 @@ describe('Targets', () => {
 });
 
 describe('Lunch scans', () => {
-  it('the 82-piece case: 8 scans in lunch + 74 after → 74 worked pcs in 1800 s, theoretical cycle 1800/74 = 24.3 s', () => {
+  it('the 82-piece case: 8 scans in lunch + 74 after → 74 worked qty in 1800 s, theoretical cycle 1800/74 = 24.3 s', () => {
     const sc = (t) => ({ mmId: 1, scanDate: `2026-11-23 ${t}.000` });
     const scans = [];
     for (let i = 0; i < 8; i++) scans.push(sc(`13:${String(5 + i).padStart(2, '0')}:00`));

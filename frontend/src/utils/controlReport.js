@@ -62,11 +62,11 @@ export const SUMMARY_COLUMNS = [
   ['Above max', 8, (r) => r.aboveMax, 'int'],
   ['Removed (%)', 8, (r) => r1(r.removed), 'dec1'],
   ['Achieved cycle (s)', 10, (r) => r.achieved, 'intA'],
-  ['Pcs at achieved second', 9, (r) => r.achievedCount, 'int'],
-  ['Pcs ≤ achieved', 9, (r) => r.achievedUpTo, 'int'],
+  ['Qty at achieved second', 9, (r) => r.achievedCount, 'int'],
+  ['Qty ≤ achieved', 9, (r) => r.achievedUpTo, 'int'],
   ['Share ≤ achieved (%)', 10, (r) => r1(r.achievedUpToShare), 'dec1'],
   ['Target cycle = achieved + 3 s (s)', 11, (r) => r.achievedTarget, 'intA'],
-  ['Target (pcs/hr)', 9, (r) => r1(r.achievedPph), 'dec1'],
+  ['Target (qty/hr)', 9, (r) => r1(r.achievedPph), 'dec1'],
   ['Mean (s)', 8, (r) => r1(r.mean), 'valueA'],
   ['Median (s)', 8, (r) => r1(r.median), 'dec1'],
   ['Std dev (s)', 8, (r) => r1(r.sd), 'dec1'],
@@ -80,7 +80,7 @@ export const SUMMARY_COLUMNS = [
 ];
 
 const NOTES = [
-  'Achieved cycle = the whole second with the most valid cycles (tallest bar of the model\'s 1-second histogram; second s holds gaps above s−1 up to s). Pcs at achieved second = valid cycles in that second. Pcs / share ≤ achieved = all valid cycles at the achieved second or faster. Target cycle = achieved + 3 s (same as Method A + 3 s); target pcs/hr = 3600 ÷ target cycle.',
+  'Achieved cycle = the whole second with the most valid cycles (tallest bar of the model\'s 1-second histogram; second s holds gaps above s−1 up to s). Qty at achieved second = valid cycles in that second. Qty / share ≤ achieved = all valid cycles at the achieved second or faster. Target cycle = achieved + 3 s (same as Method A + 3 s); target qty/hr = 3600 ÷ target cycle.',
   'Lid: from the master-list item name (FULL GLASS, HALF GLASS, FGL, HGL, (GL) …), otherwise from the model name (FG = full, HG = half, GL / TG = glass), or set on the page. "No glass" = the master-list item names no glass.',
   'Mean / median / std dev / CV use valid cycles only (inside the valid window). Cpk = (limit − mean) ÷ 3σ. Limit = manual standard, otherwise takt.',
 ];

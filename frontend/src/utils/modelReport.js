@@ -59,8 +59,8 @@ export function healthOf(r, ref = {}) {
 export function explainModel(r, totalDays, ref = {}) {
   const parts = [];
   const cls = r.cls === 'A' ? 'A-class (main runner)' : r.cls === 'B' ? 'B-class (regular)' : 'C-class (small share)';
-  parts.push(`${cls}, rank ${r.rank}: ${n0(r.qty)} pcs = ${r.share.toFixed(1)}% of the period's output.`);
-  parts.push(`Made on ${r.days} of ${totalDays} day${totalDays === 1 ? '' : 's'}${r.activeHours ? ` (${r.activeHours} h, ${r.perHr.toFixed(1)} pcs/h)` : ''}${r.peakDate ? `; best day ${dmy(r.peakDate)} with ${n0(r.peakQty)} pcs` : ''}.`);
+  parts.push(`${cls}, rank ${r.rank}: ${n0(r.qty)} qty = ${r.share.toFixed(1)}% of the period's output.`);
+  parts.push(`Made on ${r.days} of ${totalDays} day${totalDays === 1 ? '' : 's'}${r.activeHours ? ` (${r.activeHours} h, ${r.perHr.toFixed(1)} qty/h)` : ''}${r.peakDate ? `; best day ${dmy(r.peakDate)} with ${n0(r.peakQty)} qty` : ''}.`);
   if (r.mean != null) {
     let c = `Avg cycle ${s1(r.mean)} (median ${s1(r.median)}, range ${s1(r.min)} – ${s1(r.max)})`;
     if (r.takt) c += r.vsTakt > 0.05 ? `, ${r.vsTakt.toFixed(1)}% slower than takt ${s1(r.takt)}` : r.vsTakt < -0.05 ? `, ${Math.abs(r.vsTakt).toFixed(1)}% faster than takt ${s1(r.takt)}` : `, equal to takt ${s1(r.takt)}`;
@@ -188,28 +188,28 @@ export const MODEL_COLUMNS = [
   ['Model code', 11, (r) => r.modelCode || '', 'center', 'c'],
   ['Company', 14, (r) => r.company, 'text', ''],
   ['Class', 6, (r) => r.cls, 'center', 'c'],
-  ['Qty (pcs)', 10, (r) => r.qty, 'int', 'n'],
+  ['Qty (qty)', 10, (r) => r.qty, 'int', 'n'],
   ['Qty after >22 s eliminated', 12, (r) => r.aValid ?? null, 'int', 'n'],
   ['Share (%)', 8, (r) => r1(r.share), 'dec1', 'n'],
   ['Cumulative (%)', 10, (r) => r1(r.cumPct), 'dec1', 'n'],
   ['Days made', 7, (r) => r.days, 'int', 'n'],
   ['Active hours', 8, (r) => r.activeHours ?? 0, 'int', 'n'],
-  ['Pcs / hr', 8, (r) => r1(r.perHr), 'dec1', 'n'],
+  ['Qty / hr', 8, (r) => r1(r.perHr), 'dec1', 'n'],
   ['Avg cycle (s)', 9, (r) => r1(r.mean), 'valueA', 'n a'],
   ['Median (s)', 8, (r) => r1(r.median), 'dec1', 'n'],
   ['Method A cycle (s)', 9, (r) => r.ach ?? null, 'intA', 'n a'],
   ['Target cycle A+3 (s)', 10, (r) => r.aTarget ?? null, 'intA', 'n a'],
-  ['Pcs ≤ A', 9, (r) => r.achQty ?? null, 'int', 'n'],
+  ['Qty ≤ A', 9, (r) => r.achQty ?? null, 'int', 'n'],
   ['Share ≤ A (%)', 9, (r) => r1(r.achShare), 'dec1', 'n'],
-  ['Target A+3 s (pcs/hr)', 10, (r) => r1(r.achPph), 'dec1', 'n'],
+  ['Target A+3 s (qty/hr)', 10, (r) => r1(r.achPph), 'dec1', 'n'],
   ['Method B cycle (s)', 9, (r) => r.bSec ?? null, 'intA', 'n a'],
   ['B valid scans (1–22 s)', 10, (r) => r.bValid ?? null, 'int', 'n'],
-  ['Pcs ≤ B', 9, (r) => r.bQty ?? null, 'int', 'n'],
-  ['Target B (pcs/hr)', 10, (r) => r1(r.bPph), 'dec1', 'n'],
+  ['Qty ≤ B', 9, (r) => r.bQty ?? null, 'int', 'n'],
+  ['Target B (qty/hr)', 10, (r) => r1(r.bPph), 'dec1', 'n'],
   ['Method C cycle (s)', 9, (r) => r1(r.cSec), 'dec1', 'n a'],
   ['C valid scans (1–22 s)', 10, (r) => r.cValid ?? null, 'int', 'n'],
-  ['Pcs ≤ C', 9, (r) => r.cQty ?? null, 'int', 'n'],
-  ['Target C (pcs/hr)', 10, (r) => r1(r.cPph), 'dec1', 'n'],
+  ['Qty ≤ C', 9, (r) => r.cQty ?? null, 'int', 'n'],
+  ['Target C (qty/hr)', 10, (r) => r1(r.cPph), 'dec1', 'n'],
   ['Min (s)', 7, (r) => r1(r.min), 'dec1', 'n'],
   ['Max (s)', 7, (r) => r1(r.max), 'dec1', 'n'],
   ['P90 (s)', 7, (r) => r1(r.p90), 'dec1', 'n'],
@@ -230,7 +230,7 @@ export function reportMetaRows(meta, totals) {
     ['Line', meta.lineLabel],
     ['Period', `${dmy(meta.start)} to ${dmy(meta.end)} (${totals.days} day${totals.days === 1 ? '' : 's'}, ${totals.activeDays} with production)`],
     ['Generated', dmyTime(meta.generatedAt)],
-    ['Total production', `${n0(totals.qty)} pcs · ${totals.models} models (A ${totals.clsCount.A} · B ${totals.clsCount.B} · C ${totals.clsCount.C}) · ${n0(Math.round(totals.perDay))} pcs per working day`],
+    ['Total production', `${n0(totals.qty)} qty · ${totals.models} models (A ${totals.clsCount.A} · B ${totals.clsCount.B} · C ${totals.clsCount.C}) · ${n0(Math.round(totals.perDay))} qty per working day`],
     ['Avg cycle (period)', `${s1(totals.avgCycle)} · median ${s1(totals.medianCycle)} · P90 ${s1(totals.p90Cycle)} · ${n0(totals.validCycles)} valid cycles`],
     ['Rejections / long gaps', `${n0(totals.rejQty)} rejected (${totals.rejRate.toFixed(2)}%) · ${n0(Math.round(totals.stopMin))} min in long gaps`],
     ...(meta.filter ? [['Filter', meta.filter]] : []),
@@ -246,7 +246,7 @@ export const vsText = (t, meta = {}) => {
 const NOTES = [
   'P-Q analysis: models sorted by quantity. Class A = models that make the first 80 % of output, B = up to 95 %, C = the rest.',
   'Avg cycle = mean of valid scan-to-scan gaps (outlier gaps removed by the dashboard outlier setting). vs Takt = (avg cycle ÷ takt − 1) × 100, + means slower than takt.',
-  'Pcs/hr = qty ÷ hours in which the model was scanned. Long-gap time = time in gaps marked as stoppage. Weight from the model weight list.',
+  'Qty/hr = qty ÷ hours in which the model was scanned. Long-gap time = time in gaps marked as stoppage. Weight from the model weight list.',
 ];
 
 export function exportModelXlsx(rows, totals, daily, meta) {
@@ -269,9 +269,9 @@ export function exportModelXlsx(rows, totals, daily, meta) {
   rows.forEach((r, i) => sheet.push(C.map(([, , get, st]) => ({ v: get(r), s: i % 2 ? zebra(st) : st }))));
   const lastData = sheet.length;
   const idx = (h) => C.findIndex(([x]) => x === h);
-  const tot = C.map((_, i) => ({ v: null, s: i < idx('Qty (pcs)') ? 'totalLabel' : 'totalValue' }));
+  const tot = C.map((_, i) => ({ v: null, s: i < idx('Qty (qty)') ? 'totalLabel' : 'totalValue' }));
   tot[0] = { v: 'Total / period', s: 'totalLabel' };
-  tot[idx('Qty (pcs)')] = { v: totals.qty, s: 'totalInt' };
+  tot[idx('Qty (qty)')] = { v: totals.qty, s: 'totalInt' };
   tot[idx('Qty after >22 s eliminated')] = { v: rows.reduce((x, r) => x + (r.aValid || 0), 0), s: 'totalInt' };
   tot[idx('Share (%)')] = { v: 100, s: 'totalValue' };
   tot[idx('Days made')] = { v: totals.activeDays, s: 'totalInt' };
@@ -285,7 +285,7 @@ export function exportModelXlsx(rows, totals, daily, meta) {
   tot[idx('Total weight (kg)')] = { v: Math.round(totals.totalKg), s: 'totalInt' };
   const totRow = sheet.length + 1;
   sheet.push(tot);
-  merges.push(`A${totRow}:${colName(idx('Qty (pcs)') - 1)}${totRow}`);
+  merges.push(`A${totRow}:${colName(idx('Qty (qty)') - 1)}${totRow}`);
   sheet.push([]);
   for (const n of NOTES) { const r = sheet.length + 1; sheet.push([{ v: vsText(n, meta), s: 'note' }]); merges.push(`A${r}:${lastCol}${r}`); }
 
@@ -312,7 +312,7 @@ export function exportModelXlsx(rows, totals, daily, meta) {
 
   // Sheet 3: day summary with avg cycle
   const sRows = [[{ v: `Daily output and avg cycle — ${meta.lineLabel} · ${dmy(meta.start)} to ${dmy(meta.end)}`, s: 'subtitle' }], [],
-    ['Date', 'Qty (pcs)', 'Avg cycle (s)', 'Median (s)', 'P90 (s)'].map((h) => ({ v: h, s: 'head' }))];
+    ['Date', 'Qty (qty)', 'Avg cycle (s)', 'Median (s)', 'P90 (s)'].map((h) => ({ v: h, s: 'head' }))];
   daily.forEach((d, i) => sRows.push([
     { v: dmy(d.date), s: i % 2 ? zebra('center') : 'center' }, { v: d.total, s: i % 2 ? zebra('int') : 'int' },
     { v: r1(d.mean), s: i % 2 ? zebra('valueA') : 'valueA' }, { v: r1(d.median), s: i % 2 ? zebra('dec1') : 'dec1' }, { v: r1(d.p90), s: i % 2 ? zebra('dec1') : 'dec1' },
@@ -332,24 +332,24 @@ export const CYCLE_TABLE_COLUMNS = [
   ['Model', 22, (r) => r.model, 'textBold'],
   ['Model code', 11, (r) => r.modelCode || '', 'center'],
   ['Company', 14, (r) => r.company || '', 'text'],
-  ['Qty (pcs)', 10, (r) => r.qty, 'int'],
+  ['Qty (qty)', 10, (r) => r.qty, 'int'],
   ['Qty after >22 s eliminated', 12, (r) => r.aValid ?? null, 'int'],
   ['Share (%)', 8, (r) => r1(r.share), 'dec1'],
   ['Days made', 7, (r) => r.days, 'int'],
   ['Avg cycle (s)', 9, (r) => r1(r.mean), 'valueA'],
   ['Method A cycle (s)', 9, (r) => r.ach ?? null, 'intA'],
   ['Target cycle A+3 (s)', 10, (r) => r.aTarget ?? null, 'intA'],
-  ['Pcs ≤ A', 9, (r) => r.achQty ?? null, 'int'],
+  ['Qty ≤ A', 9, (r) => r.achQty ?? null, 'int'],
   ['Share ≤ A (%)', 9, (r) => r1(r.achShare), 'dec1'],
-  ['Target A+3 s (pcs/hr)', 10, (r) => r1(r.achPph), 'dec1'],
+  ['Target A+3 s (qty/hr)', 10, (r) => r1(r.achPph), 'dec1'],
   ['Method B cycle (s)', 9, (r) => r.bSec ?? null, 'intA'],
   ['B valid scans (1–22 s)', 10, (r) => r.bValid ?? null, 'int'],
-  ['Pcs ≤ B', 9, (r) => r.bQty ?? null, 'int'],
-  ['Target B (pcs/hr)', 10, (r) => r1(r.bPph), 'dec1'],
+  ['Qty ≤ B', 9, (r) => r.bQty ?? null, 'int'],
+  ['Target B (qty/hr)', 10, (r) => r1(r.bPph), 'dec1'],
   ['Method C cycle (s)', 9, (r) => r1(r.cSec), 'dec1'],
   ['C valid scans (1–22 s)', 10, (r) => r.cValid ?? null, 'int'],
-  ['Pcs ≤ C', 9, (r) => r.cQty ?? null, 'int'],
-  ['Target C (pcs/hr)', 10, (r) => r1(r.cPph), 'dec1'],
+  ['Qty ≤ C', 9, (r) => r.cQty ?? null, 'int'],
+  ['Target C (qty/hr)', 10, (r) => r1(r.cPph), 'dec1'],
 ];
 export function exportCycleTableXlsx(rows, meta) {
   const C = CYCLE_TABLE_COLUMNS;
@@ -364,7 +364,7 @@ export function exportCycleTableXlsx(rows, meta) {
   tot[5] = { v: rows.reduce((x, r) => x + (r.qty || 0), 0), s: 'totalInt' };
   tot[6] = { v: rows.reduce((x, r) => x + (r.aValid || 0), 0), s: 'totalInt' };
   sheet.push(tot, []);
-  for (const n0 of ['Method A = the whole second with the most cycles (gaps 1–22 s); its target cycle = A + 3 s. Method B = smallest whole second within which 70 % of the pieces were made (gaps 1–22 s, same valid scans as Control charts). Method C = control chart centre line = mean of the gaps 1–22 s. Targets in pcs/hr = 3600 ÷ target cycle.']) { const n = vsText(n0, meta); const r = sheet.length + 1; sheet.push([{ v: n, s: 'note' }]); }
+  for (const n0 of ['Method A = the whole second with the most cycles (gaps 1–22 s); its target cycle = A + 3 s. Method B = smallest whole second within which 70 % of the qty were made (gaps 1–22 s, same valid scans as Control charts). Method C = control chart centre line = mean of the gaps 1–22 s. Targets in qty/hr = 3600 ÷ target cycle.']) { const n = vsText(n0, meta); const r = sheet.length + 1; sheet.push([{ v: n, s: 'note' }]); }
   const bytes = buildXlsx([{ name: 'Cycle and targets', cols: C.map(([, w]) => ({ width: w })), rows: sheet, merges: [`A1:${lastCol}1`, `A2:${lastCol}2`, `A${sheet.length}:${lastCol}${sheet.length}`], freezeRow: headerRow, headerRow, autoFilter: rows.length ? `A${headerRow}:${lastCol}${lastData}` : null, rowHeights: { 1: 24, [headerRow]: 30 } }]);
   downloadXlsx(bytes, `ModelCycle_${String(meta.lineLabel).replace(/\s+/g, '')}_${meta.start}_to_${meta.end}.xlsx`);
   return bytes;
@@ -386,7 +386,7 @@ export function modelReportHtml(rows, totals, meta) {
   const metaRows = reportMetaRows(meta, totals).map(([l, v]) => `<tr><th>${h(l)}</th><td>${h(v)}</td></tr>`).join('');
   const head = C.map(([t]) => `<th>${h(vsText(t, meta))}</th>`).join('');
   const body = rows.map((r) => `<tr class="k${r.cls}">${C.map(([, , get, st, cls]) => `<td class="${cls}">${fmtCell(get(r), st)}</td>`).join('')}</tr>`).join('');
-  const qi = C.findIndex(([t]) => t === 'Qty (pcs)');
+  const qi = C.findIndex(([t]) => t === 'Qty (qty)');
   const ai = C.findIndex(([t]) => t === 'Avg cycle (s)');
   const foot = `<tr class="tot"><td colspan="${qi}">Total / period</td><td class="n">${n0(totals.qty)}</td><td class="n">${n0(rows.reduce((x, r) => x + (r.aValid || 0), 0))}</td><td class="n">100.0</td><td colspan="${ai - qi - 3}"></td><td class="n a">${totals.avgCycle != null ? totals.avgCycle.toFixed(2) : '—'}</td><td colspan="${C.length - ai - 1}"></td></tr>`;
   const footerText = `Dixon Technologies · Model P-Q · ${meta.lineLabel} · ${dmy(meta.start)} to ${dmy(meta.end)} · printed ${dmyTime(meta.generatedAt)}`;

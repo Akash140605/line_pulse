@@ -15,7 +15,7 @@ describe('achievedCycle — tallest bar of the 1-second histogram', () => {
     expect(a.label).toBe('15 s');
     expect(a.range).toBe('14–15 s');
   });
-  it('covered = every valid cycle at the achieved second or faster (pieces and share); target from achieved', () => {
+  it('covered = every valid cycle at the achieved second or faster (qty and share); target from achieved', () => {
     // achieved 15 s: 13.0 (→13) + 14.2, 14.9, 15.0 (→15) are ≤ 15 s; 15.1 (→16) is slower
     const a = achievedCycle([14.2, 14.9, 15.0, 15.1, 13.0]);
     expect(a.upTo).toBe(4);

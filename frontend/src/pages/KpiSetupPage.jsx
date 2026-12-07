@@ -171,7 +171,7 @@ function AliasTab({ setup, lines: ALL }) {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-fs-13" aria-label="Model names written">
             <thead><tr className="bg-[#1F3864] text-left text-fs-12 text-white">
-              <th className="px-2 py-1.5">Written name</th><th className="px-2 py-1.5 text-right">Rows</th><th className="px-2 py-1.5 text-right">Pcs</th><th className="px-2 py-1.5">Lines</th><th className="px-2 py-1.5">Written</th>
+              <th className="px-2 py-1.5">Written name</th><th className="px-2 py-1.5 text-right">Rows</th><th className="px-2 py-1.5 text-right">Qty</th><th className="px-2 py-1.5">Lines</th><th className="px-2 py-1.5">Written</th>
               <th className="px-2 py-1.5">MES model</th><th className="px-2 py-1.5">Suggestion</th></tr></thead>
             <tbody>
               {shown.slice(0, 400).map((r) => (
@@ -222,9 +222,9 @@ function AliasTab({ setup, lines: ALL }) {
  * read only) and where each KPI comes from — scans, the line entries of this software, or the KPI entries.
  */
 const DB_TABLES = [
-  ['ScanStatus', 'Every piece packed: serial (product barcode), carton barcode, component code, model, date and time', 'Production, hourly, shift, model, UPH, efficiency, schedule, cycle time, OLE availability (idle gaps), traceability'],
-  ['Tab_FalseScan', 'Every scan the scanner refused: barcode, message, model, time — wrong part / component for the model, carton label of another piece, serial twice, wrong barcode length, HVIR not tested', 'Child part scan (poka-yoke), traceability (serials twice blocked), HVIR interlock'],
-  ['Tab_ModelMaster', 'Models: name, code, customer, barcode lengths, cartons per piece, blocked', 'Model names on every screen, model-wise KPIs'],
+  ['ScanStatus', 'Every qty packed: serial (product barcode), carton barcode, component code, model, date and time', 'Production, hourly, shift, model, UPH, efficiency, schedule, cycle time, OLE availability (idle gaps), traceability'],
+  ['Tab_FalseScan', 'Every scan the scanner refused: barcode, message, model, time — wrong part / component for the model, carton label of another qty, serial twice, wrong barcode length, HVIR not tested', 'Child part scan (poka-yoke), traceability (serials twice blocked), HVIR interlock'],
+  ['Tab_ModelMaster', 'Models: name, code, customer, barcode lengths, cartons per unit, blocked', 'Model names on every screen, model-wise KPIs'],
   ['Tab_CompanyMaster', 'Customers (Voltas, Samsung, …): panel scan allowed, serial range check, blocked', 'Customer-wise production'],
   ['Tab_ProdSerial', 'Serial ranges per month — empty on all lines', '—'],
   ['ReportServer, ReportServerTempDB', 'SQL Server Reporting Services of the line PC — no production data', '—'],

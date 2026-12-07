@@ -10,7 +10,7 @@ describe('serial runs (the paper: one row per run of serial numbers)', () => {
     expect(splitSerial('VL700010540')).toEqual({ pre: 'VL', num: 700010540, len: 9 });
     expect(splitSerial('ABC')).toBe(null);
   });
-  it('a jump in the serials starts a new row; pieces counted, duplicates once', () => {
+  it('a jump in the serials starts a new row; qty counted, duplicates once', () => {
     const rows = [...range(12501, 12889, 'VL70', 100), ...range(10540, 10550, 'VL70', 1), scan(999, 'VL700012600')];   // 12600 scanned twice
     const R = serialRuns(rows);
     expect(R).toEqual([
@@ -18,7 +18,7 @@ describe('serial runs (the paper: one row per run of serial numbers)', () => {
       { start: 'VL700012501', end: 'VL700012889', qty: 389 },
     ]);
   });
-  it('a few pieces missing inside a run keep it one row (qty = pieces scanned)', () => {
+  it('a few qty missing inside a run keep it one row (qty = qty scanned)', () => {
     const rows = range(697, 760).filter((r) => !r.serial.endsWith('0000700') && !r.serial.endsWith('0000701'));
     expect(serialRuns(rows)).toEqual([{ start: 'VL700000697', end: 'VL700000760', qty: 62 }]);
   });
@@ -111,7 +111,7 @@ describe('daily production report — print', () => {
 });
 
 describe('DPR and the scan count (24-11-2026)', () => {
-  it('a serial scanned again: one piece in the DPR, the repeat is counted and said', () => {
+  it('a serial scanned again: one unit in the DPR, the repeat is counted and said', () => {
     const rows = [1, 2, 3, 3, 4].map((k, i) => ({ id: i + 1, serial: `SN00${k}`, model: 'A', company: 'X', at: `2026-11-24 09:0${i}` }));
     const D = dprData({ '2026-11-24|1': rows }, { from: '2026-11-24', to: '2026-11-24', ids: ['1'] });
     expect([D[0].total, D[0].scans, D[0].repeat, D[0].models[0].repeat]).toEqual([4, 5, 1, 1]);

@@ -243,12 +243,12 @@ function money_clean(array $m): array
         if (!is_numeric($v) || (float)$v < 0 || (float)$v > $max) throw new InvalidArgumentException("$what must be a number from 0 to " . number_format($max, 0, '.', ''));
         return (float)$v > 0 ? round((float)$v, 2) : null;
     };
-    $out = ['pcValue' => $num($m['pcValue'] ?? null, 'Value per piece', 10000000), 'hourCost' => $num($m['hourCost'] ?? null, 'Line cost per hour', 100000000), 'values' => []];
+    $out = ['pcValue' => $num($m['pcValue'] ?? null, 'Value per unit', 10000000), 'hourCost' => $num($m['hourCost'] ?? null, 'Line cost per hour', 100000000), 'values' => []];
     $vals = (array)($m['values'] ?? []);
     if (count($vals) > 5000) throw new InvalidArgumentException('Too many model values');
     foreach ($vals as $mm => $v) {
         if (filter_var($mm, FILTER_VALIDATE_INT) === false || (int)$mm < 0) throw new InvalidArgumentException('Model values need model ids');
-        $x = $num($v, 'Model value per piece', 10000000);
+        $x = $num($v, 'Model value per unit', 10000000);
         if ($x !== null) $out['values'][(string)(int)$mm] = $x;
     }
     return $out;

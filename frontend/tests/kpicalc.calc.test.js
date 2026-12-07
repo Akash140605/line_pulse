@@ -171,7 +171,7 @@ describe('scan checks (line database)', () => {
     expect(K.trace.value).toBe(99);                                          // 990 linked of 1000
     expect(K.childpart.value).toBeCloseTo(1000 / 1100 * 100);                // right first time
     expect(K.childpart.top[0]).toEqual({ name: 'Wrong part / component', qty: 60 });
-    expect(K.hvir.detail).toMatch(/HVIR interlock sent back 1 pcs/);
+    expect(K.hvir.detail).toMatch(/HVIR interlock sent back 1 qty/);
   });
 });
 

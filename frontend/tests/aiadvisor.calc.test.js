@@ -35,7 +35,7 @@ describe('AI advisor', () => {
   });
   it('will miss: gap, cause from today, overtime to make it up', () => {
     const t = run().items.find((x) => x.kind === 'target');
-    expect(t.title).toContain('100 pcs');
+    expect(t.title).toContain('100 qty');
     expect(t.cause.join(' ')).toContain('Motor Shortage 40 min');
     expect(t.risk).toContain('overtime');
   });

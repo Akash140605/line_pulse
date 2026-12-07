@@ -101,7 +101,7 @@ export function Pareto({ rows, fmt = nf, unit = '', color = STEEL, empty, time =
     const hi = Math.max(...u.map((r) => r.value));
     return (
       <div>
-        <div className="mb-1 grid items-center gap-2 px-1 text-[11.5px] font-bold uppercase tracking-wide text-[#777]" style={{ gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,1.6fr) 5.5rem 3.5rem' }}><span>Name</span><span>Time / pieces</span><span className="text-right">Value</span><span className="text-right">Cum. %</span></div>
+        <div className="mb-1 grid items-center gap-2 px-1 text-[11.5px] font-bold uppercase tracking-wide text-[#777]" style={{ gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,1.6fr) 5.5rem 3.5rem' }}><span>Name</span><span>Time / qty</span><span className="text-right">Value</span><span className="text-right">Cum. %</span></div>
         <div className="flex flex-col gap-1" role="list" aria-label="Pareto list">
           {u.map((r, i) => (
             <div key={r.label} role="listitem" className={`grid items-center gap-2 rounded px-1 py-0.5 text-[13px] ${onPick ? 'cursor-pointer hover:bg-[#EAF2FB]' : ''}`} style={{ gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,1.6fr) 5.5rem 3.5rem', ...(i === vitalH - 1 ? { borderBottom: '2px dashed #C00000', paddingBottom: 4 } : {}) }} title={`${r.label}: ${fmt(r.value)}${unit} · ${Math.round(r.cum)}% so far${onPick ? ' — click for details' : ''}`}
@@ -397,7 +397,7 @@ function figures(R, IDS) {
 
 /* ───────────── the page ───────────── */
 
-const TITLE = { A: ['Availability', 'Run time ÷ planned time · where the time went'], P: ['Performance', 'speed vs standard cycle time'], Q: ['Quality', 'Good Qty ÷ Actual Qty · why pieces are rejected'] };
+const TITLE = { A: ['Availability', 'Run time ÷ planned time · where the time went'], P: ['Performance', 'speed vs standard cycle time'], Q: ['Quality', 'Good Qty ÷ Actual Qty · why qty are rejected'] };
 
 export default function OleFocusPage({ factor = 'A' }) {
   const ALL = useOleLines();
@@ -488,8 +488,8 @@ export default function OleFocusPage({ factor = 'A' }) {
       <>
         <div className={`${card} lp-kpis grid grid-cols-2 gap-px overflow-hidden bg-[#D4D4D4] md:grid-cols-3 xl:grid-cols-5`}>
           <Kpi icon={GaugeIcon} label="Performance" value={pc(T.P)} note={oleConfig().pMode === 'std' ? 'std time of output ÷ run time' : oleConfig().pMode === 'plan' ? 'actual qty ÷ shift plan' : 'actual qty ÷ target of the run time'} color={toneOf(T.P, 'P')} />
-          <Kpi icon={Target} label="Target qty" value={nf(target)} note="pcs planned in the run time" color={NAVY} />
-          <Kpi icon={Package} label="Actual qty" value={nf(T.qty)} note={target ? `${pc(T.qty / target)} of target` : 'pcs made'} color={T.qty >= target ? GREEN : RED} />
+          <Kpi icon={Target} label="Target qty" value={nf(target)} note="qty planned in the run time" color={NAVY} />
+          <Kpi icon={Package} label="Actual qty" value={nf(T.qty)} note={target ? `${pc(T.qty / target)} of target` : 'qty made'} color={T.qty >= target ? GREEN : RED} />
           <Kpi icon={TrendingDown} label="Lines behind" value={`${behind} of ${lineList.length}`} note="below 100 % performance" color={behind ? RED : GREEN} />
           <Kpi icon={Timer} label="Lost vs standard" value={hrs(T.speedMin || 0)} note="slow running" color={AMBER} />
         </div>
@@ -532,17 +532,17 @@ export default function OleFocusPage({ factor = 'A' }) {
         <div className={`${card} lp-kpis grid grid-cols-2 gap-px overflow-hidden bg-[#D4D4D4] md:grid-cols-3 xl:grid-cols-5`}>
           <Kpi icon={GaugeIcon} label="Quality" value={pc(T.Q ?? (T.qty > 0 ? 1 : 0))} note="good qty ÷ actual qty" color={toneOf(T.Q ?? 1, 'Q')} />
           <Kpi icon={CheckCircle2} label="Good qty" value={nf(goodOf(T))} note={`of ${nf(T.qty)} made`} color={GREEN} />
-          <Kpi icon={RotateCcw} label="Rework" value={nf(lineList.reduce((a, r) => a + r.rwk, 0))} note={T.qty ? `${pc(lineList.reduce((a, r) => a + r.rwk, 0) / T.qty, 2)} of production` : 'pcs reworked'} color={AMBER} />
-          <Kpi icon={PackageX} label="Dismantled" value={nf(lineList.reduce((a, r) => a + r.dis, 0))} note="pcs dismantled" color={RED} />
-          <Kpi icon={Activity} label="Worst line" value={worst && worst.rej ? `Line ${worst.line}` : '—'} note={worst && worst.rej ? `${pc(worst.rate, 2)} defects · ${nf(worst.rej)} pcs` : 'no rejection'} color={RED} />
+          <Kpi icon={RotateCcw} label="Rework" value={nf(lineList.reduce((a, r) => a + r.rwk, 0))} note={T.qty ? `${pc(lineList.reduce((a, r) => a + r.rwk, 0) / T.qty, 2)} of production` : 'qty reworked'} color={AMBER} />
+          <Kpi icon={PackageX} label="Dismantled" value={nf(lineList.reduce((a, r) => a + r.dis, 0))} note="qty dismantled" color={RED} />
+          <Kpi icon={Activity} label="Worst line" value={worst && worst.rej ? `Line ${worst.line}` : '—'} note={worst && worst.rej ? `${pc(worst.rate, 2)} defects · ${nf(worst.rej)} qty` : 'no rejection'} color={RED} />
         </div>
         <div className="grid gap-3 xl:grid-cols-3">
-          <Card title="Why parts are reworked" sub="Pareto of the defects (rework)" className="xl:col-span-2"><Pareto rows={F.reasonsQ} unit=" pcs" color={RED} empty="No rework in this period." /></Card>
-          <Card title="Defects by reason" sub="share of every reason"><Donut top={5} rows={F.reasonsQ} unit=" pcs" centre="pcs reworked" empty="No rework in this period." /></Card>
+          <Card title="Why parts are reworked" sub="Pareto of the defects (rework)" className="xl:col-span-2"><Pareto rows={F.reasonsQ} unit=" qty" color={RED} empty="No rework in this period." /></Card>
+          <Card title="Defects by reason" sub="share of every reason"><Donut top={5} rows={F.reasonsQ} unit=" qty" centre="qty reworked" empty="No rework in this period." /></Card>
         </div>
         <div className="grid gap-3 xl:grid-cols-2">
-          <Card title="When defects come" sub="pieces reworked by hour of the day"><When hours={F.hoursQ} unit=" pcs" empty="No rework in this period." /></Card>
-          <Card title="Defects by station" sub="where it was caught"><Donut rows={F.stationQ} unit=" pcs" centre="pcs reworked" empty="No rework in this period." /></Card>
+          <Card title="When defects come" sub="qty reworked by hour of the day"><When hours={F.hoursQ} unit=" qty" empty="No rework in this period." /></Card>
+          <Card title="Defects by station" sub="where it was caught"><Donut rows={F.stationQ} unit=" qty" centre="qty reworked" empty="No rework in this period." /></Card>
         </div>
         <div className="grid gap-3 xl:grid-cols-2">
           <Card title="Defects by line" sub="% of each line's actual qty">
@@ -554,7 +554,7 @@ export default function OleFocusPage({ factor = 'A' }) {
               { label: 'Share', right: true, get: (r) => <span className="inline-flex items-center gap-2"><Bar v={totRej ? r.rej / totRej : 0} color={RED} />{pc(totRej ? r.rej / totRej : 0, 0)}</span> },
             ]} />
           </Card>
-          <Card title="Defects by model" sub="most pieces first">
+          <Card title="Defects by model" sub="most qty first">
             <Table label="Defects by model" rows={byModel} empty="No rework written against a model." cols={[
               { label: 'Company', get: (r) => <CompanyCell name={co(r.model)} /> },
               { label: 'Model', get: (r) => <b className="font-mono">{r.model}</b> },

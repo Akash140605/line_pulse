@@ -64,7 +64,7 @@ function ModelFilter({ models, co, f, setF, shown, onExport }) {
       <select aria-label="Cycle time against std" value={f.show} onChange={(e) => setF({ ...f, show: e.target.value })} className={ctl} data-testid="pd-mf-show">
         <option value="all">All models</option><option value="slow">Slower than std ({nSlow})</option><option value="ok">On std or faster ({nOk})</option>
       </select>
-      {anyFew && <label className="inline-flex items-center gap-1.5 text-fs-13 font-semibold text-slate-700"><input type="checkbox" checked={f.few === false} onChange={(e) => setF({ ...f, few: !e.target.checked })} data-testid="pd-mf-few" />Hide too few pcs</label>}
+      {anyFew && <label className="inline-flex items-center gap-1.5 text-fs-13 font-semibold text-slate-700"><input type="checkbox" checked={f.few === false} onChange={(e) => setF({ ...f, few: !e.target.checked })} data-testid="pd-mf-few" />Hide too few qty</label>}
       <span className="ml-auto text-fs-12 font-semibold text-slate-500" data-testid="pd-mf-count">{shown} of {models.length} models</span>
       {on && <button type="button" onClick={() => setF(PERF_MODEL_F0)} className="rounded-md px-2 py-1 text-fs-13 font-bold text-blue-700 hover:bg-blue-50" data-testid="pd-mf-clear">Clear</button>}
       {/* 02-12-2026: this table to Excel — the rows the filters show */}
@@ -157,7 +157,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
         </button>
       </HeaderBar>
       {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}
-      {!X ? <PageLoader label="Reading the lines" sub={isA ? 'Planned time, run time, idle time' : 'Pieces, plan, cycle time'} /> : (
+      {!X ? <PageLoader label="Reading the lines" sub={isA ? 'Planned time, run time, idle time' : 'Qty, plan, cycle time'} /> : (
         <div ref={bodyRef} className={`lp-pbi flex flex-col gap-3 ${isA ? 'lp-adash' : 'lp-pdash'}`}>
           {/* KPI tiles */}
           {isA ? (
@@ -173,7 +173,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
               <Tile testid="fd-main" name="Performance" value={pct(t.P)} sub={`Target ${(ok * 100).toFixed(0)}% · ${group}`} tone={tone(t.P)} status={stOf(t.P)} spark={<Sparkline label="Performance by day" values={X.days.map((d) => d.P)} target={ok} color={fill(t.P)} />} />
               <Tile name="Plan target" value={nf(t.target)} sub="HPR / SAWM plan" spark={<Sparkline label="Plan target by day" values={X.days.map((d) => d.target)} />} />
               <Tile name="Actual qty" value={nf(t.qty)} sub={t.ach == null ? '—' : `${pct(t.ach)} of the plan`} tone={t.ach == null ? 'text-slate-900' : t.ach >= 1 ? 'text-emerald-700' : 'text-red-700'} status={t.ach == null ? null : t.ach >= 1 ? 'good' : 'bad'} spark={<Sparkline label="Actual qty by day" values={X.days.map((d) => d.qty)} />} />
-              <Tile name="Short / Excess" value={signed(t.short)} sub={t.short == null ? '—' : t.short < 0 ? 'pieces short of the plan' : 'pieces over the plan'} tone={t.short == null ? 'text-slate-900' : t.short < 0 ? 'text-red-700' : 'text-emerald-700'} status={t.short == null ? null : t.short < 0 ? 'bad' : 'good'} spark={<Sparkline label="Short / excess by day" values={X.days.map((d) => (d.target ? d.qty - d.target : null))} target={0} color={t.short < 0 ? '#DC2626' : '#16A34A'} />} />
+              <Tile name="Short / Excess" value={signed(t.short)} sub={t.short == null ? '—' : t.short < 0 ? 'qty short of the plan' : 'qty over the plan'} tone={t.short == null ? 'text-slate-900' : t.short < 0 ? 'text-red-700' : 'text-emerald-700'} status={t.short == null ? null : t.short < 0 ? 'bad' : 'good'} spark={<Sparkline label="Short / excess by day" values={X.days.map((d) => (d.target ? d.qty - d.target : null))} target={0} color={t.short < 0 ? '#DC2626' : '#16A34A'} />} />
               <Tile name="Cycle time" value={sec(t.act)} sub={`actual · std ${sec(t.std)}`} tone={t.act != null && t.std != null && t.act > t.std * 1.005 ? 'text-red-700' : 'text-emerald-700'} status={t.act != null && t.std != null ? (t.act > t.std * 1.005 ? 'bad' : 'good') : null} spark={<Sparkline label="Actual cycle by day" values={X.days.map((d) => d.act)} target={t.std} good="down" />} />
               <Tile name="Speed loss" value={hh(t.speed)} sub="run time beyond the std cycle" tone={t.speed >= 3 ? 'text-red-700' : 'text-slate-900'} status={t.speed >= 3 ? 'bad' : null} spark={<Sparkline label="Speed loss by day" values={X.days.map((d) => d.speed)} good="down" color="#DC2626" />} />
             </section>
@@ -250,7 +250,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
 
             {/* line by line */}
             <section className={`${card} lp-ad-lines`} aria-label={`${name} line by line`}>
-              <Title right={isA ? 'time, main reason' : 'plan, pieces, cycle, slowest model'}>Line by line</Title>
+              <Title right={isA ? 'time, main reason' : 'plan, qty, cycle, slowest model'}>Line by line</Title>
               <div className="overflow-x-auto">
                 {isA ? (
                   <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label="Availability line by line table">
@@ -363,7 +363,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                             <td className={`${td} text-right font-mono`} title={m.stdSrc === 'target' ? "No std cycle for this model — its target uses the line's average cycle of the day (the HPR rule), shown here" : undefined}>{sec(m.std)}{m.stdSrc === 'target' && <sup className="text-amber-700">*</sup>}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? '—' : sec(m.act)}</td>
                             <td className={`${td} text-right font-mono font-bold ${m.var > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{m.few || m.var == null ? '—' : ((v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`)(Math.round(m.var * 1000) / 10)}</td>
-                            <td className={`${td} text-right font-mono`}>{m.few ? `${m.qty} pcs · too few` : nf(m.target)}</td>
+                            <td className={`${td} text-right font-mono`}>{m.few ? `${m.qty} qty · too few` : nf(m.target)}</td>
                             <td className={`${td} text-right font-mono font-bold`}>{nf(m.qty)}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? '—' : pct(m.ach)}</td>
                             <td className={`${td} text-right font-mono ${m.lostMin >= 3 ? 'font-bold text-red-700' : 'text-slate-500'}`}>{m.few || m.lostMin == null ? '—' : <DataBar frac={Math.max(0, m.lostMin) / Math.max(1, ...mList.map((x) => (x.few ? 0 : Math.max(0, x.lostMin || 0))))} color="#F87171">{dur(Math.max(0, m.lostMin))}</DataBar>}</td>
@@ -395,7 +395,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
             const tLost = hs.reduce((a, h) => a + Math.max(0, h.lostMin || 0), 0);
             const vText = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`);
             return (
-              <MesDrawer title={`Line ${mdl.line} — ${mdl.model}`} sub={`${co(mdl.model) ? `${co(mdl.model)} · ` : ''}${periodText} · ${nf(tq)} pcs in ${hs.length} hours · Std CT ${sec(tStdCt ?? mdl.std)} · Actual CT ${sec(tAct)}`} onClose={() => setMdl(null)} label={`${mdl.model} hour by hour`} width={75} fit bodyClass="p-2">
+              <MesDrawer title={`Line ${mdl.line} — ${mdl.model}`} sub={`${co(mdl.model) ? `${co(mdl.model)} · ` : ''}${periodText} · ${nf(tq)} qty in ${hs.length} hours · Std CT ${sec(tStdCt ?? mdl.std)} · Actual CT ${sec(tAct)}`} onClose={() => setMdl(null)} label={`${mdl.model} hour by hour`} width={75} fit bodyClass="p-2">
                 <div className="mb-2 flex flex-wrap items-center gap-2" data-testid="mh-filters">
                   <select aria-label="Day" value={mh.day} onChange={(e) => setMh({ ...mh, day: e.target.value })} className={mhSel}><option value="">All days</option>{daysOf.map((d) => <option key={d} value={d}>{dmy(d)}</option>)}</select>
                   <select aria-label="Show" value={mh.only} onChange={(e) => setMh({ ...mh, only: e.target.value })} className={mhSel} data-testid="mh-only">
@@ -405,7 +405,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                     {!['date|1', 'var|-1', 'var|1', 'lost|-1', 'qty|-1'].includes(`${mh.k}|${mh.dir}`) && <option value={`${mh.k}|${mh.dir}`}>{mh.k} {mh.dir > 0 ? '↑' : '↓'}</option>}</select>
                   <span className="ml-auto text-fs-12 text-slate-500">{hs.length} of {hs0.length} hours</span>
                 </div>
-                {!hs.length ? <Empty text={hs0.length ? 'No hour matches the filters.' : 'No pieces of this model in this period.'} /> : (<>
+                {!hs.length ? <Empty text={hs0.length ? 'No hour matches the filters.' : 'No qty of this model in this period.'} /> : (<>
                   <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label={`${mdl.model} hour by hour`} data-testid="model-hours">
                     <thead><tr>{[['date', 'Date'], [null, 'Hour'], ['qty', 'Model Qty'], ['hourQty', 'Hour Qty (all models)'], ['run', 'Run Time'], ['std', 'Std CT'], ['act', 'Actual CT'], ['var', 'Var. vs Std'], ['lost', 'Time Lost vs Std'], [null, 'Other models in the hour']].map(([k, h], i) => (
                       <th key={h} className={`${th} ${i >= 2 && i <= 8 ? 'text-right' : ''}`} aria-sort={k && mh.k === k ? (mh.dir > 0 ? 'ascending' : 'descending') : undefined}>
@@ -422,7 +422,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                           <td className={`${td} text-right font-mono ${h.var > 0.005 ? 'font-bold text-red-700' : 'text-emerald-700'}`}>{sec(h.act)}{h.mixed && h.actSrc !== 'scan' && <sup className="ml-0.5 text-slate-500" title="hour with other models: run time shared by std time">*</sup>}</td>
                           <td className={`${td} text-right font-mono ${h.var > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{vText(h.var)}</td>
                           <td className={`${td} text-right font-mono ${h.lostMin >= 1 ? 'font-bold text-red-700' : 'text-slate-500'}`}>{h.lostMin == null ? '—' : dur(Math.max(0, h.lostMin))}</td>
-                          <td className={td}>{h.others.map((o) => <div key={o.name} className="whitespace-nowrap"><span className="font-mono font-semibold">{o.name}</span> <span className="text-fs-12 text-slate-500">{nf(o.value)} pcs</span></div>)}</td>
+                          <td className={td}>{h.others.map((o) => <div key={o.name} className="whitespace-nowrap"><span className="font-mono font-semibold">{o.name}</span> <span className="text-fs-12 text-slate-500">{nf(o.value)} qty</span></div>)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -436,8 +436,8 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                     </tr></tfoot>
                   </table>
                   <p className="mt-2 text-fs-12 text-slate-600">
-                    <b>Run Time</b> = the hour's working minutes − idle time written. <b>Actual CT</b> = the model's share of the run time ÷ its pieces; * = hour with other models: the run time is shared by the std time of each model's pieces.
-                    <b> Var. vs Std</b> = (Actual CT − Std CT) ÷ Std CT. <b>Time Lost vs Std</b> = (Actual CT − Std CT) × pieces (only when slower). Model Qty and Hour Qty count every good scan.
+                    <b>Run Time</b> = the hour's working minutes − idle time written. <b>Actual CT</b> = the model's share of the run time ÷ its qty; * = hour with other models: the run time is shared by the std time of each model's qty.
+                    <b> Var. vs Std</b> = (Actual CT − Std CT) ÷ Std CT. <b>Time Lost vs Std</b> = (Actual CT − Std CT) × qty (only when slower). Model Qty and Hour Qty count every good scan.
                   </p>
                 </>)}
               </MesDrawer>

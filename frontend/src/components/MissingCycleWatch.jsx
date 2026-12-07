@@ -89,11 +89,11 @@ function Form({ m, onDone, onCancel }) {
   };
   return (
     <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5" data-testid="cycle-form">
-      <label className="block text-fs-12 font-bold text-slate-700">Cycle time (seconds per piece)
+      <label className="block text-fs-12 font-bold text-slate-700">Cycle time (seconds per unit)
         <input autoFocus type="number" min={1} step={0.1} value={cycle} onChange={(e) => setCycle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && ok) save(); }}
           aria-label={`Cycle time of ${m.model}`} className="mt-1 block h-9 w-full rounded-md border border-slate-300 bg-white px-2 font-mono text-fs-15 font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/40" />
       </label>
-      {c > 0 && <div className="mt-1 text-fs-12 text-slate-600">= {Math.round(3600 / c)} pcs per hour</div>}
+      {c > 0 && <div className="mt-1 text-fs-12 text-slate-600">= {Math.round(3600 / c)} qty per hour</div>}
       <div className="mt-2 text-fs-12 font-bold text-slate-700">Runs on</div>
       <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Lines of the model">
         {LINE_IDS.map(Number).map((l) => (
@@ -187,7 +187,7 @@ export default function MissingCycleWatch({ onOpenMaster = null }) {
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <div className="truncate text-fs-14 font-bold text-slate-900" title={m.model}>{m.model}</div>
-                <div className="text-fs-12 text-slate-600">{m.company || '—'} · {m.on.map((x) => `Line ${x.line}`).join(', ')} · <b>{m.qty}</b> pcs today</div>
+                <div className="text-fs-12 text-slate-600">{m.company || '—'} · {m.on.map((x) => `Line ${x.line}`).join(', ')} · <b>{m.qty}</b> qty today</div>
               </div>
               {open !== m.key && <button type="button" onClick={() => setOpen(m.key)} className="shrink-0 rounded-md bg-blue-700 px-2.5 py-1 text-fs-12 font-bold text-white hover:bg-blue-800">Add cycle</button>}
               <button type="button" onClick={() => later(m.key)} title="Hide for today" className="shrink-0 rounded p-1 text-slate-500 hover:bg-slate-100"><X size={15} aria-hidden /><span className="sr-only">Later</span></button>

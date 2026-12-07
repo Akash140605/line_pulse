@@ -60,7 +60,7 @@ describe('company filter', () => {
     expect(coKey('')).toBe('(no company)');
     expect(coKey(null)).toBe('(no company)');
   });
-  it('options: every company once, models and pieces over all lines', () => {
+  it('options: every company once, models and qty over all lines', () => {
     const o = companyOptions(LINES);
     expect(o.map((x) => x.value)).toEqual(['SAMSUNG', 'VOLTAS', 'MIDEA']);
     expect(o[1]).toEqual({ value: 'VOLTAS', label: 'VOLTAS', count: 2, pcs: 120 });

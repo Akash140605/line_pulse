@@ -110,6 +110,8 @@ ok('frozen manpower: switched off and changed per line; bad numbers keep the sta
 $dq = ole_clean(['date' => '2026-12-07', 'line' => 1, 'hour' => 10, 'rework' => [['station' => 'HVIR', 'reason' => 'Leak repair', 'dept' => 'Supplier', 'qty' => 1], ['station' => 'HVIR', 'reason' => 'Leak repair', 'qty' => 1]],
     'losses' => [['reason' => 'Model Change', 'dept' => 'Supplier', 'min' => 5]]], $r);
 ok('rework: chosen department kept; none given → the master\'s', $dq['rework'][0]['dept'] === 'Supplier' && $dq['rework'][1]['dept'] === 'Prod' && empty($dq['rework'][0]['manual']), $dq['rework']);
-ok('loss rows keep the master department', $dq['losses'][0]['dept'] !== 'Supplier', $dq['losses'][0]);
+ok('loss row: chosen department kept too (not a hand-written reason)', $dq['losses'][0]['dept'] === 'Supplier' && empty($dq['losses'][0]['manual']), $dq['losses'][0]);
+$dl = ole_clean(['date' => '2026-12-07', 'line' => 1, 'hour' => 10, 'losses' => [['reason' => 'Model Change', 'min' => 5]]], $r);
+ok('loss row without a department → the master\'s', $dl['losses'][0]['dept'] !== '' && $dl['losses'][0]['dept'] !== 'Not set', $dl['losses'][0]);
 echo $fail ? "ole_test: $fail FAILED\n" : "ole_test: ALL OK\n";
 exit($fail ? 1 : 0);

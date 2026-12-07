@@ -336,8 +336,8 @@ function ole_clean(array $e, array $reasons): array
             $manual = false;
             if (isset($dept[strtolower($reason)])) {
                 [$reason, $dp, $own] = $dept[strtolower($reason)];
-                // 07-12-2026: rejection / rework — the department chosen on the row (Quality entry dropdown) wins over the master's
-                if ($numKey === 'qty') { $given = ole_txt($r['dept'] ?? '', 40); if ($given !== '') $dp = $given; }
+                // 07-12-2026: the department chosen on the row (Loss / Quality entry dropdown) wins over the master's
+                $given = ole_txt($r['dept'] ?? '', 40); if ($given !== '') $dp = $given;
             } elseif ($reason === '') [$reason, $dp, $own] = ['Not given', 'Not set', ''];
             else {   // a reason typed on the entry page is kept as written, with the department chosen there
                 $dp = ole_txt($r['dept'] ?? '', 40); $dp = $dp !== '' ? $dp : 'Not set'; $own = ''; $manual = true;

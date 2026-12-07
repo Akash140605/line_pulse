@@ -867,7 +867,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
   const freeText = useFreeText();
   // 07-12-2026: a new defect (and its department) can be written by everyone in Quality entry; a new LOSS reason still
   // only with the free-text rule (KPI setup → Rules) or as admin
-  const freeOf = (station) => freeText || !!station;
+  const freeOf = () => true;   // 07-12-2026: every login may write a new reason / defect and department (Loss and Quality entry)
   // 19-11-2026: the reason (loss / rejection / rework / defect) is picked from a side drawer: { title, list, grouped, pick, now }
   const [rp, setRp] = useState(null);
   const rpOpen = React.useRef(false); rpOpen.current = !!rp;
@@ -941,6 +941,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
     if (j !== i) return row;
     const o = { ...row, [k]: v, ...(k === 'min' ? { auto: false } : {}) };
     // 20-11-2026: a dismantle defect (Defect Tag "Dismantle" list: tub leak, drain assy leak, base breakage …) ticks "Dismantled" by itself
+    if (k === 'reason' && !row.manual && (key === 'losses' || key === 'stops')) { o.dept = ''; o.deptNew = false; }   // 07-12-2026: another reason → its own department again
     if (key !== 'losses' && key !== 'stops') {
       if (k === 'reason') Object.assign(o, applyDefect(row, v, key));
       if (k === 'reason' && !row.manual) { o.dept = ''; o.deptNew = false; }   // 07-12-2026: another defect → its own department again (a changed one was for the old defect)
@@ -1086,7 +1087,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
     if (noStation) { setErr('Choose the quality station (LQC, FQC, leak test …) of every rejection / rework row.'); return; }
     if (['rejects', 'rework'].some((key) => f[key].some((row) => row.manual && Number(row.qty) > 0 && !String(row.dept || '').trim()))) { setErr('Choose the department of the new defect.'); return; }   // 07-12-2026
     if (['rejects', 'rework'].some((key) => f[key].some((row) => Number(row.dismantle) > Number(row.qty)))) { setErr('Dismantled pieces cannot be more than the rejected / reworked pieces of the row.'); return; }
-    const pick = (key, num) => f[key].filter((row) => Number(row[num]) > 0).map((row) => ({ ...(num === 'qty' ? { station: row.station || '' } : {}), model: row.model, reason: row.manual ? row.reason.trim() : row.reason, ...(row.manual ? { dept: String(row.dept || '').trim() } : num === 'qty' ? { dept: String(row.dept || '').trim() || qDept(key, row) } : !deptOf(reasons, key === 'stops' ? 'stop' : 'loss', row.reason) && String(row.dept || '').trim() ? { dept: String(row.dept).trim() } : {}), [num]: Number(row[num]), ...(key === 'losses' && String(row.part || '').trim() ? { part: String(row.part).trim() } : {}),
+    const pick = (key, num) => f[key].filter((row) => Number(row[num]) > 0).map((row) => ({ ...(num === 'qty' ? { station: row.station || '' } : {}), model: row.model, reason: row.manual ? row.reason.trim() : row.reason, ...(row.manual ? { dept: String(row.dept || '').trim() } : num === 'qty' ? { dept: String(row.dept || '').trim() || qDept(key, row) } : String(row.dept || '').trim() ? { dept: String(row.dept).trim() } : {}),   /* 07-12-2026: a department changed on a loss row is sent too */ [num]: Number(row[num]), ...(key === 'losses' && String(row.part || '').trim() ? { part: String(row.part).trim() } : {}),
       // 20-11-2026: quality row — category, root cause, action, pieces dismantled
       ...(num === 'qty' ? { ...(row.cat ? { cat: row.cat } : {}), ...(String(row.cause || '').trim() ? { cause: String(row.cause).trim() } : {}), ...(String(row.action || '').trim() ? { action: String(row.action).trim() } : {}), ...(row.brand ? { brand: row.brand } : {}), ...(Number(row.dismantle) > 0 ? { dismantle: Math.min(Number(row.qty), Math.round(Number(row.dismantle))) } : {}) } : {}) }));
     setBusy(true);
@@ -1268,7 +1269,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                           <button type="button" aria-label={`${title} ${i + 1}: one piece more`} onClick={() => setRow(key, i, num, String((Number(row[num]) || 0) + 1))}>+</button>
                         </div>
                       )) : numInput}
-                      {F('dp', 'Department', !!row.manual, row.deptNew && (row.manual || station) ? (
+                      {F('dp', 'Department', !!row.manual, row.deptNew ? (
                         // a department that is not in the list, typed here (like a new reason)
                         <div className="col-span-5 flex min-w-0 items-center gap-1 sm:col-span-1">
                           <input aria-label={`${title} ${i + 1} department`} value={row.dept || ''} maxLength={40} autoFocus placeholder="Type the department"
@@ -1280,19 +1281,19 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                         <select aria-label={`${title} ${i + 1} department`} value={row.dept || ''} title="Department responsible for this reason" className={`${cell} col-span-5 text-fs-13 sm:col-span-1 ${station && !String(row.dept || '').trim() ? 'border-amber-400 bg-amber-50/50' : ''}`}
                           onChange={(e) => (e.target.value === '__new' ? edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, deptNew: true, dept: '' } : o)) })) : setRow(key, i, 'dept', e.target.value))}>
                           <option value="">Department…</option>
-                          {[...new Set([...(station ? PLANT_DEPTS : []), ...DEPTS])].map((d) => <option key={d} value={d}>{d}</option>)}
+                          {[...new Set([...PLANT_DEPTS, ...DEPTS])].map((d) => <option key={d} value={d}>{d}</option>)}
                           {row.dept && ![...PLANT_DEPTS, ...DEPTS].includes(row.dept) && <option value={row.dept}>{row.dept}</option>}
                           {freeOf(station) && <option value="__new">✎ Write a new department…</option>}
                         </select>
                       ) : !row.reason ? (
                       <span className="col-span-5 text-fs-13 text-slate-400 sm:col-span-1">—</span>
-                      ) : masterDept && station ? (
-                      // 07-12-2026: the department starts from the defect master and can be changed here (a row's own choice is kept and saved)
+                      ) : masterDept ? (
+                      // 07-12-2026: the department starts from the defect / reason master and can be changed here (a row's own choice is kept and saved)
                       <select aria-label={`${title} ${i + 1} department`} data-testid="q-dept" value={String(row.dept || '').trim() || masterDept}
                         title={String(row.dept || '').trim() && row.dept !== masterDept ? `Changed — the defect master says ${masterDept}` : 'Department from the defect master — change it if needed'}
                         onChange={(e) => (e.target.value === '__new' ? edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, deptNew: true, dept: '' } : o)) })) : setRow(key, i, 'dept', e.target.value === masterDept ? '' : e.target.value))}
                         className={`${cell} col-span-5 text-fs-13 sm:col-span-1 ${String(row.dept || '').trim() && row.dept !== masterDept ? 'border-violet-400 bg-violet-50/50 font-semibold' : ''}`}>
-                        {[...new Set([masterDept, ...PLANT_DEPTS, ...DEPTS, String(row.dept || '').trim()].filter(Boolean))].map((d) => <option key={d} value={d}>{d === masterDept ? `${d} (from defect)` : d}</option>)}
+                        {[...new Set([masterDept, ...PLANT_DEPTS, ...DEPTS, String(row.dept || '').trim()].filter(Boolean))].map((d) => <option key={d} value={d}>{d === masterDept ? `${d} (from ${station ? 'defect' : 'reason'})` : d}</option>)}
                         <option value="__new">✎ Write a new department…</option>
                       </select>
                       ) : masterDept ? (

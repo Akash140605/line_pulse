@@ -130,19 +130,38 @@ function RefusedScans({ rows, catNames, failed }) {
   );
 }
 
-function KpiCard({ k, v, s, onJump }) {
-  const st = STATUS[kpiStatus(v?.value, s.target, k.better)];
+/** how far the value is from its target, 0 … 1 (for the bar under the value); null without a target */
+function towards(value, target, better) {
+  if (value == null || !Number.isFinite(value) || target == null || !better) return null;
+  if (better === 'up') return target > 0 ? Math.max(0, Math.min(1, value / target)) : 1;
+  return value <= target ? 1 : Math.max(0.05, Math.min(1, target / value));
+}
+
+/** 08-12-2026 (plant: "tab proper banao, UI UX acha karo"): one KPI as a tile — status strip, value, target bar */
+function KpiCard({ k, v, s, onJump, active = false }) {
+  const stKey = kpiStatus(v?.value, s.target, k.better);
+  const st = STATUS[stKey];
+  const has = v?.value != null && Number.isFinite(v.value);
+  const bar = towards(v?.value, s.target, k.better);
   return (
-    <button type="button" onClick={onJump} data-testid={`kpi-card-${k.id}`} className="flex min-w-0 flex-col gap-1 rounded-[3px] border border-slate-200 p-3 text-left shadow-sm hover:shadow-md"
-      style={{ background: st.bg, borderLeft: `4px solid ${st.bar}` }} aria-label={`${k.sr}. ${k.name}: ${fmtKpi(v?.value, k.unit)}${s.target != null ? `, target ${fmtKpi(s.target, k.unit)}` : ''}`}>
+    <button type="button" onClick={onJump} data-testid={`kpi-card-${k.id}`} aria-pressed={active}
+      className={`lp-kpicard group relative flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border bg-white p-3 pt-3.5 text-left shadow-sm transition hover:-translate-y-px hover:shadow-md ${active ? 'border-[#1F3864] ring-2 ring-[#1F3864]/30' : 'border-slate-200'}`}
+      aria-label={`${k.sr}. ${k.name}: ${fmtKpi(v?.value, k.unit)}${s.target != null ? `, target ${fmtKpi(s.target, k.unit)}` : ''}${st.label ? `, ${st.label}` : ''}`}>
+      <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: st.bar }} />
       <span className="flex items-start gap-1.5">
-        <span className="shrink-0 rounded-[2px] bg-[#1F3864] px-1.5 text-fs-11 font-bold text-white">{k.sr}</span>
-        <span className="min-w-0 text-fs-13 font-extrabold leading-tight text-slate-800">{k.name}</span>
+        <span className="shrink-0 rounded bg-[#1F3864] px-1.5 text-fs-11 font-bold leading-5 text-white">{k.sr}</span>
+        <span className="min-w-0 flex-1 text-fs-13 font-extrabold leading-tight text-slate-800">{k.name}</span>
+        {st.label && <span className="shrink-0 rounded-full px-2 py-0.5 text-fs-11 font-extrabold" style={{ background: st.bg, color: st.text }}>{st.label}</span>}
       </span>
-      <span className="font-mono text-fs-22 font-extrabold tabular-nums leading-none" style={{ color: st.text }}>{fmtKpi(v?.value, k.unit)}<span className="ml-1 font-sans text-fs-12 font-bold text-slate-500">{unitText(k.unit)}</span></span>
-      <span className="text-fs-12 font-semibold text-slate-600">{s.target != null ? <>Target <b className="font-mono">{fmtKpi(s.target, k.unit)}</b>{st.label ? <span style={{ color: st.text }}> · {st.label}</span> : null}</> : 'No target'}</span>
-      <span className="line-clamp-2 text-fs-12 text-slate-600" title={v?.detail}>{v?.detail || ''}</span>
-      <span className="mt-auto text-fs-11 font-bold uppercase tracking-wide text-slate-400">{SRC[k.src]}{s.owner ? ` · ${s.owner}` : ''}</span>
+      {has ? (
+        <span className="font-mono text-fs-28 font-extrabold tabular-nums leading-none" style={{ color: stKey === 'none' ? '#1F3864' : st.text }}>{fmtKpi(v.value, k.unit)}<span className="ml-1 font-sans text-fs-12 font-bold text-slate-500">{unitText(k.unit)}</span></span>
+      ) : (
+        <span className="text-fs-15 font-bold leading-tight text-slate-400">No data yet</span>
+      )}
+      {bar != null && <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full" style={{ width: `${Math.round(bar * 100)}%`, background: st.bar }} /></span>}
+      <span className="text-fs-12 font-semibold text-slate-600">{s.target != null ? <>Target <b className="font-mono text-slate-800">{fmtKpi(s.target, k.unit)}</b> · {k.better === 'down' ? 'lower is better' : 'higher is better'}</> : 'No target set'}</span>
+      <span className="line-clamp-2 text-fs-12 text-slate-500" title={v?.detail}>{v?.detail || ''}</span>
+      <span className="mt-auto flex items-center gap-1 pt-1 text-fs-11 font-bold uppercase tracking-wide text-slate-400">{SRC[k.src]}{s.owner ? ` · ${s.owner}` : ''}<span className="ml-auto text-[#2E75B6] opacity-0 transition group-hover:opacity-100" aria-hidden>Details ›</span></span>
     </button>
   );
 }
@@ -150,14 +169,15 @@ function KpiCard({ k, v, s, onJump }) {
 function TopList({ title, rows, unit = 'qty' }) {
   if (!rows?.length) return null;
   const max = Math.max(...rows.map((r) => r.qty || 0), 1);
+  const tot = rows.reduce((a, r) => a + (r.qty || 0), 0);
   return (
-    <div className="min-w-0 flex-1 rounded-[3px] border border-slate-200 bg-white p-2" style={{ minWidth: 240 }}>
-      <div className="mb-1 text-fs-12 font-extrabold uppercase tracking-wide text-slate-500">{title}</div>
+    <div className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white p-3" style={{ minWidth: 260 }}>
+      <div className="mb-2 flex items-baseline gap-2 text-fs-12 font-extrabold uppercase tracking-wide text-slate-500">{title}<span className="ml-auto font-mono normal-case tracking-normal text-slate-400">{rows.length} shown</span></div>
       {rows.map((r) => (
-        <div key={r.name} className="flex items-center gap-2 py-0.5 text-fs-13">
-          <span className="min-w-0 flex-1 truncate" title={r.name}>{r.name}</span>
-          <span className="h-2 rounded-sm bg-[#1F3864]" style={{ width: `${Math.max(4, (80 * (r.qty || 0)) / max)}px` }} aria-hidden />
-          <span className="w-16 text-right font-mono font-bold tabular-nums">{nf(r.qty)}{unit === 'min' ? ' min' : unit === 's' ? ' s' : ''}</span>
+        <div key={r.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-1 text-fs-13">
+          <span className="min-w-0 truncate font-semibold text-slate-800" title={r.name}>{r.name}</span>
+          <span className="text-right font-mono font-bold tabular-nums text-slate-900">{nf(r.qty)}{unit === 'min' ? ' min' : unit === 's' ? ' s' : ''}{tot > 0 && unit !== 's' ? <span className="ml-1.5 text-fs-11 font-semibold text-slate-400">{Math.round(((r.qty || 0) / tot) * 100)}%</span> : null}</span>
+          <span aria-hidden className="col-span-2 mt-0.5 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-[#2E75B6]" style={{ width: `${Math.max(2, (100 * (r.qty || 0)) / max)}%` }} /></span>
         </div>
       ))}
     </div>
@@ -210,12 +230,32 @@ export default function KpiGroupPage({ page }) {
   const bodyRef = useRef(null);
   const periodText = range.start === range.end ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
   const group = sel === 'all' ? groupNameOf(ALL) : `Line ${sel}`;
-  const jump = (id) => { const el = document.getElementById(`kpi-${id}`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const setOne = (c) => (fn) => setRecs((r) => ({ ...r, [c]: fn(r[c] || []) }));
-  const shownColls = new Set();
   const pages = new Set((me?.role === 'admin' ? null : me?.pages) || []);
   const canOpen = (id) => !!id && (me?.role === 'admin' || !pages.size || pages.has(id));
+  // 08-12-2026 (plant: "tab proper banao, UI UX acha karo"): the page in views — Overview (every KPI as a tile + what needs
+  // attention), one view per KPI (its figures, how it is worked out, its lists and entries), Entries (every entry list of
+  // the area in one place, for the people who fill them). The view is kept per page in this browser.
+  const VKEY = `ems.kpiview.${page}`;
+  const [view0, setView0] = useState(() => { try { return localStorage.getItem(VKEY) || 'overview'; } catch { return 'overview'; } });
+  const setView = (v) => { setView0(v); try { localStorage.setItem(VKEY, v); } catch { /* private mode */ } };
+  useEffect(() => {   // the sidebar's KPI items (kpi-<id>) open that KPI's view
+    const on = (e) => { const d = String(e?.detail || ''); if (d.startsWith('kpi-')) setView(d.slice(4)); };
+    window.addEventListener('ems:ov-part', on);
+    return () => window.removeEventListener('ems:ov-part', on);
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!G) return null;
+  const allColls = [...new Set(kpis.flatMap((k) => k.colls))];
+  const view = view0 === 'overview' || (view0 === 'entries' && allColls.length) || kpis.some((k) => k.id === view0) ? view0 : 'overview';
+  const stOf = (k) => kpiStatus(V?.[k.id]?.value, kpiSetupOf(setup, k.id).target, k.better);
+  const counts = { good: 0, watch: 0, bad: 0, none: 0 };
+  if (V) kpis.forEach((k) => { counts[stOf(k)] += 1; });
+  const attention = V ? kpis.filter((k) => ['bad', 'watch'].includes(stOf(k))) : [];
+  const topTitle = (k) => (k.id === 'childpart' ? 'Refused scans by kind' : k.id === 'lossmin' ? 'Loss reasons' : k.id === 'bdreasons' ? 'Breakdown reasons' : k.id === 'shift' ? 'Shifts' : k.id === 'takt' ? 'Station cycle (s)' : k.id === 'spares' ? 'Below minimum (last count)' : k.id === 'modelwise' ? 'Models' : 'Defects');
+  const records = (c) => <KpiRecords coll={c} def={K.schema?.collections?.[c]} rows={recs[c] || []} setRows={setOne(c)} canFill={fill.has(c)} lines={IDS} masters={masters} models={models} defDate={range.end > today ? today : range.end} />;
+  const tabCls = (on) => `inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg border-b-[3px] px-3 text-fs-13 font-bold transition ${on ? 'border-[#1F3864] bg-white text-[#1F3864]' : 'border-transparent text-slate-600 hover:bg-white/70 hover:text-slate-900'}`;
+  const dot = (st) => <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STATUS[st].bar }} />;
+  const K1 = kpis.find((k) => k.id === view);
   return (
     <div className="flex flex-col gap-3" role="region" aria-label={G.label}>
       <HeaderBar label={`${G.label} filters`}>
@@ -224,56 +264,101 @@ export default function KpiGroupPage({ page }) {
           {ALL.map((l) => <button key={l} type="button" aria-pressed={sel === l} onClick={() => setSel(l)} className={segBtn(sel === l, 'navy')}>Line {l}</button>)}
         </div>
         <PeriodBar header today={today} range={range} setRange={setRange} text={periodText} busy={D.loading && !!R} />
-        <button type="button" disabled={!V} onClick={() => exportPanel(bodyRef.current, `${G.label} ${group}`, periodText)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-fs-13 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50" aria-label="Download the screen as Excel"><FileSpreadsheet size={15} aria-hidden /> Screen</button>
+        <button type="button" disabled={!V} onClick={() => exportPanel(bodyRef.current, `${G.label} ${group}`, periodText)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-fs-13 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"><FileSpreadsheet size={15} aria-hidden /> Excel</button>
       </HeaderBar>
       {(K.err || recErr) && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{K.err || recErr}</div>}
       {!V ? <PageLoader label={`Reading ${G.name} KPIs…`} /> : (
         <div ref={bodyRef} className="flex flex-col gap-3">
-          <section aria-label={`${G.name} KPIs`}>
-            <div className="mb-2 flex flex-wrap items-baseline gap-2">
-              <h2 className="text-fs-18 font-extrabold text-[#1F3864]">{G.name}</h2>
-              <span className="text-fs-13 font-semibold text-slate-600">{group} · {periodText}{off > 0 ? ` · ${off} KPI switched off in KPI setup` : ''}</span>
+          {/* the area in one line: its name, the scope, and how many KPIs are on / near / below target */}
+          <section aria-label={`${G.name} summary`} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-[#1F3864] px-4 py-3 text-white shadow-sm">
+            <div className="min-w-0">
+              <h2 className="text-fs-20 font-extrabold leading-tight">{G.name}</h2>
+              <div className="text-fs-13 text-white/75">{group} · {periodText} · {kpis.length} KPI{kpis.length === 1 ? '' : 's'}{off > 0 ? ` · ${off} switched off in KPI setup` : ''}</div>
             </div>
-            <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
-              {kpis.map((k) => <KpiCard key={k.id} k={k} v={V[k.id]} s={kpiSetupOf(setup, k.id)} onJump={() => jump(k.id)} />)}
+            <div className="ml-auto flex flex-wrap gap-2" aria-label="KPIs by status">
+              {[['good', 'On target'], ['watch', 'Near target'], ['bad', 'Below target'], ['none', 'No target / data']].map(([k2, l]) => (
+                <span key={k2} className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5"><span aria-hidden className="h-3 w-3 rounded-full" style={{ background: STATUS[k2].bar }} /><b className="font-mono text-fs-18 tabular-nums">{counts[k2]}</b><span className="text-fs-12 font-semibold text-white/80">{l}</span></span>
+              ))}
             </div>
           </section>
-          {kpis.map((k) => {
-            const v = V[k.id] || {};
-            const mine = k.colls.filter((c) => !shownColls.has(c));
-            mine.forEach((c) => shownColls.add(c));
-            const others = k.colls.filter((c) => !mine.includes(c));
-            return (
-              <section key={k.id} id={`kpi-${k.id}`} className="scroll-mt-28 rounded-[3px] border border-slate-200 bg-white p-3 shadow-sm" aria-label={`${k.sr}. ${k.name}`}>
-                <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="rounded-[2px] bg-[#1F3864] px-1.5 text-fs-12 font-bold text-white">{k.sr}</span>
-                  <h3 className="text-fs-16 font-extrabold text-slate-900">{k.name}</h3>
-                  <span className="font-mono text-fs-16 font-extrabold" style={{ color: STATUS[kpiStatus(v.value, kpiSetupOf(setup, k.id).target, k.better)].text }}>{fmtKpi(v.value, k.unit)}</span>
-                  <span className="text-fs-12 font-semibold text-slate-500">Phase {k.phase}</span>
-                  {canOpen(k.link) && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page: k.link } }))} className="ml-auto inline-flex items-center gap-1 text-fs-13 font-bold text-blue-700 hover:underline"><ExternalLink size={13} aria-hidden /> Detail page</button>}
+          {/* views */}
+          <nav role="tablist" aria-label={`${G.name} views`} className="-mb-3 flex gap-1 overflow-x-auto border-b border-slate-200 px-1">
+            <button type="button" role="tab" aria-selected={view === 'overview'} onClick={() => setView('overview')} className={tabCls(view === 'overview')} data-testid="kpi-view-overview">Overview</button>
+            {kpis.map((k) => (
+              <button key={k.id} type="button" role="tab" aria-selected={view === k.id} onClick={() => setView(k.id)} className={tabCls(view === k.id)} data-testid={`kpi-view-${k.id}`} title={k.name}>
+                {dot(stOf(k))}<span className="font-mono text-fs-12 text-slate-400">{k.sr}</span>{k.name}
+              </button>
+            ))}
+            {allColls.length > 0 && <button type="button" role="tab" aria-selected={view === 'entries'} onClick={() => setView('entries')} className={`${tabCls(view === 'entries')} ml-auto`} data-testid="kpi-view-entries">Entries <span className="rounded-full bg-blue-100 px-1.5 text-fs-11 font-extrabold text-blue-800">{allColls.length}</span></button>}
+          </nav>
+          <div role="tabpanel" aria-label={view === 'overview' ? 'Overview' : view === 'entries' ? 'Entries' : K1?.name} className="flex flex-col gap-3 rounded-b-lg rounded-tr-lg border border-slate-200 bg-slate-50/60 p-3">
+            {view === 'overview' && (
+              <>
+                <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
+                  {kpis.map((k) => <KpiCard key={k.id} k={k} v={V[k.id]} s={kpiSetupOf(setup, k.id)} onJump={() => setView(k.id)} />)}
                 </div>
-                <p className="mt-1 text-fs-13 text-slate-600"><b>How:</b> {k.formula}</p>
-                {v.detail && <p className="text-fs-13 font-semibold text-slate-700">{v.detail}</p>}
-                {(v.top?.length || v.stations?.length || v.models?.length || v.machines?.length) ? (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <TopList title={k.id === 'childpart' ? 'Refused scans by kind' : k.id === 'lossmin' ? 'Loss reasons' : k.id === 'bdreasons' ? 'Breakdown reasons' : k.id === 'shift' ? 'Shifts' : k.id === 'takt' ? 'Station cycle (s)' : k.id === 'spares' ? 'Below minimum (last count)' : k.id === 'modelwise' ? 'Models' : 'Defects'}
-                      rows={v.top} unit={k.id === 'lossmin' ? 'min' : k.id === 'takt' ? 's' : 'qty'} />
-                    <TopList title="Stations" rows={v.stations} />
-                    <TopList title="Models" rows={v.models} />
-                    <TopList title="Machines" rows={v.machines} />
+                {attention.length > 0 && (
+                  <section aria-label="Needs attention" className="rounded-lg border border-red-200 bg-white p-3">
+                    <h3 className="mb-2 text-fs-14 font-extrabold text-[#B71C1C]">Needs attention · {attention.length}</h3>
+                    <ul className="flex flex-col divide-y divide-slate-100">
+                      {attention.map((k) => (
+                        <li key={k.id}><button type="button" onClick={() => setView(k.id)} className="flex w-full flex-wrap items-center gap-2 py-2 text-left hover:bg-slate-50">
+                          {dot(stOf(k))}<b className="text-fs-14 text-slate-900">{k.sr}. {k.name}</b>
+                          <span className="font-mono text-fs-14 font-extrabold" style={{ color: STATUS[stOf(k)].text }}>{fmtKpi(V[k.id]?.value, k.unit)}</span>
+                          <span className="text-fs-12 text-slate-500">target {fmtKpi(kpiSetupOf(setup, k.id).target, k.unit)}</span>
+                          <span className="min-w-0 flex-1 truncate text-fs-12 text-slate-600">{V[k.id]?.detail}</span>
+                          <span className="text-fs-12 font-bold text-[#2E75B6]">Open ›</span>
+                        </button></li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </>
+            )}
+            {K1 && (() => {
+              const k = K1, v = V[k.id] || {}, sK = kpiSetupOf(setup, k.id), st = stOf(k);
+              const lists = [[topTitle(k), v.top, k.id === 'lossmin' ? 'min' : k.id === 'takt' ? 's' : 'qty'], ['Stations', v.stations], ['Models', v.models], ['Machines', v.machines]].filter(([, r]) => r?.length);
+              return (
+                <section id={`kpi-${k.id}`} className="scroll-mt-28 flex flex-col gap-3" aria-label={`${k.sr}. ${k.name}`}>
+                  <div className="grid gap-3 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
+                    <KpiCard k={k} v={v} s={sK} active onJump={() => setView('overview')} />
+                    <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-fs-18 font-extrabold text-slate-900">{k.sr}. {k.name}</h3>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-fs-12 font-bold text-slate-600">Phase {k.phase}</span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-fs-12 font-bold text-slate-600">{SRC[k.src]}</span>
+                        {sK.owner && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-fs-12 font-bold text-slate-600">Owner: {sK.owner}</span>}
+                        {canOpen(k.link) && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page: k.link } }))} className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-[#1F4E79] hover:bg-slate-50"><ExternalLink size={14} aria-hidden /> Detail page</button>}
+                      </div>
+                      <div className="rounded-md border-l-4 border-[#2E75B6] bg-[#F3F7FC] px-3 py-2 text-fs-14 text-slate-700"><b className="text-[#1F3864]">How it is worked out:</b> {k.formula}</div>
+                      {v.detail && <p className="text-fs-14 font-semibold text-slate-800">{v.detail}</p>}
+                      <p className="text-fs-13 text-slate-600">{sK.target != null ? <>Target {fmtKpi(sK.target, k.unit)} ({k.better === 'down' ? 'lower is better' : 'higher is better'}){STATUS[st].label ? <> — now <b style={{ color: STATUS[st].text }}>{STATUS[st].label.toLowerCase()}</b></> : null}.</> : 'No target set — the admin sets it in Setup → KPI setup.'}</p>
+                    </div>
                   </div>
-                ) : null}
-                {k.id === 'childpart' && <RefusedScans rows={v.recent} catNames={X?.sc?.catNames} failed={(scan || []).filter((x) => x && !x.ok)} />}
-                {mine.map((c) => (
-                  <div key={c} className="mt-2">
-                    <KpiRecords coll={c} def={K.schema?.collections?.[c]} rows={recs[c] || []} setRows={setOne(c)} canFill={fill.has(c)} lines={IDS} masters={masters} models={models} defDate={range.end > today ? today : range.end} />
+                  {lists.length > 0 && <div className="flex flex-wrap gap-3">{lists.map(([t, r, u]) => <TopList key={t} title={t} rows={r} unit={u} />)}</div>}
+                  {k.id === 'childpart' && <RefusedScans rows={v.recent} catNames={X?.sc?.catNames} failed={(scan || []).filter((x) => x && !x.ok)} />}
+                  {k.colls.length > 0 && (
+                    <div className="flex flex-col gap-2">
+                      <h4 className="text-fs-14 font-extrabold text-[#1F3864]">Entries this KPI is worked out from</h4>
+                      {k.colls.map((c) => <div key={c}>{records(c)}</div>)}
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
+            {view === 'entries' && (
+              <div className="flex flex-col gap-3">
+                <p className="text-fs-13 text-slate-600">Every entry list of {G.name} in one place. Each list feeds the KPIs named on it.</p>
+                {allColls.map((c) => (
+                  <div key={c} className="flex flex-col gap-1">
+                    <div className="flex flex-wrap gap-1.5 text-fs-12 font-bold text-slate-500">Feeds: {kpis.filter((k) => k.colls.includes(c)).map((k) => <button key={k.id} type="button" onClick={() => setView(k.id)} className="rounded-full bg-white px-2 py-0.5 text-[#1F4E79] ring-1 ring-slate-200 hover:bg-blue-50">{k.sr}. {k.name}</button>)}</div>
+                    {records(c)}
                   </div>
                 ))}
-                {others.length > 0 && <p className="mt-1 text-fs-12 text-slate-500">Worked out from the entries above: {others.map((c) => K.schema?.collections?.[c]?.label || c).join(', ')}.</p>}
-              </section>
-            );
-          })}
-          {!kpis.length && <p className="rounded-lg border border-slate-200 bg-white p-4 text-fs-14 text-slate-600">Every KPI of this area is switched off (KPI setup).</p>}
+              </div>
+            )}
+            {!kpis.length && <p className="rounded-lg border border-slate-200 bg-white p-4 text-fs-14 text-slate-600">Every KPI of this area is switched off (KPI setup).</p>}
+          </div>
           <p className="text-fs-12 text-slate-500">Targets, masters and who owns each KPI: Setup → KPI setup (admin).</p>
         </div>
       )}

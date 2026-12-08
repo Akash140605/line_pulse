@@ -46,7 +46,7 @@ describe('SAWM KPI plan: plant day of 11.25 h, ends at the last scan', () => {
 });
 
 // 25-11-2026: Plant Efficiency "Plan Target Qty", its model-wise targets and the SAWM KPI plan are ONE number
-import { planTargetOf, modelPerf } from '../src/utils/ole';
+import { planTargetOf, modelPerf, inQtyOf, shiftTargetOf } from '../src/utils/ole';
 describe('one plan: Plant Efficiency = model-wise total = SAWM KPI', () => {
   const targets = { 1: { cycle: 20.6 }, 2: { cycle: 21.2 }, 3: { cycle: 24 } };
   const hrs = [];
@@ -99,7 +99,9 @@ describe('Loss entry hour target: model without cycle time, idle hour', () => {
 });
 
 // 01-12-2026: pieces made before the shift (08:00–09:00) do not lift Performance / Achieved of the day
-describe('extra hour before the shift: target = its qty', () => {
+// 08-12-2026 (plant: "08–09 target should not show"): 08:00–09:00 has no target at all — its pieces stay in Actual Qty
+// but are left out of the Plan Target Qty, Performance and Short / Excess (as the HPR Gap)
+describe('08–09 before the shift: no target', () => {
   const targets = { 1: { cycle: 24 } };
   const mk = (early) => {
     const hrs = [];
@@ -112,14 +114,21 @@ describe('extra hour before the shift: target = its qty', () => {
     expect(planTargetOf(L.total)).toBe(600);
     expect(Math.round(L.total.P * 1000)).toBe(667);
   });
-  it('200 early qty: target 800, made 600 — not 100 % of 600', () => {
+  it('200 early qty: target stays 600, Actual 600, P and Short / Excess on the 400 of the shift', () => {
     const L = mk(200);
     expect(L.total.qty).toBe(600);
-    expect(planTargetOf(L.total)).toBe(800);
-    expect(Math.round(L.total.P * 1000)).toBe(750);
-    expect(L.rows.find((r) => r.hour === 8).P).toBe(1);
+    expect(L.total.freeQty).toBe(200);
+    expect(planTargetOf(L.total)).toBe(600);
+    expect(shiftTargetOf(L.total)).toBe(600);   // no idle: the HPR target = the run-time target
+    expect(inQtyOf(L.total)).toBe(400);
+    expect(Math.round(L.total.P * 1000)).toBe(667);
+    const h8 = L.rows.find((r) => r.hour === 8);
+    expect(planTargetOf(h8)).toBe(null);
+    expect(h8.P).toBe(null);
     const R = { days: [{ date: '2026-12-01', byLine: { 1: { ok: true, ...L } } }] };
-    expect(modelPerf(R, ['1']).reduce((a, m) => a + (m.target || 0), 0)).toBe(800);
+    const M = modelPerf(R, ['1']);
+    expect(M.reduce((a, m) => a + (m.target || 0), 0)).toBe(600);
+    expect(M[0].short).toBe(-200);
   });
 });
 

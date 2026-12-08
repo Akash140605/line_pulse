@@ -1,5 +1,5 @@
 import React from 'react';
-import { hm, hm2, okFrom, watchFrom, planTargetOf, goodOf, oleConfig } from '../utils/ole';
+import { hm, hm2, okFrom, watchFrom, planTargetOf, goodOf, oleConfig, inQtyOf, shiftTargetOf } from '../utils/ole';
 import MesDrawer from './MesDrawer';
 import { nf, Gauge, band } from './OleParts';
 
@@ -190,12 +190,18 @@ const fpQty = (t) => Math.max(0, (t?.qty || 0) - (t?.fpyBad != null ? t.fpyBad :
 
 /** the figures behind A, P and Q of a total */
 export function factorsOf(t, zero = false) {
-  const target = planTargetOf(t) ?? (zero ? 0 : null);   // 25-11-2026: the HPR / SAWM KPI plan
+  const target = planTargetOf(t) ?? (zero ? 0 : null);   // 25-11-2026: the HPR / SAWM KPI plan (run time: idle minutes out)
+  // 08-12-2026 (plant testing): Plan Target Qty = the HPR's target; the run-time target Performance uses shown under it when it differs
+  const planT = shiftTargetOf(t) ?? target;
+  const runRow = oleConfig().pMode === 'run' && target != null && planT != null && target !== planT;
   return [
     { k: 'A', name: 'Availability', value: t.A, formula: 'Run Time ÷ Planned Time', lossName: 'Availability Loss', loss: t.A == null ? null : 1 - t.A,
       rows: [['Planned Time', hrs(t.plannedMin)], ['Run Time', hrs(t.actualMin)], ['Idle Time', hm2(Math.max(0, Number(t.lossMin) || 0)), t.lossMin ? 'text-[#C00000]' : '']] },
     { k: 'P', name: 'Performance', value: t.P, formula: oleConfig().pMode === 'std' ? 'Std Time Of Output ÷ Run Time' : oleConfig().pMode === 'plan' ? 'Actual Qty ÷ Plan Target Qty (shift)' : 'Actual Qty ÷ Target Qty (run time)', lossName: 'Performance Loss', loss: t.P == null ? null : Math.max(0, 1 - t.P),
-      rows: [['Plan Target Qty', target == null ? '—' : nf(target)], ['Actual Qty', nf(t.qty)], ['Short / Excess', target == null ? '—' : signed(t.qty - target), target != null && t.qty < target ? 'text-[#C00000]' : 'text-[#138A36]']] },
+      rows: [['Plan Target Qty', planT == null ? '—' : nf(planT)], ...(runRow ? [['Target (run time)', nf(target), 'text-[#555]']] : []), ['Actual Qty', nf(t.qty)],
+        // 08-12-2026: pieces before 09:00 have no target — shown on their own, Short / Excess leaves them out (as the HPR Gap)
+        ...(t.freeQty > 0 ? [['08–09 (no target)', nf(t.freeQty), 'text-[#777]']] : []),
+        ['Short / Excess', planT == null ? '—' : signed(inQtyOf(t) - planT), planT != null && inQtyOf(t) < planT ? 'text-[#C00000]' : 'text-[#138A36]']] },
     // 23-11-2026: no rejection any more (a bad piece is reworked or dismantled) — the third row is the rework; an old
     // rejection still shows in its place when the period has one
     // 26-11-2026: the formula as it is counted — Good = Actual − Rework (− Rejected); setup "rejections only": Actual − Rejected

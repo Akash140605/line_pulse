@@ -12,6 +12,7 @@ import { exportPanel } from '../utils/domExcel';
  *
  *   method   'right' (detail drawer) · 'center' (a small form in the middle) · 'fullscreen'
  *   crumbs   [{ label, onClick }] — the drill path above the title; onBack shows the ‹ button
+ *   backIcon (08-12-2026) a Back button in place of the icon tile
  *   fit      (20-11-2026) a drawer of tables: only as wide and as tall as its tables (at least minWidth px, at most `width` % of the screen);
  *            fit="width": only the width (a drawer another one opens over keeps the full height)
  */
@@ -20,7 +21,7 @@ const OPEN = [];
 
 export default function MesDrawer({
   title, sub = null, icon: Icon = PanelRight, crumbs = [], onBack = null, onClose, children, footer = null,
-  method = 'right', width = 75, label, closeLabel = 'Close', backdropLabel = 'Close', canExpand = true, tint = false, bodyClass = '', excel = true, fit = false, minWidth = 560,
+  backIcon = false, method = 'right', width = 75, label, closeLabel = 'Close', backdropLabel = 'Close', canExpand = true, tint = false, bodyClass = '', excel = true, fit = false, minWidth = 560,
 }) {
   const bodyRef = useRef(null);
   const [full, setFull] = useState(false);
@@ -51,8 +52,9 @@ export default function MesDrawer({
       <aside ref={ref} role="dialog" aria-modal="true" aria-hidden={closing || undefined} aria-label={label || (typeof title === 'string' ? title : 'Details')} tabIndex={-1}
         className={`mes-drawer z-[80] focus:outline-none ${closing ? 'mes-drawer-closing' : 'mes-drawer-in'}`} data-method={m} data-fit={fit ? (fit === 'width' ? 'w' : 'all') : undefined} style={{ '--mes-drawer-w': `${width}vw`, '--mes-drawer-min': `${minWidth}px` }}>
         <header className={`mes-drawer-head flex shrink-0 items-center gap-2.5 px-3.5 pb-3 pt-2.5 ${scrolled ? 'mes-drawer-scrolled' : ''}`} data-style="navy">
-          {onBack && <button type="button" onClick={onBack} className="mes-drawer-btn relative" aria-label="Back" title="Back (Esc)"><ChevronLeft className="h-4 w-4" /></button>}
-          <span className="mes-drawer-icon relative flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px]" aria-hidden><Icon className="h-[18px] w-[18px]" /></span>
+          {/* 08-12-2026 (plant testing): backIcon — a Back button in place of the icon tile (Back = the level before, else close) */}
+          {(onBack || backIcon) && <button type="button" onClick={onBack || close} className="mes-drawer-btn relative" aria-label="Back" title="Back (Esc)"><ChevronLeft className="h-4 w-4" /></button>}
+          {!backIcon && <span className="mes-drawer-icon relative flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px]" aria-hidden><Icon className="h-[18px] w-[18px]" /></span>}
           <div className="mes-drawer-titles relative min-w-0 flex-1">
             {depth > 0 && (
               <nav className="mes-drawer-crumbs" aria-label="Path">

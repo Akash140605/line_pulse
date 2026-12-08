@@ -1593,14 +1593,14 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   const modelQty = model ? (run?.qty ?? modelsToday.find((m) => m.name === model)?.qty ?? null) : null;
   const tiles = (
     <>
-      <Tile compact={compact} hint={todayHint} label={compact ? 'Today' : 'Produced today'} value={shown} sub={noTgtTxt ? `qty · ${noTgtTxt}` : 'qty'}
+      <Tile compact={compact} label={compact ? 'Today' : 'Produced today'} value={shown} sub={noTgtTxt ? `qty · ${noTgtTxt}` : 'qty'}
         target={dayTarget > 0 ? Math.round(dayTarget) : null} targetLabel="Target" gap gapValue={noTgtDay > 0 ? tgtTotal : null} foot={dayTarget > 0 && noTgtTxt ? noTgtTxt : null}
         tone="text-white" />
-      <Tile compact={compact} hint={H.hour} label={compact ? 'This hour' : hourLabel ? `Hour ${hourLabel}` : 'This hour'} value={hourShown ?? '—'}
+      <Tile compact={compact} label={compact ? 'This hour' : hourLabel ? `Hour ${hourLabel}` : 'This hour'} value={hourShown ?? '—'}
         sub={[hourLabel || '—', hourNt > 0 ? `${hourNt} no cycle time` : ''].filter(Boolean).join(' · ')} target={hourTarget != null ? hourTarget : null} targetLabel="Target" gap
         gapValue={hourShown} foot={hourTarget != null && hourNt > 0 ? `${hourNt} no cycle time` : null}
         tone="text-white" />
-      <Tile compact={compact} hint={H.cycle} label="Model cycle" value={fmtSeconds(cyc)} onOpen={model ? () => setShowModel(true) : null}
+      <Tile compact={compact} label="Model cycle" value={fmtSeconds(cyc)} onOpen={model ? () => setShowModel(true) : null}
         sub={!tcTxt && model ? (mRow ? (Number(mRow.cycle) > 0 ? 'No target' : 'No cycle in master') : 'Not in master') : compact ? 'actual' : 'Running model'} target={tcTxt} foot={lineFoot}
         tone="text-white" />
       <Tile compact={compact} hint={H.fresh} label={compact ? 'New' : 'New qty'} value={last.n > 0 ? `+${last.n}` : '0'} sub={last.n > 0 ? `at ${last.at}` : (compact ? 'none' : 'Since refresh')} tone="text-white" />
@@ -1615,9 +1615,9 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
     const hourAch = hourTarget > 0 && hourShown != null ? Math.round((Number(hourShown) / hourTarget) * 1000) / 10 : null;
     const cycAch = Number(targetCycle) > 0 && cyc > 0 ? Math.round((Number(targetCycle) / cyc) * 1000) / 10 : null;
     const rows = [
-      ['Today', dayTarget > 0 ? Math.round(dayTarget) : '—', shown ?? '—', achTv == null ? null : Number(achTv), todayHint],
-      ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, H.hour],
-      ['Model cycle time', tcTxt || '—', fmtSeconds(cyc), cycAch, tcTxt ? `${H.cycle}\nAchieved = target cycle ÷ actual cycle` : 'No target cycle for this model yet'],
+      ['Today', dayTarget > 0 ? Math.round(dayTarget) : '—', shown ?? '—', achTv == null ? null : Number(achTv), undefined],   // 08-12-2026 (plant testing): no hover box on Today / This hour / Model cycle time
+      ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, undefined],
+      ['Model cycle time', tcTxt || '—', fmtSeconds(cyc), cycAch, undefined],
     ];
     const f = (n) => ({ fontSize: `calc(${n}px * var(--fs-tv, 1))` });
     const pill = (v) => <span className="lp-tvt-pill lp-tvt-fp" style={{ background: v >= 100 ? '#059669' : v >= 90 ? '#D97706' : '#DC2626' }}>{v}%</span>;
@@ -1645,9 +1645,9 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
     const hourAch = hourTarget > 0 && hourShown != null ? Math.round((Number(hourShown) / hourTarget) * 1000) / 10 : null;
     const cycAch = Number(targetCycle) > 0 && cyc > 0 ? Math.round((Number(targetCycle) / cyc) * 1000) / 10 : null;
     const rows = [
-      ['Today', dayTarget > 0 ? Math.round(dayTarget) : '—', shown, achDay == null ? null : Number(achDay), todayHint],
-      ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, H.hour, null],   // 30-11-2026: the target so far starts at 0 every hour — the whole hour's target under it
-      ['Model cycle time', tcTxt || '—', fmtSeconds(cyc), cycAch, tcTxt ? `${H.cycle}\nAchieved = target cycle ÷ actual cycle` : 'No target cycle for this model yet — set it in Line target method / Standard cycle time'],
+      ['Today', dayTarget > 0 ? Math.round(dayTarget) : '—', shown, achDay == null ? null : Number(achDay), undefined],   // 08-12-2026 (plant testing): no hover box on these rows
+      ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, undefined, null],   // 30-11-2026: the target so far starts at 0 every hour — the whole hour's target under it
+      ['Model cycle time', tcTxt || '—', fmtSeconds(cyc), cycAch, undefined],
     ];
     const rowH = Math.max(18, (hWall - 6) / 3.9);
     const colW = (tWall - 12) / 3.4;
@@ -1779,7 +1779,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                         <span title={hint} data-testid={r === 2 ? 'cycle-row' : undefined} role={r === 2 && openCyc ? 'button' : undefined} tabIndex={r === 2 && openCyc ? 0 : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} onKeyDown={r === 2 && openCyc ? (e) => e.key === 'Enter' && openCyc() : undefined}
                           className={`flex items-center px-1.5 font-extrabold uppercase tracking-wide text-sky-100 ${r === 2 ? 'leading-tight' : 'leading-none whitespace-nowrap'} ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ ...fz(r === 2 ? hz * 0.86 : hz * 1.05), cursor: r === 2 && openCyc ? 'pointer' : undefined }}>{r === 2 ? <span style={{ whiteSpace: 'nowrap' }}>Model<br />cycle time</span> : lab}</span>
                         <span title={hint} className={`flex items-center justify-center font-mono font-bold tabular-nums leading-none text-sky-100 whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(vz * 0.92)}>{sub ? <span className="flex items-baseline gap-1 leading-none" title="Target so far / target of the whole hour"><span>{t}</span><span data-testid="hour-full-target" className="font-bold text-slate-300" style={fz(Math.max(10, vz * 0.58))}>{sub}</span></span> : t}</span>
-                        <span title={r === 2 && openCyc ? 'Click: scan by scan' : hint} data-testid={r === 2 ? 'cycle-actual' : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} className={`flex items-center justify-center font-mono font-extrabold tabular-nums leading-none text-white whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ ...fz(vz), cursor: r === 2 && openCyc ? 'pointer' : undefined, textDecoration: r === 2 && openCyc && cyc > 0 ? 'underline dotted' : undefined, textUnderlineOffset: 4 }}>{a}</span>
+                        <span title={hint} data-testid={r === 2 ? 'cycle-actual' : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} className={`flex items-center justify-center font-mono font-extrabold tabular-nums leading-none text-white whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ ...fz(vz), cursor: r === 2 && openCyc ? 'pointer' : undefined, textDecoration: r === 2 && openCyc && cyc > 0 ? 'underline dotted' : undefined, textUnderlineOffset: 4 }}>{a}</span>
                         <span title={hint} className={`flex items-center justify-center ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="font-mono font-bold text-sky-100" style={fz(vz * 0.8)}>—</span> : pill(c)}</span>
                       </React.Fragment>
                     ))}

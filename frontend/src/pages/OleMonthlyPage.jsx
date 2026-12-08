@@ -155,7 +155,7 @@ export default function OleMonthlyPage() {
       const row = {
         k: MONTHS[mi], ym, full: `${MONTHS[mi]} ${cy}`, run, on, t,
         ole: on ? pct(t.ole) : null, A: on ? pct(t.A) : null, P: on ? pct(t.P) : null, Q: on ? pct(t.Q) : null,
-        qty: run ? t.qty : null, rejects: run ? t.rejects : null,
+        qty: run ? t.qty : null, qtyIn: run ? t.qty - (t.freeQty || 0) : null, rejects: run ? t.rejects : null,   // qtyIn: without 08–09 (no target)
         // target pieces = what the run time could make at the std cycle (same as "Plan Target Qty" of Overall OLE)
         target: run ? planTargetOf(t) : null,
         idleH: run ? r1((t.lossMin || 0) / 60) : null, slowH: run ? r1((t.speedMin || 0) / 60) : null,
@@ -299,11 +299,11 @@ export default function OleMonthlyPage() {
                     <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                     <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
                     <YAxis allowDecimals={false} tickFormatter={short} tick={tick()} tickLine={false} axisLine={false} width={50} />
-                    <Tooltip {...tipProps} content={<MonthTip rows={(r) => [['Target', nf(r.target), TGT], ['Actual', nf(r.qty), achColor(r.qty, r.target, QTY)], ['Achieved', r.target ? `${Math.round((r.qty / r.target) * 1000) / 10}%` : '—'], ['Rejected', nf(r.rejects)], ['Days run', r.run]]} />} />
+                    <Tooltip {...tipProps} content={<MonthTip rows={(r) => [['Target', nf(r.target), TGT], ['Actual', nf(r.qty), achColor(r.qtyIn, r.target, QTY)], ['Achieved', r.target ? `${Math.round((r.qtyIn / r.target) * 1000) / 10}%` : '—'], ['Rejected', nf(r.rejects)], ['Days run', r.run]]} />} />
                     {/* 19-11-2026: one label per month (the actual) — the target is in the tooltip, labels never overlap */}
                     <Bar dataKey="target" name="Target" fill={TGT} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} cursor="pointer" onClick={(e) => e?.payload?.run && setPick(e.payload)} />
                     <Bar dataKey="qty" name="Actual" fill={QTY} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} cursor="pointer" onClick={(e) => e?.payload?.run && setPick(e.payload)}>
-                      {rows.map((r, i) => <Cell key={i} fill={achColor(r.qty, r.target, QTY)} />)}
+                      {rows.map((r, i) => <Cell key={i} fill={achColor(r.qtyIn, r.target, QTY)} />)}
                       {labels && <LabelList dataKey="qty" position="top" formatter={(v) => (v ? short(v) : '')} style={{ fontSize: fs(11), fontWeight: 700, fill: '#334155' }} />}
                     </Bar>
                   </BarChart>
@@ -342,7 +342,7 @@ export default function OleMonthlyPage() {
                             <td className="px-3 text-right font-mono">{r.run || '—'}</td>
                             <td className="px-3 text-right font-mono">{r.target != null ? nf(r.target) : '—'}</td>
                             <td className="px-3 text-right font-mono">{r.run ? nf(r.qty) : '—'}</td>
-                            <td className={`px-3 text-right font-mono font-bold ${r.target ? (r.qty >= r.target ? 'text-emerald-700' : 'text-red-700') : ''}`}>{r.target ? `${Math.round((r.qty / r.target) * 1000) / 10}%` : '—'}</td>
+                            <td className={`px-3 text-right font-mono font-bold ${r.target ? (r.qtyIn >= r.target ? 'text-emerald-700' : 'text-red-700') : ''}`}>{r.target ? `${Math.round((r.qtyIn / r.target) * 1000) / 10}%` : '—'}</td>
                             {['A', 'P', 'Q', 'ole'].map((k) => <td key={k} className={`px-3 text-right font-mono font-bold ${r.on ? cellTone(r.t[k]) : ''}`}>{r.on ? pc(r.t[k]) : '—'}</td>)}
                             <td className={`whitespace-nowrap px-3 text-right font-mono font-semibold ${d == null ? '' : d >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>{d == null ? '—' : pts(d)}</td>
                             <td className="whitespace-nowrap px-3 text-right font-mono">{r.run ? hm2(Math.max(0, r.t.lossMin || 0)) : '—'}</td>
@@ -382,7 +382,7 @@ export default function OleMonthlyPage() {
 function MonthModels({ row, R, ids, onClose, co = () => '' }) {
   const Rm = { days: (R.days || []).filter((d) => d.date.startsWith(row.ym)) };
   const list = modelPerf(Rm, ids).sort((a, b) => Number(a.line) - Number(b.line) || b.qty - a.qty);
-  const tot = list.reduce((a, x) => ({ qty: a.qty + x.qty, target: a.target + (x.target || 0), lost: a.lost + (x.lostMin || 0) }), { qty: 0, target: 0, lost: 0 });
+  const tot = list.reduce((a, x) => ({ qty: a.qty + x.qty, free: a.free + (x.freeQty || 0), target: a.target + (x.target || 0), lost: a.lost + (x.lostMin || 0) }), { qty: 0, free: 0, target: 0, lost: 0 });
   const sec = (v) => (v == null ? '—' : `${ct1(v)}s`);
   const se = (v) => (v == null ? '—' : v > 0 ? `+${nf(v)}` : v < 0 ? `−${nf(-v)}` : '0');
   const th = 'whitespace-nowrap border border-[#BFBFBF] px-2 py-1.5 font-bold';
@@ -412,8 +412,8 @@ function MonthModels({ row, R, ids, onClose, co = () => '' }) {
                   <td className="border border-[#BFBFBF] px-2 py-1.5" colSpan={3}>Total</td>
                   <td className="border border-[#BFBFBF] px-2 text-right font-mono">{nf(tot.target)}</td>
                   <td className="border border-[#BFBFBF] px-2 text-right font-mono">{nf(tot.qty)}</td>
-                  <td className={`whitespace-nowrap border border-[#BFBFBF] px-2 text-right ${tot.qty < tot.target ? 'text-red-700' : 'text-emerald-700'}`}>{se(tot.qty - tot.target)}</td>
-                  <td className="border border-[#BFBFBF] px-2 text-right font-mono">{tot.target ? `${Math.round((tot.qty / tot.target) * 1000) / 10}%` : '—'}</td>
+                  <td className={`whitespace-nowrap border border-[#BFBFBF] px-2 text-right ${tot.qty - tot.free < tot.target ? 'text-red-700' : 'text-emerald-700'}`}>{se(tot.qty - tot.free - tot.target)}</td>
+                  <td className="border border-[#BFBFBF] px-2 text-right font-mono">{tot.target ? `${Math.round(((tot.qty - tot.free) / tot.target) * 1000) / 10}%` : '—'}</td>
                   <td className="border border-[#BFBFBF]" /><td className="border border-[#BFBFBF]" />
                   <td className="whitespace-nowrap border border-[#BFBFBF] px-2 text-right font-mono">{hrs(Math.max(0, tot.lost))}</td>
                 </tr>

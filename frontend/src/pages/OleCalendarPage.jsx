@@ -7,7 +7,7 @@ import { KpiPanel, StageFpyHost } from '../components/OleApq';
 import { PageLoader } from '../components/Loader';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, lossSummary, normEntry, modelTimeOfHour, okFrom, watchFrom, hm, oleConfig, planTargetOf, goodOf, hm2 } from '../utils/ole';
+import { oleRange, oleSum, lossSummary, normEntry, modelTimeOfHour, okFrom, watchFrom, hm, oleConfig, planTargetOf, goodOf, hm2, inQtyOf } from '../utils/ole';
 import { api } from '../api';
 import { LINE_COLOR, nf, dmy, useOleLines, groupNameOf, useOleData, band, bandInk, inkOf, companyOf } from '../components/OleParts';
 import { useHeaderSlot } from './CleanDashboardPage';
@@ -47,7 +47,7 @@ const cellTone = (v, k = null) => (v == null ? '' : v >= okFrom(k) ? 'bg-emerald
  * Drill-down of one day, from the right: 1 the day (A · P · Q · OLE, the weakest factor, line by line) →
  * 2 hour by hour (all lines or one line) → 3 one hour: the models made in it and the losses entered.
  */
-export function DayDrawer({ date, day, ids, info, losses, onClose, co = null }) {
+export function DayDrawer({ date, day, ids, info, losses, onClose, co = null, backIcon = false }) {
   const coOf = (m) => (co ? co(m) : '');   // 20-11-2026: company of a model
   const [line, setLine] = useState(null);   // null = all lines
   const [hour, setHour] = useState(null);
@@ -85,7 +85,7 @@ export function DayDrawer({ date, day, ids, info, losses, onClose, co = null }) 
   const head = hour != null ? `${p2(hour)}:00–${p2(hour + 1)}:00` : line ? `Line ${line}` : dayLabel;
   const back = hour != null ? () => setHour(null) : line ? () => setLine(null) : null;
   return (
-    <MesDrawer title={head} sub={line || hour != null ? null : 'Line by line · hour by hour'} icon={CalendarDays} crumbs={crumbs} onBack={back} onClose={onClose}
+    <MesDrawer title={head} sub={line || hour != null ? null : 'Line by line · hour by hour'} icon={CalendarDays} backIcon={backIcon} crumbs={crumbs} onBack={back} onClose={onClose}
       label={`Day ${dmy(date)} details`} backdropLabel="Close day" width={80} fit="width" minWidth={980}>
         <div className="p-3">
           {!t ? (
@@ -114,7 +114,7 @@ export function DayDrawer({ date, day, ids, info, losses, onClose, co = null }) 
                       {ids.map((l) => { const x = day?.byLine[l]?.total || oleSum([]); return (
                         <tr key={l} onClick={() => setLine(l)} className="cursor-pointer border-b border-slate-100 hover:bg-blue-50" title={`Open Line ${l}`}>
                           <td className="px-2 py-1.5 font-bold whitespace-nowrap">Line {l} ›</td>
-                          {(() => { const tg = planTargetOf(x); const a = tg ? x.qty / tg : null; return (<>
+                          {(() => { const tg = planTargetOf(x); const a = tg ? inQtyOf(x) / tg : null; return (<>
                             <td className="px-2 font-mono text-slate-600">{tg == null ? '—' : nf(tg)}</td>
                             <td className="px-2 font-mono font-bold">{nf(x.qty)}</td>
                             <td className={`px-2 font-mono font-bold ${a == null ? '' : a >= 1 ? 'text-emerald-700' : 'text-red-700'}`}>{a == null ? '—' : pc(a)}</td>
@@ -419,7 +419,7 @@ export default function OleCalendarPage() {
               <div className="grid grid-cols-2 divide-x divide-y divide-[#E3E6EA] border-b border-[#E3E6EA] [&>*:nth-child(-n+2)]:border-t-0">
                 {[
                   ['Target', nf(target), 'qty planned', '#1F3864'],
-                  ['Production', nf(T.qty), target ? `${Math.round((T.qty / target) * 1000) / 10}% of target` : 'qty made', T.qty >= target ? '#006100' : '#C00000'],
+                  ['Production', nf(T.qty), target ? `${Math.round((inQtyOf(T) / target) * 1000) / 10}% of target` : 'qty made', inQtyOf(T) >= target ? '#006100' : '#C00000'],
                   T.rejects > 0 ? ['Rejected', nf(T.rejects), T.qty ? `${Math.round((T.rejects / T.qty) * 1000) / 10}% of production` : '0% of production', '#C00000']
                     : ['Rework', nf(T.rework || 0), T.qty ? `${Math.round(((T.rework || 0) / T.qty) * 1000) / 10}% of production` : '0% of production', '#C00000'],
                   ['Good', nf(goodOf(T)), 'qty OK', '#006100'],

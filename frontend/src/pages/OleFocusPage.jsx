@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { Clock, Timer, AlertTriangle, Gauge as GaugeIcon, Target, Package, PackageX, CheckCircle2, RotateCcw, TrendingDown, Activity } from 'lucide-react';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, hm, okFrom, watchFrom, normEntry, planTargetOf, goodOf, oleConfig } from '../utils/ole';
+import { oleRange, oleSum, hm, okFrom, watchFrom, normEntry, planTargetOf, goodOf, oleConfig, inQtyOf } from '../utils/ole';
 import { LINE_COLOR, nf, dmy, useOleLines, groupNameOf, useOleData, band, inkOf, plantOf, plantsText, companyOf, CompanyCell } from '../components/OleParts';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { useHeaderSlot } from './CleanDashboardPage';
@@ -489,7 +489,7 @@ export default function OleFocusPage({ factor = 'A' }) {
         <div className={`${card} lp-kpis grid grid-cols-2 gap-px overflow-hidden bg-[#D4D4D4] md:grid-cols-3 xl:grid-cols-5`}>
           <Kpi icon={GaugeIcon} label="Performance" value={pc(T.P)} note={oleConfig().pMode === 'std' ? 'std time of output ÷ run time' : oleConfig().pMode === 'plan' ? 'actual qty ÷ shift plan' : 'actual qty ÷ target of the run time'} color={toneOf(T.P, 'P')} />
           <Kpi icon={Target} label="Target qty" value={nf(target)} note="qty planned in the run time" color={NAVY} />
-          <Kpi icon={Package} label="Actual qty" value={nf(T.qty)} note={target ? `${pc(T.qty / target)} of target` : 'qty made'} color={T.qty >= target ? GREEN : RED} />
+          <Kpi icon={Package} label="Actual qty" value={nf(T.qty)} note={target ? `${pc(inQtyOf(T) / target)} of target${T.freeQty > 0 ? ` (${nf(T.freeQty)} made 08–09 not counted)` : ''}` : 'qty made'} color={inQtyOf(T) >= target ? GREEN : RED} />
           <Kpi icon={TrendingDown} label="Lines behind" value={`${behind} of ${lineList.length}`} note="below 100 % performance" color={behind ? RED : GREEN} />
           <Kpi icon={Timer} label="Lost vs standard" value={hrs(T.speedMin || 0)} note="slow running" color={AMBER} />
         </div>

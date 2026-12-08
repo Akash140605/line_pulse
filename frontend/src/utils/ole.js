@@ -24,7 +24,7 @@
  */
 import { groupDhm } from './money';
 import { targetsOn } from './targetPeriods';   // 20-11-2026: the targets of the method in force that day
-import { targetOf } from './targets';
+import { targetOf, FIRST_TARGET_HOUR } from './targets';
 import { masterTargetOf } from './targetMethods';   // 21-11-2026: Method D target from the master when a line's set is missing
 import { normShift, offMinOf, shiftOfDay, SHIFT_PLANT } from './shift';
 import { dayPlanOf } from './dayPlan';   // 25-11-2026: one plan of a line-day (screens = reports)
@@ -187,7 +187,10 @@ export function oleOf(t) {
   const PrawStd = !(pTime > 0) ? null : t.qty === 0 ? 0 : covered > 0 ? t.stdSec / (pTime * 60 * covered) : null;
   // 26-11-2026 (plant): Performance = Actual Qty ÷ Plan Target Qty (the HPR / SAWM plan of the hours that ran), as the
   // plant reads it — 3,419 made of a plan of 3,581 is 95.5 %. A total with no plan (an extra hour) keeps std time ÷ run time.
-  const Praw = CFG.pMode !== 'std' && t.planQty > 0 ? t.qty / t.planQty : PrawStd;
+  // 08-12-2026 (plant: "08–09 target should not show"): pieces before 09:00 (freeQty) have no target and are not in
+  // Performance — P = the pieces of the target hours ÷ their plan, as the HPR Gap; an hour of only such pieces has no P
+  const inQty = t.qty - (t.freeQty || 0);
+  const Praw = CFG.pMode !== 'std' && t.planQty > 0 ? inQty / t.planQty : CFG.pMode !== 'std' && t.freeQty > 0 && inQty <= 0 ? null : PrawStd;
   const P = Praw != null && CFG.pCap ? Math.min(1, Praw) : Praw;
   // Quality: rejected pieces out (standard), or rejected and reworked pieces out
   const bad = t.rejects + (CFG.qMode === 'rejRework' ? (t.rework || 0) : 0);
@@ -198,9 +201,16 @@ export function oleOf(t) {
   return { ...t, A, P, Q, ole, speedMin, Praw };
 }
 
-const ZERO = () => ({ totalMin: 0, stopMin: 0, plannedMin: 0, lossMin: 0, perfLossMin: 0, idleAuto: 0, actualMin: 0, qty: 0, stdSec: 0, noStdQty: 0, rejects: 0, rework: 0, dismantle: 0, planQty: 0 });
+const ZERO = () => ({ totalMin: 0, stopMin: 0, plannedMin: 0, lossMin: 0, perfLossMin: 0, idleAuto: 0, actualMin: 0, qty: 0, stdSec: 0, noStdQty: 0, rejects: 0, rework: 0, dismantle: 0, planQty: 0, freeQty: 0, shiftPlanQty: 0, extraPlanQty: 0 });
 /** 25-11-2026: Plan Target Qty of a total (a line-day, a period, an hour): the HPR / SAWM KPI plan (planQty); a total
  *  without it (no target on any hour) falls back to the pieces ÷ performance as before. → whole pieces | null */
+/** 08-12-2026: the pieces of a total made in hours with a target (pieces before 09:00 left out) — Short / Excess and
+ *  Achieved compare these with the Plan Target Qty, as the HPR Gap does */
+/** 08-12-2026 (plant testing: "the Performance card's target must be the hourly report's target"): the shift plan of a
+ *  total as the HPR shows it (idle minutes NOT taken out; extra hours after the shift: their pieces) — the run-time target
+ *  (planTargetOf) stays what Performance is worked out on */
+export const shiftTargetOf = (t) => { const v = (Number(t?.shiftPlanQty) || 0) + (Number(t?.extraPlanQty) || 0); return v > 0 ? Math.round(v) : planTargetOf(t); };
+export const inQtyOf = (t) => Math.max(0, (Number(t?.qty) || 0) - (Number(t?.freeQty) || 0));
 export const planTargetOf = (t) => (!t ? null : t.planQty > 0 ? Math.round(t.planQty) : (t.Praw ?? t.P) > 0 ? Math.round(t.qty / (t.Praw ?? t.P)) : null);
 export function oleSum(list) {
   const t = ZERO();
@@ -294,7 +304,10 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
   if (plan) out = out.map((r) => (plan.byHour[r.hour] ? oleOf({ ...r, planQty: runPlan(r, plan.byHour[r.hour]), shiftPlanQty: plan.byHour[r.hour] }) : r));   // the hour's P from its plan too
   // 01-12-2026 (plant): an extra hour (before / after the shift) has no plan of its own — its target is the pieces it
   // made, so pieces made before 09:00 neither lift nor pull Performance, Achieved and Short / Excess of the day
-  if (!closed) out = out.map((r) => (r.extra && r.qty > 0 && !(r.planQty > 0) ? oleOf({ ...r, planQty: r.qty, extraPlanQty: r.qty }) : r));
+  // 08-12-2026 (plant): 08:00–09:00 has NO target at all (not "target = its pieces") — its pieces stay in Actual Qty and
+  // Quality but out of Plan Target Qty, Performance, Short / Excess and Achieved (freeQty), as in the HPR
+  if (!closed) out = out.map((r) => (r.hour < FIRST_TARGET_HOUR && r.qty > 0 && !(r.planQty > 0) ? oleOf({ ...r, planQty: 0, freeQty: r.qty })
+    : r.extra && r.qty > 0 && !(r.planQty > 0) ? oleOf({ ...r, planQty: r.qty, extraPlanQty: r.qty }) : r));
   return {
     rows: out, total: oleSum(out), closed, shift: sh, dayOff: dayOff || null, dayOffIgnored: !!dayOff && !closed, plan,
     outsideQty: 0, extraHours: extraRows.map((r) => r.hour), extraQty: extraRows.reduce((a, r) => a + r.qty, 0),
@@ -714,8 +727,9 @@ export function modelPerf(R, ids) {
     for (const x of r.models || []) {
       const q = Number(x.quantity) || 0; if (!q) continue;
       const k = keyOf(l, x);
-      const o = m.get(k) || { key: k, line: String(l), model: x.model || '—', qty: 0, actSec: 0, stdSec: 0, stdQty: 0, cycSec: 0, cycQty: 0 };
-      o.qty += q; o.actSec += r.actualMin * 60 * (byStd ? (q * Number(x.std)) / den : q / r.qty);
+      const o = m.get(k) || { key: k, line: String(l), model: x.model || '—', qty: 0, freeQty: 0, actSec: 0, stdSec: 0, stdQty: 0, cycSec: 0, cycQty: 0 };
+      o.qty += q; if (r.freeQty > 0) o.freeQty += q;   // 08-12-2026: freeQty = made before 09:00 (no target)
+      o.actSec += r.actualMin * 60 * (byStd ? (q * Number(x.std)) / den : q / r.qty);
       // 02-12-2026 (plant: "take the actual from the scans — such a variance cannot be"): the model's actual cycle in the
       // hour = the average gap between the line's scans that ended on its pieces (a gap over 3 min is a stop, not a cycle).
       // Its run-time share (actSec) stays its run time; the cycle, Var. and Time Lost come from the scans.
@@ -734,13 +748,13 @@ export function modelPerf(R, ids) {
     const std = o.stdQty ? o.stdSec / o.stdQty : null;
     const scan = o.cycQty > 0;   // the cycle from the scans; else (no scan gaps in the answer) the share of the run time
     const act = scan ? o.cycSec / o.cycQty : o.qty ? o.actSec / o.qty : null;
-    const target = planOf.has(o.key) ? (planOf.get(o.key) > 0 ? planOf.get(o.key) : null) : std ? o.actSec / std : null;   // whole pieces below
+    const target = planOf.has(o.key) ? (planOf.get(o.key) > 0 ? planOf.get(o.key) : null) : std && o.freeQty < o.qty ? o.actSec / std : null;   // only made before 09:00: no target   // whole pieces below
     // time lost: the pieces with a scan cycle × (actual − std) — the same as the sum of the hour-by-hour window
     const lostMin = !std ? null : scan ? (o.cycSec - o.cycQty * std) / 60 : (o.actSec * (o.stdQty / o.qty) - o.stdSec) / 60;
     // a model with fewer than FEW_PCS pieces has no real cycle — its "actual" is only its share of the hour,
     // so its Actual CT / Var. / Target vs Actual are not judged (shown greyed, at the end); its time still counts in the totals
     const few = o.qty < fewPcsBelow();
-    return { ...o, std, act, target, short: target == null ? null : o.qty - target, ach: target ? o.qty / target : null, var: std && act ? (act - std) / std : null, lostMin, few, actSrc: scan ? 'scan' : 'share' };
+    return { ...o, std, act, target, short: target == null ? null : o.qty - o.freeQty - target, ach: target ? (o.qty - o.freeQty) / target : null, var: std && act ? (act - std) / std : null, lostMin, few, actSrc: scan ? 'scan' : 'share' };
   }).sort((a, b) => (a.few - b.few) || ((b.lostMin ?? -1e9) - (a.lostMin ?? -1e9)));
   // whole pieces per line by the largest remainder: the models' targets add up exactly to the line's plan
   const byLine = new Map();
@@ -751,7 +765,7 @@ export function modelPerf(R, ids) {
     const base = has.map((x) => Math.floor(x.target));
     let left = sum - base.reduce((a, v) => a + v, 0);
     has.map((x, i) => [x.target - base[i], i]).sort((p, q) => q[0] - p[0]).forEach(([, i]) => { if (left > 0) { base[i] += 1; left -= 1; } });
-    has.forEach((x, i) => { x.target = base[i] > 0 ? base[i] : null; x.short = x.target == null ? null : x.qty - x.target; x.ach = x.target ? x.qty / x.target : null; });
+    has.forEach((x, i) => { x.target = base[i] > 0 ? base[i] : null; x.short = x.target == null ? null : x.qty - x.freeQty - x.target; x.ach = x.target ? (x.qty - x.freeQty) / x.target : null; });
   }
   return rows;
 }

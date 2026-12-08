@@ -81,13 +81,14 @@ export function buildTargetDay({ hours, shift, targets, nowMin = null, fallbackC
     // it: the target covers only the share of the hour its models WITH a target took (by their pieces);
     // its own pieces are shown on their own (noTgtQty) so the screen says which part of the hour had no target
     const share = own[i].total > 0 ? own[i].covered / own[i].total : 1;
-    const noTgtQty = own[i].total > 0 ? Math.min(qty, Math.round(qty * (1 - share))) : 0;
+    // 08-12-2026 (plant): 08:00–09:00 never has a target (even when a morning entry starts the shift earlier) — no plan
+    // shown ("—"), its pieces are counted but not compared (as the pieces of a model without a target)
+    const noTgtHour = h < FIRST_TARGET_HOUR;
+    const noTgtQty = noTgtHour ? qty : own[i].total > 0 ? Math.min(qty, Math.round(qty * (1 - share))) : 0;
     const tgtQty = qty - noTgtQty;
     const noTgtModels = (r.models || []).filter((m) => (Number(m.quantity ?? m.qty) || 0) > 0 && !targetOf(targets, m.mmId)).map((m) => m.model).filter(Boolean);
-    // 08-12-2026 (plant): 08:00–09:00 never has a target (even when a morning entry starts the shift earlier)
-    const noTgtHour = h < FIRST_TARGET_HOUR;
-    const plan = tc && workSec > 0 && !noTgtHour ? (workSec * share) / tc : (tc ? 0 : null);
-    const planFull = tc && fullSec > 0 && !noTgtHour ? (fullSec * share) / tc : (tc ? 0 : null);
+    const plan = noTgtHour ? null : tc && workSec > 0 ? (workSec * share) / tc : (tc ? 0 : null);
+    const planFull = noTgtHour ? null : tc && fullSec > 0 ? (fullSec * share) / tc : (tc ? 0 : null);
     const cyc = num(r.avgActualCycleSeconds);
     // share of the hour's working time in each part (quantity and target are split the same way)
     const split = {};
@@ -100,7 +101,7 @@ export function buildTargetDay({ hours, shift, targets, nowMin = null, fallbackC
       outside: fullSec === 0, future, running,
       models: (r.models || []).map((m) => ({ mmId: m.mmId, model: m.model, qty: Number(m.quantity ?? m.qty) || 0, target: targetOf(targets, m.mmId) })),
       targetCycle: tc, targetFromMix: !!own[i].cycle, covered: own[i].covered, plan, planFull,
-      share, tgtQty, noTgtQty, noTgtModels, tgtSec: tc ? workSec * share : 0,
+      share, tgtQty, noTgtQty, noTgtModels, noTgtHour, tgtSec: tc && !noTgtHour ? workSec * share : 0,
       diff: plan != null && !future ? tgtQty - plan : null,
       pct: plan > 0 && !future ? (tgtQty / plan) * 100 : null,
       status: future ? 'future' : status(tgtQty, plan),
@@ -117,7 +118,7 @@ export function buildTargetDay({ hours, shift, targets, nowMin = null, fallbackC
       if (r.fullSec > 0 && w > 0) {
         o.qty += r.qty * (w / r.fullSec);
         o.tgtQty += r.tgtQty * (w / r.fullSec);
-        if (r.targetCycle) {
+        if (r.targetCycle && !r.noTgtHour) {
           o.hasPlan = true;
           o.planFull += (w * r.share) / r.targetCycle;
           const c0 = Math.max(r.hour * 60, p.from), c1 = nowMin == null ? 0 : Math.min(nowMin, r.hour * 60 + 60, p.to);

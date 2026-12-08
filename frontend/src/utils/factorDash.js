@@ -6,7 +6,7 @@ import { targetOf } from './targets';
  *   R   = oleRange(...) of the period · ids = the lines shown
  * → plain objects, no React (tests/factorDash.calc.test.js)
  */
-import { oleSum, normEntry, modelPerf, planTargetOf, oleConfig, goodOf, scanCycleOf, hourPlanShares } from './ole';
+import { oleSum, normEntry, modelPerf, planTargetOf, oleConfig, goodOf, scanCycleOf, hourPlanShares, inQtyOf } from './ole';
 import { deptOfRow } from './deptRules';
 
 const ranT = (t) => !!t && ((t.plannedMin || 0) > 0 || (t.qty || 0) > 0);
@@ -105,20 +105,20 @@ export function perfDash(R, ids0) {
   }
   const days = dayTotals(R, ids).map((d) => {
     const tg = planTargetOf(d.all);
-    return { date: d.date, P: d.all.P, qty: d.all.qty, target: tg, ach: tg ? d.all.qty / tg : null, speed: d.all.speedMin || 0,
+    return { date: d.date, P: d.all.P, qty: d.all.qty, target: tg, ach: tg ? inQtyOf(d.all) / tg : null, short: tg == null ? null : inQtyOf(d.all) - tg, speed: d.all.speedMin || 0,
       by: Object.fromEntries(ids.map((l) => [l, ranT(d.by[l]) ? d.by[l].P : null])), std: stdCt(d.all), act: actCt(d.all) };
   });
   const lines = ids.map((l) => {
     const t = oleSum((R?.days || []).map((d) => d.byLine[l]?.total));
     const tg = planTargetOf(t);
     const worst = M.filter((m) => m.line === l && !m.few && m.lostMin > 0).sort((a, b) => b.lostMin - a.lostMin)[0] || null;
-    return { line: l, P: t.P, qty: t.qty, target: tg, ach: tg ? t.qty / tg : null, short: tg == null ? null : t.qty - tg,
+    return { line: l, P: t.P, qty: t.qty, target: tg, ach: tg ? inQtyOf(t) / tg : null, short: tg == null ? null : inQtyOf(t) - tg,
       std: stdCt(t), act: actCt(t), speed: t.speedMin || 0, run: t.actualMin, worst: worst ? worst.model : null };
   });
   const judged = M.filter((m) => !m.few && m.std);
   const worstDay = days.filter((d) => d.P != null).sort((a, b) => a.P - b.P)[0] || null;
   return {
-    total: { P: T.P, qty: T.qty, target, ach: target ? T.qty / target : null, short: target == null ? null : T.qty - target,
+    total: { P: T.P, qty: T.qty, target, ach: target ? inQtyOf(T) / target : null, short: target == null ? null : inQtyOf(T) - target,
       std: stdCt(T), act: actCt(T), speed: T.speedMin || 0, run: T.actualMin,
       good: goodOf(T), rework: T.rework || 0, rejects: T.rejects || 0, dismantle: T.dismantle || 0,   // 27-11-2026: Good Qty · Rework · Dismantle tiles
       slow: judged.filter((m) => m.var > 0.005).length, models: M.length, judged: judged.length, worstDay },

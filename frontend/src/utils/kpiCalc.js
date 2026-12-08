@@ -126,7 +126,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     sc: mergeScanChecks(scan, want),
     tr: trace && typeof trace === 'object' ? trace : null,   // 08-12-2026: KPI Sr 18–22 from the MES station scans (api/trace.php ?kpi)
     start, end, ids: [...want], masters,
-    qty: num(T.qty), planQty: num(T.planQty), plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
+    qty: num(T.qty), freeQty: num(T.freeQty), planQty: num(T.planQty), plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
     stdSec: num(T.stdSec), rejects: num(T.rejects), rework: num(T.rework), ole: T.ole ?? null, A: T.A ?? null, P: T.P ?? null, Q: T.Q ?? null,
     hours, byModel, byShift, planSum, planMet, planDays,
     lossBy, defBy, stBy, mdBy, rejBy, rcaN, rcaClosed, lossRs,
@@ -179,7 +179,9 @@ export function computeKpis(X) {
   const sum = (a, k) => a.reduce((s, r) => s + num(r[k]), 0);
   // Production
   const plan = X.planSum > 0 ? X.planSum : X.planQty;
-  o.tva = { value: pct(X.qty, plan), detail: plan > 0 ? `${fmtN(X.qty)} made of ${fmtN(plan)} (${X.planSum > 0 ? 'Assembly Plan' : 'hour plan'})` : 'No plan for this period' };
+  // 08-12-2026: against the hour plan, the pieces made before 09:00 (no target) are left out
+  const tq = X.planSum > 0 ? X.qty : X.qty - num(X.freeQty);
+  o.tva = { value: pct(tq, plan), detail: plan > 0 ? `${fmtN(tq)} made of ${fmtN(plan)} (${X.planSum > 0 ? 'Assembly Plan' : 'hour plan'})` : 'No plan for this period' };
   const hit = X.hours.filter((h) => h.qty >= h.plan).length;
   o.hourly = { value: pct(hit, X.hours.length), detail: X.hours.length ? `${hit} of ${X.hours.length} hours made their target` : 'No hour with a target' };
   const sh = [...X.byShift.entries()].sort((a, b) => a[0].localeCompare(b[0]));

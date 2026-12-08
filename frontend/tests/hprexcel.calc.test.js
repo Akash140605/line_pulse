@@ -39,7 +39,7 @@ describe('HPR: no target before the shift', () => {
     writeFileSync(join(tmpdir(), 'hpr_early.xlsx'), buildXlsx(sheets));
     const rowsOut = sheets[0].rows;
     const r8 = rowsOut.find((r) => r && r[3]?.v === '08:00-09:00');
-    expect(r8[5]?.v ?? '').toBe(0);   // 08-12-2026: 08–09 shows target 0 (not in the totals)
+    expect(r8[5]?.v ?? '').toBe('');   // 08-12-2026: 08–09 has no target — empty cell (not in the totals)
     expect(r8[7].v).toBe(20);
     expect([r8[8]?.v, r8[9]?.v, r8[10]?.v]).toEqual(['', '', '']);
     const tot = rowsOut.find((r) => r && r[4]?.v === 'TTL');

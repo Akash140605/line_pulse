@@ -202,9 +202,9 @@ function hprSheet(day, { rate, otX, otFrom, name }) {
         // 23-11-2026: a formula — the hour's working time shared by the pieces at their std cycle:
         //   target = its pieces × working seconds ÷ Σ(pieces × std cycle) of the hour's models
         // so a quantity changed in the sheet moves the time to (or from) the other models of the hour by their cycle time
-        // 08-12-2026 (plant): the 08–09 hour (before the shift) shows target 0 — not added to the day's target
+        // 08-12-2026 (plant): 08–09 has no target — the cell stays empty (as the plant's own HPR), not 0
         const early0 = h.early && h.hour < 9 && !(h.target > 0);
-        put(q, 5, early0 ? { v: 0, s: 'hprInt' } : mo && mo.target != null ? targetCell(h, a, z, q, mo) : q === a && h.target != null && !mo ? { v: h.target, s: 'hprInt' } : { v: '', s: 'hprInt' });
+        put(q, 5, early0 ? { v: '', s: 'hprInt' } : mo && mo.target != null ? targetCell(h, a, z, q, mo) : q === a && h.target != null && !mo ? { v: h.target, s: 'hprInt' } : { v: '', s: 'hprInt' });
       }
       const F = h.target, H = h.qty, I = H - (F || 0);
       const J = F > 0 ? (h.workMin / F) * I : 0;

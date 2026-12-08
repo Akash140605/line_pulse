@@ -191,16 +191,16 @@ const fpQty = (t) => Math.max(0, (t?.qty || 0) - (t?.fpyBad != null ? t.fpyBad :
 /** the figures behind A, P and Q of a total */
 export function factorsOf(t, zero = false) {
   const target = planTargetOf(t) ?? (zero ? 0 : null);   // 25-11-2026: the HPR / SAWM KPI plan (run time: idle minutes out)
-  // 08-12-2026 (plant testing): Plan Target Qty = the HPR's target; the run-time target Performance uses shown under it when it differs
+  // 08-12-2026 (plant testing): Plan Target Qty = the HPR's target (Performance % still on the run-time target)
   const planT = shiftTargetOf(t) ?? target;
-  const runRow = oleConfig().pMode === 'run' && target != null && planT != null && target !== planT;
   return [
     { k: 'A', name: 'Availability', value: t.A, formula: 'Run Time ÷ Planned Time', lossName: 'Availability Loss', loss: t.A == null ? null : 1 - t.A,
       rows: [['Planned Time', hrs(t.plannedMin)], ['Run Time', hrs(t.actualMin)], ['Idle Time', hm2(Math.max(0, Number(t.lossMin) || 0)), t.lossMin ? 'text-[#C00000]' : '']] },
     { k: 'P', name: 'Performance', value: t.P, formula: oleConfig().pMode === 'std' ? 'Std Time Of Output ÷ Run Time' : oleConfig().pMode === 'plan' ? 'Actual Qty ÷ Plan Target Qty (shift)' : 'Actual Qty ÷ Target Qty (run time)', lossName: 'Performance Loss', loss: t.P == null ? null : Math.max(0, 1 - t.P),
-      rows: [['Plan Target Qty', planT == null ? '—' : nf(planT)], ...(runRow ? [['Target (run time)', nf(target), 'text-[#555]']] : []), ['Actual Qty', nf(t.qty)],
-        // 08-12-2026: pieces before 09:00 have no target — shown on their own, Short / Excess leaves them out (as the HPR Gap)
-        ...(t.freeQty > 0 ? [['08–09 (no target)', nf(t.freeQty), 'text-[#777]']] : []),
+      // 08-12-2026 (plant: "only Plan Target, Actual and Short / Excess here"): three rows that add up — Actual Qty = the qty
+      // of the hours with a target (08–09 left out, as the HPR Gap; the tooltip says how many), Short / Excess = Actual − Plan
+      rows: [['Plan Target Qty', planT == null ? '—' : nf(planT)],
+        ['Actual Qty', t.freeQty > 0 ? <span key="aq" title={`${nf(t.qty)} made in all — ${nf(t.freeQty)} made 08–09 (no target) not counted here`}>{nf(inQtyOf(t))}</span> : nf(t.qty)],
         ['Short / Excess', planT == null ? '—' : signed(inQtyOf(t) - planT), planT != null && inQtyOf(t) < planT ? 'text-[#C00000]' : 'text-[#138A36]']] },
     // 23-11-2026: no rejection any more (a bad piece is reworked or dismantled) — the third row is the rework; an old
     // rejection still shows in its place when the period has one

@@ -791,7 +791,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
   const tg = (h) => (hourTargets && hourTargets[h] > 0 && (nowHour == null || h <= nowHour) ? hourTargets[h] : null);   // TV: target pieces of the hour (up to now)
   // pieces of models WITHOUT a cycle time / target in the hour: their own light-blue bar beside the hour's bar (17-11-2026),
   // never added to the bar that is compared with the target (an hour with no target at all keeps one light-blue bar)
-  const ntOf = (r) => Math.min(r.quantity, Number(hourNoTarget?.[r.hour]?.qty) || 0);
+  const ntOf = (r) => (hourNoTarget?.[r.hour]?.early ? 0 : Math.min(r.quantity, Number(hourNoTarget?.[r.hour]?.qty) || 0));   // 08–09 (early): the extra-hour bar
   // 26-11-2026: EXTRA only for an hour outside the shift (before 09:00 / from 21:00); inside the shift an hour without a
   // target is shown as no cycle time (light blue), never as extra
   const outOfShift = (h) => h < shiftFrom || h >= shiftTo;
@@ -1547,7 +1547,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   // (16-11-2026) no line average any more, on any screen: only the running model's own cycle ("—" while it is not known)
   const cyc = modelCycle ?? currentCycle;
   const lineFoot = null;
-  const hourNt = nowHour != null ? Number(hourNoTarget?.[nowHour]?.qty) || 0 : 0;   // this hour's pieces without a target
+  const hourNt = nowHour != null && !hourNoTarget?.[nowHour]?.early ? Number(hourNoTarget?.[nowHour]?.qty) || 0 : 0;   // this hour's pieces without a target
   // this hour as on its bar (17-11-2026): with a target, the pieces of a model without a cycle time are not in the number
   // compared with the target — they are said under it ("N no cycle time"), like their own light-blue bar
   const hourShown = hourQty != null && hourTarget != null && hourNt > 0 ? Math.max(0, hourQty - hourNt) : hourQty;
@@ -1567,10 +1567,12 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   const dayPlanX = dayPlan && !dayPlan.none && dayTarget > 0 ? { ...dayPlan, should: Math.round(dayTarget), pct: Math.round(dayTarget) > 0 ? dayPlan.made / Math.round(dayTarget) : null } : dayPlan;
   // pieces of models without a target today (not in the master / no cycle): not counted against the target (16-11-2026)
   const noTgtDay = hourNoTarget ? Object.values(hourNoTarget).reduce((a, x) => a + (Number(x?.qty) || 0), 0) : 0;
+  // 08-12-2026: the 08–09 pieces (early) are out of Achieved but are not "no cycle time"
+  const earlyDay = hourNoTarget ? Object.values(hourNoTarget).reduce((a, x) => a + (x?.early ? Number(x.qty) || 0 : 0), 0) : 0;
   const noTgtNames = hourNoTarget ? [...new Set(Object.values(hourNoTarget).flatMap((x) => x?.models || []))] : [];
   const tgtTotal = total != null ? Math.max(0, total - noTgtDay) : null;
   const achDay = dayTarget > 0 && tgtTotal != null ? ((tgtTotal / dayTarget) * 100).toFixed(1) : null;   // one decimal (18-11-2026)
-  const noTgtTxt = noTgtDay > 0 ? `${noTgtDay} no cycle time` : '';
+  const noTgtTxt = noTgtDay - earlyDay > 0 ? `${noTgtDay - earlyDay} no cycle time` : '';
   const todayHint = H.today + (dayTarget > 0 ? `\nTarget ${Math.round(dayTarget)} = sum of the hour targets up to now (only the time of models with a target).` : '')
     + (noTgtDay > 0 ? `\n${noTgtDay} qty of models without a target (${noTgtNames.join(', ') || 'not in the Model master'}) are not counted in Achieved.` : '')
     + (achDay != null ? `\nAchieved ${achDay}% = ${tgtTotal} qty with a target ÷ target ${Math.round(dayTarget)}.` : '');
@@ -1632,7 +1634,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             <span title={hint} className={`lp-tvt-c ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="lp-tvt-ft font-mono font-bold text-sky-100">—</span> : pill(c)}</span>
           </React.Fragment>
         ))}
-        {noTgtDay > 0 && <span className="lp-tvt-foot text-sky-100" style={f(14)}>{noTgtDay} qty without a cycle time — not counted in Achieved</span>}
+        {noTgtDay > 0 && <span className="lp-tvt-foot text-sky-100" style={f(14)}>{[noTgtDay - earlyDay > 0 ? `${noTgtDay - earlyDay} qty without a cycle time` : '', earlyDay > 0 ? `${earlyDay} qty 08–09 (no target)` : ''].filter(Boolean).join(' · ')} — not counted in Achieved</span>}
       </div>
     );
   })();
@@ -1786,7 +1788,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                   </div>
                 );
               })()}
-              {noTgtDay > 0 && <span className="sr-only">{noTgtDay} qty of models without a cycle time — not counted in Achieved</span>}
+              {noTgtDay > 0 && <span className="sr-only">{noTgtDay} qty without a target (no cycle time or 08–09) — not counted in Achieved</span>}
             </div>
             {!tall && <TvModels sm list={modelsToday} running={model} total={total} onPick={tv ? null : setPickM} />}   {/* 02-12-2026: a click on a model opens the hours it ran (as the big card) */}
           </div>

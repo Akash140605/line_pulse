@@ -263,7 +263,9 @@ export function hourPlanOf({ hours, hourModels = null, shift, targets, nowMin = 
   const day = buildTargetDay({ hours: hs, shift, targets, nowMin, fallbackCycle, lunchByHour });
   const m = {}; const no = {};
   for (const r of day.rows) {
-    if (r.noTgtQty > 0) no[r.hour] = { qty: r.noTgtQty, models: r.noTgtModels || [] };
+    // 08-12-2026: 08–09 (before the shift) has no target at all — marked early: its bar stays the extra-hour bar (not
+    // "no cycle time"), its pieces stay out of Achieved
+    if (r.noTgtQty > 0) no[r.hour] = r.noTgtHour ? { qty: r.noTgtQty, models: [], early: true } : { qty: r.noTgtQty, models: r.noTgtModels || [] };
     if (r.future) continue;
     // 24-11-2026: an hour with no production (line stopped / not started) has no target — not on its bar, not in the day's sum
     if (!(Number(r.qty) > 0)) continue;

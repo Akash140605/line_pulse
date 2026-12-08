@@ -40,7 +40,7 @@ export default function TraceLivePage() {
       {!d ? <p className="text-slate-600">Reading Line {line}…</p> : (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-            {[['Plan today', planTot || '—'], ['CP QR', d.made.CP || 0], ['CT QR', d.made.CT || 0], ['Base QR', d.made.BASE || 0], ['Tub QR', d.made.TUB || 0], ['Machines born', d.made.MAIN || 0], ['FG packed', d.fg], ['In rework now', d.inRework]].map(([l, v]) => (
+            {[['Plan today', planTot || '—'], ['CP barcode', d.made.CP || 0], ['CT QR', d.made.CT || 0], ['Base QR', d.made.BASE || 0], ['Tub QR', d.made.TUB || 0], ['Machines born', d.made.MAIN || 0], ['FG packed', d.fg], ['In rework now', d.inRework]].map(([l, v]) => (
               <div key={l} className="rounded-lg border border-slate-200 bg-white px-3 py-2"><div className="text-fs-12 font-bold text-slate-500">{l}</div><div className="text-fs-22 font-extrabold text-slate-900">{v}</div></div>
             ))}
           </div>

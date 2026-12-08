@@ -1,21 +1,31 @@
 /**
- * traceUi.js (08-12-2026) — small helpers of the traceability pages: label printing (QR + text, 50 × 30 mm), the OK /
+ * traceUi.js (08-12-2026) — small helpers of the traceability pages: label printing (QR or, for the CP, a Code 128 barcode + text, 50 × 30 mm), the OK /
  * refused sounds of the station PC, station / unit wording.
  */
 import { qrSvg } from './qr';
+import { code128Svg } from './code128';
+
+/** labels printed as a 1D barcode (Code 128) instead of a QR — the CP sub-assembly label */
+export const BARCODE_LABELS = new Set(['CP_QR']);
+/** what the code of a unit kind is called on the screens: the CP carries a barcode, the others a QR */
+export const codeWord = (kind) => (BARCODE_LABELS.has(`${kind}_QR`) ? 'barcode' : 'QR');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export const LABEL_NAME = { CP_QR: 'Control panel QR', CT_QR: 'Control table QR', BASE_QR: 'Base QR', TUB_QR: 'Tub QR', OK: 'OK sticker', BEE: 'BEE label', SILVER: 'Silver sticker', MRP: 'MRP label' };
+export const LABEL_NAME = { CP_QR: 'Control panel', CT_QR: 'Control table QR', BASE_QR: 'Base QR', TUB_QR: 'Tub QR', OK: 'OK sticker', BEE: 'BEE label', SILVER: 'Silver sticker', MRP: 'MRP label' };
 
 /** HTML of the labels (one per page) — also used by the preview on the screen */
 export function labelHtml(labels) {
-  const one = (l) => `<div class="lbl"><div class="q">${qrSvg(l.code, 96)}</div><div class="t"><b>${esc(LABEL_NAME[l.type] || l.type)}</b><div class="c">${esc(l.code)}</div>${(l.lines || []).filter(Boolean).map((x) => `<div>${esc(x)}</div>`).join('')}</div></div>`;
+  const one = (l) => (BARCODE_LABELS.has(l.type)
+    ? `<div class="lbl bar"><div class="t"><b>${esc(LABEL_NAME[l.type] || l.type)}</b>${(l.lines || [])[0] ? ` · ${esc(l.lines[0])}` : ''}</div><div class="b">${code128Svg(l.code, { widthMm: 47, heightMm: 12 })}</div><div class="c">${esc(l.code)}</div><div class="t">${(l.lines || []).slice(1).filter(Boolean).map(esc).join(' · ')}</div></div>`
+    : `<div class="lbl"><div class="q">${qrSvg(l.code, 96)}</div><div class="t"><b>${esc(LABEL_NAME[l.type] || l.type)}</b><div class="c">${esc(l.code)}</div>${(l.lines || []).filter(Boolean).map((x) => `<div>${esc(x)}</div>`).join('')}</div></div>`);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Label</title><style>
 @page{size:50mm 30mm;margin:0}html,body{margin:0;padding:0;font-family:Arial,sans-serif}
 .lbl{width:50mm;height:30mm;box-sizing:border-box;padding:1.5mm;display:flex;gap:1.5mm;align-items:center;page-break-after:always;overflow:hidden}
 .lbl:last-child{page-break-after:auto}.q svg{width:25mm;height:25mm;display:block}.t{font-size:6.5pt;line-height:1.2;min-width:0}
 .t b{font-size:6pt;text-transform:uppercase;letter-spacing:.02em}.t .c{font-size:8pt;font-weight:700;word-break:break-all;margin:.5mm 0}
+.bar{flex-direction:column;justify-content:center;gap:.6mm;padding:1.2mm 1.5mm}.bar .b svg{display:block}.bar .t{white-space:nowrap;text-overflow:ellipsis;max-width:47mm;overflow:hidden}
+.bar>.c{font-size:9pt;font-weight:700;letter-spacing:.04em}
 </style></head><body>${labels.map(one).join('')}</body></html>`;
 }
 
@@ -60,10 +70,10 @@ export function scanPrompt(st, codes) {
   const n = codes.length;
   switch (st?.mes) {
     case 'QR_GEN': return st.gen === 'BASE' ? 'Scan the capacitor QR, then Generate' : 'Choose the model and press Generate';
-    case 'SCAN': return st.part === 'MODEL' ? `Scan the ${st.zone} QR` : n === 0 ? `Scan the ${st.zone} QR` : `Scan the ${PART_LABEL[st.part] || st.part} QR`;
-    case 'MARRY': return st.part === 'TUB+BASE' ? (n === 0 ? 'Scan the Tub or Base QR' : 'Scan the other one (Base / Tub)') : st.part === 'CT' ? (n === 0 ? 'Scan the Tub QR of the machine' : 'Scan the Control Table QR') : (n === 0 ? 'Scan the Control Table QR' : 'Scan the Control Panel QR');
-    case 'TEST': return n === 0 ? (['CP', 'CT', 'BASE'].includes(st.zone) ? `Scan the ${st.zone} QR` : 'Scan the CP QR') : 'Press OK or NG';
-    case 'AUTO': case 'REWORK': case 'LABEL': return 'Scan the CP QR';
+    case 'SCAN': return st.part === 'MODEL' ? `Scan the ${st.zone} ${codeWord(st.zone)}` : n === 0 ? `Scan the ${st.zone} ${codeWord(st.zone)}` : `Scan the ${PART_LABEL[st.part] || st.part} QR`;
+    case 'MARRY': return st.part === 'TUB+BASE' ? (n === 0 ? 'Scan the Tub or Base QR' : 'Scan the other one (Base / Tub)') : st.part === 'CT' ? (n === 0 ? 'Scan the Tub QR of the machine' : 'Scan the Control Table QR') : (n === 0 ? 'Scan the Control Table QR' : 'Scan the Control Panel barcode');
+    case 'TEST': return n === 0 ? (['CP', 'CT', 'BASE'].includes(st.zone) ? `Scan the ${st.zone} ${codeWord(st.zone)}` : 'Scan the CP barcode') : 'Press OK or NG';
+    case 'AUTO': case 'REWORK': case 'LABEL': return 'Scan the CP barcode';
     case 'PACK': return n === 0 ? 'Scan the BEE label' : 'Scan the serial number';
     default: return 'No scan at this station';
   }

@@ -35,7 +35,7 @@ $do = fn(array $x) => tr_action($x + ['line' => 2], 'Ravi');
 // sub-assemblies
 ok('generate without a model is refused', bad(fn() => $do(['station' => 'CP-MP1', 'action' => 'generate'])) === 'Choose the model first.');
 $cp = $do(['station' => 'CP-MP1', 'action' => 'generate', 'model' => $M]);
-ok('CP QR generated: CP2-yymmdd-0001, plan qty, label to print', $cp['ok'] && preg_match('/^CP2-\d{6}-0001$/', $cp['serial']) && $cp['plan'] === 525 && $cp['print']['type'] === 'CP_QR', $cp);
+ok('CP QR generated: CP2-yymmdd-0001, plan qty, label to print', $cp['ok'] && preg_match('/^CP2-\d{6}-0001$/', $cp['serial']) && $cp['plan'] === 525 && $cp['print']['type'] === 'CP_QR' && str_starts_with($cp['msg'], 'CP barcode '), $cp);
 $r = $do(['station' => 'CP-MP2', 'action' => 'scan', 'codes' => [$cp['serial'], 'XX123']]);
 ok('wrong spin timer for the model: refused', !$r['ok'] && $r['why'] === 'WRONG_PART', $r);
 $r = $do(['station' => 'CP-MP2', 'action' => 'scan', 'codes' => [$cp['serial'], 'ST85-0001']]);

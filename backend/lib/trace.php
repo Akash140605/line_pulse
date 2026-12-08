@@ -438,7 +438,7 @@ function tr_do_generate(PDO $a, array $setup, array $st, int $line, array $in, a
     $part = null;
     if ($codes) { $part = tr_accept_part($a, $setup, $st, $line, ['serial' => $serial, 'model' => $pr['model'] ?? $model], $kind === 'BASE' ? 'CAPACITOR' : 'MODEL', $codes[0]); }
     $made = (int)(tr_one($a, 'SELECT COUNT(*) c FROM tr_unit WHERE line = ? AND kind = ? AND model = ? AND substr(born_at, 1, 10) = ?', [$line, $kind, $pr['model'] ?? $model, tr_today()])['c'] ?? 0);
-    return ['ok' => true, 'msg' => "$kind QR $serial generated", 'serial' => $serial, 'model' => $pr['model'] ?? $model, 'made' => $made, 'plan' => $pr['plan'] ?? null,
+    return ['ok' => true, 'msg' => "$kind " . ($kind === 'CP' ? 'barcode' : 'QR') . " $serial generated", 'serial' => $serial, 'model' => $pr['model'] ?? $model, 'made' => $made, 'plan' => $pr['plan'] ?? null,
         'print' => ['type' => $kind . '_QR', 'code' => $serial, 'lines' => [$pr['model'] ?? $model, $pr['code'] ?? '', "Line $line · " . tr_now()]], 'part' => $part];
 }
 

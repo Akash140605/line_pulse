@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScanLine, Printer, BellRing, CheckCircle2, XCircle, RotateCcw, Settings2, Wifi, WifiOff, Database, Barcode } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../components/AuthGate';
-import { printLabels, beep, scanPrompt, codesNeeded, MES_LABEL, TEST_LABEL, PART_LABEL } from '../utils/traceUi';
+import { printLabels, beep, scanPrompt, codesNeeded, MES_LABEL, TEST_LABEL, PART_LABEL, codeWord } from '../utils/traceUi';
 
 /**
  * Station scan (08-12-2026) — the page that runs on the PC of an MES station (touch monitor + USB scanner, the scanner
@@ -210,7 +210,7 @@ export default function StationPage() {
                   {!planRows.length && <p className="text-fs-14 text-amber-800">No Assembly plan for today on Line {line}. Enter the plan first (Entry → Assembly plan).</p>}
                 </div>
                 <button type="button" disabled={busy || !model || (st.gen === 'BASE' && !codes.length)} onClick={() => send({ do: 'generate', model, codes })} className={`${big} mt-3 h-14 w-full bg-blue-700 text-fs-20`}>
-                  <Printer size={22} aria-hidden /> Generate {st.gen} QR{st.gen === 'BASE' ? ' (with the capacitor)' : ''}
+                  <Printer size={22} aria-hidden /> Generate {st.gen} {codeWord(st.gen)}{st.gen === 'BASE' ? ' (with the capacitor)' : ''}
                 </button>
               </div>
             )}

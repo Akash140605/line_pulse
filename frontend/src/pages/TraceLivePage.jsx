@@ -19,7 +19,8 @@ export default function TraceLivePage() {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
   const read = useCallback(async () => {
-    try { setD(await api.traceLive(line)); setErr(''); } catch (x) { setErr(x.message); }
+    // 08-12-2026 (review): an answer without one of the lists (older server, partial reply) must not blank the page
+    try { const r = (await api.traceLive(line)) || {}; setD({ ...r, made: r.made || {}, andon: r.andon || [], ngTop: r.ngTop || [], last: r.last || [], stations: r.stations || [], plan: r.plan || [] }); setErr(''); } catch (x) { setErr(x.message); }
   }, [line]);
   useEffect(() => { setD(null); read(); const t = setInterval(read, 5000); return () => clearInterval(t); }, [read]);
   const stages = useMemo(() => {

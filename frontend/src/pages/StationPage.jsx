@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScanLine, Printer, BellRing, CheckCircle2, XCircle, RotateCcw, Settings2 } from 'lucide-react';
+import { ScanLine, Printer, BellRing, CheckCircle2, XCircle, RotateCcw, Settings2, Wifi, WifiOff, Database, Barcode } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../components/AuthGate';
 import { printLabels, beep, scanPrompt, codesNeeded, MES_LABEL, TEST_LABEL, PART_LABEL } from '../utils/traceUi';
@@ -34,15 +34,28 @@ export default function StationPage() {
   const [carton, setCarton] = useState('');
   const [choose, setChoose] = useState(!load().code);
   const inp = useRef(null);
+  // 08-12-2026 (plant): status of the station — network, MES database, scanner
+  const [lastOk, setLastOk] = useState(0);
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
+  const [scanAt, setScanAt] = useState(0);        // last code that came at scanner speed
+  const [focused, setFocused] = useState(true);
+  const [tick, setTick] = useState(0);
+  const keys = useRef([]);
   const line = Number(pick.line || 0);
   const st = info?.station;
 
   useEffect(() => { api.traceSetup().then(setSetup).catch((x) => setErr(`Setup not read: ${x.message}`)); }, []);
   const refresh = useCallback(async () => {
     if (!pick.code || !line) return;
-    try { setInfo(await api.traceStation(line, pick.code)); setErr(''); } catch (x) { setErr(x.message); }
+    try { setInfo(await api.traceStation(line, pick.code)); setErr(''); setLastOk(Date.now()); } catch (x) { setErr(x.message); }
   }, [pick.code, line]);
   useEffect(() => { refresh(); const t = setInterval(refresh, 15_000); return () => clearInterval(t); }, [refresh]);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    const t = setInterval(() => { setTick((x) => x + 1); api.serverTime().then(() => setLastOk(Date.now())).catch(() => {}); }, 5000);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); clearInterval(t); };
+  }, []);
   const focus = () => { const a = document.activeElement; if (!a || a === document.body || a === inp.current || a.tagName === 'BUTTON') inp.current?.focus(); };
   useEffect(() => { const t = setInterval(focus, 800); return () => clearInterval(t); }, []);
   const reset = () => { setCodes([]); setFirstAt(0); setNg(null); setVals({}); setRw(null); setCarton(''); };
@@ -52,7 +65,7 @@ export default function StationPage() {
     try {
       const held = firstAt ? Math.round((Date.now() - firstAt) / 1000) : 0;
       const r = await api.traceDo({ line, station: st.code, operator: pick.operator || '', held, ...body });
-      setRes(r);
+      setRes(r); setLastOk(Date.now());
       const bad = !r.ok || r.result === 'NG' || r.route === 'REWORK';
       beep(bad ? 'bad' : 'ok');
       if (r.ok && r.print && pick.autoPrint !== false) printLabels(r.print);
@@ -142,6 +155,7 @@ export default function StationPage() {
         </div>
       </header>
       {err && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">{err}</p>}
+      <HealthBar tick={tick} online={online} lastOk={lastOk} db={info?.health?.db} scanAt={scanAt} focused={focused} onFocus={() => inp.current?.focus()} />
 
       {st && (
         <div className="grid gap-3 lg:grid-cols-3">
@@ -156,10 +170,25 @@ export default function StationPage() {
                 </div>
               </div>
             </div>
+            {res?.path?.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1" aria-label="Route of the unit">
+                <span className="mr-1 text-fs-12 font-bold text-slate-600">{res.serial}:</span>
+                {res.path.map((x) => <span key={x.code} title={`${x.code} ${x.result || 'not yet'}`} className={`rounded px-1.5 py-0.5 text-fs-11 font-bold ${x.result === 'OK' ? 'bg-emerald-600 text-white' : x.result === 'NG' ? 'bg-red-600 text-white' : x.result ? 'bg-amber-400 text-slate-900' : 'bg-slate-200 text-slate-500'} ${x.code === st.code ? 'ring-2 ring-blue-600' : ''}`}>{x.mp}</span>)}
+              </div>
+            )}
             <label className="flex min-w-0 flex-col gap-1">
               <span className="text-fs-14 font-bold text-slate-700">{scanPrompt(st, codes)}</span>
               <input ref={inp} autoFocus aria-label="Scan" className="h-14 w-full min-w-0 rounded-xl border-2 border-blue-500 px-4 font-mono text-fs-20 font-bold uppercase" placeholder="scan here"
-                onKeyDown={(e) => { if (e.key === 'Enter') { onScan(e.currentTarget.value); e.currentTarget.value = ''; } }} />
+                onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const k = keys.current; const v = e.currentTarget.value;
+                    // a scanner types a whole code in a few ms per character; a person is much slower
+                    if (v.length >= 4 && k.length >= 4) { const gaps = k.slice(1).map((t, i) => t - k[i]); if (gaps.reduce((a, g) => a + g, 0) / gaps.length < 45) setScanAt(Date.now()); }
+                    keys.current = [];
+                    onScan(v); e.currentTarget.value = '';
+                  } else if (e.key.length === 1) keys.current.push(performance.now());
+                }} />
             </label>
             {codes.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
@@ -301,6 +330,27 @@ export default function StationPage() {
           </aside>
         </div>
       )}
+    </div>
+  );
+}
+
+/** network · MES database · scanner of this station PC (green / amber / red with a word) */
+function HealthBar({ online, lastOk, db, scanAt, focused, onFocus }) {
+  const now = Date.now();
+  const fresh = lastOk && now - lastOk < 20_000;
+  const net = !online ? ['red', 'Network: no connection'] : fresh ? ['green', 'Network OK'] : ['amber', 'Network: server not answering'];
+  const dbs = !fresh ? ['amber', 'MES DB: waiting for the server'] : db === false ? ['red', 'MES DB: not connected'] : db ? ['green', 'MES DB connected'] : ['amber', 'MES DB: checking'];
+  const sc = !focused ? ['red', 'Scanner: scan box not active — tap here'] : scanAt ? (now - scanAt > 15 * 60_000 ? ['amber', `Scanner: no scan for ${Math.round((now - scanAt) / 60000)} min`] : ['green', `Scanner OK · last scan ${new Date(scanAt).toTimeString().slice(0, 5)}`]) : ['amber', 'Scanner: do one test scan'];
+  const tone = { green: 'border-emerald-300 bg-emerald-50 text-emerald-800', amber: 'border-amber-300 bg-amber-50 text-amber-900', red: 'border-red-400 bg-red-50 text-red-800' };
+  const dot = { green: 'bg-emerald-500', amber: 'bg-amber-500', red: 'bg-red-600' };
+  const item = ([c, t], Icon, click) => (
+    <button type="button" onClick={click} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-fs-13 font-bold ${tone[c]}`} aria-label={t}>
+      <span className={`h-2.5 w-2.5 rounded-full ${dot[c]}`} aria-hidden /><Icon size={14} aria-hidden /> {t}
+    </button>
+  );
+  return (
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Station status">
+      {item(net, online ? Wifi : WifiOff)}{item(dbs, Database)}{item(sc, Barcode, onFocus)}
     </div>
   );
 }

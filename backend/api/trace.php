@@ -73,7 +73,8 @@ try {
             $made = [];
             if ($st['mes'] === 'QR_GEN') foreach (tr_q($a, 'SELECT model, COUNT(*) n FROM tr_unit WHERE line = ? AND kind = ? AND substr(born_at, 1, 10) = ? GROUP BY model', [$line, $st['gen'], $day]) as $r) $made[$r['model']] = (int)$r['n'];
             $andon = array_values(array_filter(tr_andons($a, $setup, [$line]), fn($x) => $x['station'] === $st['code']));
-            tr_send(['station' => $st, 'plan' => tr_plan_rows($line), 'made' => (object)$made, 'today' => $cnt, 'last' => $last, 'andon' => $andon,
+            $dbOk = (bool)tr_one($a, 'SELECT 1 ok');
+            tr_send(['health' => ['db' => $dbOk, 'dbFile' => basename(tr_db_file()), 'server' => tr_now()], 'station' => $st, 'plan' => tr_plan_rows($line), 'made' => (object)$made, 'today' => $cnt, 'last' => $last, 'andon' => $andon,
                 'enums' => ['andon' => TR_ANDON, 'depts' => TR_DEPTS, 'dtypes' => TR_DTYPES, 'kinds' => TR_KINDS], 'now' => tr_now()]);
         }
         if (isset($_GET['search'])) {
@@ -157,13 +158,15 @@ try {
         if (!$isAdmin) {
             $own = tr_own_pages($me);
             $isAndon = ($body['do'] ?? '') === 'andon';
-            if (($me['role'] ?? '') !== 'management' || !(in_array('station', $own, true) || ($isAndon && in_array('trlive', $own, true))))
+            if (($me['role'] ?? '') !== 'management' || !(in_array('station', $own, true) || ($isAndon && (in_array('trlive', $own, true) || in_array('mntsys', $own, true)))))
                 store_fail(403, 'This login may not scan at the stations (Setup → Users: give it the page "Station scan").');
         }
         $in = $body; $in['action'] = (string)($body['do'] ?? '');
         $who = (string)($me['display'] ?? $me['user'] ?? 'cli');
         $op = tr_txt($body['operator'] ?? '', 30);
-        tr_send(tr_action($in, $op !== '' ? "$op ($who)" : $who) + ['now' => tr_now()]);
+        $res = tr_action($in, $op !== '' ? "$op ($who)" : $who);
+        if (!empty($res['serial'])) $res['path'] = tr_route($line, (string)$res['serial']);   // 08-12-2026: where the unit has been
+        tr_send($res + ['now' => tr_now()]);
     }
     store_fail(400, 'Unknown action');
 } catch (InvalidArgumentException $e) {

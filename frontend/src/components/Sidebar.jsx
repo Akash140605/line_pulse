@@ -24,6 +24,8 @@ export const PAGES = [
   { id: 'kpimnt', label: 'KPI · Maintenance', icon: Wrench, color: 'text-sky-300' },
   { id: 'kpisap', label: 'KPI · SAP / compliance', icon: Database, color: 'text-sky-300' },
   { id: 'kpisetup', label: 'KPI setup', icon: Settings2, color: 'text-amber-300' },
+  { id: 'mntsys', label: 'Maintenance system', icon: Wrench, color: 'text-sky-300' },
+  { id: 'mpwsys', label: 'Manpower system', icon: Users, color: 'text-sky-300' },
   // 08-12-2026: unit traceability
   { id: 'trlive', label: 'Live line (traceability)', icon: Activity, color: 'text-sky-300' },
   { id: 'station', label: 'Station scan', icon: ScanLine, color: 'text-sky-300' },

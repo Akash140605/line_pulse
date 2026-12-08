@@ -53,7 +53,7 @@ $GLOBALS['EMS_NO_DB'] = true;
 require_once __DIR__ . '/../lib/ui.php';
 $f = ui_folders([['name' => 'Overview', 'ids' => ['dash']], ['name' => 'Reports', 'ids' => ['reports']]]);
 $kf = array_values(array_filter($f, fn($x) => $x['name'] === 'KPI'));
-ok('saved folders without "KPI": a KPI folder with the 8 KPI pages', count($kf) === 1 && $kf[0]['ids'] === ['kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'], $kf);
+ok('saved folders without "KPI": a KPI folder with the KPI pages and the maintenance / manpower systems', count($kf) === 1 && $kf[0]['ids'] === ['kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'mpwsys', 'kpisetup'], $kf);
 $d = ui_folders(null);
 ok('standard folders: KPI after Quality', array_column($d, 'name')[5] === 'KPI', array_column($d, 'name'));
 

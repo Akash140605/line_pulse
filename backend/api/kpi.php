@@ -42,7 +42,8 @@ function kpi_may_fill(?array $me, bool $isAdmin, string $coll): bool
 {
     if ($isAdmin) return true;
     if (!$me || ($me['role'] ?? '') !== 'management' || empty($me['oleEdit'])) return false;
-    return in_array(kpi_coll_page($coll), kpi_own_pages($me), true);
+    $pg = kpi_coll_page($coll); $own = kpi_own_pages($me);
+    return in_array($pg, $own, true) || (isset(KPI_WORK_PAGES[$pg]) && in_array(KPI_WORK_PAGES[$pg], $own, true));   // 08-12-2026: or its work page
 }
 
 function kpi_setup_read(): array { return kpi_setup_clean(store_read('kpi_setup', [])); }

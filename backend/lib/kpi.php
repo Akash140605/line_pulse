@@ -110,15 +110,31 @@ const KPI_COLLECTIONS = [
         ['k' => 'by2', 'label' => 'Attended by', 'type' => 'text'],
         ['k' => 'note', 'label' => 'Note', 'type' => 'text'],
     ]],
+    // 08-12-2026: a breakdown ticket that is still open (Maintenance page): on closing it becomes a 'breakdown' row
+    'bdopen' => ['page' => 'kpimnt', 'label' => 'Open breakdown ticket', 'fields' => [
+        ['k' => 'machine', 'label' => 'Machine', 'type' => 'machine', 'req' => true],
+        ['k' => 'station', 'label' => 'Station', 'type' => 'text'],
+        ['k' => 'reason', 'label' => 'Problem', 'type' => 'text', 'req' => true],
+        ['k' => 'start', 'label' => 'Stopped at', 'type' => 'time', 'req' => true],
+        ['k' => 'attend', 'label' => 'Attended at', 'type' => 'time'],
+        ['k' => 'by2', 'label' => 'Attended by', 'type' => 'text'],
+        ['k' => 'raisedBy', 'label' => 'Raised by', 'type' => 'text'],
+        ['k' => 'andon', 'label' => 'Andon call', 'type' => 'text'],
+        ['k' => 'note', 'label' => 'Note', 'type' => 'text'],
+    ]],
     'pm' => ['page' => 'kpimnt', 'label' => 'Preventive maintenance (PM) done', 'fields' => [
         ['k' => 'machine', 'label' => 'Machine', 'type' => 'machine', 'req' => true],
         ['k' => 'task', 'label' => 'PM task', 'type' => 'text', 'req' => true],
         ['k' => 'status', 'label' => 'Status', 'type' => 'select', 'opts' => ['Done', 'Not done'], 'req' => true],
+        ['k' => 'checks', 'label' => 'Checklist', 'type' => 'text'],
+        ['k' => 'doneBy', 'label' => 'Done by', 'type' => 'text'],
         ['k' => 'note', 'label' => 'Note', 'type' => 'text'],
     ]],
     'spares' => ['page' => 'kpimnt', 'label' => 'Spare part stock count', 'fields' => [
         ['k' => 'part', 'label' => 'Spare part', 'type' => 'spare', 'req' => true],
         ['k' => 'stock', 'label' => 'Stock', 'type' => 'num', 'max' => 1e7, 'req' => true],
+        ['k' => 'move', 'label' => 'Movement', 'type' => 'select', 'opts' => ['Count', 'In', 'Out']],
+        ['k' => 'mqty', 'label' => 'Qty moved', 'type' => 'num', 'max' => 1e7],
         ['k' => 'note', 'label' => 'Note', 'type' => 'text'],
     ]],
     'sapord' => ['page' => 'kpisap', 'label' => 'SAP production orders', 'fields' => [
@@ -318,6 +334,8 @@ function kpi_alias_entry(array $e, array $ix): array
 
 /** The KPI page whose login may fill a collection. */
 function kpi_coll_page(string $coll): string { return (string)(KPI_COLLECTIONS[$coll]['page'] ?? ''); }
+/** 08-12-2026: the work pages that fill the same entries (Maintenance system → kpimnt, Manpower system → kpiman) */
+const KPI_WORK_PAGES = ['kpimnt' => 'mntsys', 'kpiman' => 'mpwsys'];
 
 /** Saves one entry row (new when it has no id) into its collection; returns the saved row. */
 function kpi_rows_put(array $rows, array $row, string $today): array

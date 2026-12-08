@@ -855,3 +855,24 @@ function tr_kpi(array $lines, string $start, string $end): array
         'functest' => ['value' => $pct($fo, $fn), 'ok' => $fo, 'n' => $fn], 'hvir' => ['value' => $pct($ho, $hn), 'ok' => $ho, 'n' => $hn],
         'leak' => ['value' => $pct($lo, $ln), 'ok' => $lo, 'n' => $ln], 'tests' => $t];
 }
+
+/**
+ * 08-12-2026: the route of a unit at its MES stations — every MES station of its zone (a machine: the main line, its
+ * sub-assemblies not listed) in line order, with the unit's last result there ('' = not yet).
+ */
+function tr_route(int $line, string $serial): array
+{
+    $a = tr_db(); $setup = tr_setup();
+    $u = tr_one($a, 'SELECT kind FROM tr_unit WHERE serial = ?', [$serial]);
+    if (!$u) return [];
+    $zones = $u['kind'] === 'MAIN' ? ['MAIN', 'RW'] : [$u['kind']];
+    $res = [];
+    foreach (tr_q($a, 'SELECT station, result FROM tr_result WHERE serial = ?', [$serial]) as $r) $res[$r['station']] = $r['result'];
+    $out = [];
+    foreach ($setup['stations'] as $s) {
+        if ($s['line'] !== $line || !$s['on'] || $s['mes'] === 'NONE' || !in_array($s['zone'], $zones, true)) continue;
+        if ($s['zone'] === 'RW' && !isset($res[$s['code']])) continue;
+        $out[] = ['code' => $s['code'], 'mp' => $s['mp'], 'mes' => $s['mes'], 'test' => $s['test'], 'result' => $res[$s['code']] ?? ''];
+    }
+    return $out;
+}

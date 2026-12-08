@@ -130,7 +130,9 @@ const KpiSetupPage = lazy(() => import('./pages/KpiSetupPage'));
 const StationPage = lazy(() => import('./pages/StationPage'));   // 08-12-2026: traceability — station scan, search, live line, setup
 const TracePage = lazy(() => import('./pages/TracePage'));
 const TraceLivePage = lazy(() => import('./pages/TraceLivePage'));
-const TraceSetupPage = lazy(() => import('./pages/TraceSetupPage'));   // 05-12-2026: KPI setup (admin): targets, masters, model mapping   // 02-12-2026: 08–09 and 09–10 production, line by line   // 30-11-2026: every loss in rupees
+const TraceSetupPage = lazy(() => import('./pages/TraceSetupPage'));
+const MaintenanceSysPage = lazy(() => import('./pages/MaintenanceSysPage'));   // 08-12-2026: maintenance + manpower work pages
+const ManpowerSysPage = lazy(() => import('./pages/ManpowerSysPage'));   // 05-12-2026: KPI setup (admin): targets, masters, model mapping   // 02-12-2026: 08–09 and 09–10 production, line by line   // 30-11-2026: every loss in rupees
 const FactorDashboardPage = lazy(() => import('./pages/FactorDashboardPage'));   // 26-11-2026: Availability / Performance dashboards   // 23-11-2026: quality dashboard
 const PAGE_FALLBACK = <PageLoader label="Opening the page" />;
 
@@ -152,7 +154,7 @@ function PhoneFold({ summary, children }) {
     </div>
   );
 }
-const OWN_PERIOD_PAGES = ['station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
+const OWN_PERIOD_PAGES = ['mntsys', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
 
 // 02-12-2026: the lines of "Live lines [2]" (the big two-card live view)
 const LIVE2_LINES = ['1', '2'];
@@ -175,7 +177,7 @@ const todayStr = () => serverToday();   // DB server ka din (is PC ki ghadi gala
 
 /* ───────────── Main view: all four lines together ───────────── */
 // pages that work for all lines together; the others (hourly, takt, spread …) need one line, so Main does not list them
-const MAIN_PAGE_IDS = ['station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
+const MAIN_PAGE_IDS = ['mntsys', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
 // one-line pages the admin also opens from Main: the line's own page with Line 1–4 buttons above it (like management)
 const MAIN_LINE_PAGES = ['hourly'];
 // Main pages without their own line buttons keep the Line 1–4 / Main switch in the header; the others pick lines on the page
@@ -306,6 +308,8 @@ function MainView({ line, onLineChange, ui }) {
           {page === 'trace' && (<ErrorBoundary key="trace"><Suspense fallback={PAGE_FALLBACK}><TracePage /></Suspense></ErrorBoundary>)}
           {page === 'trlive' && (<ErrorBoundary key="trlive"><Suspense fallback={PAGE_FALLBACK}><TraceLivePage /></Suspense></ErrorBoundary>)}
           {page === 'trsetup' && (<ErrorBoundary key="trsetup"><Suspense fallback={PAGE_FALLBACK}><TraceSetupPage /></Suspense></ErrorBoundary>)}
+          {page === 'mntsys' && (<ErrorBoundary key="mntsys"><Suspense fallback={PAGE_FALLBACK}><MaintenanceSysPage /></Suspense></ErrorBoundary>)}
+          {page === 'mpwsys' && (<ErrorBoundary key="mpwsys"><Suspense fallback={PAGE_FALLBACK}><ManpowerSysPage /></Suspense></ErrorBoundary>)}
           {page === 'lossrs' && (<ErrorBoundary key="lossrs"><Suspense fallback={PAGE_FALLBACK}><LossCostPage /></Suspense></ErrorBoundary>)}
           {page === 'olep' && (<ErrorBoundary key="olep"><Suspense fallback={PAGE_FALLBACK}><PerformanceFocusPage /></Suspense></ErrorBoundary>)}
           {page === 'oleq' && (<ErrorBoundary key="oleq"><Suspense fallback={PAGE_FALLBACK}><QualityFocusPage /></Suspense></ErrorBoundary>)}
@@ -720,6 +724,8 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'trace' && <TracePage />}
               {page === 'trlive' && <TraceLivePage />}
               {page === 'trsetup' && <TraceSetupPage />}
+              {page === 'mntsys' && <MaintenanceSysPage />}
+              {page === 'mpwsys' && <ManpowerSysPage />}
               {page === 'live2' && <MainLive key="live2" lines={LIVE2_LINES} />}
               {page === 'olep' && <PerformanceFocusPage />}
               {page === 'oleq' && <QualityFocusPage />}
@@ -952,6 +958,8 @@ function ManagementView() {
               {page === 'trace' && <TracePage />}
               {page === 'trlive' && <TraceLivePage />}
               {page === 'trsetup' && <TraceSetupPage />}
+              {page === 'mntsys' && <MaintenanceSysPage />}
+              {page === 'mpwsys' && <ManpowerSysPage />}
               {page === 'olep' && <PerformanceFocusPage />}
               {page === 'oleq' && <QualityFocusPage />}
               {page === 'olemonth' && <OleMonthlyPage />}

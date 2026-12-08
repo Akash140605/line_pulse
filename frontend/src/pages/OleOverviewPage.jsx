@@ -637,9 +637,9 @@ function FormulaTab({ t, lines, settings, group = '', period = '', rtyTarget = 9
     ['Performance', 'Hour plan', 'Working minutes of the hour (lunch / tea out) × 60 ÷ target cycle of the models made in that hour (by their qty). An hour that made nothing has no plan.', ''],
     ['Performance', 'Plan Target Qty', C.pMode === 'run' ? 'Σ hour plans × Run time ÷ Planned time (idle minutes out — a stopped line is Availability loss only)' : 'Σ hour plans (the shift plan as it is)', plan != null ? nf(plan) : '—'],
     ['Performance', 'Actual Qty', 'Qty scanned at the end of the line (all hours, overtime too)', nf(t.qty)],
-    ...(t.freeQty > 0 ? [['Performance', '08–09 (no target)', 'Pieces made before 09:00 — no target; left out of Short / Excess and Performance (as the HPR Gap)', nf(t.freeQty)]] : []),
-    ['Performance', 'Short / Excess', `Actual Qty${t.freeQty > 0 ? ' − 08–09 qty' : ''} − Plan Target Qty`, plan != null ? `${nf(inQtyOf(t))} − ${nf(plan)} = ${inQtyOf(t) - plan >= 0 ? '+' : ''}${nf(inQtyOf(t) - plan)}` : '—'],
-    ['Performance', 'Performance %', `Actual Qty${t.freeQty > 0 ? ' (without 08–09)' : ''} ÷ Plan Target Qty${C.pCap ? ' (shown at most 100 %)' : ''}`, plan ? `${nf(inQtyOf(t))} ÷ ${nf(plan)} = ${pc(inQtyOf(t) / plan)}${C.pCap && inQtyOf(t) > plan ? ' → 100.0%' : ''}` : '—'],
+    ...(t.freeQty > 0 ? [['Performance', 'of which 08–09', 'Pieces made before 09:00 — no target of their own; counted in Actual Qty, Short / Excess and Performance', nf(t.freeQty)]] : []),
+    ['Performance', 'Short / Excess', 'Actual Qty − Plan Target Qty', plan != null ? `${nf(inQtyOf(t))} − ${nf(plan)} = ${inQtyOf(t) - plan >= 0 ? '+' : ''}${nf(inQtyOf(t) - plan)}` : '—'],
+    ['Performance', 'Performance %', `Actual Qty (08–09 too) ÷ Plan Target Qty${C.pCap ? ' (shown at most 100 %)' : ''}`, plan ? `${nf(inQtyOf(t))} ÷ ${nf(plan)} = ${pc(inQtyOf(t) / plan)}${C.pCap && inQtyOf(t) > plan ? ' → 100.0%' : ''}` : '—'],
     ['Performance', 'Speed loss', 'Run time − std time of the qty (qty × Model master cycle)', t.speedMin != null ? hrs(t.speedMin) : '—'],
     ['Quality', 'Rework [Passed + Dism.]', 'Rework written in Quality entry; Passed = Rework − Dismantled', `${nf(t.rework || 0)} [${nf(passed)} + ${nf(t.dismantle || 0)}]`],
     ['Quality', 'Good Qty', C.qMode === 'rejRework' ? 'Actual Qty − Rework − Rejected' : 'Actual Qty − Rejected', `${nf(t.qty)} − ${nf(t.qty - good)} = ${nf(good)}`],
@@ -830,10 +830,10 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
   // 27-11-2026: cause / action of a defect — the most written first, the rest on hover
   const textsCell = (l = []) => (!l.length ? <span className="text-amber-700">not written</span> : <span title={l.join('\n')}>{l[0]}{l.length > 1 && <span className="ml-1 text-fs-11 font-bold text-slate-500">+{l.length - 1}</span>}</span>);
   const C = {
-    down: [{ k: 'name', label: 'Reason', wrap: true, render: (r) => <span className="font-semibold">{nice(r.name)}</span> }, { k: 'models', label: 'Top Model', render: (r) => topModelCell(r.models, 'min', co) }, { k: 'nmodels', label: 'Models', right: true, render: (r) => <ModelCount r={r} /> }, { k: 'dept', label: 'Dept.', render: (r) => (r.dept && r.dept !== 'Not set' ? r.dept : '—') }, { k: 'value', label: 'Time', right: true, render: (r) => hr2(r.value) }, { k: 'share', label: 'Contribution', right: true, render: (r) => shareCell(r.share) }],
+    down: [{ k: 'name', label: 'Reason', wrap: true, render: (r) => <span className="font-semibold">{nice(r.name)}</span> }, { k: 'models', label: 'Main Model', render: (r) => topModelCell(r.models, 'min', co) }, { k: 'nmodels', label: 'Models', right: true, render: (r) => <ModelCount r={r} /> }, { k: 'dept', label: 'Department', render: (r) => (r.dept && r.dept !== 'Not set' ? r.dept : '—') }, { k: 'value', label: 'Time Lost', right: true, render: (r) => hr2(r.value) }, { k: 'share', label: 'Contribution', right: true, render: (r) => shareCell(r.share) }],
     lineLoss: [{ k: 'line', label: 'Line', render: (r) => lineCell(r.line) },
       // 23-11-2026: top 3 reasons one per row (name · bar · time), wraps inside the card — no side scroll; models in the tooltip
-      { k: 'reasons', label: 'Top Reasons', render: (r) => (
+      { k: 'reasons', label: 'Main Reasons', render: (r) => (
         <div className="space-y-0.5 py-0.5" style={{ whiteSpace: 'normal', minWidth: 240 }}>
           {r.reasons.map((x) => (
             <div key={x.name} className="grid items-center gap-2 text-fs-13" style={{ gridTemplateColumns: 'minmax(0, 300px) 90px 48px' }} title={`${x.name}${x.models?.length ? ` — ${x.models.map((m) => `${m.name} ${hr2(m.value)}`).join(', ')}` : ''}`}>
@@ -844,15 +844,15 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           ))}
         </div>
       ) },
-      { k: 'min', label: 'Duration', right: true, render: (r) => hr2(r.min) }, { k: 'share', label: 'Contribution', right: true, render: (r) => shareCell(lineLossTotal ? r.min / lineLossTotal : 0) }],
+      { k: 'min', label: 'Time Lost', right: true, render: (r) => hr2(r.min) }, { k: 'share', label: 'Contribution', right: true, render: (r) => shareCell(lineLossTotal ? r.min / lineLossTotal : 0) }],
     perf: [{ k: 'line', label: 'Line', render: (r) => lineCell(r.line) }, { k: 'company', label: 'Company', render: (r) => <CompanyCell name={co(r.model)} /> }, { k: 'model', label: 'Model', render: (r) => <span className="font-mono font-semibold">{r.model}</span> },
       { k: 'std', label: 'Std', right: true, render: (r) => stdCell(r) }, { k: 'act', label: 'Actual', right: true, render: (r) => (r.few ? '—' : secText(r.act)) }, { k: 'var', label: 'Var.', right: true, render: (r) => (r.few ? '—' : varCell(r.var)) },
       // target · actual · achieved each in its own column (19-11-2026)
       { k: 'target', label: 'Target Qty', right: true, render: (r) => (r.few ? fewNote(r.qty) : r.target == null ? '—' : nf(r.target)) },
-      // 08-12-2026: the pieces made 08–09 (no target) said under the qty — Achieved and Short / Excess leave them out
-      { k: 'qty', label: 'Actual Qty', right: true, render: (r) => (r.freeQty > 0 ? <span className="whitespace-nowrap">{nf(r.qty)}<span className="block text-fs-11 text-[#777]" title="Made 08–09: no target, not in Achieved">{nf(r.freeQty)} at 08–09</span></span> : nf(r.qty)) },
+      // 08-12-2026: the pieces made 08–09 (no target of their own) said under the qty — counted in Achieved
+      { k: 'qty', label: 'Actual Qty', right: true, render: (r) => (r.freeQty > 0 ? <span className="whitespace-nowrap">{nf(r.qty)}<span className="block text-fs-11 text-[#777]" title="Made 08–09: no target of its own, counted in Achieved">{nf(r.freeQty)} at 08–09</span></span> : nf(r.qty)) },
       { k: 'ach', label: 'Achieved', right: true, render: (r) => (r.few || r.target == null ? '—' : achChip(r.ach)) }, { k: 'lost', label: 'Time Lost', right: true, render: (r) => (r.few ? '—' : lostCell(r.lostMin)) }],
-    defects: [{ k: 'name', label: 'Reason', wrap: true, render: (r) => <span className="font-semibold">{nice(r.name)}</span> }, { k: 'models', label: 'Top Model', render: (r) => topModelCell(r.models, 'qty', co) }, { k: 'nmodels', label: 'Models', right: true, render: (r) => <ModelCount r={r} /> }, { k: 'cause', label: 'Cause', wrap: true, render: (r) => textsCell(r.causes) }, { k: 'action', label: 'Action', wrap: true, render: (r) => textsCell(r.actions) }, { k: 'rej', label: 'Rework', right: true, render: (r) => nf(r.rej) }, { k: 'pass', label: 'Passed', right: true, render: (r) => nf(Math.max(0, (r.rej || 0) - (r.dis || 0))) }, { k: 'dis', label: 'Dismantle', right: true, render: (r) => (r.dis ? <b className="text-red-700">{nf(r.dis)}</b> : <span className="text-slate-400">0</span>) }, { k: 'share', label: 'Contribution', right: true, render: (r) => shareCell(r.share) }],
+    defects: [{ k: 'name', label: 'Reason', wrap: true, render: (r) => <span className="font-semibold">{nice(r.name)}</span> }, { k: 'models', label: 'Main Model', render: (r) => topModelCell(r.models, 'qty', co) }, { k: 'nmodels', label: 'Models', right: true, render: (r) => <ModelCount r={r} /> }, { k: 'cause', label: 'Cause', wrap: true, render: (r) => textsCell(r.causes) }, { k: 'action', label: 'Action', wrap: true, render: (r) => textsCell(r.actions) }, { k: 'rej', label: 'Rework', right: true, render: (r) => nf(r.rej) }, { k: 'pass', label: 'Passed', right: true, render: (r) => nf(Math.max(0, (r.rej || 0) - (r.dis || 0))) }, { k: 'dis', label: 'Dismantle', right: true, render: (r) => (r.dis ? <b className="text-red-700">{nf(r.dis)}</b> : <span className="text-slate-400">0</span>) }, { k: 'share', label: 'Contribution', right: true, render: (r) => shareCell(r.share) }],
     lineRej: [{ k: 'line', label: 'Line', render: (r) => lineCell(r.line) }, { k: 'qty', label: 'Total Qty', right: true, render: (r) => nf(r.qty) }, { k: 'rej', label: 'Rework', right: true, render: (r) => nf(r.rej) }, { k: 'pass', label: 'Passed', right: true, render: (r) => nf(Math.max(0, (r.rej || 0) - (r.dis || 0))) }, { k: 'dis', label: 'Dismantle', right: true, render: (r) => (r.dis ? <b className="text-red-700">{nf(r.dis)}</b> : <span className="text-slate-400">0</span>) }, { k: 'tgt', label: 'Target %', right: true, render: () => <span className="font-mono text-slate-600">{pc(rwT, 2)}</span> }, { k: 'r', label: 'Rework %', right: true, render: (r) => <span className={`rounded px-1.5 py-0.5 font-bold ${r.r == null ? 'bg-slate-100 text-slate-500' : r.r <= rwT ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>{pc(r.r, 2)}</span> }],
     modelRej: [{ k: 'company', label: 'Company', render: (r) => <CompanyCell name={co(r.name)} /> }, { k: 'name', label: 'Model', wrap: true, render: (r) => <span className="font-mono font-semibold">{r.name}</span> }, { k: 'qty', label: 'Total Qty', right: true, render: (r) => nf(r.qty) }, { k: 'rej', label: 'Rework', right: true, render: (r) => nf(r.rej) }, { k: 'pass', label: 'Passed', right: true, render: (r) => nf(Math.max(0, (r.rej || 0) - (r.dis || 0))) }, { k: 'dis', label: 'Dismantle', right: true, render: (r) => (r.dis ? <b className="text-red-700">{nf(r.dis)}</b> : <span className="text-slate-400">0</span>) }, { k: 'tgt', label: 'Target %', right: true, render: () => <span className="font-mono text-slate-600">{pc(rwT, 2)}</span> }, { k: 'r', label: 'Rework %', right: true, render: (r) => <span className={`rounded px-1.5 py-0.5 font-bold ${r.r == null ? 'bg-slate-100 text-slate-500' : r.r <= rwT ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>{pc(r.r, 2)}</span> }],
     linePerf: [{ k: 'company', label: 'Company', render: (r) => <CompanyCell name={co(r.model)} /> }, { k: 'model', label: 'Model', render: (r) => <span className="font-mono font-semibold">{r.model}</span> }, { k: 'target', label: 'Target', right: true, render: (r) => (r.few ? '—' : r.target == null ? '—' : nf(r.target)) }, { k: 'qty', label: 'Produced', right: true, render: (r) => nf(r.qty) },
@@ -884,8 +884,8 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
   const EXP = { down: 'min', perfLoss: 'min', defects: 'qty' };
   const expandOf = (k) => (EXP[k] ? (r) => <ModelBreakdown r={r} unit={EXP[k]} co={co} /> : null);
   const WIN = {
-    down: ['Idle Time Reasons', downRows, wide(C.down, 'min')], perfLoss: ['Performance Loss Reasons', perfRows, wide(C.down, 'min')], lineLoss: ['Line-Wise Idle Time', lineLoss, C.lineLoss], perf: ['Cycle Time vs Standard', perf, C.perf],
-    defects: ['Rework / Defect Reasons', defects, wide(C.defects, 'qty')], lineRej: ['Line-Wise Rework', lineRej, C.lineRej], modelRej: ['Model-Wise Rework', modelRej, C.modelRej],
+    down: ['Idle Time by Reason', downRows, wide(C.down, 'min')], perfLoss: ['Performance Loss by Reason', perfRows, wide(C.down, 'min')], lineLoss: ['Idle Time by Line', lineLoss, C.lineLoss], perf: ['Cycle Time vs Standard', perf, C.perf],
+    defects: ['Rework by Defect', defects, wide(C.defects, 'qty')], lineRej: ['Rework by Line', lineRej, C.lineRej], modelRej: ['Rework by Model', modelRej, C.modelRej],
   };  // 26-11-2026: a row of these tables opens its own entries (drill-down): a reason, a line or a model
   const pickOf = (k, r) => (['lineRej', 'lineLoss'].includes(k) ? { f: 'line', v: String(r.line), label: `Line ${r.line}` }
     : k === 'modelRej' ? { f: 'model', v: r.name, label: r.name } : { f: 'reason', v: r.name, label: r.name });
@@ -991,7 +991,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           {/* 26-11-2026: each table the full width — no text cut, no sideways scroll */}
           <div className="grid gap-3">
             {/* 26-11-2026: one table — the lines as tabs above it (the Line-Wise Idle Time table is gone) */}
-            <QTable title="Idle Time Reasons" rows={idleRows} cols={C.down} expand={expandOf('down')} empty={idleL === 'all' ? 'No idle time entered for this period.' : `No idle time entered for Line ${idleL} in this period.`} onAll={() => setWin({ kind: 'down' })} onRow={drill('down')}
+            <QTable title="Idle Time by Reason" rows={idleRows} cols={C.down} expand={expandOf('down')} empty={idleL === 'all' ? 'No idle time entered for this period.' : `No idle time entered for Line ${idleL} in this period.`} onAll={() => setWin({ kind: 'down' })} onRow={drill('down')}
               tabs={IDS.length > 1 ? [{ k: 'all', label: 'All lines', sub: hr2(lineLossTotal) }, ...IDS.map((l) => ({ k: String(l), label: `Line ${l}`, sub: hr2((lineLoss.find((x) => String(x.line) === String(l)) || {}).min || 0) }))] : null} tab={idleL} onTab={setIdleLine} />
           </div>
           <FactorBanner name="Performance" value={T.P} sub={`speed loss ${hrs(T.speedMin || 0)}${modelInP ? ` · written ${hrs(T.perfLossMin || 0)}` : ''}`} />
@@ -1002,7 +1002,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           <FactorBanner name="Quality" value={T.Q} sub={`${nf((T.rejects || 0) + (T.rework || 0))} reworked of ${nf(T.qty)} made`} />
           <QTable title="Rework / Defect Reasons" rows={defects} cols={C.defects} expand={expandOf('defects')} empty="No rework entered for this period." onAll={() => setWin({ kind: 'defects' })} onRow={drill('defects')} />
           <div className="grid gap-3 xl:grid-cols-2">
-            <QTable title="Line-Wise Rework" rows={lineRej} cols={C.lineRej} empty="No rework entered for this period." onAll={() => setWin({ kind: 'lineRej' })} onRow={drill('lineRej')} />
+            <QTable title="Rework by Line" rows={lineRej} cols={C.lineRej} empty="No rework entered for this period." onAll={() => setWin({ kind: 'lineRej' })} onRow={drill('lineRej')} />
             <QTable title="Model-Wise Rework" rows={modelRej} cols={C.modelRej} empty="No rework entered for this period." onAll={() => setWin({ kind: 'modelRej' })} onRow={drill('modelRej')} />
           </div>
 
@@ -1155,7 +1155,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           })()}
           {/* a factor (19-11-2026): its tables in the side drawer; the full page only from the drawer's foot */}
           {win && win.kind === 'factor' && (() => {
-            const F = { A: ['Availability', T.A, [['down', 'Idle Time Reasons'], ['lineLoss', 'Line-Wise Idle Time']]], P: ['Performance', T.P, [...(modelInP ? [['perfLoss', 'Performance Loss Reasons']] : []), ['perf', 'Cycle Time vs Standard']]], Q: ['Quality', T.Q, [['defects', 'Rework / Defect Reasons'], ['lineRej', 'Line-Wise Rework'], ['modelRej', 'Model-Wise Rework']]] }[win.f];
+            const F = { A: ['Availability', T.A, [['down', 'Idle Time by Reason'], ['lineLoss', 'Idle Time by Line']]], P: ['Performance', T.P, [...(modelInP ? [['perfLoss', 'Performance Loss by Reason']] : []), ['perf', 'Cycle Time vs Standard']]], Q: ['Quality', T.Q, [['defects', 'Rework by Defect'], ['lineRej', 'Rework by Line'], ['modelRej', 'Rework by Model']]] }[win.f];
             return (
               <MesDrawer title={`${F[0]} ${pc1(F[1])}`} sub={`${allView ? plantsText(IDS) : group} · ${periodText}`} icon={ListTree} backIcon onClose={() => setWin(null)} label={`${F[0]} details`} backdropLabel="Close details" width={92} fit
                 footer={focusOk(win.f) ? <button type="button" onClick={() => { setWin(null); openFocus(win.f); }} className="rounded-[2px] bg-[#2E75B6] px-3 py-1 text-mes-body font-semibold text-white hover:bg-[#1F4E79]">Open the {F[0]} page ›</button> : null}>
@@ -1192,7 +1192,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                   ...(unit === 'qty' ? [{ k: 'kind', label: 'Kind', render: (r) => r.kind }, ...(has('station') ? [{ k: 'station', label: 'Station', wrap: true, render: (r) => r.station || '—' }] : [])] : []),
                   { k: 'reason', label: unit === 'qty' ? 'Defect' : 'Reason', wrap: true, render: (r) => <span className="lp-caps font-semibold">{r.reason || 'Not given'}</span> },
                   { k: 'model', label: 'Model', wrap: true, render: (r) => (r.model ? <span>{co(r.model) && <span className="mr-1 text-fs-11 font-bold uppercase text-[#777]">{co(r.model)}</span>}<span className="font-mono font-semibold">{r.model}</span></span> : <span className="text-[#999]">—</span>) },
-                  { k: 'dept', label: 'Dept.', wrap: true, render: (r) => (r.dept && r.dept !== 'Not set' ? r.dept : '—') },
+                  { k: 'dept', label: 'Department', wrap: true, render: (r) => (r.dept && r.dept !== 'Not set' ? r.dept : '—') },
                   ...(has('owner') ? [{ k: 'owner', label: 'Owner', render: (r) => r.owner || '—' }] : []),
                   ...(has('part') ? [{ k: 'part', label: 'Part', wrap: true, render: (r) => r.part || '—' }] : []),
                   ...(unit === 'qty' && has('cat') ? [{ k: 'cat', label: 'Defect type', wrap: true, render: (r) => r.cat || '—' }] : []),
@@ -1246,7 +1246,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     { k: 'var', label: 'Var.', right: true, render: (r) => varCell(r.var) },
                     { k: 'lost', label: 'Time Lost', right: true, render: (r) => lostCell(r.lostMin) },
                     { k: 'others', label: 'Other Models In The Hour', render: (r) => modelsCell(r.others, 'qty', 2, co) }]}
-                    total={{ date: 'Total', qty: nf(q), target: m.target == null ? '—' : nf(m.target), ach: m.target ? achChip((q - hs.reduce((a2, h) => a2 + (h.hour < 9 ? h.qty : 0), 0)) / m.target) : '—',   /* 08–09 pieces: no target, not in Achieved */ std: secText(sQ ? sS / sQ : null), act: secText(aQ ? aS / aQ : null), lost: lostCell(lost) }} />}
+                    total={{ date: 'Total', qty: nf(q), target: m.target == null ? '—' : nf(m.target), ach: m.target ? achChip(q / m.target) : '—',   /* 08–09 pieces counted */ std: secText(sQ ? sS / sQ : null), act: secText(aQ ? aS / aQ : null), lost: lostCell(lost) }} />}
               </Window>
             );
           })()}

@@ -14,6 +14,9 @@ import useKpiSetup from '../hooks/useKpiSetup';
 import { useAuth } from '../components/AuthGate';
 import { api } from '../api';
 import { useSharedState } from '../utils/sharedFilter';
+import ProdBoard from '../components/ProdBoard';
+import { useLastScans } from '../hooks/useLastScans';
+import { prodBoard } from '../utils/prodBoard';
 import { exportPanel } from '../utils/domExcel';
 import { kpisOf, groupOfPage, collsOfPage, kpiSetupOf, kpiStatus } from '../utils/kpiCatalog';
 import { buildKpiContext, computeKpis } from '../utils/kpiCalc';
@@ -195,8 +198,11 @@ export default function KpiGroupPage({ page }) {
   const settings = useAllLineSettings(ALL);
   const D = useOleData({ start: range.start, end: range.end, ids: ALL });
   const tick = String(D.updatedAt || '');   // every read of the page (its Refresh, the 20 s re-read today) reads the entries again too
-  const R = useMemo(() => (D.al ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: IDS }) : null),
+  const R0 = useMemo(() => (D.al ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: IDS }) : null),
     [D.al, settings, D.ent.entries, D.ent.days, D.ent.setup, range.start, range.end, today, D.endMin, IDS]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 08-12-2026: the finished days end at the line's last scan, as in the HPR and Plant Efficiency (same targets)
+  const lastScans = useLastScans({ R: R0, ids: IDS, today });
+  const R = useMemo(() => (R0 && Object.keys(lastScans).length ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: IDS, lastScans }) : R0), [R0, lastScans]); // eslint-disable-line react-hooks/exhaustive-deps
   const K = useKpiSetup();
   const colls = useMemo(() => collsOfPage(page), [page]);
   const [recs, setRecs, recErr] = useRecs(colls, range.start, range.end, tick);
@@ -220,6 +226,9 @@ export default function KpiGroupPage({ page }) {
     rate: Number(ui?.hpr?.rate ?? 65), reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace,
   }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan, trace]); // eslint-disable-line react-hooks/exhaustive-deps
   const V = useMemo(() => (X ? computeKpis(X) : null), [X]);
+  // 08-12-2026: the Production page's breakdown (by day, line, hour, shift, model; schedule) behind its KPIs
+  const PB = useMemo(() => (page === 'kpiprod' && R ? prodBoard({ R, lines: D.al?.lines || [], plans, ids: IDS, start: range.start, end: range.end, shifts: setup?.masters?.shifts || [] }) : null),
+    [page, R, D.al, plans, IDS, range.start, range.end, setup]); // eslint-disable-line react-hooks/exhaustive-deps
   const models = useMemo(() => {
     const ran = modelsRan(D.al?.lines || []).sort((a, b) => b.qty - a.qty).map((m) => m.model);
     return [...new Set(ran)];
@@ -313,6 +322,7 @@ export default function KpiGroupPage({ page }) {
                     </ul>
                   </section>
                 )}
+                {PB && <ProdBoard B={PB} targets={Object.fromEntries(kpis.map((k) => [k.id, kpiSetupOf(setup, k.id).target ?? null]))} />}
               </>
             )}
             {K1 && (() => {
@@ -335,7 +345,8 @@ export default function KpiGroupPage({ page }) {
                       <p className="text-fs-13 text-slate-600">{sK.target != null ? <>Target {fmtKpi(sK.target, k.unit)} ({k.better === 'down' ? 'lower is better' : 'higher is better'}){STATUS[st].label ? <> — now <b style={{ color: STATUS[st].text }}>{STATUS[st].label.toLowerCase()}</b></> : null}.</> : 'No target set — the admin sets it in Setup → KPI setup.'}</p>
                     </div>
                   </div>
-                  {lists.length > 0 && <div className="flex flex-wrap gap-3">{lists.map(([t, r, u]) => <TopList key={t} title={t} rows={r} unit={u} />)}</div>}
+                  {PB ? <ProdBoard B={PB} only={k.id} targets={{ [k.id]: sK.target ?? null }} />
+                    : lists.length > 0 && <div className="flex flex-wrap gap-3">{lists.map(([t, r, u]) => <TopList key={t} title={t} rows={r} unit={u} />)}</div>}
                   {k.id === 'childpart' && <RefusedScans rows={v.recent} catNames={X?.sc?.catNames} failed={(scan || []).filter((x) => x && !x.ok)} />}
                   {k.colls.length > 0 && (
                     <div className="flex flex-col gap-2">

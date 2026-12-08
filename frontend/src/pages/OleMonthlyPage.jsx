@@ -155,7 +155,7 @@ export default function OleMonthlyPage() {
       const row = {
         k: MONTHS[mi], ym, full: `${MONTHS[mi]} ${cy}`, run, on, t,
         ole: on ? pct(t.ole) : null, A: on ? pct(t.A) : null, P: on ? pct(t.P) : null, Q: on ? pct(t.Q) : null,
-        qty: run ? t.qty : null, qtyIn: run ? t.qty - (t.freeQty || 0) : null, rejects: run ? t.rejects : null,   // qtyIn: without 08–09 (no target)
+        qty: run ? t.qty : null, qtyIn: run ? t.qty : null, rejects: run ? t.rejects : null,   // qtyIn: without 08–09 (no target)
         // target pieces = what the run time could make at the std cycle (same as "Plan Target Qty" of Overall OLE)
         target: run ? planTargetOf(t) : null,
         idleH: run ? r1((t.lossMin || 0) / 60) : null, slowH: run ? r1((t.speedMin || 0) / 60) : null,
@@ -412,8 +412,8 @@ function MonthModels({ row, R, ids, onClose, co = () => '' }) {
                   <td className="border border-[#BFBFBF] px-2 py-1.5" colSpan={3}>Total</td>
                   <td className="border border-[#BFBFBF] px-2 text-right font-mono">{nf(tot.target)}</td>
                   <td className="border border-[#BFBFBF] px-2 text-right font-mono">{nf(tot.qty)}</td>
-                  <td className={`whitespace-nowrap border border-[#BFBFBF] px-2 text-right ${tot.qty - tot.free < tot.target ? 'text-red-700' : 'text-emerald-700'}`}>{se(tot.qty - tot.free - tot.target)}</td>
-                  <td className="border border-[#BFBFBF] px-2 text-right font-mono">{tot.target ? `${Math.round(((tot.qty - tot.free) / tot.target) * 1000) / 10}%` : '—'}</td>
+                  <td className={`whitespace-nowrap border border-[#BFBFBF] px-2 text-right ${tot.qty < tot.target ? 'text-red-700' : 'text-emerald-700'}`}>{se(tot.qty - tot.target)}</td>
+                  <td className="border border-[#BFBFBF] px-2 text-right font-mono">{tot.target ? `${Math.round((tot.qty / tot.target) * 1000) / 10}%` : '—'}</td>
                   <td className="border border-[#BFBFBF]" /><td className="border border-[#BFBFBF]" />
                   <td className="whitespace-nowrap border border-[#BFBFBF] px-2 text-right font-mono">{hrs(Math.max(0, tot.lost))}</td>
                 </tr>

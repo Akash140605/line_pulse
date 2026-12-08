@@ -73,7 +73,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   const hours = [];
   for (const day of R?.days || []) for (const l of Object.keys(day.byLine || {})) {
     if (!want.has(String(l))) continue;
-    for (const r of day.byLine[l]?.rows || []) if (!r.extra && !r.future && !r.closed && num(r.planQty) > 0) hours.push({ qty: num(r.qty), plan: num(r.planQty) });
+    for (const r of day.byLine[l]?.rows || []) { const hp = num(r.shiftPlanQty) || num(r.planQty); if (!r.extra && !r.future && !r.closed && !(num(r.freeQty) > 0) && hp > 0) hours.push({ qty: num(r.qty), plan: hp }); }   // 08-12-2026: the hour's shift plan (as the HPR)
   }
   // Assembly Plan model-wise against the scans
   let planSum = 0, planMet = 0, planDays = 0;
@@ -126,7 +126,9 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     sc: mergeScanChecks(scan, want),
     tr: trace && typeof trace === 'object' ? trace : null,   // 08-12-2026: KPI Sr 18–22 from the MES station scans (api/trace.php ?kpi)
     start, end, ids: [...want], masters,
-    qty: num(T.qty), freeQty: num(T.freeQty), planQty: num(T.planQty), plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
+    qty: num(T.qty), freeQty: num(T.freeQty), planQty: num(T.planQty),
+    // 08-12-2026: the HPR's target (shift plan; idle minutes not taken out) — Target vs Actual without an Assembly plan
+    shiftPlan: (num(T.shiftPlanQty) + num(T.extraPlanQty)) || num(T.planQty), plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
     stdSec: num(T.stdSec), rejects: num(T.rejects), rework: num(T.rework), ole: T.ole ?? null, A: T.A ?? null, P: T.P ?? null, Q: T.Q ?? null,
     hours, byModel, byShift, planSum, planMet, planDays,
     lossBy, defBy, stBy, mdBy, rejBy, rcaN, rcaClosed, lossRs,
@@ -178,9 +180,9 @@ export function computeKpis(X) {
   const R = X.rec;
   const sum = (a, k) => a.reduce((s, r) => s + num(r[k]), 0);
   // Production
-  const plan = X.planSum > 0 ? X.planSum : X.planQty;
+  const plan = X.planSum > 0 ? X.planSum : (X.shiftPlan ?? X.planQty);
   // 08-12-2026: against the hour plan, the pieces made before 09:00 (no target) are left out
-  const tq = X.planSum > 0 ? X.qty : X.qty - num(X.freeQty);
+  const tq = X.qty;   // 08-12-2026: the 08–09 pieces count too
   o.tva = { value: pct(tq, plan), detail: plan > 0 ? `${fmtN(tq)} made of ${fmtN(plan)} (${X.planSum > 0 ? 'Assembly Plan' : 'hour plan'})` : 'No plan for this period' };
   const hit = X.hours.filter((h) => h.qty >= h.plan).length;
   o.hourly = { value: pct(hit, X.hours.length), detail: X.hours.length ? `${hit} of ${X.hours.length} hours made their target` : 'No hour with a target' };

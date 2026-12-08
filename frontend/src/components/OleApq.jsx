@@ -198,9 +198,11 @@ export function factorsOf(t, zero = false) {
       rows: [['Planned Time', hrs(t.plannedMin)], ['Run Time', hrs(t.actualMin)], ['Idle Time', hm2(Math.max(0, Number(t.lossMin) || 0)), t.lossMin ? 'text-[#C00000]' : '']] },
     { k: 'P', name: 'Performance', value: t.P, formula: oleConfig().pMode === 'std' ? 'Std Time Of Output ÷ Run Time' : oleConfig().pMode === 'plan' ? 'Actual Qty ÷ Plan Target Qty (shift)' : 'Actual Qty ÷ Target Qty (run time)', lossName: 'Performance Loss', loss: t.P == null ? null : Math.max(0, 1 - t.P),
       // 08-12-2026 (plant: "only Plan Target, Actual and Short / Excess here"): three rows that add up — Actual Qty = the qty
-      // of the hours with a target (08–09 left out, as the HPR Gap; the tooltip says how many), Short / Excess = Actual − Plan
+      // Actual Qty = every piece (08–09 too, shown on its own line), Short / Excess = Actual − Plan
       rows: [['Plan Target Qty', planT == null ? '—' : nf(planT)],
-        ['Actual Qty', t.freeQty > 0 ? <span key="aq" title={`${nf(t.qty)} made in all — ${nf(t.freeQty)} made 08–09 (no target) not counted here`}>{nf(inQtyOf(t))}</span> : nf(t.qty)],
+        ['Actual Qty', nf(t.qty)],
+        // 08-12-2026 (plant, later): the 08–09 pieces shown — they have no target of their own but count in Performance
+        ...(t.freeQty > 0 ? [['of which 08–09', `+${nf(t.freeQty)}`, 'text-[#1F4E79]']] : []),
         ['Short / Excess', planT == null ? '—' : signed(inQtyOf(t) - planT), planT != null && inQtyOf(t) < planT ? 'text-[#C00000]' : 'text-[#138A36]']] },
     // 23-11-2026: no rejection any more (a bad piece is reworked or dismantled) — the third row is the rework; an old
     // rejection still shows in its place when the period has one

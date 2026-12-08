@@ -189,8 +189,9 @@ export function oleOf(t) {
   // plant reads it — 3,419 made of a plan of 3,581 is 95.5 %. A total with no plan (an extra hour) keeps std time ÷ run time.
   // 08-12-2026 (plant: "08–09 target should not show"): pieces before 09:00 (freeQty) have no target and are not in
   // Performance — P = the pieces of the target hours ÷ their plan, as the HPR Gap; an hour of only such pieces has no P
-  const inQty = t.qty - (t.freeQty || 0);
-  const Praw = CFG.pMode !== 'std' && t.planQty > 0 ? inQty / t.planQty : CFG.pMode !== 'std' && t.freeQty > 0 && inQty <= 0 ? null : PrawStd;
+  // 08-12-2026 (plant, later): the 08–09 pieces DO count in Performance (they lift it) — they only have no target of their own
+  const inQty = t.qty;
+  const Praw = CFG.pMode !== 'std' && t.planQty > 0 ? inQty / t.planQty : CFG.pMode !== 'std' && t.freeQty > 0 && t.qty - t.freeQty <= 0 ? null : PrawStd;   // an hour of only 08–09 pieces: no P of its own
   const P = Praw != null && CFG.pCap ? Math.min(1, Praw) : Praw;
   // Quality: rejected pieces out (standard), or rejected and reworked pieces out
   const bad = t.rejects + (CFG.qMode === 'rejRework' ? (t.rework || 0) : 0);
@@ -210,7 +211,7 @@ const ZERO = () => ({ totalMin: 0, stopMin: 0, plannedMin: 0, lossMin: 0, perfLo
  *  total as the HPR shows it (idle minutes NOT taken out; extra hours after the shift: their pieces) — the run-time target
  *  (planTargetOf) stays what Performance is worked out on */
 export const shiftTargetOf = (t) => { const v = (Number(t?.shiftPlanQty) || 0) + (Number(t?.extraPlanQty) || 0); return v > 0 ? Math.round(v) : planTargetOf(t); };
-export const inQtyOf = (t) => Math.max(0, (Number(t?.qty) || 0) - (Number(t?.freeQty) || 0));
+export const inQtyOf = (t) => Math.max(0, Number(t?.qty) || 0);   // 08-12-2026 (plant, later): every piece, 08–09 too — they count in Performance
 export const planTargetOf = (t) => (!t ? null : t.planQty > 0 ? Math.round(t.planQty) : (t.Praw ?? t.P) > 0 ? Math.round(t.qty / (t.Praw ?? t.P)) : null);
 export function oleSum(list) {
   const t = ZERO();
@@ -754,7 +755,7 @@ export function modelPerf(R, ids) {
     // a model with fewer than FEW_PCS pieces has no real cycle — its "actual" is only its share of the hour,
     // so its Actual CT / Var. / Target vs Actual are not judged (shown greyed, at the end); its time still counts in the totals
     const few = o.qty < fewPcsBelow();
-    return { ...o, std, act, target, short: target == null ? null : o.qty - o.freeQty - target, ach: target ? (o.qty - o.freeQty) / target : null, var: std && act ? (act - std) / std : null, lostMin, few, actSrc: scan ? 'scan' : 'share' };
+    return { ...o, std, act, target, short: target == null ? null : o.qty - target, ach: target ? o.qty / target : null, var: std && act ? (act - std) / std : null, lostMin, few, actSrc: scan ? 'scan' : 'share' };
   }).sort((a, b) => (a.few - b.few) || ((b.lostMin ?? -1e9) - (a.lostMin ?? -1e9)));
   // whole pieces per line by the largest remainder: the models' targets add up exactly to the line's plan
   const byLine = new Map();
@@ -765,7 +766,7 @@ export function modelPerf(R, ids) {
     const base = has.map((x) => Math.floor(x.target));
     let left = sum - base.reduce((a, v) => a + v, 0);
     has.map((x, i) => [x.target - base[i], i]).sort((p, q) => q[0] - p[0]).forEach(([, i]) => { if (left > 0) { base[i] += 1; left -= 1; } });
-    has.forEach((x, i) => { x.target = base[i] > 0 ? base[i] : null; x.short = x.target == null ? null : x.qty - x.freeQty - x.target; x.ach = x.target ? (x.qty - x.freeQty) / x.target : null; });
+    has.forEach((x, i) => { x.target = base[i] > 0 ? base[i] : null; x.short = x.target == null ? null : x.qty - x.target; x.ach = x.target ? x.qty / x.target : null; });
   }
   return rows;
 }

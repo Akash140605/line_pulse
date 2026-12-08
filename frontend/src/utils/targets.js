@@ -46,6 +46,9 @@ export function status(actual, plan) {
  *   fallbackCycle = target used for hours without a running model (e.g. the running model's target)
  * An idle hour inside the shift keeps the target of the model before it, so lost time shows as a shortfall.
  */
+/** 08-12-2026: the first hour with a target — 08:00–09:00 is warm-up, its pieces count but it has no target */
+export const FIRST_TARGET_HOUR = 9;
+
 export function buildTargetDay({ hours, shift, targets, nowMin = null, fallbackCycle = null, lunchByHour = null }) {
   const sh = shift;   // 'HH:MM' shift; the helpers normalise it themselves
   const byHour = new Map((hours || []).map((h) => [Number(h.hour), h]));
@@ -81,8 +84,10 @@ export function buildTargetDay({ hours, shift, targets, nowMin = null, fallbackC
     const noTgtQty = own[i].total > 0 ? Math.min(qty, Math.round(qty * (1 - share))) : 0;
     const tgtQty = qty - noTgtQty;
     const noTgtModels = (r.models || []).filter((m) => (Number(m.quantity ?? m.qty) || 0) > 0 && !targetOf(targets, m.mmId)).map((m) => m.model).filter(Boolean);
-    const plan = tc && workSec > 0 ? (workSec * share) / tc : (tc ? 0 : null);
-    const planFull = tc && fullSec > 0 ? (fullSec * share) / tc : (tc ? 0 : null);
+    // 08-12-2026 (plant): 08:00–09:00 never has a target (even when a morning entry starts the shift earlier)
+    const noTgtHour = h < FIRST_TARGET_HOUR;
+    const plan = tc && workSec > 0 && !noTgtHour ? (workSec * share) / tc : (tc ? 0 : null);
+    const planFull = tc && fullSec > 0 && !noTgtHour ? (fullSec * share) / tc : (tc ? 0 : null);
     const cyc = num(r.avgActualCycleSeconds);
     // share of the hour's working time in each part (quantity and target are split the same way)
     const split = {};

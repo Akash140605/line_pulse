@@ -18,8 +18,8 @@ export function dayPlanOf({ rows, targets = {}, shift = null, endMin = null }) {
   const td = buildTargetDay({ hours: live.map((r) => ({ hour: r.hour, quantity: r.qty, models: r.models || [] })), shift, targets: tg, nowMin: endMin });
   const after = new Set((rows || []).filter((r) => r.afterLast).map((r) => r.hour));
   const M = new Map();
-  const mOf = (name, mmId) => { const o = M.get(name) || { model: name, mmId, plan: 0, qty: 0, cycle: targetOf(tg, mmId) }; M.set(name, o); return o; };
-  for (const r of live) for (const m of r.models || []) { const q = Number(m.quantity) || 0; if (q > 0) mOf(m.model || `#${m.mmId}`, m.mmId).qty += q; }
+  const mOf = (name, mmId) => { const o = M.get(name) || { model: name, mmId, plan: 0, qty: 0, qtyIn: 0, cycle: targetOf(tg, mmId) }; M.set(name, o); return o; };
+  for (const r of live) for (const m of r.models || []) { const q = Number(m.quantity) || 0; if (q > 0) { const o = mOf(m.model || `#${m.mmId}`, m.mmId); o.qty += q; if (!r.extra) o.qtyIn += q; } }   // qtyIn (08-12-2026): pieces made in the shift (not before 09:00)
   const addPlan = (ms, plan) => { const tot = ms.reduce((a, m) => a + m.qty, 0); for (const m of ms) mOf(m.model || `#${m.mmId}`, m.mmId).plan += (plan * m.qty) / tot; };
   const byHour = {};
   let mix = null, total = 0;

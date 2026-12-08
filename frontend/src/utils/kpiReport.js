@@ -53,7 +53,9 @@ export function kpiDays({ R, setups = {}, targetsOf, shiftOf, stations = [], tod
       const M = new Map(Object.entries(dp.byModel));
       const models = [...M.values()].filter((m) => m.qty > 0 || m.plan > 0).map((m) => {
         const uph = m.cycle > 0 ? 3600 / m.cycle : null;
-        return { model: m.model, plan: m.plan > 0 ? m.plan : null, qty: m.qty, uph, uphAct: uph && m.plan > 0 ? (uph * m.qty) / m.plan : null, hours: uph && m.plan > 0 ? m.plan / uph : 0 };
+        // 08-12-2026 (report audit): UPH actual from the pieces made in the plan's time — 08–09 pieces (no plan) do not lift it
+        const qIn = m.qtyIn ?? m.qty;
+        return { model: m.model, plan: m.plan > 0 ? m.plan : null, qty: m.qty, qtyIn: qIn, uph, uphAct: uph && m.plan > 0 ? (uph * qIn) / m.plan : null, hours: uph && m.plan > 0 ? m.plan / uph : 0 };
       });
       const plan = Math.round(models.reduce((a, m) => a + (m.plan || 0), 0) * 1e6) / 1e6;   // a sum of whole hour plans: no 1966.9999
       const hours = models.reduce((a, m) => a + m.hours, 0);
@@ -70,7 +72,8 @@ export function kpiDays({ R, setups = {}, targetsOf, shiftOf, stations = [], tod
       }
       const rty = stages.reduce((a, n) => a * (1 - n / qty), 1);
       const reasons = [...why.entries()].filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]).map(([k, m]) => `${k} (${Math.round(m)} min)`).join(', ');
-      day.lines[l] = { qty, plan: plan > 0 ? plan : null, hours, mp, models: models.sort((a, b) => a.model.localeCompare(b.model)), defects, dismantled, stages, rty, reasons };
+      const qtyIn = models.reduce((a, m) => a + (m.qtyIn ?? m.qty), 0);
+      day.lines[l] = { qty, qtyIn, plan: plan > 0 ? plan : null, hours, mp, models: models.sort((a, b) => a.model.localeCompare(b.model)), defects, dismantled, stages, rty, reasons };
     }
     if (Object.keys(day.lines).length || Object.values(day.kpi).some(Boolean)) out.push(day);
   }
@@ -149,7 +152,7 @@ const r2 = (v) => (fin(v) ? Math.round(v * 100) / 100 : null);
 export function lineVals(x) {
   if (!x) return null;
   const uphT = x.plan && x.hours > 0 ? x.plan / x.hours : null;
-  const uphA = x.hours > 0 ? x.qty / x.hours : null;
+  const uphA = x.hours > 0 ? (x.qtyIn ?? x.qty) / x.hours : null;   // 08-12-2026: pieces of the shift over its hours (08–09 out)
   return { plan: x.plan, qty: x.qty, uphT, uphA, upphT: uphT && x.mp ? uphT / x.mp : null, upphA: uphA && x.mp ? uphA / x.mp : null, rty: r2(x.rty * 100) };
 }
 

@@ -172,7 +172,10 @@ function hprSheet(day, { rate, otX, otFrom, name }) {
     const { ln } = b;
     const lineName = `Line-${ln.line}`;
     const mp = ln.mp != null && ln.mp !== '' ? Number(ln.mp) : null;
-    const hrs = r2(workMinOf(ln.shift) / 60);
+    // 08-12-2026 (report audit): UPH / UPPH over the hours the line really worked — the shift up to its last scan (a line
+    // that stopped at 17:50 is not given 21:00), lunch and tea out; the hours before 09:00 are not in it
+    const workedSec = ln.hours.filter((h) => !h.extra).reduce((t, h) => t + (Number(h.workSec) || 0), 0);
+    const hrs = r2(workedSec > 0 ? workedSec / 3600 : workMinOf(ln.shift) / 60);
     b.mpv = mp; b.hrs = hrs;
     put(b.m, 1, { v: 'TTL MP', s: 'hprLabel' });
     put(b.m, 2, mp != null ? { v: mp, s: 'hprIntB' } : { v: '', s: 'hprInput' });
@@ -199,7 +202,9 @@ function hprSheet(day, { rate, otX, otFrom, name }) {
         // 23-11-2026: a formula — the hour's working time shared by the pieces at their std cycle:
         //   target = its pieces × working seconds ÷ Σ(pieces × std cycle) of the hour's models
         // so a quantity changed in the sheet moves the time to (or from) the other models of the hour by their cycle time
-        put(q, 5, mo && mo.target != null ? targetCell(h, a, z, q, mo) : q === a && h.target != null && !mo ? { v: h.target, s: 'hprInt' } : { v: '', s: 'hprInt' });
+        // 08-12-2026 (plant): the 08–09 hour (before the shift) shows target 0 — not added to the day's target
+        const early0 = h.early && h.hour < 9 && !(h.target > 0);
+        put(q, 5, early0 ? { v: 0, s: 'hprInt' } : mo && mo.target != null ? targetCell(h, a, z, q, mo) : q === a && h.target != null && !mo ? { v: h.target, s: 'hprInt' } : { v: '', s: 'hprInt' });
       }
       const F = h.target, H = h.qty, I = H - (F || 0);
       const J = F > 0 ? (h.workMin / F) * I : 0;

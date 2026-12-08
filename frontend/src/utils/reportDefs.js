@@ -7,6 +7,7 @@ import { api } from '../api';
 import { issuesOf, rcaStatus, needsRca } from './ole';
 import { KPI_LINES } from './kpiStages';
 import { colName } from './xlsxWriter';
+import { hourSpanLabel } from './shift';
 import { dprRows, custRows } from './prodReports';
 import { loadAutoTargets, mergeTargets, targetSource, isLineD } from '../hooks/useAutoTargets';
 
@@ -38,7 +39,7 @@ export const REPORTS = [
       ['uphT', 'UPH target', 10, 'dec1'], ['uphA', 'UPH actual', 10, 'dec1'], ['upphT', 'UPPH target', 11, 'dec1'], ['upphA', 'UPPH actual', 11, 'dec1'], ['rty', 'RTY %', 8, 'dec1'], ['osd', 'OS&D ₹', 11, 'dec1'], ['otPlan', 'OT planned', 10, 'dec1'], ['otUnplan', 'OT unplanned', 11, 'dec1'], ['wo7', '>7 days WO', 10, 'int'], ['trc3', 'TRC >3 days ₹', 12, 'dec1'], ['wip7', 'WIP >7 days ₹', 12, 'dec1'], ['dismantle', 'Dismantle', 9, 'int'], ['reasons', 'Loss reason', 40, 'text']],
     rows: ({ K }) => (K || []).flatMap((d) => KPI_LINES.filter((k) => d.lines[k.line] || d.kpi?.[k.line]).map((k) => {
       const x = d.lines[k.line] || { qty: 0, plan: null, hours: 0, mp: null, rty: null, reasons: '' }; const e = d.kpi?.[k.line] || {};
-      const uphT = x.plan && x.hours > 0 ? x.plan / x.hours : null, uphA = x.hours > 0 ? x.qty / x.hours : null;
+      const uphT = x.plan && x.hours > 0 ? x.plan / x.hours : null, uphA = x.hours > 0 ? (x.qtyIn ?? x.qty) / x.hours : null;
       const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
       return { date: d.date, fa: k.fa, sap: k.sap, plan: x.plan == null ? null : Math.round(x.plan), qty: x.qty, uphT: r1(uphT), uphA: r1(uphA), upphT: r2(uphT && x.mp ? uphT / x.mp : null), upphA: r2(uphA && x.mp ? uphA / x.mp : null), rty: x.rty == null ? null : r2(x.rty * 100), osd: e.osd ?? null, otPlan: e.otPlan ?? null, otUnplan: e.otUnplan ?? null, wo7: e.wo7 ?? null, trc3: e.trc3 ?? null, wip7: e.wip7 ?? null, dismantle: e.dismantle ?? null, reasons: x.reasons };
     })),
@@ -92,11 +93,11 @@ export const REPORTS = [
   },
   {
     id: 'oleHour', name: 'OLE — hour by hour', src: 'ole', about: 'Every hour of every day and line, with the models made in it.',
-    cols: [['date', 'Date', 12, 'text', (r) => dmy(r.date)], ['line', 'Line', 8, 'text', (r) => `Line ${r.line}`], ['hour', 'Hour', 10, 'text', (r) => `${pad(r.hour)}-${pad(r.hour + 1)}${r.extra ? ' (extra)' : ''}`],
+    cols: [['date', 'Date', 12, 'text', (r) => dmy(r.date)], ['line', 'Line', 8, 'text', (r) => `Line ${r.line}`], ['hour', 'Hour', 12, 'text', (r) => (r.extra ? `${pad(r.hour)}-${pad(r.hour + 1)} (extra)` : r.label || `${pad(r.hour)}-${pad(r.hour + 1)}`)],
       ['models', 'Models', 34, 'text'], ['qty', 'Qty', 9, 'int'], ['stopMin', 'Planned stop (min)', 15, 'dec1'], ['lossMin', 'Idle time (min)', 17, 'dec1'], ['actualMin', 'Run time (min)', 13, 'dec1'],
       ['rejects', 'Rejected', 10, 'int'], ['A', 'Availability %', 13, 'dec1'], ['P', 'Performance %', 13, 'dec1'], ['Q', 'Quality %', 11, 'dec1'], ['ole', 'OLE %', 9, 'dec1']],
     rows: ({ R, ids }) => R.days.flatMap((d) => ids.flatMap((l) => (d.byLine[l]?.rows || []).filter((r) => !r.future && (r.qty > 0 || r.totalMin > 0) && !r.closed).map((r) => ({
-      date: d.date, line: l, hour: r.hour, extra: r.extra, models: (r.models || []).map((m) => `${m.model} (${m.quantity})`).join(', '), qty: r.qty, stopMin: r1(r.stopMin), lossMin: r1(r.lossMin), actualMin: r1(r.actualMin),
+      date: d.date, line: l, hour: r.hour, extra: r.extra, label: hourSpanLabel(d.byLine[l]?.shift, r.hour),   // 08-12-2026: 13:30-14 after lunch models: (r.models || []).map((m) => `${m.model} (${m.quantity})`).join(', '), qty: r.qty, stopMin: r1(r.stopMin), lossMin: r1(r.lossMin), actualMin: r1(r.actualMin),
       rejects: r.rejects, A: pct(r.A), P: pct(r.P), Q: pct(r.Q), ole: pct(r.ole),
     })))),
   },
@@ -116,7 +117,9 @@ export const REPORTS = [
       ['value', 'Amount', 9, 'int'], ['unit', 'Unit', 7, 'text'], ['hours', 'Hours', 14, 'text'], ['models', 'Models', 26, 'text'], ['rca', 'RCA', 12, 'text'], ['rootCause', 'Root cause', 30, 'text'], ['action', 'Action', 30, 'text']],
     rows: ({ R, D }) => issuesOf(R.days).map((i) => {
       const rec = D.ent.rca?.[i.key]; const x = rec || {};
-      return { date: i.date, line: i.line, kind: KIND[i.kind] || i.kind, reason: i.reason, dept: i.dept, value: Math.round(i.value * 10) / 10, unit: i.unit, hours: i.hours.sort((a, b) => a - b).map((h) => `${pad(h)}:00`).join(', '), models: i.models.join(', '),
+      const sh = R.days.find((d) => d.date === i.date)?.byLine?.[i.line]?.shift;   // 08-12-2026: the hour after lunch starts at 13:30
+      const hStart = (h) => { const a = hourSpanLabel(sh, h).split('-')[0]; return a.includes(':') ? a : `${a}:00`; };
+      return { date: i.date, line: i.line, kind: KIND[i.kind] || i.kind, reason: i.reason, dept: i.dept, value: Math.round(i.value * 10) / 10, unit: i.unit, hours: i.hours.sort((a, b) => a - b).map(hStart).join(', '), models: i.models.join(', '),
         rca: needsRca(i) ? ({ pending: 'Pending', submitted: 'Submitted', closed: 'Closed' }[rcaStatus(rec)] || rcaStatus(rec)) : 'Not needed', rootCause: x.cause || x.rootCause || '', action: x.action || '' };
     }),
   },

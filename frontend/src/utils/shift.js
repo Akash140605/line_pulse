@@ -92,7 +92,7 @@ export function workSecInHour(shift, h, nowMin = null) {
  * an hour without a cut stays '09-10'.
  */
 export function hourSpanLabel(shift, h) {
-  const s = normShift(shift);
+  const s = typeof shift?.start === 'number' ? shift : normShift(shift);   // 08-12-2026: a normalised shift too
   const hm = (m) => (m % 60 ? fmtMin(m) : pad(Math.floor(m / 60)));
   const h0 = h * 60, h1 = h0 + 60;
   let a = h0, b = h1;

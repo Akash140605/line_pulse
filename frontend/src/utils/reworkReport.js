@@ -8,9 +8,11 @@ import { qualityFacts, NO_STATION } from './qdrill';
 import { KPI_LINES } from './kpiStages';
 
 export const RWK_RATE = 55;             // ₹ per piece (the sheet: 2 pcs = ₹110)
+import { hourSpanLabel, SHIFT_PLANT } from './shift';
 export const RWK_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 const p2 = (h) => String(h).padStart(2, '0');
-export const hourCol = (h) => `${p2(h)}-${p2((h + 1) % 24)}`;
+// 08-12-2026 (plant: "13–14 must read 13:30"): the hour after lunch starts when lunch ends (plant day 09:00–21:00, lunch 13:00–13:30)
+export const hourCol = (h, shift = SHIFT_PLANT) => { const l = h >= 0 && h < 24 ? hourSpanLabel(shift, h) : ''; return l.includes(':') ? l : `${p2(h)}-${p2((h + 1) % 24)}`; };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthName = (d) => MONTHS[Number(String(d).slice(5, 7)) - 1] || '';
 /** "Line-1 C8" (the sheet's line names) */

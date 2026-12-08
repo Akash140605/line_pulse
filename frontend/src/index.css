@@ -1513,3 +1513,9 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 /* 08-12-2026: Supervisor desk */
 .bg-indigo-700{background-color:#4338ca}.border-0{border-width:0}.max-h-\[78vh\]{max-height:78vh}.pr-3{padding-right:.75rem}.rounded-t-lg{border-top-left-radius:.5rem;border-top-right-radius:.5rem}
 @media (min-width:64rem){.lg\:grid-cols-\[260px_minmax\(0\,1fr\)\]{grid-template-columns:260px minmax(0,1fr)}}
+/* 08-12-2026: touch station (TouchChoice, big tiles) */
+.text-fs-32{font-size:calc(32px * var(--fs, 1))}.min-h-\[52px\]{min-height:52px}.min-h-\[72px\]{min-height:72px}.px-6{padding-left:1.5rem;padding-right:1.5rem}.top-3{top:.75rem}
+.border-amber-600{border-color:#d97706}.border-red-700{border-color:#b91c1c}
+.active\:scale-\[0\.98\]:active{transform:scale(.98)}.active\:scale-\[0\.99\]:active{transform:scale(.99)}
+.lp-touch{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+@media (min-width:40rem){.sm\:col-span-3{grid-column:span 3/span 3}}

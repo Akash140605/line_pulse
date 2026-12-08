@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScanLine, Printer, BellRing, CheckCircle2, XCircle, RotateCcw, Settings2, Wifi, WifiOff, Database, Barcode } from 'lucide-react';
+import { Keyboard, ScanLine, Printer, BellRing, CheckCircle2, XCircle, RotateCcw, Settings2, Wifi, WifiOff, Database, Barcode } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../components/AuthGate';
+import TouchChoice from '../components/TouchChoice';
 import { printLabels, beep, scanPrompt, codesNeeded, MES_LABEL, TEST_LABEL, PART_LABEL, codeWord } from '../utils/traceUi';
 
 /**
@@ -16,6 +17,11 @@ const keep = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catc
 const big = 'inline-flex items-center justify-center gap-2 rounded-xl px-5 font-extrabold text-white disabled:opacity-40';
 const VALUES = { HVIR1: ['HV kV', 'IR MΩ', 'Leakage mA'], HVIR2: ['HV kV', 'IR MΩ', 'Leakage mA'], FT: [], LQC: [] };
 const hm = (t) => String(t || '').slice(11, 19);
+// 08-12-2026 (touch monitor): defects offered as tiles — the ones written at this station before come first
+const COMMON_DEFECTS = { HVIR1: ['HV fail', 'IR fail', 'Leakage current high', 'Earthing loose', 'Wire pinched'], HVIR2: ['HV fail', 'IR fail', 'Leakage current high', 'Earthing loose', 'Wire pinched'],
+  LQC: ['Water leakage', 'Hose loose', 'Seal damaged', 'Drain leakage'], FT: ['Spin not working', 'Wash not working', 'Noise', 'Display not working', 'Drain not working', 'Buzzer not working'],
+  QC: ['Part missing', 'Wrong part', 'Wiring loose', 'Scratch / dent', 'Screw missing'], CONT: ['Continuity fail', 'Wiring loose', 'Connector loose', 'Wrong wiring'] };
+const DEFAULT_DEFECTS = ['Part missing', 'Wrong part', 'Wiring loose', 'Scratch / dent', 'Noise', 'Leakage'];
 
 /**
  * 08-12-2026: `fixed` = { line, code, operator } — the Supervisor desk drives the page: the station is chosen there (not kept
@@ -37,6 +43,7 @@ export default function StationPage({ fixed = null }) {
   const [vals, setVals] = useState({});
   const [rw, setRw] = useState(null);                 // rework: open list + form
   const [carton, setCarton] = useState('');
+  const [typing, setTyping] = useState(false);       // 08-12-2026 (touch monitor): no on-screen keyboard on the scan box unless asked
   const [choose0, setChoose] = useState(!load().code);
   const choose = fixed ? false : choose0;
   const inp = useRef(null);
@@ -185,8 +192,9 @@ export default function StationPage({ fixed = null }) {
               </div>
             )}
             <label className="flex min-w-0 flex-col gap-1">
-              <span className="text-fs-14 font-bold text-slate-700">{scanPrompt(st, codes)}</span>
-              <input ref={inp} autoFocus aria-label="Scan" className="h-14 w-full min-w-0 rounded-xl border-2 border-blue-500 px-4 font-mono text-fs-20 font-bold uppercase" placeholder="scan here"
+              <span className="flex flex-wrap items-center gap-2 text-fs-14 font-bold text-slate-700">{scanPrompt(st, codes)}
+                <button type="button" aria-pressed={typing} onClick={() => { setTyping((v) => !v); setTimeout(() => inp.current?.focus(), 30); }} className={`ml-auto inline-flex h-10 items-center gap-1.5 rounded-lg border-2 px-3 text-fs-14 font-extrabold ${typing ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}><Keyboard size={17} aria-hidden /> {typing ? 'Keyboard on' : 'Type a code'}</button></span>
+              <input ref={inp} autoFocus aria-label="Scan" inputMode={typing ? 'text' : 'none'} className="h-14 w-full min-w-0 rounded-xl border-2 border-blue-500 px-4 font-mono text-fs-20 font-bold uppercase" placeholder="scan here"
                 onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
@@ -201,17 +209,19 @@ export default function StationPage({ fixed = null }) {
             {codes.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 {codes.map((c, i) => <span key={i} className="rounded-lg bg-slate-800 px-3 py-1.5 font-mono text-fs-15 font-bold text-white">{c}</span>)}
-                <button type="button" onClick={() => { reset(); setRes(null); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 font-bold text-slate-700"><RotateCcw size={15} aria-hidden /> Clear</button>
+                <button type="button" onClick={() => { reset(); setRes(null); }} className="inline-flex h-12 items-center gap-1.5 rounded-xl border-2 border-slate-300 bg-white px-4 text-fs-16 font-extrabold text-slate-700"><RotateCcw size={15} aria-hidden /> Clear</button>
               </div>
             )}
 
             {st.mes === 'QR_GEN' && (
               <div className="rounded-xl border border-slate-200 bg-white p-3">
                 <h2 className="mb-2 text-fs-15 font-extrabold text-slate-800">{info?.planSrc === 'sub' ? `Today's ${st.gen} sub-assembly plan` : `Today's plan of Line ${line}`} — choose the model</h2>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div role="radiogroup" aria-label="Model" className="grid gap-3 sm:grid-cols-2">
                   {planRows.map((p, i) => (
-                    <button key={`${p.model}${i}`} type="button" onClick={() => setModel(p.model)} className={`rounded-lg border px-3 py-2 text-left ${model === p.model ? 'border-blue-600 bg-blue-50' : 'border-slate-300'}`}>
-                      <span className="block font-bold text-slate-900">{p.model}</span>
+                    <button key={`${p.model}${i}`} type="button" role="radio" aria-checked={model === p.model} onClick={() => setModel(p.model)} className={`lp-touch relative min-h-[72px] rounded-xl border-2 px-4 py-2.5 text-left shadow-sm active:scale-[0.99] ${model === p.model ? 'border-blue-700 bg-blue-50 ring-2 ring-blue-300' : 'border-slate-300 bg-white hover:border-blue-400'}`}>
+                      {model === p.model && <CheckCircle2 size={24} aria-hidden className="absolute right-3 top-3 text-blue-700" />}
+                      <span className="block pr-8 text-fs-18 font-extrabold text-slate-900">{p.model}</span>
+                      {p.plan > 0 && <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-slate-200"><span className={`block h-full ${(made[p.model] || 0) >= p.plan ? 'bg-emerald-600' : 'bg-blue-600'}`} style={{ width: `${Math.min(100, ((made[p.model] || 0) / p.plan) * 100)}%` }} /></span>}
                       <span className={`block text-fs-12 ${p.plan > 0 && (made[p.model] || 0) >= p.plan ? 'font-bold text-emerald-700' : 'text-slate-600'}`}>{[p.customer, p.code].filter(Boolean).join(' · ')}{p.customer || p.code ? ' · ' : ''}made {made[p.model] || 0} of {p.plan}{p.plan > 0 && (made[p.model] || 0) >= p.plan ? ' ✓ plan done' : ''}</span>
                     </button>
                   ))}
@@ -229,38 +239,36 @@ export default function StationPage({ fixed = null }) {
                   <div className="grid gap-2 sm:grid-cols-3">
                     {VALUES[st.test].map((k) => (
                       <label key={k} className="flex flex-col text-fs-13 font-bold text-slate-700">{k}
-                        <input type="number" step="any" inputMode="decimal" className="h-11 rounded-lg border border-slate-300 px-2 text-right font-mono text-fs-16" value={vals[k] ?? ''} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />
+                        <input type="number" step="any" inputMode="decimal" className="h-14 rounded-xl border-2 border-slate-300 px-3 text-right font-mono text-fs-20" value={vals[k] ?? ''} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />
                       </label>
                     ))}
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-3">
-                  <button type="button" disabled={busy} onClick={() => send({ do: 'test', codes, result: 'OK', values: Object.fromEntries(Object.entries(vals).filter(([, v]) => v !== '')) })} className={`${big} h-20 bg-emerald-600 text-fs-28`}><CheckCircle2 size={30} aria-hidden /> OK</button>
-                  <button type="button" disabled={busy} onClick={() => setNg({ dept: '', type: '', name: '', remark: '' })} className={`${big} h-20 bg-red-600 text-fs-28`}><XCircle size={30} aria-hidden /> NG</button>
+                  <button type="button" disabled={busy} onClick={() => send({ do: 'test', codes, result: 'OK', values: Object.fromEntries(Object.entries(vals).filter(([, v]) => v !== '')) })} className={`${big} h-24 bg-emerald-600 text-fs-32`}><CheckCircle2 size={36} aria-hidden /> OK</button>
+                  <button type="button" disabled={busy} onClick={() => setNg({ dept: '', type: '', name: '', remark: '' })} className={`${big} h-24 bg-red-600 text-fs-32`}><XCircle size={36} aria-hidden /> NG</button>
                 </div>
               </div>
             )}
             {st.mes === 'TEST' && ng && (
               <div className="flex flex-col gap-2 rounded-xl border-2 border-red-400 bg-red-50 p-3">
                 <h2 className="text-fs-16 font-extrabold text-red-900">NG — {codes[0]}</h2>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <label className="flex flex-col text-fs-13 font-bold text-slate-700">Department
-                    <select className="h-11 rounded-lg border border-slate-300 bg-white px-2 text-fs-15" value={ng.dept} onChange={(e) => setNg({ ...ng, dept: e.target.value })}><option value="">—</option>{(enums.depts || []).map((d) => <option key={d}>{d}</option>)}</select>
-                  </label>
-                  <label className="flex flex-col text-fs-13 font-bold text-slate-700">Defect type
-                    <select className="h-11 rounded-lg border border-slate-300 bg-white px-2 text-fs-15" value={ng.type} onChange={(e) => setNg({ ...ng, type: e.target.value })}><option value="">—</option>{(enums.dtypes || []).map((d) => <option key={d}>{d}</option>)}</select>
-                  </label>
-                </div>
-                <label className="flex flex-col text-fs-13 font-bold text-slate-700">Defect
-                  <input list="tr-defects" className="h-11 rounded-lg border border-slate-300 px-2 text-fs-15" value={ng.name} onChange={(e) => setNg({ ...ng, name: e.target.value.slice(0, 60) })} placeholder="e.g. Spin not working" />
-                  <datalist id="tr-defects">{[...new Set((info?.last || []).map((e) => e.info?.defect?.name).filter(Boolean))].map((d) => <option key={d} value={d} />)}</datalist>
+                {(() => {
+                  const seen = [...new Set((info?.last || []).map((e) => e.info?.defect?.name).filter(Boolean))];
+                  const tiles = [...new Set([...seen, ...(COMMON_DEFECTS[st.test] || DEFAULT_DEFECTS)])].slice(0, 10);
+                  return <TouchChoice label="Defect — tap one, or type below" value={tiles.includes(ng.name) ? ng.name : null} onChange={(v) => setNg({ ...ng, name: v })} options={tiles} cols={5} tone="red" />;
+                })()}
+                <label className="flex flex-col text-fs-14 font-extrabold text-slate-800">Defect (type when it is not above)
+                  <input className="h-14 rounded-xl border-2 border-slate-300 bg-white px-3 text-fs-18" value={ng.name} onChange={(e) => setNg({ ...ng, name: e.target.value.slice(0, 60) })} placeholder="e.g. Spin not working" />
                 </label>
-                <label className="flex flex-col text-fs-13 font-bold text-slate-700">Remark
-                  <input className="h-11 rounded-lg border border-slate-300 px-2 text-fs-15" value={ng.remark} onChange={(e) => setNg({ ...ng, remark: e.target.value.slice(0, 120) })} />
+                <TouchChoice label="Department" value={ng.dept} onChange={(v) => setNg({ ...ng, dept: v })} options={enums.depts || []} cols={3} tone="red" />
+                <TouchChoice label="Defect type" value={ng.type} onChange={(v) => setNg({ ...ng, type: v })} options={enums.dtypes || []} cols={5} tone="red" />
+                <label className="flex flex-col text-fs-14 font-extrabold text-slate-800">Remark (optional)
+                  <input className="h-14 rounded-xl border-2 border-slate-300 bg-white px-3 text-fs-16" value={ng.remark} onChange={(e) => setNg({ ...ng, remark: e.target.value.slice(0, 120) })} />
                 </label>
                 <div className="flex gap-2">
-                  <button type="button" disabled={busy || !ng.name.trim()} onClick={() => send({ do: 'test', codes, result: 'NG', defect: { dept: ng.dept, type: ng.type, name: ng.name }, remark: ng.remark, values: vals })} className={`${big} h-14 flex-1 bg-red-700 text-fs-18`}>Save NG</button>
-                  <button type="button" onClick={() => setNg(null)} className="h-14 rounded-xl border border-slate-300 bg-white px-5 font-bold text-slate-700">Back</button>
+                  <button type="button" disabled={busy || !ng.name.trim()} onClick={() => send({ do: 'test', codes, result: 'NG', defect: { dept: ng.dept, type: ng.type, name: ng.name }, remark: ng.remark, values: vals })} className={`${big} h-16 flex-1 bg-red-700 text-fs-20`}>Save NG</button>
+                  <button type="button" onClick={() => setNg(null)} className="h-16 rounded-xl border-2 border-slate-300 bg-white px-6 text-fs-16 font-extrabold text-slate-700">Back</button>
                 </div>
               </div>
             )}
@@ -281,13 +289,11 @@ export default function StationPage({ fixed = null }) {
                   <ul className="list-disc pl-5 text-fs-14">{rw.open.map((n) => <li key={n.id}><b>{n.defect}</b> at {n.station} ({hm(n.at)}){n.dept ? ` · ${n.dept}` : ''}{n.dtype ? ` · ${n.dtype}` : ''}{n.remark ? ` — ${n.remark}` : ''}</li>)}</ul>
                 ) : <p className="text-fs-14 text-slate-700">No open NG on this machine.</p>}
                 <p className="text-fs-12 text-slate-600">Married: Tub {rw.children?.TUB || '—'} · Base {rw.children?.BASE || '—'} · CT {rw.children?.CT || '—'} · CP {rw.children?.CP || '—'}</p>
-                <label className="flex flex-col text-fs-13 font-bold text-slate-700">What was done
-                  <input className="h-11 rounded-lg border border-slate-300 px-2 text-fs-15" value={rw.remark} onChange={(e) => setRw({ ...rw, remark: e.target.value.slice(0, 120) })} placeholder="e.g. spin timer changed" />
+                <label className="flex flex-col text-fs-14 font-extrabold text-slate-800">What was done
+                  <input className="h-14 rounded-xl border-2 border-slate-300 bg-white px-3 text-fs-18" value={rw.remark} onChange={(e) => setRw({ ...rw, remark: e.target.value.slice(0, 120) })} placeholder="e.g. spin timer changed" />
                 </label>
                 <div className="grid gap-2 sm:grid-cols-3">
-                  <label className="flex flex-col text-fs-13 font-bold text-slate-700">Sub-assembly changed?
-                    <select className="h-11 rounded-lg border border-slate-300 bg-white px-2 text-fs-15" value={rw.swapKind} onChange={(e) => setRw({ ...rw, swapKind: e.target.value, swapNew: '' })}><option value="">No change</option>{(enums.kinds || []).map((k) => <option key={k}>{k}</option>)}</select>
-                  </label>
+                  <div className="sm:col-span-3"><TouchChoice label="Sub-assembly changed?" value={rw.swapKind} onChange={(v) => setRw({ ...rw, swapKind: v, swapNew: '' })} options={(enums.kinds || []).map((k) => [k, k === 'BASE' ? 'Base' : k === 'TUB' ? 'Tub' : k])} allowNone noneLabel="No change" cols={5} tone="amber" /></div>
                   {rw.swapKind && <div className="flex flex-col text-fs-13 font-bold text-slate-700 sm:col-span-2">New {rw.swapKind} QR (scan it)<span className="h-11 rounded-lg border border-slate-300 bg-white px-2 py-2 font-mono text-fs-15">{rw.swapNew || '—'}</span></div>}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -310,7 +316,7 @@ export default function StationPage({ fixed = null }) {
               <h2 className="mb-2 flex items-center gap-1.5 text-fs-15 font-extrabold text-slate-800"><BellRing size={16} aria-hidden /> Call (andon)</h2>
               <div className="grid grid-cols-2 gap-2">
                 {(enums.andon || []).map((t) => (
-                  <button key={t} type="button" disabled={busy} onClick={() => send({ do: 'andon', step: 'open', type: t })} className="h-12 rounded-lg bg-amber-500 font-extrabold text-white hover:bg-amber-600">{t}</button>
+                  <button key={t} type="button" disabled={busy} onClick={() => send({ do: 'andon', step: 'open', type: t })} className="lp-touch h-16 rounded-xl bg-amber-500 text-fs-18 font-extrabold text-white shadow-sm hover:bg-amber-600 active:scale-[0.98]">{t}</button>
                 ))}
               </div>
               {(info?.andon || []).map((a) => (
@@ -319,8 +325,8 @@ export default function StationPage({ fixed = null }) {
                   <div className="text-slate-700">{(a.esc?.notify || []).map((n) => `${n.name}${n.phone ? ` ${n.phone}` : ''}`).join(' → ') || '—'}</div>
                   {a.esc?.next && <div className="text-fs-12 text-slate-600">Next: {a.esc.next.name} in {a.esc.next.inMin} min</div>}
                   <div className="mt-1 flex gap-2">
-                    {!a.ack_at && <button type="button" onClick={() => send({ do: 'andon', step: 'ack', id: a.id })} className="rounded-md bg-slate-700 px-2 py-1 font-bold text-white">Taken</button>}
-                    <button type="button" onClick={() => send({ do: 'andon', step: 'close', id: a.id })} className="rounded-md bg-emerald-600 px-2 py-1 font-bold text-white">Solved</button>
+                    {!a.ack_at && <button type="button" onClick={() => send({ do: 'andon', step: 'ack', id: a.id })} className="h-12 flex-1 rounded-lg bg-slate-700 px-3 text-fs-16 font-extrabold text-white">Taken</button>}
+                    <button type="button" onClick={() => send({ do: 'andon', step: 'close', id: a.id })} className="h-12 flex-1 rounded-lg bg-emerald-600 px-3 text-fs-16 font-extrabold text-white">Solved</button>
                   </div>
                 </div>
               ))}

@@ -7147,3 +7147,6 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .lp-tr-status{transition:background-color .15s}
 .bg-amber-600{background-color:#d97706}
 @media (min-width:40rem){.sm\:col-span-4{grid-column:span 4/span 4}}
+/* 08-12-2026: Supervisor desk */
+.bg-indigo-700{background-color:#4338ca}.border-0{border-width:0}.max-h-\[78vh\]{max-height:78vh}.pr-3{padding-right:.75rem}.rounded-t-lg{border-top-left-radius:.5rem;border-top-right-radius:.5rem}
+@media (min-width:64rem){.lg\:grid-cols-\[260px_minmax\(0\,1fr\)\]{grid-template-columns:260px minmax(0,1fr)}}

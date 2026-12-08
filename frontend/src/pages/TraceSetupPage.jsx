@@ -133,7 +133,9 @@ export default function TraceSetupPage() {
           <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 h-5 w-5" checked={draft.rules.strictParts} onChange={(e) => setRows('rules', { ...draft.rules, strictParts: e.target.checked })} />
             <span><b>Strict part check</b> — a part with no rule for its model is refused (off: accepted and marked "not checked").</span></label>
           <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 h-5 w-5" checked={draft.rules.strictPlan} onChange={(e) => setRows('rules', { ...draft.rules, strictPlan: e.target.checked })} />
-            <span><b>Strict plan check</b> — a QR is generated only for a model in today's Assembly plan of the line.</span></label>
+            <span><b>Strict plan check</b> — a QR / barcode is generated only for a model in today's plan (the sub-assembly plan of the Supervisor desk, else the Assembly plan of the line).</span></label>
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 h-5 w-5" checked={!!draft.rules.stopAtPlan} onChange={(e) => setRows('rules', { ...draft.rules, stopAtPlan: e.target.checked })} />
+            <span><b>Stop at plan</b> — no more QR / barcode for a model once its plan of the day is made (the supervisor raises the plan).</span></label>
           <label className="flex items-center gap-2"><span className="font-bold">NG in one hour at one station that call Quality (0 = off)</span>
             <input type="number" min="0" max="50" className={`${cell} w-20 text-right`} value={draft.rules.ngRepeat} onChange={(e) => setRows('rules', { ...draft.rules, ngRepeat: Number(e.target.value) })} /></label>
           <label className="flex items-center gap-2"><span className="font-bold">FG serial prefix</span>

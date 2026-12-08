@@ -350,6 +350,9 @@ export const api = {
   traceAndon: (opts) => get('trace.php', { andon: 1 }, { noCache: true, ...opts }),
   traceKpi: (start, end, lines, opts) => get('trace.php', { kpi: 1, start, end, lines: lines ? lines.join(',') : undefined }, { noCache: true, ...opts }),
   traceUnits: (line, day, status, opts) => get('trace.php', { units: 1, line, day, status }, { noCache: true, ...opts }),
+  // 08-12-2026: the supervisor's sub-assembly plan of a line-day
+  traceSubplan: (line, day, opts) => get('trace.php', { subplan: 1, line, day }, { noCache: true, ...opts }),
+  saveTraceSubplan: (line, day, kinds) => post('trace.php', {}, { action: 'subplan', line, day, kinds }),
   traceXml: async (code) => {
     const res = await fetch(`${BASE}/trace.php?xml=${encodeURIComponent(code)}`, { headers: authHeader() });
     if (res.status === 401) clearAuth();

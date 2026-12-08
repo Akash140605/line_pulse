@@ -8,7 +8,7 @@
  *   theme             colours, line colours, fonts, text size (utils/themeEngine.js)
  * normalizeUi() mirrors backend/lib/ui.php (ui_clean), so the screens behave the same before the first save.
  */
-import { Barcode, ScanLine, Search, Activity,
+import { UserCog, Barcode, ScanLine, Search, Activity,
   LayoutDashboard, Radio, Building2, Clock, LineChart, Target, ClipboardList, FileSpreadsheet, Boxes, Sparkles, Filter, ShieldAlert, TrendingUp, ListOrdered, ClipboardCheck, Crosshair, Gauge, Timer, Wrench, LayoutGrid, ShieldCheck, CalendarDays, BarChart3, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers,
   Database,
 } from 'lucide-react';
@@ -71,6 +71,7 @@ export const MGMT_CATALOG = [
   { id: 'kpiqual', label: 'KPI · Quality', icon: ShieldCheck, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 12–17: FPY, rejection %, rework %, defect Pareto, RCA closure and COPQ (with the scrap entry).' },
   { id: 'kpitest', label: 'KPI · Testing & traceability', icon: Barcode, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 18–23: serial traceability, child part poka-yoke, function / HVIR / leak test results and FPA / LPA — with their entries.' },
   // 08-12-2026: unit traceability — station scan (station PC), search, live line with escalation (setup: admin only)
+  { id: 'trsup', label: 'Supervisor desk', icon: UserCog, color: 'text-sky-300', kind: 'main', about: 'Traceability supervisor: every MES station of the line from one PC, the CP / CT / Base / Tub plans and the Assembly plan, and how traceability works.' },
   { id: 'trlive', label: 'Live line (traceability)', icon: Activity, color: 'text-sky-300', kind: 'main', about: 'One line live: every MES station with OK / NG / refused scans, FPY, WIP and time against CT, the open andon calls with their escalation level and who is called next.' },
   { id: 'station', label: 'Station scan', icon: ScanLine, color: 'text-sky-300', kind: 'main', about: 'The page of an MES station PC (touch monitor + scanner): generate QR, scan parts, marry, test OK / NG, rework, labels, packing, andon call.' },
   { id: 'trace', label: 'Traceability search', icon: Search, color: 'text-sky-300', kind: 'main', about: 'Any QR or serial → the machine, its Tub / Base / CT / CP, every part, test, NG, rework and label with time and operator.' },
@@ -93,7 +94,7 @@ export const RETIRED_PAGES = new Set(['rejan', 'rejection']);
 export const MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2'];
 /** 24-11-2026: the review pages of management, switched on once for a Setup saved before (mgmtV < 2) — mirrors UI_MGMT_REVIEW in ui.php */
 export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour'];
-export const ADMIN_IDS = ['mntsys', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
+export const ADMIN_IDS = ['trsup', 'mntsys', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
 export const KPI_LIST = [
   ['produced', 'Produced'], ['plan', 'Plan so far'], ['achievement', 'Achievement %'], ['short', 'Short qty'], ['lost', 'Lost time'], ['running', 'Lines running / ₹ loss'],
 ];
@@ -221,7 +222,7 @@ export const FOLDER_DEFAULT = [
   { name: 'Performance', ids: ['pdash', 'olep', 'hourly', 'analysis', 'distribution', 'stdcycle', 'control', 'trends'] },
   { name: 'Quality', ids: ['qdash', 'oleq', 'rca', 'capaday', 'capatrack', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection'] },
   { name: 'KPI', ids: ['kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'mpwsys', 'kpisetup'] },   // 05-12-2026: the 38 KPIs of the plant's list, by area
-  { name: 'Traceability', ids: ['trlive', 'station', 'trace', 'trsetup'] },   // 08-12-2026: unit traceability
+  { name: 'Traceability', ids: ['trsup', 'trlive', 'station', 'trace', 'trsetup'] },   // 08-12-2026: unit traceability
   { name: 'Analysis', ids: ['ai', 'pareto', 'models', 'explorer', 'universe'] },
   { name: 'Targets', ids: ['master', 'linetargets', 'targetcheck', 'targets', 'methodplan'] },
   { name: 'Reports', ids: ['kpidash', 'reports', 'custprod', 'serials', 'repcmp', 'formulas', 'setup', 'tunnel'] },

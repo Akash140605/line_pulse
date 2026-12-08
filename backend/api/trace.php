@@ -10,10 +10,12 @@
  * GET ?kpi=1&start&end                  → KPI Sr 18–22 from the scans of the login's lines
  * GET ?xml=SERIAL                       → the XML of the label station (text/xml)
  * GET ?units=1&line&day[&status]        → units of a day (list)
+ * GET ?subplan=1&line&day               → the sub-assembly plans of a line-day, the Assembly plan (one row per model), made per kind
+ * POST {action:'subplan', line, day, kinds:{CP:[…],…}} → the supervisor (page "Supervisor desk") or the admin: the kinds sent are replaced
  * POST {action:'setup', stations?, parts?, labels?, esc?, rules?}   → admin: the lists sent are replaced
  * POST {action:'layout', line, from?}   → admin: the stations of a line = the layout (from = copy from another line)
  * POST {action:'do', station, line, …}  → a station action (generate · scan · marry · test · route · rework · label · pack · andon):
- *                                          the admin, or a line login with the page "Station scan" (or "Live line" for andon) of its line
+ *                                          the admin, or a line login with the page "Station scan" or "Supervisor desk" (or "Live line" for andon) of its line
  */
 declare(strict_types=1);
 ini_set('display_errors', '0');
@@ -26,6 +28,8 @@ require_once __DIR__ . '/../lib/trace.php';
 
 header('Content-Type: application/json; charset=utf-8');
 $isAdmin = !$me || ($me['role'] ?? '') === 'admin';
+/** 08-12-2026: the supervisor — a management login with the page "Supervisor desk" (trsup) — or the admin */
+function tr_is_sup(?array $me, bool $isAdmin): bool { return $isAdmin || (($me['role'] ?? '') === 'management' && in_array('trsup', tr_own_pages($me), true)); }
 
 function tr_own_pages(?array $me): array
 {
@@ -74,7 +78,7 @@ try {
             if ($st['mes'] === 'QR_GEN') foreach (tr_q($a, 'SELECT model, COUNT(*) n FROM tr_unit WHERE line = ? AND kind = ? AND substr(born_at, 1, 10) = ? GROUP BY model', [$line, $st['gen'], $day]) as $r) $made[$r['model']] = (int)$r['n'];
             $andon = array_values(array_filter(tr_andons($a, $setup, [$line]), fn($x) => $x['station'] === $st['code']));
             $dbOk = (bool)tr_one($a, 'SELECT 1 ok');
-            tr_send(['health' => ['db' => $dbOk, 'dbFile' => basename(tr_db_file()), 'server' => tr_now()], 'station' => $st, 'plan' => tr_plan_rows($line), 'made' => (object)$made, 'today' => $cnt, 'last' => $last, 'andon' => $andon,
+            tr_send(['health' => ['db' => $dbOk, 'dbFile' => basename(tr_db_file()), 'server' => tr_now()], 'station' => $st, 'plan' => $st['mes'] === 'QR_GEN' ? ($gp = tr_gen_plan($line, $st['gen']))['rows'] : tr_plan_merged($line), 'planSrc' => $st['mes'] === 'QR_GEN' ? $gp['src'] : 'assembly', 'made' => (object)$made, 'today' => $cnt, 'last' => $last, 'andon' => $andon,
                 'enums' => ['andon' => TR_ANDON, 'depts' => TR_DEPTS, 'dtypes' => TR_DTYPES, 'kinds' => TR_KINDS], 'now' => tr_now()]);
         }
         if (isset($_GET['search'])) {
@@ -115,6 +119,13 @@ try {
             if (!empty($_GET['status'])) { $w = ' AND status = ?'; $p[] = strtoupper((string)$_GET['status']); }
             tr_send(['units' => tr_q(tr_db(), "SELECT * FROM tr_unit WHERE line = ? AND substr(born_at, 1, 10) = ?$w ORDER BY born_at DESC LIMIT 3000", $p)]);
         }
+        if (isset($_GET['subplan'])) {
+            $line = (int)($_GET['line'] ?? 0); $day = (string)($_GET['day'] ?? tr_today());
+            if (!auth_line_ok($line) || !preg_match($ymd, $day)) store_fail(400, 'line and day needed');
+            $made = [];
+            foreach (tr_q(tr_db(), 'SELECT kind, model, COUNT(*) n FROM tr_unit WHERE line = ? AND substr(born_at, 1, 10) = ? GROUP BY kind, model', [$line, $day]) as $r) $made[$r['kind']][$r['model']] = (int)$r['n'];
+            tr_send(['sub' => tr_subplan_get($line, $day), 'assembly' => tr_plan_merged($line, $day), 'made' => (object)$made, 'kinds' => TR_KINDS, 'can' => tr_is_sup($me, $isAdmin), 'day' => $day, 'now' => tr_now()]);
+        }
         store_fail(400, 'Nothing asked');
     }
 
@@ -152,13 +163,22 @@ try {
         }, []);
         tr_send(['ok' => true, 'setup' => tr_setup()]);
     }
+    if ($act === 'subplan') {   // 08-12-2026: the supervisor's sub-assembly plan of a line-day
+        if (!tr_is_sup($me, $isAdmin)) store_fail(403, 'Only the supervisor (page "Supervisor desk") or the admin enters the sub-assembly plan.');
+        $line = (int)($body['line'] ?? 0); $day = (string)($body['day'] ?? '');
+        if (!auth_line_ok($line)) store_fail(403, "This login cannot use Line $line.");
+        if (!preg_match($ymd, $day)) store_fail(400, 'day must be YYYY-MM-DD');
+        if (!is_array($body['kinds'] ?? null)) store_fail(400, 'kinds must be a list per sub-assembly');
+        $who = (string)($me['display'] ?? $me['user'] ?? 'admin');
+        tr_send(['ok' => true, 'sub' => tr_subplan_save($line, $day, $body['kinds'], $who)]);
+    }
     if ($act === 'do') {
         $line = (int)($body['line'] ?? 0);
         if (!auth_line_ok($line)) store_fail(403, "This login cannot use Line $line.");
         if (!$isAdmin) {
             $own = tr_own_pages($me);
             $isAndon = ($body['do'] ?? '') === 'andon';
-            if (($me['role'] ?? '') !== 'management' || !(in_array('station', $own, true) || ($isAndon && (in_array('trlive', $own, true) || in_array('mntsys', $own, true)))))
+            if (($me['role'] ?? '') !== 'management' || !(in_array('station', $own, true) || in_array('trsup', $own, true) || ($isAndon && (in_array('trlive', $own, true) || in_array('mntsys', $own, true)))))
                 store_fail(403, 'This login may not scan at the stations (Setup → Users: give it the page "Station scan").');
         }
         $in = $body; $in['action'] = (string)($body['do'] ?? '');

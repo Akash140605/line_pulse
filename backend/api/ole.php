@@ -483,13 +483,24 @@ $isAdmin = $me && ($me['role'] ?? '') === 'admin';
 try {
     $action = (string)($body['action'] ?? '');
     if ($action === 'plan') {   // 30-11-2026: the day's assembly plan (admin): rows replace that day's plan; clear removes it
-        if (!$isAdmin) store_fail(403, 'Only the admin can enter the assembly plan.');
+        // 08-12-2026 (plant): the traceability supervisor (a management login with the page "Supervisor desk") updates the plan too,
+        // only the rows of its own lines
+        $pOwn = $isAdmin ? [] : array_values(array_map('strval', (array)($me['pages'] ?? [])));
+        $planSup = !$isAdmin && $me && ($me['role'] ?? '') === 'management' && in_array('trsup', $pOwn, true);
+        if (!$isAdmin && !$planSup) store_fail(403, 'Only the admin or the supervisor (page Supervisor desk) can enter the assembly plan.');
         $date = (string)($body['date'] ?? '');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) store_fail(400, 'date is needed');
         $in = $body['rows'] ?? [];
         if (!is_array($in) || count($in) > 300) store_fail(400, 'At most 300 plan rows a day');
         $rows = [];
         foreach ($in as $r) { $x = ole_plan_row($r); if ($x) $rows[] = $x; }
+        if ($planSup) {   // the supervisor changes only the rows of its own lines; the other lines' rows stay as they are
+            $rows = array_values(array_filter($rows, fn($r) => auth_line_ok((int)$r['line'])));
+            $old = store_read('ole_plan', ['plans' => []])['plans'][$date] ?? [];
+            foreach ((array)($old['rows'] ?? []) as $r) if (!auth_line_ok((int)($r['line'] ?? 0))) $rows[] = $r;
+            foreach ((array)($old['totals'] ?? []) as $l => $v) if (!auth_line_ok((int)$l) && !isset($body['totals'][$l])) $body['totals'][$l] = $v;
+            if (!empty($body['clear'])) { unset($body['clear']); $rows = array_values(array_filter($rows, fn($r) => !auth_line_ok((int)$r['line']))); }
+        }
         // 30-11-2026: the sheet's own total of each line (optional): line 1–99 → pieces
         $tot = [];
         foreach ((is_array($body['totals'] ?? null) ? $body['totals'] : []) as $l => $v) { if (preg_match('/^[1-9]\d?$/', (string)$l) && is_numeric($v) && (int)$v > 0 && (int)$v <= 1000000) $tot[(string)$l] = (int)$v; }

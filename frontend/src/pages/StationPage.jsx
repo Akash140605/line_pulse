@@ -17,9 +17,14 @@ const big = 'inline-flex items-center justify-center gap-2 rounded-xl px-5 font-
 const VALUES = { HVIR1: ['HV kV', 'IR MΩ', 'Leakage mA'], HVIR2: ['HV kV', 'IR MΩ', 'Leakage mA'], FT: [], LQC: [] };
 const hm = (t) => String(t || '').slice(11, 19);
 
-export default function StationPage() {
+/**
+ * 08-12-2026: `fixed` = { line, code, operator } — the Supervisor desk drives the page: the station is chosen there (not kept
+ * in this browser), no "choose the station" screen and no Station button
+ */
+export default function StationPage({ fixed = null }) {
   const me = useAuth();
-  const [pick, setPick] = useState(load);            // { line, code, operator, autoPrint }
+  const [pick0, setPick] = useState(load);            // { line, code, operator, autoPrint }
+  const pick = fixed ? { ...pick0, line: fixed.line, code: fixed.code, operator: fixed.operator ?? pick0.operator } : pick0;
   const [setup, setSetup] = useState(null);
   const [info, setInfo] = useState(null);             // GET ?station
   const [err, setErr] = useState('');
@@ -32,7 +37,8 @@ export default function StationPage() {
   const [vals, setVals] = useState({});
   const [rw, setRw] = useState(null);                 // rework: open list + form
   const [carton, setCarton] = useState('');
-  const [choose, setChoose] = useState(!load().code);
+  const [choose0, setChoose] = useState(!load().code);
+  const choose = fixed ? false : choose0;
   const inp = useRef(null);
   // 08-12-2026 (plant): status of the station — network, MES database, scanner
   const [lastOk, setLastOk] = useState(0);
@@ -44,6 +50,8 @@ export default function StationPage() {
   const line = Number(pick.line || 0);
   const st = info?.station;
 
+  // the desk switched to another station: start clean
+  useEffect(() => { if (fixed) { setInfo(null); setRes(null); setCodes([]); setFirstAt(0); setNg(null); setVals({}); setRw(null); setCarton(''); setModel(''); } }, [fixed?.line, fixed?.code]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api.traceSetup().then(setSetup).catch((x) => setErr(`Setup not read: ${x.message}`)); }, []);
   const refresh = useCallback(async () => {
     if (!pick.code || !line) return;
@@ -151,7 +159,7 @@ export default function StationPage() {
           <span className="rounded-full bg-red-500/40 px-3 py-1 font-bold">NG {today.NG || 0}</span>
           <span className="rounded-full bg-amber-500/40 px-3 py-1 font-bold">Refused {today.REFUSED || 0}</span>
           {pick.operator && <span className="font-semibold">{pick.operator}</span>}
-          <button type="button" onClick={() => setChoose(true)} className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-3 py-1.5 font-bold hover:bg-white/25"><Settings2 size={15} aria-hidden /> Station</button>
+          {!fixed && <button type="button" onClick={() => setChoose(true)} className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-3 py-1.5 font-bold hover:bg-white/25"><Settings2 size={15} aria-hidden /> Station</button>}
         </div>
       </header>
       {err && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">{err}</p>}
@@ -199,15 +207,15 @@ export default function StationPage() {
 
             {st.mes === 'QR_GEN' && (
               <div className="rounded-xl border border-slate-200 bg-white p-3">
-                <h2 className="mb-2 text-fs-15 font-extrabold text-slate-800">Today's plan of Line {line} — choose the model</h2>
+                <h2 className="mb-2 text-fs-15 font-extrabold text-slate-800">{info?.planSrc === 'sub' ? `Today's ${st.gen} sub-assembly plan` : `Today's plan of Line ${line}`} — choose the model</h2>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {planRows.map((p, i) => (
                     <button key={`${p.model}${i}`} type="button" onClick={() => setModel(p.model)} className={`rounded-lg border px-3 py-2 text-left ${model === p.model ? 'border-blue-600 bg-blue-50' : 'border-slate-300'}`}>
                       <span className="block font-bold text-slate-900">{p.model}</span>
-                      <span className="block text-fs-12 text-slate-600">{p.customer} · {p.code} · made {made[p.model] || 0} of {p.plan}</span>
+                      <span className={`block text-fs-12 ${p.plan > 0 && (made[p.model] || 0) >= p.plan ? 'font-bold text-emerald-700' : 'text-slate-600'}`}>{[p.customer, p.code].filter(Boolean).join(' · ')}{p.customer || p.code ? ' · ' : ''}made {made[p.model] || 0} of {p.plan}{p.plan > 0 && (made[p.model] || 0) >= p.plan ? ' ✓ plan done' : ''}</span>
                     </button>
                   ))}
-                  {!planRows.length && <p className="text-fs-14 text-amber-800">No Assembly plan for today on Line {line}. Enter the plan first (Entry → Assembly plan).</p>}
+                  {!planRows.length && <p className="text-fs-14 text-amber-800">No plan for today on Line {line}. The supervisor enters it (Supervisor desk → Plans) or the Assembly plan (Entry → Assembly plan).</p>}
                 </div>
                 <button type="button" disabled={busy || !model || (st.gen === 'BASE' && !codes.length)} onClick={() => send({ do: 'generate', model, codes })} className={`${big} mt-3 h-14 w-full bg-blue-700 text-fs-20`}>
                   <Printer size={22} aria-hidden /> Generate {st.gen} {codeWord(st.gen)}{st.gen === 'BASE' ? ' (with the capacitor)' : ''}

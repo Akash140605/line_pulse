@@ -222,6 +222,8 @@ export const linesText = (lines) => (!lines?.length || lines.length >= ALL_LINE_
 export const PRESETS = [
   // a supervisor fills the morning entry, the loss entry and the RCA of its lines (the admin ticks the lines)
   { label: 'Supervisor', user: 'supervisor', display: 'Supervisor', lines: [], oleEdit: true, pages: ['daily', 'live', 'oleentry', 'qentry', 'rca'] },
+  // 08-12-2026: the traceability supervisor — the desk (all stations, plans), live line, station scan and search (the admin ticks the lines)
+  { label: 'Traceability supervisor', user: 'trsup', display: 'Traceability supervisor', lines: [], oleEdit: false, pages: ['trsup', 'trlive', 'station', 'trace'] },
   { label: 'Management (loss analysis)', user: 'management', display: 'Management', lines: [], oleEdit: false, pages: ['lossan', 'rejan', 'rwkan', 'dash', 'oleview', 'olecal', 'losses', 'rca'] },
   { label: 'Line 1 & 2', user: 'line12', display: 'Line 1 & 2', lines: ['1', '2'], oleEdit: true },
   { label: 'Line 3 & 4', user: 'line34', display: 'Line 3 & 4', lines: ['3', '4'], oleEdit: true },

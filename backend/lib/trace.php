@@ -8,7 +8,12 @@
  *   parts      child part rules (poka-yoke): model, part, pattern (prefixes "1MD,1VS" or a regex "/^SP\d+$/")
  *   labels     per model: MRP ₹, BEE star, capacity (MP50 / MP57 labels)
  *   esc        escalation matrix: type, level 1..3, afterMin, name, role, phone
- *   rules      strictParts (refuse a part without a rule), strictPlan (refuse a model not in today's plan), ngRepeat (n NG in 60 min → andon)
+ *   rules      strictParts (refuse a part without a rule), strictPlan (refuse a model not in today's plan), ngRepeat (n NG in 60 min → andon),
+ *              stopAtPlan (08-12-2026: refuse a QR / barcode once the model's plan qty of the day is made)
+ *
+ * The sub-assembly plan (08-12-2026, plant: "sub assy ka alag plan, supervisor update kare, uske according chale") lives in the
+ * store 'trace_plan': plans[date][line][CP|CT|BASE|TUB] = [{model, code, plan}] — entered by the supervisor. A QR station
+ * offers the models of its kind's plan; a kind without its own plan follows the Assembly plan of the line (models merged).
  *
  * Unit data (many rows a day) live in their own SQLite file backend/data/trace/trace.sqlite — the software's own file;
  * a line database or the plant SQL Server is never written:
@@ -204,7 +209,7 @@ function tr_esc_default(): array
 function tr_rules_clean($r): array
 {
     $r = is_array($r) ? $r : [];
-    return ['strictParts' => !empty($r['strictParts']), 'strictPlan' => !empty($r['strictPlan']),
+    return ['strictParts' => !empty($r['strictParts']), 'strictPlan' => !empty($r['strictPlan']), 'stopAtPlan' => !empty($r['stopAtPlan']),
         'ngRepeat' => is_numeric($r['ngRepeat'] ?? null) ? max(0, min(50, (int)$r['ngRepeat'])) : 3,
         'fgPrefix' => tr_code($r['fgPrefix'] ?? '') ?: ''];
 }
@@ -340,6 +345,75 @@ function tr_plan_rows(int $line, ?string $date = null): array
     return $o;
 }
 
+/** 08-12-2026: the Assembly plan of a line with one row per model (a model in two segments / customers: plans added) */
+function tr_plan_merged(int $line, ?string $date = null): array
+{
+    $o = [];
+    foreach (tr_plan_rows($line, $date) as $r) {
+        $k = strtoupper($r['model']);
+        if (!isset($o[$k])) $o[$k] = $r; else { $o[$k]['plan'] += $r['plan']; if ($r['customer'] !== '' && stripos($o[$k]['customer'], $r['customer']) === false) $o[$k]['customer'] = trim($o[$k]['customer'] . ', ' . $r['customer'], ', '); }
+    }
+    return array_values($o);
+}
+
+/** one kind's sub-assembly plan rows as typed by the supervisor: one row per model, plan 1 … 9999, at most 100 rows */
+function tr_subplan_clean($rows): array
+{
+    $o = [];
+    foreach ((array)$rows as $r) {
+        $r = (array)$r;
+        $model = tr_txt($r['model'] ?? '', 60);
+        if ($model === '') continue;
+        $plan = (int)($r['plan'] ?? 0);
+        if ($plan < 0 || $plan > 9999) throw new InvalidArgumentException("$model: plan must be 0 … 9999");
+        $k = strtoupper($model);
+        if (isset($o[$k])) throw new InvalidArgumentException("$model is twice in the plan");
+        $o[$k] = ['model' => $model, 'code' => tr_txt($r['code'] ?? '', 40), 'plan' => $plan];
+        if (count($o) > 100) throw new InvalidArgumentException('At most 100 models in one plan');
+    }
+    return array_values($o);
+}
+
+/** the sub-assembly plans of a line-day as saved: [kind => rows] (+ by / at) */
+function tr_subplan_get(int $line, string $date): array
+{
+    $p = store_read('trace_plan', ['plans' => []])['plans'][$date][(string)$line] ?? [];
+    $o = [];
+    foreach (TR_KINDS as $k) if (isset($p[$k]) && is_array($p[$k])) $o[$k] = array_values($p[$k]);
+    return ['kinds' => $o, 'by' => (string)($p['by'] ?? ''), 'at' => (string)($p['at'] ?? '')];
+}
+
+/** saves the sub-assembly plans of a line-day (only the kinds sent are replaced; an empty list removes that kind's plan) */
+function tr_subplan_save(int $line, string $date, array $kinds, string $by): array
+{
+    $clean = [];
+    foreach ($kinds as $k => $rows) {
+        $k = strtoupper((string)$k);
+        if (!in_array($k, TR_KINDS, true)) throw new InvalidArgumentException("Unknown sub-assembly $k");
+        $clean[$k] = tr_subplan_clean($rows);
+    }
+    store_update('trace_plan', function (array $d) use ($line, $date, $clean, $by) {
+        $pl = $d['plans'] ?? [];
+        $cur = $pl[$date][(string)$line] ?? [];
+        foreach ($clean as $k => $rows) { if ($rows) $cur[$k] = $rows; else unset($cur[$k]); }
+        $cur['by'] = $by; $cur['at'] = tr_now();
+        $pl[$date][(string)$line] = $cur;
+        ksort($pl);
+        if (count($pl) > 120) $pl = array_slice($pl, -120, null, true);   // about four months kept
+        return ['plans' => $pl];
+    }, ['plans' => []]);
+    return tr_subplan_get($line, $date);
+}
+
+/** the plan a QR station of `kind` works to: its own sub-assembly plan, else the line's Assembly plan (src says which) */
+function tr_gen_plan(int $line, string $kind, ?string $date = null): array
+{
+    $date = $date ?? tr_today();
+    $own = tr_subplan_get($line, $date)['kinds'][$kind] ?? [];
+    if ($own) return ['src' => 'sub', 'rows' => array_map(fn($r) => $r + ['customer' => ''], $own)];
+    return ['src' => 'assembly', 'rows' => tr_plan_merged($line, $date)];
+}
+
 function tr_part_ok(string $qr, string $pattern): bool
 {
     if ($pattern !== '' && $pattern[0] === '/') return (bool)@preg_match($pattern, $qr);
@@ -423,10 +497,15 @@ function tr_do_generate(PDO $a, array $setup, array $st, int $line, array $in, a
     if ($st['mes'] !== 'QR_GEN') throw new InvalidArgumentException('This station does not generate QR codes.');
     $model = tr_txt($in['model'] ?? '', 60);
     if ($model === '') throw new InvalidArgumentException('Choose the model first.');
-    $plan = tr_plan_rows($line);
-    $pr = null; foreach ($plan as $p) if (strcasecmp($p['model'], $model) === 0) { $pr = $p; break; }
-    if (!$pr && $setup['rules']['strictPlan']) throw new TrRefused("$model is not in today's Assembly plan of Line $line", 'NOT_IN_PLAN');
     $kind = $st['gen'];
+    $gp = tr_gen_plan($line, $kind);
+    $pr = null; foreach ($gp['rows'] as $p) if (strcasecmp($p['model'], $model) === 0) { $pr = $p; break; }
+    $pname = $gp['src'] === 'sub' ? "today's $kind sub-assembly plan" : "today's Assembly plan";
+    if (!$pr && $setup['rules']['strictPlan']) throw new TrRefused("$model is not in $pname of Line $line", 'NOT_IN_PLAN');
+    if ($pr && $setup['rules']['stopAtPlan'] && (int)$pr['plan'] > 0) {
+        $done = (int)(tr_one($a, 'SELECT COUNT(*) c FROM tr_unit WHERE line = ? AND kind = ? AND model = ? AND substr(born_at, 1, 10) = ?', [$line, $kind, $pr['model'], tr_today()])['c'] ?? 0);
+        if ($done >= (int)$pr['plan']) throw new TrRefused("{$pr['model']}: the plan of $done is already made ($pname) — the supervisor can raise the plan", 'PLAN_DONE');
+    }
     $day = date('ymd', strtotime(tr_now()));
     $n = tr_next($a, "$kind|$line|$day");
     $serial = sprintf('%s%d-%s-%04d', $kind, $line, $day, $n);

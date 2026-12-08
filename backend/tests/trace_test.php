@@ -150,6 +150,26 @@ ok('KPI with no scans in the period: null', tr_kpi([2], '2020-01-01', '2020-01-0
 ok('escalation rule: a level 5 is refused', bad(fn() => tr_esc_clean(['type' => 'Quality', 'level' => 5, 'name' => 'x'])) === 'Level must be 1 … 4');
 ok('part rule: a bad regex is refused', str_contains(bad(fn() => tr_part_rule_clean(['model' => 'x', 'part' => 'CAPACITOR', 'pattern' => '/[/'])), 'not a valid regex'));
 
+// 08-12-2026: the supervisor's sub-assembly plan
+ok('assembly plan merged per model', count(tr_plan_merged(2)) === 2);
+ok('no CT plan: the CT station works to the Assembly plan', tr_gen_plan(2, 'CT')['src'] === 'assembly');
+ok('sub-plan: a model twice is refused', str_contains(bad(fn() => tr_subplan_clean([['model' => 'A', 'plan' => 5], ['model' => 'a', 'plan' => 6]])), 'twice'));
+ok('sub-plan: a plan over 9999 is refused', str_contains(bad(fn() => tr_subplan_clean([['model' => 'A', 'plan' => 10000]])), '0 … 9999'));
+ok('sub-plan: an unknown kind is refused', str_contains(bad(fn() => tr_subplan_save(2, $T, ['XX' => []], 'sup')), 'Unknown'));
+$sp = tr_subplan_save(2, $T, ['CT' => [['model' => 'CT-ONLY-MODEL', 'code' => 'CTX', 'plan' => 2]]], 'Supervisor');
+ok('sub-plan saved for CT with who / when', ($sp['kinds']['CT'][0]['plan'] ?? 0) === 2 && $sp['by'] === 'Supervisor' && $sp['at'] !== '', $sp);
+ok('CT station now works to its own plan', tr_gen_plan(2, 'CT')['src'] === 'sub' && tr_gen_plan(2, 'CT')['rows'][0]['model'] === 'CT-ONLY-MODEL');
+ok('CP plan untouched (still the Assembly plan)', tr_gen_plan(2, 'CP')['src'] === 'assembly');
+store_update('trace_setup', fn($d) => ['rules' => ['strictPlan' => true, 'stopAtPlan' => true, 'ngRepeat' => 2]] + $d, []);
+$r = $do(['station' => 'CT-MP1', 'action' => 'generate', 'model' => $M]);
+ok('strict plan: a model not in the CT plan is refused', !$r['ok'] && $r['why'] === 'NOT_IN_PLAN' && str_contains($r['msg'], 'CT sub-assembly plan'), $r);
+$r1 = $do(['station' => 'CT-MP1', 'action' => 'generate', 'model' => 'CT-ONLY-MODEL']); $r2 = $do(['station' => 'CT-MP1', 'action' => 'generate', 'model' => 'CT-ONLY-MODEL']);
+ok('CT units made to its plan (2 of 2)', $r1['ok'] && $r2['ok'] && $r2['plan'] === 2 && $r2['made'] === 2, [$r1, $r2]);
+$r = $do(['station' => 'CT-MP1', 'action' => 'generate', 'model' => 'CT-ONLY-MODEL']);
+ok('stop at plan: the third is refused PLAN_DONE', !$r['ok'] && $r['why'] === 'PLAN_DONE', $r);
+tr_subplan_save(2, $T, ['CT' => []], 'Supervisor');
+ok('an empty list removes the CT plan', tr_gen_plan(2, 'CT')['src'] === 'assembly');
+
 array_map('unlink', glob("$dir/*") ?: []); @rmdir($dir);
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
 exit($fail ? 1 : 0);

@@ -117,7 +117,7 @@ function ModelBreakdown({ r, unit, co }) {
     <div className="flex flex-wrap items-start gap-3 py-1" data-testid="models-breakdown">
       <div className="max-h-72 overflow-auto">
         <table className="border-collapse text-fs-13 tabular-nums" aria-label={`Models of ${r.name}`}>
-          <thead className="sticky top-0"><tr><th className={`${th} w-8 text-center`}>#</th><th className={th}>Company</th><th className={th}>Model</th><th className={`${th} text-right`}>{unit === 'min' ? 'Time' : 'Qty'}</th><th className={`${th} text-right`}>Share</th></tr></thead>
+          <thead className="sticky top-0"><tr><th className={`${th} w-8 text-center`}>#</th><th className={th}>Company</th><th className={th}>Model</th><th className={`${th} text-right`}>{unit === 'min' ? 'Time' : 'Qty'}</th><th className={`${th} text-right`}>Contribution</th></tr></thead>
           <tbody>{ms.map((m, i) => (
             <tr key={m.name} className={i % 2 ? 'bg-[#F7F9FC]' : 'bg-white'}>
               <td className={`${td} text-center text-[#777]`}>{i + 1}</td>
@@ -477,7 +477,7 @@ function PeriodDrawer({ title, ids, R, reasons, onClose, onPickDay, onOpenLine =
               {tab === 'loss' && (!lossRows.length ? <p className="text-fs-14 text-slate-600">No loss entered for this period.</p> : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-fs-14 tabular-nums" aria-label="Loss reasons">
-                    <thead><tr className="border-b-2 border-slate-300 text-left text-fs-12 text-slate-600">{['#', 'Reason', 'Model', 'Department', ...(many ? ids.map((l) => `Line ${l}`) : []), 'Time', 'Share'].map((h, i) => <th key={h} className={`${th} ${i > 3 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+                    <thead><tr className="border-b-2 border-slate-300 text-left text-fs-12 text-slate-600">{['#', 'Reason', 'Model', 'Department', ...(many ? ids.map((l) => `Line ${l}`) : []), 'Time', 'Contribution'].map((h, i) => <th key={h} className={`${th} ${i > 3 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
                     <tbody>
                       {lossRows.map((x, i) => (
                         <tr key={x.k} className="border-b border-slate-100">

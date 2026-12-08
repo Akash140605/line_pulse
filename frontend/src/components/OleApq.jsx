@@ -89,7 +89,7 @@ function StageTable({ title, rows, total, label = (x) => x.name, testid }) {
     <div className="mb-3" data-testid={testid}>
       <div className="mb-1 text-fs-13 font-extrabold uppercase tracking-wide text-[#1F3864]">{title}</div>
       <table className="w-full text-fs-14">
-        <thead><tr className="bg-[#1F3864] text-left text-white">{[title.replace(/-wise$/, ''), 'Defect qty', 'Rejected', 'Rework', 'Dism.', 'Share'].map((h, i) => <th key={h} className={`px-2 py-1.5 font-bold ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+        <thead><tr className="bg-[#1F3864] text-left text-white">{[title.replace(/-wise$/, ''), 'Defect qty', 'Rejected', 'Rework', 'Dism.', 'Contribution'].map((h, i) => <th key={h} className={`px-2 py-1.5 font-bold ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
         <tbody>
           {rows.map((x, i) => {
             const n = x.rej + x.rwk;

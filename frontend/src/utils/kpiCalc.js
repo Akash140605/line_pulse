@@ -48,7 +48,7 @@ export function pmDue(from, freq, start, end) {
  * R: oleRange of the lines shown · lines: all_lines rows (dhm, models) · ent: ole.php GET (entries, rca, setup, kpi) ·
  * recs: {collection: rows} · setup: KPI setup · plans: {date: Assembly Plan} · cost: ole cost (rework ₹, mp) · rate: ₹ per man-hour
  */
-export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], start, end, recs = {}, setup = {}, plans = {}, cost = null, rate = 65, reworkRs = 55, stdMp = {}, scan = null } = {}) {
+export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], start, end, recs = {}, setup = {}, plans = {}, cost = null, rate = 65, reworkRs = 55, stdMp = {}, scan = null, trace = null } = {}) {
   const T = R?.total || {};
   const want = new Set(ids.map(String));
   const masters = setup?.masters || {};
@@ -124,6 +124,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   for (const r of Object.values(ent?.kpi || {})) if (inRange(String(r.date || ''), start, end) && want.has(String(r.line))) otEntry += num(r.otPlan) + num(r.otUnplan);
   return {
     sc: mergeScanChecks(scan, want),
+    tr: trace && typeof trace === 'object' ? trace : null,   // 08-12-2026: KPI Sr 18–22 from the MES station scans (api/trace.php ?kpi)
     start, end, ids: [...want], masters,
     qty: num(T.qty), planQty: num(T.planQty), plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
     stdSec: num(T.stdSec), rejects: num(T.rejects), rework: num(T.rework), ole: T.ole ?? null, A: T.A ?? null, P: T.P ?? null, Q: T.Q ?? null,
@@ -204,7 +205,10 @@ export function computeKpis(X) {
   o.ole = { value: X.ole != null ? X.ole * 100 : null, detail: X.A != null ? `A ${(X.A * 100).toFixed(1)}% · P ${X.P != null ? (X.P * 100).toFixed(1) : '—'}% · Q ${X.Q != null ? (X.Q * 100).toFixed(1) : '—'}%` : 'No data' };
   // Quality
   const fp = firstPass(R.tests, ['Function', 'HVIR', 'Leak', 'Performance']);
-  o.fpy = fp.n ? { value: fp.value, detail: `${fmtN(fp.ok)} of ${fmtN(fp.n)} first tests passed (test results)` }
+  const TR = X.tr;
+  const trT = TR?.tests ? Object.values(TR.tests).reduce((a, t) => ({ ok: a.ok + num(t.ok), n: a.n + num(t.n) }), { ok: 0, n: 0 }) : { ok: 0, n: 0 };
+  if (trT.n > 0) o.fpy = { value: pct(trT.ok, trT.n), detail: `${fmtN(trT.ok)} of ${fmtN(trT.n)} first tests OK at the MES stations (QC, HVIR, LQC, FT, visual, final inspection)` };
+  else o.fpy = fp.n ? { value: fp.value, detail: `${fmtN(fp.ok)} of ${fmtN(fp.n)} first tests passed (test results)` }
     : { value: X.qty > 0 ? pct(Math.max(0, X.qty - X.rejects - X.rework), X.qty) : null, detail: X.qty > 0 ? `${fmtN(X.qty)} qty − ${fmtN(X.rework)} rework − ${fmtN(X.rejects)} rejected (no test results yet)` : 'No qty' };
   o.rejpct = { value: X.qty > 0 ? pct(X.rejects, X.qty) : null, detail: `${fmtN(X.rejects)} rejected of ${fmtN(X.qty)}` };
   o.rwkpct = { value: X.qty > 0 ? pct(X.rework, X.qty) : null, detail: `${fmtN(X.rework)} reworked of ${fmtN(X.qty)}` };
@@ -221,14 +225,18 @@ export function computeKpis(X) {
   const traced = new Set([...R.trace, ...R.tests].map((r) => String(r.serial || '')).filter(Boolean));
   const SC = X.sc;
   const opTxt = R.trace.length ? ` · ${fmtN(new Set(R.trace.map((r) => r.serial)).size)} serials with operator / station (entry)` : '';
-  if (SC && SC.n > 0) {
+  if (TR?.trace?.n > 0) {
+    o.trace = { value: TR.trace.value, detail: `${fmtN(TR.trace.ok)} of ${fmtN(TR.trace.n)} packed machines carry all four sub-assembly QRs (Tub, Base, CT, CP) and every part scan${SC && SC.n > 0 ? ` · line scans: ${fmtN(SC.linked)} of ${fmtN(SC.n)} serial ↔ carton linked` : ''}` };
+  } else if (SC && SC.n > 0) {
     o.trace = { value: pct(SC.linked, SC.n), detail: `${fmtN(SC.linked)} of ${fmtN(SC.n)} scans: serial ↔ carton linked, with model, customer, line, date and time · ${fmtN(SC.cats.dup || 0)} serials scanned twice were blocked${opTxt}` };
   } else {
     o.trace = { value: R.trace.length || R.tests.length ? Math.min(100, pct(traced.size, X.qty) ?? 0) : null, detail: `${fmtN(traced.size)} serials with a record of ${fmtN(X.qty)} qty` };
   }
   const cpOk = R.childpart.filter((r) => r.result === 'OK').length, stops = R.childpart.filter((r) => r.stopped === 'Yes').length;
   const cpTxt = R.childpart.length ? ` · child part entries: ${fmtN(R.childpart.length)} scans, ${R.childpart.length - cpOk} NG, ${stops} line stops` : '';
-  if (SC && SC.n + SC.refused > 0) {
+  if (TR?.childpart?.n > 0 && !(SC && SC.n + SC.refused > 0)) {
+    o.childpart = { value: TR.childpart.value, detail: `${fmtN(TR.childpart.ok)} part QRs accepted at the MES stations · ${fmtN(TR.childpart.n - TR.childpart.ok)} refused (wrong part / used twice / no rule)` };
+  } else if (SC && SC.n + SC.refused > 0) {
     const c = SC.cats || {};
     o.childpart = { value: pct(SC.n, SC.n + SC.refused), detail: `${fmtN(SC.refused)} scans refused: ${fmtN(c.part || 0)} wrong part / component · ${fmtN(c.carton || 0)} carton mismatch · ${fmtN(c.dup || 0)} serial twice · ${fmtN(c.length || 0)} wrong barcode${c.hvir ? ` · ${fmtN(c.hvir)} HVIR not tested` : ''}${cpTxt}`,
       top: Object.entries(c).filter(([, q]) => q > 0).map(([k, q]) => ({ name: SC.catNames[k] || k, qty: q })).sort((a, b) => b.qty - a.qty), models: SC.models, recent: SC.recent };
@@ -237,6 +245,8 @@ export function computeKpis(X) {
   }
   for (const [id, kinds, label] of [['functest', ['Function'], 'function'], ['hvir', ['HVIR'], 'HVIR / safety'], ['leak', ['Leak', 'Performance'], 'leak / performance']]) {
     const f = firstPass(R.tests, kinds);
+    const t = TR?.[id];
+    if (t?.n > 0) { o[id] = { value: t.value, detail: `${fmtN(t.ok)} of ${fmtN(t.n)} ${label} tests OK first time at the MES stations${f.n ? ` · entries: ${fmtN(f.ok)} of ${fmtN(f.n)}` : ''}` }; continue; }
     o[id] = { value: f.value, detail: (f.n ? `${fmtN(f.ok)} of ${fmtN(f.n)} ${label} tests passed first time` : `No ${label} test result yet`) + (id === 'hvir' && X.sc?.cats?.hvir ? ` · the scanner's HVIR interlock sent back ${fmtN(X.sc.cats.hvir)} qty not tested` : '') };
   }
   const fOk = R.fpa.filter((r) => r.result === 'OK').length;

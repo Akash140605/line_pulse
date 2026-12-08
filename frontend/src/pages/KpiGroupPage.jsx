@@ -182,6 +182,14 @@ export default function KpiGroupPage({ page }) {
   const [recs, setRecs, recErr] = useRecs(colls, range.start, range.end, tick);
   const plans = usePlans(page === 'kpiprod', range.start, range.end, 0);
   const scan = useScanChecks(page === 'kpitest', IDS, range.start, range.end > today ? today : range.end, tick);
+  // 08-12-2026: the MES station scans (traceability) of the period — KPI Sr 12 and 18–22
+  const [trace, setTrace] = useState(null);
+  useEffect(() => {
+    if (page !== 'kpitest' && page !== 'kpiqual') { setTrace(null); return undefined; }
+    let live = true;
+    api.traceKpi(range.start, range.end > today ? today : range.end, IDS.map(Number)).then((j) => live && setTrace(j?.kpi || null)).catch(() => live && setTrace(null));
+    return () => { live = false; };
+  }, [page, IDS.join(), range.start, range.end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const { ui } = useUiSettings();
   const [cost, setCost] = useState(null);
   useEffect(() => { let off = false; api.oleCost().then((r) => { if (!off) setCost(r?.cost || {}); }).catch(() => { if (!off) setCost({}); }); return () => { off = true; }; }, []);
@@ -189,8 +197,8 @@ export default function KpiGroupPage({ page }) {
   const masters = setup.masters || {};
   const X = useMemo(() => (R ? buildKpiContext({
     R, lines: D.al?.lines || [], ent: D.ent, ids: IDS, start: range.start, end: range.end, recs, setup, plans,
-    rate: Number(ui?.hpr?.rate ?? 65), reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan,
-  }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan]); // eslint-disable-line react-hooks/exhaustive-deps
+    rate: Number(ui?.hpr?.rate ?? 65), reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace,
+  }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan, trace]); // eslint-disable-line react-hooks/exhaustive-deps
   const V = useMemo(() => (X ? computeKpis(X) : null), [X]);
   const models = useMemo(() => {
     const ran = modelsRan(D.al?.lines || []).sort((a, b) => b.qty - a.qty).map((m) => m.model);

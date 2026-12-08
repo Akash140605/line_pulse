@@ -1486,3 +1486,25 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 @media (max-width:1023px){.lp-vcard{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"hd hd" "mo de" "dp dp" "qt dm" "rc rc"}}
 @media (max-width:639px){.lp-vcard{grid-template-areas:"hd hd" "mo mo" "de de" "dp dp" "qt dm" "rc rc"}}
 .lp-vnum{background:#1e3a5f}
+
+/* 08-12-2026: traceability pages (station scan, setup, search, live line) */
+.bg-amber-200{background-color:#fde68a}
+.bg-amber-500\/40{background-color:rgb(245 158 11/.4)}
+.bg-emerald-500\/30{background-color:rgb(16 185 129/.3)}
+.bg-red-500\/40{background-color:rgb(239 68 68/.4)}
+.bg-orange-300{background-color:#fdba74}
+.text-orange-950{color:#431407}
+.border-4{border-style:solid;border-width:4px}
+.border-emerald-500{border-color:#10b981}
+.h-14{height:3.5rem}
+.h-20{height:5rem}
+.py-5{padding-top:1.25rem;padding-bottom:1.25rem}
+.max-w-2xl{max-width:42rem}
+.min-w-\[130px\]{min-width:130px}
+.min-w-\[180px\]{min-width:180px}
+.min-w-\[220px\]{min-width:220px}
+.min-w-\[240px\]{min-width:240px}
+.min-w-\[280px\]{min-width:280px}
+.hover\:bg-amber-600:hover{background-color:#d97706}
+@media (min-width:64rem){.lg\:grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}.lg\:grid-cols-8{grid-template-columns:repeat(8,minmax(0,1fr))}}
+.lp-tr-status{transition:background-color .15s}

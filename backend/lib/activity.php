@@ -121,6 +121,8 @@ function activity_watch(?array $me, ?array $body = null): void
             $j = json_decode((string)@file_get_contents('php://input'), true);
             $body = is_array($j) ? $j : null;
         }
+        // 08-12-2026: a station scan is written in the traceability history itself (thousands a day) — not in the activity log
+        if ($script === 'trace.php' && is_array($body) && ($body['action'] ?? '') === 'do') return;
         $line = isset($_GET['line']) && preg_match('/^\d{1,2}$/', (string)$_GET['line']) ? (string)(int)$_GET['line'] : null;
         $before = $body ? activity_before($script, $body, $line) : [];
     } catch (Throwable $x) { $before = []; $line = null; }

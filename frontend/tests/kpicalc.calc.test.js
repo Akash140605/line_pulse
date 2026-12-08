@@ -199,4 +199,16 @@ describe('model mapping', () => {
     const r = modelsRan([{ line: '2', models: [{ mmId: 1, model: 'A' }], dhm: [['2026-11-16', 9, 1, 10], ['2026-11-17', 9, 1, 5], ['2026-11-17', 9, 9, 3]] }]);
     expect(r).toEqual([{ model: 'A', qty: 15, lines: ['2'], days: ['2026-11-16|2', '2026-11-17|2'] }]);
   });
+  it('08-12-2026: the MES station scans give FPY, traceability, child part and the test KPIs', () => {
+    const tr = { trace: { value: 98, ok: 49, n: 50 }, childpart: { value: 99, ok: 297, n: 300 }, functest: { value: 95, ok: 19, n: 20 }, hvir: { value: 100, ok: 40, n: 40 }, leak: { value: null, ok: 0, n: 0 },
+      tests: { FT: { ok: 19, n: 20 }, HVIR1: { ok: 20, n: 20 }, HVIR2: { ok: 20, n: 20 } } };
+    const K = computeKpis(buildKpiContext({ R: { total: { qty: 1000 } }, ids: ['1'], start: '2026-12-01', end: '2026-12-01', trace: tr }));
+    expect(K.fpy.value).toBeCloseTo(98.33, 1);
+    expect(K.fpy.detail).toMatch(/MES stations/);
+    expect(K.trace.value).toBe(98);
+    expect(K.childpart.value).toBe(99);
+    expect(K.functest.value).toBe(95);
+    expect(K.hvir.value).toBe(100);
+    expect(K.leak.value).toBe(null);
+  });
 });

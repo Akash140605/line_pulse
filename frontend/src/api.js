@@ -339,6 +339,23 @@ export const api = {
   // model master (admin): company · model · cycle time · lines
   // 25-11-2026: the master (1,000+ models) is kept 60 s for the screens that only read it; the Model master page asks fresh
   modelMaster: (opts) => get('model_master.php', {}, { ttl: 60_000, ...opts }),
+  // 08-12-2026: unit traceability (backend api/trace.php): setup, station actions, search, live line, KPI from the scans
+  traceSetup: (opts) => get('trace.php', { setup: 1 }, { noCache: true, ...opts }),
+  saveTraceSetup: (parts) => post('trace.php', {}, { action: 'setup', ...parts }),
+  traceLayout: (line, from = 0) => post('trace.php', {}, { action: 'layout', line, from }),
+  traceStation: (line, station, opts) => get('trace.php', { station, line }, { noCache: true, ...opts }),
+  traceDo: (body) => post('trace.php', {}, { action: 'do', ...body }),
+  traceSearch: (code, opts) => get('trace.php', { search: code }, { noCache: true, ...opts }),
+  traceLive: (line, day, opts) => get('trace.php', { live: 1, line, day }, { noCache: true, ...opts }),
+  traceAndon: (opts) => get('trace.php', { andon: 1 }, { noCache: true, ...opts }),
+  traceKpi: (start, end, lines, opts) => get('trace.php', { kpi: 1, start, end, lines: lines ? lines.join(',') : undefined }, { noCache: true, ...opts }),
+  traceUnits: (line, day, status, opts) => get('trace.php', { units: 1, line, day, status }, { noCache: true, ...opts }),
+  traceXml: async (code) => {
+    const res = await fetch(`${BASE}/trace.php?xml=${encodeURIComponent(code)}`, { headers: authHeader() });
+    if (res.status === 401) clearAuth();
+    if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || `Not found (${res.status})`); }
+    return res.text();
+  },
   // 05-12-2026: KPI setup, masters, model mapping and the entries of the KPI pages (backend api/kpi.php)
   kpiSetup: (opts) => get('kpi.php', {}, { noCache: true, ...opts }),
   kpiRecs: (colls, start, end, opts) => get('kpi.php', { rec: colls.join(','), start, end }, { noCache: true, ...opts }),

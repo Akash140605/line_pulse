@@ -94,8 +94,42 @@ function indexOf(rows, needCycle) {
   }
   return { list, byCode, byA, memo: new Map() };
 }
+/**
+ * 09-12-2026: Model master revisions (backend lib/mmaster.php) — a row keeps hist [{from, cycle}] and active / inactiveFrom,
+ * so a day is counted with the cycle the row had THAT day: a revision counts from its date on, the days before keep the old
+ * cycle; an inactive row has no target from its inactive day on; a model added by a revision has none before it.
+ */
+export function rowOn(r, day) {
+  if (!r) return null;
+  if (r.active === false && (!r.inactiveFrom || !day || day >= r.inactiveFrom)) return { ...r, cycle: null };
+  const H = r.hist;
+  if (!Array.isArray(H) || !H.length || !day) return r;
+  let c = null, any = false;
+  for (const h of H) if (!h.from || h.from <= day) { c = h.cycle; any = true; }
+  const cyc = any && c != null ? Number(c) : null;
+  return cyc === (r.cycle == null ? null : Number(r.cycle)) ? r : { ...r, cycle: cyc };
+}
+let RAW = [];
+let BOUNDS = [];   // the days a revision starts (sorted)
+const ERA = new Map();
 export function setMasterRows(rows, updatedAt = null) {
-  MASTER = indexOf(rows, true); MASTER_ALL = indexOf(rows, false); MASTER_AT = updatedAt;
+  RAW = rows || [];
+  const b = new Set();
+  for (const r of RAW) { for (const h of r?.hist || []) if (h.from) b.add(h.from); if (r?.inactiveFrom) b.add(r.inactiveFrom); }
+  BOUNDS = [...b].sort();
+  ERA.clear();
+  const today = serverToday();
+  const now = RAW.map((r) => rowOn(r, today));
+  MASTER = indexOf(now, true); MASTER_ALL = indexOf(now, false); MASTER_AT = updatedAt;
+}
+/** the days the master changed (revisions), for the target periods of the lines */
+export const masterBounds = () => BOUNDS;
+/** the master index as it was on a day (the same for every day between two revisions) */
+function indexOn(day) {
+  if (!day || !BOUNDS.length || day >= BOUNDS[BOUNDS.length - 1]) return MASTER;
+  const era = BOUNDS.filter((b) => b <= day).length;
+  if (!ERA.has(era)) ERA.set(era, indexOf(RAW.map((r) => rowOn(r, day)), true));
+  return ERA.get(era);
 }
 export const masterLoadedAt = () => MASTER_AT;
 export const masterReady = () => !!MASTER;
@@ -134,7 +168,7 @@ function matchIn(M, m) {
   return hit || null;
 }
 /** The master row with a cycle time (Method D target) of a line model, or null. */
-export const masterFor = (m) => matchIn(MASTER, m);
+export const masterFor = (m, day = null) => matchIn(day ? indexOn(day) : MASTER, m);
 /**
  * 21-11-2026: Method D target straight from the master for a model the line's worked-out targets do not have yet
  * (a Line 3 / 4 model list that did not come from its server, a browser with no kept set). The rule in force is handed
@@ -146,7 +180,7 @@ export function masterTargetOf(line, m, date = null) {
   if (!FB_RULE || !MASTER || !m) return null;
   let cfg; try { cfg = lineCfg(FB_RULE, line, date); } catch { return null; }
   if (cfg?.method !== 'D') return null;
-  const r = masterFor({ model: m.model, company: m.companyTitle || m.company, modelCode: m.modelCode });
+  const r = masterFor({ model: m.model, company: m.companyTitle || m.company, modelCode: m.modelCode }, date);
   return r && Number(r.cycle) > 0 ? Math.round((Number(r.cycle) + (Number(cfg.add) || 0)) * 10) / 10 : null;
 }
 /**
@@ -204,9 +238,9 @@ export const sameCfg = (a, b) => !!a && !!b && a.method === b.method && Number(a
 export const lineOpts = (rule, cfg) => ({ capA: rule?.cap ?? METHOD_DEFAULTS.capA, lowA: rule?.low ?? METHOD_DEFAULTS.lowA, minPieces: rule?.min ?? METHOD_DEFAULTS.minPieces, addA: cfg.add, pctB: cfg.pct });
 
 /** Target cycle of one model row with a method + allowance: A = A second + add, B = B second + add, C = average + add. */
-export function cycleBy(r, method, add = 0) {
+export function cycleBy(r, method, add = 0, day = null) {
   if (method === 'D') {
-    const mm = masterFor(r);
+    const mm = masterFor(r, day);
     return mm ? Math.round((Number(mm.cycle) + (Number(add) || 0)) * 10) / 10 : null;   // not in the master: no target
   }
   const m = r?.[method];
@@ -224,19 +258,19 @@ export function lineRows(models, rule, line) {
 }
 
 /** Targets {mmId: {cycle, model, company, method}} of one line with its chosen method (or `method` / `add` to try another). */
-export function lineTargets(models, rule, line, override = null, lineModels = null) {
+export function lineTargets(models, rule, line, override = null, lineModels = null, day = null) {   // day: the master as on that day
   const cfg = { ...lineCfg(rule, line), ...(override || {}) };
   const rows = methodRows((models || []).filter((m) => String(m.line) === String(line)), lineOpts(rule, cfg));
   const t = {};
   for (const r of rows) {
-    const c = cycleBy(r, cfg.method, cfg.add);
+    const c = cycleBy(r, cfg.method, cfg.add, day);
     if (c > 0) t[String(r.mmId)] = { cycle: c, model: r.model, company: r.company || '', method: cfg.method };
   }
   // Method D: every model of the line that is in the master gets its target, also one with no scans in the data window
   if (cfg.method === 'D') {
     for (const m of lineModels || []) {
       const id = String(m.mmId); if (t[id]) continue;
-      const mm = masterFor({ model: m.model, company: m.companyTitle || m.company, modelCode: m.modelCode });
+      const mm = masterFor({ model: m.model, company: m.companyTitle || m.company, modelCode: m.modelCode }, day);
       if (mm) t[id] = { cycle: Math.round((Number(mm.cycle) + (Number(cfg.add) || 0)) * 10) / 10, model: m.model, company: m.companyTitle || m.company || '', method: 'D' };
     }
   }

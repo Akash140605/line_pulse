@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, LINE_IDS } from '../api';
 import { AUTH_EVENT } from '../auth';
-import { lineTargets, lineCfg, linePeriods, sameCfg, setMasterRows, masterLoadedAt, masterReady, setFallbackRule } from '../utils/targetMethods';
+import { lineTargets, lineCfg, linePeriods, sameCfg, setMasterRows, masterLoadedAt, masterReady, setFallbackRule, masterBounds } from '../utils/targetMethods';
 import { normalizeRule, normalizeUi, ruleKeyOf, ruleStart, ruleEnd } from '../utils/uiSettings';
 import { serverToday, syncServerTime, isServerTimeSynced } from '../utils/serverTime';
 
@@ -161,11 +161,22 @@ export function loadAutoTargets(force = false) {
       // 20-11-2026: target method by date — the targets of every method period of a line (the period of today = byLine);
       // a day is counted against the targets of the method in force that day (utils/targetPeriods.js)
       const periods = {};
+      // 09-12-2026: Model master revisions — a Method D period is cut at every revision day, each part with the master as
+      // it was then (a revision counts from its day on; the days before keep the old cycles)
+      const B = masterBounds();
+      const prevDay = (d) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
       for (const l of LINE_IDS) {
         const P = linePeriods(rule, l);
-        if (P.length < 2) continue;
-        periods[l] = P.map((p) => ({ from: p.from, to: p.to, method: p.method, add: p.add, pct: p.pct,
-          targets: sameCfg(p, methods[l]) ? byLine[l] : lineTargets(j?.models, rule, l, { method: p.method, add: p.add, pct: p.pct }, lm[l]) }));
+        const cuts = (p) => (p.method === 'D' ? B.filter((b) => (!p.from || b > p.from) && (!p.to || b <= p.to)) : []);
+        if (P.length < 2 && !cuts(P[0]).length) continue;
+        const parts = [];
+        for (const p of P) {
+          let from = p.from;
+          for (const b of cuts(p)) { parts.push({ ...p, from, to: prevDay(b), asOf: prevDay(b) }); from = b; }
+          parts.push({ ...p, from, to: p.to, asOf: p.to && p.to < today ? p.to : null });
+        }
+        periods[l] = parts.map((p) => ({ from: p.from, to: p.to, method: p.method, add: p.add, pct: p.pct,
+          targets: !p.asOf && sameCfg(p, methods[l]) ? byLine[l] : lineTargets(j?.models, rule, l, { method: p.method, add: p.add, pct: p.pct }, lm[l], p.asOf) }));
       }
       mem = { at: Date.now(), lines: scopeKey(), day: today, partial, onlyD: onlyD(rule), rule: key, masterAt: mAt || null, from, to, add: rule.add, cap: rule.cap, low: rule.low, min: rule.min, methods, byLine, periods };
       try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* storage blocked */ }

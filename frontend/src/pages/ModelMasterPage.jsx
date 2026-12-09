@@ -6,6 +6,7 @@ import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { PageLoader } from '../components/Loader';
 import { loadAutoTargets } from '../hooks/useAutoTargets';
 import { setMasterRows, masterFor } from '../utils/targetMethods';
+import MasterRevisions from '../components/MasterRevisions';
 
 /*
  * Model master: company · model · target cycle time · the lines the model runs on.
@@ -90,10 +91,13 @@ export default function ModelMasterPage({ readOnly = false }) {
   const [paste, setPaste] = useState(null);     // text of the paste box (null = closed)
   const [apply, setApply] = useState(null);     // result of "Set targets on lines"
   const fileRef = useRef(null);
+  const [revs, setRevs] = useState([]);   // 09-12-2026: the revisions of the master
+  const [today, setToday] = useState(null);
+  const [stF, setStF] = useState('all');   // all | active | inactive | changed (last revision)
 
   const load = async () => {
     setErr('');
-    try { const j = await api.modelMaster({ fresh: true }); const r = (j?.rows || []).map((x) => ({ ...x })); setRows(r); setSaved(r); } catch (e) { setErr(`The master could not be read: ${e.message}`); setRows([]); }
+    try { const j = await api.modelMaster({ fresh: true }); const r = (j?.rows || []).map((x) => ({ ...x })); setRows(r); setSaved(r); setRevs(j?.revs || []); setToday(j?.today || null); } catch (e) { setErr(`The master could not be read: ${e.message}`); setRows([]); }
   };
   useEffect(() => { load(); }, []);
 
@@ -113,12 +117,13 @@ export default function ModelMasterPage({ readOnly = false }) {
   const nProb = Object.keys(problems).length;
 
   const savedById = useMemo(() => new Map((saved || []).map((x) => [x.id, x])), [saved]);
-  const shown = useMemo(() => (rows || []).filter((r) => (lineF === 'all' || (lineF === 'none' ? !(r.lines || []).length : (r.lines || []).includes(Number(lineF))))
+  const lastRev = revs[0]?.rev || null;
+  const shown = useMemo(() => (rows || []).filter((r) => (stF === 'all' || (stF === 'inactive' ? r.active === false : stF === 'active' ? r.active !== false : lastRev && r.rev === lastRev)) && (lineF === 'all' || (lineF === 'none' ? !(r.lines || []).length : (r.lines || []).includes(Number(lineF))))
     && (!q || `${r.company} ${r.model} ${r.note || ''} ${r.code || ''} ${r.desc || ''} ${r.segment || ''} ${r.type || ''}`.toLowerCase().includes(q.toLowerCase())))
     // 28-11-2026: the properly filled models on top (by the saved row, so a row does not jump while it is typed in;
     // a new row not saved yet stays on top)
     .map((r, i) => ({ r, i, f: fillOf(savedById.get(r.id)) }))
-    .sort((a, b) => b.f - a.f || a.i - b.i).map((x) => x.r), [rows, q, lineF, savedById]);
+    .sort((a, b) => b.f - a.f || a.i - b.i).map((x) => x.r), [rows, q, lineF, savedById, stF, lastRev]);
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => { setLimit(PAGE); }, [q, lineF]);
   const [bulk, setBulk] = useState([]);   // lines to add to / remove from every row shown
@@ -134,6 +139,7 @@ export default function ModelMasterPage({ readOnly = false }) {
       const body = list.map((r) => ({ ...r, cycle: r.cycle === '' || r.cycle == null ? null : cyc(r.cycle) }));
       const j = await api.saveModelMaster(body);
       const r = (j?.rows || []).map((x) => ({ ...x })); setRows(r); setSaved(r);
+      api.modelMaster({ fresh: true }).then((k) => setRevs(k?.revs || [])).catch(() => {});
       setMsg(`Master saved · ${r.length} models`);
       loadAutoTargets(true).catch(() => {});   // Method D lines: new cycle times become their targets at once
       return true;
@@ -258,6 +264,8 @@ export default function ModelMasterPage({ readOnly = false }) {
           {counts.map(([l, n]) => <span key={l} className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold">Line {l} <b className="font-mono">{n}</b></span>)}
           <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold">No line <b className="font-mono">{rows.filter((r) => !(r.lines || []).length).length}</b></span>
           <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold">No cycle time <b className="font-mono">{rows.filter((r) => !(cyc(r.cycle) > 0)).length}</b></span>
+          <span className="rounded-md bg-red-50 px-2.5 py-1 font-semibold text-red-800">Inactive <b className="font-mono">{rows.filter((r) => r.active === false).length}</b></span>
+          {revs[0] && <span className="rounded-md bg-[#1F3864] px-2.5 py-1 font-semibold text-white">Revision <b className="font-mono">R{revs[0].rev}</b> from {String(revs[0].from).split('-').reverse().join('-')}</span>}
         </div>
       </section>
 
@@ -344,12 +352,18 @@ export default function ModelMasterPage({ readOnly = false }) {
         );
       })()}
 
+      {/* 09-12-2026: revisions — upload, preview with old → new and variance, history */}
+      <MasterRevisions revs={revs} today={today} readOnly={readOnly} onApplied={(j) => { const r = (j?.rows || []).map((x) => ({ ...x })); setRows(r); setSaved(r); setMsg(`Revision ${j?.rev?.rev} applied from ${String(j?.rev?.from || '').split('-').reverse().join('-')} · ${j?.rev?.counts?.cycle || 0} cycles changed, ${j?.rev?.counts?.inactive || 0} made inactive, ${j?.rev?.counts?.new || 0} new`); api.modelMaster({ fresh: true }).then((k) => setRevs(k?.revs || [])).catch(() => {}); loadAutoTargets(true).catch(() => {}); }} />
+
       {/* the master */}
       <section className={`${card} p-4`} aria-label="Master list">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1"><Search size={15} className="absolute left-2.5 top-2.5 text-slate-400" /><input className={`${inp} h-9 pl-8`} placeholder="Search company, model, material code, segment …" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the master" /></div>
           <select value={lineF} onChange={(e) => setLineF(e.target.value)} className="h-9 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-semibold" aria-label="Show line">
             <option value="all">All lines</option>{LINE_IDS.map((l) => <option key={l} value={l}>Line {l}</option>)}<option value="none">No line yet</option>
+          </select>
+          <select value={stF} onChange={(e) => setStF(e.target.value)} className="h-9 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-semibold" aria-label="Show status">
+            <option value="all">Active + inactive</option><option value="active">Active</option><option value="inactive">Inactive ({rows.filter((r) => r.active === false).length})</option>{lastRev && <option value="changed">Changed in R{lastRev}</option>}
           </select>
           {readOnly && <span className="rounded-md bg-slate-100 px-2.5 py-1 text-fs-12 font-semibold text-slate-600">View only</span>}
           {!readOnly && <button type="button" className={btnW} onClick={add}><Plus size={15} />Add model</button>}
@@ -359,7 +373,7 @@ export default function ModelMasterPage({ readOnly = false }) {
           <div className="mt-3 max-h-[64vh] overflow-auto rounded-lg border border-slate-200">
             <fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
             <table className="w-full text-fs-13">
-              <thead className="sticky top-0 z-10 bg-slate-100"><tr className="text-left text-fs-12 text-slate-600">{['#', 'Company', 'Model', 'Cycle time (s)', 'Qty / hr', 'Lines', ...EXTRA.map(([, l]) => l), 'Note', ''].map((h, i) => <th key={i} className="px-2 py-1.5 font-bold whitespace-nowrap">{h}</th>)}</tr></thead>
+              <thead className="sticky top-0 z-10 bg-slate-100"><tr className="text-left text-fs-12 text-slate-600">{['#', 'Company', 'Model', 'Status', 'Cycle time (s)', 'Old CT · variance', 'Rev · from', 'Qty / hr', 'Lines', ...EXTRA.map(([, l]) => l), 'Note', ''].map((h, i) => <th key={i} className="px-2 py-1.5 font-bold whitespace-nowrap">{h}</th>)}</tr></thead>
               <tbody>
                 {shown.slice(0, limit).map((r, i) => {
                   const p = problems[r.id]; const changed = JSON.stringify(r) !== JSON.stringify(saved.find((x) => x.id === r.id));
@@ -369,7 +383,17 @@ export default function ModelMasterPage({ readOnly = false }) {
                       <td className="px-2 font-mono text-fs-12 text-slate-400">{i + 1}</td>
                       <td className="px-1 py-1"><input className={inp} value={r.company || ''} onChange={(e) => edit(r.id, { company: e.target.value })} aria-label={`Company of ${r.model || 'new model'}`} /></td>
                       <td className="px-1 py-1" style={{ minWidth: 170 }}><input className={`${inp} font-bold`} value={r.model || ''} title={r.model || ''} onChange={(e) => edit(r.id, { model: e.target.value })} aria-label={`Model name ${i + 1}`} />{p && <div className="text-fs-11 font-semibold text-red-700">{p.join(' · ')}</div>}</td>
-                      <td className="w-28 px-1 py-1"><input className={`${inp} font-mono`} inputMode="decimal" value={r.cycle ?? ''} onChange={(e) => edit(r.id, { cycle: e.target.value })} aria-label={`Cycle time of ${r.model || 'new model'}`} /></td>
+                      <td className="px-1 py-1 whitespace-nowrap">
+                        <button type="button" onClick={() => edit(r.id, { active: r.active === false })} title={r.active === false ? `Inactive${r.inactiveFrom ? ` from ${r.inactiveFrom.split('-').reverse().join('-')}` : ''} — click to make it active from today` : 'Active — click to make it inactive from today (no target from today; the days before keep the cycle)'}
+                          className={`rounded px-1.5 py-0.5 text-fs-11 font-extrabold ${r.active === false ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`} aria-label={`Status of ${r.model || 'new model'}`}>
+                          {r.active === false ? `Inactive${r.inactiveFrom ? ` ${r.inactiveFrom.slice(8, 10)}-${r.inactiveFrom.slice(5, 7)}` : ''}` : 'Active'}
+                        </button>
+                      </td>
+                      <td className="w-28 px-1 py-1"><input className={`${inp} font-mono ${r.active === false ? 'text-slate-400 line-through' : ''}`} inputMode="decimal" value={r.cycle ?? ''} onChange={(e) => edit(r.id, { cycle: e.target.value })} aria-label={`Cycle time of ${r.model || 'new model'}`} /></td>
+                      <td className="px-2 font-mono text-fs-12 whitespace-nowrap" title={(r.hist || []).map((h) => `${h.from ? h.from.split('-').reverse().join('-') : 'start'}: ${h.cycle ?? 'inactive'}${h.rev ? ` (R${h.rev})` : ''}`).join(' → ')}>
+                        {r.prevCycle != null ? <>{Number(r.prevCycle)} <b className={Number(r.cycle) - Number(r.prevCycle) > 0 ? 'text-red-700' : 'text-emerald-700'}>{Number(r.cycle) - Number(r.prevCycle) > 0 ? '+' : ''}{(Number(r.cycle) - Number(r.prevCycle)).toFixed(2).replace(/\.?0+$/, '')}</b></> : <span className="text-slate-300">—</span>}
+                      </td>
+                      <td className="px-2 font-mono text-fs-12 whitespace-nowrap">{r.rev ? <><b>R{r.rev}</b> {r.revFrom ? r.revFrom.split('-').reverse().join('-') : ''}</> : <span className="text-slate-300">—</span>}</td>
                       <td className="px-2 font-mono text-slate-600">{c > 0 ? Math.round(3600 / c) : '—'}</td>
                       <td className="px-1 py-1"><LineChips small label={`Lines of ${r.model || 'new model'}`} value={r.lines || []} onChange={(v) => edit(r.id, { lines: v })} /></td>
                       {EXTRA.map(([k, l, w]) => <td key={k} className="px-1 py-1"><input className={`${inp} ${w}`} value={r[k] || ''} onChange={(e) => edit(r.id, { [k]: e.target.value })} aria-label={`${l} of ${r.model || 'new model'}`} title={r[k] || ''} /></td>)}

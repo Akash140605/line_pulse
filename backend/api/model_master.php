@@ -6,15 +6,20 @@
  * POST (admin, JSON body, header X-EMS-Write: 1, only from the plant network)
  *   { "action": "save", "rows": [ … ] }   the whole master is replaced by these rows (after preview / edit on the screen)
  *
+ *   { "action": "revise", "items": [ {company, model, code, cycle, desc, segment, capacity, type, color} ], "note", "file", "dry": true|false }
+ *       09-12-2026: a revision (lib/mmaster.php) — new cycles from today on (the days before keep the old ones), cycle 0 =
+ *       inactive from today; dry = only the preview of the changes. Revision number, date, old → new and variance are kept.
+ * GET ?rev=N → that revision with its changes (the plain GET gives the revisions without their change lists)
  * Kept in backend/data/model_master.json. The line databases are NOT touched: the targets of the lines are set
  * from the master on the screen (line_settings.php, locked targets marked "source: master").
  */
 declare(strict_types=1);
 ini_set('display_errors', '0');
 require_once __DIR__ . '/../lib/auth.php';
-auth_guard();   // GET: any login; POST: admin only (lib/auth.php)
+$me = auth_guard();   // GET: any login; POST: admin only (lib/auth.php)
 require_once __DIR__ . '/../lib/store.php';
 require_once __DIR__ . '/../lib/clock.php';
+require_once __DIR__ . '/../lib/mmaster.php';
 
 const MASTER_MAX_ROWS = 5000;
 
@@ -45,18 +50,45 @@ function master_row(array $r, int $i, string $now): array
             // details of the model (material code, description, segment, capacity, glass / plastic)
             'code' => master_text($r['code'] ?? '', 60), 'desc' => master_text($r['desc'] ?? '', 200), 'segment' => master_text($r['segment'] ?? '', 40),
             'capacity' => master_text($r['capacity'] ?? '', 40), 'type' => master_text($r['type'] ?? '', 40),
-            'updatedAt' => master_text($r['updatedAt'] ?? '', 25) ?: $now];
+            'updatedAt' => master_text($r['updatedAt'] ?? '', 25) ?: $now]
+        + (array_key_exists('active', $r) ? ['active' => $r['active'] !== false] : []);
 }
+/** the history fields of a row are the server's own (never taken from the screen) */
+const MASTER_KEEP = ['hist', 'inactiveFrom', 'prevCycle', 'rev', 'revFrom', 'color'];
 
 $body = store_begin();
 if ($body === null) {
     $d = store_read('model_master');
-    store_send(json_encode(['rows' => array_values((array)($d['rows'] ?? [])), 'updatedAt' => $d['updatedAt'] ?? null], JSON_UNESCAPED_UNICODE));
+    if (isset($_GET['rev'])) {
+        foreach ((array)($d['revs'] ?? []) as $r) if ((int)($r['rev'] ?? 0) === (int)$_GET['rev']) { store_send(json_encode(['rev' => $r], JSON_UNESCAPED_UNICODE)); exit; }
+        store_fail(404, 'No such revision');
+    }
+    $revs = array_map(fn($r) => array_diff_key((array)$r, ['changes' => 1]), (array)($d['revs'] ?? []));
+    store_send(json_encode(['rows' => array_values((array)($d['rows'] ?? [])), 'updatedAt' => $d['updatedAt'] ?? null, 'revs' => $revs, 'today' => substr(ems_now(), 0, 10)], JSON_UNESCAPED_UNICODE));
     exit;
 }
 
 try {
     $action = (string)($body['action'] ?? '');
+    $who = (string)($me['user'] ?? 'admin');
+    if ($action === 'revise') {
+        $items = array_slice(array_values((array)($body['items'] ?? [])), 0, MASTER_MAX_ROWS);
+        if (!$items) store_fail(400, 'The file has no rows');
+        $now = ems_now(); $from = substr($now, 0, 10);   // a revision counts from today: the days before keep their cycle
+        if (!empty($body['dry'])) {
+            $x = mm_revise(store_read('model_master'), $items, $from, $who, (string)($body['note'] ?? ''), (string)($body['file'] ?? ''), $now);
+            echo json_encode(['ok' => true, 'dry' => true, 'rev' => $x['rev']], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $rec = null;
+        $all = store_update('model_master', function (array $d) use ($items, $from, $who, $body, $now, &$rec) {
+            $x = mm_revise($d, $items, $from, $who, (string)($body['note'] ?? ''), (string)($body['file'] ?? ''), $now);
+            $rec = $x['rev'];
+            return mm_with_rev($d, $x['rows'], $x['rev'], $now);
+        });
+        echo json_encode(['ok' => true, 'rows' => $all['rows'], 'updatedAt' => $all['updatedAt'], 'rev' => $rec], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     if ($action !== 'save') store_fail(400, 'Unknown action');
     $rows = (array)($body['rows'] ?? []);
     if (count($rows) > MASTER_MAX_ROWS) store_fail(400, 'Too many rows (at most ' . MASTER_MAX_ROWS . ')');
@@ -69,7 +101,36 @@ try {
         $seen[$key] = $i + 1;
         $clean[] = $c;
     }
-    $all = store_update('model_master', fn(array $d) => ['rows' => $clean, 'updatedAt' => $now]);
+    // 09-12-2026: a change made on the screen is a revision too — a new cycle counts from today (the days before keep the
+    // old one), a row switched off is inactive from today; the history of a row stays with it
+    $all = store_update('model_master', function (array $d) use ($clean, $now, $who) {
+        $old = []; foreach ((array)($d['rows'] ?? []) as $r) $old[(string)($r['id'] ?? '')] = $r;
+        $rev = mm_next_rev($d); $from = substr($now, 0, 10); $changes = []; $cnt = ['cycle' => 0, 'inactive' => 0, 'reactivated' => 0, 'new' => 0, 'removed' => 0];
+        $out = [];
+        foreach ($clean as $c) {
+            $o = $old[$c['id']] ?? null;
+            foreach (MASTER_KEEP as $k) if ($o && array_key_exists($k, $o)) $c[$k] = $o[$k];
+            $wasOff = $o && ($o['active'] ?? true) === false;
+            $off = array_key_exists('active', $c) ? $c['active'] === false : $wasOff;
+            if (!$o) { $c['hist'] = $c['cycle'] !== null ? [['rev' => $rev, 'from' => $from, 'cycle' => $c['cycle']]] : []; $c['rev'] = $rev; $c['revFrom'] = $from; $cnt['new']++;
+                $changes[] = ['type' => 'new', 'company' => $c['company'], 'model' => $c['model'], 'code' => $c['code'], 'old' => null, 'new' => $c['cycle'], 'diff' => null, 'pct' => null]; }
+            else {
+                $oc = isset($o['cycle']) && $o['cycle'] !== null ? (float)$o['cycle'] : null;
+                if ($oc !== $c['cycle'] && !($oc !== null && $c['cycle'] !== null && abs($oc - $c['cycle']) < 0.001)) {
+                    $nc = $c['cycle']; $c['cycle'] = $oc; $c = mm_set_cycle($c, $nc, $from, $rev); $cnt['cycle']++;
+                    $changes[] = ['type' => 'cycle', 'company' => $c['company'], 'model' => $c['model'], 'code' => $c['code'], 'old' => $oc, 'new' => $nc, 'diff' => $oc !== null && $nc !== null ? round($nc - $oc, 2) : null, 'pct' => $oc && $nc !== null ? round(($nc - $oc) / $oc * 100, 1) : null];
+                }
+                if ($off && !$wasOff) { $c = mm_set_off($c, $from, $rev); $cnt['inactive']++; $changes[] = ['type' => 'inactive', 'company' => $c['company'], 'model' => $c['model'], 'code' => $c['code'], 'old' => $oc, 'new' => 0, 'diff' => null, 'pct' => null]; }
+                if (!$off && $wasOff) { unset($c['inactiveFrom']); $c = mm_hist_push($c, $c['cycle'], $from, $rev); $cnt['reactivated']++; $changes[] = ['type' => 'reactivated', 'company' => $c['company'], 'model' => $c['model'], 'code' => $c['code'], 'old' => null, 'new' => $c['cycle'], 'diff' => null, 'pct' => null]; }
+            }
+            $c['active'] = !$off;
+            $out[] = $c;
+        }
+        $ids = array_flip(array_column($clean, 'id'));
+        foreach ($old as $id => $o) if (!isset($ids[$id])) { $cnt['removed']++; $changes[] = ['type' => 'removed', 'company' => (string)($o['company'] ?? ''), 'model' => (string)($o['model'] ?? ''), 'code' => (string)($o['code'] ?? ''), 'old' => $o['cycle'] ?? null, 'new' => null, 'diff' => null, 'pct' => null]; }
+        if (!$changes) return ['rows' => $out, 'updatedAt' => $now] + (isset($d['revs']) ? ['revs' => $d['revs']] : []);
+        return mm_with_rev($d, $out, ['rev' => $rev, 'from' => $from, 'at' => $now, 'by' => $who, 'note' => 'Changed on the Model master screen', 'file' => '', 'counts' => $cnt, 'changes' => $changes], $now);
+    });
     echo json_encode(['ok' => true, 'rows' => $all['rows'], 'updatedAt' => $all['updatedAt']], JSON_UNESCAPED_UNICODE);
 } catch (InvalidArgumentException $e) {
     store_fail(400, $e->getMessage());

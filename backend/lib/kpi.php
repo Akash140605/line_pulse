@@ -103,6 +103,7 @@ const KPI_COLLECTIONS = [
     ]],
     'breakdown' => ['page' => 'kpimnt', 'label' => 'Breakdown ticket', 'fields' => [
         ['k' => 'machine', 'label' => 'Machine', 'type' => 'machine', 'req' => true],
+        ['k' => 'btype', 'label' => 'Breakdown type', 'type' => 'text'],   // 09-12-2026: B1 / B2 … of the escalation matrix
         ['k' => 'reason', 'label' => 'Reason', 'type' => 'text', 'req' => true],
         ['k' => 'start', 'label' => 'Stopped at', 'type' => 'time', 'req' => true],
         ['k' => 'attend', 'label' => 'Attended at', 'type' => 'time'],
@@ -113,6 +114,7 @@ const KPI_COLLECTIONS = [
     // 08-12-2026: a breakdown ticket that is still open (Maintenance page): on closing it becomes a 'breakdown' row
     'bdopen' => ['page' => 'kpimnt', 'label' => 'Open breakdown ticket', 'fields' => [
         ['k' => 'machine', 'label' => 'Machine', 'type' => 'machine', 'req' => true],
+        ['k' => 'btype', 'label' => 'Breakdown type', 'type' => 'text'],   // 09-12-2026: B1 / B2 … of the escalation matrix
         ['k' => 'station', 'label' => 'Station', 'type' => 'text'],
         ['k' => 'reason', 'label' => 'Problem', 'type' => 'text', 'req' => true],
         ['k' => 'start', 'label' => 'Stopped at', 'type' => 'time', 'req' => true],

@@ -6,6 +6,7 @@ import useKpiSetup from '../hooks/useKpiSetup';
 import { serverToday, serverNow } from '../utils/serverTime';
 import { addDays } from '../utils/mainFilter';
 import { spanMin } from '../utils/kpiCalc';
+import { matrixFor, escState, ESC_DEFAULT_TYPES, LEVEL_COLORS } from '../utils/escalation';
 
 /**
  * Maintenance system (08-12-2026) — the work of the maintenance team, written into the same entries the KPI pages read
@@ -50,6 +51,9 @@ export default function MaintenanceSysPage() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(null);
+  const [esc, setEsc] = useState(null);   // 09-12-2026: breakdown types + escalation matrix
+  useEffect(() => { api.escMatrix().then(setEsc).catch(() => setEsc(null)); }, []);
+  const bTypes = esc?.types || ESC_DEFAULT_TYPES;
   const M = setup?.masters || {};
   const machines = M.machines || [], plan = M.pmplan || [], spares = M.spareparts || [];
   const canFill = me?.role === 'admin' || (can?.fill || []).includes('breakdown');
@@ -74,7 +78,7 @@ export default function MaintenanceSysPage() {
 
   const closeTicket = async (t) => {
     const end = hm();
-    const ok = await save('breakdown', { date: t.date, line: t.line, machine: t.machine, reason: t.reason, start: t.start, attend: t.attend || t.start, end, by2: t.by2 || me?.display || '', note: [t.station && `Station ${t.station}`, t.note].filter(Boolean).join(' · ') }, '');
+    const ok = await save('breakdown', { date: t.date, line: t.line, machine: t.machine, btype: t.btype || '', reason: t.reason, start: t.start, attend: t.attend || t.start, end, by2: t.by2 || me?.display || '', note: [t.station && `Station ${t.station}`, t.note].filter(Boolean).join(' · ') }, '');
     if (ok) { try { await api.delKpiRec('bdopen', t.id); } catch { /* stays open: shown again */ } if (t.andon) api.traceDo({ line: Number(t.line), station: t.station, do: 'andon', step: 'close', id: Number(t.andon) }).catch(() => {}); setMsg(`Ticket closed: ${t.machine} down ${spanMin(t.start, end) ?? 0} min.`); read(); }
   };
 
@@ -97,24 +101,27 @@ export default function MaintenanceSysPage() {
                 <div key={a.id} className="flex flex-wrap items-center gap-2 border-t border-amber-200 py-1.5 text-fs-14">
                   <b>Line {a.line} · {a.station}</b><span>{a.esc?.mins ?? 0} min open · level {a.esc?.level ?? 0}</span>{a.note && <span className="text-slate-600">{a.note}</span>}
                   {canFill && !open.some((t) => String(t.andon) === String(a.id)) && (
-                    <button type="button" className={`${btn} ml-auto h-9 bg-amber-600`} onClick={() => setForm({ line: String(a.line), station: a.station, machine: '', reason: a.note || '', start: String(a.opened_at).slice(11, 16), andon: String(a.id) })}><Plus size={15} aria-hidden /> Make ticket</button>
+                    <button type="button" className={`${btn} ml-auto h-9 bg-amber-600`} onClick={() => setForm({ line: String(a.line), station: a.station, machine: '', btype: bTypes[0]?.code || 'B1', reason: a.note || '', start: String(a.opened_at).slice(11, 16), andon: String(a.id) })}><Plus size={15} aria-hidden /> Make ticket</button>
                   )}
                 </div>
               ))}
             </div>
           )}
-          {canFill && !form && <button type="button" className={`${btn} w-fit bg-red-600`} onClick={() => setForm({ line: String(LINE_IDS[0] || 1), machine: '', reason: '', start: hm(), station: '' })}><Plus size={16} aria-hidden /> New breakdown ticket</button>}
+          {canFill && !form && <button type="button" className={`${btn} w-fit bg-red-600`} onClick={() => setForm({ line: String(LINE_IDS[0] || 1), machine: '', btype: bTypes[0]?.code || 'B1', reason: '', start: hm(), station: '' })}><Plus size={16} aria-hidden /> New breakdown ticket</button>}
           {form && (
             <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-4">
               <label className="flex flex-col text-fs-13 font-bold text-slate-700">Machine
                 <select className={inp} value={form.machine} onChange={(e) => setForm({ ...form, machine: e.target.value, line: mLine(e.target.value) })}><option value="">—</option>{machines.map((m) => <option key={m.code} value={m.code}>{m.code} · {m.name}{m.line ? ` · L${m.line}` : ''}</option>)}</select>
+              </label>
+              <label className="flex flex-col text-fs-13 font-bold text-slate-700">Breakdown type
+                <select className={inp} value={form.btype || ''} onChange={(e) => setForm({ ...form, btype: e.target.value })}>{bTypes.map((t) => <option key={t.code} value={t.code}>{t.code} · {t.label}</option>)}</select>
               </label>
               <label className="flex flex-col text-fs-13 font-bold text-slate-700">Problem<input className={inp} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="e.g. conveyor motor trip" /></label>
               <label className="flex flex-col text-fs-13 font-bold text-slate-700">Stopped at<input type="time" className={inp} value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} /></label>
               <label className="flex flex-col text-fs-13 font-bold text-slate-700">Line<select className={inp} value={form.line} onChange={(e) => setForm({ ...form, line: e.target.value })}>{LINE_IDS.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></label>
               {!machines.length && <p className="text-fs-13 text-amber-800 sm:col-span-4">No machine list yet — KPI setup → Machines / equipment.</p>}
               <div className="flex gap-2 sm:col-span-4">
-                <button type="button" disabled={busy || !form.machine || !form.reason.trim() || !form.start} className={`${btn} bg-red-600`} onClick={async () => { if (await save('bdopen', { date: today, line: Number(form.line), machine: form.machine, station: form.station || '', reason: form.reason, start: form.start, raisedBy: me?.display || '', andon: form.andon || '' }, 'Ticket raised.')) setForm(null); }}>Raise ticket</button>
+                <button type="button" disabled={busy || !form.machine || !form.reason.trim() || !form.start} className={`${btn} bg-red-600`} onClick={async () => { if (await save('bdopen', { date: today, line: Number(form.line), machine: form.machine, btype: form.btype || '', station: form.station || '', reason: form.reason, start: form.start, raisedBy: me?.display || '', andon: form.andon || '' }, 'Ticket raised.')) setForm(null); }}>Raise ticket</button>
                 <button type="button" className="h-10 rounded-lg border border-slate-300 px-3 font-bold text-slate-700" onClick={() => setForm(null)}>Cancel</button>
               </div>
             </div>
@@ -127,7 +134,9 @@ export default function MaintenanceSysPage() {
               return (
                 <div key={t.id} className="flex flex-wrap items-center gap-2 border-t border-slate-100 py-2 text-fs-14">
                   <span className={`rounded-full px-2 py-0.5 text-fs-12 font-extrabold ${t.attend ? 'bg-amber-100 text-amber-900' : 'bg-red-600 text-white'}`}>{t.attend ? 'Attended' : 'Waiting'}</span>
-                  <b>{t.machine}</b><span>Line {t.line}{t.station ? ` · ${t.station}` : ''}</span><span className="text-slate-700">{t.reason}</span>
+                  {t.btype && <span className="rounded px-1.5 text-fs-12 font-extrabold text-white" style={{ background: bTypes.find((x) => x.code === t.btype)?.color || '#475569' }}>{t.btype}</span>}
+                  <b>{t.machine}</b><span>Line {t.line}{t.station ? ` · ${t.station}` : ''}</span>
+                  {esc && mins != null && (() => { const st = escState(matrixFor(esc, t.line), t.btype || bTypes[0]?.code, mins); return st.level ? <span className="rounded px-1.5 text-fs-12 font-extrabold text-white" style={{ background: LEVEL_COLORS[Math.min(9, st.level - 1)] }}>Escalated L{st.level}</span> : null; })()}<span className="text-slate-700">{t.reason}</span>
                   <span className="text-slate-600">down since {t.start}{mins != null ? ` (${mins} min)` : ` (${t.date})`}{t.attend ? ` · attended ${t.attend}${t.by2 ? ` by ${t.by2}` : ''}` : ''}</span>
                   {canFill && (
                     <span className="ml-auto flex gap-2">

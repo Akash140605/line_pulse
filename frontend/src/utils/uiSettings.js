@@ -11,6 +11,7 @@
 import { UserCog, Barcode, ScanLine, Search, Activity,
   LayoutDashboard, Radio, Building2, Clock, LineChart, Target, ClipboardList, FileSpreadsheet, Boxes, Sparkles, Filter, ShieldAlert, TrendingUp, ListOrdered, ClipboardCheck, Crosshair, Gauge, Timer, Wrench, LayoutGrid, ShieldCheck, CalendarDays, BarChart3, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers,
   Database,
+  Siren,
 } from 'lucide-react';
 import { normalizeTheme } from './themeEngine';
 import { normalizeRefresh } from './refreshConfig';
@@ -77,6 +78,7 @@ export const MGMT_CATALOG = [
   { id: 'station', label: 'Station scan', icon: ScanLine, color: 'text-sky-300', kind: 'main', about: 'The page of an MES station PC (touch monitor + scanner): generate QR, scan parts, marry, test OK / NG, rework, labels, packing, andon call.' },
   { id: 'trace', label: 'Traceability search', icon: Search, color: 'text-sky-300', kind: 'main', about: 'Any QR or serial → the machine, its Tub / Base / CT / CP, every part, test, NG, rework and label with time and operator.' },
   { id: 'mntsys', label: 'Maintenance system', icon: Wrench, color: 'text-sky-300', kind: 'main', about: 'Breakdown tickets (raise, attend, close — also from a station andon call), PM due / overdue with checklist, spare stock In / Out with minimum alert. Feeds the Maintenance KPIs.' },
+  { id: 'escdash', label: 'Breakdown escalation', icon: Siren, color: 'text-sky-300', kind: 'main', about: 'Every open breakdown of your lines: down time, escalation level reached, who is told and who is next; closed breakdowns with the highest level reached.' },
   { id: 'mpwsys', label: 'Manpower system', icon: ClipboardList, color: 'text-sky-300', kind: 'main', about: 'Shift deployment station by station with trained / not trained, attendance, absenteeism, OT, and the skill matrix. Feeds the Manpower KPIs.' },
   { id: 'kpiman', label: 'KPI · Manpower', icon: ClipboardList, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 24–29: units per man-hour, man per station, skill compliance, absenteeism, OT % and labour cost per unit — with the manpower entries.' },
   { id: 'kpimnt', label: 'KPI · Maintenance', icon: Wrench, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 30–35: breakdown %, breakdown reasons, MTBF, MTTR, PM % / overdue and critical spares — with the breakdown ticket, PM and spare count entries.' },
@@ -95,7 +97,7 @@ export const RETIRED_PAGES = new Set(['rejan', 'rejection']);
 export const MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2'];
 /** 24-11-2026: the review pages of management, switched on once for a Setup saved before (mgmtV < 2) — mirrors UI_MGMT_REVIEW in ui.php */
 export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour'];
-export const ADMIN_IDS = ['trsup', 'mntsys', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
+export const ADMIN_IDS = ['trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
 export const KPI_LIST = [
   ['produced', 'Produced'], ['plan', 'Plan so far'], ['achievement', 'Achievement %'], ['short', 'Short qty'], ['lost', 'Lost time'], ['running', 'Lines running / ₹ loss'],
 ];
@@ -222,7 +224,7 @@ export const FOLDER_DEFAULT = [
   { name: 'Availability', ids: ['adash', 'olea', 'idleday', 'lossan', 'losses'] },
   { name: 'Performance', ids: ['pdash', 'olep', 'hourly', 'analysis', 'distribution', 'stdcycle', 'control', 'trends'] },
   { name: 'Quality', ids: ['qdash', 'oleq', 'rca', 'capaday', 'capatrack', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection'] },
-  { name: 'KPI', ids: ['kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'mpwsys', 'kpisetup'] },   // 05-12-2026: the 38 KPIs of the plant's list, by area
+  { name: 'KPI', ids: ['kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'escdash', 'mpwsys', 'kpisetup', 'escsetup'] },   // 05-12-2026: the 38 KPIs of the plant's list, by area
   { name: 'Traceability', ids: ['trsup', 'trlive', 'station', 'trace', 'trsetup'] },   // 08-12-2026: unit traceability
   { name: 'Analysis', ids: ['ai', 'pareto', 'models', 'explorer', 'universe'] },
   { name: 'Targets', ids: ['master', 'linetargets', 'targetcheck', 'targets', 'methodplan'] },

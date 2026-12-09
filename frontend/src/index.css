@@ -1523,3 +1523,8 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .-mb-3{margin-bottom:-.75rem}.border-b-\[3px\]{border-bottom-width:3px}.hover\:-translate-y-px:hover{transform:translateY(-1px)}.rounded-b-lg{border-bottom-left-radius:.5rem;border-bottom-right-radius:.5rem}.rounded-tr-lg{border-top-right-radius:.5rem}.text-white\/75{color:rgb(255 255 255/.75)}
 @media (min-width:64rem){.lg\:grid-cols-\[minmax\(260px\,340px\)_minmax\(0\,1fr\)\]{grid-template-columns:minmax(260px,340px) minmax(0,1fr)}}
 .leading-6{line-height:1.5rem}
+/* 09-12-2026: escalation pages */
+.min-w-\[40px\] { min-width: 40px; }
+.w-96 { width: 24rem; }
+@media (min-width: 1024px) { .lg\:grid-cols-\[70px_1fr_auto\] { grid-template-columns: 70px 1fr auto; } }
+@media (min-width: 1280px) { .xl\:grid-cols-\[1fr_520px\] { grid-template-columns: 1fr 520px; } }

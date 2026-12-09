@@ -348,6 +348,10 @@ export const api = {
   traceSearch: (code, opts) => get('trace.php', { search: code }, { noCache: true, ...opts }),
   traceLive: (line, day, opts) => get('trace.php', { live: 1, line, day }, { noCache: true, ...opts }),
   traceAndon: (opts) => get('trace.php', { andon: 1 }, { noCache: true, ...opts }),
+  // 09-12-2026: machine breakdown escalation matrix (admin saves)
+  escMatrix: (opts) => get('escalation.php', {}, { noCache: true, ...opts }),
+  saveEscMatrix: (matrix, what = '') => post('escalation.php', {}, { action: 'save', matrix, what }),
+  resetEscMatrix: () => post('escalation.php', {}, { action: 'reset' }),
   traceKpi: (start, end, lines, opts) => get('trace.php', { kpi: 1, start, end, lines: lines ? lines.join(',') : undefined }, { noCache: true, ...opts }),
   traceUnits: (line, day, status, opts) => get('trace.php', { units: 1, line, day, status }, { noCache: true, ...opts }),
   // 08-12-2026: the supervisor's sub-assembly plan of a line-day

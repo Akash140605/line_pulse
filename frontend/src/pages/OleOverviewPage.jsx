@@ -211,7 +211,7 @@ function QTable({ title, top = 5, rows, cols, empty, label, onAll = null, onRow 
  *  Var. low → high first (the models running fastest against their std on top). Rows without a figure stay at the bottom. */
 const PERF_SORT = { line: (r) => Number(r.line), std: (r) => r.std, act: (r) => (r.few ? null : r.act), var: (r) => (r.few ? null : r.var), target: (r) => (r.few ? null : r.target), qty: (r) => r.qty, ach: (r) => (r.few ? null : r.ach), lost: (r) => (r.few ? null : r.lostMin) };
 const perfTotal = (list) => {
-  const t = list.reduce((a, x) => ({ qty: a.qty + x.qty, target: a.target + (x.few ? 0 : x.target || 0), plan: a.plan + (x.plan || 0), lost: a.lost + (x.few ? 0 : x.lostMin || 0) }), { qty: 0, target: 0, plan: 0, lost: 0 });
+  const t = list.reduce((a, x) => ({ qty: a.qty + x.qty, target: a.target + (x.target || 0), plan: a.plan + (x.plan || 0), lost: a.lost + (x.few ? 0 : x.lostMin || 0) }), { qty: 0, target: 0, plan: 0, lost: 0 });
   return { line: 'Total', target: t.target ? nf(t.target) : '—', qty: nf(t.qty), lost: lostCell(t.lost) };
 };
 function PerfList({ rows, cols, co, label, onRow, rowTitle, cardPlan = null }) {
@@ -252,14 +252,14 @@ function PerfList({ rows, cols, co, label, onRow, rowTitle, cardPlan = null }) {
         // 09-12-2026 (plant testing #11): how the models' targets add up to the card's Plan Target Qty
         const ls = f.line ? [f.line] : lines;
         const all = rows.filter((r) => ls.includes(String(r.line))).reduce((a, r) => a + (r.target || 0), 0);
-        const shown = list.reduce((a, r) => a + (r.few ? 0 : r.target || 0), 0);
+        const shown = list.reduce((a, r) => a + (r.target || 0), 0);
         // 09-12-2026 (plant: "match nahi kar raha"): the card's own number (same moment, same data), and what is not on a model
         const card = cardPlan ? cardPlan(f.line || null) : null;
         const tot = card ?? all, rest = card != null ? card - all : 0;
         return (
           <p className="border-t border-[#D9D9D9] px-2.5 py-1.5 text-mes-label text-[#555]" data-testid="perf-plan-sum">
             Plan Target Qty {f.line ? `of Line ${f.line}` : 'of the lines'} (as the Performance card) = <b>{nf(tot)}</b> = models listed {nf(shown)}
-            {all - shown > 0 ? <> + models not listed (filter / too few qty) {nf(all - shown)}</> : null}
+            {all - shown > 0 ? <> + models not listed (filter{f.few ? '' : ' / Hide too few qty'}) {nf(all - shown)}</> : null}
             {rest ? <> {rest > 0 ? '+' : '−'} hours whose plan is on no model (no model with a cycle in the hour) {nf(Math.abs(rest))}</> : null}
           </p>
         );
@@ -877,7 +877,9 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
     perf: [{ k: 'line', label: 'Line', render: (r) => lineCell(r.line) }, { k: 'company', label: 'Company', render: (r) => <CompanyCell name={co(r.model)} /> }, { k: 'model', label: 'Model', render: (r) => <span className="font-mono font-semibold">{r.model}</span> },
       { k: 'std', label: 'Std', right: true, render: (r) => stdCell(r) }, { k: 'act', label: 'Actual', right: true, render: (r) => (r.few ? '—' : secText(r.act)) }, { k: 'var', label: 'Var.', right: true, render: (r) => (r.few ? '—' : varCell(r.var)) },
       // target · actual · achieved each in its own column (19-11-2026)
-      { k: 'target', label: 'Target Qty', right: true, render: (r) => (r.few ? fewNote(r.qty) : r.target == null ? '—' : nf(r.target)) },
+      // 09-12-2026 (plant: "too few mein to bas 17 hain"): a too-few model's target is shown too (it is part of the card's
+      // Plan Target Qty) — only its cycle is not judged
+      { k: 'target', label: 'Target Qty', right: true, render: (r) => (r.few ? <span className="whitespace-nowrap">{r.target == null ? '—' : nf(r.target)}<span className="block text-fs-11 font-semibold text-slate-500" title={`Only ${r.qty} qty: too few for a real cycle time, so it is not compared with the std`}>{r.qty} pc{r.qty === 1 ? '' : 's'} · too few</span></span> : r.target == null ? '—' : nf(r.target)) },
       // 08-12-2026: the pieces made 08–09 (no target of their own) said under the qty — counted in Achieved
       { k: 'qty', label: 'Actual Qty', right: true, render: (r) => (r.freeQty > 0 ? <span className="whitespace-nowrap">{nf(r.qty)}<span className="block text-fs-11 text-[#777]" title="Made 08–09: no target of its own, counted in Achieved">{nf(r.freeQty)} at 08–09</span></span> : nf(r.qty)) },
       { k: 'ach', label: 'Achieved', right: true, render: (r) => (r.few || r.target == null ? '—' : achChip(r.ach)) }, { k: 'lost', label: 'Time Lost', right: true, render: (r) => (r.few ? '—' : lostCell(r.lostMin)) }],

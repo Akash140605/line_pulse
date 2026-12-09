@@ -214,7 +214,7 @@ const perfTotal = (list) => {
   const t = list.reduce((a, x) => ({ qty: a.qty + x.qty, target: a.target + (x.few ? 0 : x.target || 0), plan: a.plan + (x.plan || 0), lost: a.lost + (x.few ? 0 : x.lostMin || 0) }), { qty: 0, target: 0, plan: 0, lost: 0 });
   return { line: 'Total', target: t.target ? nf(t.target) : '—', qty: nf(t.qty), lost: lostCell(t.lost) };
 };
-function PerfList({ rows, cols, co, label, onRow, rowTitle }) {
+function PerfList({ rows, cols, co, label, onRow, rowTitle, cardPlan = null }) {
   const [sort, setSort] = useState({ k: 'var', dir: 1 });   // 08-12-2026 (plant testing): set by the Sort list only — no sort arrows on the headings
   const [f, setF] = useState({ line: '', company: '', q: '', few: false });   // 02-12-2026: too few pcs hidden by default (as asked)
   const lines = useMemo(() => [...new Set(rows.map((r) => String(r.line)))].sort((a, b) => Number(a) - Number(b)), [rows]);
@@ -253,9 +253,14 @@ function PerfList({ rows, cols, co, label, onRow, rowTitle }) {
         const ls = f.line ? [f.line] : lines;
         const all = rows.filter((r) => ls.includes(String(r.line))).reduce((a, r) => a + (r.target || 0), 0);
         const shown = list.reduce((a, r) => a + (r.few ? 0 : r.target || 0), 0);
+        // 09-12-2026 (plant: "match nahi kar raha"): the card's own number (same moment, same data), and what is not on a model
+        const card = cardPlan ? cardPlan(f.line || null) : null;
+        const tot = card ?? all, rest = card != null ? card - all : 0;
         return (
           <p className="border-t border-[#D9D9D9] px-2.5 py-1.5 text-mes-label text-[#555]" data-testid="perf-plan-sum">
-            Plan Target Qty {f.line ? `of Line ${f.line}` : 'of the lines'} (as the Performance card) = <b>{nf(all)}</b>{all - shown > 0 ? <> = models listed {nf(shown)} + models not listed (filter / too few qty) {nf(all - shown)}</> : null}
+            Plan Target Qty {f.line ? `of Line ${f.line}` : 'of the lines'} (as the Performance card) = <b>{nf(tot)}</b> = models listed {nf(shown)}
+            {all - shown > 0 ? <> + models not listed (filter / too few qty) {nf(all - shown)}</> : null}
+            {rest ? <> {rest > 0 ? '+' : '−'} hours whose plan is on no model (no model with a cycle in the hour) {nf(Math.abs(rest))}</> : null}
           </p>
         );
       })()}
@@ -780,6 +785,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
   }), [R, IDS, D.ent.reasons]); // eslint-disable-line react-hooks/exhaustive-deps
   const lineLossTotal = lineLoss.reduce((a, x) => a + x.min, 0);
   const perf = useMemo(() => modelPerf(R, IDS), [R, IDS]);
+  const cardPlanOf = (l) => planTargetOf(l ? lineT[l] : T);   // the Performance card's Plan Target Qty (the plant or one line)
   const Q = useMemo(() => qualityOf(rows, D.ent.reasons.station || []), [rows, D.ent.reasons]);
   // 26-11-2026: FPY / RTY on the Quality card of the plant and of every line (in place of Good Qty)
   const TQ = useMemo(() => ({ ...T, fpy: Q.fpy, rty: Q.rty, rtyN: Q.rtyCount, fpyBad: Q.rej + Q.rwk, stages: Q.stations, title: group }), [T, Q]);
@@ -1188,7 +1194,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     <section key={k} className="rounded-[2px] border border-[#BFBFBF] bg-white">
                       <h3 className="border-b border-[#BFBFBF] bg-[#F7F9FC] px-2.5 py-1.5 text-mes-body font-bold text-[#1F3864]">{t}</h3>
                       {!WIN[k][1].length ? <p className="p-3 text-fs-14 text-slate-600">Nothing entered for this period.</p>
-                        : k === 'perf' ? <PerfList rows={WIN[k][1]} cols={WIN[k][2]} co={co} label={t} onRow={drill(k, win)} rowTitle="Open its entries" />
+                        : k === 'perf' ? <PerfList rows={WIN[k][1]} cols={WIN[k][2]} co={co} label={t} onRow={drill(k, win)} rowTitle="Open its entries" cardPlan={cardPlanOf} />
                           : <Grid rows={WIN[k][1]} cols={WIN[k][2]} expand={expandOf(k)} label={t} onRow={drill(k, win)} rowTitle="Open its entries" />}
                     </section>
                   ))}
@@ -1199,7 +1205,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           {win && WIN[win.kind] && (
             <Window title={`${WIN[win.kind][0]}${win.pick ? ` — ${win.pick.label}` : ''}`} sub={`${allView ? plantsText(IDS) : group} · ${periodText}${win.pick ? ' · its entries below' : ''}`} onClose={() => setWin(win.back || null)} width={96}>
               {/* a list of many lines: Line 1 first, then Line 2 … (its own order kept inside a line) */}
-              {win.kind === 'perf' ? <PerfList rows={WIN[win.kind][1]} cols={WIN[win.kind][2]} co={co} label={`${WIN[win.kind][0]} — all`} onRow={drill(win.kind, win)} rowTitle="Open its entries" />
+              {win.kind === 'perf' ? <PerfList rows={WIN[win.kind][1]} cols={WIN[win.kind][2]} co={co} label={`${WIN[win.kind][0]} — all`} onRow={drill(win.kind, win)} rowTitle="Open its entries" cardPlan={cardPlanOf} />
                 // 08-12-2026 (plant testing): a line opened from Line-Wise Idle Time shows only its entries (its top reasons were just above)
                 : win.kind === 'lineLoss' && win.pick ? null
                 : <Grid rows={WIN[win.kind][1].filter((r) => pickRow(win.kind, r, win.pick))} cols={WIN[win.kind][2]} expand={expandOf(win.kind)} label={`${WIN[win.kind][0]} — all`} onRow={drill(win.kind, win)} rowTitle="Open its entries" />}

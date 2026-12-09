@@ -245,6 +245,47 @@ export default function ModelMasterPage({ readOnly = false }) {
   };
   const template = () => downloadXlsx(buildXlsx([sheetOf([{ company: 'SAMSUNG', model: 'WT70C4260GG', cycle: 14, lines: [1, 2], note: 'example — replace' }], 'Model master')]), 'Model master template.xlsx');
   const exportAll = () => downloadXlsx(buildXlsx([sheetOf(rows || [], 'Model master', true)]), `Model master ${new Date().toISOString().slice(0, 10)}.xlsx`);
+  // 09-12-2026 (plant: "master ki copy download karun to naya master aaye, aur ek master with revision purane ke saath"):
+  // 1. the master as it stands now — only the active models, the CT and PCS/HR of today
+  const dmyOf = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('-') : '');
+  const day = new Date().toISOString().slice(0, 10);
+  const exportNew = () => {
+    const list = (saved || []).filter((r) => r.active !== false).sort((a, b) => `${a.company}|${a.model}`.localeCompare(`${b.company}|${b.model}`));
+    const H = ['Company', 'Model', 'SAP code', 'Description', 'Segment', 'Capacity', 'Glass/Plastic', 'CT (s)', 'PCS/HR', 'Lines', 'Rev'];
+    downloadXlsx(buildXlsx([{
+      name: 'Model master', cols: [18, 28, 20, 44, 10, 10, 13, 9, 9, 12, 7].map((width) => ({ width })),
+      rows: [H.map((v) => ({ v, s: 'head' })), ...list.map((r) => [{ v: r.company || '', s: 'text' }, { v: r.model || '', s: 'textBold' }, ...['code', 'desc', 'segment', 'capacity', 'type'].map((k) => ({ v: r[k] || '', s: 'text' })),
+        { v: Number(r.cycle) || '', s: 'dec1' }, { v: r.pcsHr ?? (Number(r.cycle) > 0 ? Math.round(3600 / Number(r.cycle)) : ''), s: 'int' }, { v: (r.lines || []).join(', '), s: 'text' }, { v: r.rev ? `R${r.rev}` : '', s: 'text' }])],
+      freezeRow: 1, headerRow: 1, autoFilter: list.length ? `A1:K${list.length + 1}` : null,
+    }]), `Model master (new) ${day}.xlsx`);
+  };
+  // 2. the master with its revisions — every model (active and inactive) with its old and new CT, then the revision log
+  const exportRevs = async () => {
+    // the list of revisions carries counts only: the changes of each one are read one by one
+    const full = await Promise.all((revs || []).map((v) => api.modelMasterRev(v.rev).then((j) => ({ ...v, ...(j?.rev || j || {}) })).catch(() => v)));
+    const list = [...(saved || [])].sort((a, b) => (a.active === false) - (b.active === false) || `${a.company}|${a.model}`.localeCompare(`${b.company}|${b.model}`));
+    const H1 = ['Status', 'Company', 'Model', 'SAP code', 'CT now (s)', 'PCS/HR', 'Old CT (s)', 'Variance (s)', 'Variance %', 'Last revision', 'Counts from', 'CT history'];
+    const hist = (r) => (r.hist || []).map((h) => `R${h.rev}${h.from ? ` ${dmyOf(h.from)}` : ' every day'}: ${h.cycle == null ? 'inactive' : h.cycle}`).join(' · ');
+    const s1 = {
+      name: 'Master with revisions', cols: [12, 18, 28, 20, 10, 9, 10, 11, 10, 12, 13, 40].map((width) => ({ width })),
+      rows: [H1.map((v) => ({ v, s: 'head' })), ...list.map((r) => {
+        const now = r.active === false ? null : Number(r.cycle) || null, old = r.prevCycle != null && r.prevCycle !== '' ? Number(r.prevCycle) : null;
+        const dv = now != null && old != null ? Math.round((now - old) * 100) / 100 : null;
+        return [{ v: r.active === false ? `Inactive${r.inactiveFrom ? ` ${dmyOf(r.inactiveFrom)}` : ''}` : 'Active', s: 'textBold' }, { v: r.company || '', s: 'text' }, { v: r.model || '', s: 'textBold' }, { v: r.code || '', s: 'text' },
+          { v: now ?? '', s: now != null ? 'dec1' : 'text' }, { v: r.pcsHr ?? '', s: r.pcsHr != null ? 'int' : 'text' }, { v: old ?? '', s: old != null ? 'dec1' : 'text' },
+          { v: dv ?? '', s: dv != null ? 'signed1' : 'text' }, { v: dv != null && old ? `${Math.round((dv / old) * 1000) / 10}%` : '', s: 'text' },
+          { v: r.rev ? `R${r.rev}` : '', s: 'text' }, { v: r.rev ? (r.revFrom ? dmyOf(r.revFrom) : 'every day') : '', s: 'text' }, { v: hist(r), s: 'text' }];
+      })],
+      freezeRow: 1, headerRow: 1, autoFilter: list.length ? `A1:L${list.length + 1}` : null,
+    };
+    const H2 = ['Revision', 'Applied on', 'Counts from', 'File', 'Note', 'Change', 'Company', 'Model', 'SAP code', 'Old CT (s)', 'New CT (s)', 'Variance (s)', 'Variance %', 'Details'];
+    const log = full.flatMap((v) => (v.changes || []).map((c) => [{ v: `R${v.rev}`, s: 'textBold' }, { v: dmyOf(v.at), s: 'text' }, { v: v.from ? dmyOf(v.from) : 'every day', s: 'text' }, { v: v.file || '', s: 'text' }, { v: v.note || '', s: 'text' },
+      { v: c.type || '', s: 'text' }, { v: c.company || '', s: 'text' }, { v: c.model || '', s: 'textBold' }, { v: c.code || '', s: 'text' },
+      { v: c.old ?? '', s: c.old != null ? 'dec1' : 'text' }, { v: c.type === 'inactive' ? 'inactive' : c.new ?? '', s: c.new != null && c.type !== 'inactive' ? 'dec1' : 'text' },
+      { v: c.diff ?? '', s: c.diff != null ? 'signed1' : 'text' }, { v: c.pct != null ? `${c.pct}%` : '', s: 'text' }, { v: (c.fields || []).join(', '), s: 'text' }]));
+    const s2 = { name: 'Revision log', cols: [9, 12, 12, 30, 40, 14, 16, 28, 20, 10, 10, 11, 10, 30].map((width) => ({ width })), rows: [H2.map((v) => ({ v, s: 'head' })), ...log], freezeRow: 1, headerRow: 1, autoFilter: log.length ? `A1:N${log.length + 1}` : null };
+    downloadXlsx(buildXlsx([s1, s2]), `Model master with revisions ${day}.xlsx`);
+  };
 
   /* ── targets on the lines ── */
   const checkTargets = async () => {
@@ -295,7 +336,9 @@ export default function ModelMasterPage({ readOnly = false }) {
             <button type="button" className={btnW} onClick={() => setPaste('')}><ClipboardPaste size={15} />Paste from Excel</button>
             <button type="button" className={btnW} onClick={template}><Download size={15} />Template</button>
             </>}
-            <button type="button" className={btnW} onClick={exportAll} disabled={!rows.length}><Download size={15} />Export</button>
+            <button type="button" className={btnW} onClick={exportNew} disabled={!rows.length} title="Only the active models, with today's CT and PCS/HR" data-testid="mm-dl-new"><Download size={15} />Download master</button>
+            <button type="button" className={btnW} onClick={exportRevs} disabled={!rows.length} title="Every model with its old and new CT, and the log of every revision" data-testid="mm-dl-revs"><Download size={15} />Master with revisions</button>
+            <button type="button" className={btnW} onClick={exportAll} disabled={!rows.length} title="Everything on the screen, with the live DB match"><Download size={15} />Export</button>
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-fs-13">

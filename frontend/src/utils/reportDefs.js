@@ -25,11 +25,16 @@ export const REPORTS = [
     about: 'The plant\'s HPR Excel: one sheet per day — line summary, hour by hour per model with target, gap, I/T, loss reason, department, owner, RCA and loss ₹.',
     cols: [['date', 'Date', 12, 'text', (r) => dmy(r.date)], ['line', 'Line', 8, 'text', (r) => `Line ${r.line}`], ['mp', 'M/P', 7, 'int'], ['hrs', 'Work hrs', 9, 'dec1'], ['tgt', 'Tgt', 9, 'int'], ['prod', 'Prod', 9, 'int'],
       ['gap', 'Gap', 8, 'int'], ['ach', '% Ach', 8, 'dec1'], ['itMin', 'I/T (min)', 10, 'dec1'], ['lossRs', 'Loss (₹)', 11, 'int'], ['reasons', 'Hours with a loss reason', 12, 'int']],
+    // 09-12-2026 (plant: "the report is right, the screen is wrong"): the rows worked out exactly as the HPR Excel's
+    // summary — Work hrs = the hours the line really worked (to its last scan, breaks out; 08–09 not in it), Gap and
+    // % Ach without the pieces of the hours that have no target (08–09); Prod = every piece
     rows: ({ H }) => (H || []).flatMap((d) => d.lines.map((l) => {
       const tgt = l.hours.reduce((a, h) => a + (h.target || 0), 0), prod = l.hours.reduce((a, h) => a + h.qty, 0);
+      const free = l.hours.filter((h) => h.early && !(h.target > 0)).reduce((a, h) => a + h.qty, 0);
+      const workedSec = l.hours.filter((h) => !h.extra).reduce((t, h) => t + (Number(h.workSec) || 0), 0);
       const it = l.hours.reduce((a, h) => a + (h.target > 0 ? (h.workMin / h.target) * (h.qty - h.target) : 0), 0);
       const rs = l.mp != null ? l.hours.reduce((a, h) => a + (h.target > 0 ? (h.workMin / h.target) * (h.qty - h.target) : 0) / 60 * l.mp * (h.ot ? l.otX : 1) * l.rate, 0) : null;
-      return { date: d.date, line: l.line, mp: l.mp, hrs: r1(l.hrs), tgt, prod, gap: prod - tgt, ach: tgt ? r1((prod / tgt) * 100) : null, itMin: r1(it), lossRs: rs == null ? null : Math.round(rs), reasons: l.hours.filter((h) => h.reasons.length).length };
+      return { date: d.date, line: l.line, mp: l.mp, hrs: r1(workedSec > 0 ? workedSec / 3600 : l.hrs), tgt, prod, gap: prod - free - tgt, ach: tgt ? r1(((prod - free) / tgt) * 100) : null, itMin: r1(it), lossRs: rs == null ? null : Math.round(rs), reasons: l.hours.filter((h) => h.reasons.length).length };
     })),
   },
   {

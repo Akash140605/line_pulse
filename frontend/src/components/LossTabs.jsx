@@ -34,12 +34,14 @@ export function ManpowerTab({ X, setups, rate }) {
     return { line: x.line, std, avgAct, diff: avgAct != null && std ? avgAct - std : null, days, entered: withAct.length, diffMh, diffRs: diffMh * rate };
   }), [X, setups, rate]);
   const dates = [...new Set(rows.flatMap((r) => r.days.map((d) => d.date)))].sort();
+  const ex = rows.map((r) => ({ line: r.line, d: r.days.find((d) => d.diff) })).find((x) => x.d) || null;
   return (
     <div className="flex flex-col gap-3" data-testid="lc-tab-mp">
-      <p className="text-fs-13 text-slate-700"><b>Standard</b> = the head count set for the line (Rates; the ₹ of this page uses it). <b>Actual</b> = the manpower punched in the <b>Morning entry</b> of that day. <b>Difference</b> = actual − standard: <span className="font-bold text-red-700">+ more people</span> than the standard, <span className="font-bold text-amber-700">− fewer</span>. Man-hours and ₹ of the difference = difference × the line's planned hours × ₹ {nf(rate)}.</p>
+      <p className="text-fs-13 text-slate-700"><b>Standard</b> = the head count set for the line (Rates; the ₹ of this page uses it). <b>Actual</b> = the manpower punched in the <b>Morning entry</b> of that day. <b>Difference</b> = actual − standard: <span className="font-bold text-red-700">+ more people</span> than the standard, <span className="font-bold text-amber-700">− fewer</span>.</p>
+      <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-fs-13 text-sky-900" data-testid="lc-mh-help"><b>Man-hours more / less</b> = the people more (or fewer) than the standard × the hours the line was planned to work that day, added up over the days. <b>₹</b> = those man-hours × ₹ {nf(rate)} per man-hour — <b>+</b> = more paid for people than the standard, <b>−</b> = less.{ex ? <> Example: <b>Line {ex.line}</b> on {dmy(ex.d.date)} had {nf(Math.abs(ex.d.diff))} {Math.abs(ex.d.diff) === 1 ? 'person' : 'people'} {ex.d.diff > 0 ? 'more' : 'fewer'} than the standard ({nf(ex.d.act)} against {nf(ex.d.std)}) for {ex.d.hours.toFixed(1)} h → {(Math.abs(ex.d.diff) * ex.d.hours).toFixed(1)} man-hours {ex.d.diff > 0 ? 'more' : 'less'} → {rs(Math.round(Math.abs(ex.d.diff) * ex.d.hours * rate))} {ex.d.diff > 0 ? 'more' : 'less'}.</> : null}</p>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-fs-13">
-          <thead><tr>{['Line', 'Standard', 'Actual (avg of the Morning entries)', 'Difference', 'Days punched', 'Man-hours of the difference', '₹ of the difference'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
+          <thead><tr>{['Line', 'Standard', 'Actual (avg of the Morning entries)', 'Difference', 'Days punched', 'Man-hours more / less', '₹ more / less'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.line} data-testid={`lc-mp-${r.line}`}>

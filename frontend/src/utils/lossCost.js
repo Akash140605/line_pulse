@@ -53,7 +53,7 @@ export function lineTimeRs(R, line, setups, hpr, fixed = null, std = null) {
   let availRs = 0, perfRs = 0, idleMin = 0, speedMin = 0, perfMin = 0, noMpMin = 0, estMin = 0, idleCosted = 0;
   const days = [];
   const rate = Number(hpr?.rate ?? 65);
-  let mh = 0, target = 0, made = 0;
+  let mh = 0, target = 0, made = 0, runT = 0;
   for (const d of R?.days || []) {
     const B = d.byLine?.[l]; if (!B) continue;
     const own = fixed > 0 ? fixed : mpOf(setups, d.date, l);
@@ -83,8 +83,15 @@ export function lineTimeRs(R, line, setups, hpr, fixed = null, std = null) {
     else {
       // 01-12-2026: Availability = the man-hours the line stood; Performance = the rest of the gap (lost — or, minus, made up — while running)
       dAvail = (dIdle / 60) * mp * rate;
-      if (dTarget > 0) dPerf = timeRs - dAvail; else timeRs = dAvail;   // no target that day: only the idle time is costed
-      dPerfMin = (dPerf / rate / mp) * 60;   // the same as line minutes (Availability: the idle minutes)
+      // 09-12-2026 (plant: "performance phir se check karo" — P 100.7 % showed a loss): Performance ₹ follows the OLE P of
+      // the day — the run time × (1 − P): P below 100 % = the run time lost to slow running (loss), above 100 % = time
+      // made up by running faster (profit). Time loss ₹ = Availability ₹ + Performance ₹.
+      const Pd = Number.isFinite(B.total?.Praw) ? B.total.Praw : Number.isFinite(B.total?.P) ? B.total.P : null;
+      const runMin = num(B.total?.actualMin);
+      dPerfMin = Pd != null && runMin > 0 ? runMin * (1 - Pd) : 0;
+      dPerf = (dPerfMin / 60) * mp * rate;
+      timeRs = dAvail + dPerf;
+      runT += runMin;
       idleCosted += dIdle; if (est) estMin += dIdle + sp;
       // the period's UPPH only from days with both man-hours and a target (pieces of a day without them inflated Ach UPPH)
       if (dMh > 0 && dTarget > 0) { mh += dMh; target += dTarget; made += qty; }
@@ -94,7 +101,7 @@ export function lineTimeRs(R, line, setups, hpr, fixed = null, std = null) {
       idleMin: dIdle, availRs: dAvail, speedMin: sp, perfRs: dPerf, perfMin: dPerfMin, rework, qty });
   }
   const tgtUpph = mh > 0 && target > 0 ? target / mh : null, achUpph = mh > 0 ? made / mh : null;
-  return { availRs, perfRs, idleMin, speedMin, perfMin, noMpMin, estMin, idleCosted, avgMp, days, mh, target: Math.round(target), made, tgtUpph, achUpph };
+  return { availRs, perfRs, idleMin, speedMin, perfMin, noMpMin, estMin, idleCosted, avgMp, days, mh, target: Math.round(target), made, tgtUpph, achUpph, runMin: runT };
 }
 
 /** the whole page: lines, total, idle ₹ by department and by reason */

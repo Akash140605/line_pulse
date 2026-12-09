@@ -12,6 +12,7 @@ import { UserCog, Barcode, ScanLine, Search, Activity,
   LayoutDashboard, Radio, Building2, Clock, LineChart, Target, ClipboardList, FileSpreadsheet, Boxes, Sparkles, Filter, ShieldAlert, TrendingUp, ListOrdered, ClipboardCheck, Crosshair, Gauge, Timer, Wrench, LayoutGrid, ShieldCheck, CalendarDays, BarChart3, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers,
   Database,
   Siren,
+  Users as UsersIcon, CalendarCheck,
 } from 'lucide-react';
 import { normalizeTheme } from './themeEngine';
 import { normalizeRefresh } from './refreshConfig';
@@ -66,6 +67,9 @@ export const MGMT_CATALOG = [
   { id: 'asmplan', label: 'Assembly plan', icon: ClipboardCheck, color: 'text-sky-300', kind: 'main', about: 'The day\'s assembly plan, model by model and line by line (09-12-2026: a supervisor login enters it for its own lines).' },
   { id: 'adash', label: 'Availability dashboard', icon: Timer, color: 'text-sky-300', kind: 'main', about: 'One page for Availability: planned, run and idle time, stops, line × day, day by day against the target, line by line, idle reasons, departments, models and the hour of the day.' },
   { id: 'lossrs', label: 'Profit & Loss in ₹', icon: TrendingUp, color: 'text-sky-300', kind: 'main', about: 'Every loss in rupees on one screen: availability (idle time), performance (speed loss) and quality (rework, dismantle, rejection), line by line, by department, with the calculation. Rates are the admin\'s.' },   // 30-11-2026
+  { id: 'mpdiff', label: 'Manpower: actual vs std', icon: UsersIcon, color: 'text-sky-300', kind: 'main', about: 'Standard manpower against the actual punched in the Morning entry, line by line and day by day, with the man-hours and ₹ of the difference.' },
+  { id: 'uphcov', label: 'UPH', icon: Gauge, color: 'text-sky-300', kind: 'main', about: 'Target and actual units per hour of every line-day, and the line-days with production that have no UPH (and why).' },
+  { id: 'schedadh', label: 'Schedule adherence', icon: CalendarCheck, color: 'text-sky-300', kind: 'main', about: 'The Assembly plan against what was made, two ways: by quantity and by model mix.' },
   { id: 'firsthour', label: 'First hour production', icon: Clock, color: 'text-sky-300', kind: 'main', about: 'The qty of every line in the first hours of the day, 08:00–09:00 and 09:00–10:00, day by day — the admin chooses which hours the other logins see (Setup → Access & entry)' },
   // 05-12-2026: the KPI menu — the 38 KPIs of the plant's KPI list, one page per area (KPI setup: admin only)
   { id: 'kpiprod', label: 'KPI · Production', icon: Boxes, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 1–7: target vs actual, hourly, shift-wise and model-wise production, line efficiency, UPH and schedule adherence — value, target and status of the period.' },
@@ -94,10 +98,10 @@ export const MGMT_CATALOG = [
 ];
 // 23-11-2026: no separate rejection any more (a piece is reworked or dismantled) — these pages are left out everywhere
 export const RETIRED_PAGES = new Set(['rejan', 'rejection']);
-export const MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2'];
+export const MGMT_DEFAULT_ON = ['dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live2'];
 /** 24-11-2026: the review pages of management, switched on once for a Setup saved before (mgmtV < 2) — mirrors UI_MGMT_REVIEW in ui.php */
-export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'firsthour'];
-export const ADMIN_IDS = ['trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
+export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour'];
+export const ADMIN_IDS = ['trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
 export const KPI_LIST = [
   ['produced', 'Produced'], ['plan', 'Plan so far'], ['achievement', 'Achievement %'], ['short', 'Short qty'], ['lost', 'Lost time'], ['running', 'Lines running / ₹ loss'],
 ];
@@ -218,7 +222,7 @@ function apqBench(x, int) {
  * sees stays with Management view / Admin view.
  */
 export const FOLDER_DEFAULT = [
-  { name: 'Overview', ids: ['dash', 'overview', 'live', 'live2', 'summary', 'oleview', 'lossrs', 'firsthour', 'oleformula', 'olecal', 'olemonth', 'oledrill', 'ole'] },
+  { name: 'Overview', ids: ['dash', 'overview', 'live', 'live2', 'summary', 'oleview', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'oleformula', 'olecal', 'olemonth', 'oledrill', 'ole'] },
   // 20-11-2026: the entry pages in their own folder "Entry" (not under Availability)
   { name: 'Entry', ids: ['daily', 'asmplan', 'lqentry', 'oleentry', 'qentry', 'qverify', 'kpientry', 'entrydash'] },
   { name: 'Availability', ids: ['adash', 'olea', 'idleday', 'lossan', 'losses'] },

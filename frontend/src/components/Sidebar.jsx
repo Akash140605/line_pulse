@@ -3,7 +3,7 @@ import useMediaQuery from '../hooks/useMediaQuery';
 import DixonLogo, { DixonMark } from './DixonLogo';
 import CommandPalette from './CommandPalette';
 import { FOLDER_DEFAULT, RETIRED_PAGES } from '../utils/uiSettings';
-import { UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren } from 'lucide-react';
+import { UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck } from 'lucide-react';
 import { kpiSubs, KPI_PAGE_IDS } from '../utils/kpiCatalog';
 
 export const PAGES = [
@@ -14,6 +14,9 @@ export const PAGES = [
   { id: 'oleformula', label: 'Efficiency formulas', icon: Sigma, color: 'text-sky-300' },
   { id: 'adash', label: 'Availability dashboard', icon: Timer, color: 'text-sky-300' },
   { id: 'lossrs', label: 'Profit & Loss in ₹', icon: TrendingUp, color: 'text-sky-300' },
+  { id: 'mpdiff', label: 'Manpower: actual vs std', icon: Users, color: 'text-sky-300' },   // 09-12-2026
+  { id: 'uphcov', label: 'UPH', icon: Gauge, color: 'text-sky-300' },
+  { id: 'schedadh', label: 'Schedule adherence', icon: CalendarCheck, color: 'text-sky-300' },
   { id: 'firsthour', label: 'First hour production', icon: Clock, color: 'text-sky-300' },
   // 05-12-2026: the KPI menu — the 38 KPIs of the plant's list, one page per area (each KPI a part of its page)
   { id: 'kpiprod', label: 'KPI · Production', icon: Boxes, color: 'text-sky-300' },

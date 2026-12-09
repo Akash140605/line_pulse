@@ -2,7 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { lineTimeRs, reworkRate, DEFAULT_REWORK_RS, rs, rsShort, frozenMp, frozenOf, upphNow, FREEZE_MP, lossTree, stdMpOf } from '../src/utils/lossCost';
 
 const hpr = { rate: 65, otFrom: '18:00', otX: 2 };
-const day = (date, rows, speedMin = 0, qty = 100) => ({ date, byLine: { 1: { rows, total: { speedMin, qty } } } });
+// the day total as oleLineDay gives it: run minutes and P = made ÷ the plan of the run time (09-12-2026: Performance ₹ follows P)
+const day = (date, rows, speedMin = 0, qty = 100) => {
+  const actualMin = rows.reduce((a, r) => a + Math.max(0, (r.plannedMin || 0) - (r.lossMin || 0)), 0);
+  const planQty = rows.reduce((a, r) => a + (r.plannedMin > 0 && r.shiftPlanQty ? (r.shiftPlanQty * Math.max(0, r.plannedMin - (r.lossMin || 0))) / r.plannedMin : 0), 0);
+  return { date, byLine: { 1: { rows, total: { speedMin, qty, actualMin, planQty, Praw: planQty > 0 ? qty / planQty : null } } } };
+};
 
 describe('loss in rupees (UPPH gap)', () => {
   it('rework rate: 55 unless the admin sets another (0 is a rate too)', () => {
@@ -37,6 +42,13 @@ describe('loss in rupees (UPPH gap)', () => {
     const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 10 } }, hpr);
     expect(Math.round(x.availRs + x.perfRs)).toBe(-130); expect(x.availRs).toBe(0); expect(x.achUpph).toBe(12);   // (100 − 120) ÷ 10 × 65
     expect(Math.round(x.days[0].timeRs)).toBe(-130);
+  });
+  it('Performance ₹ follows the OLE P: P 100.7 % is a profit, never a loss (09-12-2026)', () => {
+    const d = day('2026-11-02', hrs([[10, 60, 100, 0]]), 0, 95); d.byLine[1].total.Praw = 1.007;
+    const x = lineTimeRs({ days: [d] }, 1, { '2026-11-02|1': { mp: 10 } }, hpr);
+    expect(x.perfRs).toBeLessThan(0); expect(Math.round(x.perfMin * 100) / 100).toBe(-0.42);   // 60 min × (1 − 1.007)
+    const e = day('2026-11-02', hrs([[10, 60, 100, 0]]), 0, 95); e.byLine[1].total.Praw = 0.95;
+    expect(lineTimeRs({ days: [e] }, 1, { '2026-11-02|1': { mp: 10 } }, hpr).perfRs).toBeGreaterThan(0);
   });
   it("the period's UPPH only from days with both man-hours and a target", () => {
     const R = { days: [day('2026-11-02', hrs([[10, 60, 100, 0]]), 0, 80), day('2026-11-03', [{ hour: 10, plannedMin: 0 }], 0, 500)] };

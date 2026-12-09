@@ -16,7 +16,7 @@ import { useAuth } from '../components/AuthGate';
 import { api } from '../api';
 
 import { useSharedState } from '../utils/sharedFilter';
-import { LOSS_TABS, ManpowerTab, UphTab, ScheduleTab } from '../components/LossTabs';
+import { ManpowerTab, UphTab, ScheduleTab } from '../components/LossTabs';
 import { scheduleTwoWays } from '../utils/prodBoard';
 /**
  * 30-11-2026: "Loss in ₹" — every loss of the lines turned into rupees on one screen:
@@ -35,10 +35,10 @@ const DAY_TIP = {
   'Man-hours': 'Manpower × the hours the line was planned to work (lunch and tea breaks out)',
   Target: "The day's target qty: the hour plans of the HPR / SAWM KPI (an hour without a plan of its own at the pace of the other hours)",
   'Tgt UPPH': 'Target ÷ man-hours', 'Ach UPPH': 'Made ÷ man-hours',
-  'Time loss ₹': '(Target − Made) ÷ Tgt UPPH × ₹ per man-hour — minus: more made than the target',
+  'Time loss ₹': 'Availability ₹ + Performance ₹ — minus: the faster running made up more than the idle time',
   'Idle time': 'Minutes the line stood (as on the Availability dashboard)',
   'Availability Profit/Loss ₹': 'Idle min ÷ 60 × manpower × ₹ per man-hour: the man-hours the line stood',
-  'Performance Profit/Loss ₹': 'Time loss ₹ − Availability ₹: lost while the line ran (minus: it ran faster than the target and made up idle time)',
+  'Performance Profit/Loss ₹': 'Run time × (1 − P) ÷ 60 × manpower × ₹ per man-hour — P below 100 %: loss (ran slower than the target), above 100 %: profit (ran faster)',
   'Rework qty': 'Reworked qty (Quality entry); rejected qty are not costed', 'Quality Profit/Loss ₹': 'Reworked qty × ₹ per unit', 'Loss ₹': 'Time loss ₹ + Quality ₹', 'Profit / Loss ₹': 'Time loss ₹ + Quality ₹ — Loss in red, Profit (made more than the target) in green',
 };
 const minus = (v) => (v != null && Math.round(v) < 0 ? { color: '#047857' } : undefined);   // a gain (more made than the target) in green
@@ -128,7 +128,7 @@ function Rates({ cost, rate, ids, onSaved }) {
   );
 }
 
-export default function LossCostPage() {
+export default function LossCostPage({ view = null }) {   // 09-12-2026: view = mpdiff | uphcov | schedadh — the page shows only that part (own sidebar item)
   const isAdmin = useAuth()?.role === 'admin';
   const ALL = useOleLines();
   const today = serverToday();
@@ -147,7 +147,7 @@ export default function LossCostPage() {
   const [ratesErr, setRatesErr] = useState('');
   useEffect(() => { let off = false; api.oleCost().then((r) => { if (!off) setRates(r?.cost || {}); }).catch((e) => { if (!off) { setRates({}); setRatesErr(e?.message || 'The cost rates could not be read.'); } }); return () => { off = true; }; }, []);
   const [showRates, setShowRates] = useState(false);
-  const [mtab, setMtab] = useState('pl');   // 09-12-2026: Profit & loss · Manpower · UPH · Schedule adherence
+  const mtab = { mpdiff: 'mp', uphcov: 'uph', schedadh: 'sched' }[view] || 'pl';   // 09-12-2026: Profit & loss · Manpower · UPH · Schedule adherence (own pages in the sidebar)
   // the Assembly plan of each day of the period (Schedule adherence tab; read when the tab is opened, at most 62 days)
   const [plans, setPlans] = useState(null);
   const plansKey = `${range.start}|${range.end}`;
@@ -203,6 +203,7 @@ export default function LossCostPage() {
               {t.noMpMin > 0 && <span>{hrs(t.noMpMin)} is on lines with no Morning entry at all in the period — counted in hours, no ₹. </span>}
               Fill the Morning entry of those days for the exact figure.
             </div>)}
+          {!view && <>
           <section className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }} aria-label="Loss of the period in rupees">
             <Kpi testid="lc-total" name={`Total ${Math.round(t.lossRs) < 0 ? 'profit' : 'loss'} · OLE`} value={pl(t.lossRs, { short: true })} vt={plText(t.lossRs)} sub={`${group} · ${periodText}`} color={C.T} factor={t.ole} />
             <Kpi testid="lc-avail" name={`Availability · ${Math.round(t.availRs) < 0 ? 'Profit' : 'Loss'}`} value={pl(t.availRs, { short: true })} vt={plText(t.availRs)} sub={`${hm2(t.idleMin)} idle time`} color={C.A} share={share(t.availRs)} factor={t.A} />
@@ -213,9 +214,7 @@ export default function LossCostPage() {
             <div className="flex h-5 w-full overflow-hidden rounded-md" role="img" aria-label="Share of the loss: availability, performance, quality" data-testid="lc-stack">
               {stack.map(([n, v, col]) => v > 0 && <div key={n} title={`${n}: ${rs(v)} (${share(v)}%)`} className="flex items-center justify-center overflow-hidden whitespace-nowrap text-fs-12 font-extrabold text-white" style={{ width: `${(v / posSum) * 100}%`, background: col, minWidth: 2 }}>{share(v) >= 8 ? `${n} ${share(v)}%` : ''}</div>)}
             </div>)}
-          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Matrix view" data-testid="lc-tabs">
-            {LOSS_TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={mtab === k} onClick={() => setMtab(k)} className={`h-9 rounded-md px-3 text-fs-13 font-bold ${mtab === k ? 'bg-[#1F3864] text-white' : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>)}
-          </div>
+          </>}
           {mtab === 'mp' && <section className={card} aria-label="Manpower actual vs standard"><ManpowerTab X={X} setups={D.ent.setup} rate={X.rate} /></section>}
           {mtab === 'uph' && <section className={card} aria-label="UPH"><UphTab X={X} /></section>}
           {mtab === 'sched' && <section className={card} aria-label="Schedule adherence"><ScheduleTab S={S} loading={!plans} /></section>}
@@ -246,7 +245,7 @@ export default function LossCostPage() {
               <div aria-label={`Line ${open} day by day`} data-testid="lc-detail" style={{ border: '2px solid #7DD3FC', borderTop: 0, background: '#F8FAFC', padding: '8px 10px' }}>
                 <div className="mb-1.5 flex flex-wrap items-baseline gap-x-3">
                   <h3 className="text-fs-15 font-extrabold text-dixon-navy">Line {open} · day-by-day calculation</h3>
-                  <span className="text-fs-12 font-semibold text-slate-500" data-testid="lc-formula">Time loss ₹ = (Target − Made) ÷ Tgt UPPH × ₹ {nf(X.rate)} · Availability ₹ = idle min ÷ 60 × manpower × ₹ {nf(X.rate)} · Performance ₹ = Time loss ₹ − Availability ₹ · Quality ₹ = rework × ₹ {nf(X.reworkRs)} · Loss ₹ = Time loss ₹ + Quality ₹ · <b className="text-emerald-700">−₹ (green)</b> = gained: more made than the target, or idle time made up by running faster · "std." = no Morning entry that day, the standard manpower of the line used</span>
+                  <span className="text-fs-12 font-semibold text-slate-500" data-testid="lc-formula">Availability ₹ = idle min ÷ 60 × manpower × ₹ {nf(X.rate)} · Performance ₹ = run time × (1 − P) ÷ 60 × manpower × ₹ {nf(X.rate)} (P of the day as on the OLE pages) · Time loss ₹ = Availability ₹ + Performance ₹ · Quality ₹ = rework × ₹ {nf(X.reworkRs)} · Loss ₹ = Time loss ₹ + Quality ₹ · <b className="text-emerald-700">−₹ (green)</b> = gained: more made than the target, or idle time made up by running faster · "std." = no Morning entry that day, the standard manpower of the line used</span>
                   <button type="button" onClick={() => setOpen(null)} className="ml-auto text-fs-13 font-bold text-blue-800 hover:underline">Close</button>
                 </div>
                 <div className="overflow-auto" style={{ maxHeight: 340 }}>
@@ -296,7 +295,7 @@ export default function LossCostPage() {
             <p className="text-fs-13 text-slate-700">
               Every man-hour costs <b>₹ {nf(X.rate)}</b>{X.frozen ? <> and the <b>standard manpower</b> is used ({IDS.filter((l) => X.frozen[l] > 0).map((l) => `L${l} ${X.frozen[l]}`).join(' · ')})</> : <> with the manpower of the Morning entry</>}.
               {' '}<b>Availability</b> = the time the line <b>stood</b> (idle) × people × ₹ — always a loss.
-              {' '}<b>Performance</b> = what happened <b>while it ran</b>: slower than the target pace is a <span className="font-bold text-red-700">loss</span>; faster than the target pace makes up for idle time and is a <span className="font-bold text-emerald-700">profit</span>.
+              {' '}<b>Performance</b> = what happened <b>while it ran</b>, by the P % of the OLE pages: run time × (1 − P) × people × ₹. P <b>below 100 %</b> (slower than the target) is a <span className="font-bold text-red-700">loss</span>; P <b>above 100 %</b> (faster) makes up for idle time and is a <span className="font-bold text-emerald-700">profit</span>.
               {' '}So a line can have P above 100 % and still an Availability loss — the faster running earns part of it back.
               {' '}<b>Quality</b> = reworked qty × ₹ {nf(X.reworkRs)}.
             </p>
@@ -305,6 +304,7 @@ export default function LossCostPage() {
           </>}
           {/* 01-12-2026: the loss bifurcated in one table — Total → kind of loss → department / model / stage → reason / defect;
               every level adds up to the one above it (a click on a row with a ▸ opens its reasons / defects) */}
+          {!view && <>
           <section className={card} aria-label="Profit and loss" data-testid="lc-tree">
             <div className="mb-1.5 flex flex-wrap items-baseline gap-x-3">
               <h3 className="text-fs-15 font-extrabold text-dixon-navy">Profit &amp; Loss</h3>
@@ -351,21 +351,25 @@ export default function LossCostPage() {
             </div>
           </section>
           <section className={card} aria-label="How the loss is calculated" data-testid="lc-calc">
-            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">How it is calculated <span className="ml-2 text-fs-12 font-semibold text-slate-500">UPPH gap · ₹ {nf(X.rate)} per man-hour · rework ₹ {nf(X.reworkRs)} one</span></h3>
+            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">How it is calculated <span className="ml-2 text-fs-12 font-semibold text-slate-500">₹ {nf(X.rate)} per man-hour · rework ₹ {nf(X.reworkRs)} one · day by day, added up</span></h3>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-fs-13">
-                <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-left`}>Time loss = (Tgt UPPH − Ach UPPH) × man-hours ÷ Tgt UPPH × ₹/man-hour</th><th className={`${th} text-left`}>Availability = idle min ÷ 60 × manpower × ₹ · Performance = time loss − Availability</th><th className={`${th} text-left`}>Quality = rework × ₹/qty</th></tr></thead>
-                <tbody>{X.lines.map((x) => (
+                <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-left`}>Availability = idle min ÷ 60 × manpower × ₹</th><th className={`${th} text-left`}>Performance = run hours × (1 − P) × manpower × ₹</th><th className={`${th} text-left`}>Quality = rework × ₹/qty</th><th className={`${th} text-left`}>Time loss = Availability + Performance</th></tr></thead>
+                <tbody>{X.lines.map((x) => {
+                  const mp = Number(X.frozen?.[x.line] || X.stdMp?.[x.line]) || (x.avgMp ? Math.round(x.avgMp) : null);
+                  return (
                   <tr key={x.line}>
                     <td className={td}><LineName l={x.line} /></td>
-                    <td className={`${td} font-mono`}>{x.tgtUpph == null ? 'no manpower / no target' : <>({x.tgtUpph.toFixed(2)} − {x.achUpph.toFixed(2)}) × {nf(Math.round(x.mh))} ÷ {x.tgtUpph.toFixed(2)} × ₹{nf(X.rate)} ≈ <b>{rs(x.availRs + x.perfRs)}</b></>}</td>
-                    <td className={`${td} font-mono`}>idle {mins(x.idleMin)} → <b>{rs(x.availRs)}</b> · {rs(x.availRs + x.perfRs)} − {rs(x.availRs)} = <b style={minus(x.perfRs)}>{rs(x.perfRs)}</b>{x.perfRs < 0 ? ' (gain)' : ''}</td>
+                    <td className={`${td} font-mono`}>{mins(x.idleMin)} ÷ 60 × {mp ?? '—'} × ₹{nf(X.rate)} = <b>{rs(x.availRs)}</b></td>
+                    <td className={`${td} font-mono`}>{hrs(x.runMin)} × (1 − {pc(x.P)}) × {mp ?? '—'} × ₹{nf(X.rate)} ≈ <b style={minus(x.perfRs)}>{rs(Math.abs(Math.round(x.perfRs)))}</b> {Math.round(x.perfRs) < 0 ? <b className="text-emerald-700">profit</b> : Math.round(x.perfRs) > 0 ? <b className="text-red-700">loss</b> : null}</td>
                     <td className={`${td} font-mono`}>{nf(x.rework)} × ₹{nf(X.reworkRs)} = <b>{rs(x.qualRs)}</b></td>
-                  </tr>))}</tbody>
+                    <td className={`${td} font-mono`}>{plText(x.availRs + x.perfRs)}</td>
+                  </tr>); })}</tbody>
               </table>
             </div>
-            <p className="mt-1.5 text-fs-12 font-semibold text-slate-500">Worked out day by day and added up (the line's figure above is "≈" for that reason — every day has its own UPPH). A day that made more than its target counts as a gain (minus, green), so the days add up to the period. Availability ₹ is the man-hours the line stood (the same idle time costs the same on every day); Performance ₹ is the rest of the UPPH gap — lost while running, or (minus) idle time made up by running faster — so the ₹ follow A % and P % of the OLE. Man-hours = manpower of the Morning entry × the hours the line was planned to work; a day without a Morning entry takes the standard manpower of the line (Rates). Target UPPH = target qty ÷ man-hours, Actual UPPH = qty made ÷ man-hours. Click a line in the matrix for every day's own figures. Total loss = Availability + Performance + Quality. Idle time is the same as on the Availability dashboard; rework as entered on the Quality entry.</p>
+            <p className="mt-1.5 text-fs-12 font-semibold text-slate-500">Worked out day by day and added up (the line's figure above is "≈" for that reason — every day has its own P). A day that made more than its target counts as a gain (minus, green), so the days add up to the period. Availability ₹ is the man-hours the line stood (the same idle time costs the same on every day); Performance ₹ = run time × (1 − P) — P below 100 % lost while running, above 100 % (minus, green) idle time made up by running faster — so the ₹ follow A % and P % of the OLE. Man-hours = manpower of the Morning entry × the hours the line was planned to work; a day without a Morning entry takes the standard manpower of the line (Rates). Target UPPH = target qty ÷ man-hours, Actual UPPH = qty made ÷ man-hours. Click a line in the matrix for every day's own figures. Total loss = Availability + Performance + Quality. Idle time is the same as on the Availability dashboard; rework as entered on the Quality entry.</p>
           </section>
+          </>}
         </div>
       )}
     </div>

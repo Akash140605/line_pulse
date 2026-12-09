@@ -111,6 +111,7 @@ export function rowOn(r, day) {
 }
 let RAW = [];
 let BOUNDS = [];   // the days a revision starts (sorted)
+let MASTER_DAY = '';   // the day MASTER is for (today)
 const ERA = new Map();
 export function setMasterRows(rows, updatedAt = null) {
   RAW = rows || [];
@@ -118,7 +119,7 @@ export function setMasterRows(rows, updatedAt = null) {
   for (const r of RAW) { for (const h of r?.hist || []) if (h.from) b.add(h.from); if (r?.inactiveFrom) b.add(r.inactiveFrom); }
   BOUNDS = [...b].sort();
   ERA.clear();
-  const today = serverToday();
+  const today = serverToday(); MASTER_DAY = today;
   const now = RAW.map((r) => rowOn(r, today));
   MASTER = indexOf(now, true); MASTER_ALL = indexOf(now, false); MASTER_AT = updatedAt;
 }
@@ -126,8 +127,9 @@ export function setMasterRows(rows, updatedAt = null) {
 export const masterBounds = () => BOUNDS;
 /** the master index as it was on a day (the same for every day between two revisions) */
 function indexOn(day) {
-  if (!day || !BOUNDS.length || day >= BOUNDS[BOUNDS.length - 1]) return MASTER;
+  if (!day || !BOUNDS.length) return MASTER;
   const era = BOUNDS.filter((b) => b <= day).length;
+  if (era === BOUNDS.filter((b) => b <= MASTER_DAY).length) return MASTER;   // the same as today's master
   if (!ERA.has(era)) ERA.set(era, indexOf(RAW.map((r) => rowOn(r, day)), true));
   return ERA.get(era);
 }

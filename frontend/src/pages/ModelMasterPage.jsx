@@ -5,7 +5,7 @@ import { readSheetFile, parseDelimited } from '../utils/sheetRead';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { PageLoader } from '../components/Loader';
 import { loadAutoTargets } from '../hooks/useAutoTargets';
-import { setMasterRows, masterFor } from '../utils/targetMethods';
+import { setMasterRows, masterFor, masterAnyFor } from '../utils/targetMethods';
 import MasterRevisions from '../components/MasterRevisions';
 
 /*
@@ -44,14 +44,14 @@ const FIELDS = [
   ['cycle', 'Cycle time (s)', /cycle|target|takt|\bct\b|sec/i],
   ['lines', 'Lines', /line/i],
   ['note', 'Note', /note|remark|comment/i],
-  ['code', 'Material code', /material\s*code|mat\.?\s*code|item\s*code|^code$|sap/i],
+  ['code', 'SAP code', /material\s*code|mat\.?\s*code|item\s*code|^code$|sap/i],
   ['desc', 'Description', /desc/i],
   ['segment', 'Segment', /segment/i],
   ['capacity', 'Capacity', /capacit|\bkg\b/i],
   ['type', 'Glass / Plastic', /glass|plastic|^type$/i],
 ];
 /** extra details of a model (kept in the master, shown and exported; not needed for the targets) */
-const EXTRA = [['code', 'Material code', 'w-40'], ['desc', 'Description', 'w-72'], ['segment', 'Segment', 'w-20'], ['capacity', 'Capacity', 'w-20'], ['type', 'Glass / Plastic', 'w-24']];
+const EXTRA = [['code', 'SAP code', 'w-44'], ['desc', 'Description', 'w-72'], ['segment', 'Segment', 'w-20'], ['capacity', 'Capacity', 'w-20'], ['type', 'Glass / Plastic', 'w-24']];
 const PAGE = 200;
 /** 28-11-2026: how complete a master row is — company, model, cycle, lines and the 5 extra columns; a row not saved = 99 (top) */
 const fillOf = (r) => (!r ? 99 : [r.company, r.model, Number(String(r.cycle ?? '').replace(',', '.')) > 0, (r.lines || []).length, ...EXTRA.map(([k]) => r[k])].filter((v) => v && String(v).trim() !== '').length);
@@ -94,6 +94,18 @@ export default function ModelMasterPage({ readOnly = false }) {
   const [revs, setRevs] = useState([]);   // 09-12-2026: the revisions of the master
   const [today, setToday] = useState(null);
   const [stF, setStF] = useState('all');   // all | active | inactive | changed (last revision)
+  // 09-12-2026 (plant: "live DB se jo model code mil raha hai woh match karo, nomenclature alag ho to"): every model of the
+  // four line databases matched to its master row (the same matching as the targets: code, name, name with / without suffix)
+  const [dbLists, setDbLists] = useState(null);
+  const [dbF, setDbF] = useState('all');   // all | found | differs | missing
+  useEffect(() => {
+    let off = false;
+    Promise.allSettled(LINE_IDS.map((l) => api.lineModels(l))).then((rs) => {
+      if (off) return;
+      setDbLists(Object.fromEntries(LINE_IDS.map((l, i) => [l, rs[i].status === 'fulfilled' ? (Array.isArray(rs[i].value) ? rs[i].value : rs[i].value?.models || []) : null])));
+    });
+    return () => { off = true; };
+  }, []);
 
   const load = async () => {
     setErr('');
@@ -118,12 +130,27 @@ export default function ModelMasterPage({ readOnly = false }) {
 
   const savedById = useMemo(() => new Map((saved || []).map((x) => [x.id, x])), [saved]);
   const lastRev = revs[0]?.rev || null;
-  const shown = useMemo(() => (rows || []).filter((r) => (stF === 'all' || (stF === 'inactive' ? r.active === false : stF === 'active' ? r.active !== false : lastRev && r.rev === lastRev)) && (lineF === 'all' || (lineF === 'none' ? !(r.lines || []).length : (r.lines || []).includes(Number(lineF))))
+  const an = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const dbOf = useMemo(() => {
+    if (!dbLists || !saved.length) return null;
+    setMasterRows(saved);
+    const m = new Map();
+    for (const [l, list] of Object.entries(dbLists)) for (const x of list || []) {
+      const r = masterAnyFor({ model: x.model, company: x.companyTitle, modelCode: x.modelCode });
+      if (!r) continue;
+      const o = m.get(r.id) || []; const k = `${an(x.model)}|${x.modelCode || ''}`;
+      const e = o.find((y) => y.k === k); if (e) e.lines.push(l); else o.push({ k, model: x.model, code: x.modelCode || '', company: x.companyTitle || '', lines: [l] });
+      m.set(r.id, o);
+    }
+    return m;
+  }, [dbLists, saved]);
+  const dbState = (r) => { const d = dbOf?.get(r.id); return !dbOf ? null : !d ? 'missing' : d.some((x) => an(x.model) === an(r.model)) ? 'found' : 'differs'; };
+  const shown = useMemo(() => (rows || []).filter((r) => (dbF === 'all' || dbState(r) === dbF) && (stF === 'all' || (stF === 'inactive' ? r.active === false : stF === 'active' ? r.active !== false : lastRev && r.rev === lastRev)) && (lineF === 'all' || (lineF === 'none' ? !(r.lines || []).length : (r.lines || []).includes(Number(lineF))))
     && (!q || `${r.company} ${r.model} ${r.note || ''} ${r.code || ''} ${r.desc || ''} ${r.segment || ''} ${r.type || ''}`.toLowerCase().includes(q.toLowerCase())))
     // 28-11-2026: the properly filled models on top (by the saved row, so a row does not jump while it is typed in;
     // a new row not saved yet stays on top)
     .map((r, i) => ({ r, i, f: fillOf(savedById.get(r.id)) }))
-    .sort((a, b) => b.f - a.f || a.i - b.i).map((x) => x.r), [rows, q, lineF, savedById, stF, lastRev]);
+    .sort((a, b) => b.f - a.f || a.i - b.i).map((x) => x.r), [rows, q, lineF, savedById, stF, lastRev, dbF, dbOf]); // eslint-disable-line react-hooks/exhaustive-deps
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => { setLimit(PAGE); }, [q, lineF]);
   const [bulk, setBulk] = useState([]);   // lines to add to / remove from every row shown
@@ -197,15 +224,27 @@ export default function ModelMasterPage({ readOnly = false }) {
   };
 
   /* ── export / template ── */
-  const sheetOf = (list, name) => ({
-    name, cols: [{ width: 18 }, { width: 26 }, { width: 20 }, { width: 44 }, { width: 10 }, { width: 10 }, { width: 13 }, { width: 14 }, { width: 12 }, { width: 26 }],
-    rows: [['Company', 'Model', 'Material code', 'Description', 'Segment', 'Capacity', 'Glass/Plastic', 'Cycle time (s)', 'Lines', 'Note'].map((v) => ({ v, s: 'head' })),
-      ...list.map((r) => [{ v: r.company || '', s: 'text' }, { v: r.model || '', s: 'textBold' }, ...['code', 'desc', 'segment', 'capacity', 'type'].map((k) => ({ v: r[k] || '', s: 'text' })),
-        { v: r.cycle ?? '', s: r.cycle != null && r.cycle !== '' ? 'dec1' : 'text' }, { v: (r.lines || []).join(', '), s: 'text' }, { v: r.note || '', s: 'text' }])],
-    freezeRow: 1, headerRow: 1, autoFilter: list.length ? `A1:J${list.length + 1}` : null,
-  });
+  const sheetOf = (list, name, full = false) => {
+    // 09-12-2026: the export also carries the status, the revision and the live DB match (the template stays plain)
+    const xs = full ? [['Status', 14], ['Rev', 8], ['From', 12], ['Old CT (s)', 10], ['Live DB model', 30], ['Live DB code', 16], ['Lines in DB', 12], ['Live DB match', 16]] : [];
+    const extraOf = (r) => {
+      if (!full) return [];
+      const d = dbOf?.get(r.id) || [];
+      return [r.active === false ? `Inactive${r.inactiveFrom ? ` ${r.inactiveFrom.split('-').reverse().join('-')}` : ''}` : 'Active', r.rev ? `R${r.rev}` : '', r.revFrom ? r.revFrom.split('-').reverse().join('-') : '', r.prevCycle ?? '',
+        d.map((x) => x.model).join(' / '), d.map((x) => x.code).filter(Boolean).join(' / '), [...new Set(d.flatMap((x) => x.lines))].sort().map((l) => `L${l}`).join(', '),
+        !dbOf ? '' : !d.length ? 'Not in live DB' : d.some((x) => an(x.model) === an(r.model)) ? 'Same name' : 'Name differs'].map((v) => ({ v, s: 'text' }));
+    };
+    const n = 10 + xs.length;
+    return {
+      name, cols: [{ width: 18 }, { width: 26 }, { width: 20 }, { width: 44 }, { width: 10 }, { width: 10 }, { width: 13 }, { width: 14 }, { width: 12 }, { width: 26 }, ...xs.map(([, w]) => ({ width: w }))],
+      rows: [['Company', 'Model', 'SAP code', 'Description', 'Segment', 'Capacity', 'Glass/Plastic', 'Cycle time (s)', 'Lines', 'Note', ...xs.map(([h]) => h)].map((v) => ({ v, s: 'head' })),
+        ...list.map((r) => [{ v: r.company || '', s: 'text' }, { v: r.model || '', s: 'textBold' }, ...['code', 'desc', 'segment', 'capacity', 'type'].map((k) => ({ v: r[k] || '', s: 'text' })),
+          { v: r.cycle ?? '', s: r.cycle != null && r.cycle !== '' ? 'dec1' : 'text' }, { v: (r.lines || []).join(', '), s: 'text' }, { v: r.note || '', s: 'text' }, ...extraOf(r)])],
+      freezeRow: 1, headerRow: 1, autoFilter: list.length ? `A1:${String.fromCharCode(64 + n)}${list.length + 1}` : null,
+    };
+  };
   const template = () => downloadXlsx(buildXlsx([sheetOf([{ company: 'SAMSUNG', model: 'WT70C4260GG', cycle: 14, lines: [1, 2], note: 'example — replace' }], 'Model master')]), 'Model master template.xlsx');
-  const exportAll = () => downloadXlsx(buildXlsx([sheetOf(rows || [], 'Model master')]), `Model master ${new Date().toISOString().slice(0, 10)}.xlsx`);
+  const exportAll = () => downloadXlsx(buildXlsx([sheetOf(rows || [], 'Model master', true)]), `Model master ${new Date().toISOString().slice(0, 10)}.xlsx`);
 
   /* ── targets on the lines ── */
   const checkTargets = async () => {
@@ -264,6 +303,7 @@ export default function ModelMasterPage({ readOnly = false }) {
           {counts.map(([l, n]) => <span key={l} className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold">Line {l} <b className="font-mono">{n}</b></span>)}
           <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold">No line <b className="font-mono">{rows.filter((r) => !(r.lines || []).length).length}</b></span>
           <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold">No cycle time <b className="font-mono">{rows.filter((r) => !(cyc(r.cycle) > 0)).length}</b></span>
+          {dbOf && <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold" title="Models of the master found in the four line databases">Live DB: <b className="font-mono">{rows.filter((r) => dbState(r) === 'found').length}</b> same name · <b className="font-mono text-amber-800">{rows.filter((r) => dbState(r) === 'differs').length}</b> name differs · <b className="font-mono text-slate-500">{rows.filter((r) => dbState(r) === 'missing').length}</b> not in DB</span>}
           <span className="rounded-md bg-red-50 px-2.5 py-1 font-semibold text-red-800">Inactive <b className="font-mono">{rows.filter((r) => r.active === false).length}</b></span>
           {revs[0] && <span className="rounded-md bg-[#1F3864] px-2.5 py-1 font-semibold text-white">Revision <b className="font-mono">R{revs[0].rev}</b> from {String(revs[0].from).split('-').reverse().join('-')}</span>}
         </div>
@@ -358,12 +398,15 @@ export default function ModelMasterPage({ readOnly = false }) {
       {/* the master */}
       <section className={`${card} p-4`} aria-label="Master list">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1"><Search size={15} className="absolute left-2.5 top-2.5 text-slate-400" /><input className={`${inp} h-9 pl-8`} placeholder="Search company, model, material code, segment …" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the master" /></div>
+          <div className="relative min-w-[200px] flex-1"><Search size={15} className="absolute left-2.5 top-2.5 text-slate-400" /><input className={`${inp} h-9 pl-8`} placeholder="Search company, model, SAP code, segment …" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the master" /></div>
           <select value={lineF} onChange={(e) => setLineF(e.target.value)} className="h-9 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-semibold" aria-label="Show line">
             <option value="all">All lines</option>{LINE_IDS.map((l) => <option key={l} value={l}>Line {l}</option>)}<option value="none">No line yet</option>
           </select>
           <select value={stF} onChange={(e) => setStF(e.target.value)} className="h-9 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-semibold" aria-label="Show status">
             <option value="all">Active + inactive</option><option value="active">Active</option><option value="inactive">Inactive ({rows.filter((r) => r.active === false).length})</option>{lastRev && <option value="changed">Changed in R{lastRev}</option>}
+          </select>
+          <select value={dbF} onChange={(e) => setDbF(e.target.value)} className="h-9 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-semibold" aria-label="Live DB match" title="The models of the four line databases matched to the master">
+            <option value="all">Live DB: all</option><option value="found">In live DB, same name</option><option value="differs">In live DB, name differs</option><option value="missing">Not in live DB</option>
           </select>
           {readOnly && <span className="rounded-md bg-slate-100 px-2.5 py-1 text-fs-12 font-semibold text-slate-600">View only</span>}
           {!readOnly && <button type="button" className={btnW} onClick={add}><Plus size={15} />Add model</button>}
@@ -373,7 +416,7 @@ export default function ModelMasterPage({ readOnly = false }) {
           <div className="mt-3 max-h-[64vh] overflow-auto rounded-lg border border-slate-200">
             <fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
             <table className="w-full text-fs-13">
-              <thead className="sticky top-0 z-10 bg-slate-100"><tr className="text-left text-fs-12 text-slate-600">{['#', 'Company', 'Model', 'Status', 'Cycle time (s)', 'Old CT · variance', 'Rev · from', 'Qty / hr', 'Lines', ...EXTRA.map(([, l]) => l), 'Note', ''].map((h, i) => <th key={i} className="px-2 py-1.5 font-bold whitespace-nowrap">{h}</th>)}</tr></thead>
+              <thead className="sticky top-0 z-10 bg-slate-100"><tr className="text-left text-fs-12 text-slate-600">{['#', 'Company', 'Model', 'SAP code', 'Live DB model · code', 'Status', 'Cycle time (s)', 'Old CT · variance', 'Rev · from', 'Qty / hr', 'Lines', ...EXTRA.filter(([k]) => k !== 'code').map(([, l]) => l), 'Note', ''].map((h, i) => <th key={i} className="px-2 py-1.5 font-bold whitespace-nowrap">{h}</th>)}</tr></thead>
               <tbody>
                 {shown.slice(0, limit).map((r, i) => {
                   const p = problems[r.id]; const changed = JSON.stringify(r) !== JSON.stringify(saved.find((x) => x.id === r.id));
@@ -383,6 +426,20 @@ export default function ModelMasterPage({ readOnly = false }) {
                       <td className="px-2 font-mono text-fs-12 text-slate-400">{i + 1}</td>
                       <td className="px-1 py-1"><input className={inp} value={r.company || ''} onChange={(e) => edit(r.id, { company: e.target.value })} aria-label={`Company of ${r.model || 'new model'}`} /></td>
                       <td className="px-1 py-1" style={{ minWidth: 170 }}><input className={`${inp} font-bold`} value={r.model || ''} title={r.model || ''} onChange={(e) => edit(r.id, { model: e.target.value })} aria-label={`Model name ${i + 1}`} />{p && <div className="text-fs-11 font-semibold text-red-700">{p.join(' · ')}</div>}</td>
+                      <td className="px-1 py-1" style={{ minWidth: 165 }}><input className={`${inp} font-mono`} value={r.code || ''} onChange={(e) => edit(r.id, { code: e.target.value })} aria-label={`SAP code of ${r.model || 'new model'}`} title={r.code || ''} /></td>
+                      <td className="px-2 py-1 text-fs-12" style={{ minWidth: 190 }} data-testid="mm-db">{(() => {
+                        const d = dbOf?.get(r.id);
+                        if (!dbOf) return <span className="text-slate-400">reading…</span>;
+                        if (!d) return <span className="rounded bg-slate-100 px-1.5 py-0.5 font-bold text-slate-500">Not in live DB</span>;
+                        return d.slice(0, 3).map((x) => (
+                          <div key={x.k} className="leading-tight" title={`${x.company} ${x.model} · code ${x.code || '—'} · Line ${x.lines.join(', ')}`}>
+                            <b className={an(x.model) === an(r.model) ? 'text-slate-800' : 'text-amber-800'}>{x.model}</b>
+                            {x.code ? <span className="ml-1 font-mono text-slate-600">{x.code}</span> : null}
+                            <span className="ml-1 text-slate-400">L{x.lines.join(',')}</span>
+                            {an(x.model) !== an(r.model) && <span className="ml-1 rounded bg-amber-100 px-1 text-fs-11 font-bold text-amber-800">name differs</span>}
+                          </div>
+                        ));
+                      })()}</td>
                       <td className="px-1 py-1 whitespace-nowrap">
                         <button type="button" onClick={() => edit(r.id, { active: r.active === false })} title={r.active === false ? `Inactive${r.inactiveFrom ? ` from ${r.inactiveFrom.split('-').reverse().join('-')}` : ''} — click to make it active from today` : 'Active — click to make it inactive from today (no target from today; the days before keep the cycle)'}
                           className={`rounded px-1.5 py-0.5 text-fs-11 font-extrabold ${r.active === false ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`} aria-label={`Status of ${r.model || 'new model'}`}>
@@ -396,7 +453,7 @@ export default function ModelMasterPage({ readOnly = false }) {
                       <td className="px-2 font-mono text-fs-12 whitespace-nowrap">{r.rev ? <><b>R{r.rev}</b> {r.revFrom ? r.revFrom.split('-').reverse().join('-') : ''}</> : <span className="text-slate-300">—</span>}</td>
                       <td className="px-2 font-mono text-slate-600">{c > 0 ? Math.round(3600 / c) : '—'}</td>
                       <td className="px-1 py-1"><LineChips small label={`Lines of ${r.model || 'new model'}`} value={r.lines || []} onChange={(v) => edit(r.id, { lines: v })} /></td>
-                      {EXTRA.map(([k, l, w]) => <td key={k} className="px-1 py-1"><input className={`${inp} ${w}`} value={r[k] || ''} onChange={(e) => edit(r.id, { [k]: e.target.value })} aria-label={`${l} of ${r.model || 'new model'}`} title={r[k] || ''} /></td>)}
+                      {EXTRA.filter(([k]) => k !== 'code').map(([k, l, w]) => <td key={k} className="px-1 py-1"><input className={`${inp} ${w}`} value={r[k] || ''} onChange={(e) => edit(r.id, { [k]: e.target.value })} aria-label={`${l} of ${r.model || 'new model'}`} title={r[k] || ''} /></td>)}
                       <td className="px-1 py-1"><input className={inp} value={r.note || ''} onChange={(e) => edit(r.id, { note: e.target.value })} aria-label={`Note of ${r.model || 'new model'}`} /></td>
                       <td className="px-1"><button type="button" onClick={() => remove(r.id)} className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700" aria-label={`Remove ${r.model || 'row'}`} title="Remove (saved when you save the master)"><Trash2 size={15} /></button></td>
                     </tr>

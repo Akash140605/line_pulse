@@ -28,6 +28,9 @@ function Box({ x, y, z = 0, w, d, h, c }) {
 
 const BELT_Z = 28;
 
+/** capacity of a washing machine model: a bare number is in kg (6.5 → 6.5 kg) */
+export const capText = (c) => { const t = String(c ?? '').trim(); return !t ? '' : /^\d+(\.\d+)?$/.test(t) ? `${t} kg` : t; };
+
 /** Company (brand) of a model from the master-list item name, e.g. "FA WM T2B2 SAMSUNG WT85C4200GG …" → "SAMSUNG". */
 const SKIP = /^(FA|WM|KG|GL|PP|GM|PL|FG|DL|PM|HGL|FGL|GTF|WASHING|MACHINE|TOP|LID|FIX|FIXED|GLASS|HALF|FULL|PLAIN)$/;
 function brandOf(model) {
@@ -1384,7 +1387,7 @@ function ModelDetailsBody({ model, company, mRow, target, cycle, run }) {
   const hms = (t) => String(t || '').slice(11, 19);
   const rows = [
     ['Company', company || mRow?.company || '—'], ['Model', model || '—'],
-    ...(mRow ? [['Material code', mRow.code], ['Description', mRow.desc], ['Segment', mRow.segment], ['Capacity', mRow.capacity], ['Type', mRow.type]].filter(([, v]) => v) : []),
+    ...(mRow ? [['Material code', mRow.code], ['Description', mRow.desc], ['Segment', mRow.segment], ['Capacity', capText(mRow.capacity)], ['Type', mRow.type]].filter(([, v]) => v) : []),
     ['Target cycle', target ? `${ct1(target)} s · ${Math.floor(3600 / Number(target))} qty/hr` : '— (no target)'],
     ['Actual cycle', cycle != null ? `${fmtSeconds(cycle)}${run?.runFirst ? ` · since ${hms(run.runFirst)}, ${run.runQty} qty in a row` : ''}` : '— (needs 2 qty in a row)'],
     ...(target && cycle != null ? [['Against target', cycle <= Number(target) ? 'At or faster than target' : `${(cycle - Number(target)).toFixed(2)} s slower per unit`]] : []),
@@ -1429,7 +1432,8 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   const openCyc = model && lineId && savedUi().live.cycleDrill ? () => setShowCyc(true) : null;   // 01-12-2026: off unless the admin switches it on (Setup → Access & entry)
   // the running model's segment (and capacity) from the Model master, shown with the model on the TV and the live card
   const mRow = useMasterRow(model ? { model, company } : null);
-  const segment = [mRow?.segment, mRow?.capacity].filter(Boolean).join(' · ');
+  // 09-12-2026 (plant: "yahan capacity bhi show ho"): the capacity with its unit (14 → 14 kg), so it is read as the capacity
+  const segment = [mRow?.segment, capText(mRow?.capacity)].filter(Boolean).join(' · ');
   const [showModel, setShowModel] = useState(false);   // the running model's details (click on the model or its cycle)
   const [pickM, setPickM] = useState(null);   // 30-11-2026: a model tile clicked → its day in a side drawer
   const uid = `lp${useId().replace(/[^a-zA-Z0-9]/g, '')}`;

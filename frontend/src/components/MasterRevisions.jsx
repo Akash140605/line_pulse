@@ -48,7 +48,7 @@ function Changes({ rev }) {
   const list = useMemo(() => (rev.changes || []).filter((c) => (f === 'all' || typeOf(c.type).includes(f)) && (!q || `${c.company} ${c.model} ${c.code}`.toLowerCase().includes(q.toLowerCase()))), [rev, f, q]);
   const kinds = [...new Set((rev.changes || []).flatMap((c) => typeOf(c.type)))];
   const xl = () => downloadXlsx(buildXlsx([{ name: `Rev ${rev.rev}`, cols: [{ width: 18 }, { width: 26 }, { width: 20 }, { width: 18 }, { width: 10 }, { width: 10 }, { width: 10 }, { width: 10 }, { width: 12 }],
-    rows: [['Company', 'Model', 'Material code', 'Change', 'Old CT (s)', 'New CT (s)', 'Variance (s)', 'Variance %', 'From'].map((v) => ({ v, s: 'head' })),
+    rows: [['Company', 'Model', 'SAP code', 'Change', 'Old CT (s)', 'New CT (s)', 'Variance (s)', 'Variance %', 'From'].map((v) => ({ v, s: 'head' })),
       ...(rev.changes || []).map((c) => [c.company, c.model, c.code || '', typeOf(c.type).map((t) => TYPE[t]?.[0] || t).join(' + '), c.old ?? '', c.new ?? '', c.diff ?? '', c.pct == null ? '' : c.pct / 100, rev.from].map((v, i) => ({ v, s: i === 7 && v !== '' ? 'hprPct' : i >= 4 && i <= 6 && v !== '' ? 'dec1' : 'text' })))],
     freezeRow: 1, headerRow: 1 }]), `Model master revision ${rev.rev} ${rev.from}.xlsx`);
   return (
@@ -60,7 +60,7 @@ function Changes({ rev }) {
       </div>
       <div className="max-h-[48vh] overflow-auto rounded-lg border border-slate-200">
         <table className="w-full text-fs-13">
-          <thead className="sticky top-0 bg-slate-100"><tr className="text-left text-fs-12 text-slate-600">{['Company', 'Model', 'Material code', 'Change', 'Old CT (s)', 'New CT (s)', 'Variance (s)', 'Variance %'].map((h, i) => <th key={h} className={`px-2 py-1.5 font-bold whitespace-nowrap ${i >= 4 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+          <thead className="sticky top-0 bg-slate-100"><tr className="text-left text-fs-12 text-slate-600">{['Company', 'Model', 'SAP code', 'Change', 'Old CT (s)', 'New CT (s)', 'Variance (s)', 'Variance %'].map((h, i) => <th key={h} className={`px-2 py-1.5 font-bold whitespace-nowrap ${i >= 4 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
           <tbody>
             {list.slice(0, n).map((c, i) => (
               <tr key={i} className="border-t border-slate-100">

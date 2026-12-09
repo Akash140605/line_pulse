@@ -60,7 +60,7 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
       if (!shiftHours.has(sh)) shiftHours.set(sh, new Set()); shiftHours.get(sh).add(`${d}|${h}`);
     }
   }
-  const planBy = new Map(), sched = [];
+  const planBy = new Map(), sched = [], schedLine = new Map();
   for (const [d, p] of Object.entries(plans || {})) {
     if (!inRange(d, start, end) || !p) continue;
     let pl = 0, met = 0; const short = [];
@@ -71,6 +71,7 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
       const k = normModel(r.model);
       const got = madeDLM.get(`${d}|${r.line}|${k}`) || 0;
       pl += q; met += Math.min(q, got);
+      const sl = schedLine.get(String(r.line)) || { line: String(r.line), plan: 0, met: 0 }; sl.plan += q; sl.met += Math.min(q, got); schedLine.set(String(r.line), sl);
       byLine.get(String(r.line)) && (byLine.get(String(r.line)).aplan += q);
       if (got < q) short.push({ model: r.model, line: String(r.line), plan: q, made: got });
       const o = planBy.get(k) || { model: r.model, plan: 0 }; o.plan += q; planBy.set(k, o);
@@ -95,6 +96,8 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
     hours: [...byHour.values()].filter((h) => h.qty > 0 || h.target > 0).sort((a, b) => a.hour - b.hour).map((h) => ({ ...h, pct: pct(h.qty, h.target), hitRate: pct(h.hit, h.n), uph: h.actualMin > 0 ? h.qty / (h.actualMin / 60) : null })),
     shifts: [...byShift.values()].sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ ...s, share: totShift > 0 ? s.qty / totShift : 0, hours: shiftHours.get(s.name)?.size || 0, perHour: shiftHours.get(s.name)?.size ? s.qty / shiftHours.get(s.name).size : null })),
     models, schedule: sched,
+    // 09-12-2026: adherence line by line over the period (one day: the chart shows the lines)
+    scheduleLines: [...schedLine.values()].sort((a, b) => Number(a.line) - Number(b.line)).map((x) => ({ ...x, pct: pct(x.met, x.plan) })),
     total: fin(days.reduce((a, d) => ({ aplan: a.aplan + (d.aplan || 0), free: a.free + d.free, target: a.target + d.target, qty: a.qty + d.qty, inQty: a.inQty + d.inQty, std: a.std + d.std, plannedMin: a.plannedMin + d.plannedMin, actualMin: a.actualMin + d.actualMin }), { aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0 })),
   };
 }

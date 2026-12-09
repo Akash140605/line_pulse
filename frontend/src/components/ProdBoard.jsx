@@ -63,23 +63,25 @@ function Tip({ active, payload, label, rows }) {
 
 /** grouped bars: Assembly plan (light navy, when there is one) · target (grey) · actual (green / orange / red by % of
  * `basis` — the Assembly plan when the row has one, else the target) */
-function TvABars({ data, h = 230, targetName = 'Hour target' }) {
+function TvABars({ data, h = 230, targetName = 'Hour target', showTarget = true, slant = false }) {
   if (!data.length) return <Empty />;
   const hasPlan = data.some((r) => r.plan > 0);
   return (
     <>
-      <Key items={[...(hasPlan ? [['Assembly plan', PLAN]] : []), [targetName, TARGET_GREY], ...achKey(hasPlan ? 'plan' : 'target')]} />
+      <Key items={[...(hasPlan ? [['Assembly plan', PLAN]] : []), ...(showTarget ? [[targetName, TARGET_GREY]] : []), ...achKey(hasPlan ? 'plan' : 'target'),
+        ...(data.some((r) => !(r.plan > 0) && !(r.target > 0) && r.actual > 0) ? [[showTarget ? 'Actual without a target (08–09)' : 'Actual (not in the plan)', BLUE]] : [])]} />
       <div style={{ height: h }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="20%" barGap={2}>
             <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
-            <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} />
+            {slant ? <XAxis dataKey="k" tick={{ ...tick(), fontSize: fs(11) }} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} angle={-35} textAnchor="end" height={78} />
+              : <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} />}
             <YAxis tick={tick()} tickLine={false} axisLine={false} width={48} />
             <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} content={<Tip rows={(r) => [
               ...(r.plan > 0 ? [['Assembly plan', nf(r.plan)], ['Achieved vs plan', p1((r.actual / r.plan) * 100)]] : []),
-              [targetName, r.target > 0 ? nf(r.target) : '—'], ['Actual', nf(r.actual)], ['Gap to target', sg(r.target > 0 ? r.actual - r.target : null)], ['Achieved vs target', p1(r.target > 0 ? (r.actual / r.target) * 100 : null)]]} />} />
+              ...(showTarget ? [[targetName, r.target > 0 ? nf(r.target) : '—']] : []), ['Actual', nf(r.actual)], ...(showTarget ? [['Gap to target', sg(r.target > 0 ? r.actual - r.target : null)], ['Achieved vs target', p1(r.target > 0 ? (r.actual / r.target) * 100 : null)]] : []), ...(r.extra || [])]} />} />
             {hasPlan && <Bar dataKey="plan" name="Assembly plan" fill={PLAN} radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false} />}
-            <Bar dataKey="target" name={targetName} fill={TARGET_GREY} radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false} />
+            {showTarget && <Bar dataKey="target" name={targetName} fill={TARGET_GREY} radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false} />}
             <Bar dataKey="actual" name="Actual" fill={NAVY} radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false}>
               {data.map((r, i) => <Cell key={i} fill={achColor(r.actual, r.plan > 0 ? r.plan : r.target, BLUE)} />)}
             </Bar>
@@ -115,6 +117,28 @@ function ValueBars({ data, target = null, fmt = d1, name, h = 200, color = BLUE,
   );
 }
 
+/** 09-12-2026: one bar per category, stacked by series (shift-wise: a bar per line, a part per shift) */
+const STACK = [NAVY, BLUE, PLAN, TARGET_GREY, '#0F766E', '#7C3AED'];
+function StackBars({ data, keys, h = 200 }) {
+  if (!data.length) return <Empty />;
+  return (
+    <>
+      <Key items={keys.map((k, i) => [k, STACK[i % STACK.length]])} />
+      <div style={{ height: h }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="30%">
+            <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
+            <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} />
+            <YAxis tick={tick()} tickLine={false} axisLine={false} width={48} />
+            <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} content={<Tip rows={(r) => [...keys.map((k) => [k, nf(r[k] || 0)]), ['Total', nf(keys.reduce((a, k) => a + (r[k] || 0), 0))]]} />} />
+            {keys.map((k, i) => <Bar key={k} dataKey={k} stackId="s" fill={STACK[i % STACK.length]} maxBarSize={48} isAnimationActive={false} />)}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </>
+  );
+}
+
 const Empty = () => <p className="rounded-md bg-slate-50 px-3 py-6 text-center text-fs-13 font-semibold text-slate-500">No data for this period</p>;
 
 function Table({ cols, rows, foot = null, max = null }) {
@@ -141,8 +165,12 @@ export default function ProdBoard({ B, only = null, targets = {}, bare = false }
   const tvaData = multiDay ? B.days.map((d) => ({ k: dm(d.date), title: d.date.split('-').reverse().join('-'), plan: d.aplan || 0, target: d.target, actual: d.inQty })) : lineRows.map((l) => ({ k: l.k, plan: l.aplan || 0, target: l.target, actual: l.inQty }));
   const hasPlan = T.aplan > 0;
   const tvaPct = hasPlan ? T.pctPlan : T.pct;
-  const hourData = B.hours.map((h) => ({ k: String(h.hour).padStart(2, '0'), title: `${String(h.hour).padStart(2, '0')}:00–${String(h.hour + 1).padStart(2, '0')}:00`, target: h.target, actual: h.target > 0 ? h.qty : 0, made: h.qty }));
-  const effT = targets.lineeff ?? null, uphT = targets.uph ?? null, schT = targets.schedule ?? null;
+  const hourData = B.hours.map((h) => ({ k: String(h.hour).padStart(2, '0'), title: `${String(h.hour).padStart(2, '0')}:00–${String(h.hour + 1).padStart(2, '0')}:00`, target: h.target, actual: h.qty, made: h.qty }));
+  const effT = targets.lineeff ?? null, schT = targets.schedule ?? null;
+  // 09-12-2026: without a UPH target in KPI setup, the hour plan's own rate = hour target qty ÷ running hours
+  const uphOf = (o) => (o.actualMin > 0 && o.target > 0 ? o.target / (o.actualMin / 60) : null);
+  const uphSet = targets.uph ?? null, uphT = uphSet ?? (uphOf(T) == null ? null : Math.round(uphOf(T) * 10) / 10);
+  const uphLbl = uphSet != null ? `Target ${uphSet}` : `Target (hour plan) ${uphT}`;
   const hitN = B.hours.reduce((a, h) => a + h.hit, 0), hrN = B.hours.reduce((a, h) => a + h.n, 0);
   const schPl = B.schedule.reduce((a, s) => a + s.plan, 0), schMet = B.schedule.reduce((a, s) => a + s.met, 0);
   const lineCols = (extra) => [{ k: 'k', l: 'Line', cls: () => 'font-bold' }, ...extra];
@@ -150,13 +178,13 @@ export default function ProdBoard({ B, only = null, targets = {}, bare = false }
     <div className={only ? 'flex flex-col gap-3' : 'grid gap-3 xl:grid-cols-2'}>
       {show('tva') && (
         <Panel bare={bare} id="tva" sr={1} title="Target vs Actual" value={p1(tvaPct)} wide={!only}
-          sub={`${nf(T.inQty)} made of ${nf(hasPlan ? T.aplan : T.target)} ${hasPlan ? 'Assembly plan' : 'hour target'}${hasPlan && T.target > 0 ? ` · vs hour target ${nf(T.target)}: ${p1(T.pct)}` : ''}${T.free > 0 ? ` · incl. ${nf(T.free)} made 08–09` : ''}`}>
+          sub={`${nf(T.inQty)} made of ${nf(hasPlan ? T.aplan : T.target)} ${hasPlan ? 'Assembly plan' : 'hour target'}${hasPlan && T.target > 0 ? ` · vs hour target ${nf(T.target)}: ${p1(T.pct)}` : ''}`}>
           <TvABars data={tvaData} />
           <Table cols={lineCols([
             ...(hasPlan ? [{ k: 'aplan', l: 'Assembly plan', r: 1, f: (r) => (r.aplan > 0 ? nf(r.aplan) : '—') }] : []),
             { k: 'target', l: 'Hour target', r: 1, f: (r) => nf(r.target) }, { k: 'inQty', l: 'Actual', r: 1, f: (r) => nf(r.inQty) },
             ...(hasPlan ? [{ k: 'pctPlan', l: 'vs plan', r: 1, f: (r) => p1(r.pctPlan), cls: (r) => `font-bold ${pctTone(r.pctPlan)}` }] : []),
-            { k: 'gap', l: 'Gap to target', r: 1, f: (r) => sg(r.gap), cls: (r) => gapTone(r.gap) }, { k: 'pct', l: 'vs target', r: 1, f: (r) => p1(r.pct), cls: (r) => `font-bold ${pctTone(r.pct)}` }, { k: 'free', l: 'of which 08–09', r: 1, f: (r) => (r.free > 0 ? nf(r.free) : '—') }])}
+            { k: 'gap', l: 'Gap to target', r: 1, f: (r) => sg(r.gap), cls: (r) => gapTone(r.gap) }, { k: 'pct', l: 'vs target', r: 1, f: (r) => p1(r.pct), cls: (r) => `font-bold ${pctTone(r.pct)}` }])}
             rows={lineRows} foot={lineRows.length > 1 ? { ...T, k: 'Total' } : null} />
         </Panel>
       )}
@@ -168,19 +196,15 @@ export default function ProdBoard({ B, only = null, targets = {}, bare = false }
       )}
       {show('shift') && (
         <Panel bare={bare} id="shift" sr={3} title="Shift-wise Production" value={nf(B.shifts.reduce((a, s) => a + s.qty, 0))} sub="qty per shift (KPI setup → Shifts)">
-          {B.shifts.length > 1
-            ? <ValueBars data={B.shifts.map((s) => ({ k: s.name, v: s.qty, extra: [['Contribution', p1(s.share * 100)], ['Per hour', d1(s.perHour)]] }))} name="Qty per shift" fmt={nf} h={180} color={NAVY} />
-            : <>
-                <p className="rounded-md bg-amber-50 px-3 py-2 text-fs-12 font-semibold text-amber-900">One shift only{B.shifts[0] ? ` (${B.shifts[0].name})` : ''} — set the shifts (A, B, C with their times) in Setup → KPI setup → Shifts to split the qty. By line meanwhile:</p>
-                <ValueBars data={lineRows.map((l) => ({ k: l.k, v: l.qty }))} name="Qty per line" fmt={nf} h={160} color={NAVY} />
-              </>}
+          <StackBars keys={B.shifts.map((x) => x.name)} data={B.lines.map((l) => ({ k: `Line ${l.line}`, ...Object.fromEntries(B.shifts.map((x) => [x.name, x.byLine?.[l.line] || 0])) }))} />
+          {B.shifts.filter((x) => x.name !== 'Before shift' && x.name !== 'After shift' && x.name !== 'Day').length < 2 && <p className="rounded-md bg-amber-50 px-3 py-2 text-fs-12 font-semibold text-amber-900">One shift in KPI setup → Shifts{B.shifts[0] ? '' : ''} — add the other shifts (B, C with their times) there to split the qty shift by shift.</p>}
           <Table cols={[{ k: 'name', l: 'Shift', cls: () => 'font-bold' }, { k: 'qty', l: 'Qty', r: 1, f: (r) => nf(r.qty) }, { k: 'share', l: 'Contribution', r: 1, f: (r) => p1(r.share * 100) }, { k: 'hours', l: 'Hours run', r: 1, f: (r) => nf(r.hours) }, { k: 'perHour', l: 'Qty / hour', r: 1, f: (r) => d1(r.perHour) },
             ...B.lines.map((l) => ({ k: `l${l.line}`, l: `Line ${l.line}`, r: 1, f: (r) => nf(r.byLine?.[l.line] || 0) }))]} rows={B.shifts} />
         </Panel>
       )}
       {show('modelwise') && (
         <Panel bare={bare} id="modelwise" sr={4} title="Model-wise Production" value={nf(B.models.reduce((a, m) => a + m.qty, 0))} sub={`${B.models.filter((m) => m.qty > 0).length} models made · plan from the Assembly plan`} wide={!only}>
-          <ValueBars data={B.models.filter((m) => m.qty > 0).slice(0, only ? 20 : 10).map((m) => ({ k: m.model.length > 16 ? `${m.model.slice(0, 15)}…` : m.model, title: m.model, v: m.qty, extra: [['Plan', nf(m.plan || null)], ['Contribution', p1(m.share * 100)]] }))} name="Actual qty" fmt={nf} h={290} color={NAVY} slant />
+          <TvABars showTarget={false} slant h={300} data={B.models.filter((m) => m.qty > 0 || m.plan > 0).slice(0, only ? 20 : 10).map((m) => ({ k: m.model.length > 16 ? `${m.model.slice(0, 15)}…` : m.model, title: m.model, plan: m.plan || 0, target: 0, actual: m.qty, extra: [['Contribution', p1(m.share * 100)]] }))} />
           <Table max={15} cols={[{ k: 'model', l: 'Model', cls: () => 'font-bold' }, { k: 'lines', l: 'Line', f: (r) => r.lines.join(', ') || '—' }, { k: 'plan', l: 'Plan', r: 1, f: (r) => (r.plan ? nf(r.plan) : '—') }, { k: 'qty', l: 'Actual', r: 1, f: (r) => nf(r.qty) }, { k: 'gap', l: 'Gap', r: 1, f: (r) => sg(r.gap), cls: (r) => gapTone(r.gap) }, { k: 'pct', l: 'Achieved', r: 1, f: (r) => p1(r.pct), cls: (r) => `font-bold ${pctTone(r.pct)}` }, { k: 'share', l: 'Contribution', r: 1, f: (r) => p1(r.share * 100) }]} rows={B.models} />
         </Panel>
       )}
@@ -191,10 +215,10 @@ export default function ProdBoard({ B, only = null, targets = {}, bare = false }
         </Panel>
       )}
       {show('uph') && (
-        <Panel bare={bare} id="uph" sr={6} title="UPH / Throughput" value={d1(T.uph)} sub={`${nf(T.qty)} qty in ${d1(T.actualMin / 60)} running h${uphT != null ? ` · target ${uphT}` : ''}`}>
+        <Panel bare={bare} id="uph" sr={6} title="UPH / Throughput" value={d1(T.uph)} sub={`${nf(T.qty)} qty in ${d1(T.actualMin / 60)} running h${uphT != null ? ` · ${uphLbl.toLowerCase()}` : ''}`}>
           {B.hours.length > 1 ? (
             <>
-            <Key items={[['UPH by hour of the day', BLUE, 'dot'], ...(uphT != null ? [[`Target ${uphT}`, '#64748B', 'line']] : [])]} />
+            <Key items={[['UPH by hour of the day', BLUE, 'dot'], ...(uphT != null ? [[uphLbl, '#64748B', 'line']] : [])]} />
             <div style={{ height: 200 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={B.hours.map((h) => ({ k: String(h.hour).padStart(2, '0'), v: h.uph == null ? null : Math.round(h.uph * 10) / 10 }))} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
@@ -209,13 +233,14 @@ export default function ProdBoard({ B, only = null, targets = {}, bare = false }
             </div>
             </>
           ) : <Empty />}
-          <Table cols={lineCols([{ k: 'qty', l: 'Qty', r: 1, f: (r) => nf(r.qty) }, { k: 'h', l: 'Running h', r: 1, f: (r) => d1(r.actualMin / 60) }, { k: 'uph', l: 'UPH', r: 1, f: (r) => d1(r.uph), cls: (r) => `font-bold ${uphT != null ? pctTone(r.uph, uphT) : 'text-slate-900'}` }])} rows={lineRows} foot={lineRows.length > 1 ? { ...T, k: 'Total' } : null} />
+          <Table cols={lineCols([{ k: 'qty', l: 'Qty', r: 1, f: (r) => nf(r.qty) }, { k: 'h', l: 'Running h', r: 1, f: (r) => d1(r.actualMin / 60) }, ...(uphSet == null ? [{ k: 'uphT', l: 'Target UPH', r: 1, f: (r) => d1(uphOf(r)) }] : []), { k: 'uph', l: 'UPH', r: 1, f: (r) => d1(r.uph), cls: (r) => `font-bold ${(uphSet ?? uphOf(r)) != null ? pctTone(r.uph, uphSet ?? uphOf(r)) : 'text-slate-900'}` }])} rows={lineRows} foot={lineRows.length > 1 ? { ...T, k: 'Total' } : null} />
         </Panel>
       )}
       {show('schedule') && (
         <Panel bare={bare} id="schedule" sr={7} title="Schedule Adherence" value={p1(schPl ? (schMet / schPl) * 100 : null)} sub={schPl ? `${nf(schMet)} of ${nf(schPl)} planned qty made model-wise · ${B.schedule.length} plan day(s)` : 'No Assembly plan for this period'} wide={!only}>
           {B.schedule.length === 0 ? <p className="rounded-md bg-slate-50 px-3 py-5 text-center text-fs-13 font-semibold text-slate-500">No Assembly plan for these days — enter it in Entry → Assembly plan (or the Supervisor desk) to see adherence model by model.</p>
-            : <ValueBars data={B.schedule.map((s) => ({ k: dm(s.date), v: s.pct == null ? null : Math.round(s.pct * 10) / 10, extra: [['Planned', nf(s.plan)], ['Made to plan', nf(s.met)]] }))} target={schT} name="Adherence %" h={180} />}
+            : <ValueBars data={(B.schedule.length > 1 ? B.schedule.map((s) => ({ k: dm(s.date), title: s.date.split('-').reverse().join('-'), v: s.pct, plan: s.plan, met: s.met })) : (B.scheduleLines || []).map((s) => ({ k: `Line ${s.line}`, v: s.pct, plan: s.plan, met: s.met })))
+                .map((r) => ({ ...r, v: r.v == null ? null : Math.round(r.v * 10) / 10, extra: [['Planned', nf(r.plan)], ['Made to plan', nf(r.met)]] }))} target={schT} name="Adherence %" h={200} />}
           {B.schedule.length > 0 && <Table cols={[{ k: 'date', l: 'Day', f: (r) => r.date.split('-').reverse().join('-'), cls: () => 'font-bold' }, { k: 'plan', l: 'Planned', r: 1, f: (r) => nf(r.plan) }, { k: 'met', l: 'Made to plan', r: 1, f: (r) => nf(r.met) }, { k: 'pct', l: 'Adherence', r: 1, f: (r) => p1(r.pct), cls: (r) => `font-bold ${pctTone(r.pct, schT ?? 95)}` },
             { k: 'short', l: 'Models short of plan', f: (r) => (r.short.length ? r.short.slice(0, 3).map((x) => `${x.model} (L${x.line}) ${nf(x.made)}/${nf(x.plan)}`).join(' · ') + (r.short.length > 3 ? ` +${r.short.length - 3}` : '') : 'all made'), cls: (r) => (r.short.length ? 'whitespace-normal text-fs-12 text-red-800' : 'text-emerald-700') }]} rows={B.schedule} />}
         </Panel>

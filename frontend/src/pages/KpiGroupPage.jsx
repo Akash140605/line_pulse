@@ -251,7 +251,6 @@ export default function KpiGroupPage({ page }) {
   const stOf = (k) => kpiStatus(V?.[k.id]?.value, kpiSetupOf(setup, k.id).target, k.better);
   const counts = { good: 0, watch: 0, bad: 0, none: 0 };
   if (V) kpis.forEach((k) => { counts[stOf(k)] += 1; });
-  const attention = V ? kpis.filter((k) => ['bad', 'watch'].includes(stOf(k))) : [];
   const topTitle = (k) => (k.id === 'childpart' ? 'Refused scans by kind' : k.id === 'lossmin' ? 'Loss reasons' : k.id === 'bdreasons' ? 'Breakdown reasons' : k.id === 'shift' ? 'Shifts' : k.id === 'takt' ? 'Station cycle (s)' : k.id === 'spares' ? 'Below minimum (last count)' : k.id === 'modelwise' ? 'Models' : 'Defects');
   const records = (c) => <KpiRecords coll={c} def={K.schema?.collections?.[c]} rows={recs[c] || []} setRows={setOne(c)} canFill={fill.has(c)} lines={IDS} masters={masters} models={models} defDate={range.end > today ? today : range.end} />;
   const chipCls = 'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-fs-13 font-bold text-slate-700 shadow-sm hover:border-[#1F3864] hover:text-[#1F3864]';
@@ -294,22 +293,7 @@ export default function KpiGroupPage({ page }) {
           <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }} data-testid="kpi-cards">
             {kpis.map((k) => <KpiCard key={k.id} k={k} v={V[k.id]} s={kpiSetupOf(setup, k.id)} onJump={() => go(`kpi-${k.id}`)} />)}
           </div>
-          {attention.length > 0 && (
-            <section aria-label="Needs attention" className="rounded-lg border border-red-200 bg-white p-3">
-              <h3 className="mb-2 text-fs-14 font-extrabold text-[#B71C1C]">Needs attention · {attention.length}</h3>
-              <ul className="flex flex-col divide-y divide-slate-100">
-                {attention.map((k) => (
-                  <li key={k.id}><button type="button" onClick={() => go(`kpi-${k.id}`)} className="flex w-full flex-wrap items-center gap-2 py-2 text-left hover:bg-slate-50">
-                    {dot(stOf(k))}<b className="text-fs-14 text-slate-900">{k.sr}. {k.name}</b>
-                    <span className="font-mono text-fs-14 font-extrabold" style={{ color: STATUS[stOf(k)].text }}>{fmtKpi(V[k.id]?.value, k.unit)}</span>
-                    <span className="text-fs-12 text-slate-500">target {fmtKpi(kpiSetupOf(setup, k.id).target, k.unit)}</span>
-                    <span className="min-w-0 flex-1 truncate text-fs-12 text-slate-600">{V[k.id]?.detail}</span>
-                    <span className="text-fs-12 font-bold text-[#2E75B6]">Go ›</span>
-                  </button></li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {/* 09-12-2026: no separate "Needs attention" list — the tiles and chips already show red / amber */}
           {/* every KPI in its own part */}
           <div className="grid items-start gap-3 xl:grid-cols-2" data-testid="kpi-parts">
             {kpis.map((k) => {

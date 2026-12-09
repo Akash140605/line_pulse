@@ -9,6 +9,9 @@
  *                                       entry with from <= day (a model added by a revision has no cycle before its from)
  *   active        false = inactive (no target) from inactiveFrom on; the days before keep their cycle
  *   prevCycle     the cycle before the last change · rev = the last revision that changed the row
+ * 09-12-2026 (later, plant: "option do — revision ka impact past par rakhna hai ki nahi"): a revision can count from today,
+ * from a date, or from always (from = '' — the past days are counted with the new cycle too); mm_refrom moves the start
+ * of a revision already made (R1 → every day).
  * The store keeps the revisions: revs [{rev, from, at, by, note, file, counts, changes:[{type, company, model, code, old, new,
  * diff, pct, fields}]}] (newest first, last 30). The line databases are never touched.
  */
@@ -136,4 +139,51 @@ function mm_with_rev(array $store, array $rows, array $rev, string $now): array
     $revs = array_values((array)($store['revs'] ?? []));
     array_unshift($revs, $rev);
     return ['rows' => $rows, 'updatedAt' => $now, 'revs' => array_slice($revs, 0, MM_MAX_REVS)];
+}
+
+/**
+ * Move the start of a revision already made ($from = '' : every day, also the past). The history entries of that
+ * revision get the new start; older entries from that day on are dropped (the revision is in force from then);
+ * a model it made inactive is inactive from the new start.
+ */
+function mm_refrom(array $store, int $rev, string $from, string $now, string $by): array
+{
+    $revs = array_values((array)($store['revs'] ?? []));
+    $ri = null; foreach ($revs as $i => $r) if ((int)($r['rev'] ?? 0) === $rev) $ri = $i;
+    if ($ri === null) throw new InvalidArgumentException('No such revision');
+    $old = (string)($revs[$ri]['from'] ?? '');
+    $n = 0;
+    $rows = array_map(function ($row) use ($rev, $from, $old, &$n) {
+        $H = (array)($row['hist'] ?? []);
+        $mine = array_values(array_filter($H, fn($h) => (int)($h['rev'] ?? -1) === $rev));
+        if (!$mine) {   // a model added inactive by this revision has no history: only its inactive day moves
+            if ((int)($row['rev'] ?? 0) === $rev && ($row['active'] ?? true) === false && (string)($row['inactiveFrom'] ?? '') === $old) { $row['inactiveFrom'] = $from; $row['revFrom'] = $from; $n++; }
+            return $row;
+        }
+        $n++;
+        $keep = [];
+        foreach ($H as $h) {
+            $hr = (int)($h['rev'] ?? 0); $hf = (string)($h['from'] ?? '');
+            if ($hr === $rev) { $h['from'] = $from; $keep[] = $h; continue; }
+            if ($hr < $rev && $hf >= $from && $hf <= $old) continue;   // an older entry inside the new span: the revision wins
+            $keep[] = $h;
+        }
+        usort($keep, fn($a, $b) => strcmp((string)$a['from'], (string)$b['from']) ?: ((int)$a['rev'] <=> (int)$b['rev']));
+        $row['hist'] = $keep;
+        if (($row['active'] ?? true) === false && (string)($row['inactiveFrom'] ?? '') === $old) $row['inactiveFrom'] = $from;
+        if ((int)($row['rev'] ?? 0) === $rev) $row['revFrom'] = $from;
+        return $row;
+    }, array_values((array)($store['rows'] ?? [])));
+    $revs[$ri]['from'] = $from;
+    $revs[$ri]['moved'] = array_merge((array)($revs[$ri]['moved'] ?? []), [['at' => $now, 'by' => $by, 'from' => $old, 'to' => $from]]);
+    return ['rows' => $rows, 'updatedAt' => $now, 'revs' => $revs, 'n' => $n];
+}
+
+/** the start a revision asks for: 'today' (default), 'all' (every day, also the past) or a date */
+function mm_from_of($v, string $today): string
+{
+    $v = (string)($v ?? 'today');
+    if ($v === 'all') return '';
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) return $v;
+    return $today;
 }

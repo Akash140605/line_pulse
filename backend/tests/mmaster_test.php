@@ -35,5 +35,15 @@ ok('revision 2 on 15-12: three cycles in the history', $y['rev']['rev'] === 2 &&
 ok('an inactive model given a cycle again is active from that day', $R2['ABAJ (AS65)']['active'] === true && mm_cycle_on($R2['ABAJ (AS65)'], '2026-12-16') === 23.0 && $y['rev']['counts']['reactivated'] === 1);
 ok('the days it was inactive stay without a cycle (09–14 Dec)', mm_cycle_on($R2['ABAJ (AS65)'], '2026-12-12') === null && mm_cycle_on($R2['ABAJ (AS65)'], '2026-12-08') === 22.0);
 ok('revisions newest first', array_column(mm_with_rev($s2, $y['rows'], $y['rev'], 'x')['revs'], 'rev') === [2, 1]);
+// 09-12-2026 (later): a revision for every day, and moving R1 to every day
+$z = mm_revise($store, [['company' => 'AARZOO', 'model' => 'WSTLP65BD', 'cycle' => 20], ['company' => 'ABAJ', 'model' => 'x', 'code' => '1AB00400AS650001', 'cycle' => 0]], mm_from_of('all', '2026-12-09'), 'admin', '', '', 'now');
+$Z = array_column($z['rows'], null, 'model');
+ok('from "all": the past has the new cycle, an inactive model has no cycle on any day', mm_cycle_on($Z['WSTLP65BD'], '2026-01-01') === 20.0 && mm_cycle_on($Z['ABAJ (AS65)'], '2026-01-01') === null && $z['rev']['from'] === '');
+ok('from: today / all / a date', mm_from_of(null, '2026-12-09') === '2026-12-09' && mm_from_of('all', 'x') === '' && mm_from_of('2026-12-01', 'x') === '2026-12-01');
+$m = mm_refrom($s2, 1, '', 'now', 'admin');
+$M = array_column($m['rows'], null, 'model');
+ok('R1 moved to every day: 20 also on 01-12, inactive on 01-12, new model on 01-12', mm_cycle_on($M['WSTLP65BD'], '2026-12-01') === 20.0 && mm_cycle_on($M['ABAJ (AS65)'], '2026-12-01') === null && mm_cycle_on($M['NEW1'], '2026-12-01') === 21.0 && $m['revs'][0]['from'] === '' && $m['n'] === 4 && $M['NEW0']['inactiveFrom'] === '', $M['WSTLP65BD']['hist'] ?? null);
+$m2 = mm_refrom($s2, 1, '2026-12-05', 'now', 'admin'); $M2 = array_column($m2['rows'], null, 'model');
+ok('R1 moved to 05-12: old cycle on 04-12, new on 05-12', mm_cycle_on($M2['WSTLP65BD'], '2026-12-04') === 20.57 && mm_cycle_on($M2['WSTLP65BD'], '2026-12-05') === 20.0 && mm_cycle_on($M2['ABAJ (AS65)'], '2026-12-05') === null && mm_cycle_on($M2['ABAJ (AS65)'], '2026-12-04') === 22.0);
 echo $fail ? "FAILED $fail\n" : "ALL OK\n";
 exit($fail ? 1 : 0);

@@ -305,7 +305,7 @@ export default function ModelMasterPage({ readOnly = false }) {
           <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold">No cycle time <b className="font-mono">{rows.filter((r) => !(cyc(r.cycle) > 0)).length}</b></span>
           {dbOf && <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold" title="Models of the master found in the four line databases">Live DB: <b className="font-mono">{rows.filter((r) => dbState(r) === 'found').length}</b> same name · <b className="font-mono text-amber-800">{rows.filter((r) => dbState(r) === 'differs').length}</b> name differs · <b className="font-mono text-slate-500">{rows.filter((r) => dbState(r) === 'missing').length}</b> not in DB</span>}
           <span className="rounded-md bg-red-50 px-2.5 py-1 font-semibold text-red-800">Inactive <b className="font-mono">{rows.filter((r) => r.active === false).length}</b></span>
-          {revs[0] && <span className="rounded-md bg-[#1F3864] px-2.5 py-1 font-semibold text-white">Revision <b className="font-mono">R{revs[0].rev}</b> from {String(revs[0].from).split('-').reverse().join('-')}</span>}
+          {revs[0] && <span className="rounded-md bg-[#1F3864] px-2.5 py-1 font-semibold text-white">Revision <b className="font-mono">R{revs[0].rev}</b> {revs[0].from === '' ? 'on every day' : `from ${String(revs[0].from).split('-').reverse().join('-')}`}</span>}
         </div>
       </section>
 
@@ -393,7 +393,7 @@ export default function ModelMasterPage({ readOnly = false }) {
       })()}
 
       {/* 09-12-2026: revisions — upload, preview with old → new and variance, history */}
-      <MasterRevisions revs={revs} today={today} readOnly={readOnly} onApplied={(j) => { const r = (j?.rows || []).map((x) => ({ ...x })); setRows(r); setSaved(r); setMsg(`Revision ${j?.rev?.rev} applied from ${String(j?.rev?.from || '').split('-').reverse().join('-')} · ${j?.rev?.counts?.cycle || 0} cycles changed, ${j?.rev?.counts?.inactive || 0} made inactive, ${j?.rev?.counts?.new || 0} new`); api.modelMaster({ fresh: true }).then((k) => setRevs(k?.revs || [])).catch(() => {}); loadAutoTargets(true).catch(() => {}); }} />
+      <MasterRevisions revs={revs} today={today} readOnly={readOnly} rows={saved} onApplied={(j) => { const r = (j?.rows || []).map((x) => ({ ...x })); setRows(r); setSaved(r); setMsg(j?.moved ? `Revision R${j.moved.rev} now counts ${j.moved.from === '' ? 'on every day (the past too)' : `from ${j.moved.from.split('-').reverse().join('-')}`} · ${j.moved.changed} models` : `Revision ${j?.rev?.rev} applied ${j?.rev?.from === '' ? 'on every day (the past too)' : `from ${String(j?.rev?.from || '').split('-').reverse().join('-')}`} · ${j?.rev?.counts?.cycle || 0} cycles changed, ${j?.rev?.counts?.inactive || 0} made inactive, ${j?.rev?.counts?.new || 0} new`); api.modelMaster({ fresh: true }).then((k) => setRevs(k?.revs || [])).catch(() => {}); loadAutoTargets(true).catch(() => {}); }} />
 
       {/* the master */}
       <section className={`${card} p-4`} aria-label="Master list">
@@ -450,7 +450,7 @@ export default function ModelMasterPage({ readOnly = false }) {
                       <td className="px-2 font-mono text-fs-12 whitespace-nowrap" title={(r.hist || []).map((h) => `${h.from ? h.from.split('-').reverse().join('-') : 'start'}: ${h.cycle ?? 'inactive'}${h.rev ? ` (R${h.rev})` : ''}`).join(' → ')}>
                         {r.prevCycle != null ? <>{Number(r.prevCycle)} <b className={Number(r.cycle) - Number(r.prevCycle) > 0 ? 'text-red-700' : 'text-emerald-700'}>{Number(r.cycle) - Number(r.prevCycle) > 0 ? '+' : ''}{(Number(r.cycle) - Number(r.prevCycle)).toFixed(2).replace(/\.?0+$/, '')}</b></> : <span className="text-slate-300">—</span>}
                       </td>
-                      <td className="px-2 font-mono text-fs-12 whitespace-nowrap">{r.rev ? <><b>R{r.rev}</b> {r.revFrom ? r.revFrom.split('-').reverse().join('-') : ''}</> : <span className="text-slate-300">—</span>}</td>
+                      <td className="px-2 font-mono text-fs-12 whitespace-nowrap">{r.rev ? <><b>R{r.rev}</b> {r.revFrom ? r.revFrom.split('-').reverse().join('-') : r.revFrom === '' ? 'all days' : ''}</> : <span className="text-slate-300">—</span>}</td>
                       <td className="px-2 font-mono text-slate-600">{c > 0 ? Math.round(3600 / c) : '—'}</td>
                       <td className="px-1 py-1"><LineChips small label={`Lines of ${r.model || 'new model'}`} value={r.lines || []} onChange={(v) => edit(r.id, { lines: v })} /></td>
                       {EXTRA.filter(([k]) => k !== 'code').map(([k, l, w]) => <td key={k} className="px-1 py-1"><input className={`${inp} ${w}`} value={r[k] || ''} onChange={(e) => edit(r.id, { [k]: e.target.value })} aria-label={`${l} of ${r.model || 'new model'}`} title={r[k] || ''} /></td>)}

@@ -9,6 +9,8 @@
  *   { "action": "revise", "items": [ {company, model, code, cycle, desc, segment, capacity, type, color} ], "note", "file", "dry": true|false }
  *       09-12-2026: a revision (lib/mmaster.php) — new cycles from today on (the days before keep the old ones), cycle 0 =
  *       inactive from today; dry = only the preview of the changes. Revision number, date, old → new and variance are kept.
+ *   "from": "today" (default) | "all" (every day, the past too) | "YYYY-MM-DD"
+ *   { "action": "refrom", "rev": N, "from": "all" | "YYYY-MM-DD" | "today" }   move the start of a revision already made
  * GET ?rev=N → that revision with its changes (the plain GET gives the revisions without their change lists)
  * Kept in backend/data/model_master.json. The line databases are NOT touched: the targets of the lines are set
  * from the master on the screen (line_settings.php, locked targets marked "source: master").
@@ -74,7 +76,7 @@ try {
     if ($action === 'revise') {
         $items = array_slice(array_values((array)($body['items'] ?? [])), 0, MASTER_MAX_ROWS);
         if (!$items) store_fail(400, 'The file has no rows');
-        $now = ems_now(); $from = substr($now, 0, 10);   // a revision counts from today: the days before keep their cycle
+        $now = ems_now(); $from = mm_from_of($body['from'] ?? 'today', substr($now, 0, 10));   // today: the days before keep their cycle · all: the past too
         if (!empty($body['dry'])) {
             $x = mm_revise(store_read('model_master'), $items, $from, $who, (string)($body['note'] ?? ''), (string)($body['file'] ?? ''), $now);
             echo json_encode(['ok' => true, 'dry' => true, 'rev' => $x['rev']], JSON_UNESCAPED_UNICODE);
@@ -87,6 +89,14 @@ try {
             return mm_with_rev($d, $x['rows'], $x['rev'], $now);
         });
         echo json_encode(['ok' => true, 'rows' => $all['rows'], 'updatedAt' => $all['updatedAt'], 'rev' => $rec], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($action === 'refrom') {
+        $now = ems_now(); $from = mm_from_of($body['from'] ?? 'today', substr($now, 0, 10)); $n = 0;
+        $all = store_update('model_master', function (array $d) use ($body, $from, $now, $who, &$n) {
+            $x = mm_refrom($d, (int)($body['rev'] ?? 0), $from, $now, $who); $n = $x['n']; unset($x['n']); return $x;
+        });
+        echo json_encode(['ok' => true, 'rows' => $all['rows'], 'updatedAt' => $all['updatedAt'], 'changed' => $n, 'from' => $from], JSON_UNESCAPED_UNICODE);
         exit;
     }
     if ($action !== 'save') store_fail(400, 'Unknown action');

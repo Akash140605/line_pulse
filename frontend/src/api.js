@@ -376,7 +376,8 @@ export const api = {
   // 05-12-2026: the scans a line's scanner refused (wrong part, carton mismatch, serial twice, HVIR not tested) + serials linked
   scanChecks: (line, start, end, opts) => get('scan_checks.php', { line, start, end }, { ttl: 60_000, ...opts }),
   saveModelMaster: (rows) => post('model_master.php', {}, { action: 'save', rows }),
-  reviseModelMaster: (items, { dry = false, file = '', note = '' } = {}) => post('model_master.php', {}, { action: 'revise', items, dry, file, note }),   // 09-12-2026
+  reviseModelMaster: (items, { dry = false, file = '', note = '', from = 'today' } = {}) => post('model_master.php', {}, { action: 'revise', items, dry, file, note, from }),   // 09-12-2026 · from: today | all | YYYY-MM-DD
+  refromModelMaster: (rev, from) => post('model_master.php', {}, { action: 'refrom', rev, from }),
   modelMasterRev: (rev) => get('model_master.php', { rev }, { noCache: true }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),
   /** Loss register of a line for a period. */

@@ -27,12 +27,13 @@ const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n
 export const reworkRate = (cost) => (cost && Number.isFinite(Number(cost.rework)) && Number(cost.rework) >= 0 && cost.rework !== '' && cost.rework != null ? Number(cost.rework) : DEFAULT_REWORK_RS);
 /** 01-12-2026 (plant): frozen manpower — one fixed head count per line for the loss / UPPH figures (instead of the Morning
  *  entry) until the admin switches the freeze off in Rates. */
-export const FREEZE_MP = { 1: 99, 2: 101, 3: 99, 4: 90 };
+export const FREEZE_MP = { 1: 102, 2: 104, 3: 98, 4: 96 };   // 09-12-2026: the plant's standard manpower
 // 01-12-2026 (later): the calculation follows what was entered — the Morning entry's manpower; the freeze is used only when
 // the admin switches it on in Rates
 export const frozenMp = (cost) => (cost && cost.freeze === true ? { ...FREEZE_MP, ...(cost.mp || {}) } : null);
-/** the standard manpower of a line (L1 99 · L2 101 · L3 99 · L4 90 unless the admin changed it in Rates) — used for a day
- *  whose Morning entry was not filled */
+/** the standard manpower of a line (L1 102 · L2 104 · L3 98 · L4 96 unless the admin changed it in Rates) — used for a day
+ *  whose Morning entry was not filled, for the KPIs (man / station, absent) and shown on the Morning entry; a day's
+ *  entered manpower is never changed by it */
 export const stdMpOf = (cost, line) => { const v = Number({ ...FREEZE_MP, ...(cost?.mp || {}) }[String(line)]); return Number.isFinite(v) && v > 0 ? v : null; };
 export const frozenOf = (cost, line) => { const m = frozenMp(cost); const v = m ? Number(m[String(line)] ?? m[Number(line)]) : NaN; return Number.isFinite(v) && v > 0 ? v : null; };
 const mpOf = (setups, date, line) => { const v = setups?.[`${date}|${line}`]?.mp; return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); };

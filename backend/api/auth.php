@@ -16,6 +16,8 @@
  *                                                  lines [1,2] = only Line 1 & 2, [] = all lines; pass needed for a new login
  * POST {action:'userremove', user}                (admin) remove a management login
  * POST {action:'active', user, on}                (admin) switch a management or TV login off / on (off: cannot log in, open logins end)
+ * POST {action:'position', user, position, phone, email}  (admin, 09-12-2026) position of an admin or management login in the
+ *                                                  plant — the escalation matrix tells the logins of a box's position
  *      'user' also takes pages: [ids] (the pages this login may open, [] = Setup → Management view) and active
  * POSTs come only from the plant network with the X-EMS-Write header (same rule as the other settings).
  * 20-11-2026: logins, failed logins and every change made here are written to the activity log (lib/activity.php,
@@ -209,6 +211,23 @@ try {
         echo json_encode(['ok' => true, 'user' => $user, 'active' => $on]);
         exit;
     }
+    if ($action === 'position') {
+        if ($me['role'] !== 'admin') auth_fail(403, 'Only the admin can do this.');
+        $user = auth_tv_name((string)($body['user'] ?? ''));
+        $cur = $user ? (auth_data()['users'][$user] ?? null) : null;
+        if (!$cur) store_fail(400, 'Unknown user');
+        if (($cur['role'] ?? '') === 'tv') store_fail(400, 'A TV login has no position.');
+        $pos = auth_pos_txt($body['position'] ?? '');
+        $phone = auth_phone_txt($body['phone'] ?? '');
+        $email = auth_email_txt($body['email'] ?? '');
+        if (trim((string)($body['email'] ?? '')) !== '' && $email === '') store_fail(400, 'The e-mail is not right.');
+        store_update('users', function (array $d) use ($user, $pos, $phone, $email) {
+            $d['users'][$user]['position'] = $pos; $d['users'][$user]['phone'] = $phone; $d['users'][$user]['email'] = $email;
+            return $d;
+        });
+        echo json_encode(['ok' => true, 'user' => $user, 'position' => $pos, 'phone' => $phone, 'email' => $email], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     if (in_array($action, ['alertsRead', 'mailSave', 'mailTest'], true)) {
         if ($me['role'] !== 'admin') auth_fail(403, 'Only the admin can do this.');
         if ($action === 'alertsRead') { alert_mark_read(array_map('strval', (array)($body['ids'] ?? [])), !empty($body['all'])); echo json_encode(['ok' => true]); exit; }
@@ -244,7 +263,7 @@ try {
         echo json_encode(['ok' => true, 'enforce' => $on]);
         exit;
     }
-    store_fail(400, 'action must be login, password, enforce, security, alertsRead, mailSave, mailTest, user, userremove, active, tvuser, tvremove or tvlink');
+    store_fail(400, 'action must be login, password, enforce, security, alertsRead, mailSave, mailTest, user, userremove, active, position, tvuser, tvremove or tvlink');
 } catch (InvalidArgumentException $e) {
     store_fail(400, $e->getMessage());
 } catch (Throwable $e) {

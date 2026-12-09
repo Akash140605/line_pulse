@@ -1,8 +1,9 @@
 <?php
 /**
- * escalation.php — the machine breakdown escalation matrix (lib/esc.php).
+ * escalation.php — the line breakdown escalation matrix (lib/esc.php).
  *
- * GET                      → { types, matrices, updatedAt, updatedBy, history }   (any login: the dashboard reads it)
+ * GET                      → { types, matrices, updatedAt, updatedBy, history, people, admins }   (any login: the dashboard reads it)
+ *                            people = logins with a position (Setup → Users), admins = who gets a box nobody holds yet
  * POST (admin login only)  { "action": "save", "matrix": {types, matrices}, "what": "…" }   or   { "action": "reset" }
  * Kept in the software's store ('esc_matrix'); the line databases are not touched.
  */
@@ -18,7 +19,7 @@ $body = store_begin();
 if ($body === null) {
     $d = store_read('esc_matrix');
     store_send(json_encode(esc_out(esc_clean($d ?: esc_default())) + ['updatedAt' => $d['updatedAt'] ?? null, 'updatedBy' => $d['updatedBy'] ?? null,
-        'history' => array_slice((array)($d['history'] ?? []), 0, 30)], JSON_UNESCAPED_UNICODE));
+        'history' => array_slice((array)($d['history'] ?? []), 0, 30)] + esc_people(auth_data()['users'] ?? [], ($me['role'] ?? '') === 'admin' || PHP_SAPI === 'cli'), JSON_UNESCAPED_UNICODE));
     exit;
 }
 if (!$me || ($me['role'] ?? '') !== 'admin') store_fail(403, 'Only the admin can change the escalation matrix. Please log in as admin.');
@@ -33,4 +34,4 @@ $out = store_update('esc_matrix', function (array $d) use ($clean, $who, $now, $
     array_unshift($h, ['at' => $now, 'by' => $who, 'what' => $what]);
     return $clean + ['updatedAt' => $now, 'updatedBy' => $who, 'history' => $h];
 });
-echo json_encode(esc_out(esc_clean($out)) + ['updatedAt' => $now, 'updatedBy' => $who, 'history' => $out['history']], JSON_UNESCAPED_UNICODE);
+echo json_encode(esc_out(esc_clean($out)) + ['updatedAt' => $now, 'updatedBy' => $who, 'history' => $out['history']] + esc_people(auth_data()['users'] ?? [], true), JSON_UNESCAPED_UNICODE);

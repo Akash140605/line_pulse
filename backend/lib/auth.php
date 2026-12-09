@@ -101,8 +101,22 @@ function auth_user_pages(array $u): array
 /** What the screen needs to know of a login (also in the users list for the admin). */
 function auth_user_info(array $u): array
 {
-    return ['lines' => auth_user_lines($u), 'oleEdit' => auth_ole_edit($u), 'dept' => auth_user_dept($u), 'pages' => auth_user_pages($u)];
+    return ['lines' => auth_user_lines($u), 'oleEdit' => auth_ole_edit($u), 'dept' => auth_user_dept($u), 'pages' => auth_user_pages($u)] + auth_user_pos($u);
 }
+
+/**
+ * Position of a login in the plant (09-12-2026, for the escalation matrix: "admin se login mein role ya position set kar
+ * sakun"): position (e.g. Maintenance Engineer), phone / WhatsApp and e-mail. Admin and management logins; TV logins none.
+ * A box of the escalation matrix with this role is told to the logins of this position (of that line).
+ */
+function auth_user_pos(array $u): array
+{
+    if (($u['role'] ?? '') === 'tv') return ['position' => '', 'phone' => '', 'email' => ''];
+    return ['position' => auth_pos_txt($u['position'] ?? ''), 'phone' => auth_phone_txt($u['phone'] ?? ''), 'email' => auth_email_txt($u['email'] ?? '')];
+}
+function auth_pos_txt($v): string { return mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string)$v))), 0, 40); }
+function auth_phone_txt($v): string { return substr(trim(preg_replace('/[^0-9+ \-]/', '', (string)$v)), 0, 20); }
+function auth_email_txt($v): string { $e = trim((string)$v); return filter_var($e, FILTER_VALIDATE_EMAIL) ? substr($e, 0, 80) : ''; }
 
 /**
  * Lines a login may see: [] = every line. Only management logins are limited (admin and TV see every line).

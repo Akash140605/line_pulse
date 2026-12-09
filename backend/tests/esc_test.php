@@ -1,6 +1,7 @@
 <?php
 // php backend/tests/esc_test.php — escalation matrix cleaning and state (lib/esc.php)
 declare(strict_types=1);
+require_once __DIR__ . '/../lib/auth.php';
 require_once __DIR__ . '/../lib/esc.php';
 $fail = 0;
 function ok(string $n, bool $c) { global $fail; echo ($c ? 'ok   ' : 'FAIL ') . $n . "\n"; if (!$c) $fail++; }
@@ -22,5 +23,14 @@ $s = esc_state($lv, 'B1', 600);
 ok('B1 at 8 h: L6 and L7 both told', $s['level'] === 7 && $s['next'] === null);
 ok('a line without its own matrix uses the every-line one', esc_matrix_for($c, 3) === $c['matrices']['0'] && esc_matrix_for($c, 2) === $c['matrices']['2']);
 ok('answer keeps line numbers as object keys', json_encode(esc_out(esc_clean([])))[0] === '{' && strpos(json_encode(esc_out(esc_clean([]))), '"matrices":{"0":') !== false);
+$P = esc_people(['adm' => ['role' => 'admin', 'display' => 'Admin', 'position' => 'Plant Head'], 'tv1' => ['role' => 'tv', 'position' => 'X'],
+    'me1' => ['role' => 'management', 'display' => 'Ravi', 'position' => ' Maintenance  Engineer ', 'lines' => [2], 'phone' => '98-10a', 'email' => 'r@x.in'],
+    'me2' => ['role' => 'management', 'position' => 'Quality Manager', 'active' => false], 'me3' => ['role' => 'management', 'display' => 'No pos']], false);
+ok('people: positions of admin and management logins, TV / switched off / no position left out', array_column($P['people'], 'position') === ['Plant Head', 'Maintenance Engineer']);
+ok('people: lines, phone cleaned, no user IDs for a non-admin', $P['people'][1]['lines'] === ['2'] && $P['people'][1]['phone'] === '98-10' && !isset($P['people'][1]['user']));
+ok('admins listed (box nobody holds goes to them)', count($P['admins']) === 1 && $P['admins'][0]['display'] === 'Admin');
+ok('admin asking gets user IDs', esc_people(['adm' => ['role' => 'admin', 'position' => 'P']], true)['people'][0]['user'] === 'adm');
+ok('default types say line, not machine; an old saved label is moved to line', strpos(json_encode(esc_default()['types']), 'machine') === false
+    && esc_clean(['types' => [['code' => 'B1', 'label' => 'Breakdown, machine stopped']]])['types'][0]['label'] === 'Breakdown, line stopped');
 echo $fail ? "FAILED $fail\n" : "ALL OK\n";
 exit($fail ? 1 : 0);

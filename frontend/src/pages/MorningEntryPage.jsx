@@ -13,6 +13,7 @@ import { serverToday } from '../utils/serverTime';
 import { normShift } from '../utils/shift';
 import { hm, oleConfig } from '../utils/ole';
 import { takeEntryJump, clearEntryJump } from '../utils/entryJump';
+import { stdMpOf } from '../utils/lossCost';
 
 /**
  * Morning entry — every morning, for each line: shift open / close, tea breaks, lunch, manpower at open and close
@@ -144,7 +145,7 @@ function MorningGrid({ ids, date, today, setups, settings, lastMp, canEdit, isAd
   const [one, setOne] = useState(ids[0]);
   const cols = narrow ? [ids.includes(one) ? one : ids[0]] : ids;
   const cellIn = `${inp} font-mono`;
-  const stdOf = (l) => Number(oleConfig().stdMp?.[l]) || null;   // the admin's standard manpower of the line (Setup → OLE formulas)
+  const stdOf = (l) => Number(oleConfig().stdMp?.[l]) || stdMpOf(null, l);   // standard manpower: Setup → OLE formulas, else the plant's (L1 102 · L2 104 · L3 98 · L4 96) — shown only, the entry is what counts
   const time = (l, k, label) => <input type="time" disabled={ro || busy === l} className={cellIn} aria-label={`${label} Line ${l}`} value={F[l]?.[k] || ''} onChange={(e) => set(l, k, e.target.value)} />;
   const range = (l, a, b, label) => (
     <div className="grid gap-1.5 2xl:grid-cols-2">{time(l, a, `${label} start`)}{time(l, b, `${label} end`)}</div>

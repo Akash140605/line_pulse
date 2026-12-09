@@ -1,13 +1,13 @@
 <?php
 /**
- * esc.php — machine breakdown escalation matrix (09-12-2026, plant: "escalation matrix line ke according, admin mein
+ * esc.php — line breakdown escalation matrix (09-12-2026, plant: "escalation matrix line ke according, admin mein
  * setup, dashboard for tracing").
  *
  * Kept in the store 'esc_matrix':
- *   types     [{code, label, color}]                 e.g. B1 machine stopped, B2 running with a problem
+ *   types     [{code, label, color}]                 e.g. B1 line stopped, B2 line running with a problem
  *   matrices  {"0": {levels}, "2": {levels}, …}       "0" = every line; a line with its own matrix uses that one
  *   levels    [{level, boxes:[{role, name, phone, email}], times:{B1: min|null, …}, atOnce, notify:{app, email, whatsapp}}]
- *             times = minutes after the machine stopped at which this level is told, if the breakdown is not fixed by then
+ *             times = minutes after the line stopped at which this level is told, if the breakdown is not fixed by then
  *   updatedAt, updatedBy, history [{at, by, what}] (last 30)
  * The line databases are not touched.
  */
@@ -29,7 +29,7 @@ function esc_default(): array
     $L = fn(int $lv, array $roles, $b1, $b2, bool $once = false) => ['level' => $lv, 'boxes' => array_map(fn($r) => ['role' => $r, 'name' => '', 'phone' => '', 'email' => ''], $roles),
         'times' => ['B1' => $b1, 'B2' => $b2], 'atOnce' => $once, 'notify' => ['app' => true, 'email' => $lv >= 3, 'whatsapp' => $lv >= 4]];
     return [
-        'types' => [['code' => 'B1', 'label' => 'Breakdown, machine stopped', 'color' => '#B71C1C'], ['code' => 'B2', 'label' => 'Breakdown, machine running with a problem', 'color' => '#E8711A']],
+        'types' => [['code' => 'B1', 'label' => 'Breakdown, line stopped', 'color' => '#B71C1C'], ['code' => 'B2', 'label' => 'Breakdown, line running with a problem', 'color' => '#E8711A']],
         'matrices' => ['0' => ['levels' => [
             $L(1, ['Operator / Supervisor'], 0, 0, true),
             $L(2, ['Maintenance Technician'], 0, 0),
@@ -51,7 +51,9 @@ function esc_clean(array $d): array
         $code = substr($code, 0, 6);
         if ($code === '' || isset($types[$code])) continue;
         $color = preg_match('/^#[0-9A-Fa-f]{6}$/', (string)($t['color'] ?? '')) ? strtoupper((string)$t['color']) : '#B71C1C';
-        $types[$code] = ['code' => $code, 'label' => esc_txt($t['label'] ?? $code, 60) ?: $code, 'color' => $color];
+        $label = esc_txt($t['label'] ?? $code, 60) ?: $code;
+        $label = ['Breakdown, machine stopped' => 'Breakdown, line stopped', 'Breakdown, machine running with a problem' => 'Breakdown, line running with a problem'][$label] ?? $label;   // 09-12-2026: line, not machine
+        $types[$code] = ['code' => $code, 'label' => $label, 'color' => $color];
         if (count($types) >= 6) break;
     }
     if (!$types) $types = array_column($def['types'], null, 'code');
@@ -112,6 +114,28 @@ function esc_state(array $levels, string $type, int $mins): array
         elseif ($next === null || $t < $next['at']) $next = ['level' => $l['level'], 'at' => $t, 'inMin' => $t - $mins];
     }
     return ['level' => $told ? max($told) : 0, 'told' => $told, 'next' => $next];
+}
+
+/**
+ * The logins that have a position (Setup → Users → Position), for the boxes of the matrix: a box is told to the logins
+ * whose position is its role and whose lines take in the line ([] = every line). 09-12-2026: a box with nobody in that
+ * position yet goes to the admin ("abhi sab admin par rakhna") — `admins` lists them.
+ * $full = false (not an admin asking): no user IDs.
+ */
+function esc_people(array $users, bool $full): array
+{
+    $people = []; $admins = [];
+    foreach ($users as $name => $u) {
+        $role = (string)($u['role'] ?? '');
+        if ($role === 'tv' || !auth_user_active($u)) continue;
+        $info = auth_user_info($u);
+        $disp = mb_substr((string)($u['display'] ?? $name), 0, 40);
+        if ($role === 'admin') $admins[] = ['display' => $disp, 'phone' => $info['phone'], 'email' => $info['email']] + ($full ? ['user' => (string)$name] : []);
+        if ($info['position'] === '') continue;
+        $people[] = ['display' => $disp, 'position' => $info['position'], 'lines' => $info['lines'], 'role' => $role, 'phone' => $info['phone'], 'email' => $info['email']]
+            + ($full ? ['user' => (string)$name] : []);
+    }
+    return ['people' => $people, 'admins' => $admins];
 }
 
 /** for the answer: matrices as an object even when only line "0" is there (a list would lose the line numbers) */

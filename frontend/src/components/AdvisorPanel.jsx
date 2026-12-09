@@ -1,3 +1,4 @@
+import { stdMpOf } from '../utils/lossCost';
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { useAllLineSettings } from '../hooks/useLineSettings';
@@ -110,7 +111,7 @@ export function useAdvice(ids) {
     try {
       const lines = (d.j.lines || []).filter((l) => ids.map(String).includes(String(l.line)));
       const ctx = plantContext({ lines, settings, live: d.lv, losses: {}, now: d.now, range: d.range });
-      return advise({ per: ctx.per, isToday: ctx.isToday, nowMin: ctx.nowMin, now: ctx.now, today: ctx.focus, forecast: (p) => lineForecast(p, ctx), entries: d.e.entries || {}, rca: d.e.rca || {}, setup: d.e.setup || {}, stdMp: oleConfig().stdMp || {}, ids });
+      return advise({ per: ctx.per, isToday: ctx.isToday, nowMin: ctx.nowMin, now: ctx.now, today: ctx.focus, forecast: (p) => lineForecast(p, ctx), entries: d.e.entries || {}, rca: d.e.rca || {}, setup: d.e.setup || {}, stdMp: { ...Object.fromEntries(['1', '2', '3', '4'].map((l) => [l, stdMpOf(null, l)])), ...(oleConfig().stdMp || {}) }, ids });
     } catch (x) { console.warn('[advisor]', x); return { items: [], counts: {} }; }
   }, [d, settings, key]); // eslint-disable-line react-hooks/exhaustive-deps
 }

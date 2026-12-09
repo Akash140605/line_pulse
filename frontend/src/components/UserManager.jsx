@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import MesDrawer from './MesDrawer';
-import { UserPlus, Search, ShieldCheck, ShieldAlert, X, KeyRound, Pencil, Trash2, Tv, User, Users, Building2, UserRound, History, Power } from 'lucide-react';
+import { UserPlus, Search, ShieldCheck, ShieldAlert, X, KeyRound, Pencil, Trash2, Tv, User, Users, Building2, UserRound, History, Power, Briefcase } from 'lucide-react';
 import { api } from '../api';
 import { useAuth, linesText, PRESETS, LinePick, DeptInput, OleEditBox, PasswordForm } from './AuthGate';
 import { MGMT_CATALOG, RETIRED_PAGES, FOLDER_DEFAULT } from '../utils/uiSettings';
 import { fmtDateTime } from '../theme';
+import { matrixRoles } from '../utils/escalation';
 
 /**
  * Setup → Users & logins (admin): every login in one table.
@@ -149,6 +150,42 @@ function LoginEditor({ u, taken, onClose, onSaved }) {
   );
 }
 
+/**
+ * Position of a login in the plant (09-12-2026): the escalation matrix tells a box to the logins of its role on their lines.
+ * Admin and view logins; the roles of the matrix are offered, any other can be typed.
+ */
+function PositionEditor({ u, onClose, onSaved }) {
+  const [f, setF] = useState({ position: u.position || '', phone: u.phone || '', email: u.email || '' });
+  const [roles, setRoles] = useState([]);
+  const [err, setErr] = useState('');
+  useEffect(() => { api.escMatrix().then((c) => setRoles(matrixRoles(c))).catch(() => setRoles([])); }, []);
+  const save = async () => {
+    setErr('');
+    try { await api.setPosition(u.user, f); onSaved(f.position.trim() ? `"${u.user}" is now ${f.position.trim()} — gets that level of the escalation matrix${u.role === 'management' && u.lines?.length ? ` (${linesText(u.lines)})` : ''}.` : `"${u.user}" has no position now.`); }
+    catch (x) { setErr(`Could not save: ${x.message}`); }
+  };
+  return (
+    <Modal title={`Position — ${u.display || u.user}`} onClose={onClose}>
+      <div className="grid gap-3">
+        <label className="grid gap-1 text-fs-13 font-semibold text-slate-700">Position / role in the plant
+          <input className={inp} list="esc-roles" aria-label="Position" value={f.position} onChange={(e) => setF({ ...f, position: e.target.value })} placeholder="e.g. Maintenance Engineer" autoComplete="off" />
+          <datalist id="esc-roles">{roles.map((r) => <option key={r} value={r} />)}</datalist>
+        </label>
+        {roles.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" aria-label="Roles of the escalation matrix">
+            {roles.map((r) => <button key={r} type="button" onClick={() => setF({ ...f, position: r })} className={`h-8 rounded-full border px-3 text-fs-12 font-bold ${f.position === r ? 'border-blue-700 bg-blue-700 text-white' : 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100'}`}>{r}</button>)}
+          </div>
+        )}
+        <input className={inp} aria-label="Phone / WhatsApp" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="Phone / WhatsApp" autoComplete="off" />
+        <input className={inp} aria-label="E-mail" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="E-mail" autoComplete="off" />
+        <p className="text-fs-12 text-slate-500">Lines: {u.role === 'management' ? linesText(u.lines) : 'All lines'} — a breakdown of these lines reaches this login at its level. A role nobody holds stays with the admin.</p>
+        {err && <div role="alert" className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
+        <button type="button" onClick={save} className="h-10 rounded-lg bg-blue-700 text-fs-14 font-bold text-white">Save position</button>
+      </div>
+    </Modal>
+  );
+}
+
 /** New TV login (or a new password for one). */
 function TvEditor({ onClose, onSaved }) {
   const [f, setF] = useState({ user: 'tv', pass: '', pass2: '' });
@@ -185,16 +222,17 @@ export default function UserManager({ onActivity = null }) {
   const [tv, setTv] = useState(false);
   const [pw, setPw] = useState(null);
   const [del, setDel] = useState(null);
+  const [pos, setPos] = useState(null);
   const load = () => api.users().then((j) => { setUsers(j.users || []); setEnforce(j.enforce); setErr(''); }).catch((x) => setErr(x.message));
   useEffect(() => { load(); }, []);
-  const done = (text) => { setEdit(null); setTv(false); setMsg(text); load(); };
+  const done = (text) => { setEdit(null); setTv(false); setPos(null); setMsg(text); load(); };
   const counts = useMemo(() => {
     const c = { all: 0, admin: 0, sup: 0, view: 0, dept: 0, tv: 0, off: 0 };   // 27-11-2026: sup was missing (NaN)
     for (const u of users || []) { c.all++; c[KIND(u)]++; if (u.active === false) c.off++; }
     return c;
   }, [users]);
   const shown = (users || []).filter((u) => (filter === 'all' || (filter === 'off' ? u.active === false : KIND(u) === filter))
-    && (!q || `${u.user} ${u.display} ${u.dept}`.toLowerCase().includes(q.toLowerCase())));
+    && (!q || `${u.user} ${u.display} ${u.dept} ${u.position || ''}`.toLowerCase().includes(q.toLowerCase())));
   const toggle = async (u) => { setMsg(''); try { await api.setActive(u.user, u.active === false); setMsg(`"${u.user}" switched ${u.active === false ? 'on' : 'off'}.`); load(); } catch (x) { setMsg(`Not changed: ${x.message}`); } };
   const remove = async (u) => {
     setMsg('');
@@ -237,7 +275,7 @@ export default function UserManager({ onActivity = null }) {
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm p-2 sm:p-3 overflow-x-auto">
         {!users ? <p className="p-3 text-fs-14 text-slate-500">Reading the logins …</p> : (
           <table className="w-full text-fs-13" aria-label="Logins">
-            <thead><tr className="border-b-2 border-slate-300 text-left text-fs-12 text-slate-600">{['Login', 'Kind', 'Lines', 'Fills OLE', 'RCA department', 'Pages', 'Status', 'Last login', ''].map((h, i) => <th key={i} className="px-2 py-2 font-semibold whitespace-nowrap">{h}</th>)}</tr></thead>
+            <thead><tr className="border-b-2 border-slate-300 text-left text-fs-12 text-slate-600">{['Login', 'Kind', 'Position', 'Lines', 'Fills OLE', 'RCA department', 'Pages', 'Status', 'Last login', ''].map((h, i) => <th key={i} className="px-2 py-2 font-semibold whitespace-nowrap">{h}</th>)}</tr></thead>
             <tbody>
               {shown.map((u) => {
                 const k = KIND(u); const self = u.user === me?.user;
@@ -245,6 +283,11 @@ export default function UserManager({ onActivity = null }) {
                   <tr key={u.user} className={`border-b border-slate-100 align-top ${u.active === false ? 'opacity-60' : ''}`} aria-label={`Login ${u.user}`}>
                     <td className="px-2 py-2"><div className="flex items-center gap-2">{k === 'tv' ? <Tv size={15} /> : k === 'dept' ? <Building2 size={15} /> : k === 'admin' ? <ShieldCheck size={15} /> : <User size={15} />}<b className="text-slate-900">{u.user}</b>{self && <span className="text-fs-12 font-bold text-blue-700">you</span>}</div><div className="text-fs-12 text-slate-500">{u.display}</div></td>
                     <td className="px-2 py-2"><span className={`rounded-full px-2 py-0.5 text-fs-12 font-bold whitespace-nowrap ${KIND_CLS[k]}`}>{KIND_TEXT[k]}</span></td>
+                    <td className="px-2 py-2">{u.role === 'tv' ? '—' : (
+                      <button type="button" onClick={() => setPos(u)} aria-label={`Position of ${u.user}`} title="Position in the plant (escalation matrix)" className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-left hover:bg-blue-50">
+                        <Briefcase size={13} className="shrink-0 text-slate-500" aria-hidden />{u.position ? <span className="font-bold text-blue-900">{u.position}</span> : <span className="text-slate-400">Set</span>}
+                      </button>)}
+                    </td>
                     <td className="px-2 py-2 whitespace-nowrap">{u.role === 'management' ? linesText(u.lines) : 'All lines'}</td>
                     <td className="px-2 py-2">{u.role === 'admin' ? 'Yes' : u.oleEdit ? 'Yes' : '—'}</td>
                     <td className="px-2 py-2">{u.role === 'admin' ? 'All' : u.dept || '—'}</td>
@@ -265,7 +308,7 @@ export default function UserManager({ onActivity = null }) {
                   </tr>
                 );
               })}
-              {!shown.length && <tr><td colSpan={9} className="px-2 py-4 text-slate-500">No login here.</td></tr>}
+              {!shown.length && <tr><td colSpan={10} className="px-2 py-4 text-slate-500">No login here.</td></tr>}
             </tbody>
           </table>
         )}
@@ -284,6 +327,7 @@ export default function UserManager({ onActivity = null }) {
 
       {edit && <LoginEditor u={edit.u} taken={(users || []).map((u) => u.user)} onClose={() => setEdit(null)} onSaved={done} />}
       {tv && <TvEditor onClose={() => setTv(false)} onSaved={done} />}
+      {pos && <PositionEditor u={pos} onClose={() => setPos(null)} onSaved={done} />}
       {pw && <Modal title={`Password of ${pw.user}`} onClose={() => setPw(null)}><PasswordForm user={pw.user} self={pw.user === me?.user} onDone={() => { setPw(null); setMsg(`Password of "${pw.user}" changed.`); }} /></Modal>}
     </div>
   );

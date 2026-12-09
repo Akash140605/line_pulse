@@ -6,7 +6,7 @@ import EscChart from '../components/EscChart';
 import { serverToday, serverNow } from '../utils/serverTime';
 import { addDays } from '../utils/mainFilter';
 import { spanMin } from '../utils/kpiCalc';
-import { matrixFor, escState, fmtMin, openMinutes, LEVEL_COLORS, ESC_DEFAULT_TYPES } from '../utils/escalation';
+import { matrixFor, escState, fmtMin, openMinutes, LEVEL_COLORS, ESC_DEFAULT_TYPES, peopleFor } from '../utils/escalation';
 
 /**
  * Breakdown escalation — tracing (09-12-2026, plant: "escalation matrix … dashboard for tracing, line ke according"):
@@ -67,7 +67,7 @@ export default function EscalationDashPage() {
   if (!cfg || !recs) return <p className="p-4 text-slate-600">Reading the breakdowns…</p>;
   const kpis = [
     ['Open now', open.length, Siren, open.length ? 'text-red-700' : 'text-emerald-700'],
-    [`${types[0]?.code || 'B1'} machine stopped`, open.filter((t) => t.esc?.type === types[0]?.code).length, Clock3, 'text-red-700'],
+    [`${types[0]?.code || 'B1'} line stopped`, open.filter((t) => t.esc?.type === types[0]?.code).length, Clock3, 'text-red-700'],
     ['Highest level now', open.length ? `L${Math.max(...open.map((t) => t.esc?.level || 0))}` : '—', ArrowUpCircle, 'text-amber-700'],
     [`Closed · ${PERIODS.find((p) => p[0] === per)[1].toLowerCase()}`, closed.length, CheckCircle2, 'text-emerald-700'],
     ['Avg down time', avgDown == null ? '—' : fmtMin(avgDown), Clock3, 'text-slate-800'],
@@ -98,7 +98,7 @@ export default function EscalationDashPage() {
       <div className="grid items-start gap-3 xl:grid-cols-[1fr_520px]">
         <section className={`${card} flex flex-col gap-2 p-3`} aria-label="Open breakdowns">
           <h3 className="text-fs-15 font-extrabold text-slate-800">Open breakdowns ({open.length})</h3>
-          {!open.length && <p className="rounded-md bg-emerald-50 px-3 py-3 text-fs-14 font-semibold text-emerald-800">No machine is down{line === 'all' ? '' : ` on Line ${line}`}.</p>}
+          {!open.length && <p className="rounded-md bg-emerald-50 px-3 py-3 text-fs-14 font-semibold text-emerald-800">No line is down{line === 'all' ? '' : ` — Line ${line} is running`}.</p>}
           {open.map((t) => {
             const e = t.esc;
             return (
@@ -106,8 +106,8 @@ export default function EscalationDashPage() {
                 className={`flex flex-col gap-2 rounded-lg border-2 p-3 text-left ${sel === t.id ? 'border-amber-400 bg-amber-50/40' : 'border-slate-200 hover:border-slate-300'}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded px-1.5 text-fs-12 font-extrabold text-white" style={{ background: tColor(e.type) }}>{e.type}</span>
-                  <b className="text-fs-15 text-slate-900">{t.machine}</b>
-                  <span className="text-fs-13 text-slate-600">Line {t.line}{t.station ? ` · ${t.station}` : ''}</span>
+                  <b className="text-fs-15 text-slate-900">Line {t.line}</b>
+                  <span className="text-fs-13 text-slate-600">{[t.station, t.machine].filter(Boolean).join(' · ')}</span>
                   <span className="text-fs-13 text-slate-800">{t.reason}</span>
                   <span className={`ml-auto rounded-full px-2 py-0.5 text-fs-12 font-extrabold ${t.attend ? 'bg-amber-100 text-amber-900' : 'bg-red-600 text-white'}`}>{t.attend ? `Attended ${t.attend}${t.by2 ? ` · ${t.by2}` : ''}` : 'Not attended'}</span>
                 </div>
@@ -120,8 +120,8 @@ export default function EscalationDashPage() {
                   <span className="text-fs-12 text-slate-500">since {t.start}{t.date !== today ? ` (${t.date})` : ''}</span>
                 </div>
                 <p className="text-fs-13 text-slate-700">
-                  <b>Told:</b> {e.level ? e.levels.filter((l) => e.told.includes(l.level)).flatMap((l) => l.boxes.map((b) => b.name ? `${b.role} (${b.name})` : b.role)).join(', ') : 'nobody yet'}
-                  {' · '}{e.next ? <><b>Next:</b> L{e.next.level} {e.nextLv?.boxes.map((b) => b.role).join(', ')} in {fmtMin(e.next.inMin)}</> : <b className="text-red-700">Top level reached</b>}
+                  <b>Told:</b> {e.level ? e.levels.filter((l) => e.told.includes(l.level)).flatMap((l) => l.boxes.map((b) => `${b.role} (${peopleFor(cfg, b.role, t.line).people.map((p) => p.display).join(', ') || b.name || 'admin'})`)).join(', ') : 'nobody yet'}
+                  {' · '}{e.next ? <><b>Next:</b> L{e.next.level} {e.nextLv?.boxes.map((b) => `${b.role} (${peopleFor(cfg, b.role, t.line).people.map((p) => p.display).join(', ') || 'admin'})`).join(', ')} in {fmtMin(e.next.inMin)}</> : <b className="text-red-700">Top level reached</b>}
                 </p>
               </button>
             );
@@ -129,9 +129,9 @@ export default function EscalationDashPage() {
         </section>
 
         <section className={`${card} flex flex-col gap-2 p-3`} aria-label="Escalation path">
-          <h3 className="text-fs-15 font-extrabold text-slate-800">{selT ? `Path of ${selT.machine} · Line ${selT.line} · ${selT.esc.type}` : `Escalation matrix · ${chartLine === '0' ? 'every line' : `Line ${chartLine}`}`}</h3>
-          <p className="text-fs-12 text-slate-500">{selT ? `Levels lit = told by now (${fmtMin(selT.esc.mins)} ${selT.end ? 'down' : 'so far'}).` : 'Click a breakdown to trace its path. Times = when the level is told if the machine is not running again.'}</p>
-          <EscChart levels={matrixFor(cfg, chartLine)} types={types} compact told={selT ? selT.esc.told : null} current={selT ? selT.esc.level : 0} typeOn={selT ? selT.esc.type : null} />
+          <h3 className="text-fs-15 font-extrabold text-slate-800">{selT ? `Path of Line ${selT.line}${selT.machine ? ` · ${selT.machine}` : ''} · ${selT.esc.type}` : `Escalation matrix · ${chartLine === '0' ? 'every line' : `Line ${chartLine}`}`}</h3>
+          <p className="text-fs-12 text-slate-500">{selT ? `Levels lit = told by now (${fmtMin(selT.esc.mins)} ${selT.end ? 'down' : 'so far'}).` : 'Click a breakdown to trace its path. Times = when the level is told if the line is not running again.'}</p>
+          <EscChart levels={matrixFor(cfg, chartLine)} types={types} compact whoFor={(role) => peopleFor(cfg, role, chartLine)} told={selT ? selT.esc.told : null} current={selT ? selT.esc.level : 0} typeOn={selT ? selT.esc.type : null} />
         </section>
       </div>
 
@@ -151,7 +151,7 @@ export default function EscalationDashPage() {
         {!closed.length ? <p className="text-fs-13 text-slate-500">No breakdown closed in this period.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-fs-13">
-              <thead><tr className="bg-slate-50 text-left text-slate-600">{['Date', 'Line', 'Machine', 'Type', 'Problem', 'Stopped', 'Running again', 'Down', 'Highest level', 'Attended by'].map((h) => <th key={h} className="px-2 py-1.5">{h}</th>)}</tr></thead>
+              <thead><tr className="bg-slate-50 text-left text-slate-600">{['Date', 'Line', 'Station / machine', 'Type', 'Problem', 'Stopped', 'Running again', 'Down', 'Highest level', 'Attended by'].map((h) => <th key={h} className="px-2 py-1.5">{h}</th>)}</tr></thead>
               <tbody>
                 {closed.map((t) => (
                   <tr key={t.id} onClick={() => setSel(t.id)} className={`cursor-pointer border-t border-slate-100 hover:bg-slate-50 ${sel === t.id ? 'bg-amber-50' : ''}`}>

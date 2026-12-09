@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Trash2, Save, RotateCcw, Copy, Pencil, X, History, ArrowUp, ArrowDown } from 'lucide-react';
+import { Plus, Trash2, Save, RotateCcw, Copy, Pencil, X, History, ArrowUp, ArrowDown, Box, Users } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
 import EscChart from '../components/EscChart';
-import { matrixFor, hasOwnMatrix, toMin, splitMin, fmtMin, LEVEL_COLORS } from '../utils/escalation';
+import { matrixFor, hasOwnMatrix, toMin, splitMin, fmtMin, LEVEL_COLORS, peopleFor, matrixRoles, normPos } from '../utils/escalation';
 
 /**
  * Escalation matrix — admin setup (09-12-2026, plant: "admin mein setup mein sab manage karne ka dena"):
  *   Chart    the levels, the people of each level and the time of each breakdown type; one matrix for every line, and
  *            a line can have its own (copy of the every-line one, then change it)
- *   Types    the breakdown types (B1 machine stopped, B2 running with a problem …)
+ *   Types    the breakdown types (B1 line stopped, B2 line running with a problem …)
+ *   People   who each role goes to on each line: the logins with that position (Setup → Users → Position); a role
+ *            nobody holds yet goes to the admin (09-12-2026: "abhi sab admin par rakhna")
  *   History  who saved what, when
  * Saved through api/escalation.php (admin login only). The Breakdown escalation page and the Maintenance system read it.
  */
@@ -25,6 +27,8 @@ export default function EscalationSetupPage() {
   const [types, setTypes] = useState(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [motion, setMotion] = useState(() => { try { return localStorage.getItem('esc3dStill') !== '1'; } catch { return true; } });
+  const flipMotion = () => setMotion((m) => { try { localStorage.setItem('esc3dStill', m ? '1' : '0'); } catch { /* private mode */ } return !m; });
   const load = () => api.escMatrix().then((j) => { setCfg(j); setTypes(clone(j.types)); setErr(''); }).catch((e) => setErr(e.message || 'Could not read the matrix'));
   useEffect(() => { load(); }, []);
   const own = cfg && (line === '0' || hasOwnMatrix(cfg, line));
@@ -48,10 +52,10 @@ export default function EscalationSetupPage() {
   return (
     <div className="flex flex-col gap-3" data-testid="esc-setup">
       <section className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
-        <h2 className="mr-2 text-fs-18 font-extrabold text-[#1F3864]">Machine breakdown escalation</h2>
+        <h2 className="mr-2 text-fs-18 font-extrabold text-[#1F3864]">Line breakdown escalation</h2>
         <span className="text-fs-13 text-slate-500">{levels.length} levels · {levels.reduce((a, l) => a + l.boxes.length, 0)} boxes{cfg.updatedAt ? ` · saved ${cfg.updatedAt} by ${cfg.updatedBy}` : ' · plant default, not saved yet'}</span>
         <div className="ml-auto flex flex-wrap gap-1" role="tablist" aria-label="Escalation setup">
-          {[['chart', 'Chart'], ['types', 'Breakdown types'], ['history', 'History']].map(([k, l]) => (
+          {[['chart', 'Chart'], ['people', 'People'], ['types', 'Breakdown types'], ['history', 'History']].map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setEdit(null); }} className={`${btn} ${tab === k ? 'bg-[#1F3864] text-white' : 'border border-slate-300 bg-white text-slate-700'}`}>{l}</button>
           ))}
         </div>
@@ -79,7 +83,12 @@ export default function EscalationSetupPage() {
             {cfg.types.map((t) => <span key={t.code} className="inline-flex items-center gap-1 rounded border border-slate-300 px-1.5 py-0.5"><span className="rounded px-1 text-fs-11 font-extrabold text-white" style={{ background: t.color }}>{t.code}</span>{t.label}</span>)}
           </div>
 
-          {!edit && <EscChart levels={levels} types={cfg.types} />}
+          {!edit && (
+            <div className="flex justify-end">
+              <button type="button" onClick={flipMotion} aria-pressed={motion} className={`${btn} border border-slate-300 bg-white text-slate-700`}><Box size={14} aria-hidden /> {motion ? '3D motion on' : '3D motion off'}</button>
+            </div>
+          )}
+          {!edit && <EscChart levels={levels} types={cfg.types} motion={motion} whoFor={(role) => peopleFor(cfg, role, line)} />}
 
           {edit && (
             <div className="flex flex-col gap-2" data-testid="esc-edit">
@@ -135,9 +144,40 @@ export default function EscalationSetupPage() {
                   <button type="button" disabled={busy} onClick={() => save(withLevels(edit), `${line === '0' ? 'Every line' : `Line ${line}`}: ${edit.length} levels saved`)} className={`${btn} bg-emerald-700 text-white`}><Save size={14} aria-hidden /> Save {lineName}</button>
                 </span>
               </div>
-              <p className="text-fs-12 text-slate-500">Level 1 is the floor (told first). A time is counted from the moment the machine stopped; a level with no time for a type is skipped for that type. Rows with no role are dropped on save.</p>
+              <p className="text-fs-12 text-slate-500">Level 1 is the floor (told first). A time is counted from the moment the line stopped; a level with no time for a type is skipped for that type. Rows with no role are dropped on save.</p>
             </div>
           )}
+        </section>
+      )}
+
+      {tab === 'people' && (
+        <section className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3" data-testid="esc-people">
+          <h3 className="flex items-center gap-2 text-fs-15 font-extrabold text-slate-800"><Users size={16} aria-hidden /> Who gets each level, line by line</h3>
+          <p className="text-fs-13 text-slate-600">A box goes to the logins whose <b>Position</b> is its role (Setup → Users → Position) and whose lines take in the line. A role nobody holds yet goes to the <b>admin</b> — for now everything stays on the admin until positions are set.</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-fs-13">
+              <thead><tr className="bg-slate-50 text-left text-slate-600"><th className="px-2 py-1.5">Level</th><th className="px-2 py-1.5">Role / position</th>{LINE_IDS.map((l) => <th key={l} className="px-2 py-1.5">Line {l}</th>)}</tr></thead>
+              <tbody>
+                {matrixFor(cfg, '0').flatMap((l) => l.boxes.map((b, k) => (
+                  <tr key={`${l.level}-${k}`} className="border-t border-slate-100 align-top">
+                    <td className="px-2 py-1.5"><span className="rounded px-1.5 py-0.5 text-fs-12 font-extrabold text-white" style={{ background: LEVEL_COLORS[Math.min(9, l.level - 1)] }}>L{l.level}</span></td>
+                    <td className="px-2 py-1.5 font-bold">{b.role}</td>
+                    {LINE_IDS.map((ln) => {
+                      const lvOwn = matrixFor(cfg, ln).find((x) => x.boxes.some((y) => normPos(y.role) === normPos(b.role)));
+                      if (!lvOwn) return <td key={ln} className="px-2 py-1.5 text-slate-400">not in Line {ln}'s matrix</td>;
+                      const w = peopleFor(cfg, b.role, ln);
+                      return <td key={ln} className={`px-2 py-1.5 ${w.fallback ? 'text-amber-800' : 'font-semibold text-blue-900'}`}>{w.fallback ? `→ ${w.people.map((p) => p.display).join(', ') || 'Admin'} (admin)` : w.people.map((p) => p.display).join(', ')}</td>;
+                    })}
+                  </tr>
+                )))}
+              </tbody>
+            </table>
+          </div>
+          {(() => {
+            const roles = matrixRoles(cfg).map(normPos);
+            const odd = (cfg.people || []).filter((p) => !roles.includes(normPos(p.position)));
+            return odd.length ? <p className="rounded-md bg-amber-50 px-3 py-2 text-fs-12 text-amber-900">Position not in the matrix (not told of any breakdown): {odd.map((p) => `${p.display} — ${p.position}`).join(' · ')}</p> : null;
+          })()}
         </section>
       )}
 
@@ -173,7 +213,7 @@ export default function EscalationSetupPage() {
             className={`${btn} self-start border border-red-300 bg-white text-red-700`}><RotateCcw size={14} aria-hidden /> Back to plant default</button>
         </section>
       )}
-      <p className="text-fs-12 text-slate-500">Times shown as {fmtMin(30)} · {fmtMin(240)} · {fmtMin(2880)}. The people of each level see the breakdown on the Breakdown escalation page; email / WhatsApp sending needs the mail and WhatsApp connection of the plant.</p>
+      <p className="text-fs-12 text-slate-500">Times shown as {fmtMin(30)} · {fmtMin(240)} · {fmtMin(2880)}. The people of each level (their login's Position) see the breakdown on the Breakdown escalation page; email / WhatsApp sending needs the mail and WhatsApp connection of the plant.</p>
     </div>
   );
 }

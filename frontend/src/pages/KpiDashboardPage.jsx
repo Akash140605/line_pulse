@@ -11,6 +11,7 @@ import { loadAutoTargets, mergeTargets, isLineD } from '../hooks/useAutoTargets'
 import { targetsOn } from '../utils/targetPeriods';
 import { serverToday } from '../utils/serverTime';
 import { oleRange, oleConfig } from '../utils/ole';
+import { stdMpOf } from '../utils/lossCost';
 import { shiftOfDay, SHIFT_PLANT } from '../utils/shift';
 import { nf, dmy, useOleData, useOleLines, groupNameOf } from '../components/OleParts';
 import { kpiDays, buildKpiXlsx, kpiFileName, KPI_LINES } from '../utils/kpiReport';
@@ -107,7 +108,7 @@ export default function KpiDashboardPage() {
   const perLine = useMemo(() => IDS.map((l) => ({ l, a: kpiAgg(items([l])), e: kpiEntryAgg(D.ent.kpi, (R?.days || []).map((d) => d.date), [l]) })), [K, IDS.join(), D.ent.kpi, R]); // eslint-disable-line react-hooks/exhaustive-deps
   const E = useMemo(() => kpiEntryAgg(D.ent.kpi, (R?.days || []).map((d) => d.date), IDS), [D.ent.kpi, R, IDS.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const S = useMemo(() => kpiSummaryDays(K, IDS), [K, IDS.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const std = oleConfig().stdMp || {};
+  const std = { ...Object.fromEntries(IDS.map((l) => [l, stdMpOf(null, l)])), ...(oleConfig().stdMp || {}) };   // 09-12-2026: the plant's standard manpower unless Setup → OLE formulas has one
   const MP = useMemo(() => manpowerDays(R?.days, setups, IDS, std), [R, setups, IDS.join(), JSON.stringify(std)]); // eslint-disable-line react-hooks/exhaustive-deps
   const trend = S.map((d) => ({ k: d.date.slice(8), title: dmy(d.date), plan: d.total.plan ? Math.round(d.total.plan) : null, actual: d.total.qty || null, upphT: d.total.upphT, upphA: d.total.upphA, uphT: d.total.uphT, uphA: d.total.uphA }));
   const bodyRef = useRef(null);

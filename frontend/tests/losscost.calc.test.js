@@ -61,9 +61,9 @@ describe('loss in rupees (UPPH gap)', () => {
     expect(x.days.map((d) => [d.date, d.mp, d.est])).toEqual([['2026-11-02', 10, true], ['2026-11-03', 10, false]]);
   });
   it('frozen manpower (only when switched on): the fixed head count is used instead of the Morning entry', () => {
-    expect(FREEZE_MP).toEqual({ 1: 99, 2: 101, 3: 99, 4: 90 });
+    expect(FREEZE_MP).toEqual({ 1: 102, 2: 104, 3: 98, 4: 96 });
     // off unless the admin switches it on: the Morning entry's manpower is used
-    expect([frozenOf(null, 1), frozenOf({}, '2'), frozenOf({ freeze: false }, 1), frozenOf({ freeze: true }, 1), frozenOf({ freeze: true }, '2'), frozenOf({ freeze: true, mp: { 4: 95 } }, 4)]).toEqual([null, null, null, 99, 101, 95]);
+    expect([frozenOf(null, 1), frozenOf({}, '2'), frozenOf({ freeze: false }, 1), frozenOf({ freeze: true }, 1), frozenOf({ freeze: true }, '2'), frozenOf({ freeze: true, mp: { 4: 95 } }, 4)]).toEqual([null, null, null, 102, 104, 95]);
     expect(frozenMp({})).toBe(null); expect(frozenMp(null)).toBe(null);
     const R = { days: [day('2026-11-02', hrs([[10, 60, 100, 30]]), 0, 50)] };
     const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 40 } }, hpr, 99);
@@ -77,8 +77,8 @@ describe('loss in rupees (UPPH gap)', () => {
     expect(upphNow({ made: 10, target: 10, hours: 0, mp: 99 })).toBe(null);
     expect(upphNow({ made: 220, target: 200, hours: 2, mp: 99 }).lossRs).toBe(0);
   });
-  it('a day without a Morning entry takes the standard manpower of the line (99 / 101 / 99 / 90), a day with one its own', () => {
-    expect([stdMpOf(null, 1), stdMpOf({}, 2), stdMpOf({ mp: { 3: 95 } }, 3), stdMpOf(null, 4), stdMpOf(null, 9)]).toEqual([99, 101, 95, 90, null]);
+  it('a day without a Morning entry takes the standard manpower of the line (102 / 104 / 98 / 96), a day with one its own', () => {
+    expect([stdMpOf(null, 1), stdMpOf({}, 2), stdMpOf({ mp: { 3: 95 } }, 3), stdMpOf(null, 4), stdMpOf(null, 9)]).toEqual([102, 104, 95, 96, null]);
     const R = { days: [day('2026-11-02', hrs([[10, 60, 100, 30]]), 0, 50), day('2026-11-03', hrs([[10, 60, 100, 30]]), 0, 50)] };
     const x = lineTimeRs(R, 1, { '2026-11-03|1': { mp: 40 } }, hpr, null, 99);
     expect(x.days.map((d) => [d.date, d.mp, d.est, d.std])).toEqual([['2026-11-02', 99, true, true], ['2026-11-03', 40, false, false]]);

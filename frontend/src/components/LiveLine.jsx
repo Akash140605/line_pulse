@@ -1424,7 +1424,7 @@ function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
  */
 export default function LiveLine({ total, hourLabel, hourQty, model, company, avgCycle, hours, nowHour, barsHour = null, active, refreshing, updated, focusDate, intervalSec = 5,
   title = 'Live Production Line', accent = null, compact = false, hourModels = null, paused = false, onResume = null,
-  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null, upph = null, fitGroup = null}) {
+  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, pickedDay = false, lastScanAt = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null, upph = null, fitGroup = null}) {
   const [showCyc, setShowCyc] = useState(false);   // 01-12-2026: the Model cycle time row opens its scan-by-scan drill-down
   const openCyc = model && lineId && savedUi().live.cycleDrill ? () => setShowCyc(true) : null;   // 01-12-2026: off unless the admin switches it on (Setup → Access & entry)
   // the running model's segment (and capacity) from the Model master, shown with the model on the TV and the live card
@@ -1538,7 +1538,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   // paused = latest day, but live updates switched off by the user; SNAPSHOT = an older day (it cannot change)
   // line server offline: numbers come from the backup / last saved data (offline = { upTo, syncedAt, kind })
   const offTime = offline ? backupShort(offline, focusDate) : '';
-  const status = oldDay ? [`NO SCANS TODAY · LAST ${String(oldDay).slice(8, 10)}-${String(oldDay).slice(5, 7)}`, 'bg-amber-500 text-white'] : offline ? [compact ? 'OFFLINE' : `OFFLINE${offTime ? ` · DATA UP TO ${offTime}` : ''}`, 'bg-red-600 text-white ring-2 ring-red-300/60'] : paused ? ['PAUSED', 'bg-slate-500/25 text-slate-200'] : !active ? ['SNAPSHOT', 'bg-slate-500/30 text-slate-200'] : (hourQty > 0 ? ['RUNNING', 'bg-sky-500/25 text-sky-300'] : ['WAITING FOR SCANS', 'bg-slate-500/25 text-slate-300']);
+  const status = oldDay && pickedDay ? [`DAY ${String(oldDay).slice(8, 10)}-${String(oldDay).slice(5, 7)}${lastScanAt ? ` · LAST SCAN ${lastScanAt}` : ''}`, 'bg-slate-600 text-white'] : oldDay ? [`NO SCANS TODAY · LAST ${String(oldDay).slice(8, 10)}-${String(oldDay).slice(5, 7)}`, 'bg-amber-500 text-white'] : offline ? [compact ? 'OFFLINE' : `OFFLINE${offTime ? ` · DATA UP TO ${offTime}` : ''}`, 'bg-red-600 text-white ring-2 ring-red-300/60'] : paused ? ['PAUSED', 'bg-slate-500/25 text-slate-200'] : !active ? ['SNAPSHOT', 'bg-slate-500/30 text-slate-200'] : (hourQty > 0 ? ['RUNNING', 'bg-sky-500/25 text-sky-300'] : ['WAITING FOR SCANS', 'bg-slate-500/25 text-slate-300']);
   const circ = 100;
 
   // hover text of every number: what it is and how it is worked out

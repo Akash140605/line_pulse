@@ -421,12 +421,15 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           // this hour's target for the running model: working seconds of the hour so far (lunch excluded) ÷ target cycle
           const now = serverNow();
           const isToday = data.focus === data.today;
-          const wsec = h != null && ls.shift ? workSecInHour(ls.shift, h, isToday && h === now.getHours() ? now.getHours() * 60 + now.getMinutes() : null) : null;
-          let hourTarget = tc && wsec != null ? Math.round(wsec / tc) : null;
           // target pieces of every hour so far (bars: target next to actual, andon colours); offline line: up to its saved data
           const up = l.backup?.upTo || '';
           const day = l.backup ? (l.day || data.focus) : data.focus;
-          const tMin = day !== data.today ? null : l.backup ? (up.slice(0, 10) === day ? Number(up.slice(11, 13)) * 60 + Number(up.slice(14, 16)) : null) : now.getHours() * 60 + now.getMinutes();
+          // 09-12-2026 (plant: "jis time line ka last scan ho utna hi target"): an earlier day ends at the line's last scan —
+          // the hour of the last scan has a target only up to that minute, the hours after it none (as the HPR)
+          const lastM = (() => { const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(l.lastScan || '')); return m && m[1] === day ? Number(m[2]) * 60 + Number(m[3]) + 1 : null; })();
+          const tMin = day !== data.today ? (l.backup ? null : lastM) : l.backup ? (up.slice(0, 10) === day ? Number(up.slice(11, 13)) * 60 + Number(up.slice(14, 16)) : null) : now.getHours() * 60 + now.getMinutes();
+          const wsec = h != null && ls.shift ? workSecInHour(ls.shift, h, isToday && h === now.getHours() ? now.getHours() * 60 + now.getMinutes() : !isToday && tMin != null && h === Math.floor(tMin / 60) ? tMin : null) : null;
+          let hourTarget = tc && wsec != null ? Math.round(wsec / tc) : null;
           const lq = lunchQ[l.line]?.day === day ? lunchQ[l.line].hours : null;   // lunch scans of this day per hour
           const lunchTotal = lq ? Object.values(lq).reduce((a, b) => a + (Number(b) || 0), 0) : null;
           // this hour's pieces as on its bar (17-11-2026): the scans made during lunch are in the lunch column, not in the hour
@@ -464,7 +467,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
               upph={upph} lineId={l.line} offTimes={[ls.shift?.lunchStart && ls.shift?.lunchEnd ? { start: ls.shift.lunchStart, end: ls.shift.lunchEnd } : null, ...(ls.shift?.breaks || [])].filter((b) => b && b.start && b.end)}
               lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchTotal } : null}
               dayPlan={(() => { const dp = (asmPlan ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift || SHIFT_PLANT, nowMin: tMin, totals: asmPlan.totals }) : null) || (planDay && asmRead === planDay ? { none: true, line: l.line } : null); return dp && onlyLines ? { ...dp, bars: true } : dp; })()}
-              hourTargets={hourTargets} hourNoTarget={plan?.noTarget || null} active={live && !l.backup && !oldDay} oldDay={oldDay && !l.backup ? data.focus : null} refreshing={loading} updated={updated} focusDate={l.backup ? (l.day || data.focus) : data.focus} intervalSec={LIVE_MS / 1000} />
+              hourTargets={hourTargets} hourNoTarget={plan?.noTarget || null} active={live && !l.backup && !oldDay} oldDay={oldDay && !l.backup ? data.focus : null} pickedDay={!!pickDay} lastScanAt={l.lastScan ? String(l.lastScan).slice(11, 16) : null} refreshing={loading} updated={updated} focusDate={l.backup ? (l.day || data.focus) : data.focus} intervalSec={LIVE_MS / 1000} />
             </div>
           );
         })}

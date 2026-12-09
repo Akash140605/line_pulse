@@ -171,3 +171,16 @@ describe('a model without std cycle: its Std = the cycle its target was worked o
     expect(M.C.var).not.toBeNull();
   });
 });
+
+// 09-12-2026 (plant): an earlier day on the overview ends at the line's last scan — the target only up to that minute
+describe('earlier day: target up to the last scan', () => {
+  const targets = { 1: { cycle: 20 } };
+  const hours = [16, 17].map((h) => ({ hour: h, quantity: 100, models: [{ mmId: 1, model: 'A', quantity: 100 }] }));
+  it('last scan 17:15 → 17-18 has 15 minutes of target, 18+ none', () => {
+    const p = hourPlanOf({ hours, shift: '09:00-21:00', targets, nowMin: 17 * 60 + 16 });
+    expect(p.targets[16]).toBe(180);
+    expect(p.targets[17]).toBeLessThanOrEqual(48);
+    expect(p.targets[17]).toBeGreaterThanOrEqual(45);
+    expect(p.targets[18]).toBeUndefined();
+  });
+});

@@ -96,7 +96,7 @@ export function UphTab({ X }) {
   const dates = [...new Set(rows.flatMap((r) => r.days.map((d) => d.date)))].sort();
   return (
     <div className="flex flex-col gap-3" data-testid="lc-tab-uph">
-      <p className="text-fs-13 text-slate-700"><b>UPH</b> = units per hour of the line. <b>Target UPH</b> = the day's target ÷ the planned hours (lunch and tea out). <b>Actual UPH</b> = made ÷ the same hours. A line-day with production but no target or no hours is <b>not covered</b> — it is listed below with the reason.</p>
+      <p className="text-fs-13 text-slate-700"><b>UPH</b> = units per hour of the line. <b>Target UPH</b> = the day's target ÷ the planned hours (lunch and tea out). <b>Actual UPH</b> = actual qty ÷ the same hours. A line-day with production but no target or no hours is <b>not covered</b> — it is listed below with the reason.</p>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-fs-13">
           <thead><tr>{['Line', 'Target UPH', 'Actual UPH', 'Gap / hr', '% of target', 'Hours counted', 'Days covered', 'Qty not covered'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
@@ -163,10 +163,10 @@ export function ScheduleTab({ S, loading }) {
   );
   return (
     <div className="flex flex-col gap-3" data-testid="lc-tab-sched">
-      <p className="text-fs-13 text-slate-700"><b>1. By quantity</b> = everything made ÷ the planned qty (all models together; above 100 % = more made than planned). <b>2. By model mix</b> = for every planned model, made up to its plan ÷ the planned qty — a model made extra does not make up for a model made short, so it never goes above 100 %. The gap between the two = pieces made of the wrong model.</p>
+      <p className="text-fs-13 text-slate-700"><b>1. By quantity</b> = total actual ÷ total plan (all models together; above 100 % = actual more than the plan). <b>2. By model mix</b> = for every planned model, its actual up to its plan ÷ total plan — extra actual of one model does not cover a model short of its plan, so it never goes above 100 %. The gap between the two = actual of models not in the plan (or beyond their plan).</p>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-fs-13">
-          <thead><tr>{['Line', 'Planned', 'Made', '1. By quantity', 'Made as planned (per model)', '2. By model mix', 'Days with a plan'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
+          <thead><tr>{['Line', 'Plan', 'Actual', '1. By quantity', 'Actual within plan (per model)', '2. By model mix', 'Days with a plan'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
           <tbody>
             {S.lines.map((r) => row(r, `lc-sched-${r.line}`, `Line ${r.line}`))}
             {S.lines.length > 1 && row(S.total, 'lc-sched-total', 'Total')}
@@ -175,7 +175,7 @@ export function ScheduleTab({ S, loading }) {
       </div>
       <div className="overflow-auto" style={{ maxHeight: 360 }}>
         <table className="w-full border-collapse text-fs-13" aria-label="Schedule adherence day by day">
-          <thead><tr>{['Date', 'Line', 'Planned', 'Made', 'By quantity', 'By model mix', 'Models short of the plan'].map((h, i) => <th key={h} className={`${th} ${i > 1 && i < 6 ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
+          <thead><tr>{['Date', 'Line', 'Plan', 'Actual', 'By quantity', 'By model mix', 'Models short of the plan (actual / plan)'].map((h, i) => <th key={h} className={`${th} ${i > 1 && i < 6 ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
           <tbody>
             {S.days.map((d) => (
               <tr key={`${d.date}|${d.line}`}>
@@ -183,13 +183,13 @@ export function ScheduleTab({ S, loading }) {
                 <td className={`${td} text-right font-mono`}>{nf(d.plan)}</td><td className={`${td} text-right font-mono`}>{nf(d.made)}</td>
                 <td className={`${td} text-right font-mono font-bold`} style={{ color: tone(d.qtyPct) }}>{pc(d.qtyPct)}</td>
                 <td className={`${td} text-right font-mono font-bold`} style={{ color: tone(d.mixPct) }}>{pc(d.mixPct)}</td>
-                <td className={`${td} text-fs-12`}>{d.short.length ? d.short.slice(0, 4).map((s) => `${s.model} ${nf(s.made)}/${nf(s.plan)}`).join(' · ') + (d.short.length > 4 ? ` · +${d.short.length - 4} more` : '') : <span className="text-emerald-700">all as planned</span>}</td>
+                <td className={`${td} text-fs-12`}>{d.alias?.length ? <div className="text-slate-500" title="The plan writes the model a little differently from the line">Matched: {d.alias.map((a) => `${a.plan} = ${a.line}`).join(' · ')}</div> : null}{d.short.length ? d.short.slice(0, 4).map((s) => `${s.model} ${nf(s.made)}/${nf(s.plan)}`).join(' · ') + (d.short.length > 4 ? ` · +${d.short.length - 4} more` : '') : <span className="text-emerald-700">all as planned</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {S.noPlanDays.length > 0 && <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900"><b>Made without a plan (not in the adherence):</b> {S.noPlanDays.map((x) => `${dmy(x.date)} Line ${x.line} — ${nf(x.made)} qty`).join(' · ')}</p>}
+      {S.noPlanDays.length > 0 && <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900"><b>Actual without a plan (not in the adherence):</b> {S.noPlanDays.map((x) => `${dmy(x.date)} Line ${x.line} — ${nf(x.made)} qty`).join(' · ')}</p>}
     </div>
   );
 }

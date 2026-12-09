@@ -16,3 +16,13 @@ describe('schedule adherence two ways (09-12-2026)', () => {
     expect(S.total.plan).toBe(150);
   });
 });
+
+describe('plan model written a little differently (09-12-2026)', () => {
+  it('WTT90UDX/BKGR4KGTD in the plan finds WTT90UDXG/BKGR4KGTD made on the line; an exact name keeps its own pieces', () => {
+    const lines = [{ line: 2, models: [{ mmId: 1, model: 'WTT90UDXG/BKGR4KGTD' }, { mmId: 2, model: 'WTT80DGRG/GRSSWH5GBDE' }, { mmId: 3, model: 'WTT80DGRG' }], dhm: [['2026-12-08', 9, 1, 380], ['2026-12-08', 10, 2, 100], ['2026-12-08', 10, 3, 50]] }];
+    const plans = { '2026-12-08': { rows: [{ line: 2, model: 'WTT90UDX/BKGR4KGTD', plan: 400 }, { line: 2, model: 'WTT80DGRG', plan: 60 }, { line: 2, model: 'WTT80DGRG/GRSSWH5GBDE', plan: 100 }] } };
+    const S = scheduleTwoWays({ plans, lines, ids: ['2'], start: '2026-12-08', end: '2026-12-08' });
+    expect(S.lines[0].met).toBe(380 + 50 + 100);
+    expect(S.days[0].alias).toEqual([{ plan: 'WTT90UDX/BKGR4KGTD', line: 'WTT90UDXG/BKGR4KGTD' }]);
+  });
+});

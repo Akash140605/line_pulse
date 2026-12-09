@@ -112,27 +112,48 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
  */
 export function scheduleTwoWays({ plans = {}, lines = [], ids = [], start, end }) {
   const want = new Set(ids.map(String));
-  const madeDLM = new Map(), madeDL = new Map();
+  const madeDLM = new Map(), madeDL = new Map(), namesDL = new Map();
   for (const l of lines || []) {
     if (!want.has(String(l.line))) continue;
     const names = Object.fromEntries((l.models || []).map((m) => [m.mmId, m.model]));
     for (const [d, , m, q] of l.dhm || []) {
       if (!inRange(d, start, end) || !(q > 0)) continue;
-      const k = normModel(names[m] || String(m));
+      const raw = names[m] || String(m), k = normModel(raw);
       madeDLM.set(`${d}|${l.line}|${k}`, (madeDLM.get(`${d}|${l.line}|${k}`) || 0) + q);
       madeDL.set(`${d}|${l.line}`, (madeDL.get(`${d}|${l.line}`) || 0) + q);
+      const dl = `${d}|${l.line}`; if (!namesDL.has(dl)) namesDL.set(dl, new Map()); namesDL.get(dl).set(k, raw);
     }
   }
+  // 09-12-2026 (plant: line 2 showed 0 of 400 for WTT90UDX/BKGR4KGTD while the line made WTT90UDXG/BKGR4KGTD): a plan
+  // model written a little differently from the line's own name still finds its pieces — same part before "/" (with or
+  // without one extra letter), or one name starting with the other; each line model counts for one plan row only
+  const baseOf = (x) => normModel(String(x || '').split(/[/\\(]/)[0]);
+  const used = new Set();
+  const gotOf = (d, l, model, fuzzy) => {
+    const dl = `${d}|${l}`, k = normModel(model);
+    if (!fuzzy) { if (madeDLM.has(`${dl}|${k}`) && !used.has(`${dl}|${k}`)) { used.add(`${dl}|${k}`); return { qty: madeDLM.get(`${dl}|${k}`), as: null }; } return null; }
+    const b = baseOf(model);
+    for (const [mk, raw] of namesDL.get(dl) || []) {
+      if (used.has(`${dl}|${mk}`)) continue;
+      const mb = baseOf(raw);
+      const near = (b.length >= 5 && mb.length >= 5 && (mb === b || (mb.startsWith(b) && mb.length - b.length <= 2) || (b.startsWith(mb) && b.length - mb.length <= 2))) || (k.length >= 6 && mk.length >= 6 && (mk.startsWith(k) || k.startsWith(mk)));
+      if (near) { used.add(`${dl}|${mk}`); return { qty: madeDLM.get(`${dl}|${mk}`), as: raw }; }
+    }
+    return { qty: 0, as: null };
+  };
   const days = [], byLine = new Map(), planned = new Set();
   for (const [d, p] of Object.entries(plans || {})) {
     if (!inRange(d, start, end) || !p) continue;
     const per = new Map();
-    for (const r of p.rows || []) {
-      const l = String(r.line); if (!want.has(l)) continue;
-      const q = num(r.plan); if (!(q > 0)) continue;
-      const got = madeDLM.get(`${d}|${l}|${normModel(r.model)}`) || 0;
-      const o = per.get(l) || { date: d, line: l, plan: 0, met: 0, short: [] };
+    const rowsP = (p.rows || []).filter((r) => want.has(String(r.line)) && num(r.plan) > 0);
+    const exact = rowsP.map((r) => gotOf(d, String(r.line), r.model, false));   // same names first, then the near ones
+    rowsP.forEach((r, i) => { if (!exact[i]) exact[i] = gotOf(d, String(r.line), r.model, true); });
+    for (const [i, r] of rowsP.entries()) {
+      const l = String(r.line), q = num(r.plan);
+      const g = exact[i], got = g.qty || 0;
+      const o = per.get(l) || { date: d, line: l, plan: 0, met: 0, short: [], alias: [] };
       o.plan += q; o.met += Math.min(q, got);
+      if (g.as) o.alias.push({ plan: r.model, line: g.as });
       if (got < q) o.short.push({ model: r.model, plan: q, made: got });
       per.set(l, o);
     }

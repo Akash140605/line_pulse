@@ -56,7 +56,8 @@ function master_row(array $r, int $i, string $now): array
         + (array_key_exists('active', $r) ? ['active' => $r['active'] !== false] : []);
 }
 /** the history fields of a row are the server's own (never taken from the screen) */
-const MASTER_KEEP = ['hist', 'inactiveFrom', 'prevCycle', 'rev', 'revFrom', 'color'];
+// 09-12-2026: pcsHr = PCS/HR of the plant's Master Data (set by a revision, not typed on the screen)
+const MASTER_KEEP = ['hist', 'inactiveFrom', 'prevCycle', 'rev', 'revFrom', 'color', 'pcsHr'];
 
 $body = store_begin();
 if ($body === null) {

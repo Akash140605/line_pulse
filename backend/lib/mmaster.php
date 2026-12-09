@@ -99,7 +99,7 @@ function mm_revise(array $store, array $items, string $from, string $by, string 
         if ($i === null) {
             $row = ['id' => 'm' . bin2hex(random_bytes(5)), 'company' => $company, 'model' => $model, 'cycle' => $off ? null : $cyc, 'lines' => [], 'note' => '',
                 'code' => $code] + $det + ['hist' => $off ? [] : [['rev' => $rev, 'from' => $from, 'cycle' => $cyc]], 'active' => !$off, 'rev' => $rev, 'revFrom' => $from,
-                'prevCycle' => null, 'updatedAt' => $now];
+                'prevCycle' => null, 'updatedAt' => $now] + (($ph = mm_num($it['pcsHr'] ?? null)) !== null && $ph > 0 ? ['pcsHr' => $ph] : []);
             if ($off) $row['inactiveFrom'] = $from;
             $rows[] = $row; $i = count($rows) - 1; $touched[$i] = true;
             $cnt['new']++;
@@ -119,6 +119,7 @@ function mm_revise(array $store, array $items, string $from, string $by, string 
         }
         $fields = [];
         foreach ($det as $k => $v) if ($v !== '' && $v !== (string)($row[$k] ?? '')) { $row[$k] = $v; $fields[] = $k; }
+        if (($ph = mm_num($it['pcsHr'] ?? null)) !== null && $ph > 0 && abs($ph - (float)($row['pcsHr'] ?? 0)) > 0.01) { $row['pcsHr'] = $ph; $fields[] = 'pcsHr'; }   // 09-12-2026: PCS/HR of the Master Data
         if ($code !== '' && (string)($row['code'] ?? '') === '') { $row['code'] = $code; $fields[] = 'code'; }
         if ($fields) { $cnt['details']++; if (!$did) $did[] = 'details'; }
         if (!$did) { $cnt['same']++; continue; }

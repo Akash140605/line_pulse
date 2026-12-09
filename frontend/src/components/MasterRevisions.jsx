@@ -28,7 +28,7 @@ const typeOf = (t) => String(t || '').split('+');
 /** the columns of the plant's master file, found by the header names (the header may be on row 1 … 6) */
 const COLS = [
   ['company', /^(customer|company|brand)/i], ['desc', /material\s*desc|^desc/i], ['code', /sap\s*code|material\s*code|^code$/i], ['model', /^model$/i],
-  ['color', /^colou?r/i], ['cycle', /^ct\b|cycle/i], ['segment', /^segment/i], ['capacity', /capacit/i], ['type', /glass|plastic/i],
+  ['color', /^colou?r/i], ['cycle', /^ct\b|cycle/i], ['pcsHr', /pcs\s*\/\s*h|per\s*hour/i], ['segment', /^segment/i], ['capacity', /capacit/i], ['type', /glass|plastic/i],
 ];
 export function revisionItems(raw) {
   const hi = raw.slice(0, 8).findIndex((r) => (r || []).some((c) => /^model$/i.test(String(c).trim())) && (r || []).some((c) => /^ct\b|cycle/i.test(String(c).trim())));
@@ -40,7 +40,8 @@ export function revisionItems(raw) {
   return raw.slice(hi + 1).map((r) => Object.fromEntries(Object.entries(map).map(([k, i]) => [k, String(r[i] ?? '').trim()])))
     .filter((x) => x.model)
     .map((x) => ({ ...x, cycle: /^-?\d+(\.\d+)?$/.test(x.cycle) ? Number(x.cycle) : 0,   // #DIV/0!, blank → 0 (inactive)
-      ...(x.capacity && /^\d+(\.\d+)?$/.test(x.capacity) ? { capacity: String(Number(x.capacity)) } : {}) }));   // 8.8000 → 8.8
+      ...(x.capacity && /^\d+(\.\d+)?$/.test(x.capacity) ? { capacity: String(Number(x.capacity)) } : {}),
+      ...(x.pcsHr !== undefined ? { pcsHr: /^\d+(\.\d+)?$/.test(x.pcsHr) ? Number(x.pcsHr) : null } : {}) }));   // 09-12-2026: PCS/HR of the Master Data   // 8.8000 → 8.8
 }
 
 function Changes({ rev }) {

@@ -226,11 +226,11 @@ export default function ModelMasterPage({ readOnly = false }) {
   /* ── export / template ── */
   const sheetOf = (list, name, full = false) => {
     // 09-12-2026: the export also carries the status, the revision and the live DB match (the template stays plain)
-    const xs = full ? [['Status', 14], ['Rev', 8], ['From', 12], ['Old CT (s)', 10], ['Live DB model', 30], ['Live DB code', 16], ['Lines in DB', 12], ['Live DB match', 16]] : [];
+    const xs = full ? [['PCS/HR', 9], ['Status', 14], ['Rev', 8], ['From', 12], ['Old CT (s)', 10], ['Live DB model', 30], ['Live DB code', 16], ['Lines in DB', 12], ['Live DB match', 16]] : [];
     const extraOf = (r) => {
       if (!full) return [];
       const d = dbOf?.get(r.id) || [];
-      return [r.active === false ? `Inactive${r.inactiveFrom ? ` ${r.inactiveFrom.split('-').reverse().join('-')}` : ''}` : 'Active', r.rev ? `R${r.rev}` : '', r.revFrom ? r.revFrom.split('-').reverse().join('-') : '', r.prevCycle ?? '',
+      return [r.pcsHr ?? (Number(r.cycle) > 0 ? Math.round(3600 / Number(r.cycle)) : ''), r.active === false ? `Inactive${r.inactiveFrom ? ` ${r.inactiveFrom.split('-').reverse().join('-')}` : ''}` : 'Active', r.rev ? `R${r.rev}` : '', r.revFrom ? r.revFrom.split('-').reverse().join('-') : '', r.prevCycle ?? '',
         d.map((x) => x.model).join(' / '), d.map((x) => x.code).filter(Boolean).join(' / '), [...new Set(d.flatMap((x) => x.lines))].sort().map((l) => `L${l}`).join(', '),
         !dbOf ? '' : !d.length ? 'Not in live DB' : d.some((x) => an(x.model) === an(r.model)) ? 'Same name' : 'Name differs'].map((v) => ({ v, s: 'text' }));
     };
@@ -451,7 +451,7 @@ export default function ModelMasterPage({ readOnly = false }) {
                         {r.prevCycle != null ? <>{Number(r.prevCycle)} <b className={Number(r.cycle) - Number(r.prevCycle) > 0 ? 'text-red-700' : 'text-emerald-700'}>{Number(r.cycle) - Number(r.prevCycle) > 0 ? '+' : ''}{(Number(r.cycle) - Number(r.prevCycle)).toFixed(2).replace(/\.?0+$/, '')}</b></> : <span className="text-slate-300">—</span>}
                       </td>
                       <td className="px-2 font-mono text-fs-12 whitespace-nowrap">{r.rev ? <><b>R{r.rev}</b> {r.revFrom ? r.revFrom.split('-').reverse().join('-') : r.revFrom === '' ? 'all days' : ''}</> : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-2 font-mono text-slate-600">{c > 0 ? Math.round(3600 / c) : '—'}</td>
+                      <td className="px-2 font-mono text-slate-600" title={r.pcsHr ? `PCS/HR of the Master Data (3600 ÷ CT = ${c > 0 ? Math.round(3600 / c) : '—'})` : '3600 ÷ cycle time (no PCS/HR in the Master Data)'}>{r.pcsHr ? <b className="text-slate-800">{Number(r.pcsHr)}</b> : c > 0 ? Math.round(3600 / c) : '—'}</td>
                       <td className="px-1 py-1"><LineChips small label={`Lines of ${r.model || 'new model'}`} value={r.lines || []} onChange={(v) => edit(r.id, { lines: v })} /></td>
                       {EXTRA.filter(([k]) => k !== 'code').map(([k, l, w]) => <td key={k} className="px-1 py-1"><input className={`${inp} ${w}`} value={r[k] || ''} onChange={(e) => edit(r.id, { [k]: e.target.value })} aria-label={`${l} of ${r.model || 'new model'}`} title={r[k] || ''} /></td>)}
                       <td className="px-1 py-1"><input className={inp} value={r.note || ''} onChange={(e) => edit(r.id, { note: e.target.value })} aria-label={`Note of ${r.model || 'new model'}`} /></td>

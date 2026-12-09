@@ -48,7 +48,7 @@ export function pmDue(from, freq, start, end) {
  * R: oleRange of the lines shown · lines: all_lines rows (dhm, models) · ent: ole.php GET (entries, rca, setup, kpi) ·
  * recs: {collection: rows} · setup: KPI setup · plans: {date: Assembly Plan} · cost: ole cost (rework ₹, mp) · rate: ₹ per man-hour
  */
-export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], start, end, recs = {}, setup = {}, plans = {}, cost = null, rate = 65, reworkRs = 55, stdMp = {}, scan = null, trace = null } = {}) {
+export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], start, end, recs = {}, setup = {}, plans = {}, cost = null, rate = 65, reworkRs = 55, stdMp = {}, scan = null, trace = null, otFrom = '18:00' } = {}) {
   const T = R?.total || {};
   const want = new Set(ids.map(String));
   const masters = setup?.masters || {};
@@ -65,7 +65,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
       const name = names[m] || String(m), k = normModel(name);
       const o = byModel.get(k) || { model: name, qty: 0 }; o.qty += q; byModel.set(k, o);
       const dk = `${d}|${l.line}|${k}`; byDLM.set(dk, (byDLM.get(dk) || 0) + q);
-      const sh = shifts.length ? shiftOfHour(h, shifts) || 'Outside shifts' : 'Day';
+      const sh = shifts.length ? shiftOfHour(h, shifts) || (h < 12 ? 'Before shift' : 'After shift') : 'Day';
       byShift.set(sh, (byShift.get(sh) || 0) + q);
     }
   }
@@ -74,6 +74,13 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   for (const day of R?.days || []) for (const l of Object.keys(day.byLine || {})) {
     if (!want.has(String(l))) continue;
     for (const r of day.byLine[l]?.rows || []) { const hp = num(r.shiftPlanQty) || num(r.planQty); if (!r.extra && !r.future && !r.closed && !(num(r.freeQty) > 0) && hp > 0) hours.push({ qty: num(r.qty), plan: hp }); }   // 08-12-2026: the hour's shift plan (as the HPR)
+  }
+  // 09-12-2026: available minutes, qty and shift plan per line (takt of a line from its station master)
+  const perLine = {};
+  for (const day of R?.days || []) for (const [l, L] of Object.entries(day.byLine || {})) {
+    if (!want.has(String(l)) || !L?.total) continue;
+    const t = L.total, o = perLine[l] || (perLine[l] = { plannedMin: 0, qty: 0, plan: 0 });
+    o.plannedMin += num(t.plannedMin); o.qty += num(t.qty); o.plan += num(t.shiftPlanQty) + num(t.extraPlanQty);
   }
   // Assembly Plan model-wise against the scans
   let planSum = 0, planMet = 0, planDays = 0;
@@ -120,6 +127,23 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     mhMixed += mhEntry.get(`${day.date}|${l}`) > 0 ? mhEntry.get(`${day.date}|${l}`) : m0;
     lossRs += (num(t.lossMin) / 60) * mp * rate;
   }
+  // 09-12-2026 (plant: "KPI ke liye Morning entry se bhi data mil jayega"): the Morning entry of every line-day that ran —
+  // manpower at open against the line's std manpower, and the shift it entered: man-hours before / after the OT time
+  // (HPR setting, 18:00), lunch and breaks out
+  const tm = (v) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const span = (a, b, gaps) => { if (a == null || b == null || b <= a) return 0; let x = b - a; for (const [g0, g1] of gaps) if (g0 != null && g1 != null) x -= Math.max(0, Math.min(b, g1) - Math.max(a, g0)); return Math.max(0, x); };
+  let mPresent = 0, mStd = 0, mDays = 0, mNormal = 0, mOt = 0;
+  const otM = tm(otFrom) ?? 1080;
+  for (const day of R?.days || []) for (const l of Object.keys(day.byLine || {})) {
+    if (!want.has(String(l)) || !(num(day.byLine[l]?.total?.qty) > 0)) continue;
+    const su = ent?.setup?.[`${day.date}|${l}`]; const mp = num(su?.mp);
+    if (!(mp > 0)) continue;
+    mDays += 1; mPresent += mp; mStd += num(stdMp[l]);
+    const a = tm(su.start), b = tm(su.end);
+    const gaps = [[tm(su.lunchStart), tm(su.lunchEnd)], ...(su.breaks || []).map((x) => [tm(x.start), tm(x.end)])];
+    if (a != null && b != null) { mNormal += (mp * span(a, Math.min(b, otM), gaps)) / 60; mOt += (mp * span(Math.max(a, otM), b, gaps)) / 60; }
+  }
+  const morning = { days: mDays, present: mPresent, std: mStd, normalMh: mNormal, otMh: mOt, otFrom };
   let otEntry = 0;
   for (const r of Object.values(ent?.kpi || {})) if (inRange(String(r.date || ''), start, end) && want.has(String(r.line))) otEntry += num(r.otPlan) + num(r.otUnplan);
   return {
@@ -130,9 +154,9 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     // 08-12-2026: the HPR's target (shift plan; idle minutes not taken out) — Target vs Actual without an Assembly plan
     shiftPlan: (num(T.shiftPlanQty) + num(T.extraPlanQty)) || num(T.planQty), plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
     stdSec: num(T.stdSec), rejects: num(T.rejects), rework: num(T.rework), ole: T.ole ?? null, A: T.A ?? null, P: T.P ?? null, Q: T.Q ?? null,
-    hours, byModel, byShift, planSum, planMet, planDays,
+    hours, byModel, byShift, planSum, planMet, planDays, perLine,
     lossBy, defBy, stBy, mdBy, rejBy, rcaN, rcaClosed, lossRs,
-    reworkRs, mhMorning, mhMixed, mhEntryDays: mhEntry.size, otEntry,
+    reworkRs, mhMorning, mhMixed, mhEntryDays: mhEntry.size, otEntry, morning,
     rec: Object.fromEntries(['manpower', 'deploy', 'stationct', 'trace', 'childpart', 'tests', 'fpa', 'breakdown', 'pm', 'spares', 'sapord', 'scrap', 'fg'].map((c) => [c, rows(c)])),
     allSpares: (recs.spares || []).filter((r) => String(r.date || '') <= end),
   };
@@ -174,6 +198,32 @@ export function firstPass(tests, kinds) {
 
 const fmtN = (v) => Math.round(v).toLocaleString('en-IN');
 
+/**
+ * 09-12-2026 (plant: "Line 2 ka station master, MP mapping"): Takt vs cycle from the station master when there is no time
+ * study — a station's cycle = its std time ÷ its MPs (two MPs doing the same work halve it); the bottleneck = the slowest
+ * station of the line; takt = the line's available time ÷ its shift plan (else the qty made). The worst line is shown.
+ */
+export function taktFromStations(X) {
+  const ms = (X?.masters?.stations || []).filter((s) => num(s.stdSec) > 0);
+  if (!ms.length) return null;
+  const eff = (s) => num(s.stdSec) / Math.max(1, num(s.stdMan) || 1);
+  let best = null;
+  for (const [l, o] of Object.entries(X.perLine || {})) {
+    const mine = ms.filter((s) => String(s.line || '') === String(l) || !s.line);
+    if (!mine.length) continue;
+    const slow = mine.reduce((a, s) => (eff(s) > eff(a) ? s : a), mine[0]);
+    const need = o.plan > 0 ? o.plan : o.qty;
+    const tk = need > 0 ? (o.plannedMin * 60) / need : 0;
+    if (!(tk > 0)) continue;
+    const v = pct(eff(slow), tk);
+    if (!best || v > best.value) {
+      best = { value: v, detail: `Line ${l}: bottleneck ${slow.code} ${slow.name} ${eff(slow).toFixed(1)} s${num(slow.stdMan) > 1 ? ` (${num(slow.stdSec)} s ÷ ${num(slow.stdMan)} MPs)` : ''} vs takt ${tk.toFixed(1)} s (${fmtN(o.plannedMin)} min ÷ ${fmtN(need)} ${o.plan > 0 ? 'planned' : 'made'}) · station master`,
+        top: mine.map((s) => ({ name: `${s.code} ${s.name}`, qty: Math.round(eff(s) * 10) / 10 })).sort((a, b) => b.qty - a.qty).slice(0, 8) };
+    }
+  }
+  return best;
+}
+
 /** every KPI: { value, detail, top? } (value null = no data for it yet) */
 export function computeKpis(X) {
   const o = {};
@@ -200,6 +250,8 @@ export function computeKpis(X) {
     const slow = st.reduce((a, r) => (num(r.cycleSec) > num(a.cycleSec) ? r : a), st[0]);
     const tk = num(slow.taktSec) || num(takt) || (X.qty > 0 ? (X.plannedMin * 60) / X.qty : 0);
     o.takt = { value: tk > 0 ? pct(num(slow.cycleSec), tk) : null, detail: `slowest station ${slow.station} ${num(slow.cycleSec)} s vs takt ${tk ? tk.toFixed(1) : '—'} s · ${st.length} time studies`, top: st.slice(0, 8).map((r) => ({ name: r.station, qty: num(r.cycleSec) })) };
+  } else if (taktFromStations(X)) {
+    o.takt = taktFromStations(X);
   } else {
     const cyc = X.qty > 0 ? (X.actualMin * 60) / X.qty : null, std = X.qty > 0 ? X.stdSec / X.qty : null;
     o.takt = { value: cyc && std ? pct(cyc, std) : null, detail: cyc && std ? `line cycle ${cyc.toFixed(1)} s vs std ${std.toFixed(1)} s (no station time study yet)` : 'No qty' };
@@ -251,6 +303,14 @@ export function computeKpis(X) {
     const f = firstPass(R.tests, kinds);
     const t = TR?.[id];
     if (t?.n > 0) { o[id] = { value: t.value, detail: `${fmtN(t.ok)} of ${fmtN(t.n)} ${label} tests OK first time at the MES stations${f.n ? ` · entries: ${fmtN(f.ok)} of ${fmtN(f.n)}` : ''}` }; continue; }
+    // 09-12-2026: without test entries — the line's rework / rejection entries written at that test station (every piece
+    // made passes the station: first-time pass = qty − pieces with a defect there)
+    if (!f.n && X.qty > 0) {
+      const rx = { functest: /func|run|perform/i, hvir: /hvir|hi-?pot|safety/i, leak: /leak/i }[id];
+      const ng = [...(X.stBy?.entries?.() || [])].filter(([k]) => rx.test(k)).reduce((a, [, v]) => a + num(v.qty), 0);
+      const st = [...(X.stBy?.keys?.() || [])].filter((k) => rx.test(k));
+      if (st.length || ng > 0) { o[id] = { value: pct(Math.max(0, X.qty - ng), X.qty), detail: `${fmtN(Math.max(0, X.qty - ng))} of ${fmtN(X.qty)} OK first time at ${st.join(' / ') || label} (line rework / rejection entries)` }; continue; }
+    }
     o[id] = { value: f.value, detail: (f.n ? `${fmtN(f.ok)} of ${fmtN(f.n)} ${label} tests passed first time` : `No ${label} test result yet`) + (id === 'hvir' && X.sc?.cats?.hvir ? ` · the scanner's HVIR interlock sent back ${fmtN(X.sc.cats.hvir)} qty not tested` : '') };
   }
   const fOk = R.fpa.filter((r) => r.result === 'OK').length;
@@ -261,13 +321,17 @@ export function computeKpis(X) {
   o.upmh = { value: mhUsed > 0 ? X.qty / mhUsed : null, detail: mhUsed > 0 ? `${fmtN(X.qty)} qty ÷ ${fmtN(mhUsed)} man-h (${X.mhEntryDays ? `manpower entry for ${X.mhEntryDays} line-day(s), Morning entry for the rest` : 'Morning entry manpower'})` : 'No manpower' };
   const stdOf = Object.fromEntries((X.masters.stations || []).map((s) => [`${s.line || ''}|${s.code}`, num(s.stdMan)]));
   const dStd = R.deploy.reduce((s, r) => s + (num(r.std) || stdOf[`${r.line}|${r.station}`] || stdOf[`|${r.station}`] || 0), 0);
-  o.manstation = { value: pct(sum(R.deploy, 'actual'), dStd), detail: R.deploy.length ? `${fmtN(sum(R.deploy, 'actual'))} actual of ${fmtN(dStd)} standard` : 'No station manpower yet' };
+  const MO = X.morning || {};
+  o.manstation = R.deploy.length || !(MO.std > 0) ? { value: pct(sum(R.deploy, 'actual'), dStd), detail: R.deploy.length ? `${fmtN(sum(R.deploy, 'actual'))} actual of ${fmtN(dStd)} standard` : 'No station manpower yet' }
+    : { value: pct(MO.present, MO.std), detail: `${fmtN(MO.present)} at open of ${fmtN(MO.std)} std manpower · Morning entry, ${MO.days} line-day(s) (station by station: Manpower system)` };
   o.skill = { value: pct(sum(mp, 'skilled'), sum(mp, 'deployed')), detail: sum(mp, 'deployed') ? `${fmtN(sum(mp, 'skilled'))} skilled of ${fmtN(sum(mp, 'deployed'))} deployed` : 'No deployment entry yet' };
   const pl = sum(mp, 'planned'), pr = sum(mp, 'present');
-  o.absent = { value: pl > 0 ? pct(Math.max(0, pl - pr), pl) : null, detail: pl > 0 ? `${fmtN(Math.max(0, pl - pr))} absent of ${fmtN(pl)} planned` : 'No attendance entry yet' };
+  o.absent = pl > 0 || !(MO.std > 0) ? { value: pl > 0 ? pct(Math.max(0, pl - pr), pl) : null, detail: pl > 0 ? `${fmtN(Math.max(0, pl - pr))} absent of ${fmtN(pl)} planned` : 'No attendance entry yet' }
+    : { value: pct(Math.max(0, MO.std - MO.present), MO.std), detail: `${fmtN(Math.max(0, MO.std - MO.present))} short of ${fmtN(MO.std)} std manpower (${fmtN(MO.present)} at open, Morning entry)` };
   const otH = sum(mp, 'otHrs'), nH = sum(mp, 'normalHrs');
   o.ot = otH > 0 || nH > 0 ? { value: pct(otH, nH), detail: `${fmtN(otH)} OT man-h of ${fmtN(nH)} normal` }
-    : { value: X.otEntry > 0 && X.mhMorning > 0 ? pct(X.otEntry, X.mhMorning) : null, detail: X.otEntry > 0 ? `${fmtN(X.otEntry)} OT man-h (KPI entry) of ${fmtN(X.mhMorning)} man-h` : 'No OT entry yet' };
+    : X.otEntry > 0 || !(MO.normalMh > 0) ? { value: X.otEntry > 0 && X.mhMorning > 0 ? pct(X.otEntry, X.mhMorning) : null, detail: X.otEntry > 0 ? `${fmtN(X.otEntry)} OT man-h (KPI entry) of ${fmtN(X.mhMorning)} man-h` : 'No OT entry yet' }
+      : { value: pct(MO.otMh, MO.normalMh), detail: `${fmtN(MO.otMh)} OT man-h (after ${MO.otFrom} to shift close) of ${fmtN(MO.normalMh)} normal man-h · Morning entry` };
   const wage = sum(mp, 'wage') + sum(mp, 'otCost');
   let lc = wage, how = 'manpower entry';
   if (!(lc > 0)) {

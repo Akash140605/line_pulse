@@ -55,7 +55,7 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
       const name = names[m] || String(m), k = normModel(name);
       const o = made.get(k) || { model: name, qty: 0, lines: new Set() }; o.qty += q; o.lines.add(String(l.line)); made.set(k, o);
       madeDLM.set(`${d}|${l.line}|${k}`, (madeDLM.get(`${d}|${l.line}|${k}`) || 0) + q);
-      const sh = shifts.length ? shiftOfHour(h, shifts) || 'Outside shifts' : 'Day';
+      const sh = shifts.length ? shiftOfHour(h, shifts) || (h < 12 ? 'Before shift' : 'After shift') : 'Day';
       const s = byShift.get(sh) || { name: sh, qty: 0, byLine: {} }; s.qty += q; s.byLine[l.line] = (s.byLine[l.line] || 0) + q; byShift.set(sh, s);
       if (!shiftHours.has(sh)) shiftHours.set(sh, new Set()); shiftHours.get(sh).add(`${d}|${h}`);
     }

@@ -170,7 +170,9 @@ const KPI_MASTERS = [
     'stations' => ['label' => 'Stations', 'fields' => [
         ['k' => 'line', 'label' => 'Line', 'type' => 'line'], ['k' => 'code', 'label' => 'Code', 'type' => 'text', 'req' => true],
         ['k' => 'name', 'label' => 'Station', 'type' => 'text', 'req' => true], ['k' => 'stdSec', 'label' => 'Std time (s)', 'type' => 'num', 'max' => 3600],
-        ['k' => 'stdMan', 'label' => 'Std manpower', 'type' => 'int', 'max' => 500]]],
+        ['k' => 'stdMan', 'label' => 'Std manpower', 'type' => 'int', 'max' => 500],
+        // 09-12-2026 (plant: "station master, MP mapping"): the area of the layout and the MPs doing the station's work
+        ['k' => 'zone', 'label' => 'Area', 'type' => 'text'], ['k' => 'mps', 'label' => 'MPs (layout)', 'type' => 'text']]],
     'machines' => ['label' => 'Machines / equipment', 'fields' => [
         ['k' => 'line', 'label' => 'Line', 'type' => 'line'], ['k' => 'code', 'label' => 'Code', 'type' => 'text', 'req' => true],
         ['k' => 'name', 'label' => 'Machine', 'type' => 'text', 'req' => true], ['k' => 'type', 'label' => 'Type', 'type' => 'text']]],

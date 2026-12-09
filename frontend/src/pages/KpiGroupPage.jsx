@@ -223,7 +223,7 @@ export default function KpiGroupPage({ page }) {
   const masters = setup.masters || {};
   const X = useMemo(() => (R ? buildKpiContext({
     R, lines: D.al?.lines || [], ent: D.ent, ids: IDS, start: range.start, end: range.end, recs, setup, plans,
-    rate: Number(ui?.hpr?.rate ?? 65), reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace,
+    rate: Number(ui?.hpr?.rate ?? 65), otFrom: ui?.hpr?.otFrom || '18:00', reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace,
   }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan, trace]); // eslint-disable-line react-hooks/exhaustive-deps
   const V = useMemo(() => (X ? computeKpis(X) : null), [X]);
   // 08-12-2026: the Production page's breakdown (by day, line, hour, shift, model; schedule) behind its KPIs

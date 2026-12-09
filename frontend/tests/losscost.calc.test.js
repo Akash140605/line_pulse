@@ -60,11 +60,11 @@ describe('loss in rupees (UPPH gap)', () => {
     expect(Math.round(x.availRs + x.perfRs)).toBe(975);     // day 1: 10 × 1 h × 50 % × 65 = 325 · day 2: 10 × 1 h × 100 % × 65 = 650
     expect(x.days.map((d) => [d.date, d.mp, d.est])).toEqual([['2026-11-02', 10, true], ['2026-11-03', 10, false]]);
   });
-  it('frozen manpower (only when switched on): the fixed head count is used instead of the Morning entry', () => {
+  it('standard manpower (on unless switched off, 09-12-2026): the fixed head count is used instead of the Morning entry', () => {
     expect(FREEZE_MP).toEqual({ 1: 102, 2: 104, 3: 98, 4: 96 });
     // off unless the admin switches it on: the Morning entry's manpower is used
-    expect([frozenOf(null, 1), frozenOf({}, '2'), frozenOf({ freeze: false }, 1), frozenOf({ freeze: true }, 1), frozenOf({ freeze: true }, '2'), frozenOf({ freeze: true, mp: { 4: 95 } }, 4)]).toEqual([null, null, null, 102, 104, 95]);
-    expect(frozenMp({})).toBe(null); expect(frozenMp(null)).toBe(null);
+    expect([frozenOf(null, 1), frozenOf({}, '2'), frozenOf({ freeze: false }, 1), frozenOf({ freeze: true }, 1), frozenOf({ freeze: true }, '2'), frozenOf({ freeze: true, mp: { 4: 95 } }, 4)]).toEqual([null, 104, null, 102, 104, 95]);   // 09-12-2026: on unless switched off
+    expect(frozenMp({ freeze: false })).toBe(null); expect(frozenMp(null)).toBe(null); expect(frozenMp({})).toEqual(FREEZE_MP);
     const R = { days: [day('2026-11-02', hrs([[10, 60, 100, 30]]), 0, 50)] };
     const x = lineTimeRs(R, 1, { '2026-11-02|1': { mp: 40 } }, hpr, 99);
     expect(x.mh).toBe(99); expect(Math.round(x.availRs)).toBe(3218);   // 99 man-hours × 50 % × 65 (the Morning entry said 40)

@@ -30,7 +30,8 @@ export const reworkRate = (cost) => (cost && Number.isFinite(Number(cost.rework)
 export const FREEZE_MP = { 1: 102, 2: 104, 3: 98, 4: 96 };   // 09-12-2026: the plant's standard manpower
 // 01-12-2026 (later): the calculation follows what was entered — the Morning entry's manpower; the freeze is used only when
 // the admin switches it on in Rates
-export const frozenMp = (cost) => (cost && cost.freeze === true ? { ...FREEZE_MP, ...(cost.mp || {}) } : null);
+// 09-12-2026 (plant: "calculation standard se kar do"): the standard manpower is used unless the admin switches it off in Rates
+export const frozenMp = (cost) => (cost && cost.freeze !== false ? { ...FREEZE_MP, ...(cost.mp || {}) } : null);
 /** the standard manpower of a line (L1 102 · L2 104 · L3 98 · L4 96 unless the admin changed it in Rates) — used for a day
  *  whose Morning entry was not filled, for the KPIs (man / station, absent) and shown on the Morning entry; a day's
  *  entered manpower is never changed by it */

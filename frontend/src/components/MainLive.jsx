@@ -18,7 +18,8 @@ import useDaySetups from '../hooks/useDaySetups';
 import { workSecInHour, hourSpanLabel, SHIFT_PLANT, realCycleSec, runCycleOf, shiftOfDay, shiftHours } from '../utils/shift';
 import { frozenOf, upphNow, stdMpOf } from '../utils/lossCost';
 import useUiSettings from '../hooks/useUiSettings';
-import { serverNow } from '../utils/serverTime';
+import { serverNow, serverToday } from '../utils/serverTime';
+import { addDays } from '../utils/mainFilter';
 import { useAuth } from './AuthGate';
 import { dayPlanOf } from '../utils/assemblyPlan';
 import { masterAnyFor } from '../utils/targetMethods';
@@ -97,6 +98,20 @@ export function OfflineToday({ l, tv, accent = '#64748B', noPlan = false }) {
   );
 }
 
+/** 09-12-2026: the admin's day pick on the overview — Today (live) · Yesterday · any earlier date */
+function DayPick({ day, setDay }) {
+  const today = serverToday(), yest = addDays(today, -1);
+  const b = (on) => `inline-flex h-8 items-center whitespace-nowrap rounded-[3px] border px-2.5 text-fs-13 font-bold ${on ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-[#BFBFBF] bg-white text-[#1F3864] hover:bg-[#EAF2FB]'}`;
+  return (
+    <span className="inline-flex items-center gap-1" role="group" aria-label="Day">
+      <button type="button" aria-pressed={!day} onClick={() => setDay(null)} className={b(!day)}>Today</button>
+      <button type="button" aria-pressed={day === yest} onClick={() => setDay(yest)} className={b(day === yest)}>Yesterday</button>
+      <input type="date" aria-label="Pick a day" max={today} value={day || today} onChange={(e) => { const v = e.target.value; setDay(!v || v >= today ? null : v); }}
+        className={`h-8 rounded-[3px] border px-1.5 text-fs-13 font-semibold ${day && day !== yest ? 'border-[#1F3864] text-[#1F3864]' : 'border-[#BFBFBF] text-slate-700'}`} />
+    </span>
+  );
+}
+
 /** tv = TV mode: only the strip and the four line cards (no chart below). */
 export default function MainLive({ tv = false, lines: onlyLines = null }) {
   // 02-12-2026 (plant: "all four lines on Live lines, even for a login with two lines"): the live wall shows every line
@@ -112,7 +127,12 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   const wide = useMediaQuery('(min-width: 1024px)');   // big screens: the short management card (same as TV), phones: stacked card
   const [data, setData] = useState(null);
   // 30-11-2026: the day's assembly plan — the admin only, never on the TV (read with the day, then every minute)
-  const isAdmin = ['admin', 'management'].includes(useAuth()?.role);   // 30-11-2026: the day plan box for management too (never on the TV)
+  const role = useAuth()?.role;
+  const isAdmin = ['admin', 'management'].includes(role);
+  // 09-12-2026 (plant: "admin ke liye yahan bhi filter do — today, yesterday, date-wise"): the admin can open an earlier day;
+  // null = today, live. A day picked is read once (it does not change) and the live update stops until Today again.
+  const canPick = !tv && role === 'admin';
+  const [pickDay, setPickDay] = useState(null);   // 30-11-2026: the day plan box for management too (never on the TV)
   const [asmPlan, setAsmPlan] = useState(null);
   const [asmRead, setAsmRead] = useState(null);   // 02-12-2026: the day whose plan was read (a line without a plan then shows "No plan")
   const planDay = !tv && isAdmin ? data?.focus || null : null;
@@ -145,7 +165,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   const daySetups = useDaySetups(focusDay);
   const shiftOf = (l) => shiftOfDay(daySetups, focusDay, String(l), settings[l]?.shift);
   // no line that answered has a scan today yet: the screen shows the last day with scans — say so, never "running"
-  const oldDay = !!(data?.focus && data?.today && data.focus < data.today);
+  const oldDay = !!(data?.focus && data?.today && data.focus < data.today) || !!pickDay;
   useEffect(() => {
     if (!focusDay) return undefined;
     let alive = true;
@@ -163,26 +183,37 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
     return () => { alive = false; clearInterval(id); };
   }, [focusDay, JSON.stringify(LINE_IDS.map((l) => [(shiftOf(l) || SHIFT_PLANT).lunchStart, (shiftOf(l) || SHIFT_PLANT).lunchEnd]))]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const dayRef = useRef(null);
+  dayRef.current = pickDay;
+  const again = useRef(false);
   const fetchNow = useCallback(async () => {
-    if (busy.current) return;
+    if (busy.current) { again.current = true; return; }   // a day picked while a read runs: read again after it
     busy.current = true; setLoading(true);
+    const want = dayRef.current;
     try {
-      const j = await api.liveLinesParallel({ cmin: 1, cmax: 22, lines: LINE_IDS });
+      const j = await api.liveLinesParallel({ cmin: 1, cmax: 22, lines: LINE_IDS, ...(want ? { date: want } : {}) });
       if (j?.error) throw new Error(j.error);
+      if (want !== dayRef.current) { again.current = true; return; }   // the day changed meanwhile: this answer is not shown
+      if (want && j) j.focus = want;
       setData(j); setErr('');
       setUpdated(serverNow().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     } catch (e) {
       const m = String(e.message || e);
       setErr(m === 'Failed to fetch' ? 'The server did not respond (live_lines.php not found or timed out).' : m);
-    } finally { busy.current = false; setLoading(false); }
+    } finally {
+      busy.current = false; setLoading(false);
+      if (again.current) { again.current = false; setTimeout(() => fetchRef.current?.(), 0); }
+    }
   }, []);
+  const fetchRef = useRef(null);
+  fetchRef.current = fetchNow;
 
-  useEffect(() => { fetchNow(); }, [fetchNow]);
+  useEffect(() => { setData(null); fetchNow(); }, [fetchNow, pickDay]);
   useEffect(() => {
-    if (!live) return undefined;
+    if (!live || pickDay) return undefined;
     const id = setInterval(() => { if (!document.hidden) fetchNow(); }, LIVE_MS);
     return () => clearInterval(id);
-  }, [live, fetchNow]);
+  }, [live, fetchNow, pickDay]);
 
   const lines = data?.lines || [];
   // which lines are shown as cards: all four by default; click a line in the strip to show / hide it.
@@ -287,11 +318,12 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           {data?.focus && data.focus !== data.today && <span className="whitespace-nowrap text-fs-13 font-bold text-[#1F3864]">Day {fmtDate(data?.focus)}</span>}
           {(() => { const hs = lines.filter((l) => l.ok && l.lastHour != null).map((l) => l.lastHour); if (!hs.length || !data?.focus) return null; const h = Math.max(...hs); const p = (n) => String(n).padStart(2, '0');
             return <span data-testid="live-day-hour" className="whitespace-nowrap text-fs-13 font-semibold text-slate-600">{fmtDate(data.focus)} · Hour {p(h)}–{p(h + 1)}</span>; })()}
-          {oldDay && <span className="rounded bg-amber-500 px-2 py-0.5 text-fs-12 font-extrabold text-white" role="note">No scans today ({fmtDate(data?.today)})</span>}
-          <button type="button" onClick={() => setLive((v) => !v)} title={live ? 'Pause the live update' : 'Resume the live update'}
+          {oldDay && !pickDay && <span className="rounded bg-amber-500 px-2 py-0.5 text-fs-12 font-extrabold text-white" role="note">No scans today ({fmtDate(data?.today)})</span>}
+          {canPick && <DayPick day={pickDay} setDay={setPickDay} />}
+          {!pickDay && <button type="button" onClick={() => setLive((v) => !v)} title={live ? 'Pause the live update' : 'Resume the live update'}
             className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-2.5 text-fs-13 font-extrabold ${live ? STATUS_LIGHT[status] : 'border-slate-300 bg-slate-100 text-slate-700'}`} role="status">
             {live ? <><span className={`h-2 w-2 rounded-full bg-current ${status === 'live' ? 'animate-pulse' : ''}`} />{STATUS[status].text}<Pause size={13} aria-hidden /></> : <><Play size={13} aria-hidden /> Paused</>}
-          </button>
+          </button>}
         </div>, headSlot)}
       {(tv || !headSlot) && <div className="shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex flex-wrap items-center gap-x-5 gap-y-1">
         <div>

@@ -107,7 +107,7 @@ foreach ([['line' => 0, 'model' => 'X'], ['line' => 2, 'model' => ''], ['line' =
 ok('rework rate: 55 by default, a number ≥ 0 kept with two decimals, anything else 55', ole_cost_clean([])['rework'] === 55.0 && ole_cost_clean(['rework' => '70.456'])['rework'] === 70.46 && ole_cost_clean(['rework' => 0])['rework'] === 0.0 && ole_cost_clean(['rework' => -4])['rework'] === 0.0 && ole_cost_clean(['rework' => 'x'])['rework'] === 55.0 && ole_cost_clean('bad')['rework'] === 55.0);
 // 01-12-2026: frozen manpower with the cost rates
 $fz = ole_cost_clean([]);
-ok('frozen manpower: off unless switched on (Morning entry is used); L1 102 · L2 104 · L3 98 · L4 96 kept ready', $fz['freeze'] === false && $fz['mp'] === ['1' => 102, '2' => 104, '3' => 98, '4' => 96] && ole_cost_clean(['freeze' => 1])['freeze'] === true);
+ok('standard manpower: on unless switched off (09-12-2026); L1 102 · L2 104 · L3 98 · L4 96', $fz['freeze'] === true && $fz['mp'] === ['1' => 102, '2' => 104, '3' => 98, '4' => 96] && ole_cost_clean(['freeze' => 1])['freeze'] === true && ole_cost_clean(['freeze' => 0])['freeze'] === false);
 $fz = ole_cost_clean(['freeze' => false, 'mp' => ['2' => '110', '4' => 0, '9' => 'x']]);
 ok('frozen manpower: switched off and changed per line; bad numbers keep the start value', $fz['freeze'] === false && $fz['mp'] === ['1' => 102, '2' => 110, '3' => 98, '4' => 96]);
 // 07-12-2026: the department chosen on a rejection / rework row is kept (a listed defect's master department otherwise)

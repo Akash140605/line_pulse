@@ -7159,3 +7159,4 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 /* 08-12-2026: KPI pages in views */
 .-mb-3{margin-bottom:-.75rem}.border-b-\[3px\]{border-bottom-width:3px}.hover\:-translate-y-px:hover{transform:translateY(-1px)}.rounded-b-lg{border-bottom-left-radius:.5rem;border-bottom-right-radius:.5rem}.rounded-tr-lg{border-top-right-radius:.5rem}.text-white\/75{color:rgb(255 255 255/.75)}
 @media (min-width:64rem){.lg\:grid-cols-\[minmax\(260px\,340px\)_minmax\(0\,1fr\)\]{grid-template-columns:minmax(260px,340px) minmax(0,1fr)}}
+.leading-6{line-height:1.5rem}

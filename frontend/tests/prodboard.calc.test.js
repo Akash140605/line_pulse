@@ -35,4 +35,11 @@ describe('production board', () => {
     expect(Math.round(L1.eff)).toBe(9);   // 54 min std of 600
     expect(L1.uph).toBe(20);
   });
+  it('target vs actual against the Assembly plan per line (as the KPI card), the hour target beside it', () => {
+    const L1 = B.lines.find((l) => l.line === '1'), L2 = B.lines.find((l) => l.line === '2');
+    expect(L1.aplan).toBe(250); expect(L2.aplan).toBe(40);
+    expect(B.total.aplan).toBe(290); expect(B.total.basis).toBe(290);
+    expect(Math.round(B.total.pctPlan * 10)).toBe(862);   // 250 of 290
+    expect(Math.round(L1.pctPlan)).toBe(80);
+  });
 });

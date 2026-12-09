@@ -242,29 +242,21 @@ export default function KpiGroupPage({ page }) {
   const setOne = (c) => (fn) => setRecs((r) => ({ ...r, [c]: fn(r[c] || []) }));
   const pages = new Set((me?.role === 'admin' ? null : me?.pages) || []);
   const canOpen = (id) => !!id && (me?.role === 'admin' || !pages.size || pages.has(id));
-  // 08-12-2026 (plant: "tab proper banao, UI UX acha karo"): the page in views — Overview (every KPI as a tile + what needs
-  // attention), one view per KPI (its figures, how it is worked out, its lists and entries), Entries (every entry list of
-  // the area in one place, for the people who fill them). The view is kept per page in this browser.
-  const VKEY = `ems.kpiview.${page}`;
-  const [view0, setView0] = useState(() => { try { return localStorage.getItem(VKEY) || 'overview'; } catch { return 'overview'; } });
-  const setView = (v) => { setView0(v); try { localStorage.setItem(VKEY, v); } catch { /* private mode */ } };
-  useEffect(() => {   // the sidebar's KPI items (kpi-<id>) open that KPI's view
-    const on = (e) => { const d = String(e?.detail || ''); if (d.startsWith('kpi-')) setView(d.slice(4)); };
-    window.addEventListener('ems:ov-part', on);
-    return () => window.removeEventListener('ems:ov-part', on);
-  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 09-12-2026 (plant: "saare KPI wale page single view mein proper do"): one page, no tabs — the KPI tiles, what needs
+  // attention, then every KPI in its own part (figures, chart with its legend, lists), and every entry list at the end.
+  // The chips on top and the tiles jump to a part; the sidebar's KPI items (kpi-<id>) jump to it too.
+  const go = (id) => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   if (!G) return null;
   const allColls = [...new Set(kpis.flatMap((k) => k.colls))];
-  const view = view0 === 'overview' || (view0 === 'entries' && allColls.length) || kpis.some((k) => k.id === view0) ? view0 : 'overview';
   const stOf = (k) => kpiStatus(V?.[k.id]?.value, kpiSetupOf(setup, k.id).target, k.better);
   const counts = { good: 0, watch: 0, bad: 0, none: 0 };
   if (V) kpis.forEach((k) => { counts[stOf(k)] += 1; });
   const attention = V ? kpis.filter((k) => ['bad', 'watch'].includes(stOf(k))) : [];
   const topTitle = (k) => (k.id === 'childpart' ? 'Refused scans by kind' : k.id === 'lossmin' ? 'Loss reasons' : k.id === 'bdreasons' ? 'Breakdown reasons' : k.id === 'shift' ? 'Shifts' : k.id === 'takt' ? 'Station cycle (s)' : k.id === 'spares' ? 'Below minimum (last count)' : k.id === 'modelwise' ? 'Models' : 'Defects');
   const records = (c) => <KpiRecords coll={c} def={K.schema?.collections?.[c]} rows={recs[c] || []} setRows={setOne(c)} canFill={fill.has(c)} lines={IDS} masters={masters} models={models} defDate={range.end > today ? today : range.end} />;
-  const tabCls = (on) => `inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg border-b-[3px] px-3 text-fs-13 font-bold transition ${on ? 'border-[#1F3864] bg-white text-[#1F3864]' : 'border-transparent text-slate-600 hover:bg-white/70 hover:text-slate-900'}`;
+  const chipCls = 'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-fs-13 font-bold text-slate-700 shadow-sm hover:border-[#1F3864] hover:text-[#1F3864]';
+  const WIDE = new Set(['tva', 'modelwise', 'schedule', 'childpart']);
   const dot = (st) => <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STATUS[st].bar }} />;
-  const K1 = kpis.find((k) => k.id === view);
   return (
     <div className="flex flex-col gap-3" role="region" aria-label={G.label}>
       <HeaderBar label={`${G.label} filters`}>
@@ -290,86 +282,81 @@ export default function KpiGroupPage({ page }) {
               ))}
             </div>
           </section>
-          {/* views */}
-          <nav role="tablist" aria-label={`${G.name} views`} className="-mb-3 flex gap-1 overflow-x-auto border-b border-slate-200 px-1">
-            <button type="button" role="tab" aria-selected={view === 'overview'} onClick={() => setView('overview')} className={tabCls(view === 'overview')} data-testid="kpi-view-overview">Overview</button>
+          {/* jump to a KPI */}
+          <nav aria-label={`${G.name} KPIs`} className="flex gap-1.5 overflow-x-auto pb-1" data-testid="kpi-jump">
             {kpis.map((k) => (
-              <button key={k.id} type="button" role="tab" aria-selected={view === k.id} onClick={() => setView(k.id)} className={tabCls(view === k.id)} data-testid={`kpi-view-${k.id}`} title={k.name}>
+              <button key={k.id} type="button" onClick={() => go(`kpi-${k.id}`)} className={chipCls} data-testid={`kpi-view-${k.id}`}>
                 {dot(stOf(k))}<span className="font-mono text-fs-12 text-slate-400">{k.sr}</span>{k.name}
               </button>
             ))}
-            {allColls.length > 0 && <button type="button" role="tab" aria-selected={view === 'entries'} onClick={() => setView('entries')} className={`${tabCls(view === 'entries')} ml-auto`} data-testid="kpi-view-entries">Entries <span className="rounded-full bg-blue-100 px-1.5 text-fs-11 font-extrabold text-blue-800">{allColls.length}</span></button>}
+            {allColls.length > 0 && <button type="button" onClick={() => go('kpi-entries')} className={`${chipCls} ml-auto`} data-testid="kpi-view-entries">Entries <span className="rounded-full bg-blue-100 px-1.5 text-fs-11 font-extrabold text-blue-800">{allColls.length}</span></button>}
           </nav>
-          <div role="tabpanel" aria-label={view === 'overview' ? 'Overview' : view === 'entries' ? 'Entries' : K1?.name} className="flex flex-col gap-3 rounded-b-lg rounded-tr-lg border border-slate-200 bg-slate-50/60 p-3">
-            {view === 'overview' && (
-              <>
-                <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
-                  {kpis.map((k) => <KpiCard key={k.id} k={k} v={V[k.id]} s={kpiSetupOf(setup, k.id)} onJump={() => setView(k.id)} />)}
-                </div>
-                {attention.length > 0 && (
-                  <section aria-label="Needs attention" className="rounded-lg border border-red-200 bg-white p-3">
-                    <h3 className="mb-2 text-fs-14 font-extrabold text-[#B71C1C]">Needs attention · {attention.length}</h3>
-                    <ul className="flex flex-col divide-y divide-slate-100">
-                      {attention.map((k) => (
-                        <li key={k.id}><button type="button" onClick={() => setView(k.id)} className="flex w-full flex-wrap items-center gap-2 py-2 text-left hover:bg-slate-50">
-                          {dot(stOf(k))}<b className="text-fs-14 text-slate-900">{k.sr}. {k.name}</b>
-                          <span className="font-mono text-fs-14 font-extrabold" style={{ color: STATUS[stOf(k)].text }}>{fmtKpi(V[k.id]?.value, k.unit)}</span>
-                          <span className="text-fs-12 text-slate-500">target {fmtKpi(kpiSetupOf(setup, k.id).target, k.unit)}</span>
-                          <span className="min-w-0 flex-1 truncate text-fs-12 text-slate-600">{V[k.id]?.detail}</span>
-                          <span className="text-fs-12 font-bold text-[#2E75B6]">Open ›</span>
-                        </button></li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-                {PB && <ProdBoard B={PB} targets={Object.fromEntries(kpis.map((k) => [k.id, kpiSetupOf(setup, k.id).target ?? null]))} />}
-              </>
-            )}
-            {K1 && (() => {
-              const k = K1, v = V[k.id] || {}, sK = kpiSetupOf(setup, k.id), st = stOf(k);
+          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }} data-testid="kpi-cards">
+            {kpis.map((k) => <KpiCard key={k.id} k={k} v={V[k.id]} s={kpiSetupOf(setup, k.id)} onJump={() => go(`kpi-${k.id}`)} />)}
+          </div>
+          {attention.length > 0 && (
+            <section aria-label="Needs attention" className="rounded-lg border border-red-200 bg-white p-3">
+              <h3 className="mb-2 text-fs-14 font-extrabold text-[#B71C1C]">Needs attention · {attention.length}</h3>
+              <ul className="flex flex-col divide-y divide-slate-100">
+                {attention.map((k) => (
+                  <li key={k.id}><button type="button" onClick={() => go(`kpi-${k.id}`)} className="flex w-full flex-wrap items-center gap-2 py-2 text-left hover:bg-slate-50">
+                    {dot(stOf(k))}<b className="text-fs-14 text-slate-900">{k.sr}. {k.name}</b>
+                    <span className="font-mono text-fs-14 font-extrabold" style={{ color: STATUS[stOf(k)].text }}>{fmtKpi(V[k.id]?.value, k.unit)}</span>
+                    <span className="text-fs-12 text-slate-500">target {fmtKpi(kpiSetupOf(setup, k.id).target, k.unit)}</span>
+                    <span className="min-w-0 flex-1 truncate text-fs-12 text-slate-600">{V[k.id]?.detail}</span>
+                    <span className="text-fs-12 font-bold text-[#2E75B6]">Go ›</span>
+                  </button></li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {/* every KPI in its own part */}
+          <div className="grid items-start gap-3 xl:grid-cols-2" data-testid="kpi-parts">
+            {kpis.map((k) => {
+              const v = V[k.id] || {}, sK = kpiSetupOf(setup, k.id), st = stOf(k), S = STATUS[st];
               const lists = [[topTitle(k), v.top, k.id === 'lossmin' ? 'min' : k.id === 'takt' ? 's' : 'qty'], ['Stations', v.stations], ['Models', v.models], ['Machines', v.machines]].filter(([, r]) => r?.length);
+              const has = v.value != null && Number.isFinite(v.value);
               return (
-                <section id={`kpi-${k.id}`} className="scroll-mt-28 flex flex-col gap-3" aria-label={`${k.sr}. ${k.name}`}>
-                  <div className="grid gap-3 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
-                    <KpiCard k={k} v={v} s={sK} active onJump={() => setView('overview')} />
-                    <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-fs-18 font-extrabold text-slate-900">{k.sr}. {k.name}</h3>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-fs-12 font-bold text-slate-600">Phase {k.phase}</span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-fs-12 font-bold text-slate-600">{SRC[k.src]}</span>
-                        {sK.owner && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-fs-12 font-bold text-slate-600">Owner: {sK.owner}</span>}
-                        {canOpen(k.link) && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page: k.link } }))} className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-[#1F4E79] hover:bg-slate-50"><ExternalLink size={14} aria-hidden /> Detail page</button>}
-                      </div>
-                      <div className="rounded-md border-l-4 border-[#2E75B6] bg-[#F3F7FC] px-3 py-2 text-fs-14 text-slate-700"><b className="text-[#1F3864]">How it is worked out:</b> {k.formula}</div>
-                      {v.detail && <p className="text-fs-14 font-semibold text-slate-800">{v.detail}</p>}
-                      <p className="text-fs-13 text-slate-600">{sK.target != null ? <>Target {fmtKpi(sK.target, k.unit)} ({k.better === 'down' ? 'lower is better' : 'higher is better'}){STATUS[st].label ? <> — now <b style={{ color: STATUS[st].text }}>{STATUS[st].label.toLowerCase()}</b></> : null}.</> : 'No target set — the admin sets it in Setup → KPI setup.'}</p>
-                    </div>
+                <section key={k.id} id={`kpi-${k.id}`} data-testid={`kpi-part-${k.id}`} aria-label={`${k.sr}. ${k.name}`}
+                  className={`scroll-mt-28 relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-lg border border-slate-200 bg-white p-3 pt-4 shadow-sm ${WIDE.has(k.id) ? 'xl:col-span-2' : ''}`}>
+                  <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: S.bar }} />
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="rounded bg-[#1F3864] px-1.5 text-fs-12 font-bold leading-6 text-white">{k.sr}</span>
+                    <h3 className="text-fs-16 font-extrabold uppercase tracking-wide text-[#1F3864]">{k.name}</h3>
+                    <span className="font-mono text-fs-22 font-extrabold tabular-nums" style={{ color: st === 'none' ? '#1F3864' : S.text }}>{has ? fmtKpi(v.value, k.unit) : '—'}{has && unitText(k.unit) ? <span className="ml-1 font-sans text-fs-12 font-bold text-slate-500">{unitText(k.unit)}</span> : null}</span>
+                    {S.label && <span className="rounded-full px-2 py-0.5 text-fs-12 font-extrabold" style={{ background: S.bg, color: S.text }}>{S.label}</span>}
+                    <span className="text-fs-12 font-semibold text-slate-500">{sK.target != null ? <>Target <b className="font-mono text-slate-800">{fmtKpi(sK.target, k.unit)}</b> · {k.better === 'down' ? 'lower is better' : 'higher is better'}</> : 'No target set'}</span>
+                    {canOpen(k.link) && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page: k.link } }))} className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-fs-12 font-bold text-[#1F4E79] hover:bg-slate-50"><ExternalLink size={13} aria-hidden /> Detail page</button>}
                   </div>
-                  {PB ? <ProdBoard B={PB} only={k.id} targets={{ [k.id]: sK.target ?? null }} />
-                    : lists.length > 0 && <div className="flex flex-wrap gap-3">{lists.map(([t, r, u]) => <TopList key={t} title={t} rows={r} unit={u} />)}</div>}
+                  <p className="rounded-md border-l-4 border-[#2E75B6] bg-[#F3F7FC] px-3 py-1.5 text-fs-13 text-slate-700"><b className="text-[#1F3864]">How it is worked out:</b> {k.formula} <span className="text-slate-500">· {SRC[k.src]}{sK.owner ? ` · Owner: ${sK.owner}` : ''}</span></p>
+                  {PB ? <ProdBoard B={PB} only={k.id} bare targets={{ [k.id]: sK.target ?? null }} />
+                    : <>
+                        {v.detail && <p className="text-fs-13 font-semibold text-slate-700">{v.detail}</p>}
+                        {lists.length > 0 ? <div className="flex flex-wrap gap-3">{lists.map(([t, r, u]) => <TopList key={t} title={t} rows={r} unit={u} />)}</div>
+                          : !has && <p className="rounded-md bg-slate-50 px-3 py-3 text-fs-13 font-semibold text-slate-500">No data yet for this period{k.colls.length ? ' — it is worked out from the entries below.' : '.'}</p>}
+                      </>}
                   {k.id === 'childpart' && <RefusedScans rows={v.recent} catNames={X?.sc?.catNames} failed={(scan || []).filter((x) => x && !x.ok)} />}
                   {k.colls.length > 0 && (
-                    <div className="flex flex-col gap-2">
-                      <h4 className="text-fs-14 font-extrabold text-[#1F3864]">Entries this KPI is worked out from</h4>
-                      {k.colls.map((c) => <div key={c}>{records(c)}</div>)}
+                    <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 text-fs-12 font-bold text-slate-500">Entries:
+                      {k.colls.map((c) => <button key={c} type="button" onClick={() => go(`kpi-entry-${c}`)} className="rounded-full bg-blue-50 px-2 py-0.5 text-[#1F4E79] ring-1 ring-blue-100 hover:bg-blue-100">{K.schema?.collections?.[c]?.label || c} ↓</button>)}
                     </div>
                   )}
                 </section>
               );
-            })()}
-            {view === 'entries' && (
-              <div className="flex flex-col gap-3">
-                <p className="text-fs-13 text-slate-600">Every entry list of {G.name} in one place. Each list feeds the KPIs named on it.</p>
-                {allColls.map((c) => (
-                  <div key={c} className="flex flex-col gap-1">
-                    <div className="flex flex-wrap gap-1.5 text-fs-12 font-bold text-slate-500">Feeds: {kpis.filter((k) => k.colls.includes(c)).map((k) => <button key={k.id} type="button" onClick={() => setView(k.id)} className="rounded-full bg-white px-2 py-0.5 text-[#1F4E79] ring-1 ring-slate-200 hover:bg-blue-50">{k.sr}. {k.name}</button>)}</div>
-                    {records(c)}
-                  </div>
-                ))}
-              </div>
-            )}
-            {!kpis.length && <p className="rounded-lg border border-slate-200 bg-white p-4 text-fs-14 text-slate-600">Every KPI of this area is switched off (KPI setup).</p>}
+            })}
           </div>
+          {allColls.length > 0 && (
+            <section id="kpi-entries" aria-label="Entries" className="scroll-mt-28 flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+              <h3 className="text-fs-16 font-extrabold uppercase tracking-wide text-[#1F3864]">Entries <span className="ml-1 text-fs-12 font-semibold normal-case tracking-normal text-slate-500">every entry list of {G.name} in one place · each feeds the KPIs named on it</span></h3>
+              {allColls.map((c) => (
+                <div key={c} id={`kpi-entry-${c}`} className="scroll-mt-28 flex flex-col gap-1">
+                  <div className="flex flex-wrap gap-1.5 text-fs-12 font-bold text-slate-500">Feeds: {kpis.filter((k) => k.colls.includes(c)).map((k) => <button key={k.id} type="button" onClick={() => go(`kpi-${k.id}`)} className="rounded-full bg-white px-2 py-0.5 text-[#1F4E79] ring-1 ring-slate-200 hover:bg-blue-50">{k.sr}. {k.name}</button>)}</div>
+                  {records(c)}
+                </div>
+              ))}
+            </section>
+          )}
+          {!kpis.length && <p className="rounded-lg border border-slate-200 bg-white p-4 text-fs-14 text-slate-600">Every KPI of this area is switched off (KPI setup).</p>}
           <p className="text-fs-12 text-slate-500">Targets, masters and who owns each KPI: Setup → KPI setup (admin).</p>
         </div>
       )}

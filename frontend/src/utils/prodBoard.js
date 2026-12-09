@@ -18,7 +18,7 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
   const want = new Set(ids.map(String));
   const days = [], byLine = new Map(), byHour = new Map();
   for (const day of R?.days || []) {
-    const d = { date: day.date, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, plan: 0 };
+    const d = { date: day.date, aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, plan: 0 };
     let any = false;
     for (const [l, L] of Object.entries(day.byLine || {})) {
       if (!want.has(String(l)) || !L?.total) continue;
@@ -27,9 +27,9 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
       if (!(q > 0) && !(tg > 0)) continue;
       any = true;
       d.target += tg; d.qty += q; d.inQty += iq; d.free += num(t.freeQty); d.std += num(t.stdSec); d.plannedMin += num(t.plannedMin); d.actualMin += num(t.actualMin);
-      const o = byLine.get(l) || { line: String(l), free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, days: 0, hoursHit: 0, hoursN: 0 };
+      const o = byLine.get(String(l)) || { line: String(l), aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, days: 0, hoursHit: 0, hoursN: 0 };
       o.target += tg; o.qty += q; o.inQty += iq; o.free += num(t.freeQty); o.std += num(t.stdSec); o.plannedMin += num(t.plannedMin); o.actualMin += num(t.actualMin); o.days += 1;
-      byLine.set(l, o);
+      byLine.set(String(l), o);
       for (const r of L.rows || []) {
         if (r.future || r.closed) continue;
         const h = Number(r.hour);
@@ -71,10 +71,11 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
       const k = normModel(r.model);
       const got = madeDLM.get(`${d}|${r.line}|${k}`) || 0;
       pl += q; met += Math.min(q, got);
+      byLine.get(String(r.line)) && (byLine.get(String(r.line)).aplan += q);
       if (got < q) short.push({ model: r.model, line: String(r.line), plan: q, made: got });
       const o = planBy.get(k) || { model: r.model, plan: 0 }; o.plan += q; planBy.set(k, o);
     }
-    if (pl > 0) { sched.push({ date: d, plan: pl, met, pct: pct(met, pl), short: short.sort((a, b) => (b.plan - b.made) - (a.plan - a.made)) }); if (day) day.plan = pl; }
+    if (pl > 0) { sched.push({ date: d, plan: pl, met, pct: pct(met, pl), short: short.sort((a, b) => (b.plan - b.made) - (a.plan - a.made)) }); if (day) { day.plan = pl; day.aplan = pl; } }
   }
   sched.sort((a, b) => a.date.localeCompare(b.date));
   const keys = new Set([...made.keys(), ...planBy.keys()]);
@@ -84,7 +85,9 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
     const qty = m?.qty || 0, plan = p?.plan || 0;
     return { model: m?.model || p?.model || k, qty, plan, gap: plan > 0 ? qty - plan : null, pct: pct(qty, plan), share: totalMade > 0 ? qty / totalMade : 0, lines: m ? [...m.lines].sort() : [] };
   }).sort((a, b) => b.qty - a.qty || b.plan - a.plan);
-  const fin = (o) => ({ ...o, pct: pct(o.inQty, o.target), gap: o.target > 0 ? o.inQty - o.target : null, eff: pct(o.std / 60, o.plannedMin), uph: o.actualMin > 0 ? o.qty / (o.actualMin / 60) : null });
+  // 09-12-2026 (plant: the card said 70 % of the Assembly plan, the chart 102 % of the hour target): Target vs Actual is
+  // worked out against the Assembly plan when there is one (as the KPI card), else the hour target; both are shown
+  const fin = (o) => ({ ...o, basis: o.aplan > 0 ? o.aplan : o.target, pctPlan: pct(o.inQty, o.aplan), pct: pct(o.inQty, o.target), gap: o.target > 0 ? o.inQty - o.target : null, eff: pct(o.std / 60, o.plannedMin), uph: o.actualMin > 0 ? o.qty / (o.actualMin / 60) : null });
   const totShift = [...byShift.values()].reduce((a, s) => a + s.qty, 0);
   return {
     days: days.map(fin),
@@ -92,6 +95,6 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
     hours: [...byHour.values()].filter((h) => h.qty > 0 || h.target > 0).sort((a, b) => a.hour - b.hour).map((h) => ({ ...h, pct: pct(h.qty, h.target), hitRate: pct(h.hit, h.n), uph: h.actualMin > 0 ? h.qty / (h.actualMin / 60) : null })),
     shifts: [...byShift.values()].sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ ...s, share: totShift > 0 ? s.qty / totShift : 0, hours: shiftHours.get(s.name)?.size || 0, perHour: shiftHours.get(s.name)?.size ? s.qty / shiftHours.get(s.name).size : null })),
     models, schedule: sched,
-    total: fin(days.reduce((a, d) => ({ free: a.free + d.free, target: a.target + d.target, qty: a.qty + d.qty, inQty: a.inQty + d.inQty, std: a.std + d.std, plannedMin: a.plannedMin + d.plannedMin, actualMin: a.actualMin + d.actualMin }), { free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0 })),
+    total: fin(days.reduce((a, d) => ({ aplan: a.aplan + (d.aplan || 0), free: a.free + d.free, target: a.target + d.target, qty: a.qty + d.qty, inQty: a.inQty + d.inQty, std: a.std + d.std, plannedMin: a.plannedMin + d.plannedMin, actualMin: a.actualMin + d.actualMin }), { aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0 })),
   };
 }

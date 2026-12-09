@@ -250,7 +250,7 @@ export function LinePick({ value, onChange, label }) {
 }
 
 /** Departments of the plant (the HPR's "Loss Cont Dept"); the reason master gives every reason one of them. */
-export const DEPTS = ['Prod', 'Maint', 'IT', 'Moulding Store', 'Kitting Store', 'Moulding QA', 'Supplier', 'Sub Assy', 'R&D', 'Outsourcing', 'Logistics', 'Quality', 'PPC', 'Utility', 'Engineering'];
+export const DEPTS = ['Prod', 'Maint', 'IT', 'Moulding Store', 'Kitting Store', 'Moulding QA', 'Supplier', 'IQC', 'Sub Assy', 'R&D', 'Outsourcing', 'Logistics', 'Quality', 'PPC', 'Utility', 'Engineering'];
 /** Department of a login: it writes the RCA of the losses of that department. Empty = none. */
 export function DeptInput({ value, onChange, label }) {
   return (

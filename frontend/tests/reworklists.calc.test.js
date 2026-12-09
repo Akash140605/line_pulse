@@ -4,7 +4,7 @@ import { gridProblems } from '../src/utils/reworkGrid';
 
 describe('rework lists (07-12-2026)', () => {
   it('the nine departments and five defect types', () => {
-    expect(RW_DEPTS).toEqual(['Production Assy', 'Moulding QA', 'Moulding Production', 'Supplier', 'Purchase', 'Moulding Store', 'Kitting Store', 'Maintenance', 'Sub Assy']);
+    expect(RW_DEPTS).toEqual(['Production Assy', 'Moulding QA', 'Moulding Production', 'Supplier', 'IQC', 'Purchase', 'Moulding Store', 'Kitting Store', 'Maintenance', 'Sub Assy']);
     expect(RW_CATS).toEqual(['Part', 'Process', 'Sub Assy', 'Moulding', 'Printing']);
   });
   it('old names read as the list names, others are chosen by hand', () => {
@@ -45,4 +45,5 @@ describe('a saved department is kept only when it is one of the nine (07-12-2026
     expect(rwKeep('Prod')).toBe('Production Assy');
     expect(rwKeep('')).toBe('');
   });
+  it('IQC is a department of the list (09-12-2026)', () => { expect(rwDept('iqc')).toBe('IQC'); expect(rwDept(' IQC ')).toBe('IQC'); });
 });

@@ -199,7 +199,10 @@ export function factorsOf(t, zero = false) {
     { k: 'P', name: 'Performance', value: t.P, formula: oleConfig().pMode === 'std' ? 'Std Time Of Output ÷ Run Time' : oleConfig().pMode === 'plan' ? 'Actual Qty ÷ Plan Target Qty (shift)' : 'Actual Qty ÷ Target Qty (run time)', lossName: 'Performance Loss', loss: t.P == null ? null : Math.max(0, 1 - t.P),
       // 08-12-2026 (plant: "only Plan Target, Actual and Short / Excess here"): three rows that add up — Actual Qty = the qty
       // Actual Qty = every piece (08–09 too), Short / Excess = Actual − Plan
+      // 09-12-2026 (plant: "card 1,689 vs hour table 1,608 — match nahi"): the run-time target shown too when it differs —
+      // Performance % = Actual ÷ it; Short / Excess stays against the Plan Target (as the HPR)
       rows: [['Plan Target Qty', planT == null ? '—' : nf(planT)],
+        ...(target != null && planT != null && target !== planT && oleConfig().pMode === 'run' ? [['Target (run time)', <span key="rt" title="Plan Target × Run Time ÷ Planned Time — idle minutes out; Performance % = Actual Qty ÷ this">{nf(target)}</span>, 'text-[#555]']] : []),
         ['Actual Qty', nf(t.qty)],
         // 09-12-2026 (plant: "of which 08–09 hata do"): the 08–09 pieces stay in Actual Qty, no row of their own
         ['Short / Excess', planT == null ? '—' : signed(inQtyOf(t) - planT), planT != null && inQtyOf(t) < planT ? 'text-[#C00000]' : 'text-[#138A36]']] },

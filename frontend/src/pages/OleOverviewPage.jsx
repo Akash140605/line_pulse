@@ -329,7 +329,10 @@ function hourPerf(R, line) {
     const mm = new Map();
     for (const r of rs) for (const x of r.models || []) { const q = Number(x.quantity) || 0; if (q > 0) mm.set(x.model || '—', (mm.get(x.model || '—') || 0) + q); }
     const models = [...mm.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
-    return { key: h, hour: h, extra: rs.some((r) => r.extra), days: rs.length, t, target: target > 0 ? Math.round(target) : null, qty: t.qty, models, rows: rs };
+    // 09-12-2026 (plant: "card 1,689, table 1,608 — match nahi"): the hour's plan as the HPR shows it (idle minutes in) beside
+    // its run-time target (idle minutes out — what Performance is worked out on); Short / Excess against the plan, as the card
+    const plan = rs.reduce((a, r) => a + (Number(r.shiftPlanQty) || 0) + (Number(r.extraPlanQty) || 0), 0);
+    return { key: h, hour: h, extra: rs.some((r) => r.extra), days: rs.length, t, target: target > 0 ? Math.round(target) : null, plan: plan > 0 ? Math.round(plan) : null, qty: t.qty, models, rows: rs };
   });
 }
 /**
@@ -866,9 +869,10 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
       <span className="flex flex-col gap-0.5 py-0.5">{r.models.map((m) => (
         <span key={m.name} className="flex items-baseline justify-between gap-3 whitespace-nowrap"><span className="font-mono font-semibold">{m.name}</span><span className="text-fs-12 text-[#666]">{nf(m.value)} qty</span></span>
       ))}</span>)) },
-    { k: 'target', label: 'Target', right: true, render: (r) => (r.target == null ? '—' : nf(r.target)) }, { k: 'qty', label: 'Produced', right: true, render: (r) => nf(r.qty) },
-    { k: 'short', label: 'Short / Excess', right: true, render: (r) => (r.target == null ? '—' : <b className={r.qty < r.target ? 'text-red-700' : 'text-emerald-700'}>{signed(r.qty - r.target)}</b>) },
-    { k: 'ach', label: 'Achieved', right: true, render: (r) => (r.target ? achChip(r.qty / r.target) : '—') },
+    { k: 'plan', label: 'Plan Target', right: true, render: (r) => (r.plan == null ? '—' : nf(r.plan)) },
+    { k: 'target', label: 'Target (run time)', right: true, render: (r) => (r.target == null ? '—' : <span title="Plan Target × Run Time ÷ Planned Time — the idle minutes taken out (they are Availability loss)" className={r.plan != null && r.target < r.plan ? 'text-[#777]' : ''}>{nf(r.target)}</span>) }, { k: 'qty', label: 'Produced', right: true, render: (r) => nf(r.qty) },
+    { k: 'short', label: 'Short / Excess', right: true, render: (r) => (r.plan == null ? '—' : <b className={r.qty < r.plan ? 'text-red-700' : 'text-emerald-700'}>{signed(r.qty - r.plan)}</b>) },
+    { k: 'ach', label: 'Achieved (P)', right: true, render: (r) => (r.target ? achChip(r.qty / r.target) : '—') },
     // 19-11-2026: the cycle of the hour — std (weighted by the models made) against actual (run time ÷ pieces)
     { k: 'std', label: 'Std CT', right: true, render: (r) => secText(stdCt(r.t)) },
     { k: 'act', label: 'Actual CT', right: true, render: (r) => { const a = r.t.qty > 0 && r.t.actualMin > 0 ? (r.t.actualMin * 60) / r.t.qty : null, sd = stdCt(r.t); return a == null ? '—' : <span className={sd != null && a > sd * 1.005 ? 'font-bold text-red-700' : 'text-emerald-700'}>{secText(a)}</span>; } },
@@ -1010,7 +1014,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
             const list = perf.filter((x) => x.line === String(win.line));
             const tot = list.reduce((a, x) => ({ qty: a.qty + x.qty, target: a.target + (x.target || 0), lost: a.lost + (x.lostMin || 0) }), { qty: 0, target: 0, lost: 0 });
             const hrsL = hourPerf(R, win.line);
-            const th = oleSum(hrsL.map((x) => x.t)), tt = hrsL.reduce((a, x) => a + (x.target || 0), 0);
+            const th = oleSum(hrsL.map((x) => x.t)), tt = hrsL.reduce((a, x) => a + (x.target || 0), 0), tp = hrsL.reduce((a, x) => a + (x.plan || 0), 0);
             const view = ['A', 'P', 'Q'].includes(win.f) && win.view === 'days' ? 'models' : win.view || 'models';   // 01-12-2026: no Day-By-Day in the A / P / Q windows (as asked)
             const tab = (k, l) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setWin({ ...win, view: k })} className={`h-9 border-r border-slate-300 px-4 text-fs-14 font-bold last:border-r-0 ${view === k ? 'bg-dixon-navy text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{l}</button>;
             // 01-12-2026 (plant): opened from Availability / Performance / Quality, every tab shows only that factor — Availability:
@@ -1149,7 +1153,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                   : (!hrsL.length ? noProd
                   : fx === 'A' ? <Grid rows={hrsL} cols={aCols(C.hours[0])} label={`Line ${win.line} hours`} total={aTotal('hour', th)} />
                   : fx === 'Q' ? <Grid rows={hrsL} cols={qCols(C.hours[0])} label={`Line ${win.line} hours`} total={qTotal('hour', th)} />
-                  : <Grid rows={hrsL} cols={fx === 'P' ? C.hours.filter((c) => !NOT_P.includes(c.k)) : C.hours} label={`Line ${win.line} hours`} total={{ hour: 'Total', target: tt ? nf(Math.round(tt)) : '—', qty: nf(th.qty), short: tt ? <b className={th.qty < tt ? 'text-red-700' : 'text-emerald-700'}>{signed(Math.round(th.qty - tt))}</b> : '—', ach: tt ? achChip(th.qty / tt) : '—', std: secText(stdCt(th)), act: secText(th.qty > 0 && th.actualMin > 0 ? (th.actualMin * 60) / th.qty : null), run: hr2(th.actualMin), loss: hr2(th.stopMin + th.lossMin), slow: th.speedMin == null ? '—' : hr2(th.speedMin), A: pc1(th.A), P: pc1(th.P), Q: pc1(th.Q ?? (th.qty > 0 ? 1 : null)), ole: pc1(th.ole) }} />)}
+                  : <Grid rows={hrsL} cols={fx === 'P' ? C.hours.filter((c) => !NOT_P.includes(c.k)) : C.hours} label={`Line ${win.line} hours`} total={{ hour: 'Total', plan: tp ? nf(Math.round(tp)) : '—', target: tt ? nf(Math.round(tt)) : '—', qty: nf(th.qty), short: tp ? <b className={th.qty < tp ? 'text-red-700' : 'text-emerald-700'}>{signed(Math.round(th.qty - tp))}</b> : '—', ach: tt ? achChip(th.qty / tt) : '—', std: secText(stdCt(th)), act: secText(th.qty > 0 && th.actualMin > 0 ? (th.actualMin * 60) / th.qty : null), run: hr2(th.actualMin), loss: hr2(th.stopMin + th.lossMin), slow: th.speedMin == null ? '—' : hr2(th.speedMin), A: pc1(th.A), P: pc1(th.P), Q: pc1(th.Q ?? (th.qty > 0 ? 1 : null)), ole: pc1(th.ole) }} />)}
               </Window>
             );
           })()}

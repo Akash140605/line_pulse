@@ -16,6 +16,8 @@ import { useAuth } from '../components/AuthGate';
 import { api } from '../api';
 
 import { useSharedState } from '../utils/sharedFilter';
+import { LOSS_TABS, ManpowerTab, UphTab, ScheduleTab } from '../components/LossTabs';
+import { scheduleTwoWays } from '../utils/prodBoard';
 /**
  * 30-11-2026: "Loss in ₹" — every loss of the lines turned into rupees on one screen:
  * availability (idle time), performance (speed loss) and quality (rework, dismantle, rejection), line by line,
@@ -145,6 +147,18 @@ export default function LossCostPage() {
   const [ratesErr, setRatesErr] = useState('');
   useEffect(() => { let off = false; api.oleCost().then((r) => { if (!off) setRates(r?.cost || {}); }).catch((e) => { if (!off) { setRates({}); setRatesErr(e?.message || 'The cost rates could not be read.'); } }); return () => { off = true; }; }, []);
   const [showRates, setShowRates] = useState(false);
+  const [mtab, setMtab] = useState('pl');   // 09-12-2026: Profit & loss · Manpower · UPH · Schedule adherence
+  // the Assembly plan of each day of the period (Schedule adherence tab; read when the tab is opened, at most 62 days)
+  const [plans, setPlans] = useState(null);
+  const plansKey = `${range.start}|${range.end}`;
+  useEffect(() => {
+    if (mtab !== 'sched') return undefined;
+    let off = false; setPlans(null);
+    const days = []; for (let d = new Date(`${range.start}T00:00:00Z`); d <= new Date(`${range.end}T00:00:00Z`) && days.length < 62; d.setUTCDate(d.getUTCDate() + 1)) days.push(d.toISOString().slice(0, 10));
+    Promise.allSettled(days.map((d) => api.olePlan(d))).then((rs2) => { if (off) return; const o = {}; rs2.forEach((r, i) => { if (r.status === 'fulfilled' && r.value?.plan) o[days[i]] = r.value.plan; }); setPlans(o); });
+    return () => { off = true; };
+  }, [mtab, plansKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const S = useMemo(() => (plans && D.al ? scheduleTwoWays({ plans, lines: D.al.lines || [], ids: IDS, start: range.start, end: range.end }) : null), [plans, D.al, IDS, range.start, range.end]);
   const [open, setOpen] = useState(null);   // a line clicked → its day-by-day calculation
   const [treeOpen, setTreeOpen] = useState(() => new Set());   // 01-12-2026: the opened rows of the bifurcation ('all' = every row)
   const [treeMore, setTreeMore] = useState(() => new Set());
@@ -199,11 +213,18 @@ export default function LossCostPage() {
             <div className="flex h-5 w-full overflow-hidden rounded-md" role="img" aria-label="Share of the loss: availability, performance, quality" data-testid="lc-stack">
               {stack.map(([n, v, col]) => v > 0 && <div key={n} title={`${n}: ${rs(v)} (${share(v)}%)`} className="flex items-center justify-center overflow-hidden whitespace-nowrap text-fs-12 font-extrabold text-white" style={{ width: `${(v / posSum) * 100}%`, background: col, minWidth: 2 }}>{share(v) >= 8 ? `${n} ${share(v)}%` : ''}</div>)}
             </div>)}
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Matrix view" data-testid="lc-tabs">
+            {LOSS_TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={mtab === k} onClick={() => setMtab(k)} className={`h-9 rounded-md px-3 text-fs-13 font-bold ${mtab === k ? 'bg-[#1F3864] text-white' : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>)}
+          </div>
+          {mtab === 'mp' && <section className={card} aria-label="Manpower actual vs standard"><ManpowerTab X={X} setups={D.ent.setup} rate={X.rate} /></section>}
+          {mtab === 'uph' && <section className={card} aria-label="UPH"><UphTab X={X} /></section>}
+          {mtab === 'sched' && <section className={card} aria-label="Schedule adherence"><ScheduleTab S={S} loading={!plans} /></section>}
+          {mtab === 'pl' && <>
           <section className={card} aria-label="Profit and loss matrix line by line">
               <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">Profit &amp; loss matrix · line × kind <span className="ml-2 text-fs-12 font-bold"><span style={{ color: '#047857' }}>Profit</span> · <span style={{ color: '#B91C1C' }}>Loss</span></span> <span className="ml-2 text-fs-12 font-semibold text-slate-500">click a line for its day-by-day calculation</span></h3>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-13" data-testid="lc-matrix">
-                  <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-right`}>OLE</th><th className={`${th} text-right`}>A %</th><th className={`${th} text-right`}>P %</th><th className={`${th} text-right`}>Q %</th><th className={`${th} text-right`} title="Target qty ÷ man-hours (manpower × hours planned)">Tgt UPPH</th><th className={`${th} text-right`} title="Qty made ÷ man-hours">Ach UPPH</th><th className={`${th} text-right`}>Availability Profit/Loss ₹</th><th className={`${th} text-right`}>Performance Profit/Loss ₹</th><th className={`${th} text-right`}>Quality Profit/Loss ₹</th><th className={`${th} text-right`}>Profit / Loss</th><th className={`${th} text-right`} title="People on the line: average of the Morning entries of the period">Avg manpower</th></tr></thead>
+                  <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-right`}>OLE</th><th className={`${th} text-right`}>A %</th><th className={`${th} text-right`}>P %</th><th className={`${th} text-right`}>Q %</th><th className={`${th} text-right`} title="Target qty ÷ man-hours (manpower × hours planned)">Tgt UPPH</th><th className={`${th} text-right`} title="Qty made ÷ man-hours">Ach UPPH</th><th className={`${th} text-right`}>Availability Profit/Loss ₹</th><th className={`${th} text-right`}>Performance Profit/Loss ₹</th><th className={`${th} text-right`}>Quality Profit/Loss ₹</th><th className={`${th} text-right`}>Profit / Loss</th><th className={`${th} text-right`} title="The standard manpower of the line (Rates) — the ₹ of this page use it; the actual punched is on the Manpower tab">Std manpower</th></tr></thead>
                   <tbody>
                     {X.lines.map((x) => (
                       <React.Fragment key={x.line}>
@@ -217,7 +238,7 @@ export default function LossCostPage() {
                         <td className={`${td} text-right font-mono`} title={x.perfRs < 0 ? `Ran faster than the target while running: a gain of ${hrs(-x.perfMin)} of the line` : `Lost while running: ${hrs(x.perfMin)} of the line`} style={minus(x.perfRs)}>{plw(x.perfRs)}</td>
                         <td className={`${td} text-right font-mono`} title={`${nf(x.rework)} rework`}>{plw(x.qualRs)}</td>
                         <td className={`${td} text-right font-mono font-extrabold text-slate-900`}><DataBar frac={x.lossRs / maxLine} color="#FCA5A5">{plw(x.lossRs)}</DataBar></td>
-                        <td className={`${td} text-right font-mono text-slate-600`}>{x.avgMp == null ? '—' : Math.round(x.avgMp)}</td>
+                        <td className={`${td} text-right font-mono text-slate-600`}>{Number(X.frozen?.[x.line] || X.stdMp?.[x.line]) || '—'}</td>
                       </tr>
                       {/* 01-12-2026: the day-by-day calculation opens right under the line that was clicked */}
                       {open === x.line && (
@@ -281,6 +302,7 @@ export default function LossCostPage() {
             </p>
             <ul className="mt-1.5 grid gap-1 text-fs-13 text-slate-800">{X.lines.map((x) => <LineWhy key={x.line} x={x} rw={X.reworkRs} />)}</ul>
           </section>
+          </>}
           {/* 01-12-2026: the loss bifurcated in one table — Total → kind of loss → department / model / stage → reason / defect;
               every level adds up to the one above it (a click on a row with a ▸ opens its reasons / defects) */}
           <section className={card} aria-label="Profit and loss" data-testid="lc-tree">

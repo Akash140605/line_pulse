@@ -101,3 +101,55 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
     total: fin(days.reduce((a, d) => ({ aplan: a.aplan + (d.aplan || 0), free: a.free + d.free, target: a.target + d.target, qty: a.qty + d.qty, inQty: a.inQty + d.inQty, std: a.std + d.std, plannedMin: a.plannedMin + d.plannedMin, actualMin: a.actualMin + d.actualMin }), { aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0 })),
   };
 }
+
+/**
+ * 09-12-2026 (plant: "schedule adherence do tarah se"): the Assembly plan against the scans, line by line and day by day.
+ *   Quantity adherence = pieces made ÷ pieces planned (every model together; can go above 100 %)
+ *   Model-mix adherence = Σ min(made, plan) of each planned model ÷ pieces planned (a model made more does not cover
+ *                         a model made less; never above 100 %)
+ * → { lines: [{ line, plan, made, met, qtyPct, mixPct, days }], days: [{ date, line, plan, made, met, qtyPct, mixPct, short }],
+ *     total: { plan, made, met, qtyPct, mixPct }, noPlanDays: [{ date, line, made }] }
+ */
+export function scheduleTwoWays({ plans = {}, lines = [], ids = [], start, end }) {
+  const want = new Set(ids.map(String));
+  const madeDLM = new Map(), madeDL = new Map();
+  for (const l of lines || []) {
+    if (!want.has(String(l.line))) continue;
+    const names = Object.fromEntries((l.models || []).map((m) => [m.mmId, m.model]));
+    for (const [d, , m, q] of l.dhm || []) {
+      if (!inRange(d, start, end) || !(q > 0)) continue;
+      const k = normModel(names[m] || String(m));
+      madeDLM.set(`${d}|${l.line}|${k}`, (madeDLM.get(`${d}|${l.line}|${k}`) || 0) + q);
+      madeDL.set(`${d}|${l.line}`, (madeDL.get(`${d}|${l.line}`) || 0) + q);
+    }
+  }
+  const days = [], byLine = new Map(), planned = new Set();
+  for (const [d, p] of Object.entries(plans || {})) {
+    if (!inRange(d, start, end) || !p) continue;
+    const per = new Map();
+    for (const r of p.rows || []) {
+      const l = String(r.line); if (!want.has(l)) continue;
+      const q = num(r.plan); if (!(q > 0)) continue;
+      const got = madeDLM.get(`${d}|${l}|${normModel(r.model)}`) || 0;
+      const o = per.get(l) || { date: d, line: l, plan: 0, met: 0, short: [] };
+      o.plan += q; o.met += Math.min(q, got);
+      if (got < q) o.short.push({ model: r.model, plan: q, made: got });
+      per.set(l, o);
+    }
+    for (const o of per.values()) {
+      planned.add(`${d}|${o.line}`);
+      o.made = madeDL.get(`${d}|${o.line}`) || 0;
+      o.qtyPct = pct(o.made, o.plan); o.mixPct = pct(o.met, o.plan);
+      o.short.sort((a, b) => (b.plan - b.made) - (a.plan - a.made));
+      days.push(o);
+      const x = byLine.get(o.line) || { line: o.line, plan: 0, made: 0, met: 0, days: 0 };
+      x.plan += o.plan; x.made += o.made; x.met += o.met; x.days += 1; byLine.set(o.line, x);
+    }
+  }
+  days.sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line));
+  const ln = [...byLine.values()].sort((a, b) => Number(a.line) - Number(b.line)).map((x) => ({ ...x, qtyPct: pct(x.made, x.plan), mixPct: pct(x.met, x.plan) }));
+  const t = ln.reduce((a, x) => ({ plan: a.plan + x.plan, made: a.made + x.made, met: a.met + x.met }), { plan: 0, made: 0, met: 0 });
+  const noPlanDays = [...madeDL.entries()].filter(([k]) => !planned.has(k)).map(([k, made]) => { const [date, line] = k.split('|'); return { date, line, made }; })
+    .sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line));
+  return { lines: ln, days, total: { ...t, qtyPct: pct(t.made, t.plan), mixPct: pct(t.met, t.plan) }, noPlanDays };
+}

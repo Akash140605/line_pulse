@@ -1528,3 +1528,7 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .w-96 { width: 24rem; }
 @media (min-width: 1024px) { .lg\:grid-cols-\[70px_1fr_auto\] { grid-template-columns: 70px 1fr auto; } }
 @media (min-width: 1280px) { .xl\:grid-cols-\[1fr_520px\] { grid-template-columns: 1fr 520px; } }
+/* 09-12-2026 (plant: login looked blurred on a PC): the login form is drawn flat — no backdrop blur and no transform layer left
+   after its entry animation (a PC without graphics acceleration drew the text of such a layer soft) */
+.lp-login-form { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation: lpFade .5s ease-out both !important; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+@keyframes lpFade { from { opacity: 0; } to { opacity: 1; } }

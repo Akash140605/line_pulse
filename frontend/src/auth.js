@@ -6,16 +6,28 @@
 const KEY = 'ems.auth';
 export const AUTH_EVENT = 'ems:auth';
 
+// 09-12-2026 (plant: a PC with its clock at 01-01-2011 logged in, and was sent straight back to the login page): the token's
+// expiry is the server's time — on a PC with a wrong clock it looked years away (an "old TV link") or already over. Every
+// token is kept with its own end in THIS PC's clock (lx = when it was received + 7 days), and that is what is checked.
+const TTL_MS = 7 * 86400 * 1000;   // backend AUTH_TTL
+let MEM = null;                    // the login also in memory (a full or blocked storage still logs in)
 export function getAuth() {
   try {
-    const a = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const a = JSON.parse(localStorage.getItem(KEY) || 'null') || MEM;
+    if (a && a.token && a.lx) return a.lx > Date.now() ? a : null;   // checked on this PC's own clock
     if (fromOldLink(a)) { localStorage.removeItem(KEY); return null; }   // an old TV link: log in again
     if (a && a.token && a.exp * 1000 > Date.now()) return a;
-  } catch { /* storage blocked */ }
+  } catch { return MEM && MEM.lx > Date.now() ? MEM : null; }
   return null;
 }
-export function setAuth(a) {
-  try { if (a) localStorage.setItem(KEY, JSON.stringify(a)); else localStorage.removeItem(KEY); } catch { /* storage blocked */ }
+export function setAuth(a0) {
+  let a = a0;
+  if (a && a.token) {
+    let prev = null; try { prev = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { prev = MEM; }
+    a = { ...a, lx: prev && prev.token === a.token && prev.lx ? prev.lx : Date.now() + TTL_MS };   // a new token: 7 days from now on this PC
+  }
+  MEM = a || null;
+  try { if (a) localStorage.setItem(KEY, JSON.stringify(a)); else localStorage.removeItem(KEY); } catch { /* storage blocked / full: kept in memory */ }
   try { window.dispatchEvent(new Event(AUTH_EVENT)); } catch { /* old browser */ }
 }
 export const clearAuth = () => setAuth(null);

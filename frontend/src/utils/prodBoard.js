@@ -104,59 +104,109 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
 
 /**
  * 09-12-2026 (plant: "schedule adherence do tarah se"): the Assembly plan against the scans, line by line and day by day.
- *   Quantity adherence = pieces made ÷ pieces planned (every model together; can go above 100 %)
- *   Model-mix adherence = Σ min(made, plan) of each planned model ÷ pieces planned (a model made more does not cover
- *                         a model made less; never above 100 %)
- * → { lines: [{ line, plan, made, met, qtyPct, mixPct, days }], days: [{ date, line, plan, made, met, qtyPct, mixPct, short }],
- *     total: { plan, made, met, qtyPct, mixPct }, noPlanDays: [{ date, line, made }] }
+ *   Quantity adherence = actual ÷ plan (every model together; can go above 100 %)
+ *   Model-mix adherence = Σ min(actual, plan) of each planned model ÷ plan (a model made more does not cover a model made
+ *                         less; never above 100 %)
+ * A plan row finds the line's model (09-12-2026, plant: "SAP code / model code se verify karo"):
+ *   1 the same name · 2 the same Model master row — the plan's SAP code (material code) and the line's model name both lead
+ *   to it (masterOf) · 3 a name written a little differently (same part before "/", one or two letters more, or one name
+ *   starting with the other). Each line model counts for one plan row only.
+ * → { lines, days, total, noPlanDays, models: [{ date, line, code, model, lineModel, how, plan, actual, met, gap, status }],
+ *     extra: [{ date, line, model, actual }] (actual of models not in the plan) }
  */
-export function scheduleTwoWays({ plans = {}, lines = [], ids = [], start, end }) {
+// CRLW012SMF = CRLW12SMF: a 0 in front of a number is not part of the model
+const noZero = (k) => String(k || '').replace(/(^|[A-Z])0+(?=\d)/g, '$1');
+// the letters a name starts with (its brand); a name that starts with a number has none
+const brandOf = (k) => (String(k || '').match(/^[A-Z]+/) || [''])[0];
+const sameBrand = (a, b) => { const x = brandOf(a), y = brandOf(b); return !x || !y || x.startsWith(y) || y.startsWith(x); };
+// the colour/trim part after the base name: after "/" or "(", or what a long name has after the other's base
+const partsOf = (raw) => { const t = String(raw || '').split(/[/\\(]/); return { base: normModel(t[0]), tail: normModel(t.slice(1).join('')) }; };
+function clash(a, b) {
+  const A = partsOf(a), B = partsOf(b);
+  const tailOf = (X, Y) => X.tail || (Y.base && X.base.endsWith(Y.base) ? '' : (X.base.startsWith(Y.base) && Y.base.length >= 5 && X.base.length - Y.base.length >= 4 ? X.base.slice(Y.base.length) : ''));
+  const ta = tailOf(A, B), tb = tailOf(B, A);
+  return !!(ta && tb && ta !== tb);
+}
+function lcs(a, b) {
+  if (!a || !b) return 0;
+  let prev = new Array(b.length + 1).fill(0);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [0];
+    for (let j = 1; j <= b.length; j++) cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+    prev = cur;
+  }
+  return prev[b.length];
+}
+export function scheduleTwoWays({ plans = {}, lines = [], ids = [], start, end, masterOf = null }) {
   const want = new Set(ids.map(String));
   const madeDLM = new Map(), madeDL = new Map(), namesDL = new Map();
   for (const l of lines || []) {
     if (!want.has(String(l.line))) continue;
-    const names = Object.fromEntries((l.models || []).map((m) => [m.mmId, m.model]));
+    const byId = Object.fromEntries((l.models || []).map((m) => [m.mmId, m]));
     for (const [d, , m, q] of l.dhm || []) {
       if (!inRange(d, start, end) || !(q > 0)) continue;
-      const raw = names[m] || String(m), k = normModel(raw);
-      madeDLM.set(`${d}|${l.line}|${k}`, (madeDLM.get(`${d}|${l.line}|${k}`) || 0) + q);
-      madeDL.set(`${d}|${l.line}`, (madeDL.get(`${d}|${l.line}`) || 0) + q);
-      const dl = `${d}|${l.line}`; if (!namesDL.has(dl)) namesDL.set(dl, new Map()); namesDL.get(dl).set(k, raw);
+      const mm = byId[m] || {}, raw = mm.model || String(m), k = normModel(raw), dl = `${d}|${l.line}`;
+      madeDLM.set(`${dl}|${k}`, (madeDLM.get(`${dl}|${k}`) || 0) + q);
+      madeDL.set(dl, (madeDL.get(dl) || 0) + q);
+      if (!namesDL.has(dl)) namesDL.set(dl, new Map());
+      namesDL.get(dl).set(k, { raw, company: mm.companyTitle || mm.company || '', modelCode: mm.modelCode || '' });
     }
   }
-  // 09-12-2026 (plant: line 2 showed 0 of 400 for WTT90UDX/BKGR4KGTD while the line made WTT90UDXG/BKGR4KGTD): a plan
-  // model written a little differently from the line's own name still finds its pieces — same part before "/" (with or
-  // without one extra letter), or one name starting with the other; each line model counts for one plan row only
   const baseOf = (x) => normModel(String(x || '').split(/[/\\(]/)[0]);
+  const idOf = (x) => { try { return masterOf ? masterOf(x)?.id ?? null : null; } catch { return null; } };
   const used = new Set();
-  const gotOf = (d, l, model, fuzzy) => {
-    const dl = `${d}|${l}`, k = normModel(model);
-    if (!fuzzy) { if (madeDLM.has(`${dl}|${k}`) && !used.has(`${dl}|${k}`)) { used.add(`${dl}|${k}`); return { qty: madeDLM.get(`${dl}|${k}`), as: null }; } return null; }
-    const b = baseOf(model);
-    for (const [mk, raw] of namesDL.get(dl) || []) {
-      if (used.has(`${dl}|${mk}`)) continue;
-      const mb = baseOf(raw);
-      const near = (b.length >= 5 && mb.length >= 5 && (mb === b || (mb.startsWith(b) && mb.length - b.length <= 2) || (b.startsWith(mb) && b.length - mb.length <= 2))) || (k.length >= 6 && mk.length >= 6 && (mk.startsWith(k) || k.startsWith(mk)));
-      if (near) { used.add(`${dl}|${mk}`); return { qty: madeDLM.get(`${dl}|${mk}`), as: raw }; }
+  const take = (dl, mk) => { used.add(`${dl}|${mk}`); return madeDLM.get(`${dl}|${mk}`) || 0; };
+  const findIn = (dl, r, tier) => {
+    const k = normModel(r.model);
+    if (tier === 1) return madeDLM.has(`${dl}|${k}`) && !used.has(`${dl}|${k}`) ? { qty: take(dl, k), as: null, how: 'same name' } : null;
+    if (tier === 2) {
+      const want2 = idOf({ model: r.model, company: r.customer, modelCode: r.code });
+      if (want2 == null) return null;
+      for (const [mk, x] of namesDL.get(dl) || []) if (!used.has(`${dl}|${mk}`) && idOf({ model: x.raw, company: x.company, modelCode: x.modelCode }) === want2) return { qty: take(dl, mk), as: x.raw, how: r.code ? 'SAP code → Model master' : 'Model master' };
+      return null;
     }
-    return { qty: 0, as: null };
+    // similar name: the closest line model wins (longest run of the same letters in order), not the first one seen
+    const b = baseOf(r.model), kz = noZero(k);
+    let best = null;
+    for (const [mk, x] of namesDL.get(dl) || []) {
+      if (used.has(`${dl}|${mk}`)) continue;
+      const mb = baseOf(x.raw), mz = noZero(mk);
+      const near = (b.length >= 5 && mb.length >= 5 && (mb === b || (mb.startsWith(b) && mb.length - b.length <= 2) || (b.startsWith(mb) && b.length - mb.length <= 2))) || (kz.length >= 6 && mz.length >= 6 && (mz.startsWith(kz) || kz.startsWith(mz)))
+        || (b.length >= 6 && mb.length >= 6 && (b.endsWith(mb) || mb.endsWith(b)));   // WTT80DBLG/… = 80DBLG/… (the brand letters left out on the line)
+      if (clash(r.model, x.raw)) continue;   // WTT12UEA/…5GTDA and WTT12UEA/…4PTDA are two colours of one machine, not the same model
+      const l = lcs(kz, mz), score = l / Math.max(kz.length, mz.length);
+      const ok = near || (l >= 8 && score >= 0.6 && sameBrand(kz, mz));
+      if (!ok) continue;
+      const q = madeDLM.get(`${dl}|${mk}`) || 0, plan = num(r.plan);
+      if (!best || score > best.score + 1e-9 || (Math.abs(score - best.score) < 1e-9 && Math.abs(q - plan) < Math.abs(best.q - plan))) best = { mk, x, score, q };
+    }
+    if (best) return { qty: take(dl, best.mk), as: best.x.raw, how: 'similar name' };
+    return null;
   };
-  const days = [], byLine = new Map(), planned = new Set();
+  const days = [], byLine = new Map(), planned = new Set(), models = [];
   for (const [d, p] of Object.entries(plans || {})) {
     if (!inRange(d, start, end) || !p) continue;
-    const per = new Map();
-    const rowsP = (p.rows || []).filter((r) => want.has(String(r.line)) && num(r.plan) > 0);
-    const exact = rowsP.map((r) => gotOf(d, String(r.line), r.model, false));   // same names first, then the near ones
-    rowsP.forEach((r, i) => { if (!exact[i]) exact[i] = gotOf(d, String(r.line), r.model, true); });
-    for (const [i, r] of rowsP.entries()) {
-      const l = String(r.line), q = num(r.plan);
-      const g = exact[i], got = g.qty || 0;
-      const o = per.get(l) || { date: d, line: l, plan: 0, met: 0, short: [], alias: [] };
-      o.plan += q; o.met += Math.min(q, got);
-      if (g.as) o.alias.push({ plan: r.model, line: g.as });
-      if (got < q) o.short.push({ model: r.model, plan: q, made: got });
-      per.set(l, o);
+    // the same model twice in one line's plan (backlog and fresh on two rows) is one plan row with both quantities
+    const merged = new Map();
+    for (const r of p.rows || []) {
+      if (!want.has(String(r.line)) || !(num(r.plan) > 0)) continue;
+      const key = `${r.line}|${normModel(r.code) || normModel(r.model)}`;
+      const o = merged.get(key); if (o) { o.plan = num(o.plan) + num(r.plan); o.rows += 1; } else merged.set(key, { ...r, plan: num(r.plan), rows: 1 });
     }
+    const rowsP = [...merged.values()];
+    const got = rowsP.map(() => null);
+    for (const tier of [1, 2, 3]) rowsP.forEach((r, i) => { if (!got[i]) got[i] = findIn(`${d}|${r.line}`, r, tier); });
+    const per = new Map();
+    rowsP.forEach((r, i) => {
+      const l = String(r.line), q = num(r.plan), g = got[i] || { qty: 0, as: null, how: '' }, a = g.qty || 0;
+      const o = per.get(l) || { date: d, line: l, plan: 0, met: 0, short: [], alias: [] };
+      o.plan += q; o.met += Math.min(q, a);
+      if (g.as && normModel(g.as) !== normModel(r.model)) o.alias.push({ plan: r.model, line: g.as });
+      if (a < q) o.short.push({ model: r.model, plan: q, made: a });
+      per.set(l, o);
+      models.push({ date: d, line: l, code: r.code || '', customer: r.customer || '', model: r.model, lineModel: g.as || (a ? r.model : ''), how: g.how, plan: q, actual: a, met: Math.min(q, a), gap: a - q,
+        status: !a ? 'Not made' : a < q ? 'Short' : a > q ? 'Over' : 'Met' });
+    });
     for (const o of per.values()) {
       planned.add(`${d}|${o.line}`);
       o.made = madeDL.get(`${d}|${o.line}`) || 0;
@@ -167,10 +217,15 @@ export function scheduleTwoWays({ plans = {}, lines = [], ids = [], start, end }
       x.plan += o.plan; x.made += o.made; x.met += o.met; x.days += 1; byLine.set(o.line, x);
     }
   }
+  // actual of the line's models that no plan row took, on the days with a plan
+  const extra = [];
+  for (const dl of planned) for (const [mk, x] of namesDL.get(dl) || []) if (!used.has(`${dl}|${mk}`)) { const [date, line] = dl.split('|'); extra.push({ date, line, model: x.raw, actual: madeDLM.get(`${dl}|${mk}`) || 0 }); }
+  extra.sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line) || b.actual - a.actual);
   days.sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line));
+  models.sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line) || (a.actual / a.plan) - (b.actual / b.plan));
   const ln = [...byLine.values()].sort((a, b) => Number(a.line) - Number(b.line)).map((x) => ({ ...x, qtyPct: pct(x.made, x.plan), mixPct: pct(x.met, x.plan) }));
   const t = ln.reduce((a, x) => ({ plan: a.plan + x.plan, made: a.made + x.made, met: a.met + x.met }), { plan: 0, made: 0, met: 0 });
   const noPlanDays = [...madeDL.entries()].filter(([k]) => !planned.has(k)).map(([k, made]) => { const [date, line] = k.split('|'); return { date, line, made }; })
     .sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line));
-  return { lines: ln, days, total: { ...t, qtyPct: pct(t.made, t.plan), mixPct: pct(t.met, t.plan) }, noPlanDays };
+  return { lines: ln, days, total: { ...t, qtyPct: pct(t.made, t.plan), mixPct: pct(t.met, t.plan) }, noPlanDays, models, extra };
 }

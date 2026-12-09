@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { rs } from '../utils/lossCost';
 
 /**
@@ -189,7 +189,51 @@ export function ScheduleTab({ S, loading }) {
           </tbody>
         </table>
       </div>
+      <ModelTable S={S} />
       {S.noPlanDays.length > 0 && <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900"><b>Actual without a plan (not in the adherence):</b> {S.noPlanDays.map((x) => `${dmy(x.date)} Line ${x.line} — ${nf(x.made)} qty`).join(' · ')}</p>}
+    </div>
+  );
+}
+
+/** 09-12-2026 (plant: "proper table — plan mein tha kya, meet ki ya nahi"): every plan row with its actual and status */
+const ST = { Met: 'bg-emerald-100 text-emerald-800', Over: 'bg-sky-100 text-sky-800', Short: 'bg-amber-100 text-amber-900', 'Not made': 'bg-red-100 text-red-800', 'Not in plan': 'bg-slate-200 text-slate-700' };
+function ModelTable({ S }) {
+  const [f, setF] = useState('all');
+  const [q, setQ] = useState('');
+  const rows = useMemo(() => [...S.models, ...S.extra.map((x) => ({ date: x.date, line: x.line, code: '', model: '—', lineModel: x.model, how: '', plan: 0, actual: x.actual, met: 0, gap: x.actual, status: 'Not in plan' }))], [S]);
+  const cnt = useMemo(() => { const c = {}; for (const r of rows) c[r.status] = (c[r.status] || 0) + 1; return c; }, [rows]);
+  const shown = rows.filter((r) => (f === 'all' || r.status === f) && (!q || `${r.code} ${r.model} ${r.lineModel} ${r.customer || ''}`.toLowerCase().includes(q.toLowerCase())));
+  return (
+    <div className="flex flex-col gap-2" data-testid="lc-sched-models">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <b className="mr-1 text-fs-14 text-slate-800">Model by model — was it in the plan, was the plan met</b>
+        {['all', 'Met', 'Over', 'Short', 'Not made', 'Not in plan'].map((k) => (k === 'all' || cnt[k]) && (
+          <button key={k} type="button" aria-pressed={f === k} onClick={() => setF(k)} className={`h-7 rounded-md px-2 text-fs-12 font-bold ${f === k ? 'bg-[#1F3864] text-white' : `border border-slate-300 ${ST[k] || 'bg-white text-slate-700'}`}`}>{k === 'all' ? `All ${rows.length}` : `${k} ${cnt[k]}`}</button>
+        ))}
+        <input className="ml-auto h-7 w-60 rounded-md border border-slate-300 px-2 text-fs-12" placeholder="Search SAP code / model" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the models" />
+      </div>
+      <div className="overflow-auto" style={{ maxHeight: 420 }}>
+        <table className="w-full border-collapse text-fs-13">
+          <thead><tr>{['Date', 'Line', 'SAP code', 'Model in the plan', 'Model on the line (scans)', 'Found by', 'Plan', 'Actual', 'Gap', 'Status'].map((h, i) => <th key={h} className={`${th} ${i >= 6 && i <= 8 ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
+          <tbody>
+            {shown.map((r, i) => (
+              <tr key={i} data-status={r.status}>
+                <td className={`${td} font-mono`}>{dmy(r.date)}</td><td className={td}>L{r.line}</td>
+                <td className={`${td} font-mono text-fs-12`}>{r.code || '—'}</td>
+                <td className={`${td} font-bold`}>{r.model}</td>
+                <td className={`${td} ${r.lineModel && r.lineModel !== r.model ? 'text-amber-800' : ''}`}>{r.lineModel || <span className="text-slate-400">not made</span>}</td>
+                <td className={`${td} text-fs-12 text-slate-500`}>{r.how || '—'}</td>
+                <td className={`${td} text-right font-mono`}>{r.plan ? nf(r.plan) : '—'}</td>
+                <td className={`${td} text-right font-mono font-bold`}>{nf(r.actual)}</td>
+                <td className={`${td} text-right font-mono ${r.gap < 0 ? 'text-red-700' : r.gap > 0 ? 'text-sky-700' : 'text-emerald-700'}`}>{r.gap > 0 ? '+' : r.gap < 0 ? '−' : ''}{nf(Math.abs(r.gap))}</td>
+                <td className={td}><span className={`rounded px-1.5 py-0.5 text-fs-11 font-extrabold ${ST[r.status]}`}>{r.status}</span></td>
+              </tr>
+            ))}
+            {!shown.length && <tr><td colSpan={10} className={`${td} text-slate-500`}>No model here.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-fs-12 text-slate-500">Found by: same name · SAP code → Model master (the plan's SAP code and the line's model are the same master model) · similar name. Over = actual more than the plan of that model (it does not count in the model mix above its plan). Not in plan = made on a day with a plan, but no plan row has it.</p>
     </div>
   );
 }

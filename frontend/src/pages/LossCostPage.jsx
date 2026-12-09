@@ -18,6 +18,8 @@ import { api } from '../api';
 import { useSharedState } from '../utils/sharedFilter';
 import { ManpowerTab, UphTab, ScheduleTab } from '../components/LossTabs';
 import { scheduleTwoWays } from '../utils/prodBoard';
+import { loadMaster } from '../hooks/useAutoTargets';
+import { masterAnyFor } from '../utils/targetMethods';
 /**
  * 30-11-2026: "Loss in ₹" — every loss of the lines turned into rupees on one screen:
  * availability (idle time), performance (speed loss) and quality (rework, dismantle, rejection), line by line,
@@ -158,7 +160,10 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
     Promise.allSettled(days.map((d) => api.olePlan(d))).then((rs2) => { if (off) return; const o = {}; rs2.forEach((r, i) => { if (r.status === 'fulfilled' && r.value?.plan) o[days[i]] = r.value.plan; }); setPlans(o); });
     return () => { off = true; };
   }, [mtab, plansKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const S = useMemo(() => (plans && D.al ? scheduleTwoWays({ plans, lines: D.al.lines || [], ids: IDS, start: range.start, end: range.end }) : null), [plans, D.al, IDS, range.start, range.end]);
+  // 09-12-2026: a plan row finds the line's model also through its SAP code and the Model master (read with the plans)
+  const [mAt, setMAt] = useState(null);
+  useEffect(() => { if (mtab !== 'sched') return; loadMaster().then((a) => setMAt(a || 'x')).catch(() => setMAt('x')); }, [mtab]);
+  const S = useMemo(() => (plans && D.al && mAt ? scheduleTwoWays({ plans, lines: D.al.lines || [], ids: IDS, start: range.start, end: range.end, masterOf: masterAnyFor }) : null), [plans, D.al, IDS, range.start, range.end, mAt]);
   const [open, setOpen] = useState(null);   // a line clicked → its day-by-day calculation
   const [treeOpen, setTreeOpen] = useState(() => new Set());   // 01-12-2026: the opened rows of the bifurcation ('all' = every row)
   const [treeMore, setTreeMore] = useState(() => new Set());
@@ -217,7 +222,7 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
           </>}
           {mtab === 'mp' && <section className={card} aria-label="Manpower actual vs standard"><ManpowerTab X={X} setups={D.ent.setup} rate={X.rate} /></section>}
           {mtab === 'uph' && <section className={card} aria-label="UPH"><UphTab X={X} /></section>}
-          {mtab === 'sched' && <section className={card} aria-label="Schedule adherence"><ScheduleTab S={S} loading={!plans} /></section>}
+          {mtab === 'sched' && <section className={card} aria-label="Schedule adherence"><ScheduleTab S={S} loading={!plans || !mAt} /></section>}
           {mtab === 'pl' && <>
           <section className={card} aria-label="Profit and loss matrix line by line">
               <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">Profit &amp; loss matrix · line × kind <span className="ml-2 text-fs-12 font-bold"><span style={{ color: '#047857' }}>Profit</span> · <span style={{ color: '#B91C1C' }}>Loss</span></span> <span className="ml-2 text-fs-12 font-semibold text-slate-500">click a line for its day-by-day calculation</span></h3>

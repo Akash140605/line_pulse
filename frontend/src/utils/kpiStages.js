@@ -53,12 +53,13 @@ export function ftyRows(days, ids, stations = [], kpi = {}) {
     const stages = [0, 0, 0, 0, 0, 0]; let defects = 0; let dis = 0;
     for (const r of rows) {
       const e = r.e || normEntry(r.entry);
-      // 30-11-2026: "Dismantle" of the plant's FPY sheet = the PART (IQC) defects of the day (checked on 6, 13 and 14 Nov)
-      for (const x of [...(e.rejects || []), ...(e.rework || [])]) { const n = Number(x.qty) || 0; defects += n; if (isPartCat(x.cat)) dis += n; const s = st(x.station); if (s != null) stages[s] += n; }
+      // 09-12-2026 (plant: "Line 3 pe dismantle 4 aaye hain, yahan 16"): Dismantle = the pieces marked dismantled on the
+      // rework / rejection rows (as Daily CAPA and the Quality card) — no longer the Part (IQC) defects (30-11-2026)
+      for (const x of [...(e.rejects || []), ...(e.rework || [])]) { const n = Number(x.qty) || 0; defects += n; dis += Math.min(n, Math.max(0, Number(x.dismantle) || 0)); const s = st(x.station); if (s != null) stages[s] += n; }
     }
     const fpy = stages.map((n) => 1 - n / qty);
     const k = KPI_LINES.find((x) => x.line === String(l));
-    out.push({ date: d.date, line: String(l), label: k?.label || `Line-${l}`, qty, defects, dismantle: kpi?.[`${d.date}|${l}`]?.dismantle ?? (dis || null), stages, fpy, rty: fpy.reduce((a, v) => a * v, 1) });
+    out.push({ date: d.date, line: String(l), label: k?.label || `Line-${l}`, qty, defects, dismantle: dis > 0 ? dis : (kpi?.[`${d.date}|${l}`]?.dismantle ?? null), stages, fpy, rty: fpy.reduce((a, v) => a * v, 1) });
   }
   return out;
 }

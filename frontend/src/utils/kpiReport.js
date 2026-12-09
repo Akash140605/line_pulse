@@ -22,7 +22,7 @@ import { zipStored, colName } from './xlsxWriter';
 import { KPI_STYLES, KPI_THEME, KPI_SHEETS } from './kpiTemplate';
 
 export { KPI_LINES, KPI_STAGES, stageOf } from './kpiStages';
-import { KPI_LINES, KPI_STAGES, stageOf, isPartCat } from './kpiStages';
+import { KPI_LINES, KPI_STAGES, stageOf } from './kpiStages';
 const RTY_TARGET = 97;
 const PLANT = 'Washing Machine Unit Dehradun';
 
@@ -67,7 +67,7 @@ export function kpiDays({ R, setups = {}, targetsOf, shiftOf, stations = [], tod
       const why = new Map();
       for (const r of rows) {
         const e = r.e || normEntry(r.entry);
-        for (const x of [...e.rejects, ...e.rework]) { const n = Number(x.qty) || 0; defects += n; if (isPartCat(x.cat)) dismantled += n;   /* 30-11-2026: FPY sheet "Dismantle" = Part defects */ const s = stageOfEntry(x); if (s != null) stages[s] += n; }
+        for (const x of [...e.rejects, ...e.rework]) { const n = Number(x.qty) || 0; defects += n; dismantled += Math.min(n, Math.max(0, Number(x.dismantle) || 0));   /* 09-12-2026: Dismantle = the pieces marked dismantled (was: Part defects) */ const s = stageOfEntry(x); if (s != null) stages[s] += n; }
         for (const x of [...e.losses, ...e.stops]) { const k = x.reason || 'Not given'; why.set(k, (why.get(k) || 0) + (Number(x.min) || 0)); }
       }
       const rty = stages.reduce((a, n) => a * (1 - n / qty), 1);

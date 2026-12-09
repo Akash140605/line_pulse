@@ -678,6 +678,20 @@ export function hourPlanShares(r, tg) {
 }
 /** 02-12-2026: a model's actual cycle in one hour from the scans (s per piece) — null when the answer has no scan gaps for it */
 export const scanCycleOf = (x) => (Number(x?.gapN) > 0 && Number(x?.gapSec) > 0 ? Number(x.gapSec) / Number(x.gapN) : null);
+/** 09-12-2026: numbers rounded to steps of `unit` so that the rounded ones add up to the rounded total (largest remainder) —
+ *  a table's rows then add up to the total it shows (plant testing #7 / #8: 0.42 h of models under 0.43 h) */
+export function fitWhole(vals, unit = 1, total = null) {
+  const raw = (vals || []).map((v) => Math.max(0, Number(v) || 0) / unit);
+  const base = raw.map((v) => Math.floor(v + 1e-9));
+  const want = total != null ? Math.round(Math.max(0, Number(total) || 0) / unit) : Math.round(raw.reduce((a, v) => a + v, 0));
+  let left = want - base.reduce((a, v) => a + v, 0);
+  const order = raw.map((v, i) => [v - base[i], i]).sort((p, q) => q[0] - p[0]);
+  for (let k = 0; left > 0 && order.length; k = (k + 1) % order.length) { base[order[k][1]] += 1; left -= 1; }
+  for (let k = order.length - 1; left < 0 && k >= 0; k -= 1) { const i = order[k][1]; if (base[i] > 0) { base[i] -= 1; left += 1; } }
+  return base.map((v) => v * unit);
+}
+/** minutes shown as hours (0.01 h steps) that add up to the shown total: → minutes rounded to 0.6-min steps */
+export const fitHours = (mins, totalMin = null) => (CFG.timeFmt === 'hm' ? fitWhole(mins, 1, totalMin) : fitWhole(mins, 0.6, totalMin));
 export function modelPerf(R, ids) {
   const m = new Map();
   const keyOf = (l, x) => `${l}|${x.model || `#${x.mmId}`}`;
@@ -689,18 +703,24 @@ export function modelPerf(R, ids) {
   // The totals are the same (Σ of the hours' run-time plans = the line's Plan Target Qty).
   const planOf = new Map();
   const add = (k, v) => planOf.set(k, (planOf.get(k) || 0) + v);
+  // 09-12-2026 (plant testing #11: "card Plan Target 1,665, the models add up to 1,584"): each model's share of the hour's
+  // Plan Target as the HPR (idle minutes in) too — the models' Plan Targets add up to the card's Plan Target Qty
+  const shiftOf = new Map();
+  const addS = (k, v) => shiftOf.set(k, (shiftOf.get(k) || 0) + v);
   const cyc0 = new Map(), planned = new Set();   // 02-12-2026: actual time by the plan shares (model → { sec, qty }) and the model-hours it covers
   const tgCyc = new Map();   // 02-12-2026: the cycle the day plan used (a model without std: the line's average of the day) — shown as its Std
+  const linePlan = new Map();   // 09-12-2026: the line's Plan Target (as its card) — an hour's plan no model took stays on its own row
   for (const d of R?.days || []) for (const l of ids) {
     const B = d.byLine?.[l]; if (!B) continue;
     const tg = B.plan?.targets || {};
     for (const r of B.rows || []) {
       if (r.future || r.closed) continue;
+      linePlan.set(String(l), (linePlan.get(String(l)) || 0) + (Number(r.shiftPlanQty) || 0) + (Number(r.extraPlanQty) || 0));
       // 01-12-2026: an extra hour's target = its pieces, model by model (as the line's Plan Target Qty)
       if (r.extraPlanQty > 0) {
         for (const x of r.models || []) {
           const q = Number(x.quantity) || 0; if (!q) continue;
-          add(keyOf(l, x), q);
+          add(keyOf(l, x), q); addS(keyOf(l, x), q);
           // target = its pieces: it is on its cycle in this hour (the overtime does not move Performance)
           const cyc = Number(x.std) > 0 ? Number(x.std) : targetOf(tg, x.mmId);
           if (cyc > 0) { const k = keyOf(l, x), c = cyc0.get(k) || { sec: 0, qty: 0 }; c.sec += q * cyc; c.qty += q; cyc0.set(k, c); planned.add(`${d.date}|${l}|${r.hour}|${x.mmId}`); }
@@ -711,7 +731,7 @@ export function modelPerf(R, ids) {
       for (const { x, q, cyc, t } of hourPlanShares(r, tg)) {
         const k = keyOf(l, x);
         if (!tgCyc.has(k)) tgCyc.set(k, targetOf(tg, x.mmId));
-        add(k, t);
+        add(k, t); addS(k, (t * r.shiftPlanQty) / r.planQty);
         // its actual time in the hour = its share × its cycle (Achieved and Var. agree, see hourPlanShares)
         const c = cyc0.get(k) || { sec: 0, qty: 0 }; c.sec += t * cyc; c.qty += q; cyc0.set(k, c);
         planned.add(`${d.date}|${l}|${r.hour}|${x.mmId}`);
@@ -755,8 +775,12 @@ export function modelPerf(R, ids) {
     // a model with fewer than FEW_PCS pieces has no real cycle — its "actual" is only its share of the hour,
     // so its Actual CT / Var. / Target vs Actual are not judged (shown greyed, at the end); its time still counts in the totals
     const few = o.qty < fewPcsBelow();
-    return { ...o, std, act, target, short: target == null ? null : o.qty - target, ach: target ? o.qty / target : null, var: std && act ? (act - std) / std : null, lostMin, few, actSrc: scan ? 'scan' : 'share' };
+    const plan = shiftOf.get(o.key) > 0 ? shiftOf.get(o.key) : null;
+    return { ...o, std, act, target, plan, short: target == null ? null : o.qty - target, ach: target ? o.qty / target : null, var: std && act ? (act - std) / std : null, lostMin, few, actSrc: scan ? 'scan' : 'share' };
   }).sort((a, b) => (a.few - b.few) || ((b.lostMin ?? -1e9) - (a.lostMin ?? -1e9)));
+  // 09-12-2026: the plan of the hours no model could take (the line stood the whole hour, or no model with a cycle ran)
+  const rest = {};   // line → the plan of those hours (not a model row: rows.noModelPlan)
+  for (const [l, lp] of linePlan) { const got = rows.filter((x) => x.line === l).reduce((a, x) => a + (x.plan || 0), 0); if (lp - got >= 0.01) rest[l] = lp - got; }
   // whole pieces per line by the largest remainder: the models' targets add up exactly to the line's plan
   const byLine = new Map();
   for (const x of rows) { const a = byLine.get(x.line) || []; a.push(x); byLine.set(x.line, a); }
@@ -767,7 +791,14 @@ export function modelPerf(R, ids) {
     let left = sum - base.reduce((a, v) => a + v, 0);
     has.map((x, i) => [x.target - base[i], i]).sort((p, q) => q[0] - p[0]).forEach(([, i]) => { if (left > 0) { base[i] += 1; left -= 1; } });
     has.forEach((x, i) => { x.target = base[i] > 0 ? base[i] : null; x.short = x.target == null ? null : x.qty - x.target; x.ach = x.target ? x.qty / x.target : null; });
+    // the Plan Target in whole pieces the same way; Short / Excess against it (as the card and the HPR)
+    const hp = list.filter((x) => x.plan != null), l0 = list[0].line;
+    const pb = fitWhole([...hp.map((x) => x.plan), rest[l0] || 0]);
+    hp.forEach((x, i) => { x.plan = pb[i] > 0 ? pb[i] : null; });
+    if (rest[l0] != null) rest[l0] = pb[hp.length];
   }
+  for (const l of Object.keys(rest)) if (!byLine.has(l)) rest[l] = Math.round(rest[l]);
+  rows.noModelPlan = Object.fromEntries(Object.entries(rest).filter(([, v]) => v > 0));
   return rows;
 }
 

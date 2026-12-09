@@ -1,5 +1,5 @@
 import React from 'react';
-import { hm, hm2, okFrom, watchFrom, planTargetOf, goodOf, oleConfig, inQtyOf, shiftTargetOf } from '../utils/ole';
+import { hm, hm2, okFrom, watchFrom, planTargetOf, goodOf, oleConfig, inQtyOf } from '../utils/ole';
 import MesDrawer from './MesDrawer';
 import { nf, Gauge, band } from './OleParts';
 
@@ -67,7 +67,7 @@ export function Factor({ k = null, name, value, formula, rows, lossName, loss, w
 }
 
 /** 26-11-2026: the Quality formula as counted (OLE setup: rework counts — the default — or rejections only) */
-const qFormula = () => (oleConfig().qMode === 'rej' ? '(Actual − Rejected) ÷ Actual Qty' : '(Actual − Rework − Rejected) ÷ Actual Qty');
+const qFormula = () => (oleConfig().qMode === 'rej' ? '(Actual − Rejected) ÷ Actual Qty' : '(Actual − Rework) ÷ Actual Qty');
 /** opens the stage-wise FPY window (StageFpyHost, mounted once on the page) */
 export const openStages = (t) => { try { window.dispatchEvent(new CustomEvent('lp:stage-fpy', { detail: t })); } catch { /* old browser */ } };
 
@@ -192,7 +192,9 @@ const fpQty = (t) => Math.max(0, (t?.qty || 0) - (t?.fpyBad != null ? t.fpyBad :
 export function factorsOf(t, zero = false) {
   const target = planTargetOf(t) ?? (zero ? 0 : null);   // 25-11-2026: the HPR / SAWM KPI plan (run time: idle minutes out)
   // 08-12-2026 (plant testing): Plan Target Qty = the HPR's target (Performance % still on the run-time target)
-  const planT = shiftTargetOf(t) ?? target;
+  // 09-12-2026 (plant: "run time ke according hi dikhao plan target qty, 3 row hi rakho"): the run-time target is the
+  // Plan Target Qty — Actual ÷ it = Performance %, Short / Excess against it
+  const planT = target;
   return [
     { k: 'A', name: 'Availability', value: t.A, formula: 'Run Time ÷ Planned Time', lossName: 'Availability Loss', loss: t.A == null ? null : 1 - t.A,
       rows: [['Planned Time', hrs(t.plannedMin)], ['Run Time', hrs(t.actualMin)], ['Idle Time', hm2(Math.max(0, Number(t.lossMin) || 0)), t.lossMin ? 'text-[#C00000]' : '']] },
@@ -202,7 +204,6 @@ export function factorsOf(t, zero = false) {
       // 09-12-2026 (plant: "card 1,689 vs hour table 1,608 — match nahi"): the run-time target shown too when it differs —
       // Performance % = Actual ÷ it; Short / Excess stays against the Plan Target (as the HPR)
       rows: [['Plan Target Qty', planT == null ? '—' : nf(planT)],
-        ...(target != null && planT != null && target !== planT && oleConfig().pMode === 'run' ? [['Target (run time)', <span key="rt" title="Plan Target × Run Time ÷ Planned Time — idle minutes out; Performance % = Actual Qty ÷ this">{nf(target)}</span>, 'text-[#555]']] : []),
         ['Actual Qty', nf(t.qty)],
         // 09-12-2026 (plant: "of which 08–09 hata do"): the 08–09 pieces stay in Actual Qty, no row of their own
         ['Short / Excess', planT == null ? '—' : signed(inQtyOf(t) - planT), planT != null && inQtyOf(t) < planT ? 'text-[#C00000]' : 'text-[#138A36]']] },

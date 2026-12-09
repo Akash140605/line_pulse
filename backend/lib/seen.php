@@ -28,9 +28,34 @@ function seen_touch(?array $me): void
         $row = ['ip' => $ip, 'user' => $user, 'display' => mb_substr((string)($me['display'] ?? $user), 0, 40), 'role' => (string)($me['role'] ?? ''),
             'ua' => mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200), 'remote' => function_exists('store_remote') && store_remote(),
             'at' => function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'), 't' => time(), 'first' => $old['first'] ?? date('Y-m-d H:i:s'), 'users' => $users,
-            'hits' => (int)($old['hits'] ?? 0) + 1];
+            'hits' => (int)($old['hits'] ?? 0) + 1] + (isset($old['geo']) && is_array($old['geo']) ? ['geo' => $old['geo']] : []);
         @file_put_contents($f, json_encode($row, JSON_UNESCAPED_UNICODE), LOCK_EX);
     } catch (Throwable $e) { /* never in the way of a request */ }
+}
+
+/** 09-12-2026 (plant: "current latitude longitude ke according"): where this PC's browser says it is — only a page on
+ *  https (the remote link) or localhost may ask the browser; kept on the PC's own note (data/seen) with the login. */
+function seen_geo_clean($in): ?array
+{
+    if (!is_array($in)) return null;
+    $lat = $in['lat'] ?? null; $lon = $in['lon'] ?? null; $acc = $in['acc'] ?? null;
+    if (!is_numeric($lat) || !is_numeric($lon)) return null;
+    $lat = (float)$lat; $lon = (float)$lon;
+    if ($lat < -90 || $lat > 90 || $lon < -180 || $lon > 180 || ($lat == 0.0 && $lon == 0.0)) return null;
+    return ['lat' => round($lat, 6), 'lon' => round($lon, 6), 'acc' => is_numeric($acc) ? max(0, min(100000, (int)round((float)$acc))) : null];
+}
+function seen_geo_put(?array $me, array $geo, string $ip): bool
+{
+    if (!$me || $ip === '') return false;
+    if (!is_dir(seen_dir()) && !@mkdir(seen_dir(), 0775, true) && !is_dir(seen_dir())) return false;
+    $f = seen_file($ip);
+    $old = is_file($f) ? (json_decode((string)@file_get_contents($f), true) ?: []) : [];
+    $user = (string)($me['user'] ?? '');
+    $now = function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s');
+    $row = $old + ['ip' => $ip, 'user' => $user, 'display' => mb_substr((string)($me['display'] ?? $user), 0, 40), 'role' => (string)($me['role'] ?? ''),
+        'ua' => mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200), 'remote' => function_exists('store_remote') && store_remote(), 'at' => $now, 't' => time(), 'first' => $now, 'users' => [$user], 'hits' => 1];
+    $row['geo'] = $geo + ['at' => $now, 'user' => $user];
+    return @file_put_contents($f, json_encode($row, JSON_UNESCAPED_UNICODE), LOCK_EX) !== false;
 }
 
 /** every IP seen: [{ip, user, display, role, ua, remote, at, ago (seconds), first, users, hits}] newest first */
@@ -56,7 +81,8 @@ function seen_map_clean($in): array
     $places = [];
     foreach ((array)($in['places'] ?? []) as $ip => $x) {
         $ip = $t($ip, 45); if ($ip === '' || !preg_match('/^[0-9A-Fa-f:.]+$/', $ip) || !is_array($x)) continue;
-        $places[$ip] = ['name' => $t($x['name'] ?? '', 40), 'note' => $t($x['note'] ?? '', 80)] + (isset($x['x'], $x['y']) && is_numeric($x['x']) && is_numeric($x['y']) ? ['x' => $p($x['x']), 'y' => $p($x['y'])] : []);
+        $places[$ip] = ['name' => $t($x['name'] ?? '', 40), 'note' => $t($x['note'] ?? '', 80)] + (isset($x['x'], $x['y']) && is_numeric($x['x']) && is_numeric($x['y']) ? ['x' => $p($x['x']), 'y' => $p($x['y'])] : [])
+            + (($g = seen_geo_clean($x)) ? ['lat' => $g['lat'], 'lon' => $g['lon']] : []);
         if (count($places) >= 300) break;
     }
     $zones = [];
@@ -64,7 +90,11 @@ function seen_map_clean($in): array
         if (!is_array($z)) continue;
         $name = $t($z['name'] ?? '', 30); if ($name === '') continue;
         $zones[] = ['id' => $t($z['id'] ?? ('z' . $i), 20) ?: 'z' . $i, 'name' => $name, 'x' => $p($z['x'] ?? 0), 'y' => $p($z['y'] ?? 0), 'w' => max(3.0, $p($z['w'] ?? 20)), 'h' => max(3.0, $p($z['h'] ?? 20)),
-            'color' => preg_match('/^#[0-9A-Fa-f]{6}$/', (string)($z['color'] ?? '')) ? (string)$z['color'] : '#1F3864'];
+            'color' => preg_match('/^#[0-9A-Fa-f]{6}$/', (string)($z['color'] ?? '')) ? (string)$z['color'] : '#1F3864']
+            + (($g = seen_geo_clean($z)) ? ['lat' => $g['lat'], 'lon' => $g['lon']] : []);
     }
-    return ['places' => (object)$places, 'zones' => $zones];
+    // the real map (latitude / longitude): its centre, zoom and look
+    $c = seen_geo_clean($in['geo'] ?? null);
+    $geo = $c ? ['lat' => $c['lat'], 'lon' => $c['lon'], 'zoom' => max(3, min(19, (int)($in['geo']['zoom'] ?? 17))), 'style' => ($in['geo']['style'] ?? '') === 'street' ? 'street' : 'sat'] : null;
+    return ['places' => (object)$places, 'zones' => $zones] + ($geo ? ['geo' => $geo] : []);
 }

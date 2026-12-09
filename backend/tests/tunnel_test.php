@@ -45,5 +45,6 @@ ok('a process number that is not a number is never alive', !tunnel_pid_alive('ab
 ok('remote door, saving switched off: only login / log out and activity notes', store_remote_may_post('auth.php', false) && store_remote_may_post('activity.php', false) && !store_remote_may_post('ole.php', false) && !store_remote_may_post('rca.php', false));
 ok('remote door, saving switched on: the app\'s data may be saved', store_remote_may_post('ole.php', true) && store_remote_may_post('rca.php', true) && store_remote_may_post('files.php', true));
 ok('the tunnel itself is never managed from outside', !store_remote_may_post('tunnel.php', true) && !store_remote_may_post('tunnel.php', false));
+ok('remote door: a PC may always send its own place (geo.php, 09-12-2026)', store_remote_may_post('geo.php', false));
 echo $fail ? "tunnel_test: $fail FAILED\n" : "tunnel_test: ALL OK\n";
 exit($fail ? 1 : 0);

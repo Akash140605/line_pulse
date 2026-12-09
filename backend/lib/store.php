@@ -298,7 +298,8 @@ function store_remote_write(): bool
 }
 function store_remote_may_post(string $script, bool $writeOn): bool
 {
-    if (in_array($script, ['auth.php', 'activity.php'], true)) return true;   // a login / log out and the activity notes: always
+    // a login / log out, the activity notes and (09-12-2026) a PC's own place for the PC & IP map: always
+    if (in_array($script, ['auth.php', 'activity.php', 'geo.php'], true)) return true;
     if ($script === 'tunnel.php') return false;                               // the tunnel is managed from inside the plant only
     return $writeOn;
 }

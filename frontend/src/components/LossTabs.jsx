@@ -147,93 +147,124 @@ export function UphTab({ X }) {
 }
 
 /** Assembly plan vs made — quantity and model mix */
+/** 09-12-2026 (plant: "isko aur clean format mein do, proper"): a card per line (both ways of the adherence with a bar),
+ *  the day table only for a period, then the model table — no long text in the tables */
+const countOf = (S, line = null) => {
+  const c = { Met: 0, Over: 0, Short: 0, 'Not made': 0, 'Not in plan': 0 };
+  for (const r of S.models) if (line == null || r.line === line) c[r.status] += 1;
+  for (const x of S.extra) if (line == null || x.line === line) c['Not in plan'] += 1;
+  return c;
+};
+const Bar = ({ v }) => <span className="block h-1.5 w-full overflow-hidden rounded-full bg-slate-200"><span className="block h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, v || 0))}%`, background: tone(v) }} /></span>;
+function LineCard({ r, label, c, total }) {
+  return (
+    <div className={`flex flex-col gap-2 rounded-xl border p-3 ${total ? 'border-[#1F3864] bg-[#F4F7FC]' : 'border-slate-200 bg-white'}`} data-testid={total ? 'lc-sched-total' : `lc-sched-${r.line}`}>
+      <div className="flex items-baseline justify-between"><b className="text-fs-15 text-[#1F3864]">{label}</b><span className="font-mono text-fs-12 text-slate-500">Plan {nf(r.plan)} · Actual {nf(r.made)}</span></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">By quantity</div><div className="font-mono text-fs-22 font-extrabold" style={{ color: tone(r.qtyPct) }}>{pc(r.qtyPct)}</div><Bar v={r.qtyPct} /></div>
+        <div><div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">By model mix</div><div className="font-mono text-fs-22 font-extrabold" style={{ color: tone(r.mixPct) }}>{pc(r.mixPct)}</div><Bar v={r.mixPct} /></div>
+      </div>
+      <div className="flex flex-wrap gap-1 text-fs-11 font-bold">
+        {['Met', 'Over', 'Short', 'Not made', 'Not in plan'].filter((k) => c[k]).map((k) => <span key={k} className={`rounded px-1.5 py-0.5 ${ST[k]}`}>{k} {c[k]}</span>)}
+        <span className="ml-auto font-mono font-semibold text-slate-500">within plan {nf(r.met)}</span>
+      </div>
+    </div>
+  );
+}
 export function ScheduleTab({ S, loading }) {
+  const [why, setWhy] = useState(false);
   if (loading) return <p className="text-fs-13 text-slate-500">Reading the Assembly plan of the period…</p>;
   if (!S || !S.lines.length) return <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 font-semibold text-amber-900" data-testid="lc-tab-sched">No Assembly plan in this period — put the plan in (Entry → Assembly Plan) to see the schedule adherence.</p>;
-  const row = (r, k, label) => (
-    <tr key={k} data-testid={k}>
-      <td className={`${td} font-bold`}>{label}</td>
-      <td className={`${td} text-right font-mono`}>{nf(r.plan)}</td>
-      <td className={`${td} text-right font-mono`}>{nf(r.made)}</td>
-      <td className={`${td} text-right font-mono font-extrabold`} style={{ color: tone(r.qtyPct) }}>{pc(r.qtyPct)}</td>
-      <td className={`${td} text-right font-mono`}>{nf(r.met)}</td>
-      <td className={`${td} text-right font-mono font-extrabold`} style={{ color: tone(r.mixPct) }}>{pc(r.mixPct)}</td>
-      <td className={`${td} text-right font-mono`}>{r.days ?? ''}</td>
-    </tr>
-  );
+  const many = new Set(S.days.map((d) => d.date)).size > 1;
   return (
     <div className="flex flex-col gap-3" data-testid="lc-tab-sched">
-      <p className="text-fs-13 text-slate-700"><b>1. By quantity</b> = total actual ÷ total plan (all models together; above 100 % = actual more than the plan). <b>2. By model mix</b> = for every planned model, its actual up to its plan ÷ total plan — extra actual of one model does not cover a model short of its plan, so it never goes above 100 %. The gap between the two = actual of models not in the plan (or beyond their plan).</p>
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-fs-13">
-          <thead><tr>{['Line', 'Plan', 'Actual', '1. By quantity', 'Actual within plan (per model)', '2. By model mix', 'Days with a plan'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
-          <tbody>
-            {S.lines.map((r) => row(r, `lc-sched-${r.line}`, `Line ${r.line}`))}
-            {S.lines.length > 1 && row(S.total, 'lc-sched-total', 'Total')}
-          </tbody>
-        </table>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+        {S.lines.length > 1 && <LineCard r={S.total} label="All lines" c={countOf(S)} total />}
+        {S.lines.map((r) => <LineCard key={r.line} r={r} label={`Line ${r.line}`} c={countOf(S, r.line)} />)}
       </div>
-      <div className="overflow-auto" style={{ maxHeight: 360 }}>
-        <table className="w-full border-collapse text-fs-13" aria-label="Schedule adherence day by day">
-          <thead><tr>{['Date', 'Line', 'Plan', 'Actual', 'By quantity', 'By model mix', 'Models short of the plan (actual / plan)'].map((h, i) => <th key={h} className={`${th} ${i > 1 && i < 6 ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
-          <tbody>
-            {S.days.map((d) => (
-              <tr key={`${d.date}|${d.line}`}>
-                <td className={`${td} font-mono`}>{dmy(d.date)}</td><td className={td}>Line {d.line}</td>
-                <td className={`${td} text-right font-mono`}>{nf(d.plan)}</td><td className={`${td} text-right font-mono`}>{nf(d.made)}</td>
-                <td className={`${td} text-right font-mono font-bold`} style={{ color: tone(d.qtyPct) }}>{pc(d.qtyPct)}</td>
-                <td className={`${td} text-right font-mono font-bold`} style={{ color: tone(d.mixPct) }}>{pc(d.mixPct)}</td>
-                <td className={`${td} text-fs-12`}>{d.alias?.length ? <div className="text-slate-500" title="The plan writes the model a little differently from the line">Matched: {d.alias.map((a) => `${a.plan} = ${a.line}`).join(' · ')}</div> : null}{d.short.length ? d.short.slice(0, 4).map((s) => `${s.model} ${nf(s.made)}/${nf(s.plan)}`).join(' · ') + (d.short.length > 4 ? ` · +${d.short.length - 4} more` : '') : <span className="text-emerald-700">all as planned</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="text-fs-12 text-slate-600">
+        <b>By quantity</b> = actual ÷ plan (all models together) · <b>By model mix</b> = each planned model counted only up to its plan ÷ plan (never above 100 %).{' '}
+        <button type="button" className="font-bold text-blue-700 hover:underline" onClick={() => setWhy((v) => !v)} aria-expanded={why}>{why ? 'Less' : 'Why two?'}</button>
+        {why && <span className="block pt-1">Extra pieces of one model do not make up for a model short of its plan. The gap between the two numbers = pieces of models not in the plan, or made beyond their plan.</span>}
       </div>
-      <ModelTable S={S} />
+      {many && (
+        <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 320 }}>
+          <table className="w-full border-collapse text-fs-13" aria-label="Schedule adherence day by day">
+            <thead><tr>{['Date', 'Line', 'Plan', 'Actual', 'By quantity', 'By model mix', 'Met', 'Short', 'Not made'].map((h, i) => <th key={h} className={`${th} ${i > 1 ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
+            <tbody>
+              {S.days.map((d) => { const ms = S.models.filter((m) => m.date === d.date && m.line === d.line); const n = (k) => ms.filter((m) => m.status === k).length; return (
+                <tr key={`${d.date}|${d.line}`}>
+                  <td className={`${td} font-mono`}>{dmy(d.date)}</td><td className={td}>Line {d.line}</td>
+                  <td className={`${td} text-right font-mono`}>{nf(d.plan)}</td><td className={`${td} text-right font-mono`}>{nf(d.made)}</td>
+                  <td className={`${td} text-right font-mono font-bold`} style={{ color: tone(d.qtyPct) }}>{pc(d.qtyPct)}</td>
+                  <td className={`${td} text-right font-mono font-bold`} style={{ color: tone(d.mixPct) }}>{pc(d.mixPct)}</td>
+                  <td className={`${td} text-right font-mono text-emerald-700`}>{n('Met') + n('Over') || '—'}</td>
+                  <td className={`${td} text-right font-mono text-amber-800`}>{n('Short') || '—'}</td>
+                  <td className={`${td} text-right font-mono text-red-700`}>{n('Not made') || '—'}</td>
+                </tr>); })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <ModelTable S={S} many={many} />
       {S.noPlanDays.length > 0 && <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900"><b>Actual without a plan (not in the adherence):</b> {S.noPlanDays.map((x) => `${dmy(x.date)} Line ${x.line} — ${nf(x.made)} qty`).join(' · ')}</p>}
     </div>
   );
 }
 
 /** 09-12-2026 (plant: "proper table — plan mein tha kya, meet ki ya nahi"): every plan row with its actual and status */
+const ORDER = { 'Not made': 0, Short: 1, Met: 2, Over: 3, 'Not in plan': 4 };
 const ST = { Met: 'bg-emerald-100 text-emerald-800', Over: 'bg-sky-100 text-sky-800', Short: 'bg-amber-100 text-amber-900', 'Not made': 'bg-red-100 text-red-800', 'Not in plan': 'bg-slate-200 text-slate-700' };
-function ModelTable({ S }) {
+function ModelTable({ S, many = false }) {
   const [f, setF] = useState('all');
+  const [ln, setLn] = useState('all');
   const [q, setQ] = useState('');
-  const rows = useMemo(() => [...S.models, ...S.extra.map((x) => ({ date: x.date, line: x.line, code: '', model: '—', lineModel: x.model, how: '', plan: 0, actual: x.actual, met: 0, gap: x.actual, status: 'Not in plan' }))], [S]);
-  const cnt = useMemo(() => { const c = {}; for (const r of rows) c[r.status] = (c[r.status] || 0) + 1; return c; }, [rows]);
-  const shown = rows.filter((r) => (f === 'all' || r.status === f) && (!q || `${r.code} ${r.model} ${r.lineModel} ${r.customer || ''}`.toLowerCase().includes(q.toLowerCase())));
+  const rows = useMemo(() => [...S.models, ...S.extra.map((x) => ({ date: x.date, line: x.line, code: '', model: '', lineModel: x.model, how: '', plan: 0, actual: x.actual, met: 0, gap: x.actual, status: 'Not in plan' }))]
+    .sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line) || ORDER[a.status] - ORDER[b.status] || a.gap - b.gap), [S]);
+  const inLine = rows.filter((r) => ln === 'all' || r.line === ln);
+  const cnt = useMemo(() => { const c = {}; for (const r of inLine) c[r.status] = (c[r.status] || 0) + 1; return c; }, [inLine]);
+  const shown = inLine.filter((r) => (f === 'all' || r.status === f) && (!q || `${r.code} ${r.model} ${r.lineModel} ${r.customer || ''}`.toLowerCase().includes(q.toLowerCase())));
+  const lines = [...new Set(rows.map((r) => r.line))].sort((a, b) => Number(a) - Number(b));
+  const chip = (on) => `h-7 rounded-md px-2.5 text-fs-12 font-bold ${on ? 'bg-[#1F3864] text-white' : 'border border-slate-300 bg-white text-slate-700'}`;
   return (
-    <div className="flex flex-col gap-2" data-testid="lc-sched-models">
+    <div className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3" data-testid="lc-sched-models">
       <div className="flex flex-wrap items-center gap-1.5">
-        <b className="mr-1 text-fs-14 text-slate-800">Model by model — was it in the plan, was the plan met</b>
-        {['all', 'Met', 'Over', 'Short', 'Not made', 'Not in plan'].map((k) => (k === 'all' || cnt[k]) && (
-          <button key={k} type="button" aria-pressed={f === k} onClick={() => setF(k)} className={`h-7 rounded-md px-2 text-fs-12 font-bold ${f === k ? 'bg-[#1F3864] text-white' : `border border-slate-300 ${ST[k] || 'bg-white text-slate-700'}`}`}>{k === 'all' ? `All ${rows.length}` : `${k} ${cnt[k]}`}</button>
-        ))}
-        <input className="ml-auto h-7 w-60 rounded-md border border-slate-300 px-2 text-fs-12" placeholder="Search SAP code / model" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the models" />
+        <b className="mr-2 text-fs-15 text-[#1F3864]">Plan vs actual — model by model</b>
+        {['all', ...lines].map((l) => <button key={l} type="button" aria-pressed={ln === l} onClick={() => setLn(l)} className={chip(ln === l)}>{l === 'all' ? 'All lines' : `Line ${l}`}</button>)}
+        <input className="ml-auto h-7 w-56 rounded-md border border-slate-300 px-2 text-fs-12" placeholder="Search SAP code / model" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the models" />
       </div>
-      <div className="overflow-auto" style={{ maxHeight: 420 }}>
+      <div className="flex flex-wrap gap-1.5">
+        {['all', 'Met', 'Over', 'Short', 'Not made', 'Not in plan'].map((k) => (k === 'all' || cnt[k]) && (
+          <button key={k} type="button" aria-pressed={f === k} onClick={() => setF(k)} className={`h-7 rounded-md px-2 text-fs-12 font-bold ${f === k ? 'bg-[#1F3864] text-white ring-2 ring-[#1F3864]/30' : `border border-transparent ${ST[k] || 'border-slate-300 bg-white text-slate-700'}`}`}>{k === 'all' ? `All ${inLine.length}` : `${k} ${cnt[k]}`}</button>
+        ))}
+      </div>
+      <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 520 }}>
         <table className="w-full border-collapse text-fs-13">
-          <thead><tr>{['Date', 'Line', 'SAP code', 'Model in the plan', 'Model on the line (scans)', 'Found by', 'Plan', 'Actual', 'Gap', 'Status'].map((h, i) => <th key={h} className={`${th} ${i >= 6 && i <= 8 ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
+          <thead><tr>{[...(many ? ['Date'] : []), 'Line', 'SAP code', 'Model in the plan', 'Made on the line as', 'Plan', 'Actual', 'Gap', 'Done', 'Status'].map((h) => <th key={h} className={`${th} ${['Plan', 'Actual', 'Gap'].includes(h) ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0, zIndex: 1 }}>{h}</th>)}</tr></thead>
           <tbody>
-            {shown.map((r, i) => (
-              <tr key={i} data-status={r.status}>
-                <td className={`${td} font-mono`}>{dmy(r.date)}</td><td className={td}>L{r.line}</td>
-                <td className={`${td} font-mono text-fs-12`}>{r.code || '—'}</td>
-                <td className={`${td} font-bold`}>{r.model}</td>
-                <td className={`${td} ${r.lineModel && r.lineModel !== r.model ? 'text-amber-800' : ''}`}>{r.lineModel || <span className="text-slate-400">not made</span>}</td>
-                <td className={`${td} text-fs-12 text-slate-500`}>{r.how || '—'}</td>
-                <td className={`${td} text-right font-mono`}>{r.plan ? nf(r.plan) : '—'}</td>
-                <td className={`${td} text-right font-mono font-bold`}>{nf(r.actual)}</td>
-                <td className={`${td} text-right font-mono ${r.gap < 0 ? 'text-red-700' : r.gap > 0 ? 'text-sky-700' : 'text-emerald-700'}`}>{r.gap > 0 ? '+' : r.gap < 0 ? '−' : ''}{nf(Math.abs(r.gap))}</td>
-                <td className={td}><span className={`rounded px-1.5 py-0.5 text-fs-11 font-extrabold ${ST[r.status]}`}>{r.status}</span></td>
-              </tr>
-            ))}
+            {shown.map((r, i) => {
+              const same = !r.lineModel || r.lineModel === r.model, done = r.plan ? (r.actual / r.plan) * 100 : null;
+              return (
+                <tr key={i} data-status={r.status} className={i % 2 ? 'bg-slate-50/60' : ''}>
+                  {many && <td className={`${td} whitespace-nowrap font-mono`}>{dmy(r.date)}</td>}
+                  <td className={`${td} whitespace-nowrap font-bold`}>L{r.line}</td>
+                  <td className={`${td} whitespace-nowrap font-mono text-fs-12 text-slate-600`}>{r.code || '—'}</td>
+                  <td className={`${td} font-bold`}>{r.model || <span className="font-normal text-slate-400">not in the plan</span>}</td>
+                  <td className={td}>{!r.lineModel ? <span className="text-slate-400">—</span> : same && r.model ? <span className="text-slate-500">same</span>
+                    : <span><span className="font-semibold text-slate-800">{r.lineModel}</span>{r.how && <span className="ml-1 rounded bg-slate-100 px-1 text-fs-11 text-slate-500" title="How the plan row was matched to the line's model">{r.how}</span>}</span>}</td>
+                  <td className={`${td} text-right font-mono`}>{r.plan ? nf(r.plan) : '—'}</td>
+                  <td className={`${td} text-right font-mono font-bold`}>{nf(r.actual)}</td>
+                  <td className={`${td} text-right font-mono ${r.gap < 0 ? 'text-red-700' : r.gap > 0 ? 'text-sky-700' : 'text-emerald-700'}`}>{r.gap > 0 ? '+' : r.gap < 0 ? '−' : ''}{nf(Math.abs(r.gap))}</td>
+                  <td className={`${td} w-28`}>{done == null ? <span className="text-slate-400">—</span> : <span className="flex items-center gap-1.5"><Bar v={done} /><span className="w-10 shrink-0 text-right font-mono text-fs-11 text-slate-600">{Math.round(done)}%</span></span>}</td>
+                  <td className={td}><span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-fs-11 font-extrabold ${ST[r.status]}`}>{r.status}</span></td>
+                </tr>
+              );
+            })}
             {!shown.length && <tr><td colSpan={10} className={`${td} text-slate-500`}>No model here.</td></tr>}
           </tbody>
         </table>
       </div>
-      <p className="text-fs-12 text-slate-500">Found by: same name · SAP code → Model master (the plan's SAP code and the line's model are the same master model) · similar name. Over = actual more than the plan of that model (it does not count in the model mix above its plan). Not in plan = made on a day with a plan, but no plan row has it.</p>
+      <p className="text-fs-11 text-slate-500">"Made on the line as" — the line's own model name when it differs from the plan: matched by the SAP code through the Model master, or by a similar name. Over = more than the plan of that model (counted only up to its plan in the model mix).</p>
     </div>
   );
 }

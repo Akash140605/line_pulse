@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import DixonLogo from './DixonLogo';
-import { LogOut, KeyRound, ShieldCheck, ShieldAlert, Eye, EyeOff, X, User, Tv, UserPlus, Trash2, Radio, Gauge, ClipboardList, Wrench } from 'lucide-react';
+import { LogOut, KeyRound, MapPin, ShieldCheck, ShieldAlert, Eye, EyeOff, X, User, Tv, UserPlus, Trash2, Radio, Gauge, ClipboardList, Wrench } from 'lucide-react';
 import { api, ALL_LINE_IDS } from '../api';
+import { shareGeo, autoGeo, geoPossible } from '../utils/geoShare';
 import { AvatarPic, ProfileDialog, useAvatars } from './Avatar';
 import { getAuth, setAuth, clearAuth, AUTH_EVENT } from '../auth';
 
@@ -417,6 +418,20 @@ function UsersDialog({ onClose }) {
 }
 
 /** Name, role, password and log-out — shown in the header of every screen. */
+
+/** 09-12-2026: send this PC's place to the PC & IP map (only where the browser may give it: https link / localhost) */
+function GeoButton({ cls, size }) {
+  const [st, setSt] = useState('');
+  useEffect(() => { autoGeo(); }, []);
+  const tip = st === 'busy' ? 'Finding this PC…' : st && st !== 'busy' ? st : "Share this PC's location (PC & IP map)";
+  return (
+    <button type="button" title={tip} aria-label="Share this PC's location" disabled={st === 'busy'} className={cls}
+      onClick={() => { setSt('busy'); shareGeo().then((r) => setSt(r.ok ? `Location sent (±${Math.round(r.acc)} m)` : r.why)); }}>
+      <MapPin size={size} className={st.startsWith('Location sent') ? 'text-emerald-400' : ''} />
+    </button>
+  );
+}
+
 export function UserMenu({ top = false }) {
   const me = useAuth();
   const [open, setOpen] = useState(false);
@@ -446,6 +461,7 @@ export function UserMenu({ top = false }) {
           <b className="max-w-[4.5rem] truncate text-[12px] font-bold text-white sm:max-w-[11rem] sm:text-[13px]">{name}</b>
           <span className="hidden max-w-[11rem] truncate text-[11px] font-bold lp-caps sm:block tracking-[0.06em] text-[#BDD7EE]">{roleTag}</span>
         </span>
+        {me.role !== 'tv' && geoPossible() && <GeoButton cls="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white" size={14} />}
         <button type="button" onClick={() => setOpen(true)} title={keyLabel} aria-label={keyLabel} className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white"><KeyRound size={14} /></button>
         <button type="button" onClick={clearAuth} title="Log out" aria-label="Log out" className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-red-600 hover:text-white"><LogOut size={14} /></button>
       </div>
@@ -460,6 +476,7 @@ export function UserMenu({ top = false }) {
         {/* the name once; the role tag only when it says something the name does not */}
         <span className="font-bold text-slate-800" title={`Logged in as ${me.user} (${me.role})`}>{me.display || me.user}</span>
         {(() => { const tag = me.role === 'admin' ? 'Admin' : me.role === 'tv' ? 'TV' : me.lines?.length ? linesText(me.lines) : 'Management'; return String(me.display || me.user).toLowerCase() !== tag.toLowerCase(); })() && <span className={`rounded px-1.5 py-0.5 text-fs-11 font-bold ${me.role === 'admin' ? 'bg-dixon-navy text-white' : 'bg-blue-100 text-blue-800'}`}>{me.role === 'admin' ? 'Admin' : me.role === 'tv' ? 'TV' : me.lines?.length ? linesText(me.lines) : 'Management'}</span>}
+        {me.role !== 'tv' && geoPossible() && <GeoButton cls="p-1.5 rounded-md text-slate-600 hover:bg-slate-100" size={15} />}
         <button type="button" onClick={() => setOpen(true)} title={me.role === 'admin' ? 'Users and passwords' : 'Change my password'} aria-label={me.role === 'admin' ? 'Users and passwords' : 'Change my password'} className="p-1.5 rounded-md text-slate-600 hover:bg-slate-100"><KeyRound size={15} /></button>
         <button type="button" onClick={clearAuth} title="Log out" aria-label="Log out" className="p-1.5 rounded-md text-slate-600 hover:bg-red-50 hover:text-red-700"><LogOut size={15} /></button>
       </div>

@@ -380,6 +380,7 @@ export const api = {
   refromModelMaster: (rev, from) => post('model_master.php', {}, { action: 'refrom', rev, from }),
   devices: () => get('devices.php', {}, { noCache: true }),   // 09-12-2026: PC & IP map (admin)
   saveDevices: (map) => post('devices.php', {}, { action: 'save', map }),
+  sendGeo: (g) => post('geo.php', {}, { lat: g.lat, lon: g.lon, acc: g.acc }),   // 09-12-2026: this PC's place (browser location) for the PC & IP map
   modelMasterRev: (rev) => get('model_master.php', { rev }, { noCache: true }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),
   /** Loss register of a line for a period. */

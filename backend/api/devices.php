@@ -2,7 +2,7 @@
 /**
  * devices.php — the PC & IP map of the admin (09-12-2026, lib/seen.php).
  * GET  (admin)  → { seen: [{ip, user, display, role, ua, remote, at, ago, users, hits}], map: {places, zones}, now }
- * POST (admin)  { "action": "save", "map": {places: {ip: {name, x, y, note}}, zones: [{id, name, x, y, w, h, color}]} }
+ * POST (admin)  { "action": "save", "map": {places: {ip: {name, x, y, note, lat?, lon?}}, zones: [{id, name, x, y, w, h, color, lat?, lon?}], geo?: {lat, lon, zoom, style}} }
  * Only the software's own files (data/seen, store 'device_map'); the line databases are not touched.
  */
 declare(strict_types=1);
@@ -39,5 +39,5 @@ if ($body === null) {
 if (($body['action'] ?? '') !== 'save') store_fail(400, 'Unknown action');
 $clean = seen_map_clean((array)($body['map'] ?? []));
 $who = (string)($me['user'] ?? 'admin'); $now = ems_now();
-store_update('device_map', fn(array $d) => ['places' => $clean['places'], 'zones' => $clean['zones'], 'updatedAt' => $now, 'updatedBy' => $who]);
+store_update('device_map', fn(array $d) => ['places' => $clean['places'], 'zones' => $clean['zones'], 'updatedAt' => $now, 'updatedBy' => $who] + (isset($clean['geo']) ? ['geo' => $clean['geo']] : []));
 echo json_encode(['ok' => true, 'map' => $clean], JSON_UNESCAPED_UNICODE);

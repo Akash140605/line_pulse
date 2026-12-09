@@ -99,7 +99,7 @@ describe('HPR layout', () => {
     expect(H.find((h) => h.hour === 9).target).toBe(187);
     expect(H.find((h) => h.hour === 13).target).toBe(94);   // half hour (lunch)
     expect(H.filter((h) => h.ot).map((h) => h.hour)).toEqual([18, 19, 20]);
-    expect(H.find((h) => h.hour === 10).models.map(({ cycle, ...m }) => m)).toEqual([{ model: 'WT70', qty: 199, target: 186 }, { model: 'WT80', qty: 1, target: 1 }]);   // 20-11-2026: the hour target shared by the models
+    expect(H.find((h) => h.hour === 10).models.map(({ cycle, ...m }) => m)).toEqual([{ model: 'WT70', qty: 199, target: 186, segment: '' }, { model: 'WT80', qty: 1, target: 1, segment: '' }]);   // 20-11-2026: the hour target shared by the models
     expect(H.find((h) => h.hour === 10).models.reduce((a, m) => a + m.target, 0)).toBe(H.find((h) => h.hour === 10).target);
   });
   it('reasons biggest first, with the RCA of that line-day', () => {
@@ -126,51 +126,53 @@ describe('HPR layout', () => {
     expect(cell('B16').v).toBe('TTL MP');
     expect(cell('C16').v).toBe(96);
     expect(cell('D17').v).toBe('Line-1');
-    expect(cell('U17').v).toBe('Total Loss (₹)');
+    expect(cell('F17').v).toBe('Segment');   // 09-12-2026: Segment right after Model
+    expect(cell('G17').v).toBe('Tgt ');
+    expect(cell('V17').v).toBe('Total Loss (₹)');
     expect(cell('C18').v).toBe(excelDate('2026-10-01'));
     expect(cell('C18').s).toBe('hprDate');
   });
-  it('hour rows: formulas of the plant, an hour with two models over two merged rows', () => {
+  it('hour rows: formulas of the plant, an hour with two models on two rows, nothing merged (09-12-2026)', () => {
     expect(cell('D18').v).toBe('09:00-10:00');
-    expect(cell('H18').f).toBe('SUM(G18:G18)');
-    expect(cell('J18').f).toBe('IFERROR(60/SUM(F18:F18)*I18,0)');
-    expect(cell('U18').f).toBe('IFERROR($C$7*J18/60*$C$16,0)');
-    expect(cell('O18').v).toBe('Barcode / XML scan error (10 min)');
-    expect(cell('P18').v).toBe('Printer driver');
-    expect(cell('T18').v).toBe('admin');
+    expect(cell('I18').f).toBe('SUM(H18:H18)');
+    expect(cell('K18').f).toBe('IFERROR(60/SUM(G18:G18)*J18,0)');
+    expect(cell('V18').f).toBe('IFERROR($C$7*K18/60*$C$16,0)');
+    expect(cell('P18').v).toBe('Barcode / XML scan error (10 min)');
+    expect(cell('Q18').v).toBe('Printer driver');
+    expect(cell('U18').v).toBe('admin');
     expect(cell('E19').v).toBe('WT70');
     expect(cell('E20').v).toBe('WT80');
-    expect(cell('H19').f).toBe('SUM(G19:G20)');
-    expect([cell('F19').v, cell('F20').v]).toEqual([186, 1]);   // each model its own target row
-    expect(sh.merges).not.toContain('F19:F20');
-    expect(sh.merges).toContain('D19:D20');
-    expect(sh.merges).toContain('U19:U20');
+    expect(cell('I19').f).toBe('SUM(H19:H20)');
+    expect([cell('G19').v, cell('G20').v]).toEqual([186, 1]);   // each model its own target row
+    expect(sh.merges).toEqual([]);
+    expect([cell('D19').v, cell('D20').v]).toEqual([cell('D19').v, cell('D19').v]);   // the hour on both rows
+    expect(cell('I20')).toBeNull();
     const lunch = sh.rows.findIndex((r) => r?.[3]?.v === '13:30-14:00') + 1;
-    expect(cell(`J${lunch}`).f).toBe(`IFERROR(30/SUM(F${lunch}:F${lunch})*I${lunch},0)`);
+    expect(cell(`K${lunch}`).f).toBe(`IFERROR(30/SUM(G${lunch}:G${lunch})*J${lunch},0)`);
     const ot = sh.rows.findIndex((r) => r?.[3]?.v === '18:00-19:00') + 1;
-    expect(cell(`U${ot}`).f).toBe(`IFERROR($C$7*J${ot}/60*$C$16*$C$9,0)`);
-    expect(cell(`M${ot}`).v).toBe('Kitting Store / Prod');
+    expect(cell(`V${ot}`).f).toBe(`IFERROR($C$7*K${ot}/60*$C$16*$C$9,0)`);
+    expect(cell(`N${ot}`).v).toBe('Kitting Store / Prod');
   });
   it('summary 1st HR = the 09-10 hour, also when the line started before 9 (23-11-2026)', () => {
     const r9 = sh.rows.findIndex((r) => r?.[3]?.v === '09:00-10:00') + 1;
-    expect(cell('D13').f).toBe(`SUM(F${r9}:F${r9})`);
-    expect(cell('E13').f).toBe(`H${r9}`);
+    expect(cell('D13').f).toBe(`SUM(G${r9}:G${r9})`);
+    expect(cell('E13').f).toBe(`I${r9}`);
     const early = [{ hour: 8, slot: '08:00-09:00', workMin: 60, ot: false, target: 120, models: [{ model: 'WT70', qty: 110, target: 120 }], qty: 110, reasons: [] }, ...H];
     const s2 = buildHprSheets([{ date: '2026-10-01', lines: [{ line: '1', mp: 96, fromEntry: true, shift: MASTER, hours: early }] }], HPR)[0];
     const c2 = (ref) => { const m = /^([A-Z])(\d+)$/.exec(ref); return s2.rows[Number(m[2]) - 1]?.[m[1].charCodeAt(0) - 65] ?? null; };
     const q9 = s2.rows.findIndex((r) => r?.[3]?.v === '09:00-10:00') + 1;
     const q8 = s2.rows.findIndex((r) => r?.[3]?.v === '08:00-09:00') + 1;
     expect(q8).toBeGreaterThan(0);
-    expect(c2('D13').f).toBe(`SUM(F${q9}:F${q9})`);
+    expect(c2('D13').f).toBe(`SUM(G${q9}:G${q9})`);
     expect([c2('D13').v, c2('E13').v]).toEqual([187, 150]);
   });
   it('cached values match the formulas', () => {
-    const r = 18; const F = cell(`F${r}`).v, Hq = cell(`H${r}`).v;
+    const r = 18; const F = cell(`G${r}`).v, Hq = cell(`I${r}`).v;
     expect(F).toBe(187);
     expect(Hq).toBe(150);
-    expect(cell(`I${r}`).v).toBe(-37);
-    expect(cell(`J${r}`).v).toBeCloseTo(60 / 187 * -37, 2);
-    expect(cell(`U${r}`).v).toBeCloseTo(65 * (60 / 187 * -37) / 60 * 96, 1);
+    expect(cell(`J${r}`).v).toBe(-37);
+    expect(cell(`K${r}`).v).toBeCloseTo(60 / 187 * -37, 2);
+    expect(cell(`V${r}`).v).toBeCloseTo(65 * (60 / 187 * -37) / 60 * 96, 1);
   });
   it('department split of lost time (top block)', () => {
     expect(cell('E2').v).toBe('Line Loss');

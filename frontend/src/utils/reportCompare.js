@@ -319,7 +319,9 @@ function parseHpr(sheets, F, R) {
       const model = String(r[c.model] ?? '').trim(); const slot = String(r[c.slot] ?? '').trim();
       if (!line || !date) continue;
       if (low(model) === 'ttl') { R.ttl.push({ sheet: s.name, row: r.n, date, line, tgt: num(r[c.tgt]), ttl: num(r[c.ttl]), gap: num(r[c.gap]), it: num(r[c.it]), loss: num(r[c.loss]) }); cur = null; continue; }
-      const sl = slot ? slotOf(slot) : null;
+      // 09-12-2026: an HPR without merged cells writes the hour on every model row — the same hour again is the same hour
+      const same = cur && cur.line === line && cur.date === date && slot === cur.slot;
+      const sl = slot && !same ? slotOf(slot) : null;
       if (sl) {
         const h = { sheet: s.name, row: r.n, date, line, h: sl.h, min: sl.min, slot, tgt: num(r[c.tgt]), ttl: num(r[c.ttl]), gap: num(r[c.gap]), it: num(r[c.it]), loss: num(r[c.loss]),
           dept: String(r[c.dept] ?? '').trim(), reason: String(r[c.reason] ?? '').trim(), models: [] };

@@ -4,7 +4,9 @@
  *   B2:C5   TTL Tgt / TTL Ach / Gap / TTL I/T Hrs              E2:F…  Line Loss by department (I/T minutes, negative = lost)
  *   B7:C9   Rate ₹ per man-hour · overtime from · overtime ×   (Setup → HPR; the Loss ₹ formulas use these cells)
  *   row 12  summary per line: TGT/ACH UPH (1st hr), TGT/Ach UPH, Tgt, Prod, Gap, I/T (Hrs), % Ach, Loss ₹, M/P, I/T (min), UPPH
- *   then per line: "TTL MP" row, yellow header, one row per model of every hour (the hour's cells merged over them), TTL row.
+ *   then per line: "TTL MP" row, yellow header, one row per model of every hour, TTL row.
+ *   09-12-2026 (plant): no merged cells — every model row has its date, line and hour (the hour's own figures: TTL, Gap,
+ *   I/T, %, reasons … in its first row), and a Segment column (Model master) right after Model.
  *
  * Formulas as in the plant file (each with its value cached, so a viewer that does not calculate shows the numbers too):
  *   TTL      = SUM(Ach of the hour's models)        Gap = TTL − Tgt
@@ -21,6 +23,7 @@ import { normShift, workSecInHour, hourSpanLabel, toMin } from './shift';
 import { normEntry, splitHourTarget } from './ole';
 import { targetOf } from './targets';
 import { deptName } from './lossan';
+import { masterAnyFor } from './targetMethods';
 
 const COLS = [3.3, 15, 10, 12.5, 24, 9, 9, 9, 9, 10, 10, 16, 15, 17, 34, 30, 30, 22, 16, 16, 13, 9, 9];
 const HEAD = ['Line', 'Date', null, 'Model', 'Tgt ', 'Ach ', 'TTL ', 'Gap', 'I/T (Mins)', '%Efficiency', 'Parts Involved', 'Loss Cont Dept', 'Owner', 'Line Loss Reason',
@@ -28,6 +31,16 @@ const HEAD = ['Line', 'Date', null, 'Model', 'Tgt ', 'Ach ', 'TTL ', 'Gap', 'I/T
 export const FIRST_HOUR = 9;   // the summary's "1st HR" columns are the 09-10 hour (23-11-2026)
 const SUM_HEAD = ['Line', 'Date', 'TGT UPH (1st HR)', 'ACH UPH(1st HR)', 'TGT UPH', 'Ach UPH', 'Tgt', 'Prod', 'Gap', 'I/T (Hrs)', '% Ach', 'Loss (₹)', 'M/P', 'I/T (Minutes)', 'TGT UPPH', 'Ach UPPH'];   // B … Q
 const pad = (n) => String(n).padStart(2, '0');
+const SEG_COL = 5;   // F: the Segment column of the line blocks (09-12-2026)
+const colNum = (l) => [...l].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+const colLet = (n) => { let s = ''; n += 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+/** a formula's references to a block row (blockRow) from column F on move one column right */
+export function shiftRefs(f, blockRow) {
+  return String(f).replace(/(^|[^A-Za-z0-9_$])(\$?)([A-Z]{1,2})(\$?)(\d+)(?![\d(])/g, (all, pre, d1, col, d2, row) => {
+    const c = colNum(col);
+    return blockRow.has(Number(row)) && c >= SEG_COL ? `${pre}${d1}${colLet(c + 1)}${d2}${row}` : all;
+  });
+}
 const r2 = (v) => Math.round(v * 100) / 100;
 /** Excel date number of 'YYYY-MM-DD'. */
 export const excelDate = (d) => { const [y, m, dd] = d.split('-').map(Number); return (Date.UTC(y, m - 1, dd) - Date.UTC(1899, 11, 30)) / 86400000; };
@@ -65,6 +78,11 @@ export function fillNoStd(targets = {}, rows = []) {
   return { targets: t, noStd: [...new Set(miss.values())], avg };
 }
 
+/** segment of a line model from the Model master ('' when the master is not read or the model is not in it) */
+function segOf(m) {
+  try { return String(masterAnyFor({ model: m.model, company: m.companyTitle || m.company, modelCode: m.modelCode })?.segment || '').trim(); } catch { return ''; }
+}
+
 export function hprHours({ rows = [], shift, targets: targets0 = {}, otFrom = '18:00', date, line, rca = {}, lastMin = null }) {
   // lastMin (21-11-2026): minute of the day's actual last scan — the last hour's target and minutes end there (utils/lastScans.js)
   const { targets } = fillNoStd(targets0, rows.filter((r) => !r.closed));
@@ -88,8 +106,8 @@ export function hprHours({ rows = [], shift, targets: targets0 = {}, otFrom = '1
     // target at all — its pieces are counted, no gap / I/T / %
     const early = !!r.extra;
     const tgt = early ? null : plan[r.hour] ?? null;
-    const models = splitHourTarget(tgt, (r.models || []).filter((m) => Number(m.quantity) > 0).map((m) => ({ model: m.model || `#${m.mmId}`, qty: Number(m.quantity) || 0, cycle: targetOf(targets, m.mmId) || null, noStd: !!targets[String(m.mmId)]?.noStd })))
-      .map((m) => ({ model: m.model, qty: m.qty, target: m.target, cycle: m.cycle, ...(m.noStd ? { noStd: true } : {}) }));
+    const models = splitHourTarget(tgt, (r.models || []).filter((m) => Number(m.quantity) > 0).map((m) => ({ model: m.model || `#${m.mmId}`, qty: Number(m.quantity) || 0, cycle: targetOf(targets, m.mmId) || null, noStd: !!targets[String(m.mmId)]?.noStd, segment: segOf(m) })))
+      .map((m) => ({ model: m.model, qty: m.qty, target: m.target, cycle: m.cycle, segment: m.segment || '', ...(m.noStd ? { noStd: true } : {}) }));
     const workSec = workSecInHour(shift, r.hour, lastMin);
     const work = Math.round(workSec / 60);
     return {
@@ -237,7 +255,7 @@ function hprSheet(day, { rate, otX, otFrom, name }) {
       put(a, 20, { f: `IFERROR($C$7*J${a}/60*${mpRef}${h.ot ? '*$C$9' : ''},0)`, v: r2(U), s: 'hprDec' });
       put(a, 21, { f: `IFERROR(${FT}/${mpRef},0)`, v: mp ? (F || 0) / mp : 0, s: 'hprDec' });
       put(a, 22, { f: `IFERROR(H${a}/${mpRef},0)`, v: mp ? H / mp : 0, s: 'hprDec' });
-      if (z > a) for (const c of [3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]) merges.push(`${L(c)}${a}:${L(c)}${z}`);
+      for (let q = a + 1; q <= z; q++) put(q, 3, { v: h.slot, s: 'hprCenter' });   // 09-12-2026: no merged cells — the hour on every row
     }
     const t = b.tot, f = b.first, l = b.last;
     put(t, 1, { v: lineName, s: 'hprTotal' });
@@ -310,10 +328,29 @@ function hprSheet(day, { rate, otX, otFrom, name }) {
   put(3, 7, { v: 'I/T = working minutes ÷ Tgt × Gap (negative = time lost). Loss ₹ = C7 × I/T ÷ 60 × M/P (× C9 from C8). Yellow cells can be changed.', s: 'hprNote' });
   put(4, 7, { v: 'Made by Dixon MES from the line scans, the morning entry, the loss entries and the RCA.', s: 'hprNote' });
 
+  // ── 09-12-2026 (plant): Segment right after Model in the line blocks (header, model rows, TTL row). Built here so the
+  // formulas above keep their letters: every cell of a block row from F on moves one column right, and every reference to
+  // such a cell (from the block, the summary or the top) moves with it.
+  const blockRow = new Set();
+  for (const b of blocks) for (let q = b.hdr; q <= b.tot; q++) blockRow.add(q);
+  const segAt = new Map();
+  for (const b of blocks) {
+    for (const { h, a } of b.slots) h.models.forEach((mo, i) => segAt.set(a + i, mo.segment || ''));
+  }
+  for (const q of blockRow) {
+    const row = grid[q] || [];
+    const isHdr = blocks.some((b) => b.hdr === q), isTot = blocks.some((b) => b.tot === q);
+    row.splice(SEG_COL, 0, isHdr ? { v: 'Segment', s: 'hprHead' } : isTot ? { v: '', s: 'hprTotal' } : { v: segAt.get(q) ?? '', s: 'hprCenter' });
+    grid[q] = row;
+  }
+  for (const row of grid) for (const c of row || []) if (c && c.f) c.f = shiftRefs(c.f, blockRow);
+  const merges2 = merges.map((m) => m.split(':').map((x) => shiftRefs(x, blockRow)).join(':'));
+
   const rows = [];
   for (let i = 1; i < grid.length; i++) rows[i - 1] = (grid[i] || []).map((c) => c ?? null);
+  const cols = [...COLS.slice(0, SEG_COL), 14, ...COLS.slice(SEG_COL)];
   return {
-    name, title: `HPR ${day.date}`, cols: COLS.map((width) => ({ width })), rows, merges, portrait: false,
+    name, title: `HPR ${day.date}`, cols: cols.map((width) => ({ width })), rows, merges: merges2, portrait: false,
     footer: `&LHPR ${day.date}&RPage &P of &N`,
   };
 }

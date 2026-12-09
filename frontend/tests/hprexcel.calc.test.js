@@ -39,14 +39,14 @@ describe('HPR: no target before the shift', () => {
     writeFileSync(join(tmpdir(), 'hpr_early.xlsx'), buildXlsx(sheets));
     const rowsOut = sheets[0].rows;
     const r8 = rowsOut.find((r) => r && r[3]?.v === '08:00-09:00');
-    expect(r8[5]?.v ?? '').toBe('');   // 08-12-2026: 08–09 has no target — empty cell (not in the totals)
-    expect(r8[7].v).toBe(20);
-    expect([r8[8]?.v, r8[9]?.v, r8[10]?.v]).toEqual(['', '', '']);
+    expect(r8[6]?.v ?? '').toBe('');   // 08-12-2026: 08–09 has no target — empty cell (not in the totals); 09-12-2026: Segment in F
+    expect(r8[8].v).toBe(20);
+    expect([r8[9]?.v, r8[10]?.v, r8[11]?.v]).toEqual(['', '', '']);
     const tot = rowsOut.find((r) => r && r[4]?.v === 'TTL');
-    expect(tot[5].v).toBe(150); expect(tot[6].v).toBe(135); expect(tot[8].v).toBe(-50);
+    expect(tot[6].v).toBe(150); expect(tot[7].v).toBe(135); expect(tot[9].v).toBe(-50);
     const r21 = rowsOut.find((r) => r && r[3]?.v === '21:00-22:00');
-    expect(r21[5]?.v ?? '').toBe(''); expect([r21[8]?.v, r21[9]?.v, r21[10]?.v]).toEqual(['', '', '']);
-    expect(tot[10].v).toBeCloseTo(100 / 150, 6);
+    expect(r21[6]?.v ?? '').toBe(''); expect([r21[9]?.v, r21[10]?.v, r21[11]?.v]).toEqual(['', '', '']);
+    expect(tot[11].v).toBeCloseTo(100 / 150, 6);
   });
 });
 

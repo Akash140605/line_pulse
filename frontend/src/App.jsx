@@ -750,6 +750,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'capatrack' && <CapaTrackerPage isAdmin={!readOnly} />}
               {page === 'capaverify' && <CapaVerifyPage isAdmin={!readOnly} />}
               {page === 'daily' && <MorningEntryPage />}
+              {page === 'asmplan' && <AssemblyPlanPage />}
               {page === 'kpientry' && <KpiEntryPage />}
               {page === 'kpidash' && <KpiDashboardPage />}
               {page === 'rwkdash' && <ReworkDashboardPage />}

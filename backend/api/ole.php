@@ -486,8 +486,8 @@ try {
         // 08-12-2026 (plant): the traceability supervisor (a management login with the page "Supervisor desk") updates the plan too,
         // only the rows of its own lines
         $pOwn = $isAdmin ? [] : array_values(array_map('strval', (array)($me['pages'] ?? [])));
-        $planSup = !$isAdmin && $me && ($me['role'] ?? '') === 'management' && in_array('trsup', $pOwn, true);
-        if (!$isAdmin && !$planSup) store_fail(403, 'Only the admin or the supervisor (page Supervisor desk) can enter the assembly plan.');
+        $planSup = !$isAdmin && $me && ($me['role'] ?? '') === 'management' && (in_array('trsup', $pOwn, true) || in_array('asmplan', $pOwn, true));   // 09-12-2026: or the page Assembly plan
+        if (!$isAdmin && !$planSup) store_fail(403, 'Only the admin or a login with the page Assembly plan (or Supervisor desk) can enter the assembly plan.');
         $date = (string)($body['date'] ?? '');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) store_fail(400, 'date is needed');
         $in = $body['rows'] ?? [];

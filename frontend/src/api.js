@@ -378,6 +378,8 @@ export const api = {
   saveModelMaster: (rows) => post('model_master.php', {}, { action: 'save', rows }),
   reviseModelMaster: (items, { dry = false, file = '', note = '', from = 'today' } = {}) => post('model_master.php', {}, { action: 'revise', items, dry, file, note, from }),   // 09-12-2026 · from: today | all | YYYY-MM-DD
   refromModelMaster: (rev, from) => post('model_master.php', {}, { action: 'refrom', rev, from }),
+  devices: () => get('devices.php', {}, { noCache: true }),   // 09-12-2026: PC & IP map (admin)
+  saveDevices: (map) => post('devices.php', {}, { action: 'save', map }),
   modelMasterRev: (rev) => get('model_master.php', { rev }, { noCache: true }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),
   /** Loss register of a line for a period. */

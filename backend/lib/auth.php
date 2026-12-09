@@ -19,6 +19,7 @@ if (PHP_SAPI !== 'cli') ini_set('display_errors', '0');   // php.ini has display
 require_once __DIR__ . '/store.php';
 require_once __DIR__ . '/activity.php';
 require_once __DIR__ . '/security.php';   // 25-11-2026: only Dixon MES pages, blocked PCs, logins locked to their PCs   // 20-11-2026: logins and changes are written to the activity log for the admin
+require_once __DIR__ . '/seen.php';       // 09-12-2026: the PC & IP map (which IP used Dixon MES and when)
 
 const AUTH_ROLES = ['admin', 'management', 'tv'];
 
@@ -228,6 +229,7 @@ function auth_guard(string $need = 'view', bool $postOk = false): ?array
     // $postOk: the endpoint itself decides who may change what (ole.php: line logins allowed by the admin)
     if (($need === 'admin' || ($m === 'POST' && !$postOk)) && $me['role'] !== 'admin') auth_fail(403, 'Only the admin can do this.');
     auth_line_scope($me);
+    if (function_exists('seen_touch')) seen_touch($me);           // 09-12-2026: the PC & IP map (lib/seen.php) — at most once a minute an IP
     return $me;
 }
 

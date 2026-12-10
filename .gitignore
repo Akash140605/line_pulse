@@ -1,5 +1,6 @@
 # Line Pulse — never in git: credentials, logins, keys, live data, builds
 backend/config/db.php
+backend/config/hvir.php
 backend/data/
 **/scanner.ini
 **/users.json

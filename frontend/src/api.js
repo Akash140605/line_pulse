@@ -385,6 +385,8 @@ export const api = {
   // 10-12-2026: the whole model table of one line database (read only) and the hand links of a line model to a master row
   liveMaster: (line, opts) => get('live_master.php', { line }, { ttl: 300_000, ...opts }),
   linkModel: (name, id) => post('model_master.php', {}, { action: 'link', name, id }),
+  // 10-12-2026: the HVIR tester's own database (electrical safety tests), read only — not linked to the lines
+  hvir: (p) => get('hvir.php', p, { noCache: true }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),
   /** Loss register of a line for a period. */
   /** OLE / OEE dashboard: manual entries per line and day (planned stops, rejects, rework, shift minutes). */

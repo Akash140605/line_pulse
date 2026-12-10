@@ -1,0 +1,84 @@
+<?php
+/**
+ * hvir.php (10-12-2026, plant: "ek alag tab banao HVIR ke naam se, unse link mat karna, admin pe dikhao, sab filter laga ke")
+ * The electrical safety tests (Ground / IR / HV / Run / Leakage) of the HVIR tester's own database
+ * (DB_SafetyAnalyzer.dbo.tbl_TestResult on 192.168.2.97) — a separate database, not linked to the line databases.
+ * READ ONLY: SELECTs only. The connection is in config/hvir.php (copy of config/hvir.sample.php, never in git).
+ *
+ * GET (admin) ?from=YYYY-MM-DD&to=YYYY-MM-DD[&result=Pass|Fail][&line=2][&customer=D][&fail=GT|IR|HV|RT|LC][&q=panel][&limit=2000]
+ *   → { ok, cols, rows, total, summary: { total, pass, fail, byLine, byCustomer, byDay, byHour, byTest }, at }
+ */
+declare(strict_types=1);
+ini_set('display_errors', '0');
+@set_time_limit(90);
+require_once __DIR__ . '/../lib/auth.php';
+auth_guard('admin');
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+$cfgFile = __DIR__ . '/../config/hvir.php';
+if (!is_file($cfgFile)) { echo json_encode(['ok' => false, 'setup' => true, 'error' => 'HVIR database not set up: copy backend/config/hvir.sample.php to backend/config/hvir.php on the server and fill the SQL login.']); exit; }
+$C = require $cfgFile;
+$server = (string)($C['server'] ?? ''); $db = (string)($C['database'] ?? ''); $table = (string)($C['table'] ?? 'dbo.tbl_TestResult');
+if (!preg_match('/^[A-Za-z0-9_.\\\\-]+(,\d+)?$/', $server) || !preg_match('/^[A-Za-z0-9_]+$/', $db) || !preg_match('/^[A-Za-z0-9_]+\.[A-Za-z0-9_]+$/', $table)) { echo json_encode(['ok' => false, 'setup' => true, 'error' => 'config/hvir.php: server, database or table name is not valid']); exit; }
+[$sch, $tb] = explode('.', $table);
+$tq = "[$sch].[$tb]";
+
+$day = fn($v, $d) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : $d;
+$today = date('Y-m-d');
+$from = $day($_GET['from'] ?? '', $today); $to = $day($_GET['to'] ?? '', $from);
+if ($to < $from) [$from, $to] = [$to, $from];
+$limit = max(1, min(20000, (int)($_GET['limit'] ?? 3000)));
+
+try {
+    $u = (string)($C['user'] ?? ''); $p = (string)($C['password'] ?? '');
+    $pdo = new PDO("sqlsrv:Server=$server;Database=$db;TrustServerCertificate=true;LoginTimeout=8", $u !== '' ? $u : null, $u !== '' ? $p : null,
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::SQLSRV_ATTR_QUERY_TIMEOUT => 60]);
+} catch (Throwable $e) {
+    echo json_encode(['ok' => false, 'error' => 'HVIR database not reachable: ' . preg_replace('/(PWD|Password)=[^;]*/i', '$1=***', $e->getMessage())], JSON_UNESCAPED_UNICODE); exit;
+}
+
+// the filters (all parameters bound; the result columns are fixed names)
+$where = ['TestDateTime >= CAST(:f AS DATE)', 'TestDateTime < DATEADD(DAY, 1, CAST(:t AS DATE))'];
+$P = [':f' => $from, ':t' => $to];
+$res = $_GET['result'] ?? '';
+if ($res === 'Pass' || $res === 'Fail') { $where[] = 'LTRIM(RTRIM(FinalResult)) = :r'; $P[':r'] = $res; }
+if (isset($_GET['line']) && $_GET['line'] !== '' && preg_match('/^\w{1,10}$/', (string)$_GET['line'])) { $where[] = 'CAST(AssyLine AS varchar(20)) = :l'; $P[':l'] = (string)$_GET['line']; }
+if (isset($_GET['customer']) && $_GET['customer'] !== '') { $where[] = 'LTRIM(RTRIM(CustomerCode)) = :c'; $P[':c'] = mb_substr((string)$_GET['customer'], 0, 20); }
+$tests = ['GT' => 'GTResult', 'IR' => 'IRResult', 'HV' => 'HVResult', 'RT' => 'RTResult', 'LC' => 'LCResult'];
+$fail = (string)($_GET['fail'] ?? '');
+if (isset($tests[$fail])) $where[] = "LTRIM(RTRIM({$tests[$fail]})) = 'Fail'";
+if (isset($_GET['q']) && trim((string)$_GET['q']) !== '') { $where[] = 'PanelCode LIKE :q'; $P[':q'] = '%' . str_replace(['%', '_', '['], ['[%]', '[_]', '[[]'], mb_substr(trim((string)$_GET['q']), 0, 40)) . '%'; }
+$W = implode(' AND ', $where);
+
+try {
+    $st = $pdo->prepare("SELECT TOP $limit * FROM $tq WHERE $W ORDER BY TestDateTime DESC");
+    $st->execute($P);
+    $cols = []; for ($i = 0, $n = $st->columnCount(); $i < $n; $i++) $cols[] = (string)($st->getColumnMeta($i)['name'] ?? "c$i");
+    $rows = [];
+    while ($r = $st->fetch(PDO::FETCH_NUM)) $rows[] = array_map(fn($v) => is_string($v) ? trim($v) : $v, $r);
+
+    // the summary over ALL matching tests (not only the rows sent)
+    $one = function (string $sql) use ($pdo, $P) { $s = $pdo->prepare($sql); $s->execute($P); return $s->fetchAll(PDO::FETCH_ASSOC); };
+    $sum = $one("SELECT COUNT(*) AS n, SUM(CASE WHEN LTRIM(RTRIM(FinalResult)) = 'Pass' THEN 1 ELSE 0 END) AS pass, SUM(CASE WHEN LTRIM(RTRIM(FinalResult)) = 'Fail' THEN 1 ELSE 0 END) AS fail,
+        COUNT(DISTINCT PanelCode) AS panels,
+        SUM(CASE WHEN LTRIM(RTRIM(GTResult)) = 'Fail' THEN 1 ELSE 0 END) AS GT, SUM(CASE WHEN LTRIM(RTRIM(IRResult)) = 'Fail' THEN 1 ELSE 0 END) AS IR,
+        SUM(CASE WHEN LTRIM(RTRIM(HVResult)) = 'Fail' THEN 1 ELSE 0 END) AS HV, SUM(CASE WHEN LTRIM(RTRIM(RTResult)) = 'Fail' THEN 1 ELSE 0 END) AS RT,
+        SUM(CASE WHEN LTRIM(RTRIM(LCResult)) = 'Fail' THEN 1 ELSE 0 END) AS LC FROM $tq WHERE $W")[0] ?? [];
+    $grp = fn(string $k) => $one("SELECT $k AS k, COUNT(*) AS n, SUM(CASE WHEN LTRIM(RTRIM(FinalResult)) = 'Fail' THEN 1 ELSE 0 END) AS fail FROM $tq WHERE $W GROUP BY $k ORDER BY $k");
+    $out = [
+        'ok' => true, 'from' => $from, 'to' => $to, 'cols' => $cols, 'rows' => $rows, 'limit' => $limit,
+        'summary' => [
+            'total' => (int)($sum['n'] ?? 0), 'pass' => (int)($sum['pass'] ?? 0), 'fail' => (int)($sum['fail'] ?? 0), 'panels' => (int)($sum['panels'] ?? 0),
+            'byTest' => ['GT' => (int)($sum['GT'] ?? 0), 'IR' => (int)($sum['IR'] ?? 0), 'HV' => (int)($sum['HV'] ?? 0), 'RT' => (int)($sum['RT'] ?? 0), 'LC' => (int)($sum['LC'] ?? 0)],
+            'byLine' => $grp('CAST(AssyLine AS varchar(20))'),
+            'byCustomer' => $grp('LTRIM(RTRIM(CustomerCode))'),
+            'byDay' => $grp('CONVERT(char(10), TestDateTime, 23)'),
+            'byHour' => $grp('DATEPART(hour, TestDateTime)'),
+        ],
+        'at' => date('Y-m-d H:i:s'),
+    ];
+    echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+} catch (Throwable $e) {
+    echo json_encode(['ok' => false, 'error' => 'HVIR query failed: ' . $e->getMessage()], JSON_UNESCAPED_UNICODE);
+}

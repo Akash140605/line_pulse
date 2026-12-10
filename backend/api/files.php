@@ -16,6 +16,7 @@ ini_set('display_errors', '0');
 require_once __DIR__ . '/../lib/auth.php';
 $me = auth_guard('view', true);
 require_once __DIR__ . '/../lib/store.php';
+require_once __DIR__ . '/../lib/filesync.php';   // 10-12-2026: the files on every web server (shared settings database)
 
 /** extension → [content type, shown in the browser (inline) or downloaded] */
 const FILES_TYPES = [
@@ -73,6 +74,7 @@ function files_keep(string $raw, string $ext): string
     if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) throw new RuntimeException('The files folder cannot be made');
     $id = bin2hex(random_bytes(12));
     if (file_put_contents("$dir/$id.$ext", $raw) === false) throw new RuntimeException('The file cannot be kept');
+    filesync_put($dir, $id, $ext);   // 10-12-2026: the other web server gets it from the shared database
     return $id;
 }
 
@@ -107,6 +109,7 @@ if ($m === 'GET') {
     $meta = (store_read('ole_files', ['files' => []])['files'] ?? [])[$id] ?? null;
     $ext = $meta['ext'] ?? '';
     $f = files_dir() . "/$id.$ext";
+    if ($meta && isset(FILES_TYPES[$ext]) && !is_file($f)) filesync_get(files_dir(), $id, $ext);   // 10-12-2026: uploaded on the other web server
     if (!$meta || !isset(FILES_TYPES[$ext]) || !is_file($f)) { header('Content-Type: application/json'); store_fail(404, 'File not found'); }
     [$type, $inline] = FILES_TYPES[$ext];
     $name = (string)($meta['name'] ?? "file.$ext");

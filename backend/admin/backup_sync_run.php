@@ -41,5 +41,10 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
         if (is_file($log) && (int)@filesize($log) > 512 * 1024) @rename($log, $log . '.old');
         @file_put_contents($log, sync_log_line(date('Y-m-d H:i:s'), $line, $j, $sec) . "\n", FILE_APPEND | LOCK_EX);
     }
+    // 10-12-2026: uploaded files the shared settings database does not have yet (two web servers; nothing when not shared)
+    try {
+        require_once __DIR__ . '/../lib/filesync.php';
+        if (filesync_on()) { [$p, , $bad] = filesync_push_all($dataDir . '/files'); if ($p || $bad) @file_put_contents($log, date('Y-m-d H:i:s') . " files: $p copied to the shared database" . ($bad ? ", $bad failed" : '') . "\n", FILE_APPEND | LOCK_EX); }
+    } catch (Throwable $e) { /* next run */ }
     @file_put_contents($dataDir . '/backup_sync_last.json', json_encode(['at' => date('Y-m-d H:i:s'), 'lines' => $last], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
 }

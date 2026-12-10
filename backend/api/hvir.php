@@ -27,6 +27,8 @@ $tq = "[$sch].[$tb]";
 $day = fn($v, $d) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : $d;
 $today = date('Y-m-d');
 $from = $day($_GET['from'] ?? '', $today); $to = $day($_GET['to'] ?? '', $from);
+// 10-12-2026 (plant: "line 2 ka nahi aa raha"): all=1 → every date (a tester PC whose clock is wrong writes another year)
+if (!empty($_GET['all'])) { $from = '1900-01-01'; $to = '2100-12-31'; }
 if ($to < $from) [$from, $to] = [$to, $from];
 $limit = max(1, min(20000, (int)($_GET['limit'] ?? 3000)));
 
@@ -66,6 +68,8 @@ try {
         SUM(CASE WHEN LTRIM(RTRIM(HVResult)) = 'Fail' THEN 1 ELSE 0 END) AS HV, SUM(CASE WHEN LTRIM(RTRIM(RTResult)) = 'Fail' THEN 1 ELSE 0 END) AS RT,
         SUM(CASE WHEN LTRIM(RTRIM(LCResult)) = 'Fail' THEN 1 ELSE 0 END) AS LC FROM $tq WHERE $W")[0] ?? [];
     $grp = fn(string $k) => $one("SELECT $k AS k, COUNT(*) AS n, SUM(CASE WHEN LTRIM(RTRIM(FinalResult)) = 'Fail' THEN 1 ELSE 0 END) AS fail FROM $tq WHERE $W GROUP BY $k ORDER BY $k");
+    // the last test of every assy line, whatever the date filter — shows a tester whose PC clock is wrong (old year)
+    $last = $pdo->query("SELECT CAST(AssyLine AS varchar(20)) AS k, CONVERT(char(19), MAX(TestDateTime), 120) AS last, CONVERT(char(19), MIN(TestDateTime), 120) AS first, COUNT(*) AS n FROM $tq GROUP BY CAST(AssyLine AS varchar(20)) ORDER BY 1")->fetchAll(PDO::FETCH_ASSOC);
     $out = [
         'ok' => true, 'from' => $from, 'to' => $to, 'cols' => $cols, 'rows' => $rows, 'limit' => $limit,
         'summary' => [
@@ -76,6 +80,7 @@ try {
             'byDay' => $grp('CONVERT(char(10), TestDateTime, 23)'),
             'byHour' => $grp('DATEPART(hour, TestDateTime)'),
         ],
+        'lastByLine' => $last, 'today' => $today,
         'at' => date('Y-m-d H:i:s'),
     ];
     echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);

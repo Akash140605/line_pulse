@@ -22,12 +22,13 @@ const addDays = (d, n) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.get
 
 export default function HvirPage() {
   const today = serverToday();
-  const [f, setF] = useState({ from: today, to: today, result: '', line: '', customer: '', fail: '', q: '' });
+  const [f, setF] = useState({ from: today, to: today, all: '', result: '', line: '', customer: '', fail: '', q: '' });
   const [qIn, setQIn] = useState('');
   const [d, setD] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [allCols, setAllCols] = useState(true);
+  const [view, setView] = useState('tests');   // tests = one column per test (value + result) · raw = every DB column
+  const [auto, setAuto] = useState(true);
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
 
   const load = useCallback(async () => {
@@ -39,14 +40,20 @@ export default function HvirPage() {
     setBusy(false);
   }, [f]);
   useEffect(() => { load(); }, [load]);
+  // today on screen: fresh every 30 s (a test shows half a minute after the tester saves it)
+  useEffect(() => {
+    if (!auto || f.all || f.to !== today) return undefined;
+    const t = setInterval(() => { if (!document.hidden) load(); }, 30000);
+    return () => clearInterval(t);
+  }, [auto, f.all, f.to, today, load]);
   useEffect(() => { const t = setTimeout(() => set('q', qIn.trim()), 500); return () => clearTimeout(t); }, [qIn]);
 
   const S = d?.summary;
   const rows = d?.rows || [];
   const cols = d?.cols || [];
-  const shownCols = allCols ? cols : cols.filter((c) => ['TRId', 'PanelCode', 'AssyLine', 'FinalResult', 'TestDateTime', 'CustomerCode', 'GTResult', 'IRResult', 'HVResult', 'RTResult', 'LCResult'].includes(c));
+  const shownCols = cols;
   const ci = useMemo(() => Object.fromEntries(cols.map((c, i) => [c, i])), [cols]);
-  const lines = useMemo(() => (S?.byLine || []).map((x) => String(x.k)).filter((x) => x && x !== 'null'), [S]);
+  const lines = useMemo(() => [...new Set([...(d?.lastByLine || []), ...(S?.byLine || [])].map((x) => String(x.k)).filter((x) => x && x !== 'null'))].sort(), [S, d]);
   const customers = useMemo(() => (S?.byCustomer || []).map((x) => String(x.k)).filter((x) => x && x !== 'null'), [S]);
   const maxH = Math.max(1, ...(S?.byHour || []).map((x) => Number(x.n) || 0));
   const days = S?.byDay || [];
@@ -75,23 +82,28 @@ export default function HvirPage() {
 
   const chip = (on) => `h-8 rounded-md px-3 text-fs-13 font-bold ${on ? 'bg-[#1F3864] text-white' : 'border border-slate-300 bg-white text-slate-700'}`;
   const quick = [['Today', today, today], ['Yesterday', addDays(today, -1), addDays(today, -1)], ['Last 7 days', addDays(today, -6), today], ['This month', `${today.slice(0, 8)}01`, today]];
+  const lastBy = d?.lastByLine || [];
   return (
     <div className="flex flex-col gap-3 p-3" data-testid="hvir">
       <div className={`${card} flex flex-wrap items-center gap-2 p-3`}>
         <Zap size={18} className="text-amber-600" aria-hidden /><b className="text-fs-17 text-[#1F3864]">HVIR tests</b>
         <span className="text-fs-12 text-slate-500">electrical safety tester · DB_SafetyAnalyzer (192.168.2.97) · read only · not linked to the lines</span>
         <span className="ml-auto flex gap-2">
+          <label className="inline-flex items-center gap-1 text-fs-12 text-slate-600" title="Today: read again every 30 s"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Live</label>
           <button type="button" className={`${btn} border-slate-300 bg-white text-slate-700`} onClick={load} disabled={busy}><RefreshCw size={14} className={busy ? 'animate-spin' : ''} aria-hidden /> Refresh</button>
           <button type="button" className={`${btn} border-[#1F3864] bg-[#1F3864] text-white`} onClick={exportXl} disabled={!rows.length} data-testid="hvir-export"><Download size={14} aria-hidden /> Excel</button>
         </span>
       </div>
 
       <div className={`${card} flex flex-wrap items-center gap-2 p-3`} aria-label="Filters">
-        {quick.map(([l, a, b]) => <button key={l} type="button" className={chip(f.from === a && f.to === b)} onClick={() => setF((o) => ({ ...o, from: a, to: b }))}>{l}</button>)}
+        {quick.map(([l, a, b]) => <button key={l} type="button" className={chip(!f.all && f.from === a && f.to === b)} onClick={() => setF((o) => ({ ...o, from: a, to: b, all: '' }))}>{l}</button>)}
+        <button type="button" className={chip(!!f.all)} onClick={() => set('all', f.all ? '' : '1')} title="Every test, whatever its date (a tester PC with a wrong clock)" data-testid="hvir-all">All dates</button>
         <label className="ml-1 inline-flex items-center gap-1 text-fs-13">From <input type="date" className="h-8 rounded-md border border-slate-300 px-2" value={f.from} max={today} onChange={(e) => e.target.value && set('from', e.target.value)} /></label>
         <label className="inline-flex items-center gap-1 text-fs-13">To <input type="date" className="h-8 rounded-md border border-slate-300 px-2" value={f.to} max={today} onChange={(e) => e.target.value && set('to', e.target.value)} /></label>
         <select className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={f.result} onChange={(e) => set('result', e.target.value)} aria-label="Final result"><option value="">Pass and Fail</option><option value="Pass">Pass only</option><option value="Fail">Fail only</option></select>
-        <select className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={f.line} onChange={(e) => set('line', e.target.value)} aria-label="Assy line"><option value="">All assy lines</option>{[...new Set([...lines, f.line].filter(Boolean))].map((l) => <option key={l} value={l}>Assy line {l}</option>)}</select>
+        <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Assy line">
+          {['', ...lines].map((l) => <button key={l || 'all'} type="button" aria-pressed={f.line === l} onClick={() => set('line', l)} className={`h-8 px-3 text-fs-13 font-bold ${f.line === l ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700'} ${l ? 'border-l border-slate-300' : ''}`}>{l ? `Line ${l}` : 'All lines'}</button>)}
+        </span>
         <select className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={f.customer} onChange={(e) => set('customer', e.target.value)} aria-label="Customer code"><option value="">All customer codes</option>{[...new Set([...customers, f.customer].filter(Boolean))].map((c) => <option key={c} value={c}>Customer {c}</option>)}</select>
         <select className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={f.fail} onChange={(e) => set('fail', e.target.value)} aria-label="Failed test"><option value="">Any test</option>{TESTS.map(([k, n]) => <option key={k} value={k}>Failed: {n}</option>)}</select>
         <span className="relative"><Search size={13} className="absolute left-2 top-2.5 text-slate-400" aria-hidden /><input className="h-8 w-56 rounded-md border border-slate-300 pl-7 pr-2 text-fs-13" placeholder="Panel code" value={qIn} onChange={(e) => setQIn(e.target.value)} aria-label="Panel code" /></span>
@@ -102,6 +114,16 @@ export default function HvirPage() {
         <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900" role="alert">
           {err}
           {d?.setup && <div className="mt-1 text-fs-12">On the server PC: copy <code>backend\config\hvir.sample.php</code> to <code>backend\config\hvir.php</code> and fill a SQL login that may only READ DB_SafetyAnalyzer. The file stays on the server (never in git).</div>}
+        </div>
+      )}
+
+      {lastBy.length > 0 && (
+        <div className={`${card} flex flex-wrap items-center gap-2 p-3 text-fs-12`} data-testid="hvir-last">
+          <b className="text-fs-13 text-[#1F3864]">Last test of each assy line</b>
+          {lastBy.map((x) => { const day = String(x.last || '').slice(0, 10), old = day && day < addDays(today, -1); return (
+            <span key={x.k} className={`rounded-md border px-2 py-1 ${old ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-slate-200 bg-slate-50 text-slate-700'}`} title={`${nf(x.n)} tests in all · first ${x.first}`}>
+              <b>Line {x.k ?? '—'}</b> · {x.last || '—'}{old ? ' · no test today' : ''}</span>); })}
+          {lastBy.some((x) => String(x.last || '').slice(0, 4) !== today.slice(0, 4)) && <span className="text-amber-800">A line whose last test is in another year: its tester PC clock may be wrong — press <b>All dates</b> to see its tests.</span>}
         </div>
       )}
 
@@ -137,12 +159,13 @@ export default function HvirPage() {
               <b className="text-fs-13 text-[#1F3864]">{days.length > 1 ? 'By day' : 'By hour'}</b>
               <div className="mt-2 flex h-28 items-end gap-1" aria-label={days.length > 1 ? 'Tests by day' : 'Tests by hour'}>
                 {(days.length > 1 ? days : S.byHour || []).map((x) => { const n = Number(x.n) || 0, fl = Number(x.fail) || 0, mx = days.length > 1 ? Math.max(1, ...days.map((y) => Number(y.n) || 0)) : maxH; return (
-                  <div key={x.k} className="flex flex-1 flex-col items-center" title={`${x.k}: ${n} tests, ${fl} fail`}>
+                  <div key={x.k} className="flex flex-1 flex-col items-center" style={{ maxWidth: 56 }} title={`${x.k}: ${n} tests, ${fl} fail`}>
                     <div className="flex w-full flex-col justify-end" style={{ height: 90 }}>
                       <div className="w-full rounded-t-sm bg-red-500" style={{ height: `${(fl / mx) * 90}px` }} />
                       <div className="w-full bg-emerald-500" style={{ height: `${((n - fl) / mx) * 90}px` }} />
                     </div>
-                    <span className="mt-0.5 text-[10px] text-slate-500">{days.length > 1 ? String(x.k).slice(8, 10) : String(x.k).padStart(2, '0')}</span>
+                    <span className="mt-0.5 text-[10px] text-slate-500">{days.length > 1 ? String(x.k).slice(8, 10) : `${String(x.k).padStart(2, '0')}h`}</span>
+                    <span className="text-[10px] font-bold text-slate-700">{n}{fl ? <span className="text-red-600">/{fl}</span> : null}</span>
                   </div>); })}
               </div>
               <div className="mt-1 flex gap-3 text-fs-11 text-slate-500"><span><span className="mr-1 inline-block h-2 w-2 bg-emerald-500" />Pass</span><span><span className="mr-1 inline-block h-2 w-2 bg-red-500" />Fail</span></div>
@@ -154,10 +177,13 @@ export default function HvirPage() {
       {d?.rows && (
         <div className={`${card} flex flex-col gap-2 p-3`}>
           <div className="flex items-center gap-3 text-fs-13">
-            <b className="text-[#1F3864]">Tests</b>
+            <b className="text-[#1F3864]">Tests{f.all ? ' · all dates' : ''}</b>
             <span className="text-slate-500">{nf(rows.length)} shown{S && S.total > rows.length ? ` of ${nf(S.total)} (newest first — narrow the dates for all)` : ''}</span>
-            <label className="ml-auto inline-flex items-center gap-1"><input type="checkbox" checked={allCols} onChange={(e) => setAllCols(e.target.checked)} /> All columns</label>
+            <span className="ml-auto inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Table view">
+              {[['tests', 'By test'], ['raw', 'All DB columns']].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={`h-7 px-2.5 text-fs-12 font-bold ${view === k ? 'bg-slate-700 text-white' : 'bg-white text-slate-700'}`}>{l}</button>)}
+            </span>
           </div>
+          {view === 'tests' ? <TestTable rows={rows} ci={ci} busy={busy} /> : (
           <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 600 }}>
             <table className="w-full border-collapse text-fs-13" aria-label="HVIR tests">
               <thead><tr>{shownCols.map((c) => <th key={c} className="whitespace-nowrap border-b border-slate-300 bg-[#EEF2F8] px-2 py-1.5 text-left text-fs-12 font-extrabold text-[#1F3864]" style={{ position: 'sticky', top: 0 }}>{c}</th>)}</tr></thead>
@@ -172,9 +198,46 @@ export default function HvirPage() {
               </tbody>
             </table>
           </div>
+          )}
           {rows.length > 2000 && <p className="text-fs-12 text-slate-500">First 2,000 rows on screen — the Excel has all {nf(rows.length)}.</p>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** one column per test: its reading and its Pass / Fail, the panel's final result first */
+function TestTable({ rows, ci, busy }) {
+  const get = (r, c) => (ci[c] == null ? null : r[ci[c]]);
+  const chipOf = (v) => (isFail(v) ? <span className="rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-extrabold text-white">FAIL</span> : isPass(v) ? <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-800">Pass</span> : <span className="text-slate-400">—</span>);
+  const cell = (r, vals, res) => (
+    <td className={`whitespace-nowrap px-2 py-1 align-top ${isFail(get(r, res)) ? 'bg-red-50' : ''}`}>
+      <div className="flex items-center gap-1.5">{chipOf(get(r, res))}<span className="font-mono text-fs-12 text-slate-700">{vals.map((c) => fmt(get(r, c))).filter(Boolean).join(' · ')}</span></div>
+    </td>
+  );
+  const th = 'whitespace-nowrap border-b border-slate-300 bg-[#EEF2F8] px-2 py-1.5 text-left text-fs-12 font-extrabold text-[#1F3864]';
+  return (
+    <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 600 }}>
+      <table className="w-full border-collapse text-fs-13" aria-label="HVIR tests">
+        <thead><tr>{['Time', 'Panel code', 'Line', 'Customer', 'Result', 'Ground', 'Insulation (IR)', 'High voltage (HV)', 'Run test', 'Leakage'].map((h) => <th key={h} className={th} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
+        <tbody>
+          {rows.slice(0, 2000).map((r, i) => (
+            <tr key={i} className={`border-b border-slate-100 ${i % 2 ? 'bg-slate-50/60' : ''}`}>
+              <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{fmt(get(r, 'TestDateTime')).replace(/^(\d{4})-(\d{2})-(\d{2}) /, '$3-$2-$1 ')}</td>
+              <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12 font-semibold">{fmt(get(r, 'PanelCode'))}</td>
+              <td className="px-2 py-1 font-bold">{fmt(get(r, 'AssyLine'))}</td>
+              <td className="px-2 py-1">{fmt(get(r, 'CustomerCode'))}</td>
+              <td className="px-2 py-1">{isFail(get(r, 'FinalResult')) ? <span className="rounded bg-red-600 px-2 py-0.5 text-fs-12 font-extrabold text-white">FAIL</span> : isPass(get(r, 'FinalResult')) ? <span className="rounded bg-emerald-600 px-2 py-0.5 text-fs-12 font-extrabold text-white">PASS</span> : fmt(get(r, 'FinalResult'))}</td>
+              {cell(r, ['GroundTest'], 'GTResult')}
+              {cell(r, ['IR'], 'IRResult')}
+              {cell(r, ['HVLeakageCurrent', 'HVTestVoltage'], 'HVResult')}
+              {cell(r, ['RunTestVoltage', 'RunTestCurrent', 'RunTestWattage'], 'RTResult')}
+              {cell(r, ['LeakageCurrent'], 'LCResult')}
+            </tr>
+          ))}
+          {!rows.length && <tr><td colSpan={10} className="px-3 py-3 text-slate-500">{busy ? 'Reading the HVIR database…' : 'No test in these filters.'}</td></tr>}
+        </tbody>
+      </table>
     </div>
   );
 }

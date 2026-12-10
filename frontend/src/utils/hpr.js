@@ -112,7 +112,7 @@ export function hprHours({ rows = [], shift, targets: targets0 = {}, otFrom = '1
     const work = Math.round(workSec / 60);
     return {
       hour: r.hour, slot: r.extra ? `${pad(r.hour)}:00-${pad(r.hour + 1)}:00` : slotText(hourSpanLabel(shift, r.hour)),
-      workMin: work > 0 ? work : 60, workSec, extra: !!r.extra, early, ot: ot != null && r.hour * 60 >= ot, target: tgt, models, qty: models.reduce((a, m) => a + m.qty, 0), reasons,
+      workMin: work > 0 ? work : 60, workSec, spanSec: Number.isFinite(r.totalMin) ? r.totalMin * 60 : workSec, extra: !!r.extra, early, ot: ot != null && r.hour * 60 >= ot, target: tgt, models, qty: models.reduce((a, m) => a + m.qty, 0), reasons,
     };
   });
 }
@@ -192,7 +192,9 @@ function hprSheet(day, { rate, otX, otFrom, name }) {
     const mp = ln.mp != null && ln.mp !== '' ? Number(ln.mp) : null;
     // 08-12-2026 (report audit): UPH / UPPH over the hours the line really worked — the shift up to its last scan (a line
     // that stopped at 17:50 is not given 21:00), lunch and tea out; the hours before 09:00 are not in it
-    const workedSec = ln.hours.filter((h) => !h.extra).reduce((t, h) => t + (Number(h.workSec) || 0), 0);
+    // 10-12-2026 (plant: "UPH bhi actual first scan aur last scan ke base pe ho"): the hours from the first scan to the last
+    // scan (the OLE planned window, lunch and tea out) — a line that started at 09:20 is not given 09:00–09:20
+    const workedSec = ln.hours.filter((h) => !h.extra).reduce((t, h) => t + (Number(h.spanSec ?? h.workSec) || 0), 0);
     const hrs = r2(workedSec > 0 ? workedSec / 3600 : workMinOf(ln.shift) / 60);
     b.mpv = mp; b.hrs = hrs;
     put(b.m, 1, { v: 'TTL MP', s: 'hprLabel' });

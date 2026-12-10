@@ -449,11 +449,14 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           if (fmp && ls.shift && hourTargets) {
             const sh = shiftHours(ls.shift); const endH = tMin != null ? Math.floor(tMin / 60) : 99;
             let made = 0, target = 0, secs = 0;
+            // 10-12-2026 (plant: "UPH bhi actual first scan aur last scan ke base pe ho"): the hours from the first scan
+            const fm = (() => { const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(l.firstScan || '')); return m ? Number(m[2]) * 60 + Number(m[3]) : null; })();
             for (const hh of sh) {
               if (hh > endH) continue;
+              if (fm != null && (hh + 1) * 60 <= fm) continue;
               const q = Number(l.hours.find((x) => x.hour === hh)?.quantity) || 0;
               made += Math.max(0, q - (Number(lq?.[String(hh)]) || 0)); target += Number(hourTargets[hh]) || 0;
-              secs += workSecInHour(ls.shift, hh, tMin != null && hh === endH ? tMin : null) || 0;
+              secs += Math.max(0, (workSecInHour(ls.shift, hh, tMin != null && hh === endH ? tMin : null) || 0) - (fm != null && fm > hh * 60 ? workSecInHour(ls.shift, hh, fm) || 0 : 0));
             }
             const u = upphNow({ made, target, hours: secs / 3600, mp: fmp, rate: mhRate });
             if (u) upph = { ...u, mp: fmp, frozen: !!frz, stdUsed: !frz && !hasEnt, made, target: Math.round(target), hours: secs / 3600, rate: mhRate };

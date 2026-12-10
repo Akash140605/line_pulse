@@ -2,7 +2,7 @@
  * KPI dashboard (20-11-2026) — the Summary sheet of the plant's SAWM KPI report on screen.
  * Built from kpiDays() (plan, actual, hours, M/P, RTY of every line and day) and the KPI entry rows (OS&D, OT, WO, TRC, WIP).
  *
- *   UPH  target = plan ÷ hours of the plan · actual = pieces ÷ hours of the plan
+ *   UPH  target = plan ÷ hours of the plan · actual = pieces ÷ hours from the first scan to the last scan (10-12-2026)
  *   UPPH target = plan ÷ man-hours · actual = pieces ÷ man-hours   (man-hours = hours of the plan × M/P of the morning entry;
  *        only line-days with an M/P count, so a day without M/P does not pull UPPH down)
  *   RTY  = average of the line-day RTYs (as the report's AVERAGE), target 97 %
@@ -13,19 +13,24 @@ const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /** Sum of line-days [{ qty, plan, hours, mp, rty }] → plan, qty, UPH, UPPH, RTY, man-hours, average M/P. */
 export function kpiAgg(items) {
-  let plan = 0, qty = 0, hours = 0, mh = 0, qMh = 0, pMh = 0, mpSum = 0, mpN = 0, rtySum = 0, rtyN = 0, n = 0;
+  let plan = 0, qty = 0, hours = 0, span = 0, mh = 0, mhA = 0, qMhA = 0, qMh = 0, pMh = 0, mpSum = 0, mpN = 0, rtySum = 0, rtyN = 0, n = 0;
   for (const x of items || []) {
     if (!x) continue;
     n += 1;
     plan += fin(x.plan) ? x.plan : 0; qty += fin(x.qty) ? x.qty : 0; hours += fin(x.hours) ? x.hours : 0;
     if (fin(x.mp) && x.mp > 0 && x.hours > 0) { mh += x.hours * x.mp; qMh += x.qty || 0; pMh += x.plan || 0; mpSum += x.mp; mpN += 1; }
+    // 10-12-2026 (plant: "UPH actual first scan aur last scan ke base pe"): actual UPH / UPPH over the hours from the first
+    // scan to the last scan (spanH); a line-day without them: its plan hours
+    const hA = fin(x.spanH) && x.spanH > 0 ? x.spanH : fin(x.hours) ? x.hours : 0;
+    span += hA;
+    if (fin(x.mp) && x.mp > 0 && hA > 0) { mhA += hA * x.mp; qMhA += x.qty || 0; }
     if (fin(x.rty)) { rtySum += x.rty * 100; rtyN += 1; }
   }
   return {
     n, plan: plan > 0 ? plan : null, qty, hours, manHours: mh || null,
     ach: plan > 0 ? (qty / plan) * 100 : null,
-    uphT: hours > 0 && plan > 0 ? plan / hours : null, uphA: hours > 0 ? qty / hours : null,
-    upphT: mh > 0 && pMh > 0 ? pMh / mh : null, upphA: mh > 0 ? qMh / mh : null,
+    uphT: hours > 0 && plan > 0 ? plan / hours : null, uphA: span > 0 ? qty / span : null, spanH: span,
+    upphT: mh > 0 && pMh > 0 ? pMh / mh : null, upphA: mhA > 0 ? qMhA / mhA : null,
     rty: rtyN ? rtySum / rtyN : null, mpAvg: mpN ? mpSum / mpN : null,
   };
 }

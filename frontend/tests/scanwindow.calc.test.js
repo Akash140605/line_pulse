@@ -35,3 +35,14 @@ describe('before 09:00 (10-12-2026)', () => {
     expect(L.total.qty).toBe(150);
   });
 });
+import { kpiAgg } from '../src/utils/kpiDash';
+import { lineVals } from '../src/utils/kpiReport';
+describe('UPH actual over first scan → last scan (10-12-2026)', () => {
+  it('KPI dashboard and KPI report: pieces ÷ spanH; the target stays plan ÷ plan hours', () => {
+    const x = { qty: 960, qtyIn: 960, plan: 1000, hours: 10, spanH: 9.6, mp: 100 };
+    const a = kpiAgg([x]);
+    expect(a.uphT).toBe(100); expect(a.uphA).toBe(100); expect(a.upphA).toBeCloseTo(1, 5);
+    expect(lineVals(x).uphA).toBe(100);
+    expect(lineVals({ ...x, spanH: 0 }).uphA).toBe(96);   // no scan times: the plan hours, as before
+  });
+});

@@ -73,7 +73,10 @@ export function kpiDays({ R, setups = {}, targetsOf, shiftOf, stations = [], tod
       const rty = stages.reduce((a, n) => a * (1 - n / qty), 1);
       const reasons = [...why.entries()].filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1]).map(([k, m]) => `${k} (${Math.round(m)} min)`).join(', ');
       const qtyIn = models.reduce((a, m) => a + (m.qtyIn ?? m.qty), 0);
-      day.lines[l] = { qty, qtyIn, plan: plan > 0 ? plan : null, hours, mp, models: models.sort((a, b) => a.model.localeCompare(b.model)), defects, dismantled, stages, rty, reasons };
+      // 10-12-2026 (plant: "UPH actual first scan aur last scan ke base pe"): the hours the line worked — first scan to last
+      // scan, lunch and tea out (the OLE planned window; the hours before 09:00 have none)
+      const spanH = rows.filter((r) => !r.extra).reduce((a, r) => a + (Number(r.totalMin) || 0), 0) / 60;
+      day.lines[l] = { qty, qtyIn, plan: plan > 0 ? plan : null, hours, spanH, mp, models: models.sort((a, b) => a.model.localeCompare(b.model)), defects, dismantled, stages, rty, reasons };
     }
     if (Object.keys(day.lines).length || Object.values(day.kpi).some(Boolean)) out.push(day);
   }
@@ -152,7 +155,9 @@ const r2 = (v) => (fin(v) ? Math.round(v * 100) / 100 : null);
 export function lineVals(x) {
   if (!x) return null;
   const uphT = x.plan && x.hours > 0 ? x.plan / x.hours : null;
-  const uphA = x.hours > 0 ? (x.qtyIn ?? x.qty) / x.hours : null;   // 08-12-2026: pieces of the shift over its hours (08–09 out)
+  // 10-12-2026: actual UPH = the shift's pieces over the hours from the first scan to the last scan (else the plan's hours)
+  const hA = x.spanH > 0 ? x.spanH : x.hours;
+  const uphA = hA > 0 ? (x.qtyIn ?? x.qty) / hA : null;   // 08-12-2026: pieces of the shift (08–09 out)
   return { plan: x.plan, qty: x.qty, uphT, uphA, upphT: uphT && x.mp ? uphT / x.mp : null, upphA: uphA && x.mp ? uphA / x.mp : null, rty: r2(x.rty * 100) };
 }
 

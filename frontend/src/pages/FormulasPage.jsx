@@ -45,7 +45,7 @@ const SECTIONS = [
     ['Reason written for %', '(lost time of short hours that have a reason) ÷ (lost time of all short hours) × 100', 'Shows how much of the lost time has a reason on the Loss entry page; the list of short hours without a reason says where to fill.', 'Loss analysis page'],
     ['HPR: Tgt of an hour', 'the hour\'s plan of the line screen (working seconds × share ÷ target cycle)', 'One row per model of the hour; the hour\'s cells are merged over its rows. Lunch hour: "13:30-14:00" with half the target.', 'Reports → HPR'],
     ['HPR: Gap · I/T · %Efficiency', 'TTL − Tgt · working minutes of the slot ÷ Tgt × Gap · TTL ÷ Tgt', 'I/T is negative when time was lost. Line loss by department (top of the sheet) = I/T of the hours with a reason, split by the minutes entered per department.', ''],
-    ['HPR: UPH · UPPH', 'qty ÷ working hours · qty ÷ manpower (per hour) and qty ÷ (manpower × working hours) for the day', '', ''],
+    ['HPR: UPH · UPPH', 'qty ÷ working hours (first scan → last scan, lunch and tea out) · qty ÷ manpower (per hour) and qty ÷ (manpower × working hours) for the day', '', ''],
   ]),
   S('targets', 'Targets', 'Each line has one target method (A, B, C or D) plus an allowance in seconds.', [
     ['Target qty / hour', '3600 ÷ target cycle', '', ''],

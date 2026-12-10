@@ -77,7 +77,36 @@ function topOf(rows, kind, limit = TOP) {
  */
 const MAX_RANGE = 31;
 /** 01-12-2026: what was written at the entry (cause seen / done at once): every text one under the other, "—" when none */
-const textLines = (set) => (set && set.size ? [...set].map((x) => <div key={x}>{x}</div>) : <span className="text-slate-400">—</span>);
+const textLines = (set) => (set && set.size ? <Cut>{[...set].map((x) => <div key={x}>{x}</div>)}</Cut> : <span className="text-slate-400">—</span>);
+/**
+ * 10-12-2026 (plant: "yeh phail ja raha hai, isko thoda standard rakho"): a long text keeps the row to a few lines —
+ * "more" opens the whole text of that cell (the whole text is still in the Excel, the print and the RCA form)
+ */
+function Cut({ children, lines = 4 }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [over, setOver] = useState(false);
+  useEffect(() => { const el = ref.current; if (el && !open) setOver(el.scrollHeight > el.clientHeight + 2); });
+  return (
+    <div>
+      <div ref={ref} className="lp-cut" title={open ? undefined : (ref.current?.innerText || undefined)} style={open ? undefined : { display: '-webkit-box', WebkitLineClamp: lines, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{children}</div>
+      {(over || open) && <button type="button" className="lp-cut-more no-print text-fs-11 font-bold text-blue-700 hover:underline" onClick={() => setOpen((o) => !o)}>{open ? 'less' : 'more…'}</button>}
+    </div>
+  );
+}
+/** a list (models, hours) shows its first `max` lines; "+N more" opens the rest */
+function ListCut({ items, max = 4 }) {
+  const [open, setOpen] = useState(false);
+  if (!items.length) return <span className="text-slate-400">—</span>;
+  return (<>
+    {items.map((x, i) => <div key={i} className={i >= max ? 'lp-cut-hide' : undefined} style={!open && i >= max ? { display: 'none' } : undefined}>{x}</div>)}
+    {items.length > max && <button type="button" className="lp-cut-more no-print text-fs-11 font-bold text-blue-700 hover:underline" onClick={() => setOpen((o) => !o)}>{open ? 'less' : `+${items.length - max} more`}</button>}
+  </>);
+}
+const txt = (v) => (tidy(v) ? <Cut>{tidy(v)}</Cut> : <span className="text-slate-400">—</span>);
+// short column heads (the full name in the tool tip) — every head on one line
+const HEAD_SHORT = { Dismantle: 'Dism.', 'Corrective action': 'Action', Department: 'Dept.', Responsible: 'Owner' };
+const headCell = (h, i) => <th key={i} className="border-b border-slate-200 px-1 py-1.5 align-bottom" title={h === 'Cause seen' || h === 'Done at once' ? ENTRY_TIP : h} style={{ fontSize: 'clamp(10px, 0.78vw, 12px)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', overflowWrap: 'normal' }}>{HEAD_SHORT[h] || h}</th>;
 const ENTRY_TIP = 'Written by the line at the entry (quality / loss entry)';
 /**
  * 05-12-2026 (plant: "Daily CAPA in several ways — day wise, category wise, top 5, stage wise"): how the range is grouped —
@@ -114,7 +143,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full border-collapse text-fs-13" data-testid="capa-range-list" style={{ tableLayout: 'fixed', minWidth: 1040, overflowWrap: 'anywhere' }}>
             <colgroup>{widths.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
-            <thead><tr className="bg-slate-50 text-left font-extrabold text-slate-700">{heads.map((h, i) => <th key={i} className="border-b border-slate-200 px-1 py-1.5 align-bottom" title={h === 'Cause seen' || h === 'Done at once' ? ENTRY_TIP : undefined} style={{ fontSize: 'clamp(10px, 0.78vw, 12px)' }}>{h}</th>)}</tr></thead>
+            <thead><tr className="bg-slate-50 text-left font-extrabold text-slate-700">{heads.map(headCell)}</tr></thead>
             <tbody>{blocks.map((b) => b.list.map((it, i) => {
               const t = it.t;
               const k = `${it.date}|${line}|${t.kind}|${t.reason}`, x = it.x;
@@ -133,8 +162,8 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
                   <td className={`${c} font-mono text-fs-12`}>{view === 'model' && it.part ? <div>{it.part}</div> : [...t.models.entries()].sort((p, q) => q[1] - p[1]).slice(0, 3).map(([m, v]) => <div key={m}>{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
                   {kind === 'rework' && <><td className={`${c} text-slate-700`}>{textLines(t.causes)}</td>
                   <td className={`${c} text-slate-700`}>{textLines(t.actions)}</td></>}
-                  <td className={c}>{tidy(x?.rootCause) || <span className="text-slate-400">—</span>}</td>
-                  <td className={c}>{tidy(x?.action) || <span className="text-slate-400">—</span>}</td>
+                  <td className={c}>{txt(x?.rootCause)}</td>
+                  <td className={c}>{txt(x?.action)}</td>
                   <td className={c}>{tidy(x?.owner) || <span className="text-slate-400">—</span>}{x?.targetDate ? <div className="font-mono text-fs-12 text-slate-500">{dmy(x.targetDate)}</div> : null}</td>
                   <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
                     <button type="button" data-testid="capa-range-open" onClick={() => onOpen(it.date, k)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${x ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{x ? 'Open' : 'Start RCA'}</button></td>
@@ -478,7 +507,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                 {/* 01-12-2026 (plant): "Written at the entry" in two columns — Cause seen · Done at once; still every column on one screen */}
                 <colgroup>{(kind === 'rework' ? [2.2, 8, 6.6, 4.4, 4.4, 5.4, 5.8, 10.4, 7, 7.6, 7.6, 8.1, 8.1, 6.4, 8] : [2.2, 12, 9, 7, 13, 10, 13.5, 13.5, 10, 9.8]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
                 <thead><tr className="bg-slate-50 text-left text-fs-12 font-extrabold text-slate-700">
-                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'Responsible', 'RCA'].map((h, i) => <th key={i} className="border-b border-slate-200 px-1 py-1.5 align-bottom" title={h === 'Cause seen' || h === 'Done at once' ? ENTRY_TIP : undefined} style={{ fontSize: 'clamp(10px, 0.78vw, 12px)' }}>{h}</th>)}
+                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'Responsible', 'RCA'].map(headCell)}
                 </tr></thead>
                 <tbody>{top.map((t, i) => {
                   const k = rcaKey(t), r = f[k] || {}, isOpen = openK.has(k);
@@ -491,12 +520,12 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                       <td className={`${c} font-semibold`}>{r.dept || t.dept}</td>
                       <td className={`${c} font-mono font-bold text-red-700`}>{unit === 'min' ? hm(t.value) : nf(t.value)}</td>
                       {kind === 'rework' && <><td className={`${c} font-mono font-bold text-emerald-700`}>{nf(Math.max(0, t.value - t.dis))}</td><td className={`${c} font-mono font-bold ${t.dis ? 'text-amber-700' : 'text-slate-400'}`}>{nf(t.dis)}</td><td className={c}>{[...t.stages.keys()].join(', ')}</td></>}
-                      <td className={`${c} font-mono`}>{[...t.models.entries()].sort((a, b) => b[1] - a[1]).map(([m, v]) => <div key={m} className="text-fs-12">{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
-                      <td className={`${c} font-mono`}>{[...t.hours.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => <div key={h} className="whitespace-nowrap" title={hh(h)}>{hk(h)} <b>{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</td>
+                      <td className={`${c} font-mono text-fs-12`}><ListCut items={[...t.models.entries()].sort((a, b) => b[1] - a[1]).map(([m, v]) => <>{m} <b>{unit === 'min' ? hm(v) : nf(v)}</b></>)} /></td>
+                      <td className={`${c} font-mono`}><ListCut items={[...t.hours.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => <span className="whitespace-nowrap" title={hh(h)}>{hk(h)} <b>{unit === 'min' ? hm(v) : nf(v)}</b></span>)} /></td>
                       {kind === 'rework' && <><td className={`${c} text-slate-700`} data-testid="capa-cause">{textLines(t.causes)}</td>
                       <td className={`${c} text-slate-700`} data-testid="capa-done">{textLines(t.actions)}</td></>}
-                      <td className={c}>{tidy(r.rootCause) || <span className="text-slate-400">—</span>}</td>
-                      <td className={c}>{tidy(r.action) || <span className="text-slate-400">—</span>}</td>
+                      <td className={c}>{txt(r.rootCause)}</td>
+                      <td className={c}>{txt(r.action)}</td>
                       <td className={c}>{tidy(r.owner) || <span className="text-slate-400">—</span>}{r.targetDate && (r.saved || tidy(r.owner)) ? <div className="font-mono text-fs-12 text-slate-500">{dmy(r.targetDate)}</div> : null}</td>
                       <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
                         <button type="button" data-testid="capa-start" aria-expanded={isOpen} onClick={() => toggleOpen(k)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${isOpen ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{isOpen ? 'Close' : r.saved ? 'Open RCA' : canWrite(t) ? 'Start RCA' : 'View'}</button>

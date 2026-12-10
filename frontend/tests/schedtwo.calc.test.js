@@ -59,3 +59,38 @@ describe('plan names checked against the line on the real 08/09-12 plans (09-12-
     expect(S.extra.map((x) => x.model)).toEqual(['WTT12UEA/BKSSDG4PTDA']);
   });
 });
+
+// 10-12-2026 (plant: "cycle time ke respect wala target bhi show kra do"): the cycle-time target next to the plan
+import { ctTargetIndex } from '../src/utils/prodBoard';
+import { oleLineDay, modelPerf } from '../src/utils/ole';
+import { SHIFT_PLANT } from '../src/utils/shift';
+describe('schedule adherence: cycle-time target (10-12-2026)', () => {
+  const targets = { 1: { cycle: 24 }, 2: { cycle: 20 } };
+  const hrs = [
+    { hour: 10, quantity: 150, models: [{ mmId: 2, model: 'B', quantity: 150 }] },
+    { hour: 11, quantity: 38, models: [{ mmId: 1, model: 'A', quantity: 38 }] },
+  ];
+  const entries = { 11: { losses: [{ reason: 'Cascade not available', min: 45 }] } };
+  const L = oleLineDay({ hours: hrs, targets, entries, shift: SHIFT_PLANT, endMin: 12 * 60 });
+  const R = { days: [{ date: '2026-12-01', byLine: { 1: { ok: true, ...L } } }] };
+  const M = Object.fromEntries(modelPerf(R, ['1']).map((x) => [x.model, x]));
+  const ct = ctTargetIndex(R, ['1']);
+  it('each model = its Performance target, the line = their sum', () => {
+    expect(ct.of('2026-12-01', '1', 'A')).toBe(M.A.target);
+    expect(ct.of('2026-12-01', '1', 'b')).toBe(M.B.target);
+    expect(ct.line('2026-12-01', '1')).toBe(M.A.target + M.B.target);
+    expect(ct.of('2026-12-02', '1', 'A')).toBe(null);
+  });
+  it('the plan rows and the line card carry it', () => {
+    const lines = [{ line: 1, models: [{ mmId: 1, model: 'A' }, { mmId: 2, model: 'B' }, { mmId: 3, model: 'C' }], dhm: [['2026-12-01', 10, 2, 150], ['2026-12-01', 11, 1, 38]] }];
+    const plans = { '2026-12-01': { rows: [{ line: 1, model: 'A', plan: 100 }, { line: 1, model: 'B', plan: 100 }, { line: 1, model: 'C', plan: 20 }] } };
+    const S = scheduleTwoWays({ plans, lines, ids: ['1'], start: '2026-12-01', end: '2026-12-01', ct });
+    const by = Object.fromEntries(S.models.map((m) => [m.model, m]));
+    expect(by.A.ctTarget).toBe(M.A.target);
+    expect(by.C.ctTarget).toBe(null);   // not made: no run time, no cycle-time target
+    expect(S.lines[0].ct).toBe(M.A.target + M.B.target);
+    expect(Math.round(S.lines[0].ctPct)).toBe(Math.round((188 / (M.A.target + M.B.target)) * 100));
+    expect(S.hasCt).toBe(true);
+    expect(scheduleTwoWays({ plans, lines, ids: ['1'], start: '2026-12-01', end: '2026-12-01' }).hasCt).toBe(false);
+  });
+});

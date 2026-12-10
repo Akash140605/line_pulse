@@ -156,7 +156,7 @@ const countOf = (S, line = null) => {
   return c;
 };
 const Bar = ({ v }) => <span className="block h-1.5 w-full overflow-hidden rounded-full bg-slate-200"><span className="block h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, v || 0))}%`, background: tone(v) }} /></span>;
-function LineCard({ r, label, c, total }) {
+function LineCard({ r, label, c, total, ct = false }) {
   return (
     <div className={`flex flex-col gap-2 rounded-xl border p-3 ${total ? 'border-[#1F3864] bg-[#F4F7FC]' : 'border-slate-200 bg-white'}`} data-testid={total ? 'lc-sched-total' : `lc-sched-${r.line}`}>
       <div className="flex items-baseline justify-between"><b className="text-fs-15 text-[#1F3864]">{label}</b><span className="font-mono text-fs-12 text-slate-500">Plan {nf(r.plan)} · Actual {nf(r.made)}</span></div>
@@ -164,6 +164,12 @@ function LineCard({ r, label, c, total }) {
         <div><div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">By quantity</div><div className="font-mono text-fs-22 font-extrabold" style={{ color: tone(r.qtyPct) }}>{pc(r.qtyPct)}</div><Bar v={r.qtyPct} /></div>
         <div><div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">By model mix</div><div className="font-mono text-fs-22 font-extrabold" style={{ color: tone(r.mixPct) }}>{pc(r.mixPct)}</div><Bar v={r.mixPct} /></div>
       </div>
+      {ct && (
+        <div className="border-t border-slate-200 pt-2" data-testid="lc-sched-ct">
+          <div className="flex items-baseline justify-between"><span className="text-fs-11 font-bold uppercase tracking-wide text-slate-500" title="Actual ÷ the cycle-time target: the run time of each model ÷ its cycle time (as the Performance card's Plan Target Qty)">By cycle-time target</span><span className="font-mono text-fs-12 text-slate-500">CT target {r.ct > 0 ? nf(Math.round(r.ct)) : '—'}</span></div>
+          <div className="flex items-center gap-2"><span className="font-mono text-fs-20 font-extrabold" style={{ color: tone(r.ctPct) }}>{pc(r.ctPct)}</span><span className="flex-1"><Bar v={r.ctPct} /></span></div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-1 text-fs-11 font-bold">
         {['Met', 'Over', 'Short', 'Not made', 'Not in plan'].filter((k) => c[k]).map((k) => <span key={k} className={`rounded px-1.5 py-0.5 ${ST[k]}`}>{k} {c[k]}</span>)}
         <span className="ml-auto font-mono font-semibold text-slate-500">within plan {nf(r.met)}</span>
@@ -179,18 +185,18 @@ export function ScheduleTab({ S, loading }) {
   return (
     <div className="flex flex-col gap-3" data-testid="lc-tab-sched">
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-        {S.lines.length > 1 && <LineCard r={S.total} label="All lines" c={countOf(S)} total />}
-        {S.lines.map((r) => <LineCard key={r.line} r={r} label={`Line ${r.line}`} c={countOf(S, r.line)} />)}
+        {S.lines.length > 1 && <LineCard r={S.total} label="All lines" c={countOf(S)} total ct={S.hasCt} />}
+        {S.lines.map((r) => <LineCard key={r.line} r={r} label={`Line ${r.line}`} c={countOf(S, r.line)} ct={S.hasCt} />)}
       </div>
       <div className="text-fs-12 text-slate-600">
-        <b>By quantity</b> = actual ÷ plan (all models together) · <b>By model mix</b> = each planned model counted only up to its plan ÷ plan (never above 100 %).{' '}
+        <b>By quantity</b> = actual ÷ plan (all models together) · <b>By model mix</b> = each planned model counted only up to its plan ÷ plan (never above 100 %).{S.hasCt && <> · <b>By cycle-time target</b> = actual ÷ (run time of each model ÷ its cycle time) — the Performance card's Plan Target Qty.</>}{' '}
         <button type="button" className="font-bold text-blue-700 hover:underline" onClick={() => setWhy((v) => !v)} aria-expanded={why}>{why ? 'Less' : 'Why two?'}</button>
         {why && <span className="block pt-1">Extra pieces of one model do not make up for a model short of its plan. The gap between the two numbers = pieces of models not in the plan, or made beyond their plan.</span>}
       </div>
       {many && (
         <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 320 }}>
           <table className="w-full border-collapse text-fs-13" aria-label="Schedule adherence day by day">
-            <thead><tr>{['Date', 'Line', 'Plan', 'Actual', 'By quantity', 'By model mix', 'Met', 'Short', 'Not made'].map((h, i) => <th key={h} className={`${th} ${i > 1 ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
+            <thead><tr>{['Date', 'Line', 'Plan', 'Actual', 'By quantity', 'By model mix', ...(S.hasCt ? ['CT target', 'By CT target'] : []), 'Met', 'Short', 'Not made'].map((h, i) => <th key={h} className={`${th} ${i > 1 ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
             <tbody>
               {S.days.map((d) => { const ms = S.models.filter((m) => m.date === d.date && m.line === d.line); const n = (k) => ms.filter((m) => m.status === k).length; return (
                 <tr key={`${d.date}|${d.line}`}>
@@ -198,6 +204,7 @@ export function ScheduleTab({ S, loading }) {
                   <td className={`${td} text-right font-mono`}>{nf(d.plan)}</td><td className={`${td} text-right font-mono`}>{nf(d.made)}</td>
                   <td className={`${td} text-right font-mono font-bold`} style={{ color: tone(d.qtyPct) }}>{pc(d.qtyPct)}</td>
                   <td className={`${td} text-right font-mono font-bold`} style={{ color: tone(d.mixPct) }}>{pc(d.mixPct)}</td>
+                  {S.hasCt && <><td className={`${td} text-right font-mono`}>{d.ct > 0 ? nf(Math.round(d.ct)) : '—'}</td><td className={`${td} text-right font-mono font-bold`} style={{ color: tone(d.ctPct) }}>{pc(d.ctPct)}</td></>}
                   <td className={`${td} text-right font-mono text-emerald-700`}>{n('Met') + n('Over') || '—'}</td>
                   <td className={`${td} text-right font-mono text-amber-800`}>{n('Short') || '—'}</td>
                   <td className={`${td} text-right font-mono text-red-700`}>{n('Not made') || '—'}</td>
@@ -219,7 +226,7 @@ function ModelTable({ S, many = false }) {
   const [f, setF] = useState('all');
   const [ln, setLn] = useState('all');
   const [q, setQ] = useState('');
-  const rows = useMemo(() => [...S.models, ...S.extra.map((x) => ({ date: x.date, line: x.line, code: '', model: '', lineModel: x.model, how: '', plan: 0, actual: x.actual, met: 0, gap: x.actual, status: 'Not in plan' }))]
+  const rows = useMemo(() => [...S.models, ...S.extra.map((x) => ({ date: x.date, line: x.line, code: '', model: '', lineModel: x.model, how: '', plan: 0, actual: x.actual, met: 0, gap: x.actual, status: 'Not in plan', ctTarget: x.ctTarget ?? null }))]
     .sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line) || ORDER[a.status] - ORDER[b.status] || a.gap - b.gap), [S]);
   const inLine = rows.filter((r) => ln === 'all' || r.line === ln);
   const cnt = useMemo(() => { const c = {}; for (const r of inLine) c[r.status] = (c[r.status] || 0) + 1; return c; }, [inLine]);
@@ -240,7 +247,7 @@ function ModelTable({ S, many = false }) {
       </div>
       <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 520 }}>
         <table className="w-full border-collapse text-fs-13">
-          <thead><tr>{[...(many ? ['Date'] : []), 'Line', 'SAP code', 'Model in the plan', 'Made on the line as', 'Plan', 'Actual', 'Gap', 'Done', 'Status'].map((h) => <th key={h} className={`${th} ${['Plan', 'Actual', 'Gap'].includes(h) ? 'text-right' : 'text-left'}`} style={{ position: 'sticky', top: 0, zIndex: 1 }}>{h}</th>)}</tr></thead>
+          <thead><tr>{[...(many ? ['Date'] : []), 'Line', 'SAP code', 'Model in the plan', 'Made on the line as', 'Plan', 'Actual', 'Gap', 'Done', ...(S.hasCt ? ['CT target', 'vs CT'] : []), 'Status'].map((h) => <th key={h} className={`${th} ${['Plan', 'Actual', 'Gap', 'CT target', 'vs CT'].includes(h) ? 'text-right' : 'text-left'}`} title={h === 'CT target' ? 'Run time of the model ÷ its cycle time (as the Performance card)' : undefined} style={{ position: 'sticky', top: 0, zIndex: 1 }}>{h}</th>)}</tr></thead>
           <tbody>
             {shown.map((r, i) => {
               const same = !r.lineModel || r.lineModel === r.model, done = r.plan ? (r.actual / r.plan) * 100 : null;
@@ -256,15 +263,19 @@ function ModelTable({ S, many = false }) {
                   <td className={`${td} text-right font-mono font-bold`}>{nf(r.actual)}</td>
                   <td className={`${td} text-right font-mono ${r.gap < 0 ? 'text-red-700' : r.gap > 0 ? 'text-sky-700' : 'text-emerald-700'}`}>{r.gap > 0 ? '+' : r.gap < 0 ? '−' : ''}{nf(Math.abs(r.gap))}</td>
                   <td className={`${td} w-28`}>{done == null ? <span className="text-slate-400">—</span> : <span className="flex items-center gap-1.5"><Bar v={done} /><span className="w-10 shrink-0 text-right font-mono text-fs-11 text-slate-600">{Math.round(done)}%</span></span>}</td>
+                  {S.hasCt && (() => { const cp = r.ctTarget > 0 ? (r.actual / r.ctTarget) * 100 : null; return <>
+                    <td className={`${td} text-right font-mono`}>{r.ctTarget > 0 ? nf(Math.round(r.ctTarget)) : <span className="text-slate-400">—</span>}</td>
+                    <td className={`${td} text-right font-mono font-bold`} style={cp != null ? { color: tone(cp) } : undefined}>{cp == null ? <span className="font-normal text-slate-400">—</span> : `${Math.round(cp)}%`}</td>
+                  </>; })()}
                   <td className={td}><span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-fs-11 font-extrabold ${ST[r.status]}`}>{r.status}</span></td>
                 </tr>
               );
             })}
-            {!shown.length && <tr><td colSpan={10} className={`${td} text-slate-500`}>No model here.</td></tr>}
+            {!shown.length && <tr><td colSpan={12} className={`${td} text-slate-500`}>No model here.</td></tr>}
           </tbody>
         </table>
       </div>
-      <p className="text-fs-11 text-slate-500">"Made on the line as" — the line's own model name when it differs from the plan: matched by the SAP code through the Model master, or by a similar name. Over = more than the plan of that model (counted only up to its plan in the model mix).</p>
+      <p className="text-fs-11 text-slate-500">"Made on the line as" — the line's own model name when it differs from the plan: matched by the SAP code through the Model master, or by a similar name. Over = more than the plan of that model (counted only up to its plan in the model mix).{S.hasCt && ' CT target = the run time of the model that day ÷ its cycle time (— when it did not run or has no cycle time); vs CT = actual ÷ CT target.'}</p>
     </div>
   );
 }

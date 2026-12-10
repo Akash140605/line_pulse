@@ -17,7 +17,7 @@ import { api } from '../api';
 
 import { useSharedState } from '../utils/sharedFilter';
 import { ManpowerTab, UphTab, ScheduleTab } from '../components/LossTabs';
-import { scheduleTwoWays } from '../utils/prodBoard';
+import { scheduleTwoWays, ctTargetIndex } from '../utils/prodBoard';
 import { loadMaster } from '../hooks/useAutoTargets';
 import { masterAnyFor } from '../utils/targetMethods';
 /**
@@ -163,7 +163,9 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
   // 09-12-2026: a plan row finds the line's model also through its SAP code and the Model master (read with the plans)
   const [mAt, setMAt] = useState(null);
   useEffect(() => { if (mtab !== 'sched') return; loadMaster().then((a) => setMAt(a || 'x')).catch(() => setMAt('x')); }, [mtab]);
-  const S = useMemo(() => (plans && D.al && mAt ? scheduleTwoWays({ plans, lines: D.al.lines || [], ids: IDS, start: range.start, end: range.end, masterOf: masterAnyFor }) : null), [plans, D.al, IDS, range.start, range.end, mAt]);
+  // 10-12-2026: the cycle-time target of each model (run time ÷ cycle time, as the Performance card) next to the plan
+  const CT = useMemo(() => (mtab === 'sched' && R ? ctTargetIndex(R, IDS) : null), [mtab, R, IDS]);
+  const S = useMemo(() => (plans && D.al && mAt ? scheduleTwoWays({ plans, lines: D.al.lines || [], ids: IDS, start: range.start, end: range.end, masterOf: masterAnyFor, ct: CT }) : null), [plans, D.al, IDS, range.start, range.end, mAt, CT]);
   const [open, setOpen] = useState(null);   // a line clicked → its day-by-day calculation
   const [treeOpen, setTreeOpen] = useState(() => new Set());   // 01-12-2026: the opened rows of the bifurcation ('all' = every row)
   const [treeMore, setTreeMore] = useState(() => new Set());

@@ -35,6 +35,7 @@ export const PAGES = [
   { id: 'trsup', label: 'Supervisor desk', icon: UserCog, color: 'text-sky-300' },   // 08-12-2026
   { id: 'trlive', label: 'Live line (traceability)', icon: Activity, color: 'text-sky-300' },
   { id: 'station', label: 'Station scan', icon: ScanLine, color: 'text-sky-300' },
+  { id: 'scanst', label: 'Scan station (TEST)', icon: ScanLine, color: 'text-amber-300' },   // 10-12-2026: Dixon Scan Station in the browser
   { id: 'trace', label: 'Traceability search', icon: Search, color: 'text-sky-300' },
   { id: 'trsetup', label: 'Traceability setup', icon: ListChecks, color: 'text-amber-300' },
   { id: 'pdash', label: 'Performance dashboard', icon: TrendingUp, color: 'text-sky-300' },

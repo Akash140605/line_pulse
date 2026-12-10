@@ -130,6 +130,7 @@ const LossCostPage = lazy(() => import('./pages/LossCostPage'));
 const FirstHourPage = lazy(() => import('./pages/FirstHourPage'));
 const KpiGroupPage = lazy(() => import('./pages/KpiGroupPage'));   // 05-12-2026: the KPI menu — one page per area of the plant's KPI list
 const KpiSetupPage = lazy(() => import('./pages/KpiSetupPage'));
+const ScanStationPage = lazy(() => import('./pages/ScanStationPage'));   // 10-12-2026: Dixon Scan Station (TEST mode)
 const StationPage = lazy(() => import('./pages/StationPage'));   // 08-12-2026: traceability — station scan, search, live line, setup
 const TracePage = lazy(() => import('./pages/TracePage'));
 const TraceLivePage = lazy(() => import('./pages/TraceLivePage'));
@@ -160,7 +161,7 @@ function PhoneFold({ summary, children }) {
     </div>
   );
 }
-const OWN_PERIOD_PAGES = ['trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
+const OWN_PERIOD_PAGES = ['scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
 
 // 02-12-2026: the lines of "Live lines [2]" (the big two-card live view)
 const LIVE2_LINES = ['1', '2'];
@@ -183,7 +184,7 @@ const todayStr = () => serverToday();   // DB server ka din (is PC ki ghadi gala
 
 /* ───────────── Main view: all four lines together ───────────── */
 // pages that work for all lines together; the others (hourly, takt, spread …) need one line, so Main does not list them
-const MAIN_PAGE_IDS = ['trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
+const MAIN_PAGE_IDS = ['scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
 // one-line pages the admin also opens from Main: the line's own page with Line 1–4 buttons above it (like management)
 const MAIN_LINE_PAGES = ['hourly'];
 // Main pages without their own line buttons keep the Line 1–4 / Main switch in the header; the others pick lines on the page
@@ -314,6 +315,7 @@ function MainView({ line, onLineChange, ui }) {
           {KPI_PAGE_IDS.includes(page) && (<ErrorBoundary key={page}><Suspense fallback={PAGE_FALLBACK}><KpiGroupPage key={page} page={page} /></Suspense></ErrorBoundary>)}
           {page === 'kpisetup' && (<ErrorBoundary key="kpisetup"><Suspense fallback={PAGE_FALLBACK}><KpiSetupPage /></Suspense></ErrorBoundary>)}
           {page === 'station' && (<ErrorBoundary key="station"><Suspense fallback={PAGE_FALLBACK}><StationPage /></Suspense></ErrorBoundary>)}
+          {page === 'scanst' && (<ErrorBoundary key="scanst"><Suspense fallback={PAGE_FALLBACK}><ScanStationPage /></Suspense></ErrorBoundary>)}
           {page === 'trace' && (<ErrorBoundary key="trace"><Suspense fallback={PAGE_FALLBACK}><TracePage /></Suspense></ErrorBoundary>)}
           {page === 'trlive' && (<ErrorBoundary key="trlive"><Suspense fallback={PAGE_FALLBACK}><TraceLivePage /></Suspense></ErrorBoundary>)}
           {page === 'trsup' && (<ErrorBoundary key="trsup"><Suspense fallback={PAGE_FALLBACK}><TraceSupervisorPage /></Suspense></ErrorBoundary>)}
@@ -736,6 +738,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'kpisetup' && <KpiSetupPage />}
               {page === 'escsetup' && <EscalationSetupPage />}
               {page === 'station' && <StationPage />}
+              {page === 'scanst' && <ScanStationPage />}
               {page === 'trace' && <TracePage />}
               {page === 'trlive' && <TraceLivePage />}
               {page === 'trsup' && <TraceSupervisorPage />}
@@ -978,6 +981,7 @@ function ManagementView() {
               {page === 'kpisetup' && <KpiSetupPage />}
               {page === 'escsetup' && <EscalationSetupPage />}
               {page === 'station' && <StationPage />}
+              {page === 'scanst' && <ScanStationPage />}
               {page === 'trace' && <TracePage />}
               {page === 'trlive' && <TraceLivePage />}
               {page === 'trsup' && <TraceSupervisorPage />}

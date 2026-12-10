@@ -387,6 +387,9 @@ export const api = {
   linkModel: (name, id) => post('model_master.php', {}, { action: 'link', name, id }),
   // 10-12-2026: the HVIR tester's own database (electrical safety tests), read only — not linked to the lines
   hvir: (p) => get('hvir.php', p, { noCache: true }),
+  // 10-12-2026: web Scan Station (TEST mode only)
+  scanStation: (p) => get('scanstation.php', p, { noCache: true }),
+  scanPost: (body) => post('scanstation.php', {}, body),
   // 10-12-2026: how the tester writes its panel code — 'model' (as before) or 'serial' (MODEL-LINE-DDMMYY-SERIAL); admin
   saveHvirFmt: (codeFmt) => post('hvir.php', {}, { action: 'codeFmt', codeFmt }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),

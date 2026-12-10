@@ -87,7 +87,8 @@ export const PAGES = [
   { id: 'tunnel', label: 'Remote access', icon: ShieldAlert, color: 'text-sky-300' },
   { id: 'ipmap', label: 'PC & IP map', icon: MapPinned, color: 'text-sky-300' },   // 09-12-2026
   { id: 'livemaster', label: 'Live DB master', icon: Database, color: 'text-sky-300' },   // 10-12-2026
-  { id: 'hvir', label: 'HVIR tests', icon: Zap, color: 'text-amber-300' },   // 10-12-2026: safety tester's own database
+  { id: 'hvir', label: 'HVIR tests', icon: Zap, color: 'text-amber-300' },
+  { id: 'versions', label: 'Versions', icon: GitCompare, color: 'text-violet-300' },   // 10-12-2026: publish to the host   // 10-12-2026: safety tester's own database
   { id: 'kpientry', label: 'KPI entry', icon: ClipboardCheck, color: 'text-sky-300' },
   { id: 'reports', label: 'Reports', icon: FileSpreadsheet, color: 'text-sky-300' },
   { id: 'custprod', label: 'Customer production', icon: Building2, color: 'text-sky-300' },

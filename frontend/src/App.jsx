@@ -125,7 +125,8 @@ const QualityDashboardPage = lazy(() => import('./pages/QualityDashboardPage'));
 const TunnelPage = lazy(() => import('./pages/TunnelPage'));   // 30-11-2026: remote access (Cloudflare tunnel), admin
 const DeviceMapPage = lazy(() => import('./pages/DeviceMapPage'));   // 09-12-2026: PC & IP map, admin
 const LiveMasterPage = lazy(() => import('./pages/LiveMasterPage'));   // 10-12-2026: Live DB model master (admin)
-const HvirPage = lazy(() => import('./pages/HvirPage'));   // 10-12-2026: HVIR safety tests (admin)
+const HvirPage = lazy(() => import('./pages/HvirPage'));
+const VersionsPage = lazy(() => import('./pages/VersionsPage'));   // 10-12-2026: versions, publish to the host (admin)   // 10-12-2026: HVIR safety tests (admin)
 const LossCostPage = lazy(() => import('./pages/LossCostPage'));
 const FirstHourPage = lazy(() => import('./pages/FirstHourPage'));
 const KpiGroupPage = lazy(() => import('./pages/KpiGroupPage'));   // 05-12-2026: the KPI menu — one page per area of the plant's KPI list
@@ -161,7 +162,7 @@ function PhoneFold({ summary, children }) {
     </div>
   );
 }
-const OWN_PERIOD_PAGES = ['scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
+const OWN_PERIOD_PAGES = ['versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
 
 // 02-12-2026: the lines of "Live lines [2]" (the big two-card live view)
 const LIVE2_LINES = ['1', '2'];
@@ -184,7 +185,7 @@ const todayStr = () => serverToday();   // DB server ka din (is PC ki ghadi gala
 
 /* ───────────── Main view: all four lines together ───────────── */
 // pages that work for all lines together; the others (hourly, takt, spread …) need one line, so Main does not list them
-const MAIN_PAGE_IDS = ['scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
+const MAIN_PAGE_IDS = ['versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
 // one-line pages the admin also opens from Main: the line's own page with Line 1–4 buttons above it (like management)
 const MAIN_LINE_PAGES = ['hourly'];
 // Main pages without their own line buttons keep the Line 1–4 / Main switch in the header; the others pick lines on the page
@@ -281,6 +282,7 @@ function MainView({ line, onLineChange, ui }) {
           {page === 'ipmap' && (<ErrorBoundary key="ipmap"><Suspense fallback={PAGE_FALLBACK}><DeviceMapPage /></Suspense></ErrorBoundary>)}
           {page === 'livemaster' && (<ErrorBoundary key="livemaster"><Suspense fallback={PAGE_FALLBACK}><LiveMasterPage /></Suspense></ErrorBoundary>)}
           {page === 'hvir' && (<ErrorBoundary key="hvir"><Suspense fallback={PAGE_FALLBACK}><HvirPage /></Suspense></ErrorBoundary>)}
+          {page === 'versions' && (<ErrorBoundary key="versions"><Suspense fallback={PAGE_FALLBACK}><VersionsPage /></Suspense></ErrorBoundary>)}
           {page === 'asmplan' && (
             <ErrorBoundary key="asmplan"><Suspense fallback={PAGE_FALLBACK}><AssemblyPlanPage /></Suspense></ErrorBoundary>
           )}
@@ -786,6 +788,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'ipmap' && !readOnly && <DeviceMapPage />}
               {page === 'livemaster' && !readOnly && <LiveMasterPage />}
               {page === 'hvir' && !readOnly && <HvirPage />}
+              {page === 'versions' && !readOnly && <VersionsPage />}
             </Suspense></ErrorBoundary>
           )}
 

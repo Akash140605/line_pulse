@@ -390,6 +390,9 @@ export const api = {
   // 10-12-2026: web Scan Station (TEST mode only)
   scanStation: (p) => get('scanstation.php', p, { noCache: true }),
   scanPost: (body) => post('scanstation.php', {}, body),
+  // 10-12-2026: versions — publish here (.111), the host (.162) updates itself
+  release: (p) => get('release.php', p, { noCache: true }),
+  releasePost: (body) => post('release.php', {}, body),
   // 10-12-2026: how the tester writes its panel code — 'model' (as before) or 'serial' (MODEL-LINE-DDMMYY-SERIAL); admin
   saveHvirFmt: (codeFmt) => post('hvir.php', {}, { action: 'codeFmt', codeFmt }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),

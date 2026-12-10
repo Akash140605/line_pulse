@@ -21,3 +21,4 @@ _to_delete/
 *.zip
 *.xlsx
 backend/config/appdb.php
+backend/config/release.php

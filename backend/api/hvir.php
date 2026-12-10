@@ -5,19 +5,33 @@
  * (DB_SafetyAnalyzer.dbo.tbl_TestResult on 192.168.2.97) — a separate database, not linked to the line databases.
  * READ ONLY: SELECTs only. The connection is in config/hvir.php (copy of config/hvir.sample.php, never in git).
  *
- * GET (admin) ?from=YYYY-MM-DD&to=YYYY-MM-DD[&result=Pass|Fail][&line=2][&customer=D][&fail=GT|IR|HV|RT|LC][&q=panel][&limit=2000]
- *   → { ok, cols, rows, total, summary: { total, pass, fail, byLine, byCustomer, byDay, byHour, byTest }, at }
+ * GET (admin) ?from=YYYY-MM-DD&to=YYYY-MM-DD[&result=Pass|Fail][&line=2][&customer=D][&model=M][&fail=GT|IR|HV|RT|LC][&q=panel][&limit=2000]
+ *   → { ok, cols, rows, total, summary: { total, pass, fail, byLine, byCustomer, byModel, byDay, byHour, byTest }, codeFmt, at }
+ * POST (admin) { "action": "codeFmt", "codeFmt": "model" | "serial" } (10-12-2026, plant: "admin se option dena ki previous setting bhi kr payen")
+ *   how the tester writes PanelCode: 'model' = the model only (as before) · 'serial' = MODEL-LINE-DDMMYY-SERIAL (one code per panel).
+ *   Kept in the software's own store ('hvir_settings'); the HVIR database is never written.
  */
 declare(strict_types=1);
 ini_set('display_errors', '0');
 @set_time_limit(90);
 require_once __DIR__ . '/../lib/auth.php';
-auth_guard('admin');
+$me = auth_guard('admin');
+require_once __DIR__ . '/../lib/store.php';
+require_once __DIR__ . '/../lib/clock.php';
+$body = store_begin();
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
+if ($body !== null) {
+    if (($body['action'] ?? '') !== 'codeFmt') store_fail(400, 'Unknown action');
+    $fmtNew = in_array($body['codeFmt'] ?? '', ['model', 'serial'], true) ? $body['codeFmt'] : store_fail(400, 'codeFmt must be model or serial');
+    $who = (string)($me['user'] ?? 'admin'); $now = ems_now();
+    store_update('hvir_settings', fn(array $d) => ['codeFmt' => $fmtNew, 'updatedAt' => $now, 'updatedBy' => $who]);
+    echo json_encode(['ok' => true, 'codeFmt' => $fmtNew]); exit;
+}
+$codeFmt = (store_read('hvir_settings')['codeFmt'] ?? '') === 'serial' ? 'serial' : 'model';
 
 $cfgFile = __DIR__ . '/../config/hvir.php';
-if (!is_file($cfgFile)) { echo json_encode(['ok' => false, 'setup' => true, 'error' => 'HVIR database not set up: copy backend/config/hvir.sample.php to backend/config/hvir.php on the server and fill the SQL login.']); exit; }
+if (!is_file($cfgFile)) { echo json_encode(['ok' => false, 'setup' => true, 'error' => 'HVIR database not set up: copy backend/config/hvir.sample.php to backend/config/hvir.php on the server and fill the SQL login.', 'codeFmt' => $codeFmt]); exit; }
 $C = require $cfgFile;
 $server = (string)($C['server'] ?? ''); $db = (string)($C['database'] ?? ''); $table = (string)($C['table'] ?? 'dbo.tbl_TestResult');
 if (!preg_match('/^[A-Za-z0-9_.\\\\-]+(,\d+)?$/', $server) || !preg_match('/^[A-Za-z0-9_]+$/', $db) || !preg_match('/^[A-Za-z0-9_]+\.[A-Za-z0-9_]+$/', $table)) { echo json_encode(['ok' => false, 'setup' => true, 'error' => 'config/hvir.php: server, database or table name is not valid']); exit; }
@@ -46,6 +60,9 @@ $P = [':f' => $from, ':t' => $to];
 $res = $_GET['result'] ?? '';
 if ($res === 'Pass' || $res === 'Fail') { $where[] = 'LTRIM(RTRIM(FinalResult)) = :r'; $P[':r'] = $res; }
 if (isset($_GET['line']) && $_GET['line'] !== '' && preg_match('/^\w{1,10}$/', (string)$_GET['line'])) { $where[] = 'CAST(AssyLine AS varchar(20)) = :l'; $P[':l'] = (string)$_GET['line']; }
+// the model of a panel code: the part before the first '-' (MODEL-LINE-DDMMYY-SERIAL), the whole code when it has none
+$modelSql = "LEFT(LTRIM(RTRIM(PanelCode)), CHARINDEX('-', LTRIM(RTRIM(PanelCode)) + '-') - 1)";
+if (isset($_GET['model']) && $_GET['model'] !== '') { $where[] = "$modelSql = :m"; $P[':m'] = mb_substr((string)$_GET['model'], 0, 40); }
 if (isset($_GET['customer']) && $_GET['customer'] !== '') { $where[] = 'LTRIM(RTRIM(CustomerCode)) = :c'; $P[':c'] = mb_substr((string)$_GET['customer'], 0, 20); }
 $tests = ['GT' => 'GTResult', 'IR' => 'IRResult', 'HV' => 'HVResult', 'RT' => 'RTResult', 'LC' => 'LCResult'];
 $fail = (string)($_GET['fail'] ?? '');
@@ -78,10 +95,11 @@ try {
             'byTest' => ['GT' => (int)($sum['GT'] ?? 0), 'IR' => (int)($sum['IR'] ?? 0), 'HV' => (int)($sum['HV'] ?? 0), 'RT' => (int)($sum['RT'] ?? 0), 'LC' => (int)($sum['LC'] ?? 0)],
             'byLine' => $grp('CAST(AssyLine AS varchar(20))'),
             'byCustomer' => $grp('LTRIM(RTRIM(CustomerCode))'),
+            'byModel' => $grp($modelSql),
             'byDay' => $grp('CONVERT(char(10), TestDateTime, 23)'),
             'byHour' => $grp('DATEPART(hour, TestDateTime)'),
         ],
-        'lastByLine' => $last, 'today' => $today,
+        'lastByLine' => $last, 'today' => $today, 'codeFmt' => $codeFmt,
         'at' => date('Y-m-d H:i:s'),
     ];
     echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);

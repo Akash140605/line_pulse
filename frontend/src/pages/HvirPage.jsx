@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Zap, RefreshCw, Download, Search } from 'lucide-react';
+import { Zap, RefreshCw, Download, Search, Settings } from 'lucide-react';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
+import { HVIR_FMTS, parseHvirCode, hvirCodeOf } from '../utils/hvirCode';
 
 /**
  * HVIR tests (10-12-2026, plant: "ek alag tab banao HVIR ke naam se, unse link mat karna, admin pe dikhao, sab filter
@@ -22,7 +23,11 @@ const addDays = (d, n) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.get
 
 export default function HvirPage() {
   const today = serverToday();
-  const [f, setF] = useState({ from: today, to: today, all: '', result: '', line: '', customer: '', fail: '', q: '' });
+  const [f, setF] = useState({ from: today, to: today, all: '', result: '', line: '', customer: '', model: '', fail: '', q: '' });
+  // 10-12-2026: how the tester writes PanelCode (admin switch, kept on the server): model only (as before) / Model-Line-Date-Serial
+  const [fmtSet, setFmtSet] = useState(null);
+  const [fmtBusy, setFmtBusy] = useState(false);
+  const [fmtOpen, setFmtOpen] = useState(false);
   const [qIn, setQIn] = useState('');
   const [d, setD] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -48,12 +53,21 @@ export default function HvirPage() {
   }, [auto, f.all, f.to, today, load]);
   useEffect(() => { const t = setTimeout(() => set('q', qIn.trim()), 500); return () => clearTimeout(t); }, [qIn]);
 
+  const codeFmt = fmtSet || (d?.codeFmt === 'serial' ? 'serial' : 'model');
+  const serialOn = codeFmt === 'serial';
+  const saveFmt = async (v) => {
+    if (v === codeFmt) return;
+    setFmtBusy(true);
+    try { const j = await api.saveHvirFmt(v); if (j?.ok) setFmtSet(j.codeFmt); else setErr(j?.error || 'Not saved'); } catch (e) { setErr(`Setting not saved: ${e.message || e}`); }
+    setFmtBusy(false);
+  };
   const S = d?.summary;
   const rows = d?.rows || [];
   const cols = d?.cols || [];
   const shownCols = cols;
   const ci = useMemo(() => Object.fromEntries(cols.map((c, i) => [c, i])), [cols]);
   const lines = useMemo(() => [...new Set([...(d?.lastByLine || []), ...(S?.byLine || [])].map((x) => String(x.k)).filter((x) => x && x !== 'null'))].sort(), [S, d]);
+  const models = useMemo(() => (S?.byModel || []).map((x) => String(x.k)).filter((x) => x && x !== 'null'), [S]);
   const customers = useMemo(() => (S?.byCustomer || []).map((x) => String(x.k)).filter((x) => x && x !== 'null'), [S]);
   const maxH = Math.max(1, ...(S?.byHour || []).map((x) => Number(x.n) || 0));
   const days = S?.byDay || [];
@@ -72,9 +86,12 @@ export default function HvirPage() {
         ...TESTS.map(([k, name]) => [{ v: name, s: 'text' }, { v: S.byTest[k], s: 'int' }]),
       ],
     };
+    const pi = ci.PanelCode;
+    const extra = serialOn && pi != null ? ['Model', 'Line (code)', 'Date (code)', 'Serial'] : [];
+    const extraOf = (r) => { if (!extra.length) return []; const p = parseHvirCode(r[pi]); return [p.model, p.line, p.date, p.serial]; };
     const data = {
-      name: 'HVIR tests', cols: cols.map((c) => ({ width: c === 'PanelCode' ? 28 : c === 'TestDateTime' ? 20 : 16 })),
-      rows: [cols.map((v) => ({ v, s: 'head' })), ...rows.map((r) => r.map((v) => ({ v: fmt(v), s: 'text' })))],
+      name: 'HVIR tests', cols: [...cols.map((c) => ({ width: c === 'PanelCode' ? 32 : c === 'TestDateTime' ? 20 : 16 })), ...extra.map(() => ({ width: 18 }))],
+      rows: [[...cols, ...extra].map((v) => ({ v, s: 'head' })), ...rows.map((r) => [...r.map((v) => fmt(v)), ...extraOf(r)].map((v) => ({ v, s: 'text' })))],
       freezeRow: 1, headerRow: 1,
     };
     downloadXlsx(buildXlsx([sum, data]), `HVIR tests ${f.from}${f.to !== f.from ? `_${f.to}` : ''}.xlsx`);
@@ -89,11 +106,36 @@ export default function HvirPage() {
         <Zap size={18} className="text-amber-600" aria-hidden /><b className="text-fs-17 text-[#1F3864]">HVIR tests</b>
         <span className="text-fs-12 text-slate-500">electrical safety tester · DB_SafetyAnalyzer (192.168.2.97) · read only · not linked to the lines</span>
         <span className="ml-auto flex gap-2">
+          <button type="button" className={`${btn} border-slate-300 bg-white text-slate-700`} onClick={() => setFmtOpen((o) => !o)} aria-expanded={fmtOpen} data-testid="hvir-fmt-btn" title="How the tester writes the panel code"><Settings size={14} aria-hidden /> Panel code: {serialOn ? 'Serial' : 'Model only'}</button>
           <label className="inline-flex items-center gap-1 text-fs-12 text-slate-600" title="Today: read again every 30 s"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Live</label>
           <button type="button" className={`${btn} border-slate-300 bg-white text-slate-700`} onClick={load} disabled={busy}><RefreshCw size={14} className={busy ? 'animate-spin' : ''} aria-hidden /> Refresh</button>
           <button type="button" className={`${btn} border-[#1F3864] bg-[#1F3864] text-white`} onClick={exportXl} disabled={!rows.length} data-testid="hvir-export"><Download size={14} aria-hidden /> Excel</button>
         </span>
       </div>
+
+      {fmtOpen && (
+        <div className={`${card} flex flex-col gap-2 p-3 text-fs-13`} data-testid="hvir-fmt">
+          <div className="flex flex-wrap items-center gap-2">
+            <b className="text-[#1F3864]">Panel code written by the tester</b>
+            <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Panel code format">
+              {HVIR_FMTS.map(([k, l]) => <button key={k} type="button" disabled={fmtBusy} aria-pressed={codeFmt === k} onClick={() => saveFmt(k)} className={`h-8 px-3 text-fs-13 font-bold ${codeFmt === k ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700'} ${k === 'serial' ? 'border-l border-slate-300' : ''}`}>{l}</button>)}
+            </span>
+            <span className="text-fs-12 text-slate-500">saved for every admin · switch back any time · the HVIR database is not changed</span>
+          </div>
+          <div className="grid gap-2 md:grid-cols-2">
+            <div className={`rounded-lg border p-2 ${!serialOn ? 'border-[#1F3864] bg-sky-50' : 'border-slate-200'}`}>
+              <b>As before — model only</b>
+              <div className="font-mono text-fs-12">MWMSA140GDXKG</div>
+              <div className="text-fs-12 text-slate-600">Every panel of a model has the same code: tests are counted, but one panel can't be told from another (no retest count).</div>
+            </div>
+            <div className={`rounded-lg border p-2 ${serialOn ? 'border-[#1F3864] bg-sky-50' : 'border-slate-200'}`}>
+              <b>Model-Line-Date-Serial</b>
+              <div className="font-mono text-fs-12">{hvirCodeOf('MWMSA140GDXKG', '2', today, 1)}</div>
+              <div className="text-fs-12 text-slate-600">Model · assy line · date DDMMYY · serial of that line and day (4 digits, from 0001 every day), joined by “-”. The page shows Model and Serial apart; a panel tested again counts as a retest. A code still without the serial is read as the model only.</div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className={`${card} flex flex-wrap items-center gap-2 p-3`} aria-label="Filters">
         {quick.map(([l, a, b]) => <button key={l} type="button" className={chip(!f.all && f.from === a && f.to === b)} onClick={() => setF((o) => ({ ...o, from: a, to: b, all: '' }))}>{l}</button>)}
@@ -105,9 +147,10 @@ export default function HvirPage() {
           {['', ...lines].map((l) => <button key={l || 'all'} type="button" aria-pressed={f.line === l} onClick={() => set('line', l)} className={`h-8 px-3 text-fs-13 font-bold ${f.line === l ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700'} ${l ? 'border-l border-slate-300' : ''}`}>{l ? `Line ${l}` : 'All lines'}</button>)}
         </span>
         <select className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={f.customer} onChange={(e) => set('customer', e.target.value)} aria-label="Customer code"><option value="">All customer codes</option>{[...new Set([...customers, f.customer].filter(Boolean))].map((c) => <option key={c} value={c}>Customer {c}</option>)}</select>
+        <select className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" style={{ maxWidth: 224 }} value={f.model} onChange={(e) => set('model', e.target.value)} aria-label="Model"><option value="">All models</option>{[...new Set([...models, f.model].filter(Boolean))].map((m) => <option key={m} value={m}>{m}</option>)}</select>
         <select className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={f.fail} onChange={(e) => set('fail', e.target.value)} aria-label="Failed test"><option value="">Any test</option>{TESTS.map(([k, n]) => <option key={k} value={k}>Failed: {n}</option>)}</select>
         <span className="relative"><Search size={13} className="absolute left-2 top-2.5 text-slate-400" aria-hidden /><input className="h-8 w-56 rounded-md border border-slate-300 pl-7 pr-2 text-fs-13" placeholder="Panel code" value={qIn} onChange={(e) => setQIn(e.target.value)} aria-label="Panel code" /></span>
-        {(f.result || f.line || f.customer || f.fail || f.q) && <button type="button" className="text-fs-12 font-bold text-blue-700 hover:underline" onClick={() => { setQIn(''); setF((o) => ({ ...o, result: '', line: '', customer: '', fail: '', q: '' })); }}>Clear filters</button>}
+        {(f.result || f.line || f.customer || f.model || f.fail || f.q) && <button type="button" className="text-fs-12 font-bold text-blue-700 hover:underline" onClick={() => { setQIn(''); setF((o) => ({ ...o, result: '', line: '', customer: '', model: '', fail: '', q: '' })); }}>Clear filters</button>}
       </div>
 
       {err && (
@@ -130,8 +173,8 @@ export default function HvirPage() {
       {S && (
         <>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-            {[['Tests', nf(S.total), `${nf(S.panels)} panels`, 'text-[#1F3864]'], ['Pass', nf(S.pass), pc(S.pass, S.total), 'text-emerald-700'], ['Fail', nf(S.fail), pc(S.fail, S.total), 'text-red-700'],
-              ['Retests', nf(Math.max(0, S.total - S.panels)), 'tests of a panel tested before', 'text-amber-700'], ['First-pass %', pc(S.pass, S.total), 'pass ÷ tests', 'text-[#1F3864]']].map(([l, v, sub, c]) => (
+            {[['Tests', nf(S.total), serialOn ? `${nf(S.panels)} panels` : `${nf((S.byModel || []).length)} models`, 'text-[#1F3864]'], ['Pass', nf(S.pass), pc(S.pass, S.total), 'text-emerald-700'], ['Fail', nf(S.fail), pc(S.fail, S.total), 'text-red-700'],
+              serialOn ? ['Retests', nf(Math.max(0, S.total - S.panels)), 'tests of a panel tested before', 'text-amber-700'] : ['Retests', '—', 'needs a serial in the panel code', 'text-slate-400'], ['First-pass %', pc(S.pass, S.total), 'pass ÷ tests', 'text-[#1F3864]']].map(([l, v, sub, c]) => (
               <div key={l} className={`${card} p-3`}><div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">{l}</div><div className={`font-mono text-fs-24 font-extrabold ${c}`}>{v}</div><div className="text-fs-12 text-slate-500">{sub}</div></div>
             ))}
           </div>
@@ -154,6 +197,16 @@ export default function HvirPage() {
                   <tr key={x.k} className={`cursor-pointer border-t border-slate-100 hover:bg-slate-50 ${f.line === String(x.k) ? 'bg-sky-50' : ''}`} onClick={() => set('line', f.line === String(x.k) ? '' : String(x.k))}>
                     <td className="py-0.5 font-bold">{x.k ?? '—'}</td><td className="text-right font-mono">{nf(x.n)}</td><td className="text-right font-mono text-red-700">{nf(x.fail)}</td><td className="text-right font-mono">{pc(Number(x.n) - Number(x.fail), Number(x.n))}</td>
                   </tr>))}</tbody></table>
+              {(S.byModel || []).length > 0 && (<>
+                <b className="mt-3 block text-fs-13 text-[#1F3864]">By model</b>
+                <div className="mt-1 overflow-auto" style={{ maxHeight: 160 }}>
+                  <table className="w-full text-fs-12" aria-label="Tests by model"><thead><tr className="text-left text-slate-500"><th>Model</th><th className="text-right">Tests</th><th className="text-right">Fail</th><th className="text-right">Pass %</th></tr></thead>
+                    <tbody>{[...S.byModel].sort((a, b) => Number(b.n) - Number(a.n)).map((x) => (
+                      <tr key={x.k} className={`cursor-pointer border-t border-slate-100 hover:bg-slate-50 ${f.model === String(x.k) ? 'bg-sky-50' : ''}`} onClick={() => set('model', f.model === String(x.k) ? '' : String(x.k))}>
+                        <td className="py-0.5 font-semibold">{x.k ?? '—'}</td><td className="text-right font-mono">{nf(x.n)}</td><td className="text-right font-mono text-red-700">{nf(x.fail)}</td><td className="text-right font-mono">{pc(Number(x.n) - Number(x.fail), Number(x.n))}</td>
+                      </tr>))}</tbody></table>
+                </div>
+              </>)}
             </div>
             <div className={`${card} p-3`}>
               <b className="text-fs-13 text-[#1F3864]">{days.length > 1 ? 'By day' : 'By hour'}</b>
@@ -183,7 +236,7 @@ export default function HvirPage() {
               {[['tests', 'By test'], ['raw', 'All DB columns']].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={`h-7 px-2.5 text-fs-12 font-bold ${view === k ? 'bg-slate-700 text-white' : 'bg-white text-slate-700'}`}>{l}</button>)}
             </span>
           </div>
-          {view === 'tests' ? <TestTable rows={rows} ci={ci} busy={busy} /> : (
+          {view === 'tests' ? <TestTable rows={rows} ci={ci} busy={busy} serialOn={serialOn} /> : (
           <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 600 }}>
             <table className="w-full border-collapse text-fs-13" aria-label="HVIR tests">
               <thead><tr>{shownCols.map((c) => <th key={c} className="whitespace-nowrap border-b border-slate-300 bg-[#EEF2F8] px-2 py-1.5 text-left text-fs-12 font-extrabold text-[#1F3864]" style={{ position: 'sticky', top: 0 }}>{c}</th>)}</tr></thead>
@@ -207,7 +260,7 @@ export default function HvirPage() {
 }
 
 /** one column per test: its reading and its Pass / Fail, the panel's final result first */
-function TestTable({ rows, ci, busy }) {
+function TestTable({ rows, ci, busy, serialOn }) {
   const get = (r, c) => (ci[c] == null ? null : r[ci[c]]);
   const chipOf = (v) => (isFail(v) ? <span className="rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-extrabold text-white">FAIL</span> : isPass(v) ? <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-800">Pass</span> : <span className="text-slate-400">—</span>);
   const cell = (r, vals, res) => (
@@ -219,12 +272,16 @@ function TestTable({ rows, ci, busy }) {
   return (
     <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 600 }}>
       <table className="w-full border-collapse text-fs-13" aria-label="HVIR tests">
-        <thead><tr>{['Time', 'Panel code', 'Line', 'Customer', 'Result', 'Ground', 'Insulation (IR)', 'High voltage (HV)', 'Run test', 'Leakage'].map((h) => <th key={h} className={th} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
+        <thead><tr>{['Time', 'Panel code', ...(serialOn ? ['Model', 'Serial'] : []), 'Line', 'Customer', 'Result', 'Ground', 'Insulation (IR)', 'High voltage (HV)', 'Run test', 'Leakage'].map((h) => <th key={h} className={th} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
         <tbody>
           {rows.slice(0, 2000).map((r, i) => (
             <tr key={i} className={`border-b border-slate-100 ${i % 2 ? 'bg-slate-50/60' : ''}`}>
               <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{fmt(get(r, 'TestDateTime')).replace(/^(\d{4})-(\d{2})-(\d{2}) /, '$3-$2-$1 ')}</td>
               <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12 font-semibold">{fmt(get(r, 'PanelCode'))}</td>
+              {serialOn && (() => { const p = parseHvirCode(get(r, 'PanelCode')); return (<>
+                <td className="whitespace-nowrap px-2 py-1 font-semibold">{p.model}</td>
+                <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{p.ok ? <span title={`line ${p.line} · ${p.date}`}>{p.serial} <span className="text-slate-500">· {p.date}</span></span> : <span className="text-slate-400">—</span>}</td>
+              </>); })()}
               <td className="px-2 py-1 font-bold">{fmt(get(r, 'AssyLine'))}</td>
               <td className="px-2 py-1">{fmt(get(r, 'CustomerCode'))}</td>
               <td className="px-2 py-1">{isFail(get(r, 'FinalResult')) ? <span className="rounded bg-red-600 px-2 py-0.5 text-fs-12 font-extrabold text-white">FAIL</span> : isPass(get(r, 'FinalResult')) ? <span className="rounded bg-emerald-600 px-2 py-0.5 text-fs-12 font-extrabold text-white">PASS</span> : fmt(get(r, 'FinalResult'))}</td>
@@ -235,7 +292,7 @@ function TestTable({ rows, ci, busy }) {
               {cell(r, ['LeakageCurrent'], 'LCResult')}
             </tr>
           ))}
-          {!rows.length && <tr><td colSpan={10} className="px-3 py-3 text-slate-500">{busy ? 'Reading the HVIR database…' : 'No test in these filters.'}</td></tr>}
+          {!rows.length && <tr><td colSpan={serialOn ? 12 : 10} className="px-3 py-3 text-slate-500">{busy ? 'Reading the HVIR database…' : 'No test in these filters.'}</td></tr>}
         </tbody>
       </table>
     </div>

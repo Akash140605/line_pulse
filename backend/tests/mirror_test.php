@@ -56,5 +56,9 @@ $c = mirror_lock(97, $dir);
 ok('lock: free again after the first run ends', $c !== null, true);
 mirror_unlock($b); mirror_unlock($c);
 
+// 10-12-2026: the copies' SQL Server may be this PC with an instance or port (config/appdb.php 'mirror'), never another server
+ok('mirror server: this PC with instance / port', array_map('mirror_server_ok', ['localhost', '127.0.0.1,1433', 'localhost\\SQLEXPRESS', '.\\SQLEXPRESS', '(local)']), [true, true, true, true, true]);
+ok('mirror server: never another server', array_map('mirror_server_ok', ['192.168.2.10', '10.0.0.1\\X', 'localhost;Database=x', 'line1-sql']), [false, false, false, false]);
+
 echo $fail ? "\n$fail FAILED\n" : "\nALL OK\n";
 exit($fail ? 1 : 0);

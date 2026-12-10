@@ -14,6 +14,22 @@ const MIRROR_DB_PREFIX = 'EMS_Backup_Line';
 const MIRROR_CHUNK = 5000;              // rows read from the line server per query
 const MIRROR_FULL_COPY_MAX = 300000;    // tables without a numeric key larger than this are skipped (would be too heavy to re-copy)
 
+/**
+ * 10-12-2026: the SQL Server of THIS PC for the copies — 'localhost', or this PC with its instance / port when the default
+ * does not reach it (a named instance: 'localhost\\SQLEXPRESS', '127.0.0.1,1433'), from config/appdb.php 'mirror'.
+ * Only this PC is allowed: the copies are never written to another server (a line server least of all).
+ */
+function mirror_server(): string
+{
+    static $v = null;
+    if ($v !== null) return $v;
+    $v = MIRROR_LOCAL_SERVER;
+    $f = __DIR__ . '/../config/appdb.php';
+    if (is_file($f)) { $x = @include $f; $m = is_array($x) ? (string)($x['mirror'] ?? '') : ''; if (mirror_server_ok($m)) $v = $m; }
+    return $v;
+}
+function mirror_server_ok(string $m): bool { return (bool)preg_match('/^(localhost|127\.0\.0\.1|\(local\)|\.)(\\\\[A-Za-z0-9_]{1,32})?(,\d{1,5})?$/i', $m); }
+
 function mirror_db_name(int $line): string { return MIRROR_DB_PREFIX . $line; }
 
 /**
@@ -86,7 +102,7 @@ function mirror_can_chunk(array $cols, array $pk): bool
 
 function mirror_local(?string $db = null): PDO
 {
-    $pdo = new PDO('sqlsrv:Server=' . MIRROR_LOCAL_SERVER . ($db ? ';Database=' . $db : '') . ';TrustServerCertificate=true;LoginTimeout=5', null, null,
+    $pdo = new PDO('sqlsrv:Server=' . mirror_server() . ($db ? ';Database=' . $db : '') . ';TrustServerCertificate=true;LoginTimeout=5', null, null,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $pdo->exec('SET DATEFORMAT ymd');
     return $pdo;

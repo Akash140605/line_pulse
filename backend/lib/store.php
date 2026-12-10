@@ -72,6 +72,7 @@ function store_db_current(PDO $a, string $name, array $default): array
 }
 
 function store_synced_file(string $name): string { return store_dir() . '/' . $name . '.indb'; }
+const STORE_SHARED_RECHECK_SECONDS = 3;   // 10-12-2026: two web servers on one database (config/appdb.php shared): its revision is checked every 3 s
 const STORE_RECHECK_SECONDS = 300;  // the JSON copy is compared with the database at most once in 5 minutes per store (06-12-2026: was 1 min; every save writes both, only an SSMS edit needs it)
 
 /**
@@ -84,7 +85,16 @@ function store_read(string $name, array $default = []): array
 {
     if (appdb_configured()) {
         $mark = store_synced_file($name);
-        $fresh = is_file($mark) && time() - (int)@filemtime($mark) < STORE_RECHECK_SECONDS && !is_file(store_pending_file($name)) && is_file(store_path($name));
+        $shared = appdb_shared();
+        $fresh = is_file($mark) && time() - (int)@filemtime($mark) < ($shared ? STORE_SHARED_RECHECK_SECONDS : STORE_RECHECK_SECONDS) && !is_file(store_pending_file($name)) && is_file(store_path($name));
+        // 10-12-2026: two web servers on one database — the JSON copy is used only while the database has the same revision
+        // of the store (one short query); a save made on the other server is read in full here
+        if (!$fresh && $shared && is_file($mark) && !is_file(store_pending_file($name)) && is_file(store_path($name)) && ($a = appdb())) {
+            try {
+                $rev = appdb_rev($a, $name);
+                if ($rev !== null && $rev > 0 && $rev === (int)trim((string)@file_get_contents($mark))) { @touch($mark); return store_file_read($name, $default); }
+            } catch (Throwable $e) { /* asked in full below */ }
+        }
         // 05-12-2026: another request is already refreshing this store from the database → its JSON copy now (every save
         // writes it), instead of waiting in line behind a database that may be slow (requests were dying 60–120 s later)
         $busy = false;
@@ -104,7 +114,7 @@ function store_read(string $name, array $default = []): array
                 if ($cur['rev'] > 0) {
                     $file = store_file_read($name, []);
                     if ($file !== $cur['doc']) { try { store_file_write($name, $cur['doc']); } catch (Throwable $e) { /* the copy only */ } }
-                    @touch($mark);
+                    @file_put_contents($mark, (string)$cur['rev']);   // 10-12-2026: the revision the JSON copy has
                 }
                 return $cur['doc'];
             } catch (Throwable $e) { /* SQL Server stopped answering: the JSON file */ }
@@ -147,7 +157,7 @@ function store_update(string $name, callable $fn, array $default = []): array
                 appdb_begin($a);
                 $cur = store_db_current($a, $name, $default);
                 $new = $fn($cur['doc']);
-                appdb_put($a, $name, $new, $cur['rev'] > 0 ? $cur : null);
+                $newRev = appdb_put($a, $name, $new, $cur['rev'] > 0 ? $cur : null);
                 appdb_commit($a);
                 $saved = true;
             } catch (InvalidArgumentException | DomainException $e) {
@@ -157,7 +167,7 @@ function store_update(string $name, callable $fn, array $default = []): array
             }
             if ($saved) {
                 @unlink(store_pending_file($name));
-                try { store_file_write($name, $new); @touch(store_synced_file($name)); } catch (Throwable $e) { /* the copy only */ }
+                try { store_file_write($name, $new); @file_put_contents(store_synced_file($name), (string)$newRev); } catch (Throwable $e) { /* the copy only */ }
                 return $new;
             }
         }

@@ -20,3 +20,4 @@ frontend/dist0/
 _to_delete/
 *.zip
 *.xlsx
+backend/config/appdb.php

@@ -63,7 +63,7 @@ function backup_open(int $line): ?array
     if (array_key_exists($line, $pool)) return $pool[$line];
     $pool[$line] = null;
     try {
-        $pdo = new PDO('sqlsrv:Server=' . MIRROR_LOCAL_SERVER . ';Database=' . mirror_db_name($line) . ';TrustServerCertificate=true;LoginTimeout=3', null, null,
+        $pdo = new PDO('sqlsrv:Server=' . mirror_server() . ';Database=' . mirror_db_name($line) . ';TrustServerCertificate=true;LoginTimeout=3', null, null,
             [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         backup_query_limit($pdo, BACKUP_INFO_QUERY_SEC);   // the small info queries below: never hang the request
         if ($pdo->query("SELECT OBJECT_ID(N'dbo.ScanStatus')")->fetchColumn() === null) return null;

@@ -108,20 +108,22 @@ const txt = (v) => (tidy(v) ? <Cut>{tidy(v)}</Cut> : <span className="text-slate
 const HEAD_SHORT = { Dismantle: 'Dism.', 'Corrective action': 'Action', Department: 'Dept.', Responsible: 'Owner' };
 const headCell = (h, i) => <th key={i} className="border-b border-slate-200 px-1 py-1.5 align-bottom" title={h === 'Cause seen' || h === 'Done at once' ? ENTRY_TIP : h} style={{ fontSize: 'clamp(10px, 0.78vw, 12px)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', overflowWrap: 'normal' }}>{HEAD_SHORT[h] || h}</th>;
 const ENTRY_TIP = 'Written by the line at the entry (quality / loss entry)';
+const sameDeptAs = (a, b) => deptName(a || '').toLowerCase() === deptName(b || '').toLowerCase();
 /**
  * 05-12-2026 (plant: "Daily CAPA in several ways — day wise, category wise, top 5, stage wise"): how the range is grouped —
  * by day (as before), department, 6M category, stage (a defect seen at two stages: one row per stage) or model; All / Top 5
  * counts in each group. Every row keeps its day: "Start RCA" / "Open" fills the RCA of that day's row.
  */
-function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, view = 'day' }) {
+function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, view = 'day', dept = '' }) {
   const D = useOleData({ start: from, end: to, ids: IDS });
   const days = useMemo(() => (D.al ? (oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: from, end: to, today, nowMin: D.endMin, ids: IDS }).days || []) : []),
     [D.al, settings, D.ent.entries, from, to, today, D.endMin, IDS]);
   const unit = kind === 'rework' ? 'qty' : 'min';
   const perDay = useMemo(() => days.map((d) => {
     const rows = d.byLine?.[line]?.rows || [];
-    return { date: d.date, made: rows.reduce((a, r) => a + (Number(r.qty) || 0), 0), every: topOf(rows, kind, 0) };
-  }).filter((d) => d.every.length), [days, line, kind]);
+    const every = topOf(rows, kind, 0).filter((t) => !dept || sameDeptAs(D.ent.rca?.[`${d.date}|${line}|${t.kind}|${t.reason}`]?.dept || t.dept, dept));   // 10-12-2026: one department only
+    return { date: d.date, made: rows.reduce((a, r) => a + (Number(r.qty) || 0), 0), every };
+  }).filter((d) => d.every.length), [days, line, kind, dept, D.ent.rca]);
   const blocks = useMemo(() => capaGroups(perDay, view, top5, (date, t) => D.ent.rca?.[`${date}|${line}|${t.kind}|${t.reason}`]), [perDay, view, top5, D.ent.rca, line]);
   const isDay = view === 'day';
   const c = 'border-b border-slate-100 px-1.5 py-1.5 align-top';
@@ -138,7 +140,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
       </div>
       {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}
       {!D.al && !D.err && <div className={`${card} text-fs-14 font-semibold text-slate-500`}>Reading the days …</div>}
-      {D.al && !blocks.length && <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : 'idle time'} written for Line {line} from {dmy(from)} to {dmy(to)}.</div>}
+      {D.al && !blocks.length && <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : 'idle time'}{dept ? ` of ${dept}` : ''} written for Line {line} from {dmy(from)} to {dmy(to)}.</div>}
       {blocks.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full border-collapse text-fs-13" data-testid="capa-range-list" style={{ tableLayout: 'fixed', minWidth: 1040, overflowWrap: 'anywhere' }}>
@@ -301,12 +303,16 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
   const day = useMemo(() => (D.al ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: date, end: date, today, nowMin: D.endMin, ids: IDS }).days?.[0] : null),
     [D.al, settings, D.ent.entries, date, today, D.endMin, IDS]);
   const rows = day?.byLine?.[line]?.rows || [];
-  // 27-11-2026: every defect / reason of the day by default; Top 5 on a click
-  const [all, setAll] = useState(true);
+  // 10-12-2026 (plant: "by default top 5 hi aaye"): the Top 5 by default; All on a click (opened from the CAPA tracker: all, so its row is there)
+  const [all, setAll] = useState(!!hand?.date);
+  // 10-12-2026 (plant: "department wise filter de do"): one department's defects / reasons only ('' = every department)
+  const [dept, setDept] = useState('');
   // 05-12-2026: how the range is grouped (Day by day · Department · Category · Stage · Model) — kept for the session
   const [view, setView0] = useState(() => { try { const v = sessionStorage.getItem('lp:capa-view'); return CAPA_VIEWS.some(([k]) => k === v) ? v : 'day'; } catch { return 'day'; } });
   const setView = (v) => { setView0(v); try { sessionStorage.setItem('lp:capa-view', v); } catch { /* storage off */ } };
-  const top = useMemo(() => topOf(rows, kind, all ? 0 : TOP), [rows, kind, all]);
+  const deptOfT = (t) => deptName(D.ent.rca?.[`${date}|${line}|${t.kind}|${t.reason}`]?.dept || t.dept) || 'No department';
+  const dayDepts = useMemo(() => { const m = new Map(); for (const t of topOf(rows, kind, 0)) { const d = deptOfT(t); m.set(d, (m.get(d) || 0) + t.value); } return [...m.entries()].sort((a, b) => b[1] - a[1]); }, [rows, kind, D.ent.rca, date, line]); // eslint-disable-line react-hooks/exhaustive-deps
+  const top = useMemo(() => { const every = topOf(rows, kind, 0).filter((t) => !dept || sameDeptAs(deptOfT(t), dept)); return all ? every : every.slice(0, TOP); }, [rows, kind, all, dept, D.ent.rca, date, line]); // eslint-disable-line react-hooks/exhaustive-deps
   const Q = useMemo(() => (kind === 'rework' ? qualityOf(rows, D.ent.reasons.station || []) : null), [rows, kind, D.ent.reasons]);
   const made = rows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
   const lowRty = Q?.rty != null && Q.rty < RTY_MIN;
@@ -459,6 +465,12 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
         <div className="flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Rows">
           {[[true, 'All'], [false, `Top ${TOP}`]].map(([v, t]) => <button key={t} type="button" aria-pressed={all === v} data-testid={`capa-${v ? 'all' : 'top'}`} onClick={() => setAll(v)} className={`h-9 px-3 text-fs-13 font-bold ${all === v ? 'bg-blue-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{t}</button>)}
         </div>
+        <select aria-label="Department" data-testid="capa-dept-filter" value={dept} onChange={(e) => setDept(e.target.value)} className={`${fieldCls} h-9 font-bold ${dept ? 'border-blue-800 text-blue-900' : ''}`} style={{ maxWidth: 220 }}>
+          <option value="">All departments</option>
+          {mode === 'day'
+            ? [...dayDepts, ...(dept && !dayDepts.some(([d]) => sameDeptAs(d, dept)) ? [[dept, 0]] : [])].map(([d, v]) => <option key={d} value={d}>{d}{v ? ` · ${unit === 'min' ? hm(v) : nf(v)}` : ''}</option>)
+            : [...new Set([...deptList, ...(dept ? [dept] : [])])].map((d) => <option key={d} value={d}>{d}</option>)}
+        </select>
         {mode === 'range' && (
           <div className="flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Group the rows by">
             {CAPA_VIEWS.filter(([v]) => kind !== 'idle' || v !== 'stage').map(([v, t]) => <button key={v} type="button" aria-pressed={view === v} data-testid={`capa-view-${v}`} onClick={() => setView(v)} className={`h-9 px-3 text-fs-13 font-bold ${view === v ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{t}</button>)}
@@ -475,12 +487,12 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
       </HeaderBar>
 
       <div ref={bodyRef} className="flex flex-col gap-3">
-        {mode === 'range' && <RangeView kind={kind} line={line} IDS={IDS} settings={settings} today={today} from={from} to={to} top5={!all} view={kind === 'idle' && view === 'stage' ? 'day' : view}
+        {mode === 'range' && <RangeView kind={kind} line={line} IDS={IDS} settings={settings} today={today} from={from} to={to} top5={!all} dept={dept} view={kind === 'idle' && view === 'stage' ? 'day' : view}
           onOpen={(d, k) => { wantOpen.current = k; setAll(true); setDate(d); setMode('day'); }} />}
         {mode === 'day' && (<>
         <section className={card} aria-label="Sheet head">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <div><div className="text-fs-18 font-extrabold text-[#1F3864]">{title}</div><div className="text-fs-13 text-slate-600">Line {line} · {dmy(date)} · {all ? `all ${top.length}` : `top ${TOP}`} {kind === 'rework' ? 'defects' : 'idle reasons'} of the day</div></div>
+            <div><div className="text-fs-18 font-extrabold text-[#1F3864]">{title}</div><div className="text-fs-13 text-slate-600">Line {line} · {dmy(date)} · {all ? `all ${top.length}` : `top ${TOP}`} {kind === 'rework' ? 'defects' : 'idle reasons'} of the day{dept ? ` · ${dept} only` : ''}</div></div>
             {kind === 'rework' ? (<>
               <div className="text-fs-13"><span className="text-slate-500">Made</span> <b className="font-mono">{nf(made)}</b></div>
               <div className="text-fs-13"><span className="text-slate-500">Rework + rejection</span> <b className="font-mono text-red-700">{nf(Q ? Q.rej + Q.rwk : 0)}</b></div>
@@ -496,7 +508,7 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
 
         {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}
         {!D.al && !D.err && <div className={`${card} text-fs-14 font-semibold text-slate-500`}>Reading the day …</div>}
-        {D.al && !top.length && <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : 'idle time'} written for Line {line} on {dmy(date)}.</div>}
+        {D.al && !top.length && <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : 'idle time'}{dept ? ` of ${dept}` : ''} written for Line {line} on {dmy(date)}.</div>}
 
         {top.length > 0 && (
           <section className="flex flex-col gap-2" aria-label="CAPA rows" data-testid="capa-table">

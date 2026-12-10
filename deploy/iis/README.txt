@@ -1,3 +1,10 @@
+IIS ON 192.168.2.111 ITSELF, NEXT TO APACHE                                10-12-2026
+=====================================================================================
+  One copy of the software and ONE set of data: IIS serves C:\xampp\htdocs\ems-dashboard with the same PHP and the
+  same Windows account (LocalSystem) as the Apache service. Run once in PowerShell "Run as Administrator":
+        powershell -ExecutionPolicy Bypass -File C:\xampp\htdocs\ems-dashboard\deploy\iis\setup_local.ps1
+  Then:  http://192.168.2.111:8081/ems-dashboard/frontend/dist/   (Apache stays on 8080; every deploy updates both)
+
 LINE PULSE ON 192.168.2.162 (IIS + PHP)                                   26-11-2026
 =====================================================================================
 

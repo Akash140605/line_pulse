@@ -54,6 +54,9 @@ if (isset($_GET['q']) && trim((string)$_GET['q']) !== '') { $where[] = 'PanelCod
 $W = implode(' AND ', $where);
 
 try {
+    // the last test of every assy line, whatever the date filter — shows a tester whose PC clock is wrong (old year).
+    // Read FIRST (10-12-2026): a test saved while this request runs then shows in the list too, never only here
+    $last = $pdo->query("SELECT CAST(AssyLine AS varchar(20)) AS k, CONVERT(char(19), MAX(TestDateTime), 120) AS last, CONVERT(char(19), MIN(TestDateTime), 120) AS first, COUNT(*) AS n FROM $tq GROUP BY CAST(AssyLine AS varchar(20)) ORDER BY 1")->fetchAll(PDO::FETCH_ASSOC);
     $st = $pdo->prepare("SELECT TOP $limit * FROM $tq WHERE $W ORDER BY TestDateTime DESC");
     $st->execute($P);
     $cols = []; for ($i = 0, $n = $st->columnCount(); $i < $n; $i++) $cols[] = (string)($st->getColumnMeta($i)['name'] ?? "c$i");
@@ -68,8 +71,6 @@ try {
         SUM(CASE WHEN LTRIM(RTRIM(HVResult)) = 'Fail' THEN 1 ELSE 0 END) AS HV, SUM(CASE WHEN LTRIM(RTRIM(RTResult)) = 'Fail' THEN 1 ELSE 0 END) AS RT,
         SUM(CASE WHEN LTRIM(RTRIM(LCResult)) = 'Fail' THEN 1 ELSE 0 END) AS LC FROM $tq WHERE $W")[0] ?? [];
     $grp = fn(string $k) => $one("SELECT $k AS k, COUNT(*) AS n, SUM(CASE WHEN LTRIM(RTRIM(FinalResult)) = 'Fail' THEN 1 ELSE 0 END) AS fail FROM $tq WHERE $W GROUP BY $k ORDER BY $k");
-    // the last test of every assy line, whatever the date filter — shows a tester whose PC clock is wrong (old year)
-    $last = $pdo->query("SELECT CAST(AssyLine AS varchar(20)) AS k, CONVERT(char(19), MAX(TestDateTime), 120) AS last, CONVERT(char(19), MIN(TestDateTime), 120) AS first, COUNT(*) AS n FROM $tq GROUP BY CAST(AssyLine AS varchar(20)) ORDER BY 1")->fetchAll(PDO::FETCH_ASSOC);
     $out = [
         'ok' => true, 'from' => $from, 'to' => $to, 'cols' => $cols, 'rows' => $rows, 'limit' => $limit,
         'summary' => [

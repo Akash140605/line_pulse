@@ -25,3 +25,13 @@ describe('Availability: planned time = first scan → last scan, lunch and tea b
     expect(day(old).total.plannedMin).toBe(11 * 60 - 45);
   });
 });
+describe('before 09:00 (10-12-2026)', () => {
+  it('the pieces of an hour before the shift start add no planned time', () => {
+    const early = [['2026-12-08', 8, 1, 40, 0, 0, 8 * 3600 + 40 * 60, 8 * 3600 + 59 * 60], ...rows.slice(1)];
+    const L = day(early);
+    // planned starts at 09:00 (shift start): 09:00–19:41 = 641 − 45 = 596; the 08–09 hour adds nothing
+    expect(L.total.plannedMin).toBe(596);
+    expect(L.rows.find((r) => r.hour === 8).plannedMin).toBe(0);
+    expect(L.total.qty).toBe(150);
+  });
+});

@@ -84,7 +84,7 @@ describe('one line, one day', () => {
     expect(oleLineDay({ hours: [{ hour: 8, quantity: 0, models: [] }], targets }).rows.some((r) => r.hour === 8)).toBe(false);
     const early = oleLineDay({ hours: [{ hour: 8, quantity: 12, models: [{ mmId: 7, model: 'WT70', quantity: 12 }] }, { hour: 9, quantity: 200, models: [{ mmId: 7, model: 'WT70', quantity: 200 }] }], targets });
     expect(early.rows[0].hour).toBe(8); expect(early.rows[0].extra).toBe(true); expect(early.total.qty).toBe(212);
-    expect(early.rows[0].totalMin).toBeCloseTo(3, 1);           // 12 pcs × 15 s = 3 min
+    expect(early.rows[0].totalMin).toBe(0);           // 10-12-2026: no time before 09:00 (was 12 pcs × 15 s = 3 min)
   });
 });
 

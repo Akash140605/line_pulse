@@ -303,7 +303,10 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
   rows = rows.map((r) => {
     if (!r.extra) return r;
     const cov = r.qty - r.noStdQty;
-    const t = cov > 0 ? (r.stdSec / 60) * (r.qty / cov) : avgSec ? (r.qty * avgSec) / 60 : 0;
+    // 10-12-2026 (plant: "09 am se pehle wala time bhi Availability mein planned time mein na ho"): an extra hour before the
+    // shift start has no time at all — its pieces still count (Performance), the hour is not in Total / Planned / Run time
+    const before = r.hour * 60 < sh.start;
+    const t = before ? 0 : cov > 0 ? (r.stdSec / 60) * (r.qty / cov) : avgSec ? (r.qty * avgSec) / 60 : 0;
     return { ...r, fullMin: t, future: false, ...oleOf({ totalMin: t, stopMin: 0, plannedMin: t, lossMin: 0, actualMin: t, qty: r.qty, stdSec: r.stdSec, noStdQty: r.noStdQty, rejects: r.rejects, rework: r.rework, dismantle: r.dismantle || 0 }) };
   });
   const extraRows = rows.filter((r) => r.extra);
@@ -756,7 +759,7 @@ export function modelPerf(R, ids) {
     }
   }
   for (const d of R?.days || []) for (const l of ids) for (const r of d.byLine[l]?.rows || []) {
-    if (!(r.qty > 0) || !(r.actualMin > 0)) continue;
+    if (!(r.qty > 0) || (!(r.actualMin > 0) && !r.extra)) continue;   // 10-12-2026: an hour before 09:00 has no time, its pieces still count
     // 01-12-2026: the hour's run time shared by the std time of each model's pieces (as the model's hour-by-hour window, 27-11)
     // — by pieces only when a model of the hour has no std cycle; the top row and the hour-by-hour total now agree
     const all = (r.models || []).filter((y) => Number(y.quantity) > 0);

@@ -57,7 +57,8 @@ function master_row(array $r, int $i, string $now): array
 }
 /** the history fields of a row are the server's own (never taken from the screen) */
 // 09-12-2026: pcsHr = PCS/HR of the plant's Master Data (set by a revision, not typed on the screen)
-const MASTER_KEEP = ['hist', 'inactiveFrom', 'prevCycle', 'rev', 'revFrom', 'color', 'pcsHr'];
+// 10-12-2026: live = the names the line databases use for this model, linked by hand on the Live DB master page
+const MASTER_KEEP = ['hist', 'inactiveFrom', 'prevCycle', 'rev', 'revFrom', 'color', 'pcsHr', 'live'];
 
 $body = store_begin();
 if ($body === null) {
@@ -98,6 +99,29 @@ try {
             $x = mm_refrom($d, (int)($body['rev'] ?? 0), $from, $now, $who); $n = $x['n']; unset($x['n']); return $x;
         });
         echo json_encode(['ok' => true, 'rows' => $all['rows'], 'updatedAt' => $all['updatedAt'], 'changed' => $n, 'from' => $from], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    // 10-12-2026 (plant: "live DB ka master code aur hamara SAP code — naam ki gadbad solve karo"): a line database model
+    // name linked by hand to a master row (its SAP code); the name is taken off any other row. {name, id} · {name, id: ''} = unlink
+    if ($action === 'link') {
+        if (($me['role'] ?? '') !== 'admin') store_fail(403, 'Only an admin links the models');
+        $name = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($body['name'] ?? ''))), 0, 80);
+        $nk = fn(string $x): string => preg_replace('/[^A-Z0-9]/', '', mb_strtoupper($x));
+        $key = $nk($name); $id = (string)($body['id'] ?? '');
+        if ($key === '') store_fail(400, 'Give the live DB model name');
+        $now = ems_now(); $hit = null;
+        $all = store_update('model_master', function (array $d) use ($key, $name, $id, $now, $nk, &$hit) {
+            $rows = array_values((array)($d['rows'] ?? []));
+            foreach ($rows as $i => $r) {
+                $l = array_values(array_filter((array)($r['live'] ?? []), fn($x) => $nk((string)$x) !== $key));
+                if ((string)($r['id'] ?? '') === $id && $id !== '') { $l[] = $name; $hit = $r; }
+                if ($l !== (array)($r['live'] ?? [])) { if ($l) $rows[$i]['live'] = $l; else unset($rows[$i]['live']); $rows[$i]['updatedAt'] = $now; }
+            }
+            $d['rows'] = $rows; $d['updatedAt'] = $now;
+            return $d;
+        });
+        if ($id !== '' && !$hit) store_fail(404, 'No such master row');
+        echo json_encode(['ok' => true, 'rows' => $all['rows'], 'updatedAt' => $all['updatedAt']], JSON_UNESCAPED_UNICODE);
         exit;
     }
     if ($action !== 'save') store_fail(400, 'Unknown action');

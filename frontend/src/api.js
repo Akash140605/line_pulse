@@ -382,6 +382,9 @@ export const api = {
   saveDevices: (map) => post('devices.php', {}, { action: 'save', map }),
   sendGeo: (g) => post('geo.php', {}, { lat: g.lat, lon: g.lon, acc: g.acc }),   // 09-12-2026: this PC's place (browser location) for the PC & IP map
   modelMasterRev: (rev) => get('model_master.php', { rev }, { noCache: true }),
+  // 10-12-2026: the whole model table of one line database (read only) and the hand links of a line model to a master row
+  liveMaster: (line, opts) => get('live_master.php', { line }, { ttl: 300_000, ...opts }),
+  linkModel: (name, id) => post('model_master.php', {}, { action: 'link', name, id }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),
   /** Loss register of a line for a period. */
   /** OLE / OEE dashboard: manual entries per line and day (planned stops, rejects, rework, shift minutes). */

@@ -85,6 +85,7 @@ export const PAGES = [
   { id: 'asmplan', label: 'Assembly plan', icon: ClipboardCheck, color: 'text-sky-300' },
   { id: 'tunnel', label: 'Remote access', icon: ShieldAlert, color: 'text-sky-300' },
   { id: 'ipmap', label: 'PC & IP map', icon: MapPinned, color: 'text-sky-300' },   // 09-12-2026
+  { id: 'livemaster', label: 'Live DB master', icon: Database, color: 'text-sky-300' },   // 10-12-2026
   { id: 'kpientry', label: 'KPI entry', icon: ClipboardCheck, color: 'text-sky-300' },
   { id: 'reports', label: 'Reports', icon: FileSpreadsheet, color: 'text-sky-300' },
   { id: 'custprod', label: 'Customer production', icon: Building2, color: 'text-sky-300' },

@@ -83,16 +83,17 @@ let MASTER_AT = null;
 /** The model master rows used by Method D (loaded by useAutoTargets / the target pages). */
 let MASTER_ALL = null;   // every row, with or without a cycle time (details of a model: segment, "in the master without a cycle")
 function indexOf(rows, needCycle) {
-  const list = []; const byCode = new Map(); const byA = new Map();
+  const list = []; const byCode = new Map(); const byA = new Map(); const byLive = new Map();
   for (const r of rows || []) {
     if (needCycle && !(Number(r?.cycle) > 0)) continue;
     if (!r?.model) continue;
+    for (const n of r.live || []) if (an(n) && !byLive.has(an(n))) byLive.set(an(n), r);   // 10-12-2026: linked by hand (Live DB master page)
     const x = { r, comp: an(r.company), a: an(r.model), base: baseOf(r.model) };
     list.push(x);
     if (r.code && !byCode.has(an(r.code))) byCode.set(an(r.code), r);
     if (!byA.has(x.a)) byA.set(x.a, []); byA.get(x.a).push(x);
   }
-  return { list, byCode, byA, memo: new Map() };
+  return { list, byCode, byA, byLive, memo: new Map() };
 }
 /**
  * 09-12-2026: Model master revisions (backend lib/mmaster.php) — a row keeps hist [{from, cycle}] and active / inactiveFrom,
@@ -157,7 +158,8 @@ function matchIn(M, m) {
   const a = an(m.model); const comp = an(m.company);
   const key = `${an(m.modelCode)}|${comp}|${a}`;
   if (M.memo.has(key)) return M.memo.get(key);
-  let hit = (m.modelCode && M.byCode.get(an(m.modelCode))) || null;
+  // 10-12-2026: a line model linked by hand to its master row (its SAP code) wins over every guess by the name
+  let hit = (a && M.byLive?.get(a)) || (m.modelCode && M.byCode.get(an(m.modelCode))) || null;
   if (!hit && a) hit = pickOf(M.byA.get(a) || [], comp);
   const okComp = (x) => !comp || !x.comp || x.comp === comp || x.comp.startsWith(comp) || comp.startsWith(x.comp);
   if (!hit && a.length >= 6) hit = pickOf(M.list.filter((x) => okComp(x) && x.a.startsWith(a)), comp);

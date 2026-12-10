@@ -166,6 +166,7 @@ function ui_hpr($h): array
  * OLE formulas chosen by the admin — mirrors normalizeOle in src/utils/uiSettings.js.
  *   mpSync / mpUse / mpUp / stdMp   manpower sync of the std cycle · good / watch  OLE colours (%) · fewPcs · timeFmt 'h1' | 'hm'
  *   aEnd  'lastScan' | 'shiftEnd'   a finished day's time runs up to its last scan, or to the shift close
+ *   aStart 'firstScan' | 'shiftStart' (10-12-2026) the day's time starts at its first scan, or at the shift start
  *   aLoss 'all' | 'unplanned'       every minute entered is a loss, or old planned stops are taken out of the planned time
  *   pBase 'run' | 'planned'         Performance = std time ÷ run time, or ÷ planned time
  *   pCap  bool                      Performance at most 100 %
@@ -184,7 +185,7 @@ function ui_ole($o): array
     foreach (['A', 'P', 'Q'] as $k) { $g = $int($o['good' . $k] ?? null, 50, 100, 95); $apq['good' . $k] = $g; $apq['watch' . $k] = $int($o['watch' . $k] ?? null, 0, $g, min(85, $g)); }
     $std = [];
     foreach (['1', '2', '3', '4'] as $l) { $n = $int(((array)($o['stdMp'] ?? []))[$l] ?? null, 0, 1000, 0); if ($n > 0) $std[$l] = $n; }
-    return ['aEnd' => $pick('aEnd', ['lastScan', 'shiftEnd']), 'aLoss' => $pick('aLoss', ['all', 'unplanned']),
+    return ['aEnd' => $pick('aEnd', ['lastScan', 'shiftEnd']), 'aStart' => $pick('aStart', ['firstScan', 'shiftStart']), 'aLoss' => $pick('aLoss', ['all', 'unplanned']),
         'lossIn' => $pick('lossIn', ['avail', 'perf']), 'aIdle' => $pick('aIdle', ['run', 'idle']), 'pBase' => $pick('pBase', ['run', 'planned']),
         'pCap' => $old ? true : (bool)($o['pCap'] ?? false), 'pNoStd' => $pick('pNoStd', ['skip', 'avg']), 'qMode' => (int)($o['qV'] ?? 0) >= 2 ? $pick('qMode', ['rejRework', 'rej']) : 'rejRework', 'qV' => 2,   // 25-11-2026: quality counts the rework (no rejection since 23-11) — a setup saved before gets it once
         'qStations' => $pick('qStations', ['all', 'final']),

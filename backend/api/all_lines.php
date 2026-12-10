@@ -100,20 +100,22 @@ foreach (LINES as $id => $cfg) {
         [$idSql, $idP] = scan_id_sql(with_scan_ids($pdo, ['startDate' => $start, 'endDate' => $end], (string)$id));
 
         // 1) quantity per day × clock hour × model, with the model's company. From it: daily totals, dailyCo and
-        //    dhm [[date, hour, mmId, qty], …] + mmCo {mmId: company}, which the Main view uses for the model-wise day target
+        //    dhm [[date, hour, mmId, qty, gs, gn, fs, ls], …] + mmCo {mmId: company}, which the Main view uses for the model-wise day target
         //    (hour by hour, like the line page) and the ₹ loss per line and day.
         // 02-12-2026 (plant: "take the actual cycle from the scans"): + the gaps between the line's scans (one after the other,
         // whatever the model), each gap given to the scan that ends it: gs = Σ gaps of gmin..gmax s, gn = how many. A gap
         // longer than gmax is a stop (idle), not a cycle. dhm rows: [date, hour, mmId, qty, gs, gn]
         $gl = sprintf('%.3F', $gmin); $gh = sprintf('%.3F', $gmax);
-        $st = $pdo->prepare("WITH x AS (SELECT CAST(s.ScanDate AS DATE) AS d, DATEPART(hour, s.ScanDate) AS h, s.MMId,
+        $st = $pdo->prepare("WITH x AS (SELECT CAST(s.ScanDate AS DATE) AS d, DATEPART(hour, s.ScanDate) AS h, s.MMId, s.ScanDate AS t,
                                     CAST(DATEDIFF(millisecond, LAG(s.ScanDate) OVER (PARTITION BY CAST(s.ScanDate AS DATE) ORDER BY s.ScanDate, s.ScanId), s.ScanDate) AS float) / 1000.0 AS g
                              FROM dbo.ScanStatus s WHERE " . VALID . " AND " . IN_RANGE . $idSql . "),
                              a AS (SELECT d, h, MMId, COUNT(*) AS q,
                                     SUM(CASE WHEN g >= $gl AND g <= $gh THEN g ELSE 0 END) AS gs,
-                                    SUM(CASE WHEN g >= $gl AND g <= $gh THEN 1 ELSE 0 END) AS gn
+                                    SUM(CASE WHEN g >= $gl AND g <= $gh THEN 1 ELSE 0 END) AS gn,
+                                    MIN(t) AS ft, MAX(t) AS lt
                              FROM x GROUP BY d, h, MMId)
-                             SELECT CONVERT(char(10), a.d, 23) AS d, a.h, a.MMId AS m, co.CompanyTitle AS c, a.q, a.gs, a.gn FROM a " . CO_APPLY . "
+                             SELECT CONVERT(char(10), a.d, 23) AS d, a.h, a.MMId AS m, co.CompanyTitle AS c, a.q, a.gs, a.gn,
+                                    DATEDIFF(second, CAST(a.d AS datetime), a.ft) AS fs, DATEDIFF(second, CAST(a.d AS datetime), a.lt) AS ls FROM a " . CO_APPLY . "
                              ORDER BY a.d, a.h");
         $st->execute([':start' => $start, ':end' => $end] + $idP);
         $dm = []; $dco = []; $row['dhm'] = []; $row['mmCo'] = [];
@@ -122,7 +124,9 @@ foreach (LINES as $id => $cfg) {
             if (!isset($dm[$d])) $dm[$d] = ['d' => $d, 'q' => 0, 'rej' => 0];
             $dm[$d]['q'] += $q;
             $dco[$d . "\t" . $c] = ($dco[$d . "\t" . $c] ?? 0) + $q;
-            $row['dhm'][] = [$d, (int)$r['h'], $m, $q, round((float)($r['gs'] ?? 0), 2), (int)($r['gn'] ?? 0)];
+            // 10-12-2026 (plant: "Availability: planned time = scan difference − lunch − break"): + the second of the day of the
+            // group's first and last scan (fs, ls) — the day's time starts at the line's first scan and ends at its last
+            $row['dhm'][] = [$d, (int)$r['h'], $m, $q, round((float)($r['gs'] ?? 0), 2), (int)($r['gn'] ?? 0), isset($r['fs']) ? (int)$r['fs'] : null, isset($r['ls']) ? (int)$r['ls'] : null];
             $row['mmCo'][(string)$m] = $c;
             if ($d > $latest) $latest = $d;
         }

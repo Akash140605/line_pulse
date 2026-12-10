@@ -77,6 +77,7 @@ function HprMaster({ hpr, onSave }) {
 
 /** Setup → Masters → OLE formulas: how Availability, Performance and Quality are worked out, manpower sync, colours. */
 const OLE_CHOICES = [
+  { k: 'aStart', group: 'Availability', name: 'Day starts at', opts: [['firstScan', 'First scan'], ['shiftStart', 'Shift start']] },   // 10-12-2026
   { k: 'aEnd', group: 'Availability', name: 'Day ends at', opts: [['lastScan', 'Last scan'], ['shiftEnd', 'Shift close']] },
   { k: 'aLoss', group: 'Availability', name: 'Loss entry minutes', opts: [['all', 'All are loss'], ['unplanned', 'Old planned stop not loss']] },
   { k: 'lossIn', group: 'Availability', name: 'Loss written against a model', opts: [['avail', 'Availability loss'], ['perf', 'Performance loss']] },

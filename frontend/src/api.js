@@ -203,7 +203,7 @@ export function oleChunks(start, end, today) {
 /** 02-12-2026: a gap between two scans up to this many seconds is a cycle (the model's actual cycle from the scans); longer = a stop */
 export const SCAN_GAP_MAX = 180;
 async function allLinesChunked(l, p, opts) {
-  const q0 = (s, e, o = opts) => get('all_lines.php', { start: s, end: e, cmin: p.cmin, cmax: p.cmax, gmax: p.gmax ?? SCAN_GAP_MAX, lineOnly: l, line: '1' }, o);
+  const q0 = (s, e, o = opts) => get('all_lines.php', { start: s, end: e, cmin: p.cmin, cmax: p.cmax, gmax: p.gmax ?? SCAN_GAP_MAX, lineOnly: l, line: '1', sv: 2 }, o);   // sv 2 (10-12-2026): answers with the first / last scan times (dhm fs, ls)
   // a line server that is busy for a moment is asked once more (19-11-2026: "Line N is not answering" came and went)
   // a line server that is busy for a moment is asked once more; a line still not answering is asked again by the page
   // itself every 10 s (useOleData, 20-11-2026) — the other lines are never held up by it
@@ -439,7 +439,7 @@ export const api = {
   /** one line, one day: quantity per clock hour (all_lines.php only=hourly) — finished days are kept 10 min */
   hourlyOfDay: (line, date, opts) => get('all_lines.php', { start: date, end: date, date, only: 'hourly', lineOnly: line, line: '1' }, { ttl: PAST_TTL_MS, ...opts }),
   /** Main view: production of all four lines in one call (see all_lines.php). only:'hourly' + date = just the hourly part. */
-  allLines: (p, opts) => get('all_lines.php', { start: p.start, end: p.end, cmin: p.cmin, cmax: p.cmax, gmax: p.gmax ?? SCAN_GAP_MAX, date: p.date, only: p.only, line: '1' }, opts),
+  allLines: (p, opts) => get('all_lines.php', { start: p.start, end: p.end, cmin: p.cmin, cmax: p.cmax, gmax: p.gmax ?? SCAN_GAP_MAX, date: p.date, only: p.only, line: '1', sv: 2 }, opts),
   /**
    * Main view, faster: the four lines are requested in parallel (lineOnly=N), so the wait is the slowest line, not the sum.
    * Same response shape as allLines. If the lines' latest days differ, the hourly part is re-read for the common latest day.

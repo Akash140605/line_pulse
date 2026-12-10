@@ -145,7 +145,7 @@ export const shiftHours = (s = OLE_SHIFT) => { s = oleShift(s); const out = []; 
  * The admin's OLE setup (Setup → Masters → OLE formulas); the standard is the first choice of each.
  * Manpower sync: the std cycle of a line-day × std manpower ÷ its manpower (morning entry) — fewer people, longer std cycle.
  */
-export const OLE_CFG_DEFAULT = { pMode: 'run', aEnd: 'lastScan', aLoss: 'all', lossIn: 'avail', aIdle: 'run', pBase: 'run', pCap: false, pNoStd: 'skip', qMode: 'rejRework', qStations: 'all', mpSync: false, mpUse: 'open', mpUp: false, stdMp: {}, good: 85, watch: 60, fewPcs: 5, timeFmt: 'h1' };
+export const OLE_CFG_DEFAULT = { pMode: 'run', aEnd: 'lastScan', aStart: 'firstScan', aLoss: 'all', lossIn: 'avail', aIdle: 'run', pBase: 'run', pCap: false, pNoStd: 'skip', qMode: 'rejRework', qStations: 'all', mpSync: false, mpUse: 'open', mpUp: false, stdMp: {}, good: 85, watch: 60, fewPcs: 5, timeFmt: 'h1' };
 let CFG = { ...OLE_CFG_DEFAULT };
 // the quality stations of the setup (Quality "Final check only" counts the rejections / rework of 'final' stations)
 let STATIONS = [];
@@ -226,7 +226,7 @@ export function oleSum(list) {
  *   nowMin  = minutes of the day now when the day is today, else null
  * → { rows: [...] (shift hours + extra hours, row.extra), total, outsideQty: 0, extraHours, extraQty }
  */
-export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = null, dayOff = null, shift = null, mpFactor = 1, endMin = null }) {
+export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = null, dayOff = null, shift = null, mpFactor = 1, endMin = null, startMin = null }) {
   const sh = oleShift(shift);   // the line's own shift from the master (lunch + breaks are not working time)
   const byHour = Object.fromEntries((hours || []).map((h) => [Number(h.hour), h]));
   const base = shiftHours(sh);
@@ -243,12 +243,25 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
       if (q > 0 || en.stopMin + en.lossMin > 0) lastH = h;
     }
   }
+  // 10-12-2026 (plant: "Availability mein planned time = scan difference − lunch − 15 min break"): the day's time runs
+  // from the line's first scan to its last scan (to the minute), lunch and tea breaks taken out — the minutes before the
+  // first unit and after the last one are no planned time (admin options "Day starts at" / "Day ends at")
+  const t0Min = CFG.aStart !== 'shiftStart' && startMin != null ? startMin : null;
+  const t1Min = nowMin == null && CFG.aEnd === 'lastScan' && endMin != null ? endMin : null;
+  const winMin = (h) => {
+    const from = Math.max(h * 60, sh.start, t0Min ?? -1);
+    let to = Math.min(h * 60 + 60, sh.end);
+    if (nowMin != null) to = Math.min(to, nowMin);
+    if (t1Min != null) to = Math.min(to, t1Min);
+    return to <= from ? 0 : to - from - offMinOf(sh, from, to);
+  };
   let rows = list.map((h) => {
     const isExtra = !base.includes(h);
-    const afterLast = !isExtra && lastH != null && h > lastH;
+    const beforeFirst = !isExtra && t0Min != null && (h + 1) * 60 <= t0Min;
+    const afterLast = !isExtra && ((lastH != null && h > lastH) || (t1Min != null && h * 60 >= t1Min));
     const full = isExtra ? 60 : hourTotalMin(h, null, sh);
-    const totalMin = afterLast ? 0 : isExtra ? extraHourMin(h, nowMin) : hourTotalMin(h, nowMin, sh);
-    const future = totalMin === 0 && full > 0 && !afterLast;
+    const totalMin = afterLast || beforeFirst ? 0 : isExtra ? extraHourMin(h, nowMin) : winMin(h);
+    const future = totalMin === 0 && full > 0 && !afterLast && !beforeFirst;
     const raw = entries[h] || entries[String(h)] || null;
     const e = normEntry(raw);
     // every minute written is idle time (lunch and tea breaks are already out of the total time);
@@ -281,7 +294,7 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
     const disQ = [...e.rejects, ...e.rework].filter(fin || (() => true)).reduce((a, x) => a + (Number(x.dismantle) || 0), 0);
     const lunch = !isExtra && sh.lunchStart != null && overlap(h * 60, h * 60 + 60, sh.lunchStart, sh.lunchEnd) > 0;
     const breakMin = isExtra ? 0 : Math.round(offMinOf(sh, Math.max(h * 60, sh.start), Math.min(h * 60 + 60, sh.end)));   // lunch + tea breaks
-    return { hour: h, extra: isExtra, afterLast, fullMin: full, future, lunch, breakMin, models, entry: raw, e, ...oleOf({ totalMin, stopMin, plannedMin, lossMin, perfLossMin: Math.min(perfLossMin, plannedMin - lossMin), actualMin: plannedMin - lossMin, qty, stdSec, noStdQty, rejects, rework: rwQ, dismantle: disQ, idleAuto: lossMin !== lossW ? lossMin : 0 }) };
+    return { hour: h, extra: isExtra, afterLast, beforeFirst, fullMin: full, future, lunch, breakMin, models, entry: raw, e, ...oleOf({ totalMin, stopMin, plannedMin, lossMin, perfLossMin: Math.min(perfLossMin, plannedMin - lossMin), actualMin: plannedMin - lossMin, qty, stdSec, noStdQty, rejects, rework: rwQ, dismantle: disQ, idleAuto: lossMin !== lossW ? lossMin : 0 }) };
   });
   // extra hours: time = std time of their pieces, so they never move OLE up or down
   const shiftRows = rows.filter((r) => !r.extra);
@@ -342,7 +355,11 @@ export function oleDayLines({ lines, settings, entries = {}, days = {}, setups =
     const l = (lines || []).find((x) => String(x.line) === String(id));
     if (!l?.ok) { out[id] = { line: id, name: l?.name || `Line ${id}`, ok: false, error: l?.error || 'No answer', tries: l?.tries || 0, rows: [], total: oleSum([]), closed: null, dayOff: null, outsideQty: 0, extraHours: [], extraQty: 0 }; continue; }
     const names = Object.fromEntries((l.models || []).map((m) => [m.mmId, m.model]));
-    const g = groupDhm((l.dhm || []).filter((r) => r[0] === date), { names });
+    const dr = (l.dhm || []).filter((r) => r[0] === date);
+    const g = groupDhm(dr, { names });
+    // 10-12-2026: the minute of the day's first and last scan (all_lines dhm fs / ls; an older answer without them: none)
+    const fs = dr.map((r) => r[6]).filter((v) => v != null && Number.isFinite(Number(v))), ls = dr.map((r) => r[7]).filter((v) => v != null && Number.isFinite(Number(v)));
+    const firstMin = fs.length ? Math.floor(Math.min(...fs) / 60) : null, lastMin = ls.length ? Math.ceil((Math.max(...ls) + 1) / 60) : null;
     const ent = {};
     for (const [k, v] of Object.entries(entries || {})) { const [d, ln, h] = k.split('|'); if (d === date && ln === String(id)) ent[h] = v; }
     // nowMin may be per line ({ '1': min, …, now }): today's time of a line ends at its last scan
@@ -356,7 +373,7 @@ export function oleDayLines({ lines, settings, entries = {}, days = {}, setups =
       const c = masterTargetOf(id, m, date);
       if (c) { tg = { ...tg, [String(m.mmId)]: { cycle: c, model: m.model, company: m.company || '', method: 'D', from: 'master' } }; }
     }
-    out[id] = { line: id, name: l.name || `Line ${id}`, ok: true, backup: l.backup || null, mp: mpOfDay(setup), stdMp: Number(CFG.stdMp?.[id]) || null, mpFactor, ...oleLineDay({ hours: g[date] || [], targets: tg, entries: ent, nowMin: nm, dayOff: days?.[`${date}|${id}`] || null, shift: shiftOfDay(setups, date, id, settings?.[id]?.shift || null), mpFactor, endMin: lastScans?.[`${date}|${id}`] ?? null }) };   // the morning entry of that day, else the master
+    out[id] = { line: id, name: l.name || `Line ${id}`, ok: true, backup: l.backup || null, mp: mpOfDay(setup), stdMp: Number(CFG.stdMp?.[id]) || null, mpFactor, ...oleLineDay({ hours: g[date] || [], targets: tg, entries: ent, nowMin: nm, dayOff: days?.[`${date}|${id}`] || null, shift: shiftOfDay(setups, date, id, settings?.[id]?.shift || null), mpFactor, endMin: lastScans?.[`${date}|${id}`] ?? lastMin, startMin: firstMin }) };   // the morning entry of that day, else the master
   }
   return out;
 }

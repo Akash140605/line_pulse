@@ -294,7 +294,7 @@ export default function FormulasPage({ takt = null, outlier = null, minQty = nul
   const cfg = oleConfig();
   const pMode = cfg.pMode || 'run';
   const fill = (t) => String(t)
-    .replace('OLE_AEND', cfg.aEnd === 'shiftEnd' ? 'up to the shift close.' : 'up to its last scan (hours after the last unit with no loss written are not counted).')
+    .replace('OLE_AEND', `${cfg.aStart === 'shiftStart' ? 'from the shift start' : 'from its first scan'} ${cfg.aEnd === 'shiftEnd' ? 'up to the shift close.' : 'up to its last scan (to the minute)'}; lunch and tea breaks are not planned time.`)
     .replace('OLE_PLOSS', cfg.lossIn === 'avail' ? 'off (admin choice: model loss counts in Availability)' : 'minutes entered on Loss entry against a model')
     .replace('OLE_ALOSS', `${cfg.lossIn === 'avail' ? 'every minute entered on Loss entry' : 'minutes entered on Loss entry without a model (line stood)'}${cfg.aLoss === 'unplanned' ? ' (old planned stops come off the time first)' : ' + planned stops'}${cfg.aIdle === 'idle' ? ' + hours without scans and nothing written' : ''}`)
     .replace('OLE_RUN', cfg.aLoss === 'unplanned' ? 'total time − planned stop − loss' : 'total time − loss')

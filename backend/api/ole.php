@@ -423,7 +423,7 @@ $body = store_begin();
 if ($body === null && isset($_GET['plan'])) {   // 30-11-2026: the assembly plan of one day — admin and management (read)
     $d = (string)$_GET['plan'];
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) store_fail(400, 'plan must be YYYY-MM-DD');
-    $isAdm = $me && in_array(($me['role'] ?? ''), ['admin', 'management'], true);   // 30-11-2026: management sees the plan box too (entry stays with the admin)
+    $isAdm = $me && in_array(($me['role'] ?? ''), ['admin', 'management', 'tv'], true);   // 30-11-2026: management sees the plan box too (entry stays with the admin); 11-12-2026: the TV login too (read only)
     $p = $isAdm ? (store_read('ole_plan', ['plans' => []])['plans'][$d] ?? null) : null;
     store_send(json_encode(['plan' => $p], JSON_UNESCAPED_UNICODE));
     exit;

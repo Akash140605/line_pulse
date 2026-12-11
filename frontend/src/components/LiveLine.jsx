@@ -1639,7 +1639,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             <span title={hint} className={`lp-tvt-c ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="lp-tvt-ft font-mono font-bold text-sky-100">—</span> : pill(c)}</span>
           </React.Fragment>
         ))}
-        {(outDay > 0 || earlyDay > 0) && <span className="lp-tvt-foot text-sky-100" style={f(14)}>{[outDay > 0 ? `${outDay} qty without a cycle time — not counted in Achieved` : '', earlyDay > 0 ? `${earlyDay} qty 08–09 counted in Achieved` : ''].filter(Boolean).join(' · ')}</span>}
+        {outDay > 0 && <span className="lp-tvt-foot text-sky-100" style={f(14)}>{outDay} qty without a cycle time — not counted in Achieved</span>}
       </div>
     );
   })();

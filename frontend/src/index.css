@@ -518,7 +518,8 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
     background: linear-gradient(90deg, transparent, rgba(255,255,255,.10), transparent); animation: lpSheen 9s ease-in-out infinite 2s; }
   aside button[aria-current="page"], aside .lp-side-active { box-shadow: 0 6px 14px -8px rgba(15, 39, 84, .55), inset 0 -2px 0 rgba(15, 39, 84, .12); transform: translateZ(0); }
 }
-[data-tv-look] *, [data-tv-look] *::after { animation: none !important; }
+/* 11-12-2026 (plant: "TV pe animation chalao"): the Live line drawing keeps moving on the TV */
+[data-tv-look] *:not(.lp-scene, .lp-scene *), [data-tv-look] *:not(.lp-scene *)::after { animation: none !important; }
 [data-tv-look] .rounded-xl:hover, [data-tv-look] .lp-fac:hover { transform: none !important; }
 /* 23-11-2026: the notification bell rings softly while something is unread; the welcome message slides in */
 @keyframes lpBell { 0%, 88%, 100% { transform: rotate(0); } 90% { transform: rotate(14deg); } 93% { transform: rotate(-12deg); } 96% { transform: rotate(8deg); } }

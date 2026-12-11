@@ -62,6 +62,7 @@ import { targetOf, pphOf, hourPlanOf } from './utils/targets';
 import { withMasterFallback } from './utils/targetMethods';
 import { settingsOn } from './utils/targetPeriods';
 import { workSecInHour, hourSpanLabel, realCycleSec, runCycleOf, setupShift } from './utils/shift';
+import { dayPlanOf } from './utils/assemblyPlan';   // 11-12-2026: the day's plan on the single-line live card / TV
 import useDaySetups from './hooks/useDaySetups';
 import { buildHourLoss } from './utils/loss';
 import { serverNow, serverToday } from './utils/serverTime';
@@ -550,6 +551,22 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
     return hourPlanOf({ hours: d.summary.hours, shift: ls.shift, targets: ls.targets, nowMin, fallbackCycle: runTarget, lunchByHour: lunchDay });
   }, [d.summary, ls.shift, ls.targets, runTarget, lunchDay, d.focusDate, d.lastUpdated, offlineInfo]); // eslint-disable-line react-hooks/exhaustive-deps
   const hourTargets = hourPlan?.targets || null;
+  // 11-12-2026 (plant: "plan pdh jaye to show kr do", TV login too): the day's Assembly plan of this line when one is entered
+  const [asmPlan1, setAsmPlan1] = useState(null);
+  useEffect(() => {
+    const day = d.focusDate;
+    if (!day) { setAsmPlan1(null); return undefined; }
+    let off = false;
+    const read = () => api.olePlan(day).then((r) => { if (!off) setAsmPlan1(r?.plan?.date === day ? r.plan : null); }).catch(() => {});
+    read(); const id = setInterval(read, 60000);
+    return () => { off = true; clearInterval(id); };
+  }, [d.focusDate]);
+  const dayPlan1 = useMemo(() => {
+    if (!asmPlan1) return null;
+    const now = serverNow();
+    const nowMin = d.focusDate === todayStr() ? now.getHours() * 60 + now.getMinutes() : null;
+    return dayPlanOf({ rows: asmPlan1.rows, line: Number(line), made: dayTotal || 0, shift: ls.shift, nowMin, totals: asmPlan1.totals });
+  }, [asmPlan1, line, dayTotal, ls.shift, d.focusDate, d.lastUpdated]); // eslint-disable-line react-hooks/exhaustive-deps
   // the line's live card (animation, tiles, hourly bars): Overview page and TV mode
   const modelCompany = useMemo(() => Object.fromEntries((d.models || []).map((m) => [String(m.mmId), m.companyTitle || ''])), [d.models]);
   // offline with nothing from today: the live card says OFFLINE instead of showing an older day
@@ -564,7 +581,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
       avgCycle={realCycleSec(ls.shift, liveRun?.firstScan, liveRun?.lastScan, liveRun?.total) ?? analysis?.kpis?.avgActual} hours={d.summary?.hours} nowHour={liveRow?.hour}
       active={d.liveActive} refreshing={d.loading} updated={fmtTime(d.lastUpdated)} focusDate={d.focusDate}
       lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchDay ? Object.values(lunchDay).reduce((x, y) => x + y, 0) : null } : null}
-      intervalSec={refreshSec('dash')} paused={!offlineInfo && !d.live && !!d.focusDate && d.focusDate === d.latestDate} onResume={d.toggleLive} hourTargets={hourTargets} hourNoTarget={hourPlan?.noTarget || null} offline={offlineInfo} modelCompany={modelCompany} />
+      intervalSec={refreshSec('dash')} paused={!offlineInfo && !d.live && !!d.focusDate && d.focusDate === d.latestDate} onResume={d.toggleLive} dayPlan={dayPlan1} hourTargets={hourTargets} hourNoTarget={hourPlan?.noTarget || null} offline={offlineInfo} modelCompany={modelCompany} />
   );
   const targetBoard = d.summary && (
     <TargetBoard hours={d.summary.hours} focusDate={d.focusDate} latestDate={d.latestDate} isToday={isToday}

@@ -18,6 +18,7 @@ import { PageLoader } from '../components/Loader';
  */
 const KpiGroupPage = lazy(() => import('./KpiGroupPage'));
 const MaintenanceSysPage = lazy(() => import('./MaintenanceSysPage'));
+const MaintLineIdle = lazy(() => import('../components/MaintLineIdle'));   // 11-12-2026: the lines' own breakdown entries
 const SetupMasters = lazy(() => import('./KpiSetupPage').then((m) => ({ default: m.MasterTab })));
 const MNT_MASTERS = ['machines', 'pmplan', 'spareparts'];
 const TABS = [['kpi', 'KPI dashboard', Gauge], ['bd', 'Breakdowns', Wrench], ['pm', 'Preventive maintenance', CalendarCheck2], ['sp', 'Spare parts', Package], ['masters', 'Machines · PM plan · Spares', Settings2]];
@@ -44,6 +45,7 @@ export default function MaintenancePage() {
       <Suspense fallback={<PageLoader label="Opening…" />}>
         {tab === 'kpi' && <KpiGroupPage page="kpimnt" />}
         {(tab === 'bd' || tab === 'pm' || tab === 'sp') && <MaintenanceSysPage key={tab} tab={tab} />}
+        {tab === 'bd' && <MaintLineIdle />}
         {tab === 'masters' && (!K.setup ? <PageLoader label="Reading the masters…" />
           : !canMasters ? <p className="rounded-lg border border-slate-200 bg-white p-4 text-fs-14 text-slate-600">This login may not change the masters. The admin allows it under Users &amp; logins (page “Maintenance” + fill entries).</p>
           : <>

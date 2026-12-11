@@ -16,6 +16,16 @@ $once = in_array('--once', $argv ?? [], true);
 $lock = fopen(store_dir() . '/hvir_capture.lock', 'c');
 if ($lock && !flock($lock, LOCK_EX | LOCK_NB)) { echo "another capture run is busy\n"; exit(0); }
 $statusF = store_dir() . '/hvir_capture_status.json';
+// 11-12-2026: the first run after this version copies the WHOLE tester table once (its history), then every 10 s as before
+$fullF = store_dir() . '/hvir_capture_full.done';
+if (!is_file($fullF) || in_array('--full', $argv ?? [], true)) {
+    @set_time_limit(3600);
+    try {
+        $app = appdb(); $src = hvcap_source();
+        if ($app && $src) { $r = hvcap_run($app, $src, true); @file_put_contents($fullF, date('Y-m-d H:i:s') . ' ' . json_encode($r)); echo 'full copy: ', json_encode($r), "\n"; }
+    } catch (Throwable $e) { echo 'full copy failed: ', preg_replace('/(PWD|Password)=[^;]*/i', '$1=***', $e->getMessage()), "\n"; }
+    @set_time_limit(80);
+}
 $end = time() + ($once ? 0 : 55);
 $tot = ['new' => 0, 'updated' => 0, 'runs' => 0];
 do {

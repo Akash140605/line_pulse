@@ -193,3 +193,23 @@ export function modelHours(R, line, model) {
   }
   return out;
 }
+
+/**
+ * 11-12-2026 (plant: "breakdown jo line pr fill kr rhy hain woh maintenance ke department me aane chahiye, line wise"):
+ * every stop / loss the lines wrote (Loss entry / idle time) that belongs to Maintenance — its department written or worked
+ * out as "Maint…". → [{ date, line, hour, model, reason, min, note, dept }] newest first.
+ */
+export function maintIdleRows(R, ids0) {
+  const ids = (ids0 || []).map(String);
+  const out = [];
+  for (const { d, l, r } of hourRows(R, ids)) {
+    const e = r.e || normEntry(r.entry);
+    for (const x of [...e.stops, ...e.losses]) {
+      const min = Number(x.min) || 0; if (!min) continue;
+      const dk = deptOfRow(x, 'stop');
+      if (!/^maint/i.test(String(dk || ''))) continue;
+      out.push({ date: d.date, line: String(l), hour: r.hour, model: x.model || '', reason: x.reason || 'Not given', min, note: x.note || x.remark || '', dept: dk });
+    }
+  }
+  return out.sort((a, b) => (b.date + String(b.hour).padStart(2, '0')).localeCompare(a.date + String(a.hour).padStart(2, '0')) || Number(a.line) - Number(b.line));
+}

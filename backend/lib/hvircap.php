@@ -97,12 +97,13 @@ function hvcap_state_file(): string { return store_dir() . '/hvir_capture_state.
  * one look at the tester's table: the rows that are new or changed since the last look go into our table.
  * Returns ['seen' => rows read, 'new' => tests added, 'updated' => tests completed, 'ms' => time taken].
  */
-function hvcap_run(PDO $app, array $src): array
+function hvcap_run(PDO $app, array $src, bool $full = false): array
 {
     $t0 = microtime(true);
     [$s, $tq] = $src;
     // a big table (the tester keeps history too): only the last 3 days are looked at, else every row
-    $big = (int)$s->query("SELECT COUNT(*) FROM $tq")->fetchColumn() > 20000;
+    // 11-12-2026: $full = every row once (the history the tester has, so the page keeps showing the old days)
+    $big = !$full && (int)$s->query("SELECT COUNT(*) FROM $tq")->fetchColumn() > 20000;
     $st = $s->query("SELECT * FROM $tq" . ($big ? (hvcap_sqlite($s) ? " WHERE TestDateTime >= datetime('now', '-3 days')" : ' WHERE TestDateTime >= DATEADD(DAY, -3, GETDATE())') : ''));
     $cols = []; for ($i = 0, $n = $st->columnCount(); $i < $n; $i++) $cols[] = (string)($st->getColumnMeta($i)['name'] ?? "c$i");
     $have = hvcap_table($app, $cols);
@@ -130,6 +131,7 @@ function hvcap_run(PDO $app, array $src): array
         $setCols = array_values(array_filter($use, fn($c) => !in_array($c, HVCAP_KEYS, true)));
         $up = $setCols ? $app->prepare("UPDATE $T SET " . implode(', ', array_map(fn($c) => "[$c] = ?", $setCols)) . ' WHERE CapId = ?') : null;
         $at = date('Y-m-d H:i:s');
+        $tx = count($changed) > 50 && !$app->inTransaction(); if ($tx) $app->beginTransaction();
         foreach ($changed as $row) {
             if (($row['AssyLine'] ?? null) === null) { $findNull->execute([$row['PanelCode'] ?? '', $row['TestDateTime']]); $id = $findNull->fetchColumn(); $findNull->closeCursor(); }
             else { $find->execute([$row['PanelCode'] ?? '', $row['AssyLine'], $row['TestDateTime']]); $id = $find->fetchColumn(); $find->closeCursor(); }
@@ -139,7 +141,9 @@ function hvcap_run(PDO $app, array $src): array
             }
             $ins->execute([$at, ...array_map(fn($c) => $row[$c] ?? null, $use)]);
             $new++;
+            if ($tx && $new % 500 === 0) { $app->commit(); $app->beginTransaction(); }
         }
+        if ($tx) $app->commit();
     }
     @file_put_contents($stateF, json_encode($now), LOCK_EX);
     return ['seen' => $seen, 'new' => $new, 'updated' => $upd, 'ms' => (int)round((microtime(true) - $t0) * 1000)];

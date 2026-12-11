@@ -1,0 +1,43 @@
+<?php
+/**
+ * hvir_capture_run.php (11-12-2026) — every test of the HVIR tester into our settings database (lib/hvircap.php).
+ * Run by the scheduled task "Dixon MES HVIR capture" every minute on ONE server (192.168.2.162): each run looks at the
+ * tester's table every 10 s for 55 s, so a test is kept even when the tester writes the next one over it a minute later.
+ * The tester's database is only read. Status: backend/data/hvir_capture_status.json (shown on the HVIR page).
+ *   php hvir_capture_run.php          the 55 s loop
+ *   php hvir_capture_run.php --once   one look (setup check)
+ */
+declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
+@set_time_limit(80);
+require_once __DIR__ . '/../lib/hvircap.php';
+require_once __DIR__ . '/../lib/appdb.php';
+$once = in_array('--once', $argv ?? [], true);
+$lock = fopen(store_dir() . '/hvir_capture.lock', 'c');
+if ($lock && !flock($lock, LOCK_EX | LOCK_NB)) { echo "another capture run is busy\n"; exit(0); }
+$statusF = store_dir() . '/hvir_capture_status.json';
+$end = time() + ($once ? 0 : 55);
+$tot = ['new' => 0, 'updated' => 0, 'runs' => 0];
+do {
+    $t = microtime(true);
+    try {
+        $app = appdb();
+        if (!$app) throw new RuntimeException('settings database not reachable');
+        $src = hvcap_source();
+        if (!$src) throw new RuntimeException('HVIR database not set up (config/hvir.php)');
+        $r = hvcap_run($app, $src);
+        $tot['new'] += $r['new']; $tot['updated'] += $r['updated']; $tot['runs']++;
+        $st = @json_decode((string)@file_get_contents($statusF), true) ?: [];
+        $st = ['ok' => true, 'at' => date('Y-m-d H:i:s'), 'host' => gethostname(), 'seen' => $r['seen'], 'ms' => $r['ms'],
+            'lastNew' => $r['new'] ? date('Y-m-d H:i:s') : ($st['lastNew'] ?? ''), 'today' => (($st['day'] ?? '') === date('Y-m-d') ? (int)($st['today'] ?? 0) : 0) + $r['new'], 'day' => date('Y-m-d')];
+        @file_put_contents($statusF, json_encode($st), LOCK_EX);
+        if ($once) echo json_encode($r), "\n";
+    } catch (Throwable $e) {
+        $msg = preg_replace('/(PWD|Password)=[^;]*/i', '$1=***', $e->getMessage());
+        @file_put_contents($statusF, json_encode(['ok' => false, 'at' => date('Y-m-d H:i:s'), 'host' => gethostname(), 'error' => mb_substr($msg, 0, 300)]), LOCK_EX);
+        if ($once) { echo "error: $msg\n"; exit(1); }
+    }
+    if (time() >= $end) break;
+    $wait = 10 - (microtime(true) - $t);
+    if ($wait > 0) usleep((int)($wait * 1e6));
+} while (time() < $end);

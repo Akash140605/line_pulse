@@ -1,0 +1,43 @@
+<?php
+/** lib/hvircap.php (11-12-2026): every HVIR test copied before the tester writes the next one over it. */
+declare(strict_types=1);
+$base = sys_get_temp_dir() . '/hvircap_' . getmypid(); @mkdir($base, 0777, true);
+$GLOBALS['EMS_STORE_DIR'] = $base;
+require_once __DIR__ . '/../lib/hvircap.php';
+$fail = 0;
+function ok($n, $a, $b) { global $fail; if ($a !== $b) { $fail++; echo "FAIL $n: got " . json_encode($a) . " expected " . json_encode($b) . "\n"; } else echo "ok   $n\n"; }
+$src = new PDO("sqlite:$base/tester.db", null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$app = new PDO("sqlite:$base/app.db", null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$src->exec('CREATE TABLE tbl (TRId INTEGER, PanelCode TEXT, AssyLine INTEGER, FinalResult TEXT, TestDateTime TEXT, HVLeakageCurrent TEXT, HVResult TEXT)');
+$src->exec("INSERT INTO tbl VALUES (1, '1200984', 2, 'Pass', '2026-12-11 09:51:49.000', '1.150 mA', 'Pass'), (2, '1200759', 1, 'Pass', '2026-12-11 09:46:19.000', '1.1 mA', 'Pass')");
+$S = [$src, 'tbl'];
+$n = fn() => (int)$app->query('SELECT COUNT(*) FROM HvirCapture')->fetchColumn();
+
+$r = hvcap_run($app, $S);
+ok('first look: the 2 tests the tester has', [$r['new'], $r['updated'], $n()], [2, 0, 2]);
+$r = hvcap_run($app, $S);
+ok('nothing changed: nothing added', [$r['new'], $r['updated'], $n()], [0, 0, 2]);
+// the tester writes the next test of 1200984 over the same row (new time, new values)
+$src->exec("UPDATE tbl SET TestDateTime = '2026-12-11 09:53:10.000', HVLeakageCurrent = '3.95 mA', HVResult = 'Fail', FinalResult = 'Fail' WHERE TRId = 1");
+$r = hvcap_run($app, $S);
+ok('rewritten row: a new test', [$r['new'], $n()], [1, 3]);
+// and again, only the time changes
+$src->exec("UPDATE tbl SET TestDateTime = '2026-12-11 09:54:40.000' WHERE TRId = 1");
+$r = hvcap_run($app, $S);
+ok('only the time changed: a new test', [$r['new'], $n()], [1, 4]);
+// the same test completed later (same code, line and time, a value filled in): updated, not doubled
+$src->exec("UPDATE tbl SET HVLeakageCurrent = '1.2 mA', HVResult = 'Pass', FinalResult = 'Pass' WHERE TRId = 1");
+$r = hvcap_run($app, $S);
+ok('same test completed: updated, not added', [$r['new'], $r['updated'], $n()], [0, 1, 4]);
+$rows = $app->query("SELECT PanelCode, TestDateTime, FinalResult, HVLeakageCurrent FROM HvirCapture WHERE PanelCode = '1200984' ORDER BY TestDateTime")->fetchAll(PDO::FETCH_NUM);
+ok('the 3 tests of 1200984 kept', $rows, [['1200984', '2026-12-11 09:51:49.000', 'Pass', '1.150 mA'], ['1200984', '2026-12-11 09:53:10.000', 'Fail', '3.95 mA'], ['1200984', '2026-12-11 09:54:40.000', 'Pass', '1.2 mA']]);
+// a column the tester adds later
+$src->exec('ALTER TABLE tbl ADD COLUMN Operator TEXT');
+$src->exec("UPDATE tbl SET TestDateTime = '2026-12-11 09:56:00.000', Operator = 'A1' WHERE TRId = 1");
+$r = hvcap_run($app, $S);
+ok('new tester column copied too', [$r['new'], $app->query("SELECT Operator FROM HvirCapture WHERE TestDateTime = '2026-12-11 09:56:00.000'")->fetchColumn()], [1, 'A1']);
+// the tester's table was never written by the capture
+ok('tester rows untouched', (int)$src->query('SELECT COUNT(*) FROM tbl')->fetchColumn(), 2);
+ok('time format', hvcap_time('2026-12-11T09:46:19.1234567'), '2026-12-11 09:46:19.123');
+array_map('unlink', glob("$base/*")); @rmdir($base);
+echo $fail ? "$fail FAILED\n" : "all ok\n"; exit($fail ? 1 : 0);

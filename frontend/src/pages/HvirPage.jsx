@@ -112,6 +112,9 @@ export default function HvirPage() {
       <div className={`${card} flex flex-wrap items-center gap-2 p-3`}>
         <Zap size={18} className="text-amber-600" aria-hidden /><b className="text-fs-17 text-[#1F3864]">HVIR tests</b>
         <span className="text-fs-12 text-slate-500">electrical safety tester · DB_SafetyAnalyzer (192.168.2.97) · read only · not linked to the lines</span>
+        {/* 11-12-2026: where the tests come from — our copy of every test (the tester keeps only the last one of a code) */}
+        {d?.source === 'capture' && <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-fs-12 font-bold text-emerald-800" data-testid="hvir-src" title="The tester writes each test over the last one of the same code; our system keeps a copy of every test (checked every 10 s)">Every test · our copy{d.capture?.last ? ` · last saved ${String(d.capture.last).slice(11, 16)}` : ''}</span>}
+        {d?.source === 'tester' && <span className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-fs-12 font-bold text-amber-900" data-testid="hvir-src" title="Read straight from the tester: it keeps only the last test of each panel code">Tester only · last test of each code</span>}
         <span className="ml-auto flex gap-2">
           <button type="button" className={`${btn} border-slate-300 bg-white text-slate-700`} onClick={() => setFmtOpen((o) => !o)} aria-expanded={fmtOpen} data-testid="hvir-fmt-btn" title="How the tester writes the panel code"><Settings size={14} aria-hidden /> Panel code: {serialOn ? 'Serial' : 'Model only'}</button>
           <label className="inline-flex items-center gap-1 text-fs-12 text-slate-600" title="Today: read again every 30 s"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Live</label>

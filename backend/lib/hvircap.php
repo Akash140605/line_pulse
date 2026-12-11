@@ -1,0 +1,161 @@
+<?php
+/**
+ * hvircap.php (11-12-2026, plant: "tester same code pe rewrite karta hai — time badle ya value badle tab entry create honi
+ * chahiye hmare system pr"). The HVIR tester keeps ONE row per panel code and writes each new test over it, so its
+ * database only has the last test of a model. This copies every test into OUR settings database before it is overwritten:
+ *   - the tester's table is only READ (SELECT): never written, never locked;
+ *   - every row whose time or values changed since the last look becomes a new row of dbo.HvirCapture — the same
+ *     columns as the tester's table (plus CapId, CapAt), so the HVIR page reads it with the same queries;
+ *   - the same test seen again (same panel code, line and test time) only updates its row (values completed later);
+ *   - run every 10 s by admin/hvir_capture_run.php (scheduled task on ONE server); two runs never make a double row.
+ */
+declare(strict_types=1);
+require_once __DIR__ . '/store.php';
+
+const HVCAP_TABLE = 'HvirCapture';
+const HVCAP_KEYS = ['PanelCode', 'AssyLine', 'TestDateTime'];
+
+/** the tester's database (config/hvir.php, never in git) and its table [pdo, '[dbo].[tbl]'] — null when not set up */
+function hvcap_source(): ?array
+{
+    if (isset($GLOBALS['EMS_HVIR_SRC'])) return $GLOBALS['EMS_HVIR_SRC'];   // tests: [PDO, table]
+    $f = __DIR__ . '/../config/hvir.php';
+    if (!is_file($f)) return null;
+    $C = require $f;
+    $server = (string)($C['server'] ?? ''); $db = (string)($C['database'] ?? ''); $table = (string)($C['table'] ?? 'dbo.tbl_TestResult');
+    if (!preg_match('/^[A-Za-z0-9_.\\\\-]+(,\d+)?$/', $server) || !preg_match('/^[A-Za-z0-9_]+$/', $db) || !preg_match('/^[A-Za-z0-9_]+\.[A-Za-z0-9_]+$/', $table)) return null;
+    $u = (string)($C['user'] ?? ''); $p = (string)($C['password'] ?? '');
+    $pdo = new PDO("sqlsrv:Server=$server;Database=$db;TrustServerCertificate=true;LoginTimeout=8", $u !== '' ? $u : null, $u !== '' ? $p : null,
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::SQLSRV_ATTR_QUERY_TIMEOUT => 30]);
+    [$s, $t] = explode('.', $table);
+    return [$pdo, "[$s].[$t]"];
+}
+
+function hvcap_sqlite(PDO $a): bool { return $a->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite'; }
+function hvcap_t(PDO $a): string { return hvcap_sqlite($a) ? HVCAP_TABLE : 'dbo.' . HVCAP_TABLE; }
+function hvcap_col_ok(string $c): bool { return (bool)preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,99}$/', $c) && !in_array(strtolower($c), ['capid', 'capat'], true); }
+
+/** the columns our table has */
+function hvcap_cols(PDO $a): array
+{
+    if (hvcap_sqlite($a)) return array_column($a->query('PRAGMA table_info(' . HVCAP_TABLE . ')')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    return $a->query("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo." . HVCAP_TABLE . "') ORDER BY column_id")->fetchAll(PDO::FETCH_COLUMN);
+}
+
+/** our table with the tester's columns (made once; a column the tester adds later is added here too) */
+function hvcap_table(PDO $a, array $srcCols): array
+{
+    $have = hvcap_cols($a);
+    $lite = hvcap_sqlite($a);
+    $type = function (string $c) use ($lite) {
+        if ($c === 'TestDateTime') return $lite ? 'TEXT' : 'datetime2(3) NULL';
+        if ($c === 'PanelCode') return $lite ? 'TEXT' : 'nvarchar(200) NULL';
+        if ($c === 'AssyLine') return $lite ? 'TEXT' : 'nvarchar(50) NULL';
+        return $lite ? 'TEXT' : 'nvarchar(1000) NULL';
+    };
+    if (!$have) {
+        $defs = [];
+        foreach (array_unique(array_merge(HVCAP_KEYS, $srcCols)) as $c) if (hvcap_col_ok($c)) $defs[] = "[$c] " . $type($c);
+        if ($lite) {
+            $a->exec('CREATE TABLE IF NOT EXISTS ' . HVCAP_TABLE . ' (CapId INTEGER PRIMARY KEY AUTOINCREMENT, CapAt TEXT NOT NULL, ' . implode(', ', $defs) . ')');
+            $a->exec('CREATE UNIQUE INDEX IF NOT EXISTS UX_HvirCapture_Test ON ' . HVCAP_TABLE . ' (PanelCode, AssyLine, TestDateTime)');
+        } else {
+            $a->exec("IF OBJECT_ID(N'dbo." . HVCAP_TABLE . "') IS NULL CREATE TABLE dbo." . HVCAP_TABLE . ' (CapId bigint IDENTITY(1,1) NOT NULL PRIMARY KEY, CapAt datetime2(0) NOT NULL CONSTRAINT DF_HvirCapture_CapAt DEFAULT SYSDATETIME(), ' . implode(', ', $defs) . ')');
+            $a->exec("IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_HvirCapture_Test') CREATE INDEX IX_HvirCapture_Test ON dbo." . HVCAP_TABLE . ' (PanelCode, AssyLine, TestDateTime)');
+            $a->exec("IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_HvirCapture_Time') CREATE INDEX IX_HvirCapture_Time ON dbo." . HVCAP_TABLE . ' (TestDateTime)');
+        }
+        $have = hvcap_cols($a);
+    }
+    foreach ($srcCols as $c) {
+        if (!hvcap_col_ok($c) || in_array($c, $have, true)) continue;
+        $a->exec('ALTER TABLE ' . hvcap_t($a) . " ADD [$c] " . $type($c));
+        $have[] = $c;
+    }
+    return $have;
+}
+
+/** one value as text: a SQL Server datetime may come as an object */
+function hvcap_val($v): ?string
+{
+    if ($v === null) return null;
+    if ($v instanceof DateTimeInterface) return $v->format('Y-m-d H:i:s.v');
+    if (is_array($v) && isset($v['date'])) return substr((string)$v['date'], 0, 23);
+    $s = trim((string)$v);
+    return $s;
+}
+
+/** a test time as 'YYYY-MM-DD HH:MM:SS.mmm' (null when it is not a time) */
+function hvcap_time(?string $v): ?string
+{
+    if ($v === null || !preg_match('/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d{1,7}))?/', $v, $m)) return null;
+    return $m[1] . ' ' . $m[2] . '.' . str_pad(substr($m[3] ?? '0', 0, 3), 3, '0');
+}
+
+function hvcap_state_file(): string { return store_dir() . '/hvir_capture_state.json'; }
+
+/**
+ * one look at the tester's table: the rows that are new or changed since the last look go into our table.
+ * Returns ['seen' => rows read, 'new' => tests added, 'updated' => tests completed, 'ms' => time taken].
+ */
+function hvcap_run(PDO $app, array $src): array
+{
+    $t0 = microtime(true);
+    [$s, $tq] = $src;
+    // a big table (the tester keeps history too): only the last 3 days are looked at, else every row
+    $big = (int)$s->query("SELECT COUNT(*) FROM $tq")->fetchColumn() > 20000;
+    $st = $s->query("SELECT * FROM $tq" . ($big ? (hvcap_sqlite($s) ? " WHERE TestDateTime >= datetime('now', '-3 days')" : ' WHERE TestDateTime >= DATEADD(DAY, -3, GETDATE())') : ''));
+    $cols = []; for ($i = 0, $n = $st->columnCount(); $i < $n; $i++) $cols[] = (string)($st->getColumnMeta($i)['name'] ?? "c$i");
+    $have = hvcap_table($app, $cols);
+    $use = array_values(array_filter($cols, fn($c) => hvcap_col_ok($c) && in_array($c, $have, true)));
+    $stateF = hvcap_state_file();
+    $prev = @json_decode((string)@file_get_contents($stateF), true);
+    $prev = is_array($prev) ? $prev : [];
+    $now = []; $changed = []; $seen = 0;
+    while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+        $seen++;
+        $row = [];
+        foreach ($use as $c) $row[$c] = hvcap_val($r[$c] ?? null);
+        $row['TestDateTime'] = hvcap_time($row['TestDateTime'] ?? null);
+        if ($row['TestDateTime'] === null) continue;
+        $sig = sha1(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+        $now[$sig] = 1;
+        if (!isset($prev[$sig])) $changed[] = $row;
+    }
+    $new = 0; $upd = 0;
+    if ($changed) {
+        $T = hvcap_t($app);
+        $find = $app->prepare("SELECT CapId FROM $T WHERE PanelCode = ? AND AssyLine = ? AND TestDateTime = ?");
+        $findNull = $app->prepare("SELECT CapId FROM $T WHERE PanelCode = ? AND AssyLine IS NULL AND TestDateTime = ?");
+        $ins = $app->prepare("INSERT INTO $T (CapAt, " . implode(', ', array_map(fn($c) => "[$c]", $use)) . ') VALUES (?, ' . implode(', ', array_fill(0, count($use), '?')) . ')');
+        $setCols = array_values(array_filter($use, fn($c) => !in_array($c, HVCAP_KEYS, true)));
+        $up = $setCols ? $app->prepare("UPDATE $T SET " . implode(', ', array_map(fn($c) => "[$c] = ?", $setCols)) . ' WHERE CapId = ?') : null;
+        $at = date('Y-m-d H:i:s');
+        foreach ($changed as $row) {
+            if (($row['AssyLine'] ?? null) === null) { $findNull->execute([$row['PanelCode'] ?? '', $row['TestDateTime']]); $id = $findNull->fetchColumn(); $findNull->closeCursor(); }
+            else { $find->execute([$row['PanelCode'] ?? '', $row['AssyLine'], $row['TestDateTime']]); $id = $find->fetchColumn(); $find->closeCursor(); }
+            if ($id !== false && $id !== null) {
+                if ($up) { $up->execute([...array_map(fn($c) => $row[$c] ?? null, $setCols), $id]); $upd++; }
+                continue;
+            }
+            $ins->execute([$at, ...array_map(fn($c) => $row[$c] ?? null, $use)]);
+            $new++;
+        }
+    }
+    @file_put_contents($stateF, json_encode($now), LOCK_EX);
+    return ['seen' => $seen, 'new' => $new, 'updated' => $upd, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
+}
+
+/** our table, when it has tests: [pdo, table name] — else null (the page then reads the tester's table as before) */
+function hvcap_target(): ?array
+{
+    if (!empty($GLOBALS['EMS_HVCAP_OFF'])) return null;
+    require_once __DIR__ . '/appdb.php';
+    $a = appdb();
+    if (!$a || hvcap_sqlite($a)) return null;
+    try {
+        $n = $a->query("SELECT CASE WHEN OBJECT_ID(N'dbo." . HVCAP_TABLE . "') IS NULL THEN 0 ELSE 1 END")->fetchColumn();
+        if (!(int)$n) return null;
+        if (!$a->query('SELECT TOP 1 1 FROM dbo.' . HVCAP_TABLE)->fetchColumn()) return null;
+        return [$a, '[dbo].[' . HVCAP_TABLE . ']'];
+    } catch (Throwable $e) { return null; }
+}

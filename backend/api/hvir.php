@@ -46,12 +46,19 @@ if (!empty($_GET['all'])) { $from = '1900-01-01'; $to = '2100-12-31'; }
 if ($to < $from) [$from, $to] = [$to, $from];
 $limit = max(1, min(20000, (int)($_GET['limit'] ?? 3000)));
 
-try {
+// 11-12-2026 (plant: "tester same code pe rewrite karta hai"): our own copy of every test (lib/hvircap.php, dbo.HvirCapture in
+// the settings database, filled every 10 s on .162) is read when it has tests; ?src=tester (or any failure) reads the tester's table
+$connectTester = function () use ($C, $server, $db): PDO {
     $u = (string)($C['user'] ?? ''); $p = (string)($C['password'] ?? '');
-    $pdo = new PDO("sqlsrv:Server=$server;Database=$db;TrustServerCertificate=true;LoginTimeout=8", $u !== '' ? $u : null, $u !== '' ? $p : null,
+    return new PDO("sqlsrv:Server=$server;Database=$db;TrustServerCertificate=true;LoginTimeout=8", $u !== '' ? $u : null, $u !== '' ? $p : null,
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::SQLSRV_ATTR_QUERY_TIMEOUT => 60]);
-} catch (Throwable $e) {
-    echo json_encode(['ok' => false, 'error' => 'HVIR database not reachable: ' . preg_replace('/(PWD|Password)=[^;]*/i', '$1=***', $e->getMessage())], JSON_UNESCAPED_UNICODE); exit;
+};
+require_once __DIR__ . '/../lib/hvircap.php';
+$cap = ($_GET['src'] ?? '') === 'tester' ? null : hvcap_target();
+$testerPdo = null;
+if (!$cap) {
+    try { $testerPdo = $connectTester(); }
+    catch (Throwable $e) { echo json_encode(['ok' => false, 'error' => 'HVIR database not reachable: ' . preg_replace('/(PWD|Password)=[^;]*/i', '$1=***', $e->getMessage())], JSON_UNESCAPED_UNICODE); exit; }
 }
 
 // the filters (all parameters bound; the result columns are fixed names)
@@ -70,7 +77,7 @@ if (isset($tests[$fail])) $where[] = "LTRIM(RTRIM({$tests[$fail]})) = 'Fail'";
 if (isset($_GET['q']) && trim((string)$_GET['q']) !== '') { $where[] = 'PanelCode LIKE :q'; $P[':q'] = '%' . str_replace(['%', '_', '['], ['[%]', '[_]', '[[]'], mb_substr(trim((string)$_GET['q']), 0, 40)) . '%'; }
 $W = implode(' AND ', $where);
 
-try {
+$runQ = function (PDO $pdo, string $tq) use ($limit, $W, $P, $from, $to, $modelSql, $today, $codeFmt): array {
     // the last test of every assy line, whatever the date filter — shows a tester whose PC clock is wrong (old year).
     // Read FIRST (10-12-2026): a test saved while this request runs then shows in the list too, never only here
     $last = $pdo->query("SELECT CAST(AssyLine AS varchar(20)) AS k, CONVERT(char(19), MAX(TestDateTime), 120) AS last, CONVERT(char(19), MIN(TestDateTime), 120) AS first, COUNT(*) AS n FROM $tq GROUP BY CAST(AssyLine AS varchar(20)) ORDER BY 1")->fetchAll(PDO::FETCH_ASSOC);
@@ -107,7 +114,19 @@ try {
         'lastByLine' => $last, 'today' => $today, 'codeFmt' => $codeFmt,
         'at' => date('Y-m-d H:i:s'),
     ];
+    return $out;
+};
+try {
+    $out = null;
+    if ($cap) {
+        try {
+            $out = $runQ($cap[0], $cap[1]);
+            $ci = $cap[0]->query("SELECT CONVERT(char(19), MAX(CapAt), 120) AS last, SUM(CASE WHEN CapAt >= CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END) AS today, COUNT(*) AS n FROM $cap[1]")->fetch(PDO::FETCH_ASSOC) ?: [];
+            $out['source'] = 'capture'; $out['capture'] = ['last' => $ci['last'] ?? '', 'today' => (int)($ci['today'] ?? 0), 'n' => (int)($ci['n'] ?? 0)];
+        } catch (Throwable $e) { $out = null; }   // our copy not readable: the tester's table, as before
+    }
+    if ($out === null) { $testerPdo = $testerPdo ?: $connectTester(); $out = $runQ($testerPdo, $tq); $out['source'] = 'tester'; }
     echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 } catch (Throwable $e) {
-    echo json_encode(['ok' => false, 'error' => 'HVIR query failed: ' . $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['ok' => false, 'error' => 'HVIR query failed: ' . preg_replace('/(PWD|Password)=[^;]*/i', '$1=***', $e->getMessage())], JSON_UNESCAPED_UNICODE);
 }

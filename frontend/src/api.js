@@ -394,6 +394,9 @@ export const api = {
   release: (p) => get('release.php', p, { noCache: true }),
   releasePost: (body) => post('release.php', {}, body),
   // 10-12-2026: how the tester writes its panel code — 'model' (as before) or 'serial' (MODEL-LINE-DDMMYY-SERIAL); admin
+  // 11-12-2026: MES roadmap (the MES Assembly slide with dates, status, remarks) — admin
+  roadmap: () => get('roadmap.php', {}, { noCache: true }),
+  roadmapPost: (body) => post('roadmap.php', {}, body),
   saveHvirFmt: (codeFmt) => post('hvir.php', {}, { action: 'codeFmt', codeFmt }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),
   /** Loss register of a line for a period. */

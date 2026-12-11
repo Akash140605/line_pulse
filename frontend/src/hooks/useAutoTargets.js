@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, LINE_IDS } from '../api';
 import { AUTH_EVENT } from '../auth';
-import { lineTargets, lineCfg, linePeriods, sameCfg, setMasterRows, masterLoadedAt, masterReady, setFallbackRule, masterBounds } from '../utils/targetMethods';
+import { lineTargets, lineCfg, linePeriods, sameCfg, setMasterRows, masterLoadedAt, masterReady, setFallbackRule, masterBounds, setLineModels, lineModelsReady } from '../utils/targetMethods';
 import { normalizeRule, normalizeUi, ruleKeyOf, ruleStart, ruleEnd } from '../utils/uiSettings';
 import { serverToday, syncServerTime, isServerTimeSynced } from '../utils/serverTime';
 
@@ -73,11 +73,23 @@ export function fillFromOtherLines(byLine, models, skip = []) {
 
 /** Method D: the model master is read (again) before the targets; its save time is part of the cache key. */
 let masterAskedAt = 0;
+// 11-12-2026: the model names + model codes of the 4 line databases (models.php, kept 10 min on the server and here):
+// a name the Model master does not know takes the cycle time of a name with the same company + model code (targetMethods)
+let lineModelsAt = 0;
+async function loadLineModels() {
+  if (Date.now() - lineModelsAt < 600_000 && lineModelsReady()) return;
+  lineModelsAt = Date.now();
+  const all = []; let ok = 0;
+  await Promise.all(LINE_IDS.map((l) => api.lineModels(String(l), { ttl: 600_000 }).then((r) => { if (Array.isArray(r)) { all.push(...r); ok += 1; } }).catch(() => {})));
+  if (ok) setLineModels(all); else lineModelsAt = 0;
+}
 export async function loadMaster() {
   // asked at most once a minute (the 30 s target check of every screen read it each time: ~2 reads a minute a PC)
   if (Date.now() - masterAskedAt < 60_000 && masterLoadedAt()) return masterLoadedAt();
   masterAskedAt = Date.now();
-  try { const j = await api.modelMaster(); setMasterRows(j?.rows || [], j?.updatedAt || null); return j?.updatedAt || null; } catch { return masterLoadedAt(); }
+  try { const j = await api.modelMaster(); setMasterRows(j?.rows || [], j?.updatedAt || null); } catch { return masterLoadedAt(); }
+  try { await loadLineModels(); } catch { /* the names only: the master works without */ }
+  return masterLoadedAt();
 }
 // 20-11-2026: every method period of a line counts (target method by date): a line on Method D now that used Method A
 // before still needs the scans for its Method A days

@@ -4,6 +4,7 @@ import { api } from '../api';
 import { cycleDrill, secOfDay, BANDS } from '../utils/cycleDrill';
 
 import { ct1 } from '../utils/ct';
+import { masterFor } from '../utils/targetMethods';
 /**
  * 01-12-2026: drill-down of the "Model cycle time" of a live line — a click on the row opens it.
  * Reads the scans of the hours the running model has been on the line (api hour_detail), keeps the scans of this run
@@ -17,6 +18,7 @@ const COL = Object.fromEntries(BANDS.map(([k, , c]) => [k, c]));
 const LAB = Object.fromEntries(BANDS.map(([k, l]) => [k, l]));
 
 export default function CycleDrill({ lineId, lineName, date, model, company, run, target, cycle, offTimes = [], hourModels = null, onClose }) {
+  const via = useMemo(() => { try { const r = masterFor({ model, company }); return r?.viaCode ? r : null; } catch { return null; } }, [model, company]);   // 11-12-2026: cycle time by model code
   const [st, setSt] = useState({ loading: true, err: '', scans: [], capped: false });
   const [only, setOnly] = useState('all');
   const [slotMin, setSlotMin] = useState(10);
@@ -70,7 +72,7 @@ export default function CycleDrill({ lineId, lineName, date, model, company, run
           {!st.loading && !st.err && D.n >= 2 && (
             <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }} data-testid="cycle-drill-sum">
-                <div style={box}><div style={cap}>Model cycle time</div><div style={{ ...val, color: target && D.cycle > target * 1.005 ? '#B91C1C' : '#047857' }} data-testid="cycle-drill-cycle">{sec(D.cycle)}</div><div style={{ fontSize: 12, color: '#475569' }}>target {target ? `${ct1(target)} s` : '— (none)'}</div></div>
+                <div style={box}><div style={cap}>Model cycle time</div><div style={{ ...val, color: target && D.cycle > target * 1.005 ? '#B91C1C' : '#047857' }} data-testid="cycle-drill-cycle">{sec(D.cycle)}</div><div style={{ fontSize: 12, color: '#475569' }}>target {target ? `${ct1(target)} s` : '— (none)'}</div>{via && <div style={{ fontSize: 11, color: '#1D4ED8', fontWeight: 700 }} data-testid="cycle-drill-via" title={`This name is not in the Model master; ${via.viaCode} has the same model code ${via.viaCodeNo}`}>CT by code · same as {via.viaCode}</div>}</div>
                 <div style={box}><div style={cap}>Qty today</div><div style={val}>{D.n}</div><div style={{ fontSize: 12, color: '#475569' }}>{D.runs} run{D.runs > 1 ? 's' : ''} · {D.nGaps} gaps</div></div>
                 <div style={box}><div style={cap}>First → last scan</div><div style={{ ...val, fontSize: 15 }}>{D.rows[0].at} → {D.rows[D.rows.length - 1].at}</div><div style={{ fontSize: 12, color: '#475569' }}>on this model {sec(D.spanSec)}{D.breakSec > 0 ? ` − ${sec(D.breakSec)} break` : ''}</div></div>
                 <div style={box}><div style={cap}>Time lost against target</div><div style={{ ...val, color: lost > 0 ? '#B91C1C' : '#047857' }}>{lost == null ? '—' : sec(lost)}</div><div style={{ fontSize: 12, color: '#475569' }}>{lost != null && D.yard ? `≈ ${Math.floor(lost / D.yard)} qty` : ''}</div></div>

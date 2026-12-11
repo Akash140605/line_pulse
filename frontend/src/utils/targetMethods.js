@@ -153,11 +153,53 @@ function pickOf(c, comp) {
  *   4 same part before "/" (or one ends with the other) — always the same company when the company is known.
  * Several candidates: the most common cycle time among them.
  */
+/**
+ * 11-12-2026 (plant: "model code ke base pe cycle time — nomenclature wali dikkat"): the models of the 4 line databases
+ * (api models.php: name, model code, company). One product is often written with several names on the lines
+ * (80DBLG/FLRS5 · WTT80DBLG/FLRS5 · 80DBLG/FLRS5 M, all code 1200256); a name the master does not know takes the cycle
+ * time of another name with the SAME company and model code — only a code of 6 or more letters / digits ("SD", "Z6" are
+ * shared by different capacities) and only when every such name gives the same cycle time. The row then has viaCode.
+ */
+let LINE_MODELS = { ver: 0, byCode: new Map(), codeOf: new Map() };
+export function setLineModels(list) {
+  const byCode = new Map(); const codeOf = new Map();
+  for (const x of list || []) {
+    const code = an(x.modelCode); const comp = an(x.companyTitle || x.company); const a = an(x.model);
+    if (!a) continue;
+    if (code && !codeOf.has(`${comp}|${a}`)) codeOf.set(`${comp}|${a}`, code);
+    if (code && !codeOf.has(`|${a}`)) codeOf.set(`|${a}`, code);
+    if (code.length < 6) continue;
+    const k = `${comp}|${code}`;
+    if (!byCode.has(k)) byCode.set(k, new Map());
+    byCode.get(k).set(a, { model: x.model, company: x.companyTitle || x.company, modelCode: x.modelCode });
+  }
+  LINE_MODELS = { ver: LINE_MODELS.ver + 1, byCode, codeOf };
+}
+export const lineModelsReady = () => LINE_MODELS.ver > 0;
+function byCodeOf(M, m, a, comp) {
+  const code = an(m.modelCode) || LINE_MODELS.codeOf.get(`${comp}|${a}`) || LINE_MODELS.codeOf.get(`|${a}`) || '';
+  if (code.length < 6) return null;
+  const sibs = LINE_MODELS.byCode.get(`${comp}|${code}`) || (comp ? null : [...LINE_MODELS.byCode.entries()].find(([k]) => k.endsWith(`|${code}`))?.[1]);
+  if (!sibs) return null;
+  const hits = [];
+  for (const [sa, sm] of sibs) { if (sa === a) continue; const r = matchName(M, sm); if (r) hits.push([r, sm.model]); }
+  const cyc = new Set(hits.map(([r]) => Number(r.cycle) || 0));
+  if (!hits.length || cyc.size !== 1) return null;   // none, or names of this code with different cycle times: no guess
+  return { ...hits[0][0], viaCode: hits[0][1], viaCodeNo: code };
+}
 function matchIn(M, m) {
   if (!M || !m) return null;
   const a = an(m.model); const comp = an(m.company);
-  const key = `${an(m.modelCode)}|${comp}|${a}`;
+  const key = `${an(m.modelCode)}|${comp}|${a}|${LINE_MODELS.ver}`;
   if (M.memo.has(key)) return M.memo.get(key);
+  let hit = matchName(M, m);
+  if (!hit && a) hit = byCodeOf(M, m, a, comp);
+  M.memo.set(key, hit || null);
+  return hit || null;
+}
+/** the match by the name (and the master's own material code) — steps 1-4 above */
+function matchName(M, m) {
+  const a = an(m.model); const comp = an(m.company);
   // 10-12-2026: a line model linked by hand to its master row (its SAP code) wins over every guess by the name
   let hit = (a && M.byLive?.get(a)) || (m.modelCode && M.byCode.get(an(m.modelCode))) || null;
   if (!hit && a) hit = pickOf(M.byA.get(a) || [], comp);
@@ -168,7 +210,6 @@ function matchIn(M, m) {
     if (b.length >= 5) hit = pickOf(M.list.filter((x) => okComp(x) && x.base.length >= 5 && (x.base === b || x.base.endsWith(b) || b.endsWith(x.base))), comp);
   }
   if (!hit && a.length >= 6) hit = pickOf(M.list.filter((x) => okComp(x) && x.a.length >= 6 && a.startsWith(x.a)), comp);
-  M.memo.set(key, hit || null);
   return hit || null;
 }
 /** The master row with a cycle time (Method D target) of a line model, or null. */

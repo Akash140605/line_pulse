@@ -506,7 +506,8 @@ try {
         // 30-11-2026: the sheet's own total of each line (optional): line 1–99 → pieces
         $tot = [];
         foreach ((is_array($body['totals'] ?? null) ? $body['totals'] : []) as $l => $v) { if (preg_match('/^[1-9]\d?$/', (string)$l) && is_numeric($v) && (int)$v > 0 && (int)$v <= 1000000) $tot[(string)$l] = (int)$v; }
-        $plan = $rows && empty($body['clear']) ? ['date' => $date, 'rows' => $rows, 'by' => (string)($me['user'] ?? 'admin'), 'at' => ems_now()] + ($tot ? ['totals' => (object)$tot] : []) : null;
+        $plan = $rows && empty($body['clear']) ? ['date' => $date, 'rows' => $rows, 'by' => (string)($me['user'] ?? 'admin'), 'at' => ems_now()] + ($tot ? ['totals' => (object)$tot] : [])
+            + (is_numeric($body['less'] ?? null) && (int)$body['less'] > 0 && (int)$body['less'] <= 10000 ? ['less' => (int)$body['less']] : []) : null;   // 11-12-2026: the safety qty taken off every line (the totals carry it)
         store_update('ole_plan', function (array $d) use ($date, $plan) { $l = $d['plans'] ?? []; if ($plan) $l[$date] = $plan; else unset($l[$date]); ksort($l); return ['plans' => $l]; }, ['plans' => []]);
         store_send(json_encode(['ok' => true, 'plan' => $plan], JSON_UNESCAPED_UNICODE));
         exit;

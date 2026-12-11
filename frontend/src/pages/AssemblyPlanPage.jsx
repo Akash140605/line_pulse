@@ -15,7 +15,7 @@ import { ct1 } from '../utils/ct';
  * 30-11-2026: Assembly plan (admin). The day's planning sheet — Line · Customer · Segment · Model Code · Model ·
  * Backlog · Fresh · Plan — typed here, pasted from Excel or read from the Excel file. Saved per day (ole.php, action
  * 'plan'). The admin's live line card shows the day's plan next to the hour bars: plan, made so far, what should be
- * made by now and the %. Not shown on the TV or to the line logins.
+ * made by now and the %. Shown on the TV too (11-12-2026).
  */
 const nf = (v) => Number(v || 0).toLocaleString('en-IN');
 const dmy = (s) => (s ? `${s.slice(8, 10)}-${s.slice(5, 7)}-${s.slice(0, 4)}` : '');
@@ -39,11 +39,14 @@ export default function AssemblyPlanPage() {
   const [paste, setPaste] = useState('');
   const [showPaste, setShowPaste] = useState(false);
   const [bad, setBad] = useState([]);
+  // 11-12-2026 (plant: "100 qty safety ka total se kam karte hain — uska option do, sahi total dikhe"): qty taken off
+  // every line's row sum, so the line total is the sheet's total (e.g. rows 2288 − 100 = 2188); kept with the plan
+  const [less, setLess] = useState(() => { try { return Number(localStorage.getItem('lp-plan-less')) || 0; } catch { return 0; } });
   const fileRef = useRef(null);
 
   const load = useCallback(async (d) => {
     setBusy('Loading …'); setMsg(null); setBad([]);
-    try { const r = await api.olePlan(d); setSaved(r?.plan || null); setRows((r?.plan?.rows || []).map((x) => ({ ...x }))); setDirty(false); }
+    try { const r = await api.olePlan(d); setSaved(r?.plan || null); setRows((r?.plan?.rows || []).map((x) => ({ ...x }))); if (r?.plan && r.plan.less != null) setLess(Number(r.plan.less) || 0); setDirty(false); }
     catch (x) { setMsg({ ok: false, text: String(x.message || x) }); }
     setBusy('');
   }, []);
@@ -64,6 +67,9 @@ export default function AssemblyPlanPage() {
   const planOf = (r) => (r.plan === '' || r.plan == null ? numOf(r.backlog) + numOf(r.fresh) : numOf(r.plan));
   const clean = useMemo(() => rows.filter((r) => String(r.model || '').trim()).map((r) => ({ line: Number(r.line), customer: r.customer || '', segment: r.segment || '', code: r.code || '', model: String(r.model).trim(), backlog: numOf(r.backlog), fresh: numOf(r.fresh), plan: planOf(r) })), [rows]);   // eslint-disable-line react-hooks/exhaustive-deps
   const T = useMemo(() => planTotals(clean), [clean]);
+  const lessN = Math.max(0, Math.round(Number(less) || 0));
+  const lineTot = (l) => Math.max(0, (T.lines[l]?.plan || 0) - lessN);   // the line's total after the safety qty
+  const allTot = Object.keys(T.lines).reduce((a, l) => a + lineTot(l), 0);
   // 30-11-2026: by when each line finishes its plan — plan × Model master cycle, from the shift start, lunch and tea out
   useMasterRow(null);   // keeps the Model master loaded (and this page redrawn when it arrives)
   const settings = useAllLineSettings(LINE_IDS);
@@ -75,9 +81,11 @@ export default function AssemblyPlanPage() {
   const save = async (clear = false) => {
     setBusy(clear ? 'Removing …' : 'Saving …'); setMsg(null);
     try {
-      const r = await api.saveOlePlan({ date, rows: clear ? [] : clean, clear });
+      const totals = {}; if (lessN > 0) for (const l of Object.keys(T.lines)) if (lineTot(l) > 0) totals[l] = lineTot(l);
+      try { localStorage.setItem('lp-plan-less', String(lessN)); } catch { /* the browser keeps no storage: fine */ }
+      const r = await api.saveOlePlan({ date, rows: clear ? [] : clean, clear, totals, less: lessN });
       setSaved(r?.plan || null); if (clear) setRows([]); setDirty(false); setBad([]);
-      setMsg({ ok: true, text: clear ? `The plan of ${dmy(date)} is removed.` : `Saved: ${clean.length} rows, ${nf(T.all.plan)} qty for ${dmy(date)}.` });
+      setMsg({ ok: true, text: clear ? `The plan of ${dmy(date)} is removed.` : `Saved: ${clean.length} rows, total ${nf(allTot)} qty for ${dmy(date)}${lessN > 0 ? ` (${nf(lessN)} safety qty less on every line)` : ''}.` });
     } catch (x) { setMsg({ ok: false, text: String(x.message || x) }); }
     setBusy('');
   };
@@ -119,9 +127,16 @@ export default function AssemblyPlanPage() {
         </div>
       )}
 
+      <section className={`${card} flex flex-wrap items-center gap-3 p-3`} aria-label="Safety qty">
+        <label className="flex items-center gap-2 text-fs-13 font-bold text-slate-800">Safety qty — less on every line
+          <input type="number" min="0" max="10000" value={less} onChange={(e) => { setLess(e.target.value); setDirty(true); }} data-testid="ap-less" className={`${inp} w-24 text-right font-mono`} aria-label="Safety qty less on every line" />
+        </label>
+        <span className="text-fs-12 text-slate-600">The line total = sum of its rows − this qty (as the sheet&apos;s Total). The rows stay as they are; the live card, the TV and the % use the line total. 0 = no safety qty.</span>
+      </section>
+
       <section className={`${card} grid gap-2 p-3`} style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }} aria-label="Plan totals">
         {lineIds.filter((l) => T.lines[l]).map((l) => (
-          <div key={l} className="rounded-lg border border-slate-200 px-3 py-2"><div className="text-fs-12 font-bold uppercase text-slate-500">Line {l} · {T.lines[l].models} model{T.lines[l].models > 1 ? 's' : ''}</div><div className="font-mono text-fs-22 font-extrabold text-slate-900" data-testid={`ap-total-${l}`}>{nf(T.lines[l].plan)}</div><div className="text-fs-12 text-slate-600">backlog {nf(T.lines[l].backlog)} · fresh {nf(T.lines[l].fresh)}</div>
+          <div key={l} className="rounded-lg border border-slate-200 px-3 py-2"><div className="text-fs-12 font-bold uppercase text-slate-500">Line {l} · {T.lines[l].models} model{T.lines[l].models > 1 ? 's' : ''}</div><div className="font-mono text-fs-22 font-extrabold text-slate-900" data-testid={`ap-total-${l}`}>{nf(lineTot(l))}</div>{lessN > 0 && <div className="text-fs-12 font-semibold text-slate-600" data-testid={`ap-less-${l}`}>rows {nf(T.lines[l].plan)} − safety {nf(lessN)}</div>}<div className="text-fs-12 text-slate-600">backlog {nf(T.lines[l].backlog)} · fresh {nf(T.lines[l].fresh)}</div>
             {sched[l]?.end != null && (
               <div data-testid={`ap-time-${l}`} className="mt-1.5 border-t border-slate-200 pt-1.5 text-fs-12 text-slate-700" title="Plan × Model master cycle time of each model, from the shift start; lunch and tea breaks are not working time">
                 <div>Work needed <b className="font-mono text-slate-900">{hm(sched[l].sec)}</b></div>
@@ -132,7 +147,7 @@ export default function AssemblyPlanPage() {
             )}
           </div>
         ))}
-        <div className="rounded-lg border-2 border-dixon-navy bg-slate-50 px-3 py-2"><div className="text-fs-12 font-bold uppercase text-dixon-navy">Grand total</div><div className="font-mono text-fs-22 font-extrabold text-dixon-navy" data-testid="ap-total-all">{nf(T.all.plan)}</div><div className="text-fs-12 text-slate-600">backlog {nf(T.all.backlog)} · fresh {nf(T.all.fresh)}</div></div>
+        <div className="rounded-lg border-2 border-dixon-navy bg-slate-50 px-3 py-2"><div className="text-fs-12 font-bold uppercase text-dixon-navy">Grand total</div><div className="font-mono text-fs-22 font-extrabold text-dixon-navy" data-testid="ap-total-all">{nf(allTot)}</div>{lessN > 0 && <div className="text-fs-12 font-semibold text-slate-600">rows {nf(T.all.plan)} − safety {nf(lessN * Object.keys(T.lines).length)}</div>}<div className="text-fs-12 text-slate-600">backlog {nf(T.all.backlog)} · fresh {nf(T.all.fresh)}</div></div>
       </section>
 
       <section className={`${card} relative min-w-0 overflow-x-auto`} style={{ maxWidth: '100%' }} data-testid="ap-table-box">
@@ -163,7 +178,7 @@ export default function AssemblyPlanPage() {
         </table>
       </section>
       <p className="text-fs-12 text-slate-500">Time = plan × the Model master cycle time of the model; the line starts with its shift and the models run in the order of the table; lunch and tea breaks are not working time. * = model not in the Model master (the line&apos;s average cycle is used).</p>
-      <p className="text-fs-12 text-slate-500">The saved plan shows on the Live lines page for the admin only — after the hour bars of each line: the day&apos;s plan, qty made, what should be made by this time and the %. It is not shown on the TV.</p>
+      <p className="text-fs-12 text-slate-500">The saved plan shows on the Live lines page for the admin only — after the hour bars of each line: the day&apos;s plan, qty made, what should be made by this time and the %. It shows on the TV too (11-12-2026).</p>
     </div>
   );
 }

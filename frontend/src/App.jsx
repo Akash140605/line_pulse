@@ -657,7 +657,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
                 range={d.range} onRangeChange={d.changeRange}
                 minQty={d.minQtyInput} onMinQtyChange={d.setMinQtyInput} latestDate={d.latestDate}
               /></div>}
-            {d.range && !OWN_PERIOD_PAGES.includes(page) && (
+            {d.range && !OWN_PERIOD_PAGES.includes(page) && page !== 'hourly' && (
               // outlier settings: a small button that opens them (no extra row on the page)
               <details className="group relative">
                 <summary className="lp-field inline-flex h-8 cursor-pointer select-none list-none items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-fs-13 font-semibold text-slate-700 hover:bg-slate-50" aria-label="Outlier settings">⚙ Outliers</summary>
@@ -704,13 +704,14 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
             // 25-11-2026: on a phone the card folds behind one "Filters" line, so the page's numbers come first
             <PhoneFold summary={`${d.range.start === d.range.end ? d.range.start.split('-').reverse().join('-') : `${d.range.start.slice(8)}-${d.range.start.slice(5, 7)} → ${d.range.end.slice(8)}-${d.range.end.slice(5, 7)}`} · ${(d.companies || []).find((c) => String(c.CompanyId) === String(d.companyId))?.CompanyTitle || 'All companies'} · ${(d.models || []).find((m) => String(m.mmId) === String(d.mmId))?.model || 'All models'}`}>
             <div className="rounded-xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-100">
-              {!embedded && <FilterBar bare
+              {!embedded && <FilterBar bare hideMinQty={page === 'hourly'}
                 companies={d.companies} models={d.models} companyId={d.companyId} mmId={d.mmId}
                 onCompanyChange={d.changeCompany} onModelChange={d.changeModel}
                 range={d.range} onRangeChange={d.changeRange}
                 minQty={d.minQtyInput} onMinQtyChange={d.setMinQtyInput} latestDate={d.latestDate}
               />}
-              {embedded ? (
+              {/* 11-12-2026 (plant: "faltu ki chize hatao, clean dashboard"): Hourly Analysis without the outlier row */}
+              {page === 'hourly' ? null : embedded ? (
                 <details className="group">
                   <summary className="cursor-pointer select-none list-none px-3 py-1.5 text-fs-13 font-bold text-slate-700 hover:bg-slate-50">
                     <span className="inline-block transition-transform group-open:rotate-90">›</span> Outlier settings <span className="font-normal text-slate-500">(max gap, min gap, idle)</span>

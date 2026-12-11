@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, Maximize2, Minimize2, X, PanelRight, FileSpreadsheet } from 'lucide-react';
+const NO_POPUP_EXCEL = true;
 import { exportPanel } from '../utils/domExcel';
 
 /**
@@ -75,7 +76,8 @@ export default function MesDrawer({
           </div>
           <div className="relative flex shrink-0 items-center gap-1.5">
             {/* 19-11-2026: every details panel to Excel (its tables + the A · P · Q summary) */}
-            {excel && <button type="button" onClick={() => exportPanel(bodyRef.current, typeof title === 'string' ? title : (label || 'Details'), typeof sub === 'string' ? sub : '')}
+            {/* 11-12-2026 (plant: "jahan jahan excel export laga hai hata do"): no Excel button on the pop-up windows */}
+            {excel && NO_POPUP_EXCEL === false && <button type="button" onClick={() => exportPanel(bodyRef.current, typeof title === 'string' ? title : (label || 'Details'), typeof sub === 'string' ? sub : '')}
               className="mes-drawer-btn relative inline-flex w-auto gap-1 px-2" aria-label="Export to Excel" title="Export to Excel"><FileSpreadsheet className="h-4 w-4" /><span className="hidden text-[12px] font-bold sm:inline">Excel</span></button>}
             {canExpand && method !== 'fullscreen' && <>
               <span className="mes-drawer-sep relative mx-0.5 hidden h-6 w-px md:block" aria-hidden />

@@ -493,16 +493,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
           {legend('transparent', 'Running hour (plan so far)', { border: '2px dashed #1E3A8A' })}
           {legend('transparent', `Below ${minQty} qty — left out`, { border: '1.5px dashed #64748B' })}
         </div>
-        <div className="ml-auto flex items-center gap-1.5">
-          <div className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-0.5">
-            <label htmlFor="minQty" className="whitespace-nowrap text-fs-13 font-semibold text-slate-700" title="Least scans for an hour to be counted">Hour min qty</label>
-            <input id="minQty" type="number" min={0} max={999} value={minQty} onChange={(e) => setMinQty(Math.max(0, Number(e.target.value) || 0))}
-              className="w-14 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-center font-mono text-fs-13 text-slate-900 focus:border-sky-500 focus:outline-none" />
-            <InfoTip text="An hour with fewer scans than this is not trusted: it gets a dashed ring and is left out of every total and average on this page." />
-          </div>
-          <button type="button" onClick={() => setShowHelp((v) => !v)} aria-expanded={showHelp}
-            className="rounded-md border border-slate-200 px-2.5 py-1 text-fs-13 font-semibold text-slate-700 transition-colors hover:border-sky-500/50 hover:text-sky-700">{showHelp ? 'Hide help' : 'ⓘ How'}</button>
-        </div>
+        {/* 11-12-2026 (plant: clean dashboard): no Hour min qty / How box here — the min qty stays 10 */}
       </div>
 
       {showHelp && (
@@ -583,8 +574,8 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
               return (
                 <tr key={spec.key} className={rowOff ? 'hm2-off' : ''}>
                   <th className="hm2-rowh" style={{ position: 'sticky', left: 0, zIndex: 10 }}>
-                    <label className="flex cursor-pointer items-center gap-2" title={rowOff ? 'Left out of the totals — click to count it again' : 'Counted in the totals — click to leave this hour out'}>
-                      <input type="checkbox" checked={!rowOff} onChange={() => toggleRow(hour)} className="h-3.5 w-3.5 shrink-0 cursor-pointer" style={{ accentColor: '#1E3A8A' }} />
+                    {/* 11-12-2026 (plant: "tick wala hatao"): no tick box — every hour counts */}
+                    <label className="flex items-center gap-2">
                       <span className="min-w-0">
                         <span className={`block whitespace-normal font-mono font-bold text-slate-900 ${tight ? 'text-fs-13' : 'text-fs-14'}`}>{isWork ? spec.label : `${pad2(hour)}:00–${pad2(hour + 1)}:00`}{tight && (isWork || outside) && ' '}{tight && (isWork || outside) && <span className="whitespace-nowrap font-sans text-fs-11 font-semibold text-slate-500">{outside ? '· off shift' : `· ${spec.min}m`}</span>}</span>
                         {!tight && (isWork || outside) && <span className="block text-fs-11 font-semibold text-slate-500">{outside ? 'outside shift' : `${spec.min} min`}</span>}

@@ -42,7 +42,7 @@ function Select({ value, onChange, options, placeholder }) {
   );
 }
 
-export default function FilterBar({
+export default function FilterBar({ hideMinQty = false,
   companies,
   models,
   companyId,
@@ -112,6 +112,7 @@ export default function FilterBar({
         ))}
       </div>
 
+      {!hideMinQty && (<>
       <div className="hidden h-6 w-px bg-slate-200 sm:block" />
 
       <label
@@ -127,6 +128,7 @@ export default function FilterBar({
           className="h-8 w-14 rounded-lg border border-slate-300 bg-white px-2 text-fs-13 font-bold font-mono text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
         />
       </label>
+      </>)}
     </div>
   );
 }

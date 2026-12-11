@@ -1210,7 +1210,8 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
               {win.kind === 'perf' ? <PerfList rows={WIN[win.kind][1]} cols={WIN[win.kind][2]} co={co} label={`${WIN[win.kind][0]} — all`} onRow={drill(win.kind, win)} rowTitle="Open its entries" cardPlan={cardPlanOf} />
                 // 08-12-2026 (plant testing): a line opened from Line-Wise Idle Time shows only its entries (its top reasons were just above)
                 : win.kind === 'lineLoss' && win.pick ? null
-                : <Grid rows={WIN[win.kind][1].filter((r) => pickRow(win.kind, r, win.pick))} cols={WIN[win.kind][2]} expand={expandOf(win.kind)} label={`${WIN[win.kind][0]} — all`} onRow={drill(win.kind, win)} rowTitle="Open its entries" />}
+                // 11-12-2026 (plant: "cause / action upar na dikhe, niche table me dikhe"): in the window the Cause and Action are only in the entries below
+                : <Grid rows={WIN[win.kind][1].filter((r) => pickRow(win.kind, r, win.pick))} cols={WIN[win.kind][2].filter((c) => !['cause', 'action'].includes(c.k))} expand={expandOf(win.kind)} label={`${WIN[win.kind][0]} — all`} onRow={drill(win.kind, win)} rowTitle="Open its entries" />}
               {/* 26-11-2026: …and every entry behind it, as written (date, hour, line, model, all its details) */}
               {win.kind !== 'perf' && (() => {
                 const unit = ['defects', 'lineRej', 'modelRej'].includes(win.kind) ? 'qty' : 'min';

@@ -3,6 +3,7 @@ import { AlertTriangle, X, Save, ExternalLink } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { targetOf } from '../utils/targets';
+import { masterTargetOf } from '../utils/targetMethods';
 import { settingsChanged, useAllLineSettings } from '../hooks/useLineSettings';
 import useAutoTargets, { loadAutoTargets } from '../hooks/useAutoTargets';
 
@@ -20,7 +21,7 @@ const readHide = (d) => { try { return new Set(JSON.parse(localStorage.getItem(h
 const writeHide = (d, s) => { try { localStorage.setItem(hideKey(d), JSON.stringify([...s])); } catch { /* private mode */ } };
 
 /** today's models of each line without a cycle time: [{ key, line, mmId, model, company, qty }] */
-export function missingOf(rows, targetsByLine, minPcs = MIN_PCS) {
+export function missingOf(rows, targetsByLine, minPcs = MIN_PCS, fromMaster = null) {
   const out = [];
   for (const r of rows || []) {
     if (!r || r.ok === false) continue;
@@ -33,6 +34,9 @@ export function missingOf(rows, targetsByLine, minPcs = MIN_PCS) {
     }
     for (const m of by.values()) {
       if (m.qty < minPcs || targetOf(targetsByLine?.[line], m.mmId)) continue;
+      // 11-12-2026 (plant: "yeh kya ho gya" — 12 models flagged that ARE in the Model master): a model new today is not in the
+      // line's worked-out set until it is read again; the master's cycle (Method D line, the same match the live screens use) counts
+      if (fromMaster && fromMaster(line, m)) continue;
       out.push({ key: `${line}|${m.mmId}`, line, ...m });
     }
   }
@@ -139,7 +143,7 @@ export default function MissingCycleWatch({ onOpenMaster = null }) {
   }, [today]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = useMemo(() => {
     if (!live || !auto) return [];   // the target methods not worked out yet: nothing is judged (no false alarm)
-    return missingOf(live, Object.fromEntries(LINES.map((l) => [l, sets[l]?.targets || {}])));
+    return missingOf(live, Object.fromEntries(LINES.map((l) => [l, sets[l]?.targets || {}])), MIN_PCS, (line, m) => masterTargetOf(line, { model: m.model, companyTitle: m.company }, today));
   }, [live, auto, sets, LINES]);
   const shown = useMemo(() => groupMissing(list).filter((m) => !hide.has(m.key) && !done.includes(m.key)), [list, hide, done]);
   const [panel, setPanel] = useState(false);   // the list open (else a small pill bottom-right)

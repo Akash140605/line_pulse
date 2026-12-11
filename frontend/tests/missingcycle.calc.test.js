@@ -42,3 +42,13 @@ describe('one entry per model', async () => {
     expect(g.map((x) => [x.model, x.qty, x.on.map((o) => `${o.line}:${o.mmId}`).join(',')])).toEqual([['X', 300, '2:7'], ['70DLIM 5', 140, '1:5,3:9']]);
   });
 });
+
+// 11-12-2026: a model new today that the Model master has (Method D line) is not flagged
+import { describe as d2, it as i2, expect as e2 } from 'vitest';
+d2('missing cycle · master fallback', () => {
+  i2('a model found in the master is not missing', () => {
+    const rows = [{ line: 3, hourModels: [{ mmId: 10, model: 'WT80C4000RR', company: 'SAMSUNG', qty: 50 }, { mmId: 11, model: 'NEWMODEL1', company: 'X', qty: 9 }] }];
+    const fm = (line, m) => (m.model === 'WT80C4000RR' ? 20 : null);
+    e2(missingOf(rows, {}, 3, fm).map((x) => x.model)).toEqual(['NEWMODEL1']);
+  });
+});

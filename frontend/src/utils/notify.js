@@ -6,6 +6,7 @@
  * nothing is written anywhere and the line databases are only read.
  */
 import { missingOf } from '../components/MissingCycleWatch';
+import { masterTargetOf } from './targetMethods';
 import { hourPlanOf } from './targets';
 import { workSecInHour } from './shift';
 
@@ -72,7 +73,7 @@ export function buildNotices({ date, nowMin, rows = null, lineSet = {}, entries 
     }
     if (want('noCycle') && autoReady) {
       const tg = Object.fromEntries(Object.entries(lineSet).map(([l, s]) => [l, s?.targets || {}]));
-      for (const m of missingOf(rows, tg)) {
+      for (const m of missingOf(rows, tg, undefined, (line, x) => masterTargetOf(line, { model: x.model, companyTitle: x.company }, date))) {   // 11-12-2026: the master's cycle counts (Method D)
         push('noCycle', m.line, { id: `noCycle|${date}|${m.line}|${m.mmId}`, at: nowMin, title: `${nameOf(m.line)}: cycle time missing`, text: `${m.company ? `${m.company} · ` : ''}${m.model} (${nf(m.qty)} qty today) has no cycle time. Please enter it in the Model master.` });
       }
     }

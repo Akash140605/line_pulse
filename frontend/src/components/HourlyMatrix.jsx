@@ -233,7 +233,7 @@ function CycleTimePanel({ cell, row, isLunch, lunch, isExcluded, minQty }) {
   );
 }
 
-export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadingProp, onSelectCell, selected, shift, lunchCounts, targets = null, models = null, targetsOn = null, shiftOn = null }) {
+export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadingProp, onSelectCell, selected, shift, lunchCounts, targets = null, models = null, targetsOn = null, shiftOn = null, lastScan = null }) {
   const lunch = lunchInfo(shift);
   // Data now comes from the dashboard's single range request (no per-day fetching).
   const matrix = matrixProp || {};
@@ -499,6 +499,8 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
           {legend('transparent', 'Running hour (plan so far)', { border: '2px dashed #1E3A8A' })}
           {legend('transparent', `Below ${minQty} qty — left out`, { border: '1.5px dashed #64748B' })}
         </div>
+        {/* 11-12-2026 (plant: "last scan ka time kahin dikha do") */}
+        {lastScan && <span className="ml-auto inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-fs-12 font-bold text-blue-900" data-testid="hm-last-scan" title={`Last scan of the line: ${lastScan}`}>Last scan {String(lastScan).slice(11, 19)}{String(lastScan).slice(0, 10) !== serverToday() ? ` · ${String(lastScan).slice(8, 10)}-${String(lastScan).slice(5, 7)}` : ''}</span>}
         {/* 11-12-2026 (plant: clean dashboard): no Hour min qty / How box here — the min qty stays 10 */}
       </div>
 

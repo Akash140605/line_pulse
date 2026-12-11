@@ -545,7 +545,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
   }, [lossCalc]);
   // running model: today = the model of the last scan (live); an older day = the biggest model of its last production hour
   const isToday = d.focusDate === todayStr();
-  const liveRun = useRunningModel(String(line), isToday && d.live && !OWN_PERIOD_PAGES.includes(page) && page !== 'setup');
+  const liveRun = useRunningModel(String(line), isToday && (d.live || page === 'hourly') && !OWN_PERIOD_PAGES.includes(page) && page !== 'setup');
   const runningModel = useMemo(() => {
     if (isToday && liveRun?.model) return liveRun;
     const m = liveRow?.models?.[0];
@@ -634,7 +634,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
     matrix: d.daily && (
       <HourlyMatrix days={d.daily.days.map((x) => x.date)} matrix={d.matrix} loading={d.rangeLoading}
         selected={d.selected} onSelectCell={d.selectHour} shift={ls.shift} lunchCounts={lunchCounts}
-        targets={ls.targets} models={d.modelData?.models} targetsOn={hourTargetsOn} shiftOn={hourShiftOn} />
+        targets={ls.targets} models={d.modelData?.models} targetsOn={hourTargetsOn} shiftOn={hourShiftOn} lastScan={liveRun?.lastScan || null} />
     ),
     models: (
       <ModelAnalysisTable models={d.modelData?.models} lowVolumeModels={d.modelData?.lowVolumeModels} minQty={d.minQty} shift={ls.shift} />

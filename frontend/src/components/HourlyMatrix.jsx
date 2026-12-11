@@ -233,7 +233,7 @@ function CycleTimePanel({ cell, row, isLunch, lunch, isExcluded, minQty }) {
   );
 }
 
-export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadingProp, onSelectCell, selected, shift, lunchCounts, targets = null, models = null }) {
+export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadingProp, onSelectCell, selected, shift, lunchCounts, targets = null, models = null, targetsOn = null, shiftOn = null }) {
   const lunch = lunchInfo(shift);
   // Data now comes from the dashboard's single range request (no per-day fetching).
   const matrix = matrixProp || {};
@@ -433,21 +433,27 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
   // 23-11-2026: a cell's plan from the models really made in that hour of THAT day (matrix …mix = [[mmId, pcs]]), the
   // same rule as the line screens (utils/targets buildTargetDay): working minutes × the share of pieces with a target ÷
   // the mix's target cycle. Only a cell without its mix (old server, nothing made) uses the period's mix of that hour.
+  // 11-12-2026 (plant: "hourly analysis ka target plant efficiency se match nahi"): each day with ITS shift (morning entry)
+  // and ITS targets (the method / master of that day), as Plant Efficiency and the HPR count it
+  const workMinOf = (spec, date) => (shiftOn ? workSecInHour(shiftOn(date) || shift, spec.hour, null) / 60 : (spec.kind === 'work' ? spec.min : 60));
   const cellMix = (spec, date) => {
     const mix = matrix[date]?.[spec.hour]?.mix;
     if (!Array.isArray(mix) || !mix.length) return null;
-    const mt = mixTarget(mix.map(([mmId, qty]) => ({ mmId, qty })), targets);
-    const min = spec.kind === 'work' ? spec.min : 60;
+    const mt = mixTarget(mix.map(([mmId, qty]) => ({ mmId, qty })), targetsOn ? targetsOn(date) : targets);
+    const min = workMinOf(spec, date);
     if (!(mt.cycle > 0)) return { plan: null, share: 0 };
     const share = mt.total > 0 ? mt.covered / mt.total : 1;
     return { plan: Math.round((min * 60 * share) / mt.cycle), share };
   };
   const cellPlan = (spec, date) => {
     const own = cellMix(spec, date);
-    const base = own ? own.plan : planOf(spec);
+    const wm = workMinOf(spec, date);
+    if (shiftOn && !(wm > 0)) return { plan: null, state: 'outside' };   // outside that day's shift
+    const pf = planOf(spec);
+    const base = own ? own.plan : pf != null && shiftOn ? Math.round((pf * wm) / (spec.kind === 'work' ? spec.min : 60)) : pf;
     const share = own ? own.share : 1;
     const a = spec.from ?? spec.hour * 60, b = spec.to ?? spec.hour * 60 + 60;
-    if (sh.start != null && sh.end != null && (b <= sh.start || a >= sh.end)) return { plan: null, state: 'outside' };
+    if (!shiftOn && sh.start != null && sh.end != null && (b <= sh.start || a >= sh.end)) return { plan: null, state: 'outside' };
     if (date === today) {
       if (nowM <= a) return { plan: null, state: 'future' };
       if (nowM < b) return { plan: base ? Math.max(1, Math.round((base * (nowM - a)) / (b - a))) : null, state: 'running', full: base, share };

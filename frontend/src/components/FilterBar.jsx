@@ -12,24 +12,25 @@ function presetRanges(latestDate) {
 
   return [
     { label: 'Latest day', short: 'Latest', start: latestDate, end: latestDate },
-    { label: 'Last 7 days', short: '7 days', start: shiftDate(latestDate, -6), end: latestDate },
-    { label: 'Last 10 days', short: '10 days', start: shiftDate(latestDate, -9), end: latestDate },
-    { label: 'Last 30 days', short: '30 days', start: shiftDate(latestDate, -29), end: latestDate },
-    { label: 'This month', short: 'This month', start: firstOfMonth, end: latestDate },
+    { label: 'Last 7 days', short: '7 days', tiny: '7d', start: shiftDate(latestDate, -6), end: latestDate },
+    { label: 'Last 10 days', short: '10 days', tiny: '10d', start: shiftDate(latestDate, -9), end: latestDate },
+    { label: 'Last 30 days', short: '30 days', tiny: '30d', start: shiftDate(latestDate, -29), end: latestDate },
+    { label: 'This month', short: 'This month', tiny: 'Month', start: firstOfMonth, end: latestDate },
     {
       label: 'Last month',
-      short: 'Last month',
+      short: 'Last month', tiny: 'Last mo.',
       start: ymd(lastMonthStart),
       end: ymd(lastMonthEnd),
     },
   ];
 }
 
-function Select({ value, onChange, options, placeholder }) {
+function Select({ value, onChange, options, placeholder, compact = false }) {
   return (
     <select
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value || null)}
+      style={compact ? { width: 150, flex: '0 0 150px' } : undefined}
       className="h-8 w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2.5 text-fs-13 font-bold text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:max-w-[190px]"
     >
       <option value="">{placeholder}</option>
@@ -42,7 +43,8 @@ function Select({ value, onChange, options, placeholder }) {
   );
 }
 
-export default function FilterBar({ hideMinQty = false,
+export default function FilterBar({ hideMinQty = false, compact = false,   // 11-12-2026: compact = one row (Hourly Analysis)
+ 
   companies,
   models,
   companyId,
@@ -66,12 +68,14 @@ export default function FilterBar({ hideMinQty = false,
         value={companyId}
         onChange={onCompanyChange}
         placeholder="All companies"
+        compact={compact}
         options={companies.map((c) => ({ value: c.CompanyId, label: c.CompanyTitle }))}
       />
       <Select
         value={mmId}
         onChange={onModelChange}
         placeholder="All models"
+        compact={compact}
         options={models.map((m) => ({ value: m.mmId, label: `${m.model}${m.modelCode ? ` (${m.modelCode})` : ''}` }))}
       />
 
@@ -82,6 +86,7 @@ export default function FilterBar({ hideMinQty = false,
           type="date"
           value={range.start}
           onChange={(e) => onRangeChange({ start: e.target.value, end: range.end })}
+          style={compact ? { width: 128, paddingLeft: 4, paddingRight: 2 } : undefined}
           className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-fs-13 font-bold font-mono text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
         />
         <span className="text-slate-600 text-fs-13">→</span>
@@ -89,6 +94,7 @@ export default function FilterBar({ hideMinQty = false,
           type="date"
           value={range.end}
           onChange={(e) => onRangeChange({ start: range.start, end: e.target.value })}
+          style={compact ? { width: 128, paddingLeft: 4, paddingRight: 2 } : undefined}
           className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-fs-13 font-bold font-mono text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
         />
       </div>
@@ -107,7 +113,7 @@ export default function FilterBar({ hideMinQty = false,
                 : 'bg-white text-slate-700 hover:bg-blue-50 hover:text-blue-700'
             }`}
           >
-            {p.short || p.label}
+            {compact ? (p.tiny || p.short || p.label) : (p.short || p.label)}
           </button>
         ))}
       </div>

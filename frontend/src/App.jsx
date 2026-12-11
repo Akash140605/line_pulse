@@ -1,5 +1,5 @@
 import HeaderBar, { segGroup, segBtn } from './components/HeaderBar';
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import MesDrawer from './components/MesDrawer';
 import useMediaQuery from './hooks/useMediaQuery';
 import { X, Maximize2 } from 'lucide-react';
@@ -59,9 +59,9 @@ import useRunningModel from './hooks/useRunningModel';
 import TargetBoard from './components/TargetBoard';
 import TargetsEditor from './components/TargetsEditor';
 import { targetOf, pphOf, hourPlanOf } from './utils/targets';
-import { withMasterFallback } from './utils/targetMethods';
+import { withMasterFallback, masterTargetOf } from './utils/targetMethods';
 import { settingsOn } from './utils/targetPeriods';
-import { workSecInHour, hourSpanLabel, realCycleSec, runCycleOf, setupShift } from './utils/shift';
+import { workSecInHour, hourSpanLabel, realCycleSec, runCycleOf, setupShift, shiftOfDay } from './utils/shift';
 import { dayPlanOf } from './utils/assemblyPlan';   // 11-12-2026: the day's plan on the single-line live card / TV
 import useDaySetups from './hooks/useDaySetups';
 import { buildHourLoss } from './utils/loss';
@@ -465,6 +465,30 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
   const lsDay = useMemo(() => (lsDay0 ? { ...lsDay0, targets: withMasterFallback(lsDay0.targets, String(line), d.models || []) } : lsDay0), [lsDay0, line, d.models]);
   const ls = dayShift ? { ...lsDay, shift: dayShift, daySetup: daySu } : lsDay;
   const reg = useLosses(String(line), d.range?.start, d.range?.end);
+  // 11-12-2026 (plant: "hourly analysis ka target plant efficiency se match kyu nahi"): the Hourly matrix counts every day
+  // with ITS morning-entry shift and ITS targets (method by date + the master's cycle of that day), as Plant Efficiency
+  const [hrSetups, setHrSetups] = useState({});
+  useEffect(() => {
+    if (page !== 'hourly' || !d.range?.start || !d.range?.end) return undefined;
+    let off = false;
+    api.oleEntries(d.range.start, d.range.end).then((j) => { if (!off) setHrSetups(j?.setup || {}); }).catch(() => {});
+    return () => { off = true; };
+  }, [page, d.range?.start, d.range?.end, line]);
+  const hourShiftOn = useCallback((date) => shiftOfDay(hrSetups, date, String(line), lsMaster?.shift) || ls.shift, [hrSetups, line, lsMaster, ls.shift]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hourTargetsOn = useMemo(() => {
+    const memo = new Map();
+    return (date) => {
+      if (memo.has(date)) return memo.get(date);
+      let tg = settingsOn(lsMaster, date)?.targets || {};
+      for (const m of d.models || []) {
+        if (!m || m.mmId == null || Number(tg?.[String(m.mmId)]?.cycle) > 0) continue;
+        const c = masterTargetOf(String(line), m, date);
+        if (c > 0) tg = { ...tg, [String(m.mmId)]: { cycle: c, model: m.model, company: m.companyTitle || m.company || '', method: 'D', from: 'master' } };
+      }
+      memo.set(date, tg);
+      return tg;
+    };
+  }, [lsMaster, d.models, line]);
   const [editor, setEditor] = useState(null);   // { tab, focus }
   const taktS = useMemo(() => ({ ...takt, shift: ls.shift }), [takt, ls.shift]);
   // scans inside the lunch window, per day and hour: the hourly matrix shows lunch as its own row
@@ -610,7 +634,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
     matrix: d.daily && (
       <HourlyMatrix days={d.daily.days.map((x) => x.date)} matrix={d.matrix} loading={d.rangeLoading}
         selected={d.selected} onSelectCell={d.selectHour} shift={ls.shift} lunchCounts={lunchCounts}
-        targets={ls.targets} models={d.modelData?.models} />
+        targets={ls.targets} models={d.modelData?.models} targetsOn={hourTargetsOn} shiftOn={hourShiftOn} />
     ),
     models: (
       <ModelAnalysisTable models={d.modelData?.models} lowVolumeModels={d.modelData?.lowVolumeModels} minQty={d.minQty} shift={ls.shift} />
@@ -651,7 +675,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
             <div className={segGroup} role="group" aria-label="Line">
               {LINE_IDS.map((l) => <button key={l} type="button" aria-pressed={String(line) === l} onClick={() => onLineChange(l)} className={segBtn(String(line) === l, 'navy')}>Line {l}</button>)}
             </div>
-            {d.range && !OWN_PERIOD_PAGES.includes(page) && <div className="contents"><FilterBar bare inline
+            {d.range && !OWN_PERIOD_PAGES.includes(page) && <div className="contents"><FilterBar bare inline hideMinQty={page === 'hourly'} compact={page === 'hourly'}
                 companies={d.companies} models={d.models} companyId={d.companyId} mmId={d.mmId}
                 onCompanyChange={d.changeCompany} onModelChange={d.changeModel}
                 range={d.range} onRangeChange={d.changeRange}

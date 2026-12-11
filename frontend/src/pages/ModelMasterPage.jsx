@@ -93,7 +93,7 @@ export default function ModelMasterPage({ readOnly = false }) {
   const fileRef = useRef(null);
   const [revs, setRevs] = useState([]);   // 09-12-2026: the revisions of the master
   const [today, setToday] = useState(null);
-  const [stF, setStF] = useState('all');   // all | active | inactive | changed (last revision)
+  const [stF, setStF] = useState('active');   // all | active | inactive | changed (last revision) — 11-12-2026: the approved (active) master first
   // 09-12-2026 (plant: "live DB se jo model code mil raha hai woh match karo, nomenclature alag ho to"): every model of the
   // four line databases matched to its master row (the same matching as the targets: code, name, name with / without suffix)
   const [dbLists, setDbLists] = useState(null);
@@ -251,12 +251,15 @@ export default function ModelMasterPage({ readOnly = false }) {
   const day = (() => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; })(); // local date (11-12-2026)
   const exportNew = () => {
     const list = (saved || []).filter((r) => r.active !== false).sort((a, b) => `${a.company}|${a.model}`.localeCompare(`${b.company}|${b.model}`));
-    const H = ['Company', 'Model', 'SAP code', 'Description', 'Segment', 'Capacity', 'Glass/Plastic', 'CT (s)', 'PCS/HR', 'Lines', 'Rev'];
+    // 11-12-2026 (plant: "model code se jo similar nomenclature hai woh alag column bna kr dikha do"): the names the lines
+    // write for the model (line databases, matched by SAP code / name / model code) and their model codes
+    const H = ['Company', 'Model', 'SAP code', 'Description', 'Segment', 'Capacity', 'Glass/Plastic', 'CT (s)', 'PCS/HR', 'Lines', 'Rev', 'Line names (nomenclature)', 'Line model codes', 'On lines'];
+    const nm = (r) => { const d = dbOf?.get(r.id) || []; return [d.map((x) => x.model).join(' / '), [...new Set(d.map((x) => x.code).filter(Boolean))].join(' / '), [...new Set(d.flatMap((x) => x.lines))].sort().map((l) => `L${l}`).join(', ')]; };
     downloadXlsx(buildXlsx([{
-      name: 'Model master', cols: [18, 28, 20, 44, 10, 10, 13, 9, 9, 12, 7].map((width) => ({ width })),
+      name: 'Model master', cols: [18, 28, 20, 44, 10, 10, 13, 9, 9, 12, 7, 46, 22, 12].map((width) => ({ width })),
       rows: [H.map((v) => ({ v, s: 'head' })), ...list.map((r) => [{ v: r.company || '', s: 'text' }, { v: r.model || '', s: 'textBold' }, ...['code', 'desc', 'segment', 'capacity', 'type'].map((k) => ({ v: r[k] || '', s: 'text' })),
-        { v: Number(r.cycle) || '', s: 'dec1' }, { v: r.pcsHr ?? (Number(r.cycle) > 0 ? Math.round(3600 / Number(r.cycle)) : ''), s: 'int' }, { v: (r.lines || []).join(', '), s: 'text' }, { v: r.rev ? `R${r.rev}` : '', s: 'text' }])],
-      freezeRow: 1, headerRow: 1, autoFilter: list.length ? `A1:K${list.length + 1}` : null,
+        { v: Number(r.cycle) || '', s: 'dec1' }, { v: r.pcsHr ?? (Number(r.cycle) > 0 ? Math.round(3600 / Number(r.cycle)) : ''), s: 'int' }, { v: (r.lines || []).join(', '), s: 'text' }, { v: r.rev ? `R${r.rev}` : '', s: 'text' }, ...nm(r).map((v) => ({ v, s: 'text' }))])],
+      freezeRow: 1, headerRow: 1, autoFilter: list.length ? `A1:N${list.length + 1}` : null,
     }]), `Model master (new) ${day}.xlsx`);
   };
   // 2. the master with its revisions — every model (active and inactive) with its old and new CT, then the revision log
@@ -336,7 +339,7 @@ export default function ModelMasterPage({ readOnly = false }) {
             <button type="button" className={btnW} onClick={() => setPaste('')}><ClipboardPaste size={15} />Paste from Excel</button>
             <button type="button" className={btnW} onClick={template}><Download size={15} />Template</button>
             </>}
-            <button type="button" className={btnW} onClick={exportNew} disabled={!rows.length} title="Only the active models, with today's CT and PCS/HR" data-testid="mm-dl-new"><Download size={15} />Download master</button>
+            <button type="button" className={btnW} onClick={exportNew} disabled={!rows.length} title="Only the active models, with today's CT and PCS/HR" data-testid="mm-dl-new"><Download size={15} />Download approved master</button>
             <button type="button" className={btnW} onClick={exportRevs} disabled={!rows.length} title="Every model with its old and new CT, and the log of every revision" data-testid="mm-dl-revs"><Download size={15} />Master with revisions</button>
             <button type="button" className={btnW} onClick={exportAll} disabled={!rows.length} title="Everything on the screen, with the live DB match"><Download size={15} />Export</button>
           </div>
@@ -446,7 +449,7 @@ export default function ModelMasterPage({ readOnly = false }) {
             <option value="all">All lines</option>{LINE_IDS.map((l) => <option key={l} value={l}>Line {l}</option>)}<option value="none">No line yet</option>
           </select>
           <select value={stF} onChange={(e) => setStF(e.target.value)} className="h-9 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-semibold" aria-label="Show status">
-            <option value="all">Active + inactive</option><option value="active">Active</option><option value="inactive">Inactive ({rows.filter((r) => r.active === false).length})</option>{lastRev && <option value="changed">Changed in R{lastRev}</option>}
+            <option value="active">Approved master — active ({rows.filter((r) => r.active !== false).length})</option><option value="all">Active + inactive</option><option value="inactive">Inactive ({rows.filter((r) => r.active === false).length})</option>{lastRev && <option value="changed">Changed in R{lastRev}</option>}
           </select>
           <select value={dbF} onChange={(e) => setDbF(e.target.value)} className="h-9 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-semibold" aria-label="Live DB match" title="The models of the four line databases matched to the master">
             <option value="all">Live DB: all</option><option value="found">In live DB, same name</option><option value="differs">In live DB, name differs</option><option value="missing">Not in live DB</option>
@@ -459,7 +462,7 @@ export default function ModelMasterPage({ readOnly = false }) {
           <div className="mt-3 max-h-[64vh] overflow-auto rounded-lg border border-slate-200">
             <fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
             <table className="w-full text-fs-13">
-              <thead className="sticky top-0 z-10 bg-slate-100"><tr className="text-left text-fs-12 text-slate-600">{['#', 'Company', 'Model', 'SAP code', 'Live DB model · code', 'Status', 'Cycle time (s)', 'Old CT · variance', 'Rev · from', 'Qty / hr', 'Lines', ...EXTRA.filter(([k]) => k !== 'code').map(([, l]) => l), 'Note', ''].map((h, i) => <th key={i} className="px-2 py-1.5 font-bold whitespace-nowrap">{h}</th>)}</tr></thead>
+              <thead className="sticky top-0 z-10 bg-slate-100"><tr className="text-left text-fs-12 text-slate-600">{['#', 'Company', 'Model', 'SAP code', 'Line names (nomenclature) · model code', 'Status', 'Cycle time (s)', 'Old CT · variance', 'Rev · from', 'Qty / hr', 'Lines', ...EXTRA.filter(([k]) => k !== 'code').map(([, l]) => l), 'Note', ''].map((h, i) => <th key={i} className="px-2 py-1.5 font-bold whitespace-nowrap">{h}</th>)}</tr></thead>
               <tbody>
                 {shown.slice(0, limit).map((r, i) => {
                   const p = problems[r.id]; const changed = JSON.stringify(r) !== JSON.stringify(saved.find((x) => x.id === r.id));
@@ -474,7 +477,7 @@ export default function ModelMasterPage({ readOnly = false }) {
                         const d = dbOf?.get(r.id);
                         if (!dbOf) return <span className="text-slate-400">reading…</span>;
                         if (!d) return <span className="rounded bg-slate-100 px-1.5 py-0.5 font-bold text-slate-500">Not in live DB</span>;
-                        return d.slice(0, 3).map((x) => (
+                        return d.map((x) => (
                           <div key={x.k} className="leading-tight" title={`${x.company} ${x.model} · code ${x.code || '—'} · Line ${x.lines.join(', ')}`}>
                             <b className={an(x.model) === an(r.model) ? 'text-slate-800' : 'text-amber-800'}>{x.model}</b>
                             {x.code ? <span className="ml-1 font-mono text-slate-600">{x.code}</span> : null}

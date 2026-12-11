@@ -94,3 +94,20 @@ describe('schedule adherence: cycle-time target (10-12-2026)', () => {
     expect(scheduleTwoWays({ plans, lines, ids: ['1'], start: '2026-12-01', end: '2026-12-01' }).hasCt).toBe(false);
   });
 });
+
+// 11-12-2026 (plant: "back log or fresh ke according do"): the actual goes to the backlog first, then to the fresh plan
+describe('schedule adherence: backlog and fresh', () => {
+  it('backlog first, rows of one model merged, a row without them is all fresh', () => {
+    const plans = { '2026-12-10': { rows: [
+      { line: 1, model: 'AAA', code: 'C1', backlog: 150, fresh: 600, plan: 750 },
+      { line: 1, model: 'BBB', code: 'C2', backlog: 45, fresh: 0, plan: 45 }, { line: 1, model: 'BBB', code: 'C2', backlog: 0, fresh: 100, plan: 100 },
+      { line: 1, model: 'CCC', code: 'C3', plan: 50 },
+    ] } };
+    const lines = [{ line: '1', models: [{ mmId: 1, model: 'AAA' }, { mmId: 2, model: 'BBB' }, { mmId: 3, model: 'CCC' }], dhm: [['2026-12-10', 9, 1, 400], ['2026-12-10', 10, 2, 30], ['2026-12-10', 11, 3, 50]] }];
+    const S = scheduleTwoWays({ plans, lines, ids: ['1'], start: '2026-12-10', end: '2026-12-10' });
+    const m = Object.fromEntries(S.models.map((x) => [x.model, [x.backlog, x.blMet, x.fresh, x.frMet]]));
+    expect(m).toEqual({ AAA: [150, 150, 600, 250], BBB: [45, 30, 100, 0], CCC: [0, 0, 50, 50] });
+    expect([S.total.bl, S.total.blMet, S.total.fr, S.total.frMet]).toEqual([195, 180, 750, 300]);
+    expect(Math.round(S.total.blPct)).toBe(92);
+  });
+});

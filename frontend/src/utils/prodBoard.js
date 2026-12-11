@@ -212,7 +212,9 @@ export function scheduleTwoWays({ plans = {}, lines = [], ids = [], start, end, 
     for (const r of p.rows || []) {
       if (!want.has(String(r.line)) || !(num(r.plan) > 0)) continue;
       const key = `${r.line}|${normModel(r.code) || normModel(r.model)}`;
-      const o = merged.get(key); if (o) { o.plan = num(o.plan) + num(r.plan); o.rows += 1; } else merged.set(key, { ...r, plan: num(r.plan), rows: 1 });
+      // 11-12-2026 (plant: "back log or fresh ke according do"): backlog / fresh of the row (a row without them: all fresh)
+      const bl = Math.min(num(r.backlog), num(r.plan)), fr = num(r.backlog) || num(r.fresh) ? Math.max(0, num(r.plan) - bl) : num(r.plan);
+      const o = merged.get(key); if (o) { o.plan = num(o.plan) + num(r.plan); o.bl += bl; o.fr += fr; o.rows += 1; } else merged.set(key, { ...r, plan: num(r.plan), bl, fr, rows: 1 });
     }
     const rowsP = [...merged.values()];
     const got = rowsP.map(() => null);
@@ -220,12 +222,16 @@ export function scheduleTwoWays({ plans = {}, lines = [], ids = [], start, end, 
     const per = new Map();
     rowsP.forEach((r, i) => {
       const l = String(r.line), q = num(r.plan), g = got[i] || { qty: 0, as: null, how: '' }, a = g.qty || 0;
-      const o = per.get(l) || { date: d, line: l, plan: 0, met: 0, short: [], alias: [] };
+      const o = per.get(l) || { date: d, line: l, plan: 0, met: 0, short: [], alias: [], bl: 0, blMet: 0, fr: 0, frMet: 0 };
       o.plan += q; o.met += Math.min(q, a);
+      // what is made goes to the backlog first, then to the fresh plan
+      const blMet = Math.min(a, r.bl), frMet = Math.min(Math.max(0, a - r.bl), r.fr);
+      o.bl += r.bl; o.blMet += blMet; o.fr += r.fr; o.frMet += frMet;
       if (g.as && normModel(g.as) !== normModel(r.model)) o.alias.push({ plan: r.model, line: g.as });
       if (a < q) o.short.push({ model: r.model, plan: q, made: a });
       per.set(l, o);
       models.push({ date: d, line: l, code: r.code || '', customer: r.customer || '', model: r.model, lineModel: g.as || (a ? r.model : ''), how: g.how, plan: q, actual: a, met: Math.min(q, a), gap: a - q,
+        backlog: r.bl, fresh: r.fr, blMet, frMet,
         ctTarget: a > 0 ? ctOf(d, l, g.as || r.model) : null,
         status: !a ? 'Not made' : a < q ? 'Short' : a > q ? 'Over' : 'Met' });
     });
@@ -234,10 +240,12 @@ export function scheduleTwoWays({ plans = {}, lines = [], ids = [], start, end, 
       o.made = madeDL.get(`${d}|${o.line}`) || 0;
       o.qtyPct = pct(o.made, o.plan); o.mixPct = pct(o.met, o.plan);
       o.ct = ct ? ct.line(d, o.line) : null; o.ctPct = pct(o.made, o.ct);   // 10-12-2026: actual ÷ the cycle-time target of the run time
+      o.blPct = pct(o.blMet, o.bl); o.frPct = pct(o.frMet, o.fr);
       o.short.sort((a, b) => (b.plan - b.made) - (a.plan - a.made));
       days.push(o);
-      const x = byLine.get(o.line) || { line: o.line, plan: 0, made: 0, met: 0, days: 0, ct: 0, ctMade: 0 };
+      const x = byLine.get(o.line) || { line: o.line, plan: 0, made: 0, met: 0, days: 0, ct: 0, ctMade: 0, bl: 0, blMet: 0, fr: 0, frMet: 0 };
       x.plan += o.plan; x.made += o.made; x.met += o.met; x.days += 1;
+      x.bl += o.bl; x.blMet += o.blMet; x.fr += o.fr; x.frMet += o.frMet;
       if (o.ct > 0) { x.ct += o.ct; x.ctMade += o.made; }
       byLine.set(o.line, x);
     }
@@ -248,9 +256,9 @@ export function scheduleTwoWays({ plans = {}, lines = [], ids = [], start, end, 
   extra.sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line) || b.actual - a.actual);
   days.sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line));
   models.sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line) || (a.actual / a.plan) - (b.actual / b.plan));
-  const ln = [...byLine.values()].sort((a, b) => Number(a.line) - Number(b.line)).map((x) => ({ ...x, qtyPct: pct(x.made, x.plan), mixPct: pct(x.met, x.plan), ctPct: pct(x.ctMade, x.ct) }));
-  const t = ln.reduce((a, x) => ({ plan: a.plan + x.plan, made: a.made + x.made, met: a.met + x.met, ct: a.ct + x.ct, ctMade: a.ctMade + x.ctMade }), { plan: 0, made: 0, met: 0, ct: 0, ctMade: 0 });
+  const ln = [...byLine.values()].sort((a, b) => Number(a.line) - Number(b.line)).map((x) => ({ ...x, qtyPct: pct(x.made, x.plan), mixPct: pct(x.met, x.plan), ctPct: pct(x.ctMade, x.ct), blPct: pct(x.blMet, x.bl), frPct: pct(x.frMet, x.fr) }));
+  const t = ln.reduce((a, x) => ({ plan: a.plan + x.plan, made: a.made + x.made, met: a.met + x.met, ct: a.ct + x.ct, ctMade: a.ctMade + x.ctMade, bl: a.bl + x.bl, blMet: a.blMet + x.blMet, fr: a.fr + x.fr, frMet: a.frMet + x.frMet }), { plan: 0, made: 0, met: 0, ct: 0, ctMade: 0, bl: 0, blMet: 0, fr: 0, frMet: 0 });
   const noPlanDays = [...madeDL.entries()].filter(([k]) => !planned.has(k)).map(([k, made]) => { const [date, line] = k.split('|'); return { date, line, made }; })
     .sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line));
-  return { lines: ln, days, total: { ...t, qtyPct: pct(t.made, t.plan), mixPct: pct(t.met, t.plan), ctPct: pct(t.ctMade, t.ct) }, noPlanDays, models, extra, hasCt: !!ct };
+  return { lines: ln, days, total: { ...t, qtyPct: pct(t.made, t.plan), mixPct: pct(t.met, t.plan), ctPct: pct(t.ctMade, t.ct), blPct: pct(t.blMet, t.bl), frPct: pct(t.frMet, t.fr) }, noPlanDays, models, extra, hasCt: !!ct };
 }

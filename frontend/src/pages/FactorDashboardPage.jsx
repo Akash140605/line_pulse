@@ -41,7 +41,7 @@ function Tile({ name, value, sub, tone = 'text-slate-900', testid, spark = null,
   return (
     <div data-testid={testid} className={`lp-tile lp-pbi-card min-w-0 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm ${status ? `lp-st-${status}` : ''}`} title={typeof sub === 'string' ? `${name}: ${value} — ${sub}` : undefined}>
       <div className="text-fs-13 font-bold text-slate-600">{name}</div>
-      <div className={`mt-1 break-words font-extrabold leading-tight tabular-nums ${typeof value === 'string' && !/\d/.test(value) && value.length > 9 ? 'text-fs-18' : 'font-mono text-fs-28'} ${tone}`} title={String(value)}>{value}</div>
+      <div className={`mt-1 break-words font-extrabold leading-tight tabular-nums ${typeof value === 'string' && !/\d/.test(value) && value.length > 9 ? 'text-fs-18 lp-tile-text' : 'font-mono text-fs-28'} ${tone}`} title={String(value)}>{value}</div>
       {spark}
       {sub && <div className="lp-tsub mt-1 break-words text-fs-12 text-slate-600">{sub}</div>}
     </div>

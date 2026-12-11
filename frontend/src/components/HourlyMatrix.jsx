@@ -495,7 +495,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
         </div>
         <div className="ml-auto flex items-center gap-1.5">
           <div className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-0.5">
-            <label htmlFor="minQty" className="whitespace-nowrap text-fs-13 font-semibold text-slate-700">Min qty</label>
+            <label htmlFor="minQty" className="whitespace-nowrap text-fs-13 font-semibold text-slate-700" title="Least scans for an hour to be counted">Hour min qty</label>
             <input id="minQty" type="number" min={0} max={999} value={minQty} onChange={(e) => setMinQty(Math.max(0, Number(e.target.value) || 0))}
               className="w-14 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-center font-mono text-fs-13 text-slate-900 focus:border-sky-500 focus:outline-none" />
             <InfoTip text="An hour with fewer scans than this is not trusted: it gets a dashed ring and is left out of every total and average on this page." />

@@ -7171,3 +7171,10 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 
 /* 10-12-2026: Daily CAPA — a long text is cut to a few lines on the screen; the print shows all of it */
 @media print { .lp-cut { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important; } .lp-cut-hide { display: block !important; } .lp-cut-more { display: none !important; } }
+
+/* 11-12-2026: hourly matrix — the running hour / below-min rings sit on the cell edge, never across the numbers */
+.lp-hm .hm2-run { outline: 2px dashed #1E3A8A !important; outline-offset: -2px !important; }
+.lp-hm .hm2-run::after { top: 3px; right: 3px; width: 5px; height: 5px; background: #1E3A8A; box-shadow: 0 0 0 1.5px #fff; }
+.lp-hm .hm2-below { outline: 1.5px dashed #64748B !important; outline-offset: -2px !important; opacity: 1; background: #F8FAFC !important; color: #64748B !important; box-shadow: none !important; }
+.lp-hm .hm2-below .hm2-pc { color: #94A3B8 !important; }
+.lp-hm .hm2-run .hm2-pc, .lp-hm .hm2-cell .hm2-pc { white-space: nowrap; }

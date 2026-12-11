@@ -3,8 +3,10 @@ import { shiftDate } from '../api';
 
 function presetRanges(latestDate) {
   if (!latestDate) return [];
+  // 11-12-2026: local dates; toISOString() is UTC and gave the day before in India (This month began on the last day of the month before)
+  const ymd = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
   const d = new Date(`${latestDate}T00:00:00`);
-  const firstOfMonth = new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+  const firstOfMonth = ymd(new Date(d.getFullYear(), d.getMonth(), 1));
   const lastMonthEnd = new Date(d.getFullYear(), d.getMonth(), 0);
   const lastMonthStart = new Date(lastMonthEnd.getFullYear(), lastMonthEnd.getMonth(), 1);
 
@@ -17,8 +19,8 @@ function presetRanges(latestDate) {
     {
       label: 'Last month',
       short: 'Last month',
-      start: lastMonthStart.toISOString().slice(0, 10),
-      end: lastMonthEnd.toISOString().slice(0, 10),
+      start: ymd(lastMonthStart),
+      end: ymd(lastMonthEnd),
     },
   ];
 }

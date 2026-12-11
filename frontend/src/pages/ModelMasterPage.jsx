@@ -248,7 +248,7 @@ export default function ModelMasterPage({ readOnly = false }) {
   // 09-12-2026 (plant: "master ki copy download karun to naya master aaye, aur ek master with revision purane ke saath"):
   // 1. the master as it stands now — only the active models, the CT and PCS/HR of today
   const dmyOf = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('-') : '');
-  const day = new Date().toISOString().slice(0, 10);
+  const day = (() => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; })(); // local date (11-12-2026)
   const exportNew = () => {
     const list = (saved || []).filter((r) => r.active !== false).sort((a, b) => `${a.company}|${a.model}`.localeCompare(`${b.company}|${b.model}`));
     const H = ['Company', 'Model', 'SAP code', 'Description', 'Segment', 'Capacity', 'Glass/Plastic', 'CT (s)', 'PCS/HR', 'Lines', 'Rev'];

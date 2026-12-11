@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Zap, RefreshCw, Download, Search, Settings } from 'lucide-react';
-import { api } from '../api';
+import { api, shiftDate } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { HVIR_FMTS, parseHvirCode, hvirCodeOf } from '../utils/hvirCode';
@@ -19,7 +19,9 @@ const btn = 'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-fs
 const fmt = (v) => (v == null ? '' : typeof v === 'object' && v.date ? String(v.date).slice(0, 19) : String(v).replace(/\.0+$/, '').replace(/(\d{2}:\d{2}:\d{2})\.\d+$/, '$1'));
 const isFail = (v) => String(v ?? '').trim().toLowerCase() === 'fail';
 const isPass = (v) => String(v ?? '').trim().toLowerCase() === 'pass';
-const addDays = (d, n) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+// 11-12-2026 (plant: "kl ka data nhi aa rha"): local date — toISOString() is UTC, so in India (UTC+5:30) local midnight
+// was the day before: Yesterday asked for 09-12 instead of 10-12, Last 7 days began a day early
+const addDays = (d, n) => shiftDate(d, n);
 
 export default function HvirPage() {
   const today = serverToday();

@@ -396,6 +396,9 @@ export const api = {
   // 10-12-2026: how the tester writes its panel code — 'model' (as before) or 'serial' (MODEL-LINE-DDMMYY-SERIAL); admin
   // 11-12-2026: MES roadmap (the MES Assembly slide with dates, status, remarks) — admin
   roadmap: () => get('roadmap.php', {}, { noCache: true }),
+  // 11-12-2026: the maintenance answer (solved / open) to a stop a line wrote against Maintenance
+  mntLine: () => get('mntline.php', {}, { noCache: true }),
+  mntLinePost: (body) => post('mntline.php', {}, body),
   roadmapPost: (body) => post('roadmap.php', {}, body),
   saveHvirFmt: (codeFmt) => post('hvir.php', {}, { action: 'codeFmt', codeFmt }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),

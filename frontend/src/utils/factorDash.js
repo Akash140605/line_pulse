@@ -204,11 +204,15 @@ export function maintIdleRows(R, ids0) {
   const out = [];
   for (const { d, l, r } of hourRows(R, ids)) {
     const e = r.e || normEntry(r.entry);
+    const seen = new Map();
     for (const x of [...e.stops, ...e.losses]) {
       const min = Number(x.min) || 0; if (!min) continue;
       const dk = deptOfRow(x, 'stop');
       if (!/^maint/i.test(String(dk || ''))) continue;
-      out.push({ date: d.date, line: String(l), hour: r.hour, model: x.model || '', reason: x.reason || 'Not given', min, note: x.note || x.remark || '', dept: dk });
+      const reason = String(x.reason || 'Not given').replace(/\|/g, '/').slice(0, 120);
+      const n = seen.get(reason) || 0; seen.set(reason, n + 1);
+      // key of the maintenance answer (api/mntline.php): date|line|hour|reason|n-th entry of that reason in the hour
+      out.push({ key: `${d.date}|${l}|${r.hour}|${reason}|${n}`, date: d.date, line: String(l), hour: r.hour, model: x.model || '', reason: x.reason || 'Not given', min, note: x.note || x.remark || '', dept: dk });
     }
   }
   return out.sort((a, b) => (b.date + String(b.hour).padStart(2, '0')).localeCompare(a.date + String(a.hour).padStart(2, '0')) || Number(a.line) - Number(b.line));

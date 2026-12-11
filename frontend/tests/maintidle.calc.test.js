@@ -10,5 +10,6 @@ describe('maintenance stops of the lines', () => {
   it('only Maintenance, newest hour first, future hours left out', () => {
     const r = maintIdleRows(R, [1, 2]);
     expect(r.map((x) => [x.line, x.hour, x.reason, x.min])).toEqual([['2', 10, 'Conveyor breakdown', 15], ['1', 9, 'Gun not working', 4]]);
+    expect(r.map((x) => x.key)).toEqual(['2026-12-11|2|10|Conveyor breakdown|0', '2026-12-11|1|9|Gun not working|0']);
   });
 });

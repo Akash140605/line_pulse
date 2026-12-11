@@ -34,6 +34,7 @@ function kpi_own_pages(?array $me): array
         $mv = ui_clean(store_read('ui_settings'))['management']['pages'] ?? [];
         $own = array_values(array_map(fn($p) => (string)$p['id'], array_filter($mv, fn($p) => !empty($p['on']))));
     }
+    if (in_array('maint', $own, true)) $own = array_values(array_unique(array_merge($own, ['kpimnt', 'mntsys'])));   // 11-12-2026: the Maintenance page = KPI · Maintenance + Maintenance system
     return $own;
 }
 
@@ -45,6 +46,8 @@ function kpi_may_fill(?array $me, bool $isAdmin, string $coll): bool
     $pg = kpi_coll_page($coll); $own = kpi_own_pages($me);
     return in_array($pg, $own, true) || (isset(KPI_WORK_PAGES[$pg]) && in_array(KPI_WORK_PAGES[$pg], $own, true));   // 08-12-2026: or its work page
 }
+
+const KPI_MNT_MASTERS = ['machines', 'pmplan', 'spareparts'];
 
 function kpi_setup_read(): array { return kpi_setup_clean(store_read('kpi_setup', [])); }
 
@@ -100,7 +103,7 @@ if ($body === null) {
         exit;
     }
     $fill = array_values(array_filter(array_keys(KPI_COLLECTIONS), fn($c) => kpi_may_fill($me, $isAdmin, $c)));
-    store_send(json_encode(['setup' => kpi_setup_out(kpi_setup_read()), 'schema' => kpi_schema(), 'can' => ['setup' => $isAdmin, 'fill' => $fill]], JSON_UNESCAPED_UNICODE));
+    store_send(json_encode(['setup' => kpi_setup_out(kpi_setup_read()), 'schema' => kpi_schema(), 'can' => ['setup' => $isAdmin, 'fill' => $fill, 'mntMasters' => $isAdmin || in_array('breakdown', $fill, true)]], JSON_UNESCAPED_UNICODE));
     exit;
 }
 
@@ -109,7 +112,9 @@ $who = (string)($me['user'] ?? 'admin');
 $now = ems_now();
 
 if (in_array($action, ['setup', 'master', 'alias'], true)) {
-    if (!$isAdmin) store_fail(403, 'Only the admin can change the KPI setup.');
+    // 11-12-2026: the maintenance login (Maintenance page + fill entries) keeps its own masters: machines, PM plan, critical spares
+    $mntMaster = $action === 'master' && in_array((string)($body['name'] ?? ''), KPI_MNT_MASTERS, true) && kpi_may_fill($me, $isAdmin, 'breakdown');
+    if (!$isAdmin && !$mntMaster) store_fail(403, 'Only the admin can change the KPI setup.');
     try {
         $saved = store_update('kpi_setup', function (array $d) use ($action, $body, $who, $now) {
             $s = kpi_setup_clean($d);

@@ -27,6 +27,7 @@ export const PAGES = [
   { id: 'kpimnt', label: 'KPI · Maintenance', icon: Wrench, color: 'text-sky-300' },
   { id: 'kpisap', label: 'KPI · SAP / compliance', icon: Database, color: 'text-sky-300' },
   { id: 'kpisetup', label: 'KPI setup', icon: Settings2, color: 'text-amber-300' },
+  { id: 'maint', label: 'Maintenance', icon: Wrench, color: 'text-amber-300' },   // 11-12-2026: KPIs + breakdowns, PM, spares, masters
   { id: 'mntsys', label: 'Maintenance system', icon: Wrench, color: 'text-sky-300' },
   { id: 'escdash', label: 'Breakdown escalation', icon: Siren, color: 'text-sky-300' },   // 09-12-2026
   { id: 'escsetup', label: 'Escalation matrix', icon: Siren, color: 'text-amber-300' },

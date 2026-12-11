@@ -41,10 +41,11 @@ export function spareStock(rows) {
   return m;
 }
 
-export default function MaintenanceSysPage() {
+export default function MaintenanceSysPage({ tab: fixedTab = null }) {   // 11-12-2026: fixedTab = one part, inside the Maintenance page
   const me = useAuth();
   const { setup, can, err: setupErr } = useKpiSetup();
-  const [tab, setTab] = useState('bd');
+  const [tab0, setTab] = useState('bd');
+  const tab = fixedTab || tab0;
   const today = serverToday();
   const [recs, setRecs] = useState(null);
   const [andon, setAndon] = useState([]);
@@ -85,10 +86,10 @@ export default function MaintenanceSysPage() {
   if (setupErr) return <p className="rounded-lg bg-red-50 p-3 font-semibold text-red-800">{setupErr}</p>;
   return (
     <div className="flex flex-col gap-3" role="region" aria-label="Maintenance system">
-      <div className="flex flex-wrap items-center gap-2">
+      {!fixedTab && <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-2 flex items-center gap-2 text-fs-20 font-extrabold text-dixon-navy"><Wrench size={20} aria-hidden /> Maintenance</h1>
         {TABS.map(([k, l, I]) => <button key={k} type="button" onClick={() => { setTab(k); setForm(null); }} className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-fs-13 font-bold ${tab === k ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}><I size={14} aria-hidden /> {l}{k === 'bd' && open.length ? ` (${open.length})` : k === 'pm' && pmList.filter((p) => p.due).length ? ` (${pmList.filter((p) => p.due).length} due)` : k === 'sp' && low.length ? ` (${low.length} low)` : ''}</button>)}
-      </div>
+      </div>}
       {msg && <p role="status" className={`text-fs-14 font-bold ${/^Not /.test(msg) ? 'text-red-700' : 'text-emerald-700'}`}>{msg}</p>}
       {!recs ? <p className="text-slate-600">Reading…</p> : null}
 

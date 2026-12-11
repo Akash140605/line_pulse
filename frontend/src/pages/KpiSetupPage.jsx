@@ -70,8 +70,9 @@ function KpiTab({ setup }) {
   );
 }
 
-function MasterTab({ setup, schema, lines, models }) {
-  const names = Object.keys(schema?.masters || {});
+// 11-12-2026: also in the Maintenance page (only = the lists shown: machines, PM plan, critical spares)
+export function MasterTab({ setup, schema, lines, models, only = null }) {
+  const names = Object.keys(schema?.masters || {}).filter((n) => !only || only.includes(n));
   const [name, setName] = useState(names[0] || 'shifts');
   const def = schema?.masters?.[name];
   const [rows, setRows] = useState(() => (setup.masters?.[name] || []).map((r) => ({ ...r })));

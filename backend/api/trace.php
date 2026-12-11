@@ -178,7 +178,7 @@ try {
         if (!$isAdmin) {
             $own = tr_own_pages($me);
             $isAndon = ($body['do'] ?? '') === 'andon';
-            if (($me['role'] ?? '') !== 'management' || !(in_array('station', $own, true) || in_array('trsup', $own, true) || ($isAndon && (in_array('trlive', $own, true) || in_array('mntsys', $own, true)))))
+            if (($me['role'] ?? '') !== 'management' || !(in_array('station', $own, true) || in_array('trsup', $own, true) || ($isAndon && (in_array('trlive', $own, true) || in_array('mntsys', $own, true) || in_array('maint', $own, true)))))
                 store_fail(403, 'This login may not scan at the stations (Setup → Users: give it the page "Station scan").');
         }
         $in = $body; $in['action'] = (string)($body['do'] ?? '');

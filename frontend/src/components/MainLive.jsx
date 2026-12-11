@@ -230,7 +230,10 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
       return ok.length ? ok : LINE_IDS;
     } catch { return LINE_IDS; }
   });
+  // 11-12-2026 (plant: "management se line hide / show na ho"): only the admin hides or shows a line; every other login sees all its lines
+  const canToggle = role === 'admin';
   const toggleLine = (id) => setSel((cur) => {
+    if (!canToggle) return cur;
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : LINE_IDS.filter((x) => cur.includes(x) || x === id);
     if (!next.length) return cur;   // at least one line stays
     try { localStorage.removeItem('ems.mainLines'); } catch { /* storage blocked */ }
@@ -308,7 +311,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             const on = sel.includes(String(l.line));
             const old = l.backup && (l.day || String(l.backup.upTo || '').slice(0, 10)) !== data?.today;
             return (
-              <button type="button" key={l.line} aria-pressed={on} onClick={() => toggleLine(String(l.line))} title={on ? `Hide ${l.name}` : `Show ${l.name}`}
+              <button type="button" key={l.line} aria-pressed={on} disabled={!canToggle} onClick={() => toggleLine(String(l.line))} title={!canToggle ? l.name : on ? `Hide ${l.name}` : `Show ${l.name}`}
                 className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[3px] border bg-white px-2 text-fs-13 font-semibold ${on ? 'border-[#BFBFBF] text-[#1F3864]' : 'border-slate-200 text-slate-400'}`} style={{ borderLeft: `4px solid ${LINE_COLOR[l.line] || '#64748b'}` }}>
                 {/* 30-11-2026: the line's state on its chip (the cards have no header row on the wide page) */}
                 <span aria-hidden className={`h-2 w-2 rounded-full ${l.ok && !old ? (live ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400') : 'bg-red-600'}`} />
@@ -316,7 +319,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
               </button>
             );
           })}
-          {lines.length > 0 && sel.length < LINE_IDS.length && <button type="button" onClick={showAll} className="h-8 rounded-[3px] border border-[#BFBFBF] bg-white px-2.5 text-fs-13 font-bold text-[#1F4E79] hover:bg-[#EAF2FB]">Show all</button>}
+          {canToggle && lines.length > 0 && sel.length < LINE_IDS.length && <button type="button" onClick={showAll} className="h-8 rounded-[3px] border border-[#BFBFBF] bg-white px-2.5 text-fs-13 font-bold text-[#1F4E79] hover:bg-[#EAF2FB]">Show all</button>}
           {data?.focus && data.focus !== data.today && <span className="whitespace-nowrap text-fs-13 font-bold text-[#1F3864]">Day {fmtDate(data?.focus)}</span>}
           {(() => { const hs = lines.filter((l) => l.ok && l.lastHour != null).map((l) => l.lastHour); if (!hs.length || !data?.focus) return null; const h = Math.max(...hs); const p = (n) => String(n).padStart(2, '0');
             return <span data-testid="live-day-hour" className="whitespace-nowrap text-fs-13 font-semibold text-slate-600">{fmtDate(data.focus)} · Hour {p(h)}–{p(h + 1)}</span>; })()}
@@ -334,8 +337,8 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {lines.map((l) => (
-            <button type="button" key={l.line} aria-pressed={sel.includes(String(l.line))} onClick={() => toggleLine(String(l.line))}
-              title={sel.includes(String(l.line)) ? `Hide ${l.name}` : `Show ${l.name}`}
+            <button type="button" key={l.line} aria-pressed={sel.includes(String(l.line))} disabled={!canToggle} onClick={() => toggleLine(String(l.line))}
+              title={!canToggle ? l.name : sel.includes(String(l.line)) ? `Hide ${l.name}` : `Show ${l.name}`}
               className={`text-left rounded-lg border px-2.5 py-0.5 transition ${sel.includes(String(l.line)) ? 'bg-white/[.12] border-white/25 ring-1 ring-sky-300/50' : 'bg-white/[.03] border-white/10 opacity-45 hover:opacity-80'}`} style={{ borderLeft: `4px solid ${COLORS[l.line]}` }}>
               <div className="text-fs-12 font-bold text-sky-100 leading-tight">{l.name}</div>
               {(() => { const old = l.backup && (l.day || String(l.backup.upTo || '').slice(0, 10)) !== data?.today;   // offline, nothing today

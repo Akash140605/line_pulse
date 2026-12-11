@@ -172,14 +172,14 @@ const STYLE = `
 .lp-flash{animation:lpFlash 1.1s ease-out both}
 .lp-eq{transform-box:fill-box;transform-origin:bottom;animation:lpBar 1.1s steps(5) infinite}
 .lp-paused *{animation-play-state:paused !important}
-@media (prefers-reduced-motion: reduce){.lp-scene *{animation:none !important}}
+/* 11-12-2026: the drawing moves on a PC with animations off too (the line TVs) */
 .lp-tvbars .text-\\[11px\\],.lp-tvbars .text-\\[12px\\],.lp-tvbars .text-\\[13px\\]{font-size:21px !important;line-height:1.25 !important}
 .lp-tvbars .text-\\[10px\\]{font-size:17px !important;line-height:1.1 !important}
 .lp-legend-sm>span:last-child{display:none}
 .lp-roll{animation:lpRoll linear infinite}
 .lp-roll:hover{animation-play-state:paused}
 @keyframes lpRoll{from{transform:translateY(0)}to{transform:translateY(calc(-50% - 1.5px))}}
-@media (prefers-reduced-motion:reduce){.lp-roll{animation:none}}
+@media (prefers-reduced-motion:reduce){.lp-roll:not(.lp-scene *){animation:none}}
 .lp-curbar{box-shadow:0 0 0 3px rgba(255,255,255,.85),0 0 18px rgba(255,255,255,.45);animation:lpCur 1.6s ease-in-out infinite}
 .lp-fit,.lp-fit *{transition:none !important}
 @keyframes lpCur{50%{box-shadow:0 0 0 3px rgba(255,255,255,.35),0 0 6px rgba(255,255,255,.2)}}
@@ -628,9 +628,7 @@ function Scene({ uid, compact, active, lite = false, hourQty, cartons, flashKey,
       {cartons.map((c) => prodTag(c.id, c.delay))}
 
 
-      {deltaN > 0 && (
-        <text key={`f${flashKey}`} className="lp-float" x={fx} y={fy} fontSize="26" fontWeight="900" fill="#FDE047" stroke="#78350F" strokeWidth="1" paintOrder="stroke" fontFamily="ui-monospace, monospace">+{deltaN}</text>
-      )}
+      {/* 11-12-2026 (plant): no "+1" over the scanner any more */}
 
       {/* truck (drawn after the pieces so they disappear inside it) */}
       <Truck uid={uid} loaded={loaded} active={active && !lite} />
@@ -1574,12 +1572,15 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   // 08-12-2026: the 08–09 pieces (early) are out of Achieved but are not "no cycle time"
   const earlyDay = hourNoTarget ? Object.values(hourNoTarget).reduce((a, x) => a + (x?.early ? Number(x.qty) || 0 : 0), 0) : 0;
   const noTgtNames = hourNoTarget ? [...new Set(Object.values(hourNoTarget).flatMap((x) => x?.models || []))] : [];
-  const tgtTotal = total != null ? Math.max(0, total - noTgtDay) : null;
+  // 11-12-2026 (plant: "yeh achieved percent me count hona chahiye"): the 08–09 pieces count in Achieved; only models without a cycle time stay out
+  const outDay = Math.max(0, noTgtDay - earlyDay);
+  const tgtTotal = total != null ? Math.max(0, total - outDay) : null;
   const achDay = dayTarget > 0 && tgtTotal != null ? ((tgtTotal / dayTarget) * 100).toFixed(1) : null;   // one decimal (18-11-2026)
   const noTgtTxt = noTgtDay - earlyDay > 0 ? `${noTgtDay - earlyDay} no cycle time` : '';
   const todayHint = H.today + (dayTarget > 0 ? `\nTarget ${Math.round(dayTarget)} = sum of the hour targets up to now (only the time of models with a target).` : '')
-    + (noTgtDay > 0 ? `\n${noTgtDay} qty of models without a target (${noTgtNames.join(', ') || 'not in the Model master'}) are not counted in Achieved.` : '')
-    + (achDay != null ? `\nAchieved ${achDay}% = ${tgtTotal} qty with a target ÷ target ${Math.round(dayTarget)}.` : '');
+    + (outDay > 0 ? `\n${outDay} qty of models without a target (${noTgtNames.join(', ') || 'not in the Model master'}) are not counted in Achieved.` : '')
+    + (earlyDay > 0 ? `\n${earlyDay} qty made 08–09 (before the shift) are counted in Achieved.` : '')
+    + (achDay != null ? `\nAchieved ${achDay}% = ${tgtTotal} qty ÷ target ${Math.round(dayTarget)}.` : '');
   const modelsToday = useMemo(() => {
     const by = new Map();
     const co = (m) => m.company || m.companyTitle || (modelCompany && m.mmId != null ? modelCompany[String(m.mmId)] : '') || '';
@@ -1600,7 +1601,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   const tiles = (
     <>
       <Tile compact={compact} label={compact ? 'Today' : 'Produced today'} value={shown} sub={noTgtTxt ? `qty · ${noTgtTxt}` : 'qty'}
-        target={dayTarget > 0 ? Math.round(dayTarget) : null} targetLabel="Target" gap gapValue={noTgtDay > 0 ? tgtTotal : null} foot={dayTarget > 0 && noTgtTxt ? noTgtTxt : null}
+        target={dayTarget > 0 ? Math.round(dayTarget) : null} targetLabel="Target" gap gapValue={outDay > 0 ? tgtTotal : null} foot={dayTarget > 0 && noTgtTxt ? noTgtTxt : null}
         tone="text-white" />
       <Tile compact={compact} label={compact ? 'This hour' : hourLabel ? `Hour ${hourLabel}` : 'This hour'} value={hourShown ?? '—'}
         sub={[hourLabel || '—', hourNt > 0 ? `${hourNt} no cycle time` : ''].filter(Boolean).join(' · ')} target={hourTarget != null ? hourTarget : null} targetLabel="Target" gap
@@ -1638,7 +1639,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             <span title={hint} className={`lp-tvt-c ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="lp-tvt-ft font-mono font-bold text-sky-100">—</span> : pill(c)}</span>
           </React.Fragment>
         ))}
-        {noTgtDay > 0 && <span className="lp-tvt-foot text-sky-100" style={f(14)}>{[noTgtDay - earlyDay > 0 ? `${noTgtDay - earlyDay} qty without a cycle time` : '', earlyDay > 0 ? `${earlyDay} qty 08–09 (no target)` : ''].filter(Boolean).join(' · ')} — not counted in Achieved</span>}
+        {(outDay > 0 || earlyDay > 0) && <span className="lp-tvt-foot text-sky-100" style={f(14)}>{[outDay > 0 ? `${outDay} qty without a cycle time — not counted in Achieved` : '', earlyDay > 0 ? `${earlyDay} qty 08–09 counted in Achieved` : ''].filter(Boolean).join(' · ')}</span>}
       </div>
     );
   })();
@@ -1792,7 +1793,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                   </div>
                 );
               })()}
-              {noTgtDay > 0 && <span className="sr-only">{noTgtDay} qty without a target (no cycle time or 08–09) — not counted in Achieved</span>}
+              {outDay > 0 && <span className="sr-only">{outDay} qty without a cycle time — not counted in Achieved</span>}
             </div>
             {!tall && <TvModels sm list={modelsToday} running={model} total={total} onPick={tv ? null : setPickM} />}   {/* 02-12-2026: a click on a model opens the hours it ran (as the big card) */}
           </div>

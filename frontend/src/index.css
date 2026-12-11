@@ -97,7 +97,8 @@ thead th { font-weight: 600; letter-spacing: 0; }   /* colour comes from the tab
 tbody tr { transition: background-color .12s ease; }
 /* thin scrollbars inside panels */
 .overflow-auto, .overflow-y-auto, .overflow-x-auto { scrollbar-width: thin; scrollbar-color: #B8C2CF transparent; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-delay: 0s !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+/* 11-12-2026: the Live line drawing (.lp-scene) keeps moving on a PC with animations switched off (the line TVs) */
+@media (prefers-reduced-motion: reduce) { *:not(.lp-scene, .lp-scene *), *:not(.lp-scene *)::before, *:not(.lp-scene *)::after { animation-delay: 0s !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 
 /* ───────── readability: darker secondary text, dark chart labels (text-fs-10/11/12 are read bigger, see tailwind.config.js) ───────── */
 .text-slate-500 { color: #475569; }

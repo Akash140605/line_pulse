@@ -146,7 +146,7 @@ describe('HPR layout', () => {
     expect([cell('G19').v, cell('G20').v]).toEqual([186, 1]);   // each model its own target row
     expect(sh.merges).toEqual([]);
     expect([cell('D19').v, cell('D20').v]).toEqual([cell('D19').v, cell('D19').v]);   // the hour on both rows
-    expect(cell('I20')).toBeNull();
+    expect(cell('I20')?.f).toBeUndefined(); expect(cell('I20')?.v ?? '').toBe('');   // 11-12-2026: an empty cell with its lines (not merged, no figure)
     const lunch = sh.rows.findIndex((r) => r?.[3]?.v === '13:30-14:00') + 1;
     expect(cell(`K${lunch}`).f).toBe(`IFERROR(30/SUM(G${lunch}:G${lunch})*J${lunch},0)`);
     const ot = sh.rows.findIndex((r) => r?.[3]?.v === '18:00-19:00') + 1;

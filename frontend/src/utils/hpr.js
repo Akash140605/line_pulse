@@ -258,6 +258,10 @@ function hprSheet(day, { rate, otX, otFrom, name }) {
       put(a, 21, { f: `IFERROR(${FT}/${mpRef},0)`, v: mp ? (F || 0) / mp : 0, s: 'hprDec' });
       put(a, 22, { f: `IFERROR(H${a}/${mpRef},0)`, v: mp ? H / mp : 0, s: 'hprDec' });
       for (let q = a + 1; q <= z; q++) put(q, 3, { v: h.slot, s: 'hprCenter' });   // 09-12-2026: no merged cells — the hour on every row
+      // 11-12-2026 (plant: "inke cell unmerged kro"): the hour's own figures sit in its first row; the rows under it get empty
+      // cells with the same lines (no blank band that looked like one merged cell)
+      const ST = { 7: 'hprInt', 8: 'hprInt', 9: 'hprDec', 10: 'hprPct', 12: 'hprCenter', 13: 'hprCenter', 18: 'hprCenter', 19: 'hprCenter', 20: 'hprDec', 21: 'hprDec', 22: 'hprDec' };
+      for (let q = a + 1; q <= z; q++) for (let c = 7; c <= 22; c++) if (!grid[q]?.[c]) put(q, c, { v: '', s: ST[c] || 'hprText' });
     }
     const t = b.tot, f = b.first, l = b.last;
     put(t, 1, { v: lineName, s: 'hprTotal' });

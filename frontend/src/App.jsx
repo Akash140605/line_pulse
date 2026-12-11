@@ -1,4 +1,4 @@
-import HeaderBar, { segGroup, segBtn } from './components/HeaderBar';
+import HeaderBar, { segGroup, segBtn, HeaderActions } from './components/HeaderBar';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import MesDrawer from './components/MesDrawer';
 import useMediaQuery from './hooks/useMediaQuery';
@@ -695,7 +695,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
                 </div>
               </details>
             )}
-            <ExportBar onExcel={doExport} />
+            {page === 'hourly' ? <HeaderActions><ExportBar onExcel={doExport} /></HeaderActions> : <ExportBar onExcel={doExport} />}
             {/* 11-12-2026 (plant: "live ko hatao, sab ek hi top pe"): Hourly Analysis — one row, no TV / live switch here */}
             {page !== 'hourly' && <TvButton onClick={openTv} />}
             {page !== 'hourly' && <LiveControl live={d.live} active={d.liveActive} onToggle={d.toggleLive} lastUpdated={d.lastUpdated} />}

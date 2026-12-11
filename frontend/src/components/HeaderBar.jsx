@@ -41,3 +41,9 @@ export default function HeaderBar({ label = 'Filters', children }) {
   if (slot) return createPortal(row, slot);
   return <div className="lp-filterbar rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">{row}</div>;
 }
+
+/** 11-12-2026: page buttons (Print …) on the right of the strip beside Refresh, so the filters stay in one row */
+export function HeaderActions({ children }) {
+  const slot = useHeaderActionsSlot();
+  return slot ? createPortal(children, slot) : children;
+}

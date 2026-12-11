@@ -30,7 +30,7 @@ function Select({ value, onChange, options, placeholder, compact = false }) {
     <select
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value || null)}
-      style={compact ? { width: 150, flex: '0 0 150px' } : undefined}
+      style={compact ? { width: 136, flex: '0 0 136px' } : undefined}
       className="h-8 w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2.5 text-fs-13 font-bold text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:max-w-[190px]"
     >
       <option value="">{placeholder}</option>
@@ -86,7 +86,7 @@ export default function FilterBar({ hideMinQty = false, compact = false,   // 11
           type="date"
           value={range.start}
           onChange={(e) => onRangeChange({ start: e.target.value, end: range.end })}
-          style={compact ? { width: 128, paddingLeft: 4, paddingRight: 2 } : undefined}
+          style={compact ? { width: 124, paddingLeft: 4, paddingRight: 2 } : undefined}
           className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-fs-13 font-bold font-mono text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
         />
         <span className="text-slate-600 text-fs-13">→</span>
@@ -94,7 +94,7 @@ export default function FilterBar({ hideMinQty = false, compact = false,   // 11
           type="date"
           value={range.end}
           onChange={(e) => onRangeChange({ start: range.start, end: e.target.value })}
-          style={compact ? { width: 128, paddingLeft: 4, paddingRight: 2 } : undefined}
+          style={compact ? { width: 124, paddingLeft: 4, paddingRight: 2 } : undefined}
           className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-fs-13 font-bold font-mono text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
         />
       </div>

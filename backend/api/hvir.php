@@ -54,6 +54,28 @@ $connectTester = function () use ($C, $server, $db): PDO {
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::SQLSRV_ATTR_QUERY_TIMEOUT => 60]);
 };
 require_once __DIR__ . '/../lib/hvircap.php';
+// 11-12-2026 (plant: "scan karne par bhi nahi aa raha"): when the capture task has not looked for 30 s (stopped, or runs on
+// the other server), this page load copies the tester's new tests itself first, so the page never shows a stale copy
+if (($_GET['src'] ?? '') !== 'tester') {
+    $capSt = @json_decode((string)@file_get_contents(store_dir() . '/hvir_capture_status.json'), true);
+    $capAge = is_array($capSt) && !empty($capSt['at']) ? time() - (int)strtotime((string)$capSt['at']) : PHP_INT_MAX;
+    if ($capAge > 30 || empty($capSt['ok'])) {
+        $lk = @fopen(store_dir() . '/hvir_capture.lock', 'c');
+        if ($lk && flock($lk, LOCK_EX | LOCK_NB)) {
+            try {
+                require_once __DIR__ . '/../lib/appdb.php';
+                $capApp = appdb(); $capSrc = $capApp && !hvcap_sqlite($capApp) ? hvcap_source() : null;
+                if ($capApp && $capSrc) {
+                    $r = hvcap_run($capApp, $capSrc);
+                    @file_put_contents(store_dir() . '/hvir_capture_status.json', json_encode(['ok' => true, 'at' => date('Y-m-d H:i:s'), 'host' => gethostname(), 'seen' => $r['seen'], 'ms' => $r['ms'], 'by' => 'page',
+                        'lastNew' => $r['new'] ? date('Y-m-d H:i:s') : ($capSt['lastNew'] ?? ''), 'today' => (($capSt['day'] ?? '') === date('Y-m-d') ? (int)($capSt['today'] ?? 0) : 0) + $r['new'], 'day' => date('Y-m-d')]), LOCK_EX);
+                }
+            } catch (Throwable $e) { /* the page still reads what it can */ }
+            flock($lk, LOCK_UN);
+        }
+        if ($lk) fclose($lk);
+    }
+}
 $cap = ($_GET['src'] ?? '') === 'tester' ? null : hvcap_target();
 $testerPdo = null;
 if (!$cap) {

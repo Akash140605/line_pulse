@@ -134,8 +134,8 @@ export const REPORTS = [
     rows: ({ T }) => T,
   },
   {
-    id: 'master', name: 'Model master', src: 'master', about: 'Company, model, cycle time and lines of the model master.',
-    cols: [['company', 'Company', 18, 'text'], ['model', 'Model', 30, 'textBold'], ['cycle', 'Cycle time (s)', 14, 'dec1'], ['pph', 'Qty / hr', 10, 'int'], ['lines', 'Lines', 12, 'text'], ['note', 'Note', 30, 'text'], ['updatedAt', 'Updated', 18, 'text']],
+    id: 'master', name: 'Model master', src: 'master', about: 'The approved model master (active models only): company, model, SAP code, cycle time and lines.',
+    cols: [['company', 'Company', 18, 'text'], ['model', 'Model', 30, 'textBold'], ['code', 'SAP code', 16, 'text'], ['cycle', 'Cycle time (s)', 14, 'dec1'], ['pph', 'Qty / hr', 10, 'int'], ['lines', 'Lines', 12, 'text'], ['note', 'Note', 30, 'text'], ['updatedAt', 'Updated', 18, 'text']],
     rows: ({ M }) => M,
   },
 ];
@@ -143,8 +143,9 @@ export const REPORTS = [
 /** the rows of "Model master" (only the models of these lines, or of every line) */
 export async function loadMasterRows(ids) {
   const j = await api.modelMaster();
-  return (j?.rows || []).filter((r) => !(r.lines || []).length || (r.lines || []).some((l) => ids.includes(String(l))))
-    .map((r) => ({ ...r, pph: r.cycle > 0 ? Math.round(3600 / r.cycle) : null, lines: (r.lines || []).join(', ') }));
+  // 11-12-2026: only the approved (active) master — the old / replaced rows are not in the report
+  return (j?.rows || []).filter((r) => r.active !== false).filter((r) => !(r.lines || []).length || (r.lines || []).some((l) => ids.includes(String(l))))
+    .map((r) => ({ ...r, pph: r.cycle > 0 ? Math.round(3600 / r.cycle) : null, lines: (r.lines || []).join(', '), code: r.code || '' }));
 }
 
 /** the rows of "Targets in force per line": the targets each line uses now, with where they come from */

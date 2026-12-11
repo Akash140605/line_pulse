@@ -81,8 +81,36 @@ function tunnel_pid_alive($pid): bool
     if (stripos(PHP_OS_FAMILY, 'Windows') === 0) return stripos((string)@shell_exec('tasklist /FI "PID eq ' . $pid . '" /NH 2>NUL'), 'cloudflared.exe') !== false;
     return trim((string)@shell_exec('ps -p ' . $pid . ' -o comm= 2>/dev/null')) === 'cloudflared';
 }
+/**
+ * 11-12-2026: two web servers (.111 and .162) share the settings database, so the store "tunnel" holds only what is the
+ * same for both (named tunnel address, remoteWrite). What belongs to THIS PC — its cloudflared process, kept running or
+ * stopped, quick or named, started when and by whom — is kept in a file of this PC only (backend/data/tunnel_run.json).
+ */
+const TUNNEL_RUN_KEYS = ['mode', 'pid', 'startedAt', 'by', 'keep', 'stoppedAt'];
+function tunnel_run_file(): string { return store_dir() . DIRECTORY_SEPARATOR . 'tunnel_run.json'; }
+function tunnel_run_read(): array
+{
+    $f = tunnel_run_file();
+    if (is_file($f)) { $j = json_decode((string)@file_get_contents($f), true); return is_array($j) ? $j : []; }
+    // the first look after the update: the shared state is taken over only by the PC whose cloudflared it names
+    $sh = store_read('tunnel', []);
+    $run = tunnel_pid_alive($sh['pid'] ?? 0) ? array_intersect_key($sh, array_flip(TUNNEL_RUN_KEYS)) : ['keep' => false];
+    tunnel_run_write($run);
+    return $run;
+}
+function tunnel_run_write(array $run): void
+{
+    $f = tunnel_run_file();
+    $tmp = $f . '.tmp' . getmypid();
+    if (@file_put_contents($tmp, json_encode($run, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) === false) throw new RuntimeException('cannot write the tunnel state');
+    if (!@rename($tmp, $f)) { @copy($tmp, $f); @unlink($tmp); }
+}
+function tunnel_run_update(callable $fn): array { $r = $fn(tunnel_run_read()); tunnel_run_write($r); return $r; }
+/** the whole state of this PC's tunnel: the shared settings + this PC's own process */
+function tunnel_state(): array { return tunnel_run_read() + array_diff_key(store_read('tunnel', []), array_flip(TUNNEL_RUN_KEYS)); }
+
 /** the panel's own tunnel is running */
-function tunnel_running(): bool { return tunnel_pid_alive(store_read('tunnel', [])['pid'] ?? 0); }
+function tunnel_running(): bool { return tunnel_pid_alive(tunnel_run_read()['pid'] ?? 0); }
 
 /**
  * 02-12-2026: is a cloudflared answering on its local status port (127.0.0.1:20241–20245)? An HTTP look — it opens no
@@ -121,14 +149,14 @@ function tunnel_status_of(array $st, array $sec, bool $running, ?string $log, bo
 
 function tunnel_status(): array
 {
-    $st = store_read('tunnel', []);
+    $st = tunnel_state();
     $sec = store_read('tunnel_secret', []);
     $running = tunnel_pid_alive($st['pid'] ?? 0);
     $others = max(0, tunnel_count() - ($running ? 1 : 0));
     $log = null;
     if ($running && ($st['mode'] ?? '') === 'quick') { $l = @file_get_contents(tunnel_log_path(), false, null, 0, 400000); $log = $l === false ? null : $l; }
     $s = tunnel_status_of($st, $sec, $running, $log, tunnel_exe() !== null, tunnel_target(), !$running && $others > 0 ? tunnel_live_host() : null, $others);
-    return $s + ['door' => tunnel_door_open()];
+    return $s + ['door' => tunnel_door_open(), 'pc' => (string)gethostname()];
 }
 
 /** the host name in the answer of cloudflared's local status port (/quicktunnel): {"hostname":"x.trycloudflare.com"} — else null */
@@ -212,19 +240,19 @@ function tunnel_start(string $mode, string $by): ?string
     }
     putenv('TUNNEL_TOKEN');
     if ($pid <= 0) return 'cloudflared could not be started.';
-    store_update('tunnel', fn(array $d) => ['mode' => $mode, 'pid' => $pid, 'startedAt' => function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'), 'by' => $by, 'keep' => true] + $d, []);
+    tunnel_run_update(fn(array $d) => ['mode' => $mode, 'pid' => $pid, 'startedAt' => function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'), 'by' => $by, 'keep' => true] + $d);
     return null;
 }
 
 /** stop the panel's own tunnel (exactly its process) */
 function tunnel_stop(): void
 {
-    $pid = (int)(store_read('tunnel', [])['pid'] ?? 0);
+    $pid = (int)(tunnel_run_read()['pid'] ?? 0);
     if ($pid > 0 && tunnel_pid_alive($pid)) {
         if (stripos(PHP_OS_FAMILY, 'Windows') === 0) @shell_exec('taskkill /F /PID ' . $pid . ' 2>NUL');
         else @shell_exec('kill ' . $pid . ' 2>/dev/null');
     }
-    store_update('tunnel', function (array $d) { unset($d['startedAt'], $d['by'], $d['pid']); $d['keep'] = false; $d['stoppedAt'] = function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'); return $d; }, []);
+    tunnel_run_update(function (array $d) { unset($d['startedAt'], $d['by'], $d['pid']); $d['keep'] = false; $d['stoppedAt'] = function_exists('ems_now') ? ems_now() : date('Y-m-d H:i:s'); return $d; });
 }
 
 /**

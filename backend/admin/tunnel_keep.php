@@ -10,7 +10,9 @@ if (PHP_SAPI !== 'cli' || isset($_SERVER['REQUEST_METHOD'])) { http_response_cod
 require_once dirname(__DIR__) . '/lib/clock.php';
 require_once dirname(__DIR__) . '/lib/tunnel.php';
 try {
-    $st = store_read('tunnel', []);
+    // 11-12-2026: "--quick" (setup of a second web server): this PC's tunnel is switched on as a quick tunnel, then started below
+    if (in_array('--quick', $argv ?? [], true)) tunnel_run_update(fn(array $d) => ['keep' => true, 'mode' => 'quick'] + $d);
+    $st = tunnel_state();   // 11-12-2026: this PC's own tunnel (each web server keeps its own)
     // 02-12-2026: first a look at the tunnel's local status port (no window); tasklist (a command window) only when nothing answers.
     // A quick tunnel is alive only when a status port gives its trycloudflare address — the plant's own "Cloudflared" Windows
     // service answers on the same ports with no address, and was taken for the quick tunnel (so a stopped one was never restarted)

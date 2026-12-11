@@ -41,7 +41,8 @@ if (-not (Select-String -Path $conf -Pattern 'linepulse-remote\.conf' -Quiet)) {
   Ok 'Include added (httpd.conf copy kept as httpd.conf.before-tunnel)'
 } else { Ok 'Include already there' }
 if (-not (Select-String -Path $conf -Pattern '^\s*LoadModule rewrite_module' -Quiet)) { Write-Host 'mod_rewrite is off in httpd.conf - the door needs it. Stopped.' -ForegroundColor Red; exit 1 }
-$t = & "$Xampp\apache\bin\httpd.exe" -t 2>&1
+# httpd -t writes "Syntax OK" on stderr: run it through cmd so PowerShell does not stop on it (11-12-2026)
+$t = cmd /c "$Xampp\apache\bin\httpd.exe -t 2>&1"
 if ($LASTEXITCODE -ne 0) {
   Write-Host "Apache config test failed: $t" -ForegroundColor Red
   if (Test-Path "$conf.before-tunnel") { Copy-Item "$conf.before-tunnel" $conf -Force; Write-Host '   httpd.conf put back as it was.' }

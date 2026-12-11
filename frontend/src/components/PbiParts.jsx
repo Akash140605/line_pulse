@@ -6,7 +6,10 @@ import React from 'react';
  */
 
 /** values: numbers by day (null = no figure that day); target: dashed line; good: 'up' | 'down' (which way is better) */
+const SPARK_OFF = true;
 export function Sparkline({ values = [], target = null, good = 'up', color = '#2E75B6', label = 'Trend' }) {
+  // 11-12-2026 (plant: "yeh graph hta do har page se"): no small trend graph in the KPI cards any more
+  if (SPARK_OFF) return null;
   const pts = values.map((v, i) => [i, v]).filter(([, v]) => v != null && Number.isFinite(v));
   if (pts.length < 2) return null;
   const W = 120, H = 28, P = 2;

@@ -400,6 +400,8 @@ export const api = {
   mntLine: () => get('mntline.php', {}, { noCache: true }),
   mntLinePost: (body) => post('mntline.php', {}, body),
   roadmapPost: (body) => post('roadmap.php', {}, body),
+  adminNotes: () => get('adminnotes.php', {}, { noCache: true }),   // 11-12-2026
+  adminNotesPost: (body) => post('adminnotes.php', {}, body),
   saveHvirFmt: (codeFmt) => post('hvir.php', {}, { action: 'codeFmt', codeFmt }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),
   /** Loss register of a line for a period. */

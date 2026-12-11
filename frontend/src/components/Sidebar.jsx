@@ -3,7 +3,7 @@ import useMediaQuery from '../hooks/useMediaQuery';
 import DixonLogo, { DixonMark } from './DixonLogo';
 import CommandPalette from './CommandPalette';
 import { FOLDER_DEFAULT, RETIRED_PAGES } from '../utils/uiSettings';
-import { UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon } from 'lucide-react';
+import { NotebookPen, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon } from 'lucide-react';
 import { kpiSubs, KPI_PAGE_IDS } from '../utils/kpiCatalog';
 
 export const PAGES = [
@@ -89,7 +89,8 @@ export const PAGES = [
   { id: 'ipmap', label: 'PC & IP map', icon: MapPinned, color: 'text-sky-300' },   // 09-12-2026
   { id: 'livemaster', label: 'Live DB master', icon: Database, color: 'text-sky-300' },   // 10-12-2026
   { id: 'hvir', label: 'HVIR tests', icon: Zap, color: 'text-amber-300' },
-  { id: 'mesroad', label: 'MES Roadmap', icon: MapIcon, color: 'text-emerald-300' },   // 11-12-2026: the MES Assembly slide with dates
+  { id: 'mesroad', label: 'MES Roadmap', icon: MapIcon, color: 'text-emerald-300' },
+  { id: 'adminnotes', label: 'Admin Notes', icon: NotebookPen, color: 'text-amber-300' },   // 11-12-2026: the admin's setup notes   // 11-12-2026: the MES Assembly slide with dates
   { id: 'versions', label: 'Versions', icon: GitCompare, color: 'text-violet-300' },   // 10-12-2026: publish to the host   // 10-12-2026: safety tester's own database
   { id: 'kpientry', label: 'KPI entry', icon: ClipboardCheck, color: 'text-sky-300' },
   { id: 'reports', label: 'Reports', icon: FileSpreadsheet, color: 'text-sky-300' },

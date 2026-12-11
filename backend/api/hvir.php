@@ -145,6 +145,7 @@ try {
             $out = $runQ($cap[0], $cap[1]);
             $ci = $cap[0]->query("SELECT CONVERT(char(19), MAX(CapAt), 120) AS last, SUM(CASE WHEN CapAt >= CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END) AS today, COUNT(*) AS n FROM $cap[1]")->fetch(PDO::FETCH_ASSOC) ?: [];
             $out['source'] = 'capture'; $out['capture'] = ['last' => $ci['last'] ?? '', 'today' => (int)($ci['today'] ?? 0), 'n' => (int)($ci['n'] ?? 0)];
+            $out['capture']['task'] = is_array($capSt ?? null) ? array_intersect_key($capSt, array_flip(['ok', 'at', 'host', 'by', 'error'])) : null;   // the capture task's last look (before this page's own look)
         } catch (Throwable $e) { $out = null; }   // our copy not readable: the tester's table, as before
     }
     if ($out === null) { $testerPdo = $testerPdo ?: $connectTester(); $out = $runQ($testerPdo, $tq); $out['source'] = 'tester'; }

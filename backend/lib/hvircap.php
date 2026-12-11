@@ -11,6 +11,7 @@
  */
 declare(strict_types=1);
 require_once __DIR__ . '/store.php';
+require_once __DIR__ . '/clock.php';   // 11-12-2026: plant time (Asia/Kolkata) for CapAt and the status, also in the CLI task
 
 const HVCAP_TABLE = 'HvirCapture';
 const HVCAP_KEYS = ['PanelCode', 'AssyLine', 'TestDateTime'];

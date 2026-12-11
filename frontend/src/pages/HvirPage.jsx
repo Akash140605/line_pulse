@@ -3,7 +3,7 @@ import { Zap, RefreshCw, Download, Search, Settings } from 'lucide-react';
 import { api, shiftDate } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
-import { HVIR_FMTS, parseHvirCode, hvirCodeOf } from '../utils/hvirCode';
+import { HVIR_FMTS, hvirCodeOf, hvirSerialOf, parseHvirCode } from '../utils/hvirCode';
 
 /**
  * HVIR tests (10-12-2026, plant: "ek alag tab banao HVIR ke naam se, unse link mat karna, admin pe dikhao, sab filter
@@ -68,6 +68,8 @@ export default function HvirPage() {
   const cols = d?.cols || [];
   const shownCols = cols;
   const ci = useMemo(() => Object.fromEntries(cols.map((c, i) => [c, i])), [cols]);
+  // 11-12-2026: retests and panels need the tester's own serial; with the model-only code (auto serial) a retest cannot be told apart
+  const realSerial = useMemo(() => ci.PanelCode != null && rows.some((r) => parseHvirCode(r[ci.PanelCode]).ok), [rows, ci]);
   const lines = useMemo(() => [...new Set([...(d?.lastByLine || []), ...(S?.byLine || [])].map((x) => String(x.k)).filter((x) => x && x !== 'null'))].sort(), [S, d]);
   const models = useMemo(() => (S?.byModel || []).map((x) => String(x.k)).filter((x) => x && x !== 'null'), [S]);
   const customers = useMemo(() => (S?.byCustomer || []).map((x) => String(x.k)).filter((x) => x && x !== 'null'), [S]);
@@ -90,7 +92,7 @@ export default function HvirPage() {
     };
     const pi = ci.PanelCode;
     const extra = serialOn && pi != null ? ['Model', 'Line (code)', 'Date (code)', 'Serial'] : [];
-    const extraOf = (r) => { if (!extra.length) return []; const p = parseHvirCode(r[pi]); return [p.model, p.line, p.date, p.serial]; };
+    const extraOf = (r) => { if (!extra.length) return []; const p = hvirSerialOf(r[pi], r[ci.AssyLine], fmt(r[ci.TestDateTime]), r[ci.AutoSerialNo]); return [p.model, p.line, p.date, p.auto ? `${p.serial} (auto)` : p.serial]; };
     const data = {
       name: 'HVIR tests', cols: [...cols.map((c) => ({ width: c === 'PanelCode' ? 32 : c === 'TestDateTime' ? 20 : 16 })), ...extra.map(() => ({ width: 18 }))],
       rows: [[...cols, ...extra].map((v) => ({ v, s: 'head' })), ...rows.map((r) => [...r.map((v) => fmt(v)), ...extraOf(r)].map((v) => ({ v, s: 'text' })))],
@@ -175,8 +177,8 @@ export default function HvirPage() {
       {S && (
         <>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-            {[['Tests', nf(S.total), serialOn ? `${nf(S.panels)} panels` : `${nf((S.byModel || []).length)} models`, 'text-[#1F3864]'], ['Pass', nf(S.pass), pc(S.pass, S.total), 'text-emerald-700'], ['Fail', nf(S.fail), pc(S.fail, S.total), 'text-red-700'],
-              serialOn ? ['Retests', nf(Math.max(0, S.total - S.panels)), 'tests of a panel tested before', 'text-amber-700'] : ['Retests', '—', 'needs a serial in the panel code', 'text-slate-400'], ['First-pass %', pc(S.pass, S.total), 'pass ÷ tests', 'text-[#1F3864]']].map(([l, v, sub, c]) => (
+            {[['Tests', nf(S.total), serialOn && realSerial ? `${nf(S.panels)} panels` : `${nf((S.byModel || []).length)} models`, 'text-[#1F3864]'], ['Pass', nf(S.pass), pc(S.pass, S.total), 'text-emerald-700'], ['Fail', nf(S.fail), pc(S.fail, S.total), 'text-red-700'],
+              serialOn && realSerial ? ['Retests', nf(Math.max(0, S.total - S.panels)), 'tests of a panel tested before', 'text-amber-700'] : ['Retests', '—', serialOn ? 'the tester writes the model only (serial auto)' : 'needs a serial in the panel code', 'text-slate-400'], ['First-pass %', pc(S.pass, S.total), 'pass ÷ tests', 'text-[#1F3864]']].map(([l, v, sub, c]) => (
               <div key={l} className={`${card} p-3`}><div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">{l}</div><div className={`font-mono text-fs-24 font-extrabold ${c}`}>{v}</div><div className="text-fs-12 text-slate-500">{sub}</div></div>
             ))}
           </div>
@@ -280,9 +282,11 @@ function TestTable({ rows, ci, busy, serialOn }) {
             <tr key={i} className={`border-b border-slate-100 ${i % 2 ? 'bg-slate-50/60' : ''}`}>
               <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{fmt(get(r, 'TestDateTime')).replace(/^(\d{4})-(\d{2})-(\d{2}) /, '$3-$2-$1 ')}</td>
               <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12 font-semibold">{fmt(get(r, 'PanelCode'))}</td>
-              {serialOn && (() => { const p = parseHvirCode(get(r, 'PanelCode')); return (<>
+              {serialOn && (() => { const p = hvirSerialOf(get(r, 'PanelCode'), get(r, 'AssyLine'), fmt(get(r, 'TestDateTime')), get(r, 'AutoSerialNo')); return (<>
                 <td className="whitespace-nowrap px-2 py-1 font-semibold">{p.model}</td>
-                <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{p.ok ? <span title={`line ${p.line} · ${p.date}`}>{p.serial} <span className="text-slate-500">· {p.date}</span></span> : <span className="text-slate-400">—</span>}</td>
+                <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{p.ok ? <span title={`line ${p.line} · ${p.date}`}>{p.serial} <span className="text-slate-500">· {p.date}</span></span>
+                  : p.auto ? <span data-testid="hvir-auto-serial" title={`Numbered by this page (test ${Number(p.serial)} of line ${p.line} on ${p.date}): ${p.full}. The tester wrote the model only; a panel tested again gets the next number.`}>{p.serial} <span className="text-slate-500">· {p.date}</span> <span className="rounded bg-slate-100 px-1 text-[10px] font-bold text-slate-500">auto</span></span>
+                  : <span className="text-slate-400">—</span>}</td>
               </>); })()}
               <td className="px-2 py-1 font-bold">{fmt(get(r, 'AssyLine'))}</td>
               <td className="px-2 py-1">{fmt(get(r, 'CustomerCode'))}</td>

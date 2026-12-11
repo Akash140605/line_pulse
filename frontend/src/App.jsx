@@ -696,13 +696,14 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               </details>
             )}
             <ExportBar onExcel={doExport} />
-            <TvButton onClick={openTv} />
-            <LiveControl live={d.live} active={d.liveActive} onToggle={d.toggleLive} lastUpdated={d.lastUpdated} />
+            {/* 11-12-2026 (plant: "live ko hatao, sab ek hi top pe"): Hourly Analysis — one row, no TV / live switch here */}
+            {page !== 'hourly' && <TvButton onClick={openTv} />}
+            {page !== 'hourly' && <LiveControl live={d.live} active={d.liveActive} onToggle={d.toggleLive} lastUpdated={d.lastUpdated} />}
           </HeaderBar>
         ) : (
           <Header title={pageTitle} onRefresh={idle ? () => window.location.reload() : d.refresh} loading={!idle && d.loading}
             extra={<>{/* OLE / Dashboard / targets pages pick their lines on the page: no second line switch in the header */}
-              {!idle && <LineSwitch line={line} onChange={onLineChange} />}{!idle && <ExportBar onExcel={doExport} />}<TvButton onClick={openTv} />{!idle && <LiveControl live={d.live} active={d.liveActive} onToggle={d.toggleLive} lastUpdated={d.lastUpdated} />}</>} />
+              {!idle && <LineSwitch line={line} onChange={onLineChange} />}{!idle && <ExportBar onExcel={doExport} />}{page !== 'hourly' && <TvButton onClick={openTv} />}{!idle && page !== 'hourly' && <LiveControl live={d.live} active={d.liveActive} onToggle={d.toggleLive} lastUpdated={d.lastUpdated} />}</>} />
         )}
 
         <MainTag className={embedded ? 'w-full flex flex-col gap-3' : 'lp-main flex-1 w-full px-3 lg:px-5 py-3 flex flex-col gap-3'}>

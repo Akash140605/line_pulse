@@ -10,7 +10,7 @@
  *
  * Per line, besides the totals: dailyCo [{d, c, q}] and hourlyCo [{h, c, q}] = the same quantities split by company
  * (company title), so the Main view can filter one or several companies without asking the server again.
- * dhm [[date, hour, mmId, qty, gapSum, gapN]] + mmCo {mmId: company}: quantity per day, clock hour and model, for the model-wise
+ * dhm [[date, hour, mmId, qty, gapSum, gapN, firstSec, lastSec, qtyFromMinute45]] + mmCo {mmId: company}: quantity per day, clock hour and model, for the model-wise
  * day target and the loss in ₹ per line and day (Main view).
  *
  * One dead / unreachable line never breaks the others: it is returned with ok=false and an error text.
@@ -77,7 +77,7 @@ function hourly_for(PDO $pdo, string $d, string $lineKey): array {
 }
 
 $lines = []; $latest = '';
-$snapVariant = implode('|', [$start, $end, $focusReq, $only, $cmin, $cmax, 'g', $gmin, $gmax]);
+$snapVariant = implode('|', [$start, $end, $focusReq, $only, $cmin, $cmax, 'g', $gmin, $gmax, 'q45']);   // 11-12-2026: q45 in dhm — older snapshots (without it) not reused
 
 foreach (LINES as $id => $cfg) {
     if ($lineOnly && $id !== $lineOnly) continue;
@@ -112,10 +112,10 @@ foreach (LINES as $id => $cfg) {
                              a AS (SELECT d, h, MMId, COUNT(*) AS q,
                                     SUM(CASE WHEN g >= $gl AND g <= $gh THEN g ELSE 0 END) AS gs,
                                     SUM(CASE WHEN g >= $gl AND g <= $gh THEN 1 ELSE 0 END) AS gn,
-                                    MIN(t) AS ft, MAX(t) AS lt
+                                    MIN(t) AS ft, MAX(t) AS lt, SUM(CASE WHEN DATEPART(minute, t) >= 45 THEN 1 ELSE 0 END) AS q45
                              FROM x GROUP BY d, h, MMId)
                              SELECT CONVERT(char(10), a.d, 23) AS d, a.h, a.MMId AS m, co.CompanyTitle AS c, a.q, a.gs, a.gn,
-                                    DATEDIFF(second, CAST(a.d AS datetime), a.ft) AS fs, DATEDIFF(second, CAST(a.d AS datetime), a.lt) AS ls FROM a " . CO_APPLY . "
+                                    DATEDIFF(second, CAST(a.d AS datetime), a.ft) AS fs, DATEDIFF(second, CAST(a.d AS datetime), a.lt) AS ls, a.q45 FROM a " . CO_APPLY . "
                              ORDER BY a.d, a.h");
         $st->execute([':start' => $start, ':end' => $end] + $idP);
         $dm = []; $dco = []; $row['dhm'] = []; $row['mmCo'] = [];
@@ -126,7 +126,7 @@ foreach (LINES as $id => $cfg) {
             $dco[$d . "\t" . $c] = ($dco[$d . "\t" . $c] ?? 0) + $q;
             // 10-12-2026 (plant: "Availability: planned time = scan difference − lunch − break"): + the second of the day of the
             // group's first and last scan (fs, ls) — the day's time starts at the line's first scan and ends at its last
-            $row['dhm'][] = [$d, (int)$r['h'], $m, $q, round((float)($r['gs'] ?? 0), 2), (int)($r['gn'] ?? 0), isset($r['fs']) ? (int)$r['fs'] : null, isset($r['ls']) ? (int)$r['ls'] : null];
+            $row['dhm'][] = [$d, (int)$r['h'], $m, $q, round((float)($r['gs'] ?? 0), 2), (int)($r['gn'] ?? 0), isset($r['fs']) ? (int)$r['fs'] : null, isset($r['ls']) ? (int)$r['ls'] : null, (int)($r['q45'] ?? 0)];   // 11-12-2026: q45 = scans in minute 45–59 of the hour (First hour: 08:45–09:00)
             $row['mmCo'][(string)$m] = $c;
             if ($d > $latest) $latest = $d;
         }

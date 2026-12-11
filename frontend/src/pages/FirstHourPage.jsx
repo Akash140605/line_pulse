@@ -159,7 +159,7 @@ export default function FirstHourPage() {
           </section>
         </div>
       )}
-      <p className="flex items-center gap-1.5 text-fs-12 font-semibold text-slate-500"><Sunrise size={14} aria-hidden="true" /> Qty scanned between 08:00 and 10:00 each day (all models). {showTgt ? 'Target 09–10 = the hour target of Live lines (the models of the hour at their target cycle); Ach. % = qty ÷ target.' : ''}</p>
+      <p className="flex items-center gap-1.5 text-fs-12 font-semibold text-slate-500"><Sunrise size={14} aria-hidden="true" /> Qty scanned 08:45–09:00 and 09:00–10:00 each day (all models). {showTgt ? 'Target 09–10 = the hour target of Live lines (the models of the hour at their target cycle); Ach. % = qty ÷ target.' : ''}</p>
     </div>
   );
 }

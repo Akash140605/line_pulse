@@ -1,9 +1,11 @@
 import { groupDhm } from './money';
 import { hourPlanOf } from './targets';
 /** 02-12-2026: First hour production (pages/FirstHourPage.jsx) — the pure parts */
-export const HOURS = [[8, '08:00 – 09:00', 'firstH8'], [9, '09:00 – 10:00', 'firstH9']];
+// 11-12-2026 (plant: "08-09 ko 08:45 se 09 kr do"): the first column is the last quarter of the 8 o'clock hour
+export const HOURS = [[8, '08:45 – 09:00', 'firstH8'], [9, '09:00 – 10:00', 'firstH9']];
+export const FROM45 = [8];   // hours counted only from minute 45 (dhm q45)
 
-/** pieces of each line, day and hour from all_lines dhm [[date, hour, mmId, qty, …]] — pure (tests) */
+/** pieces of each line, day and hour from all_lines dhm [[date, hour, mmId, qty, …, q45]] — hour 8 = 08:45–09:00 — pure (tests) */
 export function firstHours(lines, hours = [8, 9]) {
   const out = {};   // date → line → hour → qty
   for (const l of lines || []) {
@@ -12,7 +14,10 @@ export function firstHours(lines, hours = [8, 9]) {
       const [d, h, , q] = r;
       if (!hours.includes(Number(h))) continue;
       const o = ((out[d] = out[d] || {})[l.line] = out[d][l.line] || {});
-      o[h] = (o[h] || 0) + (Number(q) || 0);
+      // 08:45–09:00: the scans from minute 45 (dhm index 8); an older answer without it (server cache) gives nothing
+      const v = FROM45.includes(Number(h)) ? (r.length > 8 ? Number(r[8]) || 0 : null) : (Number(q) || 0);
+      if (v == null) { if (!(h in o)) o[h] = null; continue; }
+      o[h] = (o[h] || 0) + v;
     }
   }
   return out;

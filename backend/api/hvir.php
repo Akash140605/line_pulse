@@ -75,9 +75,9 @@ try {
     // Read FIRST (10-12-2026): a test saved while this request runs then shows in the list too, never only here
     $last = $pdo->query("SELECT CAST(AssyLine AS varchar(20)) AS k, CONVERT(char(19), MAX(TestDateTime), 120) AS last, CONVERT(char(19), MIN(TestDateTime), 120) AS first, COUNT(*) AS n FROM $tq GROUP BY CAST(AssyLine AS varchar(20)) ORDER BY 1")->fetchAll(PDO::FETCH_ASSOC);
     // 11-12-2026 (plant: "serial nhi aaya, kuch gadbad bhi na ho"): the tester still writes the model only, so the page numbers the tests
-    // itself — AutoSerialNo = 1, 2, 3 … per assy line and day in test-time order (the serial of Model-Line-Date-Serial). Worked out in this
+    // itself — AutoSerialNo = 1, 2, 3 … per model, assy line and day in test-time order (11-12-2026: "us model ka counter") (the serial of Model-Line-Date-Serial). Worked out in this
     // SELECT only: the HVIR database is never written. Numbered over the whole day before the other filters, so a filter never renumbers.
-    try { $st = $pdo->prepare("SELECT TOP $limit * FROM (SELECT t.*, ROW_NUMBER() OVER (PARTITION BY CAST(t.AssyLine AS varchar(20)), CAST(t.TestDateTime AS DATE) ORDER BY t.TestDateTime, t.PanelCode) AS AutoSerialNo
+    try { $st = $pdo->prepare("SELECT TOP $limit * FROM (SELECT t.*, ROW_NUMBER() OVER (PARTITION BY $modelSql, CAST(t.AssyLine AS varchar(20)), CAST(t.TestDateTime AS DATE) ORDER BY t.TestDateTime, t.PanelCode) AS AutoSerialNo
         FROM $tq t WHERE t.TestDateTime >= CAST(:f2 AS DATE) AND t.TestDateTime < DATEADD(DAY, 1, CAST(:t2 AS DATE))) x WHERE $W ORDER BY TestDateTime DESC");
         $st->execute($P + [':f2' => $from, ':t2' => $to]); }
     catch (Throwable $e) { $st = $pdo->prepare("SELECT TOP $limit * FROM $tq WHERE $W ORDER BY TestDateTime DESC"); $st->execute($P); }   // as before, without the number

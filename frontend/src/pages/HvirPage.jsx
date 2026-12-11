@@ -4,6 +4,7 @@ import { api, shiftDate } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { HVIR_FMTS, hvirCodeOf, hvirSerialOf, parseHvirCode } from '../utils/hvirCode';
+import { HvirTimingTab, HvirFailTab, HvirLiveScreen } from '../components/HvirTabs';
 
 /**
  * HVIR tests (10-12-2026, plant: "ek alag tab banao HVIR ke naam se, unse link mat karna, admin pe dikhao, sab filter
@@ -36,6 +37,8 @@ export default function HvirPage() {
   const [err, setErr] = useState('');
   const [view, setView] = useState('tests');   // tests = one column per test (value + result) · raw = every DB column
   const [auto, setAuto] = useState(true);
+  // 11-12-2026 (plant: "timing, fail analysis, live TV screen — tab bna dena"): the page's tabs
+  const [tab, setTab] = useState('overview');
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
 
   const load = useCallback(async () => {
@@ -135,12 +138,19 @@ export default function HvirPage() {
             <div className={`rounded-lg border p-2 ${serialOn ? 'border-[#1F3864] bg-sky-50' : 'border-slate-200'}`}>
               <b>Model-Line-Date-Serial</b>
               <div className="font-mono text-fs-12">{hvirCodeOf('MWMSA140GDXKG', '2', today, 1)}</div>
-              <div className="text-fs-12 text-slate-600">Model · assy line · date DDMMYY · serial of that line and day (4 digits, from 0001 every day), joined by “-”. The page shows Model and Serial apart; a panel tested again counts as a retest. A code still without the serial is read as the model only.</div>
+              <div className="text-fs-12 text-slate-600">Model · assy line · date DDMMYY · serial of that model on that line and day (4 digits, from 0001 every day; with the model-only code the page counts it itself, marked auto), joined by “-”. The page shows Model and Serial apart; a panel tested again counts as a retest. A code still without the serial is read as the model only.</div>
             </div>
           </div>
         </div>
       )}
 
+      <div className="flex flex-wrap gap-1 border-b border-slate-200" role="tablist" aria-label="HVIR views">
+        {[['overview', 'Overview'], ['timing', 'Timing'], ['fails', 'Fail analysis'], ['live', 'Live screen']].map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`hvir-tab-${k}`} onClick={() => setTab(k)}
+            style={{ marginBottom: -1 }} className={`rounded-t-lg border px-4 py-2 text-fs-13 font-bold ${tab === k ? 'border-slate-200 border-b-white bg-white text-[#1F3864]' : 'border-transparent text-slate-500 hover:text-[#1F3864]'}`}>{l}</button>))}
+      </div>
+
+      {tab === 'live' ? <HvirLiveScreen /> : (<>
       <div className={`${card} flex flex-wrap items-center gap-2 p-3`} aria-label="Filters">
         {quick.map(([l, a, b]) => <button key={l} type="button" className={chip(!f.all && f.from === a && f.to === b)} onClick={() => setF((o) => ({ ...o, from: a, to: b, all: '' }))}>{l}</button>)}
         <button type="button" className={chip(!!f.all)} onClick={() => set('all', f.all ? '' : '1')} title="Every test, whatever its date (a tester PC with a wrong clock)" data-testid="hvir-all">All dates</button>
@@ -174,7 +184,10 @@ export default function HvirPage() {
         </div>
       )}
 
-      {S && (
+      {tab === 'timing' && d?.rows && <HvirTimingTab rows={rows} ci={ci} total={S?.total || rows.length} />}
+      {tab === 'fails' && d?.rows && <HvirFailTab rows={rows} ci={ci} total={S?.total || rows.length} />}
+
+      {tab === 'overview' && S && (
         <>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
             {[['Tests', nf(S.total), serialOn && realSerial ? `${nf(S.panels)} panels` : `${nf((S.byModel || []).length)} models`, 'text-[#1F3864]'], ['Pass', nf(S.pass), pc(S.pass, S.total), 'text-emerald-700'], ['Fail', nf(S.fail), pc(S.fail, S.total), 'text-red-700'],
@@ -231,7 +244,7 @@ export default function HvirPage() {
         </>
       )}
 
-      {d?.rows && (
+      {tab === 'overview' && d?.rows && (
         <div className={`${card} flex flex-col gap-2 p-3`}>
           <div className="flex items-center gap-3 text-fs-13">
             <b className="text-[#1F3864]">Tests{f.all ? ' · all dates' : ''}</b>
@@ -259,6 +272,7 @@ export default function HvirPage() {
           {rows.length > 2000 && <p className="text-fs-12 text-slate-500">First 2,000 rows on screen — the Excel has all {nf(rows.length)}.</p>}
         </div>
       )}
+      </>)}
     </div>
   );
 }
@@ -285,7 +299,7 @@ function TestTable({ rows, ci, busy, serialOn }) {
               {serialOn && (() => { const p = hvirSerialOf(get(r, 'PanelCode'), get(r, 'AssyLine'), fmt(get(r, 'TestDateTime')), get(r, 'AutoSerialNo')); return (<>
                 <td className="whitespace-nowrap px-2 py-1 font-semibold">{p.model}</td>
                 <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{p.ok ? <span title={`line ${p.line} · ${p.date}`}>{p.serial} <span className="text-slate-500">· {p.date}</span></span>
-                  : p.auto ? <span data-testid="hvir-auto-serial" title={`Numbered by this page (test ${Number(p.serial)} of line ${p.line} on ${p.date}): ${p.full}. The tester wrote the model only; a panel tested again gets the next number.`}>{p.serial} <span className="text-slate-500">· {p.date}</span> <span className="rounded bg-slate-100 px-1 text-[10px] font-bold text-slate-500">auto</span></span>
+                  : p.auto ? <span data-testid="hvir-auto-serial" title={`Numbered by this page (test ${Number(p.serial)} of this model on line ${p.line} on ${p.date}): ${p.full}. The tester wrote the model only; a panel tested again gets the next number.`}>{p.serial} <span className="text-slate-500">· {p.date}</span> <span className="rounded bg-slate-100 px-1 text-[10px] font-bold text-slate-500">auto</span></span>
                   : <span className="text-slate-400">—</span>}</td>
               </>); })()}
               <td className="px-2 py-1 font-bold">{fmt(get(r, 'AssyLine'))}</td>

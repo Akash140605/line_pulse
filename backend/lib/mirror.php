@@ -113,7 +113,12 @@ function mirror_ensure_db(int $line): PDO
     $db = mirror_db_name($line);
     $m = mirror_local();
     $m->exec("IF DB_ID(N'$db') IS NULL CREATE DATABASE " . mirror_q($db));
-    $m->exec('ALTER DATABASE ' . mirror_q($db) . ' SET RECOVERY SIMPLE');
+    // 11-12-2026 (.111: "User does not have permission to alter database" on every sync since 09-12): the recovery model is
+    // set only when it is not SIMPLE yet, and an account that may not change it still makes the copy (its log just grows)
+    $rm = $m->prepare('SELECT recovery_model_desc FROM sys.databases WHERE name = ?'); $rm->execute([$db]);
+    if (strtoupper((string)$rm->fetchColumn()) !== 'SIMPLE') {
+        try { $m->exec('ALTER DATABASE ' . mirror_q($db) . ' SET RECOVERY SIMPLE'); } catch (Throwable $e) { /* not allowed here: the copy goes on */ }
+    }
     $l = mirror_local($db);
     $l->exec("IF OBJECT_ID(N'dbo._MirrorState') IS NULL CREATE TABLE dbo._MirrorState (
                 TableName nvarchar(256) NOT NULL PRIMARY KEY, Mode varchar(10) NOT NULL, SourceRows bigint NULL, LocalRows bigint NULL,

@@ -3,26 +3,11 @@ import { fmtSeconds, fmtTime } from '../api';
 import { Clock } from 'lucide-react';
 import MesDrawer from './MesDrawer';
 import { lunchSplitOf } from '../utils/shift';
+import InfoTipBase from './InfoTip.jsx';
 
 const pad2 = (n) => String(n).padStart(2, '0');
+const InfoTip = (p) => <InfoTipBase place="above" width={224} {...p} />;
 const DEFAULT_MIN_QTY = 10;
-
-// Small "i" bubble with a hover tooltip explaining how a number was worked out.
-function InfoTip({ text }) {
-  return (
-    <span className="relative inline-flex group align-middle ml-1">
-      <span
-        className="w-3.5 h-3.5 rounded-full border border-slate-200/60 text-slate-600 text-fs-12 leading-none flex items-center justify-center cursor-help select-none hover:border-sky-500 hover:text-sky-700 transition-colors"
-        tabIndex={0}
-      >
-        i
-      </span>
-      <span className="pointer-events-none absolute z-50 left-1/2 -translate-x-1/2 bottom-full mb-2 w-56 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-fs-13 leading-relaxed text-slate-600 opacity-0 shadow-lg shadow-slate-300/60 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
-        {text}
-      </span>
-    </span>
-  );
-}
 
 // Small horizontal bar showing where "avg" sits between "min" and "max"
 function CycleRangeBar({ min, avg, max }) {

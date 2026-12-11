@@ -5,6 +5,9 @@ import { fmtDate, fmtSeconds } from '../api';
 import { mixTarget } from '../utils/targets';
 import { savedUi } from '../hooks/useUiSettings';
 import { serverToday, serverNow } from '../utils/serverTime';
+import InfoTipBase from './InfoTip.jsx';
+
+const InfoTip = (p) => <InfoTipBase place="below" width={240} {...p} />;
 
 // Working window shown as rows: 08-09 ... 20-21
 const START_HOUR = 9;
@@ -79,26 +82,6 @@ const CYCLE_COLORS = {
   max: '#0e7490',
   theoretical: '#d97706',
 };
-
-// Small "i" bubble with a hover tooltip explaining exactly how a number on
-// screen was calculated. Used everywhere a formula isn't obvious.
-function InfoTip({ text }) {
-  return (
-    <span className="relative inline-flex group align-middle ml-1">
-      <span
-        className="w-3.5 h-3.5 rounded-full border border-slate-400 text-slate-700 text-fs-12 leading-none flex items-center justify-center cursor-help select-none hover:border-sky-600 hover:text-sky-700 transition-colors"
-        tabIndex={0}
-      >
-        i
-      </span>
-      <span
-        style={{ top: '100%', right: 0, marginTop: 6 }} className="pointer-events-none absolute z-50 w-60 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-fs-13 leading-relaxed text-slate-600 opacity-0 shadow-lg shadow-slate-300/60 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
-      >
-        {text}
-      </span>
-    </span>
-  );
-}
 
 // Always-visible cycle time panel — replaces a hover-only tooltip so the
 // numbers are readable and don't get clipped by the scroll container.

@@ -209,12 +209,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
             return (
               <>
                 {/* 27-11-2026: cycle time by hour / day by day taken off (as asked); the reasons only when some are written */}
-                {X.reasons.length > 0 && (
-                  <section className={`${card} lp-pd-reasons`} aria-label="Performance loss reasons">
-                    <Title right="minutes written against a model (Loss entry)">Performance loss reasons</Title>
-                    <Pareto rows={X.reasons.map((r) => ({ label: r.name, value: r.min }))} fmt={(m) => dur(m)} time color="#EB5757" />
-                  </section>
-                )}
+                {/* 11-12-2026: "Performance loss reasons" graph taken off (as asked) */}
               </>
             );
           })()}

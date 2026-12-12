@@ -7263,6 +7263,11 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
   .lp-top-strip button[aria-label="Print"], .lp-top-strip button[aria-label="TV mode"], .lp-top-strip button[aria-label="Excel"] { display: none !important; }
   .lp-top-strip button[aria-label^="Live updates"], .lp-top-strip button[title^="Live updates"], .lp-top-strip button[title$="the live update"], .lp-top-strip .lp-uptodate { display: none !important; }
   .lp-top-strip button[aria-label="Refresh now"] { height: 32px !important; min-height: 32px !important; width: 32px !important; min-width: 32px !important; border-radius: 9999px !important; padding: 0 !important; justify-content: center; }
+  /* a page bar holding only the Refresh button: no empty row on a phone — pulling the page down refreshes (its button stays
+     in the page for that) */
+  .lp-top-strip:not(:has(.lp-seg, select, input, [role="tablist"], [role="group"], [role="radiogroup"], a, .lp-keep, button:not([aria-label="Refresh now"]):not([aria-label="Print"]):not([aria-label="TV mode"]):not([aria-label="Excel"]):not([title^="Live updates"]):not([title$="the live update"]))) { display: none !important; }
+  /* the welcome note: a small note at the bottom (above the bar), like an app's snackbar — not over the page's top */
+  .lp-welcome { top: auto !important; bottom: calc(112px + env(safe-area-inset-bottom)) !important; box-shadow: 0 6px 24px rgba(15,37,84,.25) !important; }
   /* every choice row on the pages (lines, Today / Week / Month, OLE / Avail …): round chips in one sideways row */
   main .lp-seg { border: 0 !important; border-radius: 0 !important; gap: 6px; overflow-x: auto !important; flex-wrap: nowrap !important; padding: 1px; box-shadow: none !important; }
   main .lp-seg > button { flex: 0 0 auto !important; border-radius: 9999px !important; border: 1px solid #CBD5E1 !important; min-height: 32px !important; height: 32px; padding: 0 12px !important; white-space: nowrap; }

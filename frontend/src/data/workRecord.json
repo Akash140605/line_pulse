@@ -4148,14 +4148,31 @@
   ]
  },
  {
-  "id": "next",
-  "at": "2026-12-12 21:38",
-  "rel": "r417",
+  "id": "9404a38",
+  "at": "2026-12-12 21:39",
+  "rel": "",
   "items": [
    {
-    "k": "new",
+    "k": "change",
+    "a": "Screens & design",
+    "t": "R417 (.111 only): phone app look - app bar, chips, line Today cards, swipe lines, pull to refresh"
+   }
+  ]
+ },
+ {
+  "id": "next",
+  "at": "2026-12-12 22:13",
+  "rel": "r418",
+  "items": [
+   {
+    "k": "change",
     "a": "Mobile app",
-    "t": "Phone app look (computers and TVs unchanged): one-row app bar with the page name, line and period choices as round chips, a Today card for every line at the top of the live screen (tap opens the line), swipe left / right to change the line, pull down to refresh, no browser back / reload by a swipe, the animated line hidden on phones, smaller app-size text"
+    "t": "Phone design pass: a page bar holding only Refresh is gone on phones (pull down refreshes), the welcome note at the bottom like an app's note"
+   },
+   {
+    "k": "change",
+    "a": "Mobile app",
+    "t": "Plant Efficiency loading shows its seconds and says when the line servers are slow"
    }
   ]
  }

@@ -608,12 +608,16 @@ function Trend({ data, small = false, title, label, gid }) {
 /** while the period is read, the page shows its own shape (band, gauge + factors, line cards, tables) shimmering. */
 function OverviewSkeleton({ label, sub, lines = 4 }) {
   const bar = (w, h = 'h-3') => <span className={`lp-skel block ${h} rounded`} style={{ width: w }} />;
+  // 12-12-2026 (plant: "ye stuck ho raha"): the seconds it has been reading — a slow line server is seen as slow, not stuck
+  const [secs, setSecs] = useState(0);
+  useEffect(() => { const t0 = Date.now(); const id = setInterval(() => setSecs(Math.floor((Date.now() - t0) / 1000)), 1000); return () => clearInterval(id); }, []);
   return (
     <div role="status" aria-live="polite" aria-label={label} className="flex flex-col gap-3">
       <section className={`${card} overflow-hidden`}>
         <div className="flex flex-wrap items-center gap-3 bg-dixon-navy px-4 py-3">
           <span className="lp-skel lp-skel-dark block h-5 w-72 max-w-full rounded" />
-          <span className="ml-auto text-fs-13 font-semibold text-white/85"><span className="lp-dots">{label}</span></span>
+          <span className="ml-auto text-fs-13 font-semibold text-white/85"><span className="lp-dots">{label}</span>{secs >= 4 && <span className="ml-1.5 font-mono" data-testid="skel-secs">· {secs} s</span>}</span>
+          {secs >= 15 && <span className="basis-full text-right text-fs-12 text-sky-100" role="note">The line servers are answering slowly — still reading. It stops by itself after 60 s with a message.</span>}
         </div>
         <div className="grid gap-3 p-4 sm:grid-cols-[180px_1fr]">
           <div className="lp-skel mx-auto h-[150px] w-[150px] rounded-full" />

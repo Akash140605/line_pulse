@@ -499,7 +499,7 @@ try {
             $rows = array_values(array_filter($rows, fn($r) => auth_line_ok((int)$r['line'])));
             $old = store_read('ole_plan', ['plans' => []])['plans'][$date] ?? [];
             foreach ((array)($old['rows'] ?? []) as $r) if (!auth_line_ok((int)($r['line'] ?? 0))) $rows[] = $r;
-            if (!is_array($body['totals'] ?? null)) $body['totals'] = [];   // a totals that is not a list would break the merge below
+            if (!is_array($body['totals'] ?? null)) $body['totals'] = [];   // a totals that is not a list would break the joining below
             foreach ((array)($old['totals'] ?? []) as $l => $v) if (!auth_line_ok((int)$l) && !isset($body['totals'][$l])) $body['totals'][$l] = $v;
             if (!empty($body['clear'])) { unset($body['clear']); $rows = array_values(array_filter($rows, fn($r) => !auth_line_ok((int)$r['line']))); }
         }

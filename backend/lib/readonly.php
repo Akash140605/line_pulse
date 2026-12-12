@@ -18,7 +18,10 @@ const RO_WRITE_SQL = '/\b(INSERT\s+INTO|UPDATE\s+[\w\[\]\.]+\s+SET|DELETE\s+FROM
 /** Files allowed to write, with the variables (connections) they may write through: all local, never a line server. */
 const RO_ALLOWED = ['lib/mirror.php' => ['$l', '$m', '$pdo->exec(\'SET DATEFORMAT'],
     // the software's own settings database on this PC (EMS_LinePulse_App, lib/appdb.php): its connection is $a (and $m to create it)
-    'lib/appdb.php' => ['$a->', '$m->exec']];
+    'lib/appdb.php' => ['$a->', '$m->exec'],
+    // 12-12-2026: the same settings database ($a / $app = appdb()): station traceability, the scan-station test tables, the
+    // shared files and our copy of the HVIR tests (the HVIR tester's own table is only read: its connection is $s)
+    'lib/trace.php' => ['$a'], 'lib/scantest.php' => ['$a', 'CREATE TABLE dbo.ScanTest_', 'CREATE INDEX IX_ScanTest_'], 'lib/filesync.php' => ['$a->'], 'lib/hvircap.php' => ['$a->', '$app->']];
 
 /**
  * Returns a list of "file:line" places with data-changing SQL outside the allowed local-backup code.

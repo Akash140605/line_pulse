@@ -71,13 +71,13 @@ function hvcap_table(PDO $a, array $srcCols): array
     }
     // 12-12-2026 (plant: "entry hamare database me serial number ke saath"): our own columns — the test's serial of its model,
     // assy line and day (1, 2, 3 … in test-time order) and its full code Model-Line-DDMMYY-0001
-    foreach (['SerialNo' => $lite ? 'INTEGER' : 'int NULL', 'FullCode' => $lite ? 'TEXT' : 'nvarchar(250) NULL'] as $c => $ty) {
+    foreach (['SerialNo' => $lite ? 'INTEGER' : 'int NULL', 'FullCode' => $lite ? 'TEXT' : 'nvarchar(250) NULL', 'SavedAt' => $lite ? 'TEXT' : 'datetime2(3) NULL'] as $c => $ty) {
         if (in_array($c, $have, true)) continue;
         $a->exec('ALTER TABLE ' . hvcap_t($a) . " ADD [$c] $ty");
         $have[] = $c;
     }
     foreach ($srcCols as $c) {
-        if (!hvcap_col_ok($c) || in_array($c, $have, true) || in_array($c, ['SerialNo', 'FullCode'], true)) continue;
+        if (!hvcap_col_ok($c) || in_array($c, $have, true) || in_array($c, ['SerialNo', 'FullCode', 'SavedAt'], true)) continue;
         $a->exec('ALTER TABLE ' . hvcap_t($a) . " ADD [$c] " . $type($c));
         $have[] = $c;
     }
@@ -175,6 +175,55 @@ function hvcap_full_copy(PDO $app, array $src): array
 }
 
 /**
+ * 12-12-2026: stores tests in our copy — the ones we have (same code, line, test time) are updated, the others inserted many
+ * per statement. Used by the 10-second look and by the tester's history table (every version the tester ever wrote).
+ * Returns [new, updated].
+ */
+function hvcap_store(PDO $app, array $use, array $changed): array
+{
+    $new = 0; $upd = 0;
+    if (!$changed) return [0, 0];
+        // 12-12-2026: fast — the tests we have of these codes are read in a few queries (not one per row), the new ones
+        // inserted many per statement; a test we have already is updated (a value the tester filled in later)
+        $T = hvcap_t($app); $lite = hvcap_sqlite($app);
+        $kOf = fn($code, $line, $tm) => trim((string)$code) . '|' . trim((string)$line) . '|' . substr((string)$tm, 0, 23);
+        $have = [];
+        $codes = array_values(array_unique(array_map(fn($r) => trim((string)($r['PanelCode'] ?? '')), $changed)));
+        foreach (array_chunk($codes, 500) as $cc) {
+            $q = $app->prepare(($lite ? "SELECT CapId, PanelCode, AssyLine, TestDateTime FROM $T" : "SELECT CapId, PanelCode, CAST(AssyLine AS nvarchar(50)), CONVERT(varchar(23), TestDateTime, 121) FROM $T")
+                . ' WHERE PanelCode IN (' . implode(', ', array_fill(0, count($cc), '?')) . ')');
+            $q->execute($cc);
+            while ($k = $q->fetch(PDO::FETCH_NUM)) $have[$kOf($k[1], $k[2], $k[3])] = $k[0];
+            $q->closeCursor();
+        }
+        $setCols = array_values(array_filter($use, fn($c) => !in_array($c, HVCAP_KEYS, true)));
+        $up = $setCols ? $app->prepare("UPDATE $T SET " . implode(', ', array_map(fn($c) => "[$c] = ?", $setCols)) . ' WHERE CapId = ?') : null;
+        $at = date('Y-m-d H:i:s');
+        $per = max(1, min(200, intdiv(2000, count($use) + 1)));
+        $one = '(?, ' . implode(', ', array_fill(0, count($use), '?')) . ')';
+        $buf = []; $cache = [];
+        $flush = function () use (&$buf, &$cache, &$new, $app, $T, $use, $one, $at): void {
+            if (!$buf) return;
+            $k = count($buf);
+            $cache[$k] ??= $app->prepare("INSERT INTO $T (CapAt, " . implode(', ', array_map(fn($c) => "[$c]", $use)) . ') VALUES ' . implode(', ', array_fill(0, $k, $one)));
+            $p = []; foreach ($buf as $row) { $p[] = $at; foreach ($use as $c) $p[] = $row[$c] ?? null; }
+            $cache[$k]->execute($p);
+            $new += $k; $buf = [];
+        };
+        foreach ($changed as $row) {
+            $key = $kOf($row['PanelCode'] ?? '', $row['AssyLine'] ?? '', $row['TestDateTime']);
+            if (isset($have[$key])) {
+                if ($up && $have[$key] !== true) { $up->execute([...array_map(fn($c) => $row[$c] ?? null, $setCols), $have[$key]]); $upd++; }
+                continue;
+            }
+            $have[$key] = true; $buf[] = $row;
+            if (count($buf) >= $per) $flush();
+        }
+        $flush();
+        return [$new, $upd];
+}
+
+/**
  * 12-12-2026: gives every test of our copy that has none its serial and full code. A code the tester already wrote as
  * Model-Line-DDMMYY-Serial keeps its own; a model-only code gets 1 + the tests of that model, assy line and day before it.
  */
@@ -199,6 +248,40 @@ function hvcap_serials(PDO $app): int
         $n++;
     }
     return $n;
+}
+
+/**
+ * 12-12-2026: the tester's history table <table>_Hist (made by deploy/lan2/hvir_history_install.sql: a trigger on the tester's
+ * table writes every inserted / changed row as XML, HistAt = the SQL Server's own clock). Read only, from the last HistId we
+ * took (store 'hvir_hist_pos'); each version is stored in our copy like a test seen by the 10-second look (SavedAt = HistAt).
+ * No history table: nothing happens. Returns [new, updated].
+ */
+function hvcap_hist(PDO $app, array $src, array $use): array
+{
+    [$s, $tq] = $src;
+    $hq = preg_match('/^\[(\w+)\]\.\[(\w+)\]$/', $tq, $m) ? "[$m[1]].[{$m[2]}_Hist]" : $tq . '_Hist';
+    $lite = hvcap_sqlite($s);
+    try { $s->query($lite ? "SELECT HistId FROM $hq LIMIT 0" : "SELECT TOP 0 HistId FROM $hq"); } catch (Throwable $e) { return [0, 0]; }
+    $pos = (int)(store_read('hvir_hist_pos')['id'] ?? 0);
+    $q = $s->prepare($lite ? "SELECT HistId, HistAt, RowXml FROM $hq WHERE HistId > ? ORDER BY HistId LIMIT 5000"
+        : "SELECT TOP 5000 HistId, CONVERT(varchar(23), HistAt, 121) AS HistAt, CAST(RowXml AS nvarchar(max)) AS RowXml FROM $hq WHERE HistId > ? ORDER BY HistId");
+    $q->execute([$pos]);
+    $rows = []; $last = $pos;
+    $useH = in_array('SavedAt', hvcap_cols($app), true) ? array_values(array_unique([...$use, 'SavedAt'])) : $use;
+    while ($r = $q->fetch(PDO::FETCH_ASSOC)) {
+        $last = max($last, (int)$r['HistId']);
+        $x = @simplexml_load_string((string)$r['RowXml']);
+        if (!$x) continue;
+        $a = []; foreach ($x->attributes() as $k => $v) $a[(string)$k] = (string)$v;
+        $row = [];
+        foreach ($useH as $c) $row[$c] = $c === 'SavedAt' ? hvcap_time((string)$r['HistAt']) : hvcap_val($a[$c] ?? null);
+        $row['TestDateTime'] = hvcap_time($row['TestDateTime'] ?? null);
+        if ($row['TestDateTime'] === null) continue;
+        $rows[] = $row;
+    }
+    $res = hvcap_store($app, $useH, $rows);
+    if ($last > $pos) store_update('hvir_hist_pos', fn(array $d) => ['id' => max($last, (int)($d['id'] ?? 0)), 'at' => date('Y-m-d H:i:s')]);
+    return $res;
 }
 
 function hvcap_state_file(): string { return store_dir() . '/hvir_capture_state.json'; }
@@ -241,45 +324,10 @@ function hvcap_run(PDO $app, array $src, bool $full = false): array
         if (!isset($prev[$sig])) $changed[] = $row;
     }
     $new = 0; $upd = 0;
-    if ($changed) {
-        // 12-12-2026: fast — the tests we have of these codes are read in a few queries (not one per row), the new ones
-        // inserted many per statement; a test we have already is updated (a value the tester filled in later)
-        $T = hvcap_t($app); $lite = hvcap_sqlite($app);
-        $kOf = fn($code, $line, $tm) => trim((string)$code) . '|' . trim((string)$line) . '|' . substr((string)$tm, 0, 23);
-        $have = [];
-        $codes = array_values(array_unique(array_map(fn($r) => trim((string)($r['PanelCode'] ?? '')), $changed)));
-        foreach (array_chunk($codes, 500) as $cc) {
-            $q = $app->prepare(($lite ? "SELECT CapId, PanelCode, AssyLine, TestDateTime FROM $T" : "SELECT CapId, PanelCode, CAST(AssyLine AS nvarchar(50)), CONVERT(varchar(23), TestDateTime, 121) FROM $T")
-                . ' WHERE PanelCode IN (' . implode(', ', array_fill(0, count($cc), '?')) . ')');
-            $q->execute($cc);
-            while ($k = $q->fetch(PDO::FETCH_NUM)) $have[$kOf($k[1], $k[2], $k[3])] = $k[0];
-            $q->closeCursor();
-        }
-        $setCols = array_values(array_filter($use, fn($c) => !in_array($c, HVCAP_KEYS, true)));
-        $up = $setCols ? $app->prepare("UPDATE $T SET " . implode(', ', array_map(fn($c) => "[$c] = ?", $setCols)) . ' WHERE CapId = ?') : null;
-        $at = date('Y-m-d H:i:s');
-        $per = max(1, min(200, intdiv(2000, count($use) + 1)));
-        $one = '(?, ' . implode(', ', array_fill(0, count($use), '?')) . ')';
-        $buf = []; $cache = [];
-        $flush = function () use (&$buf, &$cache, &$new, $app, $T, $use, $one, $at): void {
-            if (!$buf) return;
-            $k = count($buf);
-            $cache[$k] ??= $app->prepare("INSERT INTO $T (CapAt, " . implode(', ', array_map(fn($c) => "[$c]", $use)) . ') VALUES ' . implode(', ', array_fill(0, $k, $one)));
-            $p = []; foreach ($buf as $row) { $p[] = $at; foreach ($use as $c) $p[] = $row[$c] ?? null; }
-            $cache[$k]->execute($p);
-            $new += $k; $buf = [];
-        };
-        foreach ($changed as $row) {
-            $key = $kOf($row['PanelCode'] ?? '', $row['AssyLine'] ?? '', $row['TestDateTime']);
-            if (isset($have[$key])) {
-                if ($up && $have[$key] !== true) { $up->execute([...array_map(fn($c) => $row[$c] ?? null, $setCols), $have[$key]]); $upd++; }
-                continue;
-            }
-            $have[$key] = true; $buf[] = $row;
-            if (count($buf) >= $per) $flush();
-        }
-        $flush();
-    }
+    [$new, $upd] = hvcap_store($app, $use, $changed);
+    // 12-12-2026 (plant: "10 second me miss bhi ho sakta hai"): every version the tester wrote, from its history table (when
+    // the plant has added it, deploy/lan2/hvir_history_install.sql) — nothing is lost between two looks
+    try { [$hn, $hu] = hvcap_hist($app, $src, $use); $new += $hn; $upd += $hu; } catch (Throwable $e) {}
     @file_put_contents($stateF, json_encode($now), LOCK_EX);
     try { hvcap_serials($app); } catch (Throwable $e) {}   // 12-12-2026: the serial of every new test (and of the older ones once)
     return ['seen' => $seen, 'new' => $new, 'updated' => $upd, 'ms' => (int)round((microtime(true) - $t0) * 1000)];

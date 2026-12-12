@@ -49,6 +49,17 @@ ok('full copy: the 450 old tests added, the current ones not doubled', [$r['new'
 $r = hvcap_run($app, $S, true);
 ok('full copy again: nothing added', [$r['new'], $n() - $before], [0, 450]);
 $src->exec('DELETE FROM tbl WHERE TRId >= 100');
+// 12-12-2026: the tester's history table — two tests written over the same row between two looks: both kept
+$src->exec('CREATE TABLE tbl_Hist (HistId INTEGER PRIMARY KEY AUTOINCREMENT, HistAt TEXT, Op TEXT, TRId INTEGER, RowXml TEXT)');
+$src->exec("UPDATE tbl SET TestDateTime = '2026-12-12 11:00:20.000', FinalResult = 'Pass' WHERE TRId = 1");
+$src->exec("INSERT INTO tbl_Hist (HistAt, Op, TRId, RowXml) VALUES ('2026-12-12 11:00:05.000', 'U', 1, '<r TRId=\"1\" PanelCode=\"1200984\" AssyLine=\"2\" FinalResult=\"Fail\" TestDateTime=\"2026-12-12T11:00:05\" HVResult=\"Fail\"/>'),
+  ('2026-12-12 11:00:20.000', 'U', 1, '<r TRId=\"1\" PanelCode=\"1200984\" AssyLine=\"2\" FinalResult=\"Pass\" TestDateTime=\"2026-12-12T11:00:20\" HVResult=\"Pass\"/>')");
+$before = $n();
+$r = hvcap_run($app, $S);
+ok('history: the test overwritten between two looks is kept too', [$n() - $before, (int)$app->query("SELECT COUNT(*) FROM HvirCapture WHERE TestDateTime LIKE '2026-12-12 11:00:%'")->fetchColumn()], [2, 2]);
+ok('history: the SQL Server time is kept (SavedAt)', $app->query("SELECT SavedAt FROM HvirCapture WHERE TestDateTime = '2026-12-12 11:00:05.000'")->fetchColumn(), '2026-12-12 11:00:05.000');
+$r = hvcap_run($app, $S);
+ok('history: read once (the position moves on)', $n() - $before, 2);
 // the tester's table was never written by the capture
 ok('tester rows untouched', (int)$src->query('SELECT COUNT(*) FROM tbl')->fetchColumn(), 2);
 ok('time format', hvcap_time('2026-12-11T09:46:19.1234567'), '2026-12-11 09:46:19.123');

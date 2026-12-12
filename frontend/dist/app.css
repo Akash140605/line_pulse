@@ -7210,6 +7210,17 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
   /* the scan station: the picker above the scan box on a phone */
   .lp-scan-grid { grid-template-columns: minmax(0, 1fr) !important; }
   .lp-scan-grid [role="tablist"] > button { padding-left: 14px; padding-right: 14px; }
+  /* 12-12-2026: the page's own bar under the header — the line tabs on a row of their own (all of them seen, equal width),
+     the buttons (print, TV, live, refresh) on the row under it, at the right */
+  .lp-top-strip > .ml-auto { flex-wrap: wrap !important; justify-content: flex-end; row-gap: 6px; overflow: visible !important; width: 100%; }
+  .lp-top-strip .lp-seg { flex: 1 1 100% !important; overflow-x: auto; }
+  .lp-top-strip .lp-seg > button { flex: 1 1 0; justify-content: center; padding-left: 4px !important; padding-right: 4px !important; min-width: max-content; }
+  /* the missing cycle time note: a small pill ("13 CT"), the full text when opened */
+  .lp-mc-long { display: none; }
+  .lp-mc-short { display: inline !important; }
+  .lp-welcome p + p { display: none; }
   /* cards and panels a little tighter */
   main section, main article { scroll-margin-top: 90px; }
 }
+
+.lp-mc-short { display: none; }

@@ -170,7 +170,7 @@ export default function MissingCycleWatch({ onOpenMaster = null }) {
         // 23-11-2026: sits in the bottom status bar (it covered tables when it floated over the page); phones have no status bar
         className="inline-flex items-center gap-1.5 rounded-full border border-amber-400 bg-amber-50 px-2.5 text-fs-12 font-bold text-amber-900 shadow hover:bg-amber-100"
         data-mc="chip" style={inBar ? { position: 'fixed', right: 370, bottom: 3, height: 22, zIndex: 31 } : { position: 'fixed', left: 12, bottom: 12, height: 30, zIndex: 60 }}>
-        <AlertTriangle size={13} className="text-amber-600" aria-hidden />{title}
+        <AlertTriangle size={13} className="text-amber-600" aria-hidden /><span className="lp-mc-long">{title}</span><span className="lp-mc-short" aria-hidden>{shown.length} CT</span>
       </button>
     );
   }

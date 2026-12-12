@@ -4013,19 +4013,53 @@
   ]
  },
  {
-  "id": "next",
-  "at": "2026-12-12 13:40",
+  "id": "6cc738f",
+  "at": "2026-12-12 13:41",
   "rel": "r408",
   "items": [
    {
     "k": "new",
-    "a": "Login & users",
-    "t": "Install the Line Pulse app on a phone (PWA): Install app button on the login screen and in the user menu, name / e-mail / mobile asked first"
+    "a": "Screens & design",
+    "t": "Install the Line Pulse app (PWA) with name/e-mail/mobile form"
    },
    {
     "k": "new",
+    "a": "Screens & design",
+    "t": "Admin page App Downloads"
+   }
+  ]
+ },
+ {
+  "id": "faf8e42",
+  "at": "2026-12-12 13:41",
+  "rel": "r408",
+  "items": [
+   {
+    "k": "new",
+    "a": "Screens & design",
+    "t": "Frontend — Install app dialog, App Downloads page, manifest, service worker, icons"
+   }
+  ]
+ },
+ {
+  "id": "next",
+  "at": "2026-12-12 13:55",
+  "rel": "r409",
+  "items": [
+   {
+    "k": "new",
+    "a": "Screens & design",
+    "t": "Phones: line tabs (Overall, Line 1-4) on their own row with all lines visible, page buttons on the row under it"
+   },
+   {
+    "k": "fix",
+    "a": "Model master & cycle",
+    "t": "missing cycle time note is a small pill"
+   },
+   {
+    "k": "change",
     "a": "Mobile",
-    "t": "admin page App Downloads with the list, install link and QR"
+    "t": "shorter welcome note"
    }
   ]
  }

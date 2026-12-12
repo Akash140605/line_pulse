@@ -233,7 +233,9 @@ function CycleTimePanel({ cell, row, isLunch, lunch, isExcluded, minQty }) {
   );
 }
 
-export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadingProp, onSelectCell, selected, shift, lunchCounts, targets = null, models = null, targetsOn = null, shiftOn = null, lastScan = null }) {
+export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadingProp, onSelectCell, selected, shift, lunchCounts, targets = null, models = null, targetsOn = null, shiftOn = null, lastScan = null, lastScanByDay = null }) {
+  // 12-12-2026: a day's last scan — from the range data; today: the live last scan when it is later
+  const dayLastScan = (d) => { const a = String(lastScanByDay?.[d] || ''); const b = lastScan && String(lastScan).slice(0, 10) === d ? String(lastScan) : ''; return b > a ? b : a; };
   const lunch = lunchInfo(shift);
   // Data now comes from the dashboard's single range request (no per-day fetching).
   const matrix = matrixProp || {};
@@ -643,6 +645,9 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                 ['Achieved', 'Total qty ÷ target of the counted hours', (d) => { const x = dayPA(d); return pctTxt(x.q, x.pl); }, pctTxt(allPA.q, allPA.pl), (d) => (d ? achColor(dayPA(d).q, dayPA(d).pl) : achColor(allPA.q, allPA.pl))],
               ] : []),
               ['Avg cycle', 'Average of the counted hours\' average cycle', (d) => (dateStats[d]?.avgCycle != null ? fmtSeconds(dateStats[d].avgCycle) : '—'), grandStats.avgCycle != null ? fmtSeconds(grandStats.avgCycle) : '—', () => '#0E7490'],
+              // 12-12-2026 (plant: "har day ka last scan chahiye"): the time of each day's last scan; the last column: the latest of all
+              ...(lastScanByDay ? [['Last scan', 'Time of the day\'s last scan (the models in the filter)', (d) => { const v = dayLastScan(d); return v ? v.slice(11, 19) : '—'; },
+                (() => { const v = days.map(dayLastScan).filter(Boolean).sort().pop(); return v ? `${v.slice(8, 10)}-${v.slice(5, 7)} ${v.slice(11, 16)}` : '—'; })(), () => '#1E3A8A']] : []),
             ].map(([label, tip, val, all, color], i, arr) => {
               const k = arr.length - 1 - i;   // distance from the bottom (sticky offset)
               const st = (o) => ({ ...o, bottom: k * FOOT });

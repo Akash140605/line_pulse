@@ -16,7 +16,7 @@ function cube_query(array $range): array
         SELECT CONVERT(VARCHAR(10), ScanDay, 23) AS D, HourSlot AS H, MMId,
                MAX(Model) AS Model, MAX(ModelCode) AS ModelCode, MAX(CompanyTitle) AS CompanyTitle,
                COUNT(*) AS Qty, SUM(CAST(CycleSeconds AS BIGINT)) AS CycSum, COUNT(CycleSeconds) AS CycCnt,
-               MIN(CycleSeconds) AS CycMin, MAX(CycleSeconds) AS CycMax,
+               MIN(CycleSeconds) AS CycMin, MAX(CycleSeconds) AS CycMax, CONVERT(VARCHAR(19), MAX(ScanDate), 120) AS LastAt,   -- 12-12-2026: last scan of the hour
                SUM(IsOutlier) AS OutCnt, SUM(CASE WHEN IsOutlier = 1 THEN CAST(RawCycleSeconds AS BIGINT) ELSE 0 END) AS OutSec
         FROM ScanDiff
         GROUP BY ScanDay, HourSlot, MMId
@@ -177,7 +177,10 @@ function build_matrix_payload(array $rows, int $minQty): array
             if ($q > 0) $mix[(int)$r['H']][] = [(int)$r['MMId'], $q];
         }
         foreach ($hours as $i => $h) if (isset($mix[$h['hour']])) $hours[$i]['mix'] = $mix[$h['hour']];
-        $out[$d] = ['hours' => $hours];
+        // 12-12-2026 (plant: "har day ka last scan chahiye"): the day's last scan (date + time), from the cube's LastAt
+        $last = '';
+        foreach ($rs as $r) { $la = (string)($r['LastAt'] ?? ''); if ($la > $last) $last = $la; }
+        $out[$d] = ['hours' => $hours, 'lastAt' => $last];
     }
     return $out;
 }

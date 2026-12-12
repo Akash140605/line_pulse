@@ -636,7 +636,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
     matrix: d.daily && (
       <HourlyMatrix days={d.daily.days.map((x) => x.date)} matrix={d.matrix} loading={d.rangeLoading}
         selected={d.selected} onSelectCell={d.selectHour} shift={ls.shift} lunchCounts={lunchCounts}
-        targets={ls.targets} models={d.modelData?.models} targetsOn={hourTargetsOn} shiftOn={hourShiftOn} lastScan={liveRun?.lastScan || null} />
+        targets={ls.targets} models={d.modelData?.models} targetsOn={hourTargetsOn} shiftOn={hourShiftOn} lastScan={liveRun?.lastScan || null} lastScanByDay={d.lastScanByDay} />
     ),
     models: (
       <ModelAnalysisTable models={d.modelData?.models} lowVolumeModels={d.modelData?.lowVolumeModels} minQty={d.minQty} shift={ls.shift} />

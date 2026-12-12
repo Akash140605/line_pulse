@@ -28,6 +28,8 @@ ok('M1 activeHours (d1h9,d1h10,d2h9)',$m1['activeHours'],3);
 // hour9 across days: qty 10+12=22 -> 163.6 ; hour10: 20 -> 180 ; avg theo = (163.6+180)/2
 ok('M1 avg theoretical',$m1['avgTheoreticalCycleSeconds'],171.8); ok('M1 stoppage sec',$m1['stoppageSeconds'],3000);
 $mx=build_matrix_payload($rows,$minQty);
+$rl=$rows; $rl[0]['LastAt']='2026-10-01 09:58:10'; $rl[2]['LastAt']='2026-10-01 10:41:02'; $mxl=build_matrix_payload($rl,$minQty);
+ok('matrix day last scan',$mxl['2026-10-01']['lastAt'],'2026-10-01 10:41:02'); ok('matrix day no last scan',$mxl['2026-10-02']['lastAt'],'');
 ok('matrix d1 h9 qty',$mx['2026-10-01']['hours'][9]['quantity'],13); ok('matrix 24 hours',count($mx['2026-10-02']['hours']),24);
 // outlier SQL builder
 require_once __DIR__.'/../config/queries.php';

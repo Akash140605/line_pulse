@@ -242,6 +242,8 @@ export default function useDashboard({ idle = false } = {}) {
     }
     return out;
   }, [rangeData]);
+  // 12-12-2026 (plant: "har day ka last scan chahiye"): each day's last scan (date + time) from range_overview
+  const lastScanByDay = useMemo(() => Object.fromEntries(Object.entries(rangeData?.matrix || {}).map(([date, v]) => [date, v?.lastAt || ''])), [rangeData]);
 
   return {
     // filters
@@ -249,7 +251,7 @@ export default function useDashboard({ idle = false } = {}) {
     companies, models, companyId, mmId, minQtyInput, minQty, range, latestDate, focusDate,
     changeCompany, changeModel, setMinQtyInput, changeRange, setFocusDate,
     // data
-    daily: rangeData?.daily, modelData: rangeData?.models, matrix,
+    daily: rangeData?.daily, modelData: rangeData?.models, matrix, lastScanByDay,
     summary: dayData?.hourly, rejection: dayData?.rejection,
     isMultiDay: !!range && range.start !== range.end,
     // status

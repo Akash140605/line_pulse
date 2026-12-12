@@ -1,0 +1,1144 @@
+
+/* 23-11-2026: Hourly matrix (hm2) — tiles with a small gap, sticky head / hour / totals, today and the running hour marked */
+.hm2-box { background: #fff; }
+.lp-hm thead th.hm2-h { height: 46px; background: #F8FAFC; color: #334155; border-bottom: 1px solid #E2E8F0; padding: 2px 4px; text-align: center; font-weight: 700; font-size: 13px; white-space: nowrap; }
+.lp-hm thead th.hm2-h:first-child { padding-left: 12px; }
+.lp-hm thead th.hm2-today { background: #1E3A8A; color: #fff; }
+.lp-hm tbody th.hm2-rowh { background: #fff; border-right: 1px solid #E2E8F0; padding: 0 8px 0 10px !important; text-align: left; font-weight: 600; white-space: nowrap; }
+.lp-hm tbody tr:hover th.hm2-rowh { background: #F1F5F9; }
+.lp-hm tbody th.hm2-lunch, .lp-hm tbody td.hm2-lunch { background: #F1F5F9; color: #334155; }
+.lp-hm td.hm2-td { padding: 0 !important; }
+.lp-hm .hm2-cell { display: flex; align-items: center; justify-content: center; width: calc(100% - 4px); height: calc(var(--hm-row, 40px) - 4px); margin: 2px; border-radius: 6px; border: 0; transition: transform .08s ease, box-shadow .08s ease; position: relative; }
+.lp-hm .hm2-cell-lunch { background: repeating-linear-gradient(135deg, #F1F5F9 0 6px, #E2E8F0 6px 12px); color: #475569; font-family: ui-monospace, monospace; font-size: 13px; }
+.lp-hm .hm2-click { cursor: pointer; }
+.lp-hm .hm2-click:hover { box-shadow: 0 0 0 2px #0F172A; z-index: 5; }
+.lp-hm .hm2-sel { box-shadow: 0 0 0 3px #0F172A, 0 0 0 5px #fff; z-index: 6; }
+.lp-hm .hm2-run { outline: 2px dashed rgba(255,255,255,.95); outline-offset: -5px; }
+.lp-hm .hm2-run::after { content: ''; position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.35); animation: hm2pulse 1.6s ease-in-out infinite; }
+@keyframes hm2pulse { 50% { opacity: .35; } }
+.lp-hm .hm2-below { outline: 1.5px dashed currentColor; outline-offset: -4px; opacity: .85; }
+.lp-hm tr.hm2-off .hm2-cell { opacity: .45; }
+.lp-hm td.hm2-avg { background: #F8FAFC; border-left: 2px solid #CBD5E1; text-align: center; padding: 0 4px !important; }
+.lp-hm .hm2-foot { background: #F8FAFC; border-top: 1px solid #E2E8F0; text-align: center; font-family: ui-monospace, monospace; font-size: 13px; font-weight: 700; padding: 0 4px; white-space: nowrap; }
+.lp-hm .hm2-foot-top { border-top: 2px solid #94A3B8; }
+.lp-hm th.hm2-foot-l { text-align: left; padding-left: 12px; font-family: inherit; color: #334155; background: #F1F5F9; border-right: 1px solid #E2E8F0; cursor: help; }
+.lp-hm td.hm2-foot-r { background: #EEF2F7; border-left: 2px solid #CBD5E1; }
+@media (prefers-reduced-motion: reduce) { .lp-hm .hm2-run::after { animation: none; } }
+
+/* 23-11-2026: OLE calendar — A · P · Q of a day as three small labelled boxes (the lowest darker) */
+
+/* 23-11-2026 Entry dashboard: a clickable status cell */
+.lp-ed-hit { transition: box-shadow .12s; }
+.lp-ed-hit:not(:disabled):hover, .lp-ed-hit:focus-visible { box-shadow: 0 0 0 2px #2563eb; outline: none; }
+
+.lp-cal-day .lp-cal-apq { display: flex; gap: 3px; width: 100%; max-width: 100%; justify-content: center; margin-top: 3px; font-size: inherit; letter-spacing: 0; }
+.lp-cal-k { flex: 1 1 0; min-width: 0; max-width: 64px; display: flex; flex-direction: column; align-items: center; border-radius: 4px; padding: 2px 2px 1px; background: rgba(255,255,255,.75); border: 1px solid rgba(15,23,42,.08); color: #334155; line-height: 1.05; }
+.lp-cal-k b { font-size: clamp(11px, min(11cqw, 15cqh), 16px); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lp-cal-k i { font-style: normal; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #64748B; white-space: nowrap; }
+.lp-cal-k.is-low { background: #FEE2E2; border-color: #FCA5A5; color: #B42318; box-shadow: none; }
+.lp-cal-k.is-low i { color: #B42318; }
+.lp-cal-ks { display: none; }
+@container (max-width: 150px) { .lp-cal-kl { display: none; } .lp-cal-ks { display: inline; } .lp-cal-day .lp-cal-apq { gap: 2px; } }
+.lp-cal-day span.lp-cal-pcs { display: inline; font-size: 11px; }
+@container (max-width: 88px) { .lp-cal-day span.lp-cal-pcs { display: none; } }
+@media (max-width: 767px) { .lp-cal-day span.lp-cal-pcs { display: none; } }
+@media (max-width: 767px) { .lp-cal-day .lp-cal-apq { display: none; } }
+/* 23-11-2026 (2): Hourly matrix compact — lower head, 24 px total rows, so a whole shift fits without scrolling */
+.lp-hm thead th.hm2-h { height: 38px; padding: 1px 4px; }
+.lp-hm tfoot th, .lp-hm tfoot td { height: 24px; font-size: 12.5px; padding-top: 0 !important; padding-bottom: 0 !important; line-height: 1.1; }
+/* 23-11-2026: a hidden chart tooltip left far right must not widen the page on a phone */
+.recharts-tooltip-wrapper[style*="visibility: hidden"] { display: none !important; }
+/* 23-11-2026: the menu's logo block as tall as the navy title bar (60 px) and the search row as tall as the filter strip
+   under it (47 px, box centred like the filter buttons) — one straight line across the top of the screen */
+.lp-side-logo { height: 60px !important; min-height: 60px; padding-top: 0 !important; padding-bottom: 0 !important; }
+.lp-side-search { height: 47px; display: flex; align-items: center; padding-top: 0 !important; padding-bottom: 0 !important; border-bottom: 1px solid #BFBFBF; box-sizing: border-box; }
+.lp-side-search > * { width: 100%; height: 34px; box-sizing: border-box; padding-top: 0 !important; padding-bottom: 0 !important; }
+.lp-top-strip { min-height: 47px; }
+/* 23-11-2026: OLE panel — the gauge foot and the A / P / Q loss strips one height, one straight line */
+.lp-apq-foot { height: 46px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+/* 23-11-2026: Loss / quality entry rows — each field as wide as its content needs (model names ~22 chars, minutes 4
+   digits, a department one word), the reason takes the rest */
+@media (min-width: 640px) {
+  .le-row-time { grid-template-columns: minmax(150px, 210px) minmax(0, 1fr) 84px 130px 36px !important; }
+  .le-row-q { grid-template-columns: minmax(130px, 170px) minmax(150px, 210px) minmax(0, 1fr) 76px 120px 36px !important; }
+}
+/* the model-wise table of an hour: as wide as its columns, a little room between them */
+table[aria-label="Model-wise target vs actual"] th, table[aria-label="Model-wise target vs actual"] td { padding-left: 12px; padding-right: 12px; }
+table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label="Model-wise target vs actual"] td:first-child { padding-left: 0; }
+/* 23-11-2026: depth and motion — cards lift in 3D on hover, the OLE factor panels tilt a little, KPI numbers pop in,
+   the title bar has a slow light sweep. Never on the TV screens, never when the PC asks for less motion. */
+@keyframes lpPop { from { opacity: 0; transform: translateY(6px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes lpSheen { 0% { transform: translateX(-120%) skewX(-20deg); } 60%, 100% { transform: translateX(320%) skewX(-20deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  /* 23-11-2026: cards only deepen their shadow on hover — no 3D tilt / will-change (it made the text blurry and moved forms while typing) */
+  .lp-main .rounded-xl.shadow-sm, .lp-main .rounded-xl.border.bg-white { transition: box-shadow .22s ease; }
+  .lp-main .rounded-xl.shadow-sm:hover { box-shadow: 0 14px 28px -14px rgba(15, 39, 84, .38), 0 2px 6px -2px rgba(15, 39, 84, .12); }
+  .lp-main .lp-fac { transition: transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s ease; }
+  .lp-main .lp-fac:hover { transform: translateY(-2px); box-shadow: 0 12px 22px -14px rgba(15, 39, 84, .45); z-index: 1; position: relative; }
+  .lp-main .font-mono.font-extrabold.tabular-nums, .lp-main .lp-cal-big, .lp-main [data-testid^="qd-"] .font-mono { animation: lpPop .45s cubic-bezier(.2,.8,.2,1) both .08s; }
+  .lp-main .lp-cal-day:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 10px 18px -12px rgba(15, 39, 84, .5); transition: transform .2s ease, box-shadow .2s ease; }
+  .lp-top-row { position: relative; overflow: hidden; }
+  .lp-top-row::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 18%; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.10), transparent); animation: lpSheen 9s ease-in-out infinite 2s; }
+  aside button[aria-current="page"], aside .lp-side-active { box-shadow: 0 6px 14px -8px rgba(15, 39, 84, .55), inset 0 -2px 0 rgba(15, 39, 84, .12); transform: translateZ(0); }
+}
+/* 11-12-2026 (plant: "TV pe animation chalao"): the Live line drawing keeps moving on the TV */
+[data-tv-look] *:not(.lp-scene, .lp-scene *), [data-tv-look] *:not(.lp-scene *)::after { animation: none !important; }
+[data-tv-look] .rounded-xl:hover, [data-tv-look] .lp-fac:hover { transform: none !important; }
+/* 23-11-2026: the notification bell rings softly while something is unread; the welcome message slides in */
+@keyframes lpBell { 0%, 88%, 100% { transform: rotate(0); } 90% { transform: rotate(14deg); } 93% { transform: rotate(-12deg); } 96% { transform: rotate(8deg); } }
+@keyframes lpSlideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .lp-bell-ring { animation: lpBell 4s ease-in-out infinite; transform-origin: 50% 2px; }
+  .lp-welcome { animation: lpSlideIn .35s ease-out both; }
+}
+/* 23-11-2026: text that may need a second line instead of being cut with "…" */
+.lp-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: break-word; }
+/* 23-11-2026: the 2xl (≥ 1536 px) grid classes used by the pages were missing from the stylesheet, so big screens kept the narrower layout */
+@media (min-width: 1536px) {
+  .\32xl\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .\32xl\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .\32xl\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .\32xl\:grid-cols-9 { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+  .\32xl\:col-span-3 { grid-column: span 3 / span 3; }
+  .\32xl\:grid-cols-\[minmax\(0\2c 1fr\)_minmax\(0\2c 1\.2fr\)\] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+}
+/* 23-11-2026: "Month:" / "Year:" words beside the selects only on very wide screens, so the filter strip stays on one line */
+.lp-pbar-lab { display: none; }
+@media (min-width: 1800px) { .lp-pbar-lab { display: inline; } }
+/* 23-11-2026: the "Up to date" words show on very wide screens; below that only the dot (its tooltip says it) — the page filters keep one line */
+@media (max-width: 1799px) { .lp-wide-text { display: none; } .lp-uptodate { padding-left: 8px; padding-right: 8px; } }
+/* 24-11-2026: the page-actions place beside Refresh takes no room when a page has none */
+#lp-header-actions:empty { display: none; }
+/* 24-11-2026: page names on one line in the menu (a long custom name ends with "…", its tooltip shows it whole) */
+.lp-mes .lp-side .lp-side-item { min-height: 32px; font-size: 13.5px; }
+.lp-mes .lp-side .lp-side-item .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+@media (min-width: 1101px) { .lp-status-side { width: 164px; } }   /* 24-11-2026: as wide as the menu */
+
+/* 24-11-2026: sidebar refresh — lighter sections (no boxes), small caps folder titles, a filled active page, pill counts */
+.lp-mes .lp-side { background: linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 100%) !important; }
+.lp-mes .lp-side-search label { border-radius: 9px !important; border-color: #D5DCE6 !important; background: #F4F7FB !important; }
+.lp-mes .lp-side-search label:focus-within { background: #fff !important; }
+.lp-mes .lp-side .lp-side-nav { padding: 6px 8px 10px; }
+.lp-mes .lp-side-sec + .lp-side-sec { margin-top: 6px; padding-top: 6px; border-top: 1px solid #E9EDF3; }
+.lp-mes .lp-side .lp-side-group { padding: 5px 4px; gap: 8px; border-radius: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #5B6B80; }
+.lp-mes .lp-side .lp-side-group:hover { background: #EEF2F8; color: #1F3864; }
+.lp-mes .lp-side-folder { width: 26px; height: 26px; border-radius: 8px; border: 0; background: #E8EEF7; color: #1F3864; }
+.lp-mes .lp-side-group.is-open .lp-side-folder { background: linear-gradient(135deg, #2E5597, #1F3864); color: #fff; box-shadow: 0 3px 8px -3px rgba(31, 56, 100, .6); }
+.lp-mes .lp-side-group.is-open { color: #1F3864; }
+.lp-mes .lp-side-count { min-width: 22px; height: 18px; border-radius: 999px; border: 0; background: #E8EEF7; color: #1F3864; font-size: 11px; line-height: 18px; letter-spacing: 0; }
+.lp-mes .lp-side-box { margin: 2px 0 2px 2px; padding: 2px 0 2px 14px; border: 0; border-radius: 0; background: transparent; }
+.lp-mes .lp-side-box::before { left: 15px; top: 4px; bottom: 14px; border-left: 1.5px solid #DCE3EC; }
+.lp-mes .lp-side .lp-side-leaf { margin-left: 6px; width: calc(100% - 6px); }
+.lp-mes .lp-side .lp-side-leaf::before { left: -5px; width: 5px; border-top: 1.5px solid #DCE3EC; }
+.lp-mes .lp-side .lp-side-item { min-height: 33px; margin: 1px 0; padding: 4px 9px; gap: 9px; border: 0; border-radius: 8px; color: #334155; font-size: 13.5px; font-weight: 500; transition: background .15s, color .15s; }
+.lp-mes .lp-side .lp-side-item svg { color: #64748B; }
+.lp-mes .lp-side .lp-side-item:hover { background: #EEF3FB; color: #1F3864; }
+.lp-mes .lp-side .lp-side-item:hover svg { color: #2E5597; }
+.lp-mes .lp-side .lp-side-item[aria-current="page"] { background: linear-gradient(90deg, #1F3864, #2E5597); color: #fff; font-weight: 700; border: 0; box-shadow: 0 6px 14px -8px rgba(31, 56, 100, .8); }
+.lp-mes .lp-side .lp-side-item[aria-current="page"] svg { color: #fff; }
+.lp-mes .lp-side .lp-side-subs { margin: 1px 0 4px 24px; border-left: 1.5px solid #DCE3EC; }
+.lp-mes .lp-side .lp-side-sub { border-radius: 6px; font-size: 12.5px; color: #475569; }
+.lp-mes .lp-side .lp-side-sub:hover { background: #EEF3FB; color: #1F3864; }
+.lp-mes .lp-side .lp-side-foot button { font-size: 12.5px; }
+
+/* 24-11-2026: Loss entry head — hour + numbers | model table (full width) | copy */
+.lp-le-head { display: grid; grid-template-columns: minmax(250px, auto) minmax(0, 1fr) auto; gap: 8px 18px; align-items: start; }
+@media (max-width: 900px) { .lp-le-head { grid-template-columns: minmax(0, 1fr); } }
+.lp-le-models th, .lp-le-models td { padding: 3px 10px; }
+.lp-le-models tbody tr:nth-child(even) { background: #F8FAFC; }
+
+/* ═══ 24-11-2026: one standard look for every page (not the TV / live cards): fonts, table heads, titles, buttons ═══ */
+/* numbers: the theme's font everywhere (Setup → Theme), also where a page wrote a mono font of its own */
+.lp-mes main [style*="monospace"]:not(svg *):not(.lp-tv-bg *) { font-family: var(--font-sans) !important; font-variant-numeric: tabular-nums; }
+.lp-mes main :is(input, select, textarea, button) { font-family: inherit; }
+/* table heads: light blue band, navy bold 13 px (navy-band heads too) */
+.lp-mes main th:not(.lp-tv-bg *) { font-size: calc(13px * var(--fs, 1)); font-weight: 700; letter-spacing: 0; }
+.lp-mes main :is(thead.bg-dixon-navy, thead.bg-slate-50, thead.bg-white, tr.bg-slate-50, tr.bg-white) th:not(.lp-tv-bg *),
+.lp-mes main thead.bg-dixon-navy { background: #DDEBF7 !important; color: #1F3864 !important; }
+/* section titles: navy, bold, one size; card titles (h3) in capitals as the MES, sub titles (h4) as written */
+.lp-mes main h3:not(.lp-tv-bg *):not(.text-white):not(.text-white *):not([class*="text-white"]) { font-size: calc(15.5px * var(--fs, 1)); font-weight: 700; color: #1F3864; text-transform: uppercase; letter-spacing: .02em; }
+.lp-mes main h4:not(.lp-tv-bg *):not(.text-white):not(.text-white *) { font-size: calc(15px * var(--fs, 1)); font-weight: 700; color: #1F3864; }
+.lp-mes main h2:not(.lp-tv-bg *):not(.text-white):not(.text-white *):not([role="dialog"] *) { color: #1F3864; font-weight: 800; }
+/* primary buttons: one navy (was blue-600 / 700 / 800, #294C89, #162948 …) */
+.lp-mes main button:is(.bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-slate-800, .bg-slate-900, .bg-dixon-navy):not(.lp-tv-bg *):not(:disabled),
+.lp-mes [role="dialog"] button:is(.bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-slate-800, .bg-dixon-navy):not(:disabled) { background: #1F3864 !important; color: #fff !important; border-color: #1F3864 !important; }
+.lp-mes main button:is(.bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-slate-800, .bg-slate-900, .bg-dixon-navy):not(.lp-tv-bg *):not(:disabled):hover,
+.lp-mes [role="dialog"] button:is(.bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-slate-800, .bg-dixon-navy):not(:disabled):hover { background: #2E5597 !important; }
+/* the smallest text: never under 11 px (was 9 / 10 px in places) */
+.lp-mes main :is(.text-\[9px\], .text-\[10px\], .text-\[10\.5px\], .text-fs-9):not(.lp-tv-bg *):not(svg *) { font-size: calc(11px * var(--fs, 1)) !important; }
+/* cards: one corner and border */
+.lp-mes main section:is(.rounded-xl, .rounded-2xl, .rounded-lg):not(.lp-tv-bg) { border-color: #D9DEE6; }
+
+/* 24-11-2026: Hourly matrix in soft tints — a coloured edge on the left, dark numbers; hover / selected rings keep the edge */
+.lp-hm .hm2-cell { box-shadow: inset 3px 0 0 var(--edge, transparent); }
+.lp-hm .hm2-click:hover { box-shadow: inset 3px 0 0 var(--edge, transparent), 0 0 0 2px #1F3864; }
+.lp-hm .hm2-sel { box-shadow: inset 3px 0 0 var(--edge, transparent), 0 0 0 3px #1F3864, 0 0 0 5px #fff; }
+.lp-hm .hm2-run { outline: 2px dashed currentColor; outline-offset: -5px; }
+.lp-hm .hm2-run::after { background: var(--edge, #1F3864); box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
+
+/* 24-11-2026 (2): sidebar — full names (wrap, no "…"), flatter tree for more room, quiet scrollbar, active page with a gold edge */
+.lp-mes .lp-side .lp-side-item > span.truncate { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.22; overflow-wrap: anywhere; }
+.lp-mes .lp-side .lp-side-item { min-height: 32px; padding: 5px 9px; align-items: center; }
+.lp-mes .lp-side .lp-side-item svg { flex-shrink: 0; width: 16px; height: 16px; }
+.lp-mes .lp-side-box { padding-left: 8px; margin-left: 4px; }
+.lp-mes .lp-side-box::before { left: 13px; top: 2px; bottom: 10px; border-left: 1px solid #E2E8F0; }
+.lp-mes .lp-side .lp-side-leaf { margin-left: 4px; width: calc(100% - 4px); }
+.lp-mes .lp-side .lp-side-leaf::before { display: none; }
+.lp-mes .lp-side .lp-side-group { padding: 6px 6px; font-size: 11px; letter-spacing: .08em; }
+.lp-mes .lp-side-folder { width: 24px; height: 24px; border-radius: 7px; }
+.lp-mes .lp-side-folder svg { width: 14px; height: 14px; }
+.lp-mes .lp-side .lp-side-item[aria-current="page"] { background: #1F3864; box-shadow: inset 3px 0 0 #F2B705, 0 6px 14px -9px rgba(31, 56, 100, .9); }
+.lp-mes .lp-side .lp-side-item:not([aria-current="page"]):hover { background: #EEF3FB; box-shadow: inset 3px 0 0 #9DB5DA; }
+.lp-mes .lp-side .lp-side-nav { scrollbar-width: thin; scrollbar-color: #CBD5E1 transparent; }
+.lp-mes .lp-side .lp-side-nav::-webkit-scrollbar { width: 6px; }
+.lp-mes .lp-side .lp-side-nav::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 6px; }
+.lp-mes .lp-side .lp-side-nav::-webkit-scrollbar-track { background: transparent; }
+.lp-mes .lp-side .lp-side-foot { border-top: 1px solid #E9EDF3; }
+
+/* 24-11-2026 (3): hourly matrix — a straight coloured edge (the 6 px corner made it look like a bracket) */
+.lp-hm .hm2-cell { border-radius: 3px; }
+
+/* 25-11-2026: Loss / Quality entry — the day so far as tiles: a small label on top, the number big */
+.lp-mes .lp-le-day > span { display: inline-flex; flex-direction: column; justify-content: center; min-width: 108px; padding: 6px 12px; border: 1px solid #E2E8F0; border-radius: 10px; background: #F8FAFC; color: #475569; font-size: 12px; font-weight: 700; line-height: 1.2; text-transform: none; }
+.lp-mes .lp-le-day > span > b { margin-top: 2px; color: #0F172A; font-size: 22px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.lp-mes .lp-le-day > span > b.text-red-700 { color: #B91C1C; }
+.lp-mes .lp-le-day > span.lp-le-warn { border-color: #FCD34D; background: #FEF3C7; color: #92400E; }
+.lp-mes .lp-le-day > span.lp-le-warn > b { color: #92400E; }
+.lp-mes .lp-le-day > span.bg-emerald-50 { border-color: #A7F3D0; background: #ECFDF5; color: #065F46; font-size: 13px; }
+.lp-mes .lp-le-day > span.bg-amber-100 { border-color: #FCD34D; background: #FEF3C7; color: #92400E; }
+
+/* 25-11-2026: TV "Today" number — plain size first (old TV browsers), the width-fitted size where container units work */
+.lp-tv-today { font-size: calc(var(--tvn, 68px) * var(--fs, 1)); }
+@supports (width: 1cqw) { .lp-tv-today { font-size: min(calc(var(--tvn, 68px) * var(--fs, 1)), var(--tvw, 100vw)); } }
+
+/* 25-11-2026 (2): Loss entry — the day tiles share one row; quick reasons as small pills (more of the form on screen) */
+.lp-mes .lp-le-day > span { flex: 1 1 0; min-width: 92px; }
+.lp-mes .lp-le-day > span.bg-emerald-50, .lp-mes .lp-le-day > span.bg-amber-100:not(.lp-le-warn) { flex: 0 0 auto; }
+.lp-mes .lp-le-quick > button { padding: 3px 10px; border-radius: 999px; font-size: 13px; line-height: 1.35; }
+.lp-mes .lp-le-day > span { flex: 1 1 auto; }
+.lp-mes .lp-le-day > span > b { white-space: nowrap; font-size: 20px; }
+
+/* 25-11-2026 (3): a calm entry screen — the day so far as one slim row (label and number side by side) */
+.lp-mes .lp-le-day > span { flex: 0 1 auto; flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 3px 10px; border-radius: 8px; font-size: 12px; }
+.lp-mes .lp-le-day > span > b { margin-top: 0; font-size: 15px; }
+.lp-mes .lp-le-models th, .lp-mes .lp-le-models td { padding: 2px 8px; }
+.lp-mes .lp-le-day { gap: 5px !important; }
+.lp-mes .lp-le-day > span { padding: 2px 8px; gap: 5px; font-size: 11.5px; }
+.lp-mes .lp-le-day > span > b { font-size: 14px; }
+.lp-mes .lp-le-day { gap: 4px !important; }
+.lp-mes .lp-le-day > span { padding: 2px 7px; gap: 4px; }
+
+/* 25-11-2026 (4): model table on one line per model (no "38m / 6s" on two lines) */
+.lp-mes .lp-le-models th, .lp-mes .lp-le-models td { white-space: nowrap; }
+.lp-mes .lp-le-models td:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 120px; }
+
+/* 25-11-2026: rework grid — the model's pieces of the hour shown faint in an empty box */
+.lp-rg-box::placeholder { font-weight: 400; color: #CBD5E1; }
+
+/* 25-11-2026 (5): compact hour head — a long model name stays on one line (… and the full name on hover), small rows */
+.lp-mes .lp-le-models td:first-child { white-space: nowrap; overflow-wrap: normal; max-width: 230px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lp-mes .lp-le-models th, .lp-mes .lp-le-models td { padding: 1px 7px; line-height: 1.35; }
+.lp-le-head { gap: 4px 14px; }
+
+/* 25-11-2026: slim, modern sidebar (180 px) — small rows, a gradient pill with a glowing dot on the open page, thin scrollbar */
+.lp-mes .lp-side { border-right: 0 !important; box-shadow: 1px 0 0 #E2E8F0, 8px 0 22px -16px rgba(15, 39, 84, .35); }
+.lp-mes .lp-side .lp-side-nav { padding: 4px 6px 8px; scrollbar-width: thin; scrollbar-color: #CBD5E1 transparent; }
+.lp-mes .lp-side .lp-side-nav::-webkit-scrollbar { width: 5px; }
+.lp-mes .lp-side .lp-side-nav::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
+.lp-mes .lp-side .lp-side-nav::-webkit-scrollbar-track { background: transparent; }
+.lp-mes .lp-side .lp-side-item { min-height: 28px; margin: 1px 0; padding: 3px 8px; gap: 8px; border-radius: 7px; font-size: 12.5px; letter-spacing: .005em; transition: background .15s, color .15s, transform .15s; }
+.lp-mes .lp-side .lp-side-item:hover { transform: translateX(2px); }
+.lp-mes .lp-side .lp-side-item[aria-current="page"] { padding-right: 18px; background: linear-gradient(100deg, #1F3864 0%, #2E5597 70%, #3B6CB8 100%); box-shadow: 0 4px 12px -6px rgba(31, 56, 100, .9), inset 0 1px 0 rgba(255, 255, 255, .16); }
+.lp-mes .lp-side .lp-side-item[aria-current="page"]:hover { transform: none; }
+.lp-mes .lp-side .lp-side-item[aria-current="page"]::after { content: ''; position: absolute; right: 7px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #FBBF24; box-shadow: 0 0 0 3px rgba(251, 191, 36, .28); }
+.lp-mes .lp-side .lp-side-group { padding: 4px 3px; gap: 6px; border-radius: 7px; font-size: 10.5px; letter-spacing: .08em; }
+.lp-mes .lp-side-folder { width: 22px; height: 22px; border-radius: 7px; }
+.lp-mes .lp-side-count { min-width: 18px; height: 16px; font-size: 10px; line-height: 16px; }
+.lp-mes .lp-side-sec + .lp-side-sec { margin-top: 4px; padding-top: 4px; }
+.lp-mes .lp-side-box { padding-left: 11px; }
+.lp-mes .lp-side-box::before { left: 12px; border-left-width: 1px; }
+.lp-mes .lp-side .lp-side-leaf::before { border-top-width: 1px; }
+.lp-mes .lp-side .lp-side-subs { margin-left: 20px; border-left-width: 1px; }
+.lp-mes .lp-side .lp-side-sub { font-size: 11.5px; }
+.lp-mes .lp-side-search label { border-radius: 8px !important; }
+.lp-mes .lp-side .lp-side-foot button { font-size: 12px; padding-top: 7px; padding-bottom: 7px; }
+.lp-mes .lp-side .lp-side-item > span { white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal !important; word-break: normal !important; }
+
+/* 25-11-2026: 3 columns on a wide screen (Rework dashboard cards) */
+@media (min-width: 1536px) { .\32xl\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* 25-11-2026 phones: the page's name on its own line under the logo and the icons (it was squeezed to nothing) */
+@media (max-width: 767px) {
+  .lp-mes .lp-top-row, .lp-top-row { flex-wrap: wrap; row-gap: 2px; }
+  .lp-top-row > .min-w-0.flex-1 { order: 3; flex-basis: 100%; }
+  .lp-mes .lp-top .lp-top-title, .lp-top .lp-top-title { font-size: calc(15px * var(--fs, 1)); line-height: 1.25; }
+}
+
+/* 25-11-2026 command palette (Ctrl+K) and keyboard keys */
+.lp-palette-back { background: rgba(15, 23, 42, .45); backdrop-filter: blur(2px); animation: lpFade .12s ease-out both; }
+.lp-palette { animation: lpPop .14s ease-out both; }
+.lp-palette input::placeholder { color: #94a3b8; }
+@keyframes lpFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lpPop { from { opacity: 0; transform: translateY(-6px) scale(.985); } to { opacity: 1; transform: none; } }
+.lp-kbd { display: inline-block; min-width: 1.5em; padding: 1px 6px; border: 1px solid #cbd5e1; border-bottom-width: 2px; border-radius: 5px; background: #fff; color: #334155; font: 600 11px/1.5 var(--font-sans, inherit); text-align: center; }
+.lp-kbd-dark { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.35); color: #fff; }
+.lp-top-search { display: none; }
+@media (min-width: 1024px) { .lp-top-search { display: inline-flex; } }
+@media (max-width: 639px) { .lp-hide-xs { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .lp-palette, .lp-palette-back { animation: none; } }
+
+/* ── 25-11-2026 design pass (customer audit): text readable everywhere (WCAG AA 4.5:1), no type under 11 px, finger-size
+      controls on phones, sidebar names end in "…" (whole name on hover) ── */
+:root { --lp-muted: #666666; --lp-ok-ink: #0E6E2E; --lp-warn-ink: #8A5200; }
+.lp-mes { --mes-muted: #666666; }
+.lp-mes .text-slate-400, .lp-std .text-slate-400, .lp-std .text-slate-500 { color: #666666; }
+.text-\[\#777\], .text-\[\#888\] { color: #666666 !important; }
+.lp-mes .text-emerald-700, .lp-mes .text-emerald-800, .lp-std .text-emerald-700, .lp-std .text-emerald-800 { color: #0E6E2E; }
+.lp-mes .text-amber-700, .lp-mes .text-amber-800, .lp-std .text-amber-700, .lp-std .text-amber-800 { color: #8A5200; }
+.lp-mes .lp-side .lp-side-group { font-size: 11.5px !important; }
+.lp-mes .lp-side-count { font-size: 11px !important; }
+.lp-cal-ks { font-size: 10.5px; }
+.lp-mes .lp-side .lp-side-item > span, .lp-mes .lp-side .lp-side-item .truncate { display: block; flex: 1 1 auto; min-width: 0; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+@media (max-width: 767px) {
+  .lp-segbtn, .lp-field, .lp-arrow { min-height: 36px; }
+  main button:not(table *):not(.lp-tight), main select, main input:not([type=checkbox]):not([type=radio]):not([type=range]) { min-height: 36px; }
+  .lp-top-row button, .lp-top-row a { min-height: 36px; min-width: 36px; }
+}
+:focus-visible { outline: 2px solid #2E75B6; outline-offset: 2px; }
+/* 25-11-2026 design pass (2): fixed greens / greys written in the pages, sidebar folder names, phone controls outside <main> */
+.text-\[\#138A36\] { color: #0E6E2E !important; }
+.text-\[\#999\], .text-\[\#999999\] { color: #666666 !important; }
+.lp-mes .lp-side .lp-side-group > span.truncate, .lp-mes .lp-side .lp-side-group .truncate { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+@media (max-width: 767px) {
+  #root button:not(table *):not(nav *):not(.lp-tight):not(svg *), #root select { min-height: 36px; }
+}
+@media (max-width: 767px) { .lp-top-row { padding-top: 6px !important; padding-bottom: 6px !important; } .lp-top-logo { margin-top: 2px; } }
+/* 25-11-2026 review slideshow bar */
+.lp-showprog > i { position: absolute; inset: 0 auto 0 0; width: 0; background: #7DD3FC; border-radius: 9999px; }
+.lp-showprog > i.lp-showfill { animation-name: lpShowFill; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes lpShowFill { from { width: 0; } to { width: 100%; } }
+@media print { .lp-showbar, .lp-palette-back { display: none !important; } }
+
+/* 26-11-2026 test pass: legend words in ink, the square carries the colour */
+.recharts-legend-item-text { color: #374151 !important; }
+.bg-amber-500.text-white { background-color: #B45309 !important; }   /* white words on amber: the darker amber (5 : 1) */
+
+/* 26-11-2026: line tiles of OLE: "Performance Loss" never breaks — "Loss" in a narrow tile, the whole name when it fits */
+.lp-fac .lp-fac-lf { display: none; }
+.lp-fac .lp-fac-ls { display: inline; }
+@container (min-width: 210px) { .lp-fac .lp-fac-lf { display: inline; } .lp-fac .lp-fac-ls { display: none; } }
+.lp-fac-name { font-size: clamp(12px, 7.2cqw, 16px); }
+.lp-fac-val { font-size: clamp(15px, 10cqw, 22px); }
+
+/* 26-11-2026: no page or folder name is cut in the sidebar — a long one goes on a second line */
+.lp-mes .lp-side .lp-side-item > span, .lp-mes .lp-side .lp-side-item .truncate,
+.lp-mes .lp-side .lp-side-group > span.truncate, .lp-mes .lp-side .lp-side-group .truncate {
+  white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: normal !important; word-break: normal !important; line-height: 1.18;
+}
+.lp-mes .lp-side .lp-side-item { height: auto !important; min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+/* 26-11-2026: slimmer sidebar (184 px) — 13 px names, less padding, so every name fits on one line */
+.lp-mes .lp-side .lp-side-item { font-size: 13px !important; gap: 7px !important; padding-left: 6px !important; padding-right: 4px !important; }
+.lp-mes .lp-side .lp-side-leaf { margin-left: 4px !important; width: calc(100% - 4px) !important; }
+.lp-mes .lp-side .lp-side-item svg { width: 15px; height: 15px; }
+.lp-mes .lp-side .lp-side-box { padding-left: 7px !important; }
+.lp-mes .lp-side .lp-side-item > span { letter-spacing: 0 !important; }
+/* 26-11-2026: a folder with one page: a small caption, the page right under it (no folder to open) */
+.lp-mes .lp-side .lp-side-solo { padding-top: 6px; }
+.lp-mes .lp-side .lp-side-cap { padding: 0 10px 2px; font-size: 10.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #8A94A3; }
+.lp-mes .lp-side .lp-side-solo .lp-side-item { margin-left: 2px; width: calc(100% - 2px); }
+
+/* 26-11-2026: folder names in full ("PERFORMANCE" was cut): tighter letters, never an ellipsis */
+.lp-mes .lp-side .lp-side-group .lp-side-gname { letter-spacing: .03em; white-space: nowrap; overflow: visible; font-size: 11px; }
+.lp-mes .lp-side-group { gap: 6px; }
+.lp-mes .lp-side-group .lp-side-count { flex: none; }
+
+/* 26-11-2026: Live lines (Plant overview, all lines) responsive: 2 cards a row only on a wide screen */
+@media (min-width: 1024px) {
+  .lp-live-2 { grid-auto-rows: 360px; }
+  /* two lines (e.g. the C8 login: Line 1 & 2): Line 1 left, Line 2 right, the full height of the screen */
+  .lp-live-2.lp-live-2h { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max(420px, calc(100vh - 178px)); }
+}
+@media (min-width: 1800px) {
+  .lp-live-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 330px; }
+  .lp-live-2.lp-live-2h { grid-auto-rows: max(440px, calc(100vh - 178px)); }
+  .lp-live-2 > .lp-live-wide { grid-column: span 2 / span 2; }
+}
+
+/* 26-11-2026: dashboards — a softer red for numbers that are behind (was a hard dark red) */
+.lp-fac .text-red-700, [aria-label="Performance dashboard"] .text-red-700, [aria-label="Availability dashboard"] .text-red-700, [aria-label="Quality dashboard"] .text-red-700 { color: #D64545; }
+
+/* 26-11-2026: login page — animated hero (moving gradient, grid, glowing orbs, rising hour bars, conveyor) and a glass card */
+.lp-login-hero { background: linear-gradient(125deg, #0B1B3A, #1F3864 35%, #1E4E8C 65%, #0F2A52); background-size: 240% 240%; animation: lpGrad 16s ease infinite; }
+@keyframes lpGrad { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+.lp-login-grid { position: absolute; inset: -40px; background-image: linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px); background-size: 42px 42px; transform: perspective(700px) rotateX(55deg) translateY(30%); transform-origin: bottom; animation: lpGridMove 7s linear infinite; mask-image: linear-gradient(to top, #000, transparent 75%); }
+@keyframes lpGridMove { to { background-position: 0 42px, 0 0; } }
+.lp-login-orb { position: absolute; border-radius: 9999px; filter: blur(60px); opacity: .55; }
+.lp-login-orb1 { width: 340px; height: 340px; background: #38BDF8; top: -90px; right: -60px; animation: lpFloat 11s ease-in-out infinite; }
+.lp-login-orb2 { width: 280px; height: 280px; background: #34D399; bottom: -80px; left: -60px; opacity: .35; animation: lpFloat 13s ease-in-out infinite reverse; }
+@keyframes lpFloat { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(30px, 25px); } }
+.lp-login-live { width: 8px; height: 8px; border-radius: 9999px; background: #34D399; box-shadow: 0 0 0 0 rgba(52,211,153,.7); animation: lpPing 1.6s ease-out infinite; }
+@keyframes lpPing { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.7); } 100% { box-shadow: 0 0 0 10px rgba(52,211,153,0); } }
+.lp-login-shine { background: linear-gradient(90deg, #7DD3FC, #A7F3D0, #7DD3FC); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: lpShine 5s linear infinite; }
+@keyframes lpShine { to { background-position: 200% center; } }
+.lp-login-card { animation: lpRise .8s cubic-bezier(.2,.8,.2,1) both; transform-style: preserve-3d; }
+.lp-login-bar { transform-origin: bottom; animation: lpBar 1.1s cubic-bezier(.2,.8,.2,1) both, lpBreathe 3.2s ease-in-out 1.2s infinite; box-shadow: 0 6px 14px -6px rgba(0,0,0,.45); }
+@keyframes lpBar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes lpBreathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.93); } }
+.lp-login-belt { position: relative; overflow: hidden; background: repeating-linear-gradient(90deg, rgba(255,255,255,.16) 0 10px, rgba(255,255,255,.06) 10px 20px); background-size: 40px 100%; animation: lpBelt 1s linear infinite; }
+@keyframes lpBelt { to { background-position: 40px 0; } }
+.lp-login-box { position: absolute; top: -9px; left: -30px; width: 24px; height: 18px; border-radius: 3px; background: linear-gradient(180deg, #FDE68A, #D97706); box-shadow: 0 3px 6px rgba(0,0,0,.35); animation: lpBox 4.4s linear infinite; }
+@keyframes lpBox { to { left: calc(100% + 30px); } }
+.lp-login-feat { animation: lpRise .7s cubic-bezier(.2,.8,.2,1) both; transition: transform .2s ease, background .2s ease; }
+.lp-login-feat:hover { transform: translateY(-3px) rotateX(6deg); background: rgba(255,255,255,.09); }
+@keyframes lpRise { from { opacity: 0; transform: translateY(18px) rotateX(12deg); } to { opacity: 1; transform: none; } }
+.lp-login-soft { position: absolute; width: 520px; height: 520px; border-radius: 9999px; background: radial-gradient(circle, rgba(46,117,182,.18), transparent 65%); top: -160px; right: -160px; animation: lpFloat 12s ease-in-out infinite; }
+.lp-login-form { animation: lpCard .7s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes lpCard { from { opacity: 0; transform: perspective(900px) translateY(24px) rotateX(10deg); } to { opacity: 1; transform: none; } }
+.lp-login-form input:focus { box-shadow: 0 0 0 4px rgba(46,117,182,.15); }
+.lp-login-btn { background: linear-gradient(90deg, #1F3864, #2E75B6, #1F3864); background-size: 200% auto; box-shadow: 0 10px 24px -10px rgba(31,56,100,.7); transition: background-position .5s ease, transform .15s ease, box-shadow .2s ease; }
+.lp-login-btn:hover:not(:disabled) { background-position: right center; transform: translateY(-1px); box-shadow: 0 14px 28px -10px rgba(31,56,100,.8); }
+.lp-login-btn:active:not(:disabled) { transform: translateY(0); }
+.lp-login-spin { width: 18px; height: 18px; border-radius: 9999px; border: 2.5px solid rgba(255,255,255,.4); border-top-color: #fff; animation: lpSpin .8s linear infinite; }
+@keyframes lpSpin { to { transform: rotate(360deg); } }
+.lp-login-shake { animation: lpShake .4s ease; }
+@keyframes lpShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .lp-login *, .lp-login-hero { animation: none !important; } }
+
+/* login page: classes not in the prebuilt Tailwind CSS */
+.bg-emerald-400\/10 { background-color: rgba(52,211,153,.1); }
+.bg-white\/\[\.05\] { background-color: rgba(255,255,255,.05); }
+.border-emerald-300\/40 { border-color: rgba(110,231,183,.4); }
+.disabled\:opacity-70:disabled { opacity: .7; }
+.from-sky-400\/30 { --tw-gradient-from: rgba(56,189,248,.3); --tw-gradient-to: rgba(56,189,248,0); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.to-indigo-400\/20 { --tw-gradient-to: rgba(129,140,248,.2); }
+.h-12 { height: 3rem; }
+.h-28 { height: 7rem; }
+.mt-7 { margin-top: 1.75rem; }
+.rounded-t-md { border-top-left-radius: .375rem; border-top-right-radius: .375rem; }
+.shadow-\[0_20px_60px_-20px_rgba\(31\,56\,100\,\.35\)\] { box-shadow: 0 20px 60px -20px rgba(31,56,100,.35); }
+.text-sky-100\/70 { color: rgba(224,242,254,.7); }
+.transition-shadow { transition: box-shadow .15s ease; }
+@media (min-width: 1024px) {
+  .lg\:flex-col { flex-direction: column; }
+  .lg\:justify-between { justify-content: space-between; }
+  .lg\:grid-cols-\[minmax\(0\,1\.1fr\)_minmax\(0\,1fr\)\] { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); }
+}
+
+/* login: rounded shapes (the MES look squares boxes elsewhere) */
+.lp-login .lp-login-form { border-radius: 18px !important; }
+.lp-login .lp-login-card { border-radius: 16px !important; }
+.lp-login .lp-login-feat { border-radius: 12px !important; }
+.lp-login .lp-login-feat > span:first-child { border-radius: 10px !important; }
+.lp-login input, .lp-login .lp-login-btn { border-radius: 12px !important; }
+.lp-login .lp-login-btn { min-height: 48px; }
+.lp-login .rounded-full { border-radius: 9999px !important; }
+.lp-login .lp-login-bar { border-radius: 6px 6px 0 0 !important; }
+.lp-login [role="alert"], .lp-login [role="status"] { border-radius: 10px !important; }
+
+/* 26-11-2026: login — parallax, particles, 3D washing machine, counters, glowing card border */
+.lp-login-hero > .relative.z-10:nth-child(n) { will-change: transform; }
+.lp-login-card { transform: perspective(900px) rotateY(calc(var(--tx, 0) * 6deg)) rotateX(calc(var(--ty, 0) * -5deg)); transition: transform .25s ease-out; }
+.lp-login-dot { position: absolute; bottom: -10px; border-radius: 9999px; background: rgba(186,230,253,.75); box-shadow: 0 0 8px rgba(125,211,252,.9); animation: lpDot linear infinite; }
+@keyframes lpDot { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: .9; } 100% { transform: translateY(-105vh); opacity: 0; } }
+.lp-login-stat { animation: lpRise .7s cubic-bezier(.2,.8,.2,1) both; }
+.lp-wm-wrap { position: absolute; right: 7%; top: 13%; z-index: 5; width: 190px; height: 230px; perspective: 900px; animation: lpWmFloat 6s ease-in-out infinite; }
+@keyframes lpWmFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -14px; } }
+.lp-wm { position: relative; width: 150px; height: 180px; margin: 0 auto; transform-style: preserve-3d; transform: rotateX(calc(-8deg + var(--ty, 0) * -8deg)) rotateY(calc(-24deg + var(--tx, 0) * 18deg)); transition: transform .3s ease-out; }
+.lp-wm-front, .lp-wm-side, .lp-wm-top { position: absolute; border-radius: 14px; }
+.lp-wm-front { inset: 0; transform: translateZ(55px); background: linear-gradient(160deg, #FFFFFF, #DCE6F2); box-shadow: inset 0 -6px 14px rgba(31,56,100,.12); }
+.lp-wm-side { top: 0; right: 0; width: 110px; height: 180px; transform-origin: right; transform: rotateY(90deg) translateX(55px) translateZ(0); background: linear-gradient(90deg, #B9C7DA, #8FA3BF); }
+.lp-wm-side { right: auto; left: 150px; transform-origin: left; transform: rotateY(90deg) translateZ(0) translateX(-55px); }
+.lp-wm-top { left: 0; top: 0; width: 150px; height: 110px; transform-origin: top; transform: rotateX(90deg) translateZ(0) translateY(-55px); background: linear-gradient(180deg, #F1F5FA, #C9D6E6); }
+.lp-wm-panel { height: 34px; margin: 8px 10px 0; border-radius: 8px; background: linear-gradient(180deg, #E8EEF6, #D2DCEA); display: flex; align-items: center; gap: 8px; padding: 0 8px; }
+.lp-wm-led { width: 8px; height: 8px; border-radius: 9999px; background: #34D399; box-shadow: 0 0 8px #34D399; animation: lpPing 1.6s ease-out infinite; }
+.lp-wm-knob { width: 18px; height: 18px; border-radius: 9999px; background: radial-gradient(circle at 35% 35%, #FFFFFF, #94A3B8); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.lp-wm-screen { margin-left: auto; font: 700 11px ui-monospace, monospace; color: #34D399; background: #0B1B3A; padding: 2px 6px; border-radius: 4px; }
+.lp-wm-door { position: relative; width: 108px; height: 108px; margin: 14px auto 0; border-radius: 9999px; background: radial-gradient(circle, #CBD5E1 60%, #94A3B8 62%, #E2E8F0 70%); box-shadow: 0 4px 10px rgba(31,56,100,.25), inset 0 0 0 6px #E2E8F0; overflow: hidden; }
+.lp-wm-drum { position: absolute; inset: 12px; border-radius: 9999px; background: radial-gradient(circle at 50% 50%, #1E3A8A, #0B1B3A); animation: lpSpin 1.6s linear infinite; }
+.lp-wm-drum span { position: absolute; width: 34px; height: 20px; border-radius: 50% 40% 50% 40%; top: 50%; left: 50%; }
+.lp-wm-drum span:nth-child(1) { background: #F59E0B; transform: translate(-50%, -110%) rotate(20deg); }
+.lp-wm-drum span:nth-child(2) { background: #38BDF8; transform: translate(-10%, -10%) rotate(-30deg); }
+.lp-wm-drum span:nth-child(3) { background: #F472B6; transform: translate(-95%, 0%) rotate(60deg); }
+.lp-wm-glass { position: absolute; inset: 12px; border-radius: 9999px; background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,0) 45%); }
+.lp-wm-shadow { width: 150px; height: 18px; margin: 10px auto 0; border-radius: 9999px; background: radial-gradient(ellipse, rgba(0,0,0,.45), transparent 70%); animation: lpWmShadow 6s ease-in-out infinite; }
+@keyframes lpWmShadow { 0%, 100% { transform: scale(1); opacity: .8; } 50% { transform: scale(.85); opacity: .5; } }
+@media (max-width: 1400px) { .lp-wm-wrap { transform: scale(.78); transform-origin: top right; right: 4%; } }
+@media (max-height: 760px) { .lp-wm-wrap { display: none; } }
+.lp-login-glow { position: relative; border-radius: 20px; padding: 2px; background: conic-gradient(from var(--a, 0deg), #2E75B6, #34D399, #7DD3FC, #6366F1, #2E75B6); animation: lpGlow 6s linear infinite; box-shadow: 0 25px 60px -25px rgba(46,117,182,.55); }
+@property --a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@keyframes lpGlow { to { --a: 360deg; } }
+.lp-login .lp-login-glow > .lp-login-form { border: 0 !important; background: #fff; }
+.lp-login-stat:hover { transform: translateY(-2px); background: rgba(255,255,255,.12); }
+@media (prefers-reduced-motion: reduce) { .lp-login-dot, .lp-wm-drum, .lp-wm-wrap, .lp-login-glow { animation: none !important; } }
+.lp-login .lp-login-stat { border-radius: 12px !important; transition: transform .2s ease, background .2s ease; }
+@media (max-width: 1700px) { .lp-wm-wrap { transform: scale(.6) !important; transform-origin: top right; right: 2% !important; top: 14% !important; } }
+@media (max-width: 1250px) { .lp-wm-wrap { display: none; } }
+
+/* 27-11-2026 How it is calculated: Print / Save as PDF (whole page or one section) */
+.lp-print-only { display: none; }
+@media print {
+  .lp-print-only { display: block !important; }
+  .lp-fx-ph-t { font-size: 18px; font-weight: 800; color: #0F172A; }
+  .lp-fx-ph-s { font-size: 11px; color: #475569; margin: 2px 0 8px; padding-bottom: 6px; border-bottom: 2px solid #1D4ED8; }
+  .lp-fx { gap: 8px !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .lp-fx .lp-card { box-shadow: none !important; padding: 10px 12px !important; border-color: #CBD5E1 !important; height: auto !important; }
+  .lp-fx .lp-card-head, .lp-fx .lp-fx-item, .lp-fx tr { break-inside: avoid; page-break-inside: avoid; }
+  .lp-fx .lp-card-head { break-after: avoid; page-break-after: avoid; }
+  .lp-fx .lp-fx-grid { display: block !important; column-count: 2; column-gap: 10px; }
+  .lp-fx .lp-fx-grid > section { display: block; margin-bottom: 10px; }
+  .lp-fx-printing .lp-fx-grid:has(> section:only-child) { column-count: 1; }
+  .lp-fx table { min-width: 0 !important; }
+  .lp-fx .xl\:grid-cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  /* only the page itself: no filter bar, toast, footer or side panel around it */
+  body:has(.lp-fx) :not(:has(.lp-fx)):not(.lp-fx):not(.lp-fx *) { display: none !important; }
+  body:has(.lp-fx) :has(.lp-fx) { position: static !important; overflow: visible !important; height: auto !important; max-height: none !important; padding: 0 !important; margin: 0 !important; border: 0 !important; box-shadow: none !important; background: #fff !important; }
+}
+
+/* 27-11-2026 Stage-wise FPY: a stage row opens its details */
+.lp-stage-row:focus-visible { outline: 2px solid #2563EB; outline-offset: -2px; background: #EFF6FF; }
+@media (min-width: 640px) { .lp-stage-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; } }
+
+/* 27-11-2026: all four lines together on one screen (2 × 2) from 1024 px — each card half the screen high */
+@media (min-width: 1024px) {
+  .lp-live-2:not(.lp-live-2h) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max(300px, calc((100vh - 186px) / 2)); }
+  .lp-live-2:not(.lp-live-2h) > .lp-live-wide { grid-column: span 2 / span 2; }
+}
+
+/* 27-11-2026: dashboards — the KPI cards in one row (from 1024 px) and a premium card look */
+@media (min-width: 1024px) {
+  .lp-kpis { grid-template-columns: none !important; grid-auto-flow: column !important; grid-auto-columns: minmax(0, 1fr) !important; }
+  .lp-kpis > * { grid-column: auto !important; }
+}
+.lp-tile {
+  position: relative; overflow: hidden; border-radius: 14px !important; border: 1px solid #E3E8F0 !important;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 100%) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 6px 18px -6px rgba(15, 23, 42, .10) !important;
+  padding: 14px 14px 12px !important; transition: transform .16s ease, box-shadow .16s ease;
+}
+.lp-tile::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #1F3864 0%, #2E75B6 55%, #6FB1E8 100%); }
+.lp-tile::after { content: ''; position: absolute; right: -26px; top: -26px; width: 78px; height: 78px; border-radius: 9999px; background: radial-gradient(circle, rgba(46, 117, 182, .08) 0%, rgba(46, 117, 182, 0) 70%); pointer-events: none; }
+.lp-tile:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(15, 23, 42, .05), 0 14px 28px -10px rgba(15, 23, 42, .18) !important; }
+.lp-tile > div:first-child { text-transform: uppercase; letter-spacing: .07em; font-size: calc(11.5px * var(--fs, 1)) !important; font-weight: 800 !important; color: #5B6B82 !important; }
+.lp-tile > div:nth-child(2) { margin-top: 6px !important; letter-spacing: -.01em; }
+@media (min-width: 1024px) and (max-width: 1500px) {
+  .lp-kpis .lp-tile > div:nth-child(2).text-fs-28 { font-size: calc(23px * var(--fs, 1)) !important; }
+}
+@media print { .lp-tile { box-shadow: none !important; } .lp-tile::after { display: none; } }
+
+/* 27-11-2026: dashboard KPI cards — only the name and the number (the small line under it taken off, as asked) */
+.lp-kpis .lp-tile > div:nth-child(3):last-child { display: none !important; }
+.lp-kpis .lp-tile { display: flex; flex-direction: column; justify-content: center; min-height: 86px; }
+
+/* 27-11-2026: a factor clicked — its own meter beside its figures */
+@media (min-width: 768px) { .lp-kpi-only { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr); } }
+
+/* 27-11-2026: the login page fits the screen (never cut / scrolled) — the left side gets more compact on a short screen */
+@media (min-width: 1024px) {
+  .lp-login-fit { height: 100vh; min-height: 0 !important; overflow: hidden; }
+  .lp-login-fit .lp-login-hero { height: 100vh; padding-top: clamp(16px, 3.2vh, 40px) !important; padding-bottom: clamp(14px, 2.6vh, 40px) !important; }
+  .lp-login-fit > div:last-child { height: 100vh; overflow-y: auto; }
+}
+@media (min-width: 1024px) and (max-height: 900px) {
+  .lp-login-h2 { font-size: 34px !important; margin-top: 10px !important; }
+  .lp-login-lead { margin-top: 8px !important; font-size: 15px !important; }
+  .lp-login-stats { margin-top: 12px !important; }
+  .lp-login-chart { margin-top: 14px !important; padding: 12px !important; }
+  .lp-login-bars { height: 84px !important; }
+  .lp-login-feats { margin-top: 14px !important; gap: 8px !important; }
+  .lp-login-feats > li { padding: 8px !important; }
+}
+@media (min-width: 1024px) and (max-height: 760px) {
+  .lp-login-feats { display: none !important; }
+  .lp-login-h2 { font-size: 30px !important; }
+  .lp-login-bars { height: 70px !important; }
+}
+@media (min-width: 1024px) and (max-height: 600px) {
+  .lp-login-chart, .lp-wm-wrap { display: none !important; }
+}
+
+/* 27-11-2026: Availability dashboard — everything in one view (no blank space, each card scrolls inside) */
+@media (min-width: 1280px) {
+  .lp-adash { display: grid !important; gap: 10px !important; grid-template-columns: minmax(0, 5fr) minmax(0, 3.2fr) minmax(0, 4.3fr);
+    grid-template-rows: auto minmax(0, 0.9fr) minmax(0, 1.1fr); grid-template-areas: "tiles tiles tiles" "reasons dept lines" "reasons dept models";
+    height: max(560px, calc(100vh - 182px)); }
+  .lp-adash > .lp-kpis { grid-area: tiles; }
+  .lp-adash > .lp-ad-wrap { display: contents !important; }
+  .lp-adash .lp-ad-reasons { grid-area: reasons; }
+  .lp-adash .lp-ad-dept { grid-area: dept; }
+  .lp-adash .lp-ad-lines { grid-area: lines; }
+  .lp-adash .lp-ad-models { grid-area: models; }
+  .lp-adash .lp-ad-reasons, .lp-adash .lp-ad-dept, .lp-adash .lp-ad-lines, .lp-adash .lp-ad-models {
+    min-height: 0; overflow: auto; margin: 0 !important; scrollbar-width: thin; }
+  .lp-adash .lp-ad-lines table th, .lp-adash .lp-ad-lines table td { padding: 5px 6px !important; font-size: calc(12.5px * var(--fs, 1)); }
+  .lp-adash .lp-ad-reasons [role="listitem"] { padding-top: 1px !important; padding-bottom: 1px !important; }
+  .lp-adash .lp-ad-dept svg[aria-label="Share chart"] { width: 150px !important; height: 150px !important; }
+  .lp-adash .lp-ad-dept > div:nth-child(2) { flex-direction: column; align-items: stretch; }
+  .lp-adash .lp-ad-dept > div:nth-child(2) > svg { align-self: center; }
+  .lp-adash .lp-kpis .lp-tile { min-height: 74px; padding-top: 10px !important; padding-bottom: 8px !important; }
+}
+.lp-adash .lp-ad-reasons, .lp-adash .lp-ad-dept, .lp-adash .lp-ad-lines, .lp-adash .lp-ad-models { box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 22px -12px rgba(15,23,42,.16); border-color: #E3E8F0; }
+
+/* 27-11-2026: Performance dashboard — one view for management */
+@media (min-width: 1280px) {
+  .lp-pdash { display: grid !important; gap: 10px !important; grid-template-columns: minmax(0, 4.6fr) minmax(0, 7.4fr);
+    grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "tiles tiles" "var lines" "var models";
+    height: max(560px, calc(100vh - 182px)); }
+  .lp-pdash > .lp-kpis { grid-area: tiles; }
+  .lp-pdash > .lp-ad-wrap { display: contents !important; }
+  .lp-pdash .lp-pd-var { grid-area: var; display: flex; flex-direction: column; }
+  .lp-pdash .lp-pd-var .lp-pd-varlist { max-height: none !important; flex: 1 1 0; min-height: 0; }
+  .lp-pdash .lp-ad-lines { grid-area: lines; }
+  .lp-pdash .lp-pd-models { grid-area: models; display: flex; flex-direction: column; }
+  .lp-pdash .lp-pd-models .lp-pd-modtable { max-height: none !important; flex: 1 1 0; min-height: 0; }
+  .lp-pdash:has(.lp-pd-reasons) { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "tiles tiles" "var lines" "reasons models"; }
+  .lp-pdash .lp-pd-reasons { grid-area: reasons; min-height: 0; overflow: auto; margin: 0 !important; }
+  .lp-pdash .lp-pd-var, .lp-pdash .lp-ad-lines, .lp-pdash .lp-pd-models { min-height: 0; overflow: auto; margin: 0 !important; }
+  .lp-pdash .lp-ad-lines table th, .lp-pdash .lp-ad-lines table td, .lp-pdash .lp-pd-models table th, .lp-pdash .lp-pd-models table td { padding: 4px 6px !important; font-size: calc(12.5px * var(--fs, 1)); white-space: nowrap; }
+  .lp-pdash .lp-kpis .lp-tile, .lp-adash .lp-kpis .lp-tile { min-height: 74px; padding-top: 10px !important; padding-bottom: 8px !important; }
+  .lp-adash { grid-template-columns: minmax(0, 4.2fr) minmax(0, 3fr) minmax(0, 5.3fr) !important; }
+  .lp-adash .lp-ad-lines table th, .lp-adash .lp-ad-lines table td { white-space: nowrap; }
+}
+.lp-pdash .lp-pd-var, .lp-pdash .lp-ad-lines, .lp-pdash .lp-pd-models { box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 22px -12px rgba(15,23,42,.16); border-color: #E3E8F0; }
+
+/* 27-11-2026: Live lines — only the line cards, always one screen (no scrolling), on any screen height */
+@media (min-width: 1024px) {
+  .lp-live-2.lp-live-2h { grid-auto-rows: max(330px, calc(100vh - 178px)) !important; }
+  .lp-live-2:not(.lp-live-2h) { grid-auto-rows: max(240px, calc((100vh - 186px) / 2)) !important; }
+}
+
+/* 27-11-2026: Availability one view — even, tidy columns */
+@media (min-width: 1280px) {
+  .lp-adash { grid-template-columns: minmax(0, 4.4fr) minmax(0, 3fr) minmax(0, 5fr) !important; grid-template-rows: auto minmax(0, 0.8fr) minmax(0, 1.2fr) !important; }
+  .lp-adash .lp-ad-reasons [role="listitem"], .lp-adash .lp-ad-reasons .grid.uppercase { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 3.6rem 2.8rem !important; }
+  .lp-adash .lp-ad-reasons [role="listitem"] > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lp-adash .lp-ad-lines table { table-layout: auto; width: 100%; }
+  .lp-adash .lp-ad-lines table th, .lp-adash .lp-ad-lines table td { white-space: nowrap; }
+  .lp-adash .lp-ad-lines table td:nth-last-child(-n+2), .lp-adash .lp-ad-lines table th:nth-last-child(-n+2) { white-space: normal; }
+  .lp-adash .lp-ad-lines > div { overflow-x: hidden !important; }
+  .lp-adash .lp-ad-dept svg[aria-label="Share chart"] { width: 128px !important; height: 128px !important; }
+  .lp-adash .lp-ad-dept > div:nth-child(2) { gap: 10px; }
+  .lp-adash .lp-ad-reasons, .lp-adash .lp-ad-dept, .lp-adash .lp-ad-lines, .lp-adash .lp-ad-models { scrollbar-width: none; }
+  .lp-adash .lp-ad-reasons:hover, .lp-adash .lp-ad-dept:hover, .lp-adash .lp-ad-lines:hover, .lp-adash .lp-ad-models:hover { scrollbar-width: thin; }
+  .lp-adash .lp-ad-reasons::-webkit-scrollbar, .lp-adash .lp-ad-models::-webkit-scrollbar, .lp-adash .lp-ad-dept::-webkit-scrollbar, .lp-adash .lp-ad-lines::-webkit-scrollbar { width: 6px; height: 6px; }
+  .lp-adash .lp-ad-reasons::-webkit-scrollbar-thumb, .lp-adash .lp-ad-models::-webkit-scrollbar-thumb, .lp-adash .lp-ad-dept::-webkit-scrollbar-thumb, .lp-adash .lp-ad-lines::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 6px; }
+  .lp-adash .lp-ad-models [role="listitem"] { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 7rem !important; }
+  .lp-adash .lp-ad-models [role="listitem"] > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+@media (min-width: 1280px) { .lp-adash { grid-template-rows: auto auto minmax(0, 1fr) !important; } .lp-adash .lp-ad-lines { max-height: 46vh; } }
+
+/* 27-11-2026 CAPA tracker */
+@media (min-width:1280px){.lp-ctrack-grid{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr)}}
+.lp-ct-cell:hover{box-shadow:0 0 0 2px #93c5fd}
+
+/* 27-11-2026 Daily CAPA: a field filled by itself */
+.lp-autofill{background:#f0f9ff!important;border-color:#7dd3fc!important}
+
+/* 27-11-2026 CAPA verification */
+.lp-amber-solid{background:#b45309}
+
+/* 27-11-2026 CAPA loop */
+.lp-loop{display:flex;align-items:stretch;gap:6px;overflow-x:auto}
+.lp-loop-step{flex:1 1 0;min-width:150px;display:flex;flex-direction:column;gap:6px}
+.lp-loop-box{flex:1;text-align:left;border:1px solid #cbd5e1;border-radius:12px;background:linear-gradient(180deg,#fff,#f1f5f9);padding:8px 10px;transition:box-shadow .15s,border-color .15s}
+.lp-loop-box:hover{border-color:#60a5fa}
+.lp-loop-on{border-color:#1d4ed8!important;box-shadow:0 0 0 2px #93c5fd}
+.lp-loop-side{border:1px solid transparent;border-radius:8px;padding:3px 8px;text-align:left;font-size:12px;font-weight:700}
+.lp-loop-arrow{align-self:center;flex:0 0 auto}
+
+/* 27-11-2026 Daily CAPA: one card per defect, the save bar stays in view */
+.lp-capa-card{background:#fff;border:1px solid #e2e8f0;border-left:4px solid #94a3b8;border-radius:12px;padding:10px 12px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.lp-capa-dirty{border-left-color:#d97706}
+.lp-capa-saved{border-left-color:#059669}
+.lp-capa-head{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 18px;padding-bottom:8px;border-bottom:1px dashed #e2e8f0}
+.lp-capa-no{display:grid;place-items:center;width:28px;height:28px;border-radius:999px;background:#1F3864;color:#fff;font-weight:800;font-size:13px;flex:0 0 auto}
+.lp-capa-fact{min-width:70px}
+.lp-capa-form{display:grid;grid-template-columns:minmax(200px,0.8fr) minmax(260px,1.2fr) minmax(280px,1.4fr);gap:12px;padding-top:8px}
+@media (max-width:1100px){.lp-capa-form{grid-template-columns:1fr 1fr}.lp-capa-form>.lp-capa-col:last-child{grid-column:1/-1}}
+@media (max-width:700px){.lp-capa-form{grid-template-columns:1fr}}
+.lp-capa-col{display:flex;flex-direction:column;gap:6px;min-width:0;border:0;margin:0;padding:0}
+.lp-capa-lbl{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:800;color:#334155;text-transform:none}
+.lp-capa-miss{border-color:#dc2626!important;background:#fef2f2!important}
+.lp-capa-bar{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;background:rgba(255,255,255,.97);border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 -4px 12px rgba(15,23,42,.08)}
+
+.lp-capa-lbl input,.lp-capa-lbl textarea,.lp-capa-lbl select,.lp-capa-col input{font-weight:500}
+.lp-capa-col legend.lp-capa-lbl{flex-direction:row;gap:8px;margin-bottom:2px}
+
+/* 27-11-2026 Live: models today — no %, running model badge, cleaner rows */
+.lp-run-badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;background:#059669;color:#fff;font:800 10px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.06em;padding:3px 7px;vertical-align:middle}
+.lp-run-badge::before{content:'';width:6px;height:6px;border-radius:999px;background:#bbf7d0;animation:lpRunDot 1.2s ease-in-out infinite}
+@keyframes lpRunDot{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.lp-run-badge::before{animation:none}}
+.lp-mrow{border-left:3px solid transparent;transition:background .2s}
+.lp-mrow-on{border-left-color:#10b981}
+
+/* 27-11-2026 TV line: Target · Actual · Achieved table */
+.lp-tvt{display:grid;grid-template-columns:minmax(0,1.1fr) repeat(3,minmax(0,1fr));grid-template-rows:auto repeat(3,minmax(0,1fr)) auto;min-height:0;min-width:0;overflow:hidden;border-radius:12px}
+.lp-tvt-h{display:flex;align-items:center;padding:6px 12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.lp-tvt-c{display:flex;align-items:center;justify-content:center;min-width:0}
+.lp-tvt-lab{display:flex;align-items:center;padding:0 12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden}
+.lp-tvt-line{border-bottom:1px solid rgba(255,255,255,.1)}
+.lp-tvt-t{font-weight:700;white-space:nowrap}
+.lp-tvt-a{font-weight:800;white-space:nowrap;line-height:1}
+.lp-tvt-pill{border-radius:999px;padding:2px 12px;color:#fff;font-family:ui-monospace,monospace;font-weight:800;line-height:1.1;white-space:nowrap}
+.lp-tvt-foot{grid-column:1/-1;padding:4px 12px;font-weight:700}
+
+/* 27-11-2026 Hourly matrix: calmer look — soft tint + thin border, dark number, % in its band colour */
+.lp-hm .hm2-cell, .lp-hm .hm2-click:hover { box-shadow: none; }
+.lp-hm .hm2-cell { border: 1px solid transparent !important; border-radius: 7px; }
+.lp-hm .hm2-click:hover { box-shadow: 0 0 0 2px #1F3864 !important; }
+.lp-hm .hm2-sel { box-shadow: 0 0 0 2px #1F3864, 0 0 0 4px #fff !important; }
+.lp-hm .hm2-pc small { font-size: .78em; margin-left: 1px; opacity: .85; }
+.lp-hm tbody tr:hover td.hm2-td { background: #F8FAFC; }
+.lp-hm thead th.hm2-h { background: #F1F5F9; color: #1F3864; }
+.lp-hm thead th.hm2-today { background: #1F3864; color: #fff; }
+
+/* 27-11-2026 dashboards polish: wider tables, single-line names, no empty gaps */
+@media (min-width: 1280px) {
+  .lp-pdash { grid-template-columns: minmax(0, 3.9fr) minmax(0, 8.1fr) !important; }
+  .lp-pdash .lp-ad-lines table td:last-child, .lp-pdash .lp-ad-lines table th:last-child { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+  .lp-pdash .lp-pd-models table td, .lp-pdash .lp-pd-models table th { padding: 4px 5px !important; }
+  .lp-adash .lp-ad-models [role="listitem"] { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 8.6rem !important; }
+  .lp-adash .lp-ad-models [role="listitem"] > *:last-child { white-space: nowrap; }
+  .lp-adash .lp-ad-dept > div:nth-child(2) { justify-content: flex-start !important; gap: 14px !important; }
+}
+.lp-pdash .lp-pd-var [role="listitem"]:nth-child(odd), .lp-adash .lp-ad-models [role="listitem"]:nth-child(odd) { background: #F8FAFC; }
+.lp-pdash .lp-pd-var [role="listitem"]:hover, .lp-adash .lp-ad-models [role="listitem"]:hover { background: #EFF6FF; }
+
+/* 27-11-2026 TV table: sizes follow the table's width (never cut); plain px first for TV browsers without cqw */
+.lp-tvt { container-type: inline-size; grid-template-columns: minmax(0,1.15fr) repeat(3,minmax(0,1fr)) !important; }
+.lp-tvt-fh { font-size: calc(15px * var(--fs-tv,1)); font-size: calc(min(17px, 3.1cqw) * var(--fs-tv,1)); padding-left: 8px !important; padding-right: 8px !important; }
+.lp-tvt-fl { font-size: calc(19px * var(--fs-tv,1)); font-size: calc(min(22px, 3.9cqw) * var(--fs-tv,1)); white-space: normal !important; line-height: 1.05; padding: 0 10px !important; }
+.lp-tvt-ft { font-size: calc(30px * var(--fs-tv,1)); font-size: calc(min(36px, 6.4cqw) * var(--fs-tv,1)); }
+.lp-tvt-fa { font-size: calc(40px * var(--fs-tv,1)); font-size: calc(min(52px, 8.6cqw) * var(--fs-tv,1)); }
+.lp-tvt-fp { font-size: calc(22px * var(--fs-tv,1)); font-size: calc(min(28px, 4.4cqw) * var(--fs-tv,1)); padding: 2px 8px !important; }
+
+/* 28-11-2026: many models in one defect row — top 6, then "+ N more" (scroll box when opened) */
+.lp-models-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 2px 0; }
+.lp-models-list { display: flex; flex-wrap: wrap; column-gap: 14px; row-gap: 2px; }
+.lp-models-list.lp-models-open { max-height: 220px; overflow-y: auto; padding-right: 4px; }
+.lp-model-chip { white-space: nowrap; }
+.lp-models-more { font-size: 12px; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 999px; padding: 1px 10px; cursor: pointer; white-space: nowrap; }
+.lp-models-more:hover { background: #dbeafe; }
+@media (max-width: 900px) { .lp-model-chip { white-space: normal; } .lp-models-list { column-gap: 10px; } }
+
+/* 28-11-2026: Efficiency formulas — printed on its own: the table, colours kept, nothing else of the page */
+@media print {
+  .lp-formula-page > *:not(#ov-formulas) { display: none !important; }
+  #ov-formulas { border: 0 !important; box-shadow: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #ov-formulas tr { break-inside: avoid; page-break-inside: avoid; }
+  #ov-formulas .overflow-x-auto { overflow: visible !important; }
+}
+
+@media print {
+  .lp-status { display: none !important; }
+  .lp-formula-page #ov-formulas table { font-size: 11px; }
+  .lp-formula-page #ov-formulas td, .lp-formula-page #ov-formulas th { padding-top: 3px !important; padding-bottom: 3px !important; }
+}
+
+@media print { .lp-formula-page #ov-formulas > div:nth-child(2) { display: none !important; } .lp-formula-page #ov-formulas > p { padding-top: 4px !important; padding-bottom: 0 !important; } }
+
+/* 30-11-2026: Power BI look for the dashboards (.lp-pbi) — flat white visuals on a soft canvas, status stripe and sparkline
+   on every KPI card, a clean visual header (title + grey subtitle), data bars in the tables */
+.lp-pbi { --pbi-line: #E1E5EB; --pbi-head: #F3F5F8; }
+.lp-kpis .lp-tile > .lp-tsub { display: none !important; }
+.lp-pbi .lp-tile { border-radius: 10px !important; background: #FFFFFF !important; border: 1px solid var(--pbi-line) !important;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06) !important; padding: 10px 12px 8px 16px !important; justify-content: flex-start !important; }
+.lp-pbi .lp-tile::after { display: none; }
+.lp-pbi .lp-tile::before { inset: 0 auto 0 0; width: 4px; height: auto; background: #2E75B6; }
+.lp-pbi .lp-tile.lp-st-good::before { background: #16A34A; }
+.lp-pbi .lp-tile.lp-st-warn::before { background: #D97706; }
+.lp-pbi .lp-tile.lp-st-bad::before { background: #DC2626; }
+.lp-pbi .lp-tile:hover { transform: none; box-shadow: 0 4px 12px -2px rgba(16, 24, 40, .12) !important; }
+.lp-pbi .lp-tile > div:first-child { font-size: calc(11px * var(--fs, 1)) !important; color: #605E5C !important; letter-spacing: .06em; }
+.lp-pbi .lp-tile > div:nth-child(2) { margin-top: 2px !important; }
+.lp-spark { display: block; width: 100%; height: 26px; margin-top: 4px; overflow: visible; }
+.lp-pbi > section, .lp-pbi .lp-ad-wrap > section, .lp-pbi .lp-ad-reasons, .lp-pbi .lp-ad-dept, .lp-pbi .lp-ad-lines, .lp-pbi .lp-ad-models,
+.lp-pbi .lp-pd-var, .lp-pbi .lp-pd-models, .lp-pbi .lp-pd-reasons {
+  border-radius: 10px !important; border: 1px solid var(--pbi-line) !important; background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06) !important; }
+.lp-vh { display: flex; flex-direction: column; gap: 1px; padding-bottom: 8px; margin-bottom: 8px !important; border-bottom: 1px solid #EEF1F5; }
+.lp-vh-t { letter-spacing: .01em; line-height: 1.2; }
+.lp-vh-s { line-height: 1.25; }
+.lp-pbi table thead th { background: var(--pbi-head) !important; color: #323130 !important; border-bottom: 2px solid #C8CED8 !important; font-weight: 800; }
+.lp-pbi table tbody tr:nth-child(even) td { background: #FAFBFC; }
+.lp-pbi table tbody tr:hover td { background: #EEF5FC !important; }
+.lp-dbar { position: relative; display: inline-flex; justify-content: flex-end; min-width: 64px; width: 100%; padding: 1px 3px; border-radius: 3px; }
+.lp-dbar-fill { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; opacity: .28; }
+.lp-dbar-div::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #CBD5E1; }
+.lp-dbar-val { position: relative; z-index: 1; }
+@media print { .lp-dbar-fill { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* 30-11-2026: Availability one view — no blank space: every reason / department listed (card scrolls inside), a larger ring */
+@media (min-width: 1280px) and (min-height: 700px) { .lp-adash .lp-ad-dept svg[aria-label="Share chart"] { width: 168px !important; height: 168px !important; } }
+
+/* 30-11-2026: KPI card number always on ONE line — the font follows the card width (9 cards in a row on a small screen) */
+.lp-pbi .lp-tile { container-type: inline-size; }
+.lp-pbi .lp-tile > div:nth-child(2).font-mono { white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important;
+  font-size: min(calc(28px * var(--fs, 1)), calc(100cqw / 4.7)) !important; line-height: 1.15 !important; }
+.lp-pbi .lp-tile > div:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 30-11-2026: Quality dashboard — stage flow cards, RTY result card, heat cells, pills, navy sheet header */
+.lp-stcard { position: relative; overflow: hidden; border: 1px solid #E1E5EB; border-radius: 10px; background: #fff; padding: 12px 12px 9px; box-shadow: 0 1px 2px rgba(16,24,40,.05); transition: box-shadow .15s ease, border-color .15s ease, transform .15s ease; }
+.lp-stcard::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--st, #2E75B6); }
+.lp-stcard:hover { border-color: #1F3864; box-shadow: 0 6px 16px -6px rgba(16,24,40,.25); transform: translateY(-1px); }
+.lp-stcard-worst { border-color: #FCA5A5; background: linear-gradient(180deg, #FFF5F5 0%, #FFFFFF 60%); }
+.lp-stnum { display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 9999px; background: #1F3864; color: #fff; font-size: 11px; font-weight: 800; }
+.lp-stbadge { border-radius: 9999px; background: #DC2626; color: #fff; font-size: 9.5px; font-weight: 800; letter-spacing: .05em; padding: 1px 7px; }
+.lp-starrow { color: #94A3B8; flex: none; }
+.lp-rtycard { border-radius: 10px; padding: 12px 14px 10px; background: linear-gradient(135deg, #1F3864 0%, #2E75B6 100%); box-shadow: 0 6px 16px -6px rgba(31,56,100,.55); }
+.lp-rtycard.lp-rty-bad { background: linear-gradient(135deg, #7F1D1D 0%, #DC2626 100%); box-shadow: 0 6px 16px -6px rgba(153,27,27,.55); }
+.lp-rtypill { border-radius: 9999px; background: rgba(255,255,255,.2); color: #fff; font-size: 10px; font-weight: 800; padding: 1px 8px; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.lp-pill { display: inline-block; min-width: 62px; border-radius: 9999px; padding: 1px 8px; font-weight: 800; text-align: center; }
+.lp-pill-ok { background: #DCFCE7; color: #166534; }
+.lp-pill-bad { background: #FEE2E2; color: #991B1B; }
+.lp-pbi table.lp-navy-head thead th { background: #1F3864 !important; color: #fff !important; border-bottom: 1px solid rgba(255,255,255,.4) !important; }
+.lp-pbi table.lp-navy-head thead th.lp-h-target { background: #C55A11 !important; }
+.lp-pbi table.lp-navy-head thead th.lp-h-rty { background: #548235 !important; }
+.lp-pbi table.lp-navy-head tbody tr:nth-child(even) td { background: transparent; }
+.lp-pbi table.lp-navy-head tbody td { border-color: #E5E9F0 !important; }
+.lp-pbi table.lp-sttable tbody td { border-bottom: 1px solid #EEF1F5; }
+@media print { .lp-stcard, .lp-rtycard, .lp-pill { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* 30-11-2026: login — Dixon tagline under the logo, a bigger Live chip, a semi-automatic (twin tub) machine in 3D */
+.lp-login-tagline { font-size: 13px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: rgba(224, 242, 254, .92); }
+.lp-login-livechip .lp-login-live { width: 15px; height: 15px; }
+.lp-login-livechip { font-size: clamp(17px, 1.5vw, 22px) !important; padding: 10px 20px !important; gap: 12px !important; letter-spacing: .08em; border-width: 2px; }
+.lp-wm-wrap { width: 250px; }
+.lp-wm.lp-wm-semi { width: 200px; height: 150px; margin-top: 46px; transform: rotateX(calc(-26deg + var(--ty, 0) * -8deg)) rotateY(calc(-30deg + var(--tx, 0) * 18deg)); }
+.lp-wm-semi .lp-wm-front { border-radius: 10px; }
+.lp-wm-semi .lp-wm-side { left: 200px; height: 150px; border-radius: 10px; }
+.lp-wm-semi .lp-wm-top { width: 200px; border-radius: 10px; display: flex; gap: 8px; padding: 9px; box-sizing: border-box; }
+.lp-wm-lid { position: relative; flex: 1.35; border-radius: 8px; overflow: hidden; background: linear-gradient(135deg, rgba(56,189,248,.55), rgba(30,58,138,.75)); box-shadow: inset 0 0 0 2px rgba(255,255,255,.75), inset 0 0 14px rgba(11,27,58,.5); }
+.lp-wm-lid-spin { flex: 1; background: linear-gradient(135deg, rgba(125,211,252,.5), rgba(30,64,175,.7)); }
+.lp-wm-swirl { position: absolute; inset: 14%; border-radius: 9999px; background: conic-gradient(from 0deg, rgba(255,255,255,.85), rgba(255,255,255,0) 35%, rgba(245,158,11,.85) 50%, rgba(255,255,255,0) 70%, rgba(244,114,182,.8) 85%, rgba(255,255,255,.85)); animation: lpSpin 2.2s linear infinite; }
+.lp-wm-swirl-fast { animation-duration: .7s; inset: 18%; }
+.lp-wm-console { position: absolute; left: 0; top: -34px; width: 200px; height: 36px; border-radius: 9px 9px 0 0; transform: translateZ(-55px); background: linear-gradient(180deg, #F8FAFC, #C9D6E6); display: flex; align-items: center; gap: 12px; padding: 0 14px; box-sizing: border-box; box-shadow: inset 0 -3px 6px rgba(31,56,100,.18); }
+.lp-wm-console .lp-wm-knob { width: 20px; height: 20px; }
+.lp-wm-console .lp-wm-led { margin-left: auto; }
+.lp-wm-strip { margin: 12px 12px 0; height: 22px; border-radius: 6px; background: linear-gradient(90deg, #1F3864, #2E75B6); display: flex; align-items: center; justify-content: space-around; font: 800 10px/1 ui-sans-serif, system-ui; letter-spacing: .14em; color: #E0F2FE; }
+.lp-wm-vent { position: absolute; left: 14px; right: 14px; bottom: 16px; display: grid; gap: 5px; }
+.lp-wm-vent i { display: block; height: 4px; border-radius: 9999px; background: rgba(31,56,100,.16); }
+@media (prefers-reduced-motion: reduce) { .lp-wm-swirl { animation: none !important; } }
+
+/* 30-11-2026: the Dixon tagline under the logo of the sidebar — whole, on one line */
+.lp-side-tag { overflow: visible !important; text-overflow: clip !important; white-space: nowrap; font-size: 10px !important; letter-spacing: .04em !important; }
+
+/* 30-11-2026: the page's live cards — square corners, no room between the panels (as asked) */
+.lp-flatgrid { gap: 3px; }
+.lp-flat { border-radius: 0 !important; box-shadow: none !important; }
+.lp-flat :is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-md) { border-radius: 0 !important; }
+@media (max-width: 767px) {
+  .lp-seg { max-width: 100%; min-width: 0; flex-shrink: 1 !important; overflow-x: auto !important; scrollbar-width: none; }
+  .lp-seg::-webkit-scrollbar { display: none; }
+  .lp-seg > button { flex: 0 0 auto; }
+}
+/* 01-12-2026: the TV (one line on the screen) — the Target / Actual / Achieved table fills its box: sizes follow the box
+   width and the screen height instead of stopping at a fixed pixel size. Each size is written twice: first with screen
+   units (vw / vh — every TV browser knows them; the table is about 30 % of the screen wide), then with the box's own
+   units (cqw) for browsers that have them. The TV stage is drawn at a base width and scaled up (--tv-k), so a size in
+   screen units is divided by that scale. --n = the number of characters, so a 4-digit number still fits its column. */
+.lp-tvt-big .lp-tvt-fh { font-size: calc(min(calc(1.1vw / var(--tv-k, 1)), calc(3vh / var(--tv-k, 1))) * var(--fs-tv,1)); font-size: calc(min(3.6cqw, calc(3vh / var(--tv-k, 1))) * var(--fs-tv,1)); }
+.lp-tvt-big .lp-tvt-fl { font-size: calc(min(calc(1.4vw / var(--tv-k, 1)), calc(3.6vh / var(--tv-k, 1))) * var(--fs-tv,1)); font-size: calc(min(4.6cqw, calc(3.6vh / var(--tv-k, 1))) * var(--fs-tv,1)); }
+.lp-tvt-big .lp-tvt-ft { font-size: calc(min(calc(2.4vw / var(--tv-k, 1)), calc(6.5vh / var(--tv-k, 1)), calc(10.5vw / var(--tv-k, 1)) / var(--n, 3)) * var(--fs-tv,1)); font-size: calc(min(8cqw, calc(6.5vh / var(--tv-k, 1)), 35cqw / var(--n, 3)) * var(--fs-tv,1)); }
+.lp-tvt-big .lp-tvt-fa { font-size: calc(min(calc(3.3vw / var(--tv-k, 1)), calc(8.5vh / var(--tv-k, 1)), calc(10.5vw / var(--tv-k, 1)) / var(--n, 3)) * var(--fs-tv,1)); font-size: calc(min(11cqw, calc(8.5vh / var(--tv-k, 1)), 35cqw / var(--n, 3)) * var(--fs-tv,1)); }
+.lp-tvt-big .lp-tvt-fp { font-size: calc(min(calc(1.7vw / var(--tv-k, 1)), calc(4.6vh / var(--tv-k, 1))) * var(--fs-tv,1)); font-size: calc(min(5.6cqw, calc(4.6vh / var(--tv-k, 1))) * var(--fs-tv,1)); padding: 3px 14px !important; }
+.lp-tvt-big .lp-tvt-foot { font-size: calc(min(calc(0.9vw / var(--tv-k, 1)), calc(2.4vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+/* the TV's Models today list and the Qty of the running model: sizes follow the screen too */
+.lp-tvm-big .lp-tvm-title { font-size: calc(min(calc(1.5vw / var(--tv-k, 1)), calc(3.2vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+.lp-tvm-big .lp-tvm-name { font-size: calc(min(calc(1.45vw / var(--tv-k, 1)), calc(3vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+.lp-tvm-big .lp-tvm-co { font-size: calc(min(calc(0.95vw / var(--tv-k, 1)), calc(2vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+.lp-tvm-big .lp-tvm-qty { font-size: calc(min(calc(2.1vw / var(--tv-k, 1)), calc(4.2vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+.lp-tvm-big .lp-tvm-pcs { font-size: calc(min(calc(0.95vw / var(--tv-k, 1)), calc(2vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+.lp-tvm-big .lp-mrow { padding-top: calc(0.5vh / var(--tv-k, 1)) !important; padding-bottom: calc(0.5vh / var(--tv-k, 1)) !important; }
+.lp-tvq-big { font-size: calc(min(calc(1.5vw / var(--tv-k, 1)), calc(3vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+.lp-tvq-big > span { font-size: calc(min(calc(2.6vw / var(--tv-k, 1)), calc(5.2vh / var(--tv-k, 1))) * var(--fs-tv,1)) !important; }
+
+/* 01-12-2026 (plant): "Cycle time variation · by model" taken off the Performance dashboard — the line table and the model
+   table take the whole width; the reasons (when written) beside them */
+@media (min-width: 1280px) {
+  .lp-pdash { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto auto minmax(0, 1fr) !important; grid-template-areas: "tiles" "lines" "models" !important; }
+  .lp-pdash:has(.lp-pd-reasons) { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr) !important; grid-template-areas: "tiles tiles" "lines reasons" "models reasons" !important; }
+  .lp-pdash .lp-ad-lines table td:last-child, .lp-pdash .lp-ad-lines table th:last-child { max-width: none; }
+}
+
+/* 01-12-2026: the washing machine shows on every screen (as asked) — it was hidden on short (≤ 760 px), narrow
+   (≤ 1250 px) and phone screens. Short screens keep it where it is (nothing is under it there); narrow ones put it small
+   in the top corner beside the Dixon logo (the Live chip a little smaller up to 1133 px, so the two never touch);
+   phones and tablets (no left side) get it small in a navy badge beside the logo above the form. */
+.lp-login .lp-login-hero .lp-wm-wrap { display: block !important; }
+@media (min-width: 1024px) and (max-width: 1249.98px) {
+  .lp-login .lp-login-hero .lp-wm-wrap { transform: scale(.33) !important; right: 6px !important; top: 12px !important; animation: none !important; }
+  .lp-login .lp-login-livechip { font-size: clamp(15px, 1.5vw, 22px) !important; }
+}
+.lp-wm-mini-box { position: relative; flex: none; width: 96px; height: 86px; border-radius: 18px; overflow: hidden;
+  background: radial-gradient(120% 95% at 28% 18%, #3B82C4 0%, #1F3864 72%); box-shadow: 0 10px 24px -12px rgba(31,56,100,.6), inset 0 0 0 1px rgba(255,255,255,.14); }
+.lp-login .lp-wm-mini-box .lp-wm-wrap { display: block !important; position: absolute; left: calc(50% - 125px) !important; right: auto !important; top: 4px !important;
+  width: 250px; height: 230px; transform: scale(.33) !important; transform-origin: top center; animation: none !important; }
+
+/* 01-12-2026: the filter bar is frozen — when it sits in the page (narrow screen, or the browser zoomed in) it stays under the top bar while the page scrolls */
+.lp-filterbar { position: sticky; top: var(--lp-top-h, 0px); z-index: 25; }
+
+/* 02-12-2026: the models table bigger (as asked) — the dashboard no longer squeezes into one screen; the table shows ~16 rows and scrolls inside */
+@media (min-width: 1280px) {
+  .lp-pdash { height: auto !important; grid-template-rows: auto auto auto !important; }
+  .lp-pdash .lp-pd-models { overflow: visible !important; }
+  .lp-pdash .lp-pd-models .lp-pd-modtable { flex: none !important; min-height: 420px !important; max-height: max(520px, calc(100vh - 230px)) !important; overflow: auto !important; }
+}
+
+/* 02-12-2026: the FATL (fully automatic top load) beside the twin tub — in front of it, below and a little to its left; the same tilt.
+   Shown on screens 1600 px wide and up (on narrower ones it would cover the text) */
+.lp-wm-fatl-wrap { position: absolute; left: -30px; top: 236px; width: 150px; height: 230px; perspective: 900px; z-index: 1; pointer-events: none; }
+.lp-wm.lp-wm-fatl { width: 126px; height: 160px; margin: 34px 0 0; transform: rotateX(calc(-24deg + var(--ty, 0) * -8deg)) rotateY(calc(-30deg + var(--tx, 0) * 18deg)); }
+.lp-wm-fatl .lp-wm-front { border-radius: 10px; }
+.lp-wm-fatl .lp-wm-side { left: 126px; height: 160px; border-radius: 10px; }
+.lp-wm-fatl .lp-wm-top { width: 126px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.lp-wm-fatl-lid { position: relative; width: 78px; height: 78px; border-radius: 9999px; overflow: hidden; background: radial-gradient(circle at 45% 40%, rgba(125,211,252,.65), rgba(30,58,138,.85)); box-shadow: 0 0 0 5px #E2E8F0, 0 0 0 7px rgba(148,163,184,.7), inset 0 0 16px rgba(11,27,58,.55); }
+.lp-wm-fatl-lid .lp-wm-swirl { inset: 16%; }
+.lp-wm-fatl .lp-wm-console { width: 126px; gap: 8px; padding: 0 9px; }
+.lp-wm-fatl .lp-wm-console .lp-wm-knob { width: 16px; height: 16px; }
+.lp-wm-fatl .lp-wm-screen { margin-left: 0; font-size: 9px; padding: 2px 5px; }
+.lp-wm-fatl .lp-wm-strip { margin: 12px 10px 0; height: 18px; justify-content: center; font-size: 8px; }
+.lp-wm-fatl-shadow { width: 120px; margin: 6px 0 0; }
+.lp-wm-mini-box .lp-wm-fatl-wrap { display: none; }
+@media (max-width: 1599.98px) { .lp-wm-fatl-wrap { display: none !important; } }
+
+/* 02-12-2026: the second machine is the FRONT LOAD of 30-11 (as asked) — the base .lp-wm box (150 × 180), a bit smaller */
+.lp-wm.lp-wm-fl { width: 150px; height: 180px; margin: 10px 0 0; transform: scale(.82) rotateX(calc(-10deg + var(--ty, 0) * -8deg)) rotateY(calc(-26deg + var(--tx, 0) * 18deg)); transform-origin: top left; }
+.lp-wm-fl .lp-wm-panel { margin: 8px 10px 0; }
+.lp-wm-fl .lp-wm-screen { margin-left: auto; }
+.lp-wm-fl .lp-wm-door { width: 100px; height: 100px; margin-top: 16px; }
+.lp-wm-fatl-wrap:has(.lp-wm-fl) { left: 14px; top: 244px; }
+.lp-wm-fl + .lp-wm-fatl-shadow { margin: -26px 0 0 6px; width: 140px; }
+@media (prefers-reduced-motion: reduce) { .lp-wm-fl .lp-wm-drum { animation: none !important; } }
+
+/* 02-12-2026 (plant): the three machines in one column — front load, top load (FATL), semi-automatic (SAWM) */
+.lp-wm-wrap.lp-wm-stack { height: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; perspective: none; }
+.lp-wm-item { position: relative; width: 250px; display: flex; flex-direction: column; align-items: center; perspective: 900px; }
+.lp-wm-item .lp-wm-shadow { width: 150px; height: 14px; margin: 6px auto 0; animation: none; }
+.lp-wm-item-fl .lp-wm.lp-wm-fl { margin: 0 auto; transform: rotateX(calc(-10deg + var(--ty, 0) * -8deg)) rotateY(calc(-26deg + var(--tx, 0) * 18deg)); transform-origin: center; }
+.lp-wm-item-tl .lp-wm.lp-wm-fatl { margin: 38px auto 0; width: 136px; height: 168px; }
+.lp-wm-item-tl .lp-wm-fatl .lp-wm-side { left: 136px; height: 168px; }
+.lp-wm-item-tl .lp-wm-fatl .lp-wm-top, .lp-wm-item-tl .lp-wm-fatl .lp-wm-console { width: 136px; }
+.lp-wm-item-semi .lp-wm.lp-wm-semi { margin: 40px auto 0; }
+.lp-wm-item-semi .lp-wm-shadow { width: 200px; }
+/* phones and tablets: only the first machine, small beside the logo */
+.lp-wm-mini-box .lp-wm-item:not(:first-child) { display: none; }
+.lp-wm-mini-box .lp-wm-wrap.lp-wm-stack { display: block !important; }
+/* big screens with little height: the column smaller */
+@media (min-width: 1700px) and (max-height: 900px) { .lp-login .lp-login-hero .lp-wm-wrap.lp-wm-stack { transform: scale(.78); transform-origin: top right; } }
+@media (min-width: 1700px) and (max-height: 760px) { .lp-login .lp-login-hero .lp-wm-wrap.lp-wm-stack { transform: scale(.62); } }
+@media (min-width: 1700px) and (max-height: 640px) { .lp-login .lp-login-hero .lp-wm-wrap.lp-wm-stack { transform: scale(.5); top: 8%; } }
+
+.lp-wm-wrap.lp-wm-stack { gap: 16px; }
+/* below 1600 px the left side is narrow: only the first machine (the three would cover the text) */
+@media (max-width: 1599.98px) { .lp-wm-stack .lp-wm-item:not(:first-child) { display: none; } }
+.lp-wm-stack .lp-wm-item { margin-bottom: 26px; }
+
+/* 02-12-2026: the Today plan box — the tile look without .lp-tile (its 14 px padding and "first row in capitals" rule squeezed the
+   box and turned the Plan row into a heading when the title was hidden) */
+.lp-dayplan { position: relative; overflow: hidden; border-radius: 14px; border: 1px solid #E3E8F0; background: linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 100%);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 6px 18px -6px rgba(15, 23, 42, .10); padding-top: 6px; padding-bottom: 6px; }
+.lp-dayplan::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #1F3864 0%, #2E75B6 55%, #6FB1E8 100%); }
+/* 05-12-2026: KPI pages */
+.line-clamp-2{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.inline-grid{display:inline-grid}
+.m-2{margin:.5rem}
+/* 05-12-2026: Daily CAPA RCA form in the layout of the plant's Counter measure sheet */
+.lp-cm{display:grid;grid-template-columns:minmax(110px,.55fr) minmax(280px,2.4fr) minmax(300px,2.8fr) minmax(150px,.8fr);border:1px solid #94a3b8;margin-top:8px;background:#fff}
+.lp-cm>div{border-right:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;min-width:0}
+.lp-cm-issue{grid-column:1/3;padding:8px}
+.lp-cm-type{grid-column:3/5;padding:8px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-start}
+.lp-cm-head{background:#DAEEF3;font-weight:800;font-size:13px;color:#0f172a;text-align:center;padding:6px 4px}
+.lp-cm-cell{padding:8px;display:flex;flex-direction:column;gap:7px}
+.lp-cm-title{color:#0000CC;font-weight:800;font-size:13px}
+@media (max-width:1000px){.lp-cm{grid-template-columns:1fr 1fr}.lp-cm-issue,.lp-cm-type{grid-column:1/-1}.lp-cm-c2,.lp-cm-c3{grid-column:1/-1}.lp-cm-head.lp-cm-c2,.lp-cm-head.lp-cm-c3{display:none}}
+@media (max-width:640px){.lp-cm{grid-template-columns:1fr}.lp-cm-head{display:none}}
+/* 07-12-2026: Quality entry model picker (components/ModelPicker.jsx) — any model of the line, company chips, barcode */
+.lp-mp-btn { display: flex; align-items: center; gap: 6px; min-width: 0; cursor: pointer; background: #fff; padding-top: 1px; padding-bottom: 1px; line-height: 1.15; }
+.lp-mp-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.lp-mp-pop { position: fixed; z-index: 9999; display: flex; flex-direction: column; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 14px 36px rgba(15, 23, 42, .2); overflow: hidden; color: #0f172a; }
+.lp-mp-search { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; flex-shrink: 0; }
+.lp-mp-cos { display: flex; gap: 6px; padding: 6px 10px; overflow-x: auto; border-bottom: 1px solid #f1f5f9; flex-shrink: 0; }
+.lp-mp-co { white-space: nowrap; border: 1px solid #cbd5e1; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; color: #334155; background: #fff; }
+.lp-mp-co:hover { background: #f1f5f9; }
+.lp-mp-co.is-on { background: #1F3864; border-color: #1F3864; color: #fff; }
+.lp-mp-more { padding-right: 4px; cursor: pointer; }
+.lp-mp-list { overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.lp-mp-group { position: sticky; top: 0; z-index: 1; background: #f8fafc; padding: 4px 12px; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #f1f5f9; }
+.lp-mp-item { display: flex; width: 100%; align-items: center; gap: 8px; padding: 7px 12px; text-align: left; font-size: 14px; }
+.lp-mp-item.is-act { background: #EEF3FB; }
+.lp-mp-item.is-cur { box-shadow: inset 3px 0 0 #1F3864; }
+.lp-mp-cochip { flex-shrink: 0; border-radius: 4px; background: #f1f5f9; padding: 1px 6px; font-size: 11px; font-weight: 800; color: #475569; text-transform: uppercase; }
+.lp-mp-foot { border-top: 1px solid #e2e8f0; padding: 4px 10px; font-size: 11px; color: #94a3b8; flex-shrink: 0; }
+@media (min-width: 640px) {
+  .le-row-q { grid-template-columns: minmax(130px, 170px) minmax(180px, 260px) minmax(0, 1fr) 76px 120px 36px !important; }
+}
+/* 07-12-2026: Quality entry — each rework / rejection a card: labelled fields in the order they are filled
+   (Station → Model → Defect → Qty, then Category / Department / Dismantled, then Root cause / Action) */
+.lp-qcards { display: flex; flex-direction: column; gap: 10px; }
+.lp-qcard { display: grid; gap: 10px 12px; padding: 10px 12px 12px; border: 1px solid #cbd5e1; border-left: 4px solid #f59e0b; border-radius: 10px; background: #fff;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.6fr) 150px;
+  grid-template-areas: "hd hd hd hd" "st mo de qt" "ca dp ds ds" "rc rc ac ac"; }
+.lp-qcard.is-ready { border-left-color: #16a34a; }
+.lp-qcard-grid, .lp-qcard .lp-qd { display: contents; }
+.lp-qcard-head { grid-area: hd; display: flex; align-items: center; gap: 10px; min-width: 0; padding-bottom: 6px; border-bottom: 1px solid #f1f5f9; }
+.lp-qcard-no { width: 24px; height: 24px; flex-shrink: 0; display: grid; place-items: center; border-radius: 999px; background: #1F3864; color: #fff; font-size: 13px; font-weight: 800; }
+.lp-qcard-title { white-space: nowrap; font-size: 14px; font-weight: 800; color: #0f172a; }
+.lp-qcard-sum { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #475569; }
+.lp-qcard-st { flex-shrink: 0; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.lp-qcard-st.is-todo { background: #FEF3C7; color: #92400E; }
+.lp-qcard-st.is-ok { background: #DCFCE7; color: #166534; }
+.lp-qcard-del { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border-radius: 6px; color: #94a3b8; }
+.lp-qcard-del:hover { background: #fef2f2; color: #b91c1c; }
+.lp-qf { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.lp-qf > :not(.lp-qf-l) { width: 100%; }
+.lp-qf-l { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #64748b; }
+.lp-qf-l b { color: #dc2626; }
+.lp-qf[data-a=st] { grid-area: st; } .lp-qf[data-a=mo] { grid-area: mo; } .lp-qf[data-a=de] { grid-area: de; } .lp-qf[data-a=qt] { grid-area: qt; }
+.lp-qf[data-a=ca] { grid-area: ca; } .lp-qf[data-a=dp] { grid-area: dp; } .lp-qf[data-a=ds] { grid-area: ds; } .lp-qf[data-a=rc] { grid-area: rc; } .lp-qf[data-a=ac] { grid-area: ac; }
+.lp-qf[data-a=dp] > span:not(.lp-qf-l) { display: flex; align-items: center; height: 40px; padding: 0 10px; border-radius: 6px; background: #f8fafc; border: 1px dashed #cbd5e1; }
+.lp-qdis { height: 40px !important; }
+.lp-qstep { display: flex; align-items: stretch; height: 40px; }
+.lp-qstep > button { width: 38px; flex-shrink: 0; border: 1px solid #cbd5e1; background: #f8fafc; font-size: 20px; font-weight: 800; color: #1F3864; line-height: 1; }
+.lp-qstep > button:first-child { border-radius: 6px 0 0 6px; border-right: 0; }
+.lp-qstep > button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.lp-qstep > button:hover:not(:disabled) { background: #EEF3FB; }
+.lp-qstep > button:disabled { color: #cbd5e1; }
+.lp-qstep > input { min-width: 0; flex: 1 1 auto; height: 40px !important; border-radius: 0 !important; }
+@media (max-width: 1023px) {
+  .lp-qcard { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "hd hd" "st mo" "de de" "qt ca" "dp ds" "rc ac"; }
+}
+@media (max-width: 639px) {
+  .lp-qcard { grid-template-areas: "hd hd" "st st" "mo mo" "de de" "qt ca" "dp ds" "rc rc" "ac ac"; }
+  .lp-qcard-sum { display: none; }
+}
+/* 07-12-2026: "+ New defect" beside the Defect label */
+.lp-qf-l { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.lp-qf-x { border-radius: 4px; padding: 0 4px; font-size: 12px; font-weight: 800; letter-spacing: 0; text-transform: none; color: #1d4ed8; }
+.lp-qf-x:hover { background: #eff6ff; text-decoration: underline; }
+/* 07-12-2026: Quality verification — a row being corrected (labelled fields in the Quality entry's order) */
+.lp-vrow { display: grid; gap: 8px 10px; padding: 8px 10px; border: 1px solid #bfdbfe; border-radius: 8px; background: #f8fbff;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "ty st" "mo mo" "de de" "dp qt" "ds x" "rc rc" "ac ac"; }
+.lp-vrow .lp-qf[data-v=ty] { grid-area: ty; } .lp-vrow .lp-qf[data-v=st] { grid-area: st; } .lp-vrow .lp-qf[data-v=mo] { grid-area: mo; }
+.lp-vrow .lp-qf[data-v=de] { grid-area: de; } .lp-vrow .lp-qf[data-v=dp] { grid-area: dp; } .lp-vrow .lp-qf[data-v=qt] { grid-area: qt; }
+.lp-vrow .lp-qf[data-v=ds] { grid-area: ds; } .lp-vrow .lp-qf[data-v=rc] { grid-area: rc; } .lp-vrow .lp-qf[data-v=ac] { grid-area: ac; }
+.lp-vrow-del { grid-area: x; align-self: end; justify-self: end; }
+@media (min-width: 1024px) {
+  .lp-vrow { grid-template-columns: 8rem minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.4fr) minmax(0, 1fr) 5.5rem 5.5rem 2.5rem;
+    grid-template-areas: "ty st mo de dp qt ds x" "rc rc rc rc ac ac ac ac"; }
+}
+/* utilities the new pages use that the prebuilt CSS does not have */
+.rounded-t-xl { border-top-left-radius: .75rem; border-top-right-radius: .75rem; }
+.min-w-\[16rem\] { min-width: 16rem; }
+.focus\:ring-red-400:focus { --tw-ring-color: #f87171; }
+.bg-emerald-50\/60 { background-color: rgb(236 253 245 / .6); }
+.focus\:border-emerald-600:focus { border-color: #059669; }
+.hover\:bg-red-100:hover { background-color: #fee2e2; }
+@media (min-width: 640px) { .sm\:inline-flex { display: inline-flex; } }
+/* 07-12-2026: Loss entry — each loss a card like the Quality entry (Model → Reason → Minutes → Department, Part) */
+.lp-qcard.lp-qcard--loss { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.7fr) 150px minmax(0, 1fr); grid-template-areas: "hd hd hd hd" "mo de qt dp" "pt pt pt pt"; border-left-color: #f59e0b; }
+.lp-qcard.lp-qcard--loss.is-ready { border-left-color: #16a34a; }
+.lp-qf[data-a=pt] { grid-area: pt; }
+@media (max-width: 1023px) { .lp-qcard.lp-qcard--loss { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "hd hd" "mo de" "qt dp" "pt pt"; } }
+@media (max-width: 639px) { .lp-qcard.lp-qcard--loss { grid-template-areas: "hd hd" "mo mo" "de de" "qt dp" "pt pt"; } }
+.lp-vcard{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1fr) 90px 100px;grid-template-areas:"hd hd hd hd hd" "mo de dp qt dm" "rc rc rc rc rc";gap:8px 14px;padding:10px 14px;border:1px solid #e2e8f0;border-left:4px solid #3b82f6;border-radius:10px;background:#fff}
+.lp-vcard.is-rej{border-left-color:#dc2626}
+.lp-vcard-hd{grid-area:hd;display:flex;align-items:center;gap:8px;min-width:0;padding-bottom:6px;border-bottom:1px solid #f1f5f9}
+.lp-vf{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lp-vf[data-a=mo]{grid-area:mo}.lp-vf[data-a=de]{grid-area:de}.lp-vf[data-a=dp]{grid-area:dp}.lp-vf[data-a=qt]{grid-area:qt}.lp-vf[data-a=dm]{grid-area:dm}.lp-vf[data-a=rc]{grid-area:rc}
+.lp-vf-l{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#64748b}
+.lp-vf-v{font-size:14px;font-weight:600;color:#1e293b;padding:6px 10px;border-radius:6px;background:#f8fafc;border:1px solid #f1f5f9;overflow-wrap:anywhere;min-height:34px}
+@media (max-width:1023px){.lp-vcard{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"hd hd" "mo de" "dp dp" "qt dm" "rc rc"}}
+@media (max-width:639px){.lp-vcard{grid-template-areas:"hd hd" "mo mo" "de de" "dp dp" "qt dm" "rc rc"}}
+.lp-vnum{background:#1e3a5f}
+
+/* 08-12-2026: traceability pages (station scan, setup, search, live line) */
+.bg-amber-200{background-color:#fde68a}
+.bg-amber-500\/40{background-color:rgb(245 158 11/.4)}
+.bg-emerald-500\/30{background-color:rgb(16 185 129/.3)}
+.bg-red-500\/40{background-color:rgb(239 68 68/.4)}
+.bg-orange-300{background-color:#fdba74}
+.text-orange-950{color:#431407}
+.border-4{border-style:solid;border-width:4px}
+.border-emerald-500{border-color:#10b981}
+.h-14{height:3.5rem}
+.h-20{height:5rem}
+.py-5{padding-top:1.25rem;padding-bottom:1.25rem}
+.max-w-2xl{max-width:42rem}
+.min-w-\[130px\]{min-width:130px}
+.min-w-\[180px\]{min-width:180px}
+.min-w-\[220px\]{min-width:220px}
+.min-w-\[240px\]{min-width:240px}
+.min-w-\[280px\]{min-width:280px}
+.hover\:bg-amber-600:hover{background-color:#d97706}
+@media (min-width:64rem){.lg\:grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}.lg\:grid-cols-8{grid-template-columns:repeat(8,minmax(0,1fr))}}
+.lp-tr-status{transition:background-color .15s}
+.bg-amber-600{background-color:#d97706}
+@media (min-width:40rem){.sm\:col-span-4{grid-column:span 4/span 4}}
+/* 08-12-2026: Supervisor desk */
+.bg-indigo-700{background-color:#4338ca}.border-0{border-width:0}.max-h-\[78vh\]{max-height:78vh}.pr-3{padding-right:.75rem}.rounded-t-lg{border-top-left-radius:.5rem;border-top-right-radius:.5rem}
+@media (min-width:64rem){.lg\:grid-cols-\[260px_minmax\(0\,1fr\)\]{grid-template-columns:260px minmax(0,1fr)}}
+/* 08-12-2026: touch station (TouchChoice, big tiles) */
+.text-fs-32{font-size:calc(32px * var(--fs, 1))}.min-h-\[52px\]{min-height:52px}.min-h-\[72px\]{min-height:72px}.px-6{padding-left:1.5rem;padding-right:1.5rem}.top-3{top:.75rem}
+.border-amber-600{border-color:#d97706}.border-red-700{border-color:#b91c1c}
+.active\:scale-\[0\.98\]:active{transform:scale(.98)}.active\:scale-\[0\.99\]:active{transform:scale(.99)}
+.lp-touch{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+@media (min-width:40rem){.sm\:col-span-3{grid-column:span 3/span 3}}
+/* 08-12-2026: KPI pages in views */
+.-mb-3{margin-bottom:-.75rem}.border-b-\[3px\]{border-bottom-width:3px}.hover\:-translate-y-px:hover{transform:translateY(-1px)}.rounded-b-lg{border-bottom-left-radius:.5rem;border-bottom-right-radius:.5rem}.rounded-tr-lg{border-top-right-radius:.5rem}.text-white\/75{color:rgb(255 255 255/.75)}
+@media (min-width:64rem){.lg\:grid-cols-\[minmax\(260px\,340px\)_minmax\(0\,1fr\)\]{grid-template-columns:minmax(260px,340px) minmax(0,1fr)}}
+.leading-6{line-height:1.5rem}
+/* 09-12-2026: escalation pages */
+.min-w-\[40px\] { min-width: 40px; }
+.w-96 { width: 24rem; }
+@media (min-width: 1024px) { .lg\:grid-cols-\[70px_1fr_auto\] { grid-template-columns: 70px 1fr auto; } }
+@media (min-width: 1280px) { .xl\:grid-cols-\[1fr_520px\] { grid-template-columns: 1fr 520px; } }
+.lp-login-form { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation: lpFade .5s ease-out both !important; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+@keyframes lpFade { from { opacity: 0; } to { opacity: 1; } }
+
+
+/* 10-12-2026: Daily CAPA — a long text is cut to a few lines on the screen; the print shows all of it */
+@media print { .lp-cut { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important; } .lp-cut-hide { display: block !important; } .lp-cut-more { display: none !important; } }
+
+/* 11-12-2026: hourly matrix — the running hour / below-min rings sit on the cell edge, never across the numbers */
+.lp-hm .hm2-run { outline: 2px dashed #1E3A8A !important; outline-offset: -2px !important; }
+.lp-hm .hm2-run::after { top: 3px; right: 3px; width: 5px; height: 5px; background: #1E3A8A; box-shadow: 0 0 0 1.5px #fff; }
+.lp-hm .hm2-below { outline: 1.5px dashed #64748B !important; outline-offset: -2px !important; opacity: 1; background: #F8FAFC !important; color: #64748B !important; box-shadow: none !important; }
+.lp-hm .hm2-below .hm2-pc { color: #94A3B8 !important; }
+.lp-hm .hm2-run .hm2-pc, .lp-hm .hm2-cell .hm2-pc { white-space: nowrap; }
+
+/* 11-12-2026: a KPI card whose value is a text (Top reason): the whole text in up to 2 lines, never cut at the card edge */
+.lp-tile > div.lp-tile-text.lp-tile-text { font-size: calc(15px * var(--fs, 1)) !important; line-height: 1.25 !important; white-space: normal !important; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* 12-12-2026 (plant: "mobile screen ke according header, drawer, footer — proper responsive"): phones */
+@media (max-width: 767px) {
+  /* header: one row — logo | alerts · bell · picture · ⋮ ; the page name under it, one line */
+  .lp-top-row { min-height: 0 !important; gap: 6px !important; padding-left: 10px !important; padding-right: 8px !important; }
+  .lp-top-row > .flex.shrink-0.items-center { margin-left: auto; gap: 6px !important; }
+  .lp-user { padding: 2px 3px !important; gap: 4px !important; border-color: rgba(255,255,255,.2) !important; }
+  .lp-user .lp-user-name, .lp-user .lp-user-tools { display: none !important; }
+  .lp-user .lp-user-more { display: inline-grid !important; place-items: center; min-width: 30px !important; min-height: 32px !important; }
+  .lp-top-row button, .lp-top-row a { min-height: 34px !important; min-width: 34px !important; }
+  .lp-top .lp-top-title { font-size: calc(14px * var(--fs, 1)) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 1px; }
+  .lp-top-strip { padding: 4px 8px !important; gap: 6px !important; }
+  /* the welcome note and the missing-cycle note above the bottom bar, not over the header or the bar */
+  .lp-welcome { top: calc(var(--lp-top-h, 120px) + 6px) !important; bottom: auto !important; left: 8px !important; right: 8px !important; width: auto !important; max-width: none !important; }
+  [data-mc="chip"] { left: 8px !important; right: auto !important; bottom: calc(64px + env(safe-area-inset-bottom)) !important; }
+  [data-mc="box"] { left: 8px !important; right: 8px !important; width: auto !important; bottom: calc(100px + env(safe-area-inset-bottom)) !important; }
+  /* the page never wider than the phone: wide tables scroll inside their box */
+  main, .lp-main { overflow-x: clip; }   /* clip: hidden would make main a scroll box and push the sticky filter bar down */
+  main table { max-width: none; }
+  main .overflow-x-auto, main .overflow-auto { -webkit-overflow-scrolling: touch; }
+  main img, main svg { max-width: 100%; }
+  /* a grid with no column count: one column that never grows past the phone; grid / flex children may shrink */
+  main .grid:not([class*="grid-cols"]) { grid-template-columns: minmax(0, 1fr); }
+  main .grid > * { min-width: 0; }
+  /* the scan station: the picker above the scan box on a phone */
+  .lp-scan-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .lp-scan-grid [role="tablist"] > button { padding-left: 14px; padding-right: 14px; }
+  /* cards and panels a little tighter */
+  main section, main article { scroll-margin-top: 90px; }
+}

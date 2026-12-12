@@ -169,13 +169,13 @@ export default function MissingCycleWatch({ onOpenMaster = null }) {
       <button type="button" onClick={() => setPanel(true)} data-testid="missing-cycle-pill" title="Made today without a cycle time — click to add it"
         // 23-11-2026: sits in the bottom status bar (it covered tables when it floated over the page); phones have no status bar
         className="inline-flex items-center gap-1.5 rounded-full border border-amber-400 bg-amber-50 px-2.5 text-fs-12 font-bold text-amber-900 shadow hover:bg-amber-100"
-        style={inBar ? { position: 'fixed', right: 370, bottom: 3, height: 22, zIndex: 31 } : { position: 'fixed', left: 12, bottom: 12, height: 30, zIndex: 60 }}>
+        data-mc="chip" style={inBar ? { position: 'fixed', right: 370, bottom: 3, height: 22, zIndex: 31 } : { position: 'fixed', left: 12, bottom: 12, height: 30, zIndex: 60 }}>
         <AlertTriangle size={13} className="text-amber-600" aria-hidden />{title}
       </button>
     );
   }
   return (
-    <aside className="rounded-xl border-2 border-amber-400 bg-white shadow-2xl" style={{ position: 'fixed', ...(inBar ? { right: 370, bottom: 34 } : { left: 12, bottom: 48 }), zIndex: 60, width: 360, maxWidth: 'calc(100vw - 2rem)' }} role="alertdialog" aria-label="Models without cycle time" data-testid="missing-cycle">
+    <aside data-mc="box" className="rounded-xl border-2 border-amber-400 bg-white shadow-2xl" style={{ position: 'fixed', ...(inBar ? { right: 370, bottom: 34 } : { left: 12, bottom: 48 }), zIndex: 60, width: 360, maxWidth: 'calc(100vw - 2rem)' }} role="alertdialog" aria-label="Models without cycle time" data-testid="missing-cycle">
       <div className="flex items-start gap-2 bg-amber-50 px-3 py-2" style={{ borderTopLeftRadius: 10, borderTopRightRadius: 10 }}>
         <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
         <div className="min-w-0 flex-1">

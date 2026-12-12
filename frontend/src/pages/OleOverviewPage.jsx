@@ -939,7 +939,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
       {/* 1 — filters: in the top bar on wide screens, on the page (wrapping) on phones and small laptops */}
       {(() => {
         const tabs = ALL.length > 1 && (
-          <div className="flex max-w-full shrink-0 flex-wrap overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Overview view">
+          <div className="flex min-w-0 max-w-full flex-wrap overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Overview view">
             {['all', ...ALL].map((v) => (
               <button key={v} type="button" aria-pressed={only === v} onClick={() => setOnly(v)} aria-label={v === 'all' ? 'Overview of all lines' : `Overview of Line ${v}`}
                 className={`h-8 whitespace-nowrap border-r border-slate-300 px-3 text-fs-13 font-semibold last:border-r-0 ${only === v ? 'bg-dixon-navy text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{v === 'all' ? 'Overall' : `Line ${v}`}</button>

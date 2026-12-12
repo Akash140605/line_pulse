@@ -436,6 +436,7 @@ export function UserMenu({ top = false }) {
   const me = useAuth();
   const [open, setOpen] = useState(false);
   const [pic, setPic] = useState(false);
+  const [more, setMore] = useState(false);   // 12-12-2026: phones — name, location, password and log out in one small menu
   const avatars = useAvatars(!!me && me.role !== 'tv');   // a TV screen does not ask
   if (!me) return null;
   const roleTag = me.role === 'admin' ? 'Administrator' : me.role === 'tv' ? 'TV screen' : linesText(me.lines);
@@ -457,14 +458,30 @@ export function UserMenu({ top = false }) {
             <i className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-[#22C55E] ring-2 ring-[#1F3864]" />
           </button>
         )}
-        <span className="flex min-w-0 flex-col leading-tight" title={`Logged in as ${me.user} (${me.role})`}>
+        <span className="lp-user-name flex min-w-0 flex-col leading-tight" title={`Logged in as ${me.user} (${me.role})`}>
           <b className="max-w-[4.5rem] truncate text-[12px] font-bold text-white sm:max-w-[11rem] sm:text-[13px]">{name}</b>
           <span className="hidden max-w-[11rem] truncate text-[11px] font-bold lp-caps sm:block tracking-[0.06em] text-[#BDD7EE]">{roleTag}</span>
         </span>
-        {me.role !== 'tv' && geoPossible() && <GeoButton cls="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white" size={14} />}
-        <button type="button" onClick={() => setOpen(true)} title={keyLabel} aria-label={keyLabel} className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white"><KeyRound size={14} /></button>
-        <button type="button" onClick={clearAuth} title="Log out" aria-label="Log out" className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-red-600 hover:text-white"><LogOut size={14} /></button>
+        <span className="lp-user-tools contents">
+          {me.role !== 'tv' && geoPossible() && <GeoButton cls="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white" size={14} />}
+          <button type="button" onClick={() => setOpen(true)} title={keyLabel} aria-label={keyLabel} className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white"><KeyRound size={14} /></button>
+          <button type="button" onClick={clearAuth} title="Log out" aria-label="Log out" className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-red-600 hover:text-white"><LogOut size={14} /></button>
+        </span>
+        {/* phones: one button for the rest */}
+        <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} aria-label="My account" title="My account" className="lp-user-more hidden rounded-[3px] px-1 text-white hover:bg-white/15" data-testid="user-more">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="5" r="2" fill="currentColor" /><circle cx="12" cy="12" r="2" fill="currentColor" /><circle cx="12" cy="19" r="2" fill="currentColor" /></svg>
+        </button>
       </div>
+      {more && createPortal(
+        <div className="fixed inset-0 z-[80]" onClick={() => setMore(false)}>
+          <div className="absolute right-2 top-14 w-64 overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-800 shadow-2xl" onClick={(e) => e.stopPropagation()} role="menu" data-testid="user-more-menu">
+            <div className="border-b border-slate-100 bg-[#F3F7FC] px-3 py-2"><b className="block truncate text-fs-14 text-[#1F3864]">{name}</b><span className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">{roleTag}</span></div>
+            {me.role !== 'tv' && <button type="button" role="menuitem" className="block w-full px-3 py-2.5 text-left text-fs-13 font-semibold hover:bg-slate-50" onClick={() => { setMore(false); setPic(true); }}>Change my picture</button>}
+            {me.role !== 'tv' && geoPossible() && <div className="flex items-center gap-2 px-3 py-1.5 text-fs-13 font-semibold"><GeoButton cls="rounded p-1.5 text-[#1F3864] hover:bg-slate-100" size={15} /> My location</div>}
+            <button type="button" role="menuitem" className="block w-full px-3 py-2.5 text-left text-fs-13 font-semibold hover:bg-slate-50" onClick={() => { setMore(false); setOpen(true); }}>{keyLabel}</button>
+            <button type="button" role="menuitem" className="block w-full border-t border-slate-100 px-3 py-2.5 text-left text-fs-13 font-bold text-red-700 hover:bg-red-50" onClick={() => { setMore(false); clearAuth(); }}>Log out</button>
+          </div>
+        </div>, document.body)}
       {open && createPortal(<UsersDialog onClose={() => setOpen(false)} />, document.body)}
       {pic && <ProfileDialog me={me} onClose={() => setPic(false)} />}
     </>

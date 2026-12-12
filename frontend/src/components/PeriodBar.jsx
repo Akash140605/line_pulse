@@ -72,7 +72,7 @@ export function PeriodBar({ today, range, setRange, text, busy, compact = false,
   const sel = `${h} rounded-md border border-slate-300 bg-white px-2 ${compact ? 'text-fs-12' : 'text-fs-13'} font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500`;
   const date = `${compact ? 'h-7 px-1 text-fs-12' : 'h-8 px-2 text-fs-13'} font-semibold text-slate-700 bg-white focus:outline-none`;
   const kindGroup = (
-    <div className={`flex ${compact ? 'min-w-0 flex-1' : ''} overflow-hidden rounded-md border border-slate-300`} role="group" aria-label="Quick period">
+    <div className={`flex flex-wrap ${compact ? 'min-w-0 flex-1' : ''} overflow-hidden rounded-md border border-slate-300`} role="group" aria-label="Quick period">
       {KINDS.map(([k, l, short]) => <button key={k} type="button" aria-pressed={!yearMode?.on && kind === k} aria-label={short ? l : undefined} onClick={() => pick(k)} className={btn(!yearMode?.on && kind === k)}>{short || l}</button>)}
       {yearMode && <button type="button" aria-pressed={!!yearMode.on} aria-label="Year · month-wise" onClick={() => yearMode.set(true)} className={btn(!!yearMode.on)}>Year</button>}
     </div>

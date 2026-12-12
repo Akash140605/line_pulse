@@ -156,7 +156,7 @@ export default function ScanStationPage() {
 
       {err && <div className="ml-2 mr-2 mt-3 rounded border border-red-300 bg-red-50 p-2 text-fs-13 text-red-800">{err}</div>}
 
-      <div className="grid flex-1 gap-3 p-3" style={{ gridTemplateColumns: 'minmax(300px, 410px) 1fr' }}>
+      <div className="lp-scan-grid grid flex-1 gap-3 p-3" style={{ gridTemplateColumns: 'minmax(300px, 410px) 1fr' }}>
         {/* left: company, model list, buttons, rules */}
         <div className="flex min-w-0 flex-col gap-2">
           <label className="text-fs-13 font-bold text-slate-700">🏢 Company

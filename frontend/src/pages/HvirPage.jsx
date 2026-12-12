@@ -230,8 +230,10 @@ export default function HvirPage() {
             </div>
             <div className={`${card} p-3`}>
               <b className="text-fs-13 text-[#1F3864]">{days.length > 1 ? 'By day' : 'By hour'}</b>
-              <div className="mt-2 flex h-28 items-end gap-1" aria-label={days.length > 1 ? 'Tests by day' : 'Tests by hour'}>
-                {(days.length > 1 ? days : S.byHour || []).map((x) => { const n = Number(x.n) || 0, fl = Number(x.fail) || 0, mx = days.length > 1 ? Math.max(1, ...days.map((y) => Number(y.n) || 0)) : maxH; return (
+              {/* 12-12-2026 (phones): the bars keep a readable width and the box scrolls sideways; all dates: the newest 60 days */}
+              {days.length > 60 && <span className="ml-2 text-fs-11 text-slate-500">newest 60 of {days.length} days</span>}
+              <div className="mt-2 overflow-x-auto pb-1" ref={(el) => { if (el) el.scrollLeft = el.scrollWidth; }}><div className="flex h-28 items-end gap-1" style={{ minWidth: (days.length > 1 ? Math.min(60, days.length) : (S.byHour || []).length) * 26 }} aria-label={days.length > 1 ? 'Tests by day' : 'Tests by hour'}>
+                {(days.length > 1 ? days.slice(-60) : S.byHour || []).map((x) => { const n = Number(x.n) || 0, fl = Number(x.fail) || 0, mx = days.length > 1 ? Math.max(1, ...days.map((y) => Number(y.n) || 0)) : maxH; return (
                   <div key={x.k} className="flex flex-1 flex-col items-center" style={{ maxWidth: 56 }} title={`${x.k}: ${n} tests, ${fl} fail`}>
                     <div className="flex w-full flex-col justify-end" style={{ height: 90 }}>
                       <div className="w-full rounded-t-sm bg-red-500" style={{ height: `${(fl / mx) * 90}px` }} />
@@ -240,7 +242,7 @@ export default function HvirPage() {
                     <span className="mt-0.5 text-[10px] text-slate-500">{days.length > 1 ? String(x.k).slice(8, 10) : `${String(x.k).padStart(2, '0')}h`}</span>
                     <span className="text-[10px] font-bold text-slate-700">{n}{fl ? <span className="text-red-600">/{fl}</span> : null}</span>
                   </div>); })}
-              </div>
+              </div></div>
               <div className="mt-1 flex gap-3 text-fs-11 text-slate-500"><span><span className="mr-1 inline-block h-2 w-2 bg-emerald-500" />Pass</span><span><span className="mr-1 inline-block h-2 w-2 bg-red-500" />Fail</span></div>
             </div>
           </div>
@@ -249,11 +251,11 @@ export default function HvirPage() {
 
       {tab === 'overview' && d?.rows && (
         <div className={`${card} flex flex-col gap-2 p-3`}>
-          <div className="flex items-center gap-3 text-fs-13">
-            <b className="text-[#1F3864]">Tests{f.all ? ' · all dates' : ''}</b>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-fs-13">
+            <b className="whitespace-nowrap text-[#1F3864]">Tests{f.all ? ' · all dates' : ''}</b>
             <span className="text-slate-500">{nf(rows.length)} shown{S && S.total > rows.length ? ` of ${nf(S.total)} (newest first — narrow the dates for all)` : ''}</span>
-            <span className="ml-auto inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Table view">
-              {[['tests', 'By test'], ['raw', 'All DB columns']].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={`h-7 px-2.5 text-fs-12 font-bold ${view === k ? 'bg-slate-700 text-white' : 'bg-white text-slate-700'}`}>{l}</button>)}
+            <span className="ml-auto inline-flex shrink-0 overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Table view">
+              {[['tests', 'By test'], ['raw', 'All DB columns']].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={`h-7 whitespace-nowrap px-2.5 text-fs-12 font-bold ${view === k ? 'bg-slate-700 text-white' : 'bg-white text-slate-700'}`}>{l}</button>)}
             </span>
           </div>
           {view === 'tests' ? <TestTable rows={rows} ci={ci} busy={busy} serialOn={serialOn} /> : (

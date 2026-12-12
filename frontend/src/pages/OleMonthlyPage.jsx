@@ -218,7 +218,7 @@ export default function OleMonthlyPage() {
           {/* the year: band + its figures */}
           <section className={`${card} overflow-hidden`} aria-label="Year OLE">
             <div className="flex flex-wrap items-center gap-2 bg-dixon-navy px-4 py-2.5 text-white">
-              <h2 className="lp-caps min-w-0 flex-1 text-fs-18 font-extrabold tracking-wide sm:text-fs-22">{title}</h2>
+              <h2 className="lp-ole-title lp-caps min-w-0 flex-1 text-fs-18 font-extrabold tracking-wide sm:text-fs-22">{title}</h2>
               <span aria-label="Year" className="inline-flex items-center gap-1.5 rounded border border-white/40 bg-white/10 px-3 py-1 text-fs-15 font-bold"><CalendarDays size={15} aria-hidden />{fy}</span>
               <span aria-label="Lines" className="inline-flex items-center gap-1.5 rounded border border-white/40 bg-white/10 px-3 py-1 text-fs-15 font-bold"><Factory size={15} aria-hidden />{IDS.length === 1 ? `Line ${IDS[0]}` : <>Lines <b className="ml-1 rounded bg-white px-1.5 text-dixon-navy">{IDS.length}</b></>}</span>
             </div>

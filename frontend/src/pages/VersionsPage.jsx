@@ -78,21 +78,21 @@ export default function VersionsPage() {
 
       <div className={card}>
         <b className="text-[#1F3864]"><Server size={15} className="mr-1 inline" aria-hidden />Hosts</b>
-        <table className="mt-2 w-full text-fs-13" data-testid="ver-hosts"><thead><tr className="text-left text-slate-500"><th>Server</th><th>IP</th><th>Runs version</th><th>Last report</th><th>Result</th></tr></thead>
+        <div className="overflow-x-auto"><table className="mt-2 w-full text-fs-13" data-testid="ver-hosts"><thead><tr className="text-left text-slate-500"><th>Server</th><th>IP</th><th>Runs version</th><th>Last report</th><th>Result</th></tr></thead>
           <tbody>{hosts.map((h) => { const behind = P && h.version !== P.version; return (
             <tr key={h.host} className="border-t border-slate-100"><td className="py-1 font-bold">{h.host}</td><td className="font-mono">{h.ip}</td>
               <td className="font-mono" style={{ color: behind ? '#B45309' : '#15803D' }}>{h.version || '—'}{behind ? ' (not the current one yet)' : ' ✓'}</td>
               <td>{h.seen} <span className="text-slate-500">{ago(h.seen)}</span></td><td style={{ color: h.ok ? '#334155' : '#B91C1C' }}>{h.msg}</td></tr>); })}
-            {!hosts.length && <tr><td colSpan={5} className="py-2 text-slate-500">No host has reported yet. On 192.168.2.162 run deploy\lan2\setup_release_162.ps1 once (as Administrator) with the release key.</td></tr>}</tbody></table>
+            {!hosts.length && <tr><td colSpan={5} className="py-2 text-slate-500">No host has reported yet. On 192.168.2.162 run deploy\lan2\setup_release_162.ps1 once (as Administrator) with the release key.</td></tr>}</tbody></table></div>
       </div>
 
       <div className={card}>
         <b className="text-[#1F3864]">History</b>
-        <table className="mt-2 w-full text-fs-13" data-testid="ver-history"><thead><tr className="text-left text-slate-500"><th>Version</th><th>When</th><th>By</th><th>Build</th><th className="text-right">Changed</th><th className="pl-3">Notes</th><th /></tr></thead>
+        <div className="overflow-x-auto"><table className="mt-2 w-full text-fs-13" data-testid="ver-history"><thead><tr className="text-left text-slate-500"><th>Version</th><th>When</th><th>By</th><th>Build</th><th className="text-right">Changed</th><th className="pl-3">Notes</th><th /></tr></thead>
           <tbody>{(d?.history || []).map((h) => (
             <tr key={h.version} className="border-t border-slate-100"><td className="py-1 font-mono font-bold">{h.version}{P?.version === h.version ? <span className="ml-1 rounded bg-violet-100 px-1 text-fs-11 text-violet-800">current</span> : null}</td><td>{h.at}</td><td>{h.by}</td><td className="font-mono">{h.build}</td><td className="text-right">{h.changed}</td><td className="pl-3">{h.notes}</td>
               <td className="text-right">{P?.version !== h.version && !d?.local?.isHost && <button type="button" className={`${btn} h-8 border-slate-300 bg-white`} disabled={!!busy} onClick={() => { if (window.confirm(`Make ${h.version} the current version again? The host goes back to its files within 2 minutes.`)) act({ action: 'repub', version: h.version }, 'repub'); }}><RotateCcw size={13} aria-hidden /> Make current again</button>}</td></tr>))}
-            {!d?.history?.length && <tr><td colSpan={7} className="py-2 text-slate-500">Nothing published yet.</td></tr>}</tbody></table>
+            {!d?.history?.length && <tr><td colSpan={7} className="py-2 text-slate-500">Nothing published yet.</td></tr>}</tbody></table></div>
       </div>
 
       {d?.local?.isHost && d.local.log?.length > 0 && (

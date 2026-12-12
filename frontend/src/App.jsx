@@ -1102,7 +1102,7 @@ function AdminApp() {
 /* ───────────── TV login: pick a line once (remembered on this TV), then only its live animation, full screen ───────────── */
 const TV_KEY = 'ems.tvline';
 function TvApp() {
-  if (typeof window !== 'undefined') window.__LP_TV__ = true;   // a TV login: a new version reloads this screen by itself (main.jsx)
+  if (typeof window !== 'undefined') window.__LP_TV__ = true;   // a TV login: this screen never reloads by itself (utils/versionWatch.js, 12-12-2026)
   const [view, setView] = useState(() => {
     try { const q = new URLSearchParams(window.location.search).get('tv'); if (q === 'main') return 'all'; if (LINE_IDS.includes(q)) return q; } catch { /* old browser */ }
     try { const v = localStorage.getItem(TV_KEY); return v === 'all' || LINE_IDS.includes(v) ? v : null; } catch { return null; }

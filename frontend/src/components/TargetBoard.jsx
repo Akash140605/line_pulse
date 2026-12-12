@@ -415,7 +415,7 @@ export default function TargetBoard({ hours, focusDate, latestDate, isToday, run
       )}
 
       {/* tabs */}
-      <div className="mt-3 flex gap-1 border-b-2 border-slate-200" role="tablist">
+      <div className="mt-3 flex gap-1 overflow-x-auto border-b-2 border-slate-200" role="tablist">
         {[['hours', 'Hour by hour', Clock], ['history', 'Model history (day & hour)', History]].map(([k, l, I]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={`inline-flex items-center gap-1.5 px-3 py-2 -mb-[2px] border-b-2 text-fs-14 font-extrabold ${tab === k ? 'border-blue-700 text-blue-800' : 'border-transparent text-slate-700 hover:text-slate-950'}`}>

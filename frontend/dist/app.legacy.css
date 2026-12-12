@@ -7219,6 +7219,17 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
   .lp-mc-long { display: none; }
   .lp-mc-short { display: inline !important; }
   .lp-welcome p + p { display: none; }
+  /* 12-12-2026 (plant: "mobile par full responsive"): */
+  /* the "New version" bar above the bottom bar and the cycle-time pill, not on them */
+  .lp-newver { bottom: calc(104px + env(safe-area-inset-bottom)) !important; font-size: 13px !important; padding: 9px 14px !important; max-width: calc(100vw - 24px); }
+  /* tables: a line name, a heading or a number never breaks in the middle ("Line" / "1", "0.00" / "h"); the table scrolls sideways instead */
+  main table th:not([colspan]), main table td:first-child:not([colspan]), main table td.text-right:not([colspan]), main table td.text-center:not([colspan]), main table td.tabular-nums:not([colspan]), main table td.font-mono:not([colspan]) { white-space: nowrap; }
+  /* the choice buttons (Today / Last 7 days …, By test / All columns …) keep their words on one line */
+  main [role="group"] > button, main [role="tablist"] > button, main [role="radiogroup"] > button { white-space: nowrap; }
+  main [role="group"], main [role="radiogroup"] { flex-wrap: wrap; }
+  main [role="tablist"] { overflow-x: auto; scrollbar-width: none; }
+  .lp-ole-title { flex-basis: 100% !important; }   /* Monthly OLE: the title on its own row, the year and lines chips under it */
+  .lp-scan-input { font-size: 20px !important; }   /* Scan Station: the scan box text fits a phone */
   /* cards and panels a little tighter */
   main section, main article { scroll-margin-top: 90px; }
 }

@@ -6,22 +6,20 @@ const DEPLOY = 'ems.lastDeploy';   // the last deploy id this browser ran (dev s
 //   dev server (npm run dev, :5173 — the screens open 192.168.2.111:5173): src is served live, so the id of the last
 //   deploy (/dist/version.json, written with every update) is read once at start and watched for a change (
 //   TVs on the dev server never got the new code when Vite's live reload could not reach them).
-// A TV screen (TV mode, the TV login, ?tv=) and any screen nobody has touched for 10 min reload by themselves; a screen
-// in use gets a small "New version — Refresh" bar instead (nothing typed is lost). A TV also reloads once it has been
-// open for 6 h (safety net), when nobody is typing.
+// A screen nobody has touched for 10 min reloads by itself; a screen in use gets a small "New version — Refresh" bar
+// instead (nothing typed is lost). A TV screen (TV mode, the TV login, ?tv=) NEVER reloads by itself (12-12-2026).
 export function watchVersion({ everyMs = 2 * 60 * 1000 } = {}) {
   if (typeof window === 'undefined' || window.location.protocol === 'file:') return;
   const built = window.__LP_BUILD__ || null;
   const url = built ? 'version.json' : '/dist/version.json';
   let base = built;
-  const born = Date.now();
   let shown = false;
   let lastUse = Date.now();
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, () => { lastUse = Date.now(); }, { passive: true, capture: true });
   const bar = () => {
     if (shown) return; shown = true;
     const b = document.createElement('button');
-    b.type = 'button'; b.textContent = 'New version of Dixon MES — click to refresh';
+    b.type = 'button'; b.className = 'lp-newver'; b.textContent = 'New version of Dixon MES — click to refresh';
     b.setAttribute('style', 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#0B2545;color:#fff;font:600 14px Poppins,Arial,sans-serif;padding:10px 18px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.25);border:0;cursor:pointer');
     b.onclick = () => { clearCaches(); window.location.reload(); };
     document.body.appendChild(b);
@@ -41,16 +39,18 @@ export function watchVersion({ everyMs = 2 * 60 * 1000 } = {}) {
           // is drawn once more without it (dist builds do this at start: freshStart with the build id)
           if (!built) {
             let seen = null; try { seen = localStorage.getItem(DEPLOY); localStorage.setItem(DEPLOY, j.build); } catch { /* storage blocked */ }
-            if (seen && seen !== j.build && clearCaches() > 0) { window.location.reload(); return; }
+            if (seen && seen !== j.build && clearCaches() > 0 && !isTv()) { window.location.reload(); return; }
           }
         } else fresh = j.build !== base;
       }
     } catch { /* offline for a moment, or no version file: try again next time */ }
-    const old = tv && Date.now() - born > 6 * 3600 * 1000;
-    if (!fresh && !old) return;
+    // 12-12-2026 (plant: "TV to bilkul reload nahi karni hai, dikkat ho jaati hai"): a TV screen never reloads by itself —
+    // no reload for a new version and no 6-hour reload; it takes a new version only when someone refreshes it
+    if (tv) return;
+    if (!fresh) return;
     const idle = Date.now() - lastUse > 10 * 60 * 1000;
     // a new version: the numbers kept from the old one go first (they would show old targets until they expire)
-    if ((tv || idle) && !typing) { if (fresh) clearCaches(); window.location.reload(); } else if (fresh) bar();
+    if (idle && !typing) { clearCaches(); window.location.reload(); } else bar();
   };
   if (!built) check();   // dev server: the id of the code just loaded
   setInterval(check, everyMs);

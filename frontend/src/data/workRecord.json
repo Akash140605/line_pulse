@@ -4114,19 +4114,56 @@
   ]
  },
  {
-  "id": "next",
-  "at": "2026-12-12 15:40",
+  "id": "8bed49a",
+  "at": "2026-12-12 15:42",
   "rel": "r415",
   "items": [
    {
     "k": "change",
     "a": "TV",
-    "t": "TV: goes full screen by itself (at once where the TV browser allows it, else on the first touch after a refresh)"
+    "t": "TV auto full screen"
    },
    {
     "k": "change",
     "a": "TV",
-    "t": "the +qty · % of day line under Today plan removed"
+    "t": "Today plan without the +qty / % of day line"
+   }
+  ]
+ },
+ {
+  "id": "next",
+  "at": "2026-12-12 18:37",
+  "rel": "r416",
+  "items": [
+   {
+    "k": "fix",
+    "a": "TV / Mobile",
+    "t": "TV never reloads by itself (no reload for a new version, no 6-hour reload). Phones: tables keep line names, headings and numbers on one line and scroll sideways"
+   },
+   {
+    "k": "fix",
+    "a": "TV / Mobile",
+    "t": "choice buttons keep their words"
+   },
+   {
+    "k": "fix",
+    "a": "TV / Mobile",
+    "t": "tab rows scroll"
+   },
+   {
+    "k": "fix",
+    "a": "TV / Mobile",
+    "t": "New version bar above the bottom bar"
+   },
+   {
+    "k": "fix",
+    "a": "TV / Mobile",
+    "t": "Monthly OLE title on its own row"
+   },
+   {
+    "k": "fix",
+    "a": "TV / Mobile",
+    "t": "Scan Station scan box text fits"
    }
   ]
  }

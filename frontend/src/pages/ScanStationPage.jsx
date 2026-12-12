@@ -210,7 +210,7 @@ export default function ScanStationPage() {
               <label className="text-fs-12 font-bold text-slate-600">SCAN <span className="font-normal">(cursor must be in this box)</span>
                 <input ref={scanRef} autoComplete="off" spellCheck={false} disabled={!model || busy}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const v = e.currentTarget.value; e.currentTarget.value = ''; onScan(v); } }}
-                  placeholder={model ? 'Scan here…' : 'Choose a model first'} className="mt-1 h-14 w-full rounded border-2 border-slate-400 px-3 font-mono outline-none focus:border-blue-600" style={{ fontSize: 30, background: '#FEFCE8' }} data-testid="scan-input" />
+                  placeholder={model ? 'Scan here…' : 'Choose a model first'} className="lp-scan-input mt-1 h-14 w-full rounded border-2 border-slate-400 px-3 font-mono outline-none focus:border-blue-600" style={{ fontSize: 30, background: '#FEFCE8' }} data-testid="scan-input" />
               </label>
               <div className="flex min-h-[96px] items-center gap-4 rounded px-5 py-4 text-white" style={{ background: TONE[banner.tone] }} data-testid="scan-banner" data-tone={banner.tone}>
                 <span aria-hidden style={{ fontSize: 44 }}>{banner.tone === 'ok' ? '✔' : banner.tone === 'bad' ? '✖' : banner.tone === 'warn' ? '⚠' : '▶'}</span>

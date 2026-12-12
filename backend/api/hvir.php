@@ -189,7 +189,9 @@ try {
         try {
             try { $cap[0]->exec('SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED'); } catch (Throwable $e) {}   // 12-12-2026: a copy being written never blocks the page
             // 12-12-2026: our copy has every test from its first one on; the tester's own table has the history before it
-            $bnd = (string)($cap[0]->query("SELECT CONVERT(varchar(23), MIN(TestDateTime), 121) FROM $cap[1]")->fetchColumn() ?: '');
+            // the boundary is FIXED: the first test of our copy (10-12-2026 14:21:06). Our copy also keeps old-dated rows (a tester PC
+            // with a wrong clock, the model-only rows) — those stay on the tester's side, so the boundary never moves back
+            $bnd = HVCAP_START;
             $out = $runQ($cap[0], $cap[1], $bnd !== '' ? ['>=', $bnd] : null);
             if ($bnd !== '') {
                 try { $testerPdo = $testerPdo ?: $connectTester(); $out = hvir_merge($runQ($testerPdo, $tq, ['<', $bnd]), $out, $limit); $out['history'] = ['from' => 'tester', 'before' => $bnd]; }

@@ -15,6 +15,8 @@ require_once __DIR__ . '/clock.php';   // 11-12-2026: plant time (Asia/Kolkata) 
 
 const HVCAP_TABLE = 'HvirCapture';
 const HVCAP_KEYS = ['PanelCode', 'AssyLine', 'TestDateTime'];
+// 12-12-2026: the time of the first test in our copy — from here on our copy has every test; before it the tester's own table
+const HVCAP_START = '2026-12-10 14:21:06.000';
 
 /** the tester's database (config/hvir.php, never in git) and its table [pdo, '[dbo].[tbl]'] — null when not set up */
 function hvcap_source(): ?array

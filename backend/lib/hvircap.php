@@ -146,6 +146,32 @@ function hvcap_run(PDO $app, array $src, bool $full = false): array
         if (!isset($prev[$sig])) $changed[] = $row;
     }
     $new = 0; $upd = 0;
+    // 12-12-2026 (plant: HVIR history never came): the FULL copy is fast — the tests we already have are read once, only the
+    // missing ones are inserted, many rows per INSERT, each statement on its own (no long lock: the page keeps reading)
+    if ($full && $changed) {
+        $T = hvcap_t($app); $lite = hvcap_sqlite($app);
+        $haveK = [];
+        $q = $app->query($lite ? "SELECT PanelCode, AssyLine, TestDateTime FROM $T" : "SELECT PanelCode, CAST(AssyLine AS nvarchar(50)) AS AssyLine, CONVERT(varchar(23), TestDateTime, 121) AS TestDateTime FROM $T");
+        while ($k = $q->fetch(PDO::FETCH_NUM)) $haveK[trim((string)$k[0]) . '|' . trim((string)$k[1]) . '|' . substr((string)$k[2], 0, 23)] = 1;
+        $todo = [];
+        foreach ($changed as $row) {
+            $key = trim((string)($row['PanelCode'] ?? '')) . '|' . trim((string)($row['AssyLine'] ?? '')) . '|' . $row['TestDateTime'];
+            if (isset($haveK[$key])) continue;
+            $haveK[$key] = 1; $todo[] = $row;
+        }
+        $at = date('Y-m-d H:i:s');
+        $per = max(1, min(200, intdiv(2000, count($use) + 1)));
+        foreach (array_chunk($todo, $per) as $chunk) {
+            $one = '(?, ' . implode(', ', array_fill(0, count($use), '?')) . ')';
+            $ins = $app->prepare("INSERT INTO $T (CapAt, " . implode(', ', array_map(fn($c) => "[$c]", $use)) . ') VALUES ' . implode(', ', array_fill(0, count($chunk), $one)));
+            $p = [];
+            foreach ($chunk as $row) { $p[] = $at; foreach ($use as $c) $p[] = $row[$c] ?? null; }
+            $ins->execute($p);
+            $new += count($chunk);
+        }
+        @file_put_contents($stateF, json_encode($now), LOCK_EX);
+        return ['seen' => $seen, 'new' => $new, 'updated' => 0, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
+    }
     if ($changed) {
         $T = hvcap_t($app);
         $find = $app->prepare("SELECT CapId FROM $T WHERE PanelCode = ? AND AssyLine = ? AND TestDateTime = ?");

@@ -67,7 +67,11 @@ if (($_GET['src'] ?? '') !== 'tester') {
                 $capApp = appdb(); $capSrc = $capApp && !hvcap_sqlite($capApp) ? hvcap_source() : null;
                 if ($capApp && $capSrc) {
                     // 12-12-2026: the tester's whole history once (shared claim: one server / page load only), then the usual look
-                    if (hvcap_full_pending() && hvcap_full_claim()) {
+                    // 12-12-2026: started as its own process (admin/hvir_capture_run.php --once does the full copy), so this page answers at once
+                    $php = realpath(__DIR__ . '/../../../../php/php.exe');
+                    if (hvcap_full_pending() && $php && stripos(PHP_OS, 'WIN') === 0) {
+                        @pclose(@popen('start "" /B "' . $php . '" "' . realpath(__DIR__ . '/../admin/hvir_capture_run.php') . '" --once > NUL 2>&1', 'r'));
+                    } elseif (hvcap_full_pending() && hvcap_full_claim()) {
                         @set_time_limit(900); ignore_user_abort(true);
                         try { $rf = hvcap_run($capApp, $capSrc, true); hvcap_full_mark($rf); }
                         catch (Throwable $e) { hvcap_full_mark(null, preg_replace('/(PWD|Password)=[^;]*/i', '$1=***', $e->getMessage())); }
@@ -149,6 +153,7 @@ try {
     $out = null;
     if ($cap) {
         try {
+            try { $cap[0]->exec('SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED'); } catch (Throwable $e) {}   // 12-12-2026: a copy being written never blocks the page
             $out = $runQ($cap[0], $cap[1]);
             $ci = $cap[0]->query("SELECT CONVERT(char(19), MAX(CapAt), 120) AS last, SUM(CASE WHEN CapAt >= CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END) AS today, COUNT(*) AS n FROM $cap[1]")->fetch(PDO::FETCH_ASSOC) ?: [];
             $out['source'] = 'capture'; $out['capture'] = ['last' => $ci['last'] ?? '', 'today' => (int)($ci['today'] ?? 0), 'n' => (int)($ci['n'] ?? 0)];

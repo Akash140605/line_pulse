@@ -36,6 +36,15 @@ $src->exec('ALTER TABLE tbl ADD COLUMN Operator TEXT');
 $src->exec("UPDATE tbl SET TestDateTime = '2026-12-11 09:56:00.000', Operator = 'A1' WHERE TRId = 1");
 $r = hvcap_run($app, $S);
 ok('new tester column copied too', [$r['new'], $app->query("SELECT Operator FROM HvirCapture WHERE TestDateTime = '2026-12-11 09:56:00.000'")->fetchColumn()], [1, 'A1']);
+// 12-12-2026: the full copy of the history — only the missing tests, many rows per insert; run again: nothing doubled
+$ins = $src->prepare('INSERT INTO tbl (TRId, PanelCode, AssyLine, FinalResult, TestDateTime, HVLeakageCurrent, HVResult) VALUES (?, ?, ?, ?, ?, ?, ?)');
+for ($i = 0; $i < 450; $i++) $ins->execute([100 + $i, 'OLD' . $i, 1 + $i % 4, $i % 9 ? 'Pass' : 'Fail', sprintf('2024-12-%02d 14:%02d:00.000', 1 + $i % 28, $i % 60), '1.0 mA', 'Pass']);
+$before = $n();
+$r = hvcap_run($app, $S, true);
+ok('full copy: the 450 old tests added, the current ones not doubled', [$r['new'], $n() - $before], [450, 450]);
+$r = hvcap_run($app, $S, true);
+ok('full copy again: nothing added', [$r['new'], $n() - $before], [0, 450]);
+$src->exec('DELETE FROM tbl WHERE TRId >= 100');
 // the tester's table was never written by the capture
 ok('tester rows untouched', (int)$src->query('SELECT COUNT(*) FROM tbl')->fetchColumn(), 2);
 ok('time format', hvcap_time('2026-12-11T09:46:19.1234567'), '2026-12-11 09:46:19.123');

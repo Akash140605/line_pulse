@@ -4066,14 +4066,26 @@
   ]
  },
  {
-  "id": "next",
-  "at": "2026-12-12 14:48",
+  "id": "079d111",
+  "at": "2026-12-12 14:50",
   "rel": "r411",
   "items": [
    {
     "k": "new",
     "a": "Desktop app",
-    "t": "Desktop app for Windows PCs: Plant LAN and Internet link — a small file puts a Line Pulse icon on the desktop that opens the dashboard in its own window"
+    "t": "Desktop app for Windows - Plant LAN and Internet link"
+   }
+  ]
+ },
+ {
+  "id": "next",
+  "at": "2026-12-12 14:51",
+  "rel": "r412",
+  "items": [
+   {
+    "k": "new",
+    "a": "Mobile",
+    "t": "Phone app: two choices in Install app — Plant Wi-Fi (LAN) shortcut and Internet link full app"
    }
   ]
  }

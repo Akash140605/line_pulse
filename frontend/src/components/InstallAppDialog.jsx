@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Smartphone, Download, CheckCircle2, Share, MoreVertical, ExternalLink, User, Mail, Phone } from 'lucide-react';
+import { X, Smartphone, Download, CheckCircle2, Share, MoreVertical, ExternalLink, User, Mail, Phone, Wifi, Globe } from 'lucide-react';
 import { api } from '../api';
 import DesktopAppButtons from './DesktopAppButtons';
+import { isLan } from '../utils/desktopApp';
 import { canPrompt, promptInstall, onPwaChange, isStandalone, platformOf, secure, savedLead, keepLead, leadProblem } from '../utils/pwaInstall';
 
 /*
@@ -22,6 +23,23 @@ export function InstallAppButton({ className = '', label = 'Install app', onClic
       </button>
       {open && <InstallAppDialog onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/** the phone's own steps: Add to Home screen (LAN, a shortcut) or Install app (internet link, the full app) */
+function Steps({ plat, prompt }) {
+  return (
+    <ol className="mt-2 flex flex-col gap-1.5 rounded-lg bg-slate-50 p-2.5 text-fs-13 text-slate-800">
+      {plat === 'ios' ? (<>
+        <li>1. Open this page in <b>Safari</b>.</li>
+        <li className="flex items-center gap-1">2. Tap <Share size={15} aria-label="Share" /> <b>Share</b> at the bottom.</li>
+        <li>3. Tap <b>Add to Home Screen</b> → <b>Add</b>.</li>
+      </>) : (<>
+        <li>1. Open this page in <b>Chrome</b>.</li>
+        <li className="flex items-center gap-1">2. Tap <MoreVertical size={15} aria-label="menu" /> (top right).</li>
+        <li>3. Tap <b>{prompt ? 'Install app' : 'Add to Home screen'}</b> → <b>{prompt ? 'Install' : 'Add'}</b>.</li>
+      </>)}
+    </ol>
   );
 }
 
@@ -51,8 +69,8 @@ export default function InstallAppDialog({ onClose }) {
     setBusy(false);
   };
   const install = async () => { const r = await promptInstall(); if (r === 'accepted') setStep('done'); };
-  const onLan = !secure();
-  const httpsUrl = url && onLan ? url : null;
+  const lanHere = isLan(typeof window !== 'undefined' ? window.location.href : '');
+  const httpsUrl = url && !secure() ? url : null;
 
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-900/60 p-0 sm:items-center sm:p-4" onClick={onClose} role="presentation">
@@ -86,40 +104,31 @@ export default function InstallAppDialog({ onClose }) {
 
         {step === 'install' && (
           <div className="flex flex-col gap-3 p-4">
-            {kept && <p className="text-fs-13 text-slate-600">Hello <b>{kept.name}</b> 👋</p>}
-            {canPrompt() ? (
-              <button type="button" onClick={install} data-testid="install-now" className="flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-fs-16 font-bold text-white hover:bg-emerald-700">
-                <Download size={18} aria-hidden /> Install now
-              </button>
-            ) : httpsUrl ? (
-              <>
-                <p className="text-fs-13 text-slate-700">The app installs from the <b>secure link</b> of this server. Open it, log in once, and tap <b>Install app</b> again:</p>
-                <a href={httpsUrl} target="_blank" rel="noopener" className="flex h-12 items-center justify-center gap-2 rounded-xl bg-blue-700 text-fs-15 font-bold text-white hover:bg-blue-800"><ExternalLink size={18} aria-hidden /> Open the secure link</a>
-                <code className="break-all rounded bg-slate-100 px-2 py-1 text-fs-11 text-slate-600">{httpsUrl}</code>
-                <p className="text-fs-12 text-slate-500">Or keep using this address: add a shortcut with the steps below.</p>
-              </>
-            ) : onLan ? (
-              <p className="rounded-lg bg-amber-50 px-3 py-2 text-fs-13 text-amber-900">On the plant address the phone can add a <b>shortcut</b> (steps below). For the full app, ask the administrator for the secure (https) link.</p>
-            ) : null}
-            {!canPrompt() && (
-              <ol className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-fs-13 text-slate-800">
-                {plat === 'ios' ? (<>
-                  <li>1. Open this page in <b>Safari</b>.</li>
-                  <li className="flex items-center gap-1">2. Tap <Share size={15} aria-label="Share" /> <b>Share</b> at the bottom.</li>
-                  <li>3. Tap <b>Add to Home Screen</b> → <b>Add</b>.</li>
-                </>) : plat === 'android' ? (<>
-                  <li>1. Open this page in <b>Chrome</b>.</li>
-                  <li className="flex items-center gap-1">2. Tap <MoreVertical size={15} aria-label="menu" /> (top right).</li>
-                  <li>3. Tap <b>Install app</b> (or <b>Add to Home screen</b>) → <b>Install</b>.</li>
-                </>) : (<>
-                  <li>1. In Chrome or Edge, click the install icon at the right end of the address bar,</li>
-                  <li>2. or menu ⋮ → <b>Cast, save and share</b> → <b>Install page as app</b>.</li>
-                </>)}
-              </ol>
-            )}
+            {kept && <p className="text-fs-13 text-slate-600">Hello <b>{kept.name}</b> 👋 — choose how to install:</p>}
+            {plat === 'desktop' ? (<>
+              {/* a computer: the desktop app (plant LAN · internet link), or the browser's own install where it offers one */}
+              <DesktopAppButtons link={url} compact />
+              {canPrompt() && <button type="button" onClick={install} data-testid="install-now" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-fs-15 font-bold text-white hover:bg-emerald-700"><Download size={18} aria-hidden /> Install in this browser</button>}
+            </>) : (<>
+              {/* 12-12-2026 (plant: "app bhi dono ke liye option ho"): a phone — plant Wi-Fi (LAN) or the internet link */}
+              <section className="rounded-xl border border-slate-200 p-3" data-testid="app-lan" aria-label="Plant Wi-Fi app">
+                <b className="flex items-center gap-1.5 text-fs-14 text-[#1F3864]"><Wifi size={16} aria-hidden /> Plant Wi-Fi (LAN)</b>
+                <p className="mt-0.5 text-fs-12 text-slate-500">Opens the plant address — works only on the plant Wi-Fi.</p>
+                {lanHere ? <Steps plat={plat} prompt={false} /> : <p className="mt-2 rounded-lg bg-slate-50 px-2.5 py-2 text-fs-13 text-slate-700">On the plant Wi-Fi open the plant address of Dixon MES (http://192.168…) and tap <b>Install app</b> there.</p>}
+              </section>
+              <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-3" data-testid="app-net" aria-label="Internet link app">
+                <b className="flex items-center gap-1.5 text-fs-14 text-emerald-800"><Globe size={16} aria-hidden /> Internet link — full app</b>
+                <p className="mt-0.5 text-fs-12 text-slate-500">Works anywhere (Wi-Fi or mobile data). The full app with its own icon.</p>
+                {canPrompt() ? (
+                  <button type="button" onClick={install} data-testid="install-now" className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-fs-15 font-bold text-white hover:bg-emerald-700"><Download size={18} aria-hidden /> Install now</button>
+                ) : !lanHere && secure() ? <Steps plat={plat} prompt /> : httpsUrl ? (<>
+                  <a href={httpsUrl} target="_blank" rel="noopener" className="mt-2 flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 text-fs-15 font-bold text-white hover:bg-emerald-800"><ExternalLink size={18} aria-hidden /> Open the internet link</a>
+                  <code className="mt-1.5 block break-all rounded bg-white px-2 py-1 text-fs-11 text-slate-600">{httpsUrl}</code>
+                  <p className="mt-1 text-fs-12 text-slate-600">Log in there once, then tap <b>Install app</b> again.</p>
+                </>) : <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-fs-13 text-amber-900">No internet link right now — ask the administrator to start Remote access.</p>}
+              </section>
+            </>)}
             <p className="text-fs-12 text-slate-500">The Line Pulse icon then opens the dashboard full screen, like any app.</p>
-            {/* 12-12-2026: on a computer also the desktop app — plant LAN and internet link */}
-            {plat === 'desktop' && <DesktopAppButtons link={url} compact />}
           </div>
         )}
 

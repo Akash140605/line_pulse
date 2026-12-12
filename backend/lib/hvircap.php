@@ -114,6 +114,56 @@ function hvcap_full_mark(?array $r, string $err = ''): void
         : ['error' => mb_substr($err, 0, 300), 'at' => date('Y-m-d H:i:s')]);
 }
 
+/**
+ * 12-12-2026 (plant: "HVIR history nahi aa rahi"): the FULL copy of the tester's table, streamed — row by row, only the tests
+ * we do not have yet, inserted many rows per statement, nothing held in memory (the tester's table has a very long history).
+ * Keeps its claim alive while it runs (hvir_capture_full.runAt), so no other server starts a second copy.
+ */
+function hvcap_full_copy(PDO $app, array $src): array
+{
+    $t0 = microtime(true); $beat = time();
+    [$s, $tq] = $src;
+    $st = $s->query("SELECT * FROM $tq");
+    $cols = []; for ($i = 0, $n = $st->columnCount(); $i < $n; $i++) $cols[] = (string)($st->getColumnMeta($i)['name'] ?? "c$i");
+    $have = hvcap_table($app, $cols);
+    $use = array_values(array_filter($cols, fn($c) => hvcap_col_ok($c) && in_array($c, $have, true)));
+    $T = hvcap_t($app); $lite = hvcap_sqlite($app);
+    $haveK = [];
+    $q = $app->query($lite ? "SELECT PanelCode, AssyLine, TestDateTime FROM $T" : "SELECT PanelCode, CAST(AssyLine AS nvarchar(50)) AS AssyLine, CONVERT(varchar(23), TestDateTime, 121) AS TestDateTime FROM $T");
+    while ($k = $q->fetch(PDO::FETCH_NUM)) $haveK[trim((string)$k[0]) . '|' . trim((string)$k[1]) . '|' . substr((string)$k[2], 0, 23)] = 1;
+    $q->closeCursor();
+    $at = date('Y-m-d H:i:s');
+    $per = max(1, min(200, intdiv(2000, count($use) + 1)));
+    $one = '(?, ' . implode(', ', array_fill(0, count($use), '?')) . ')';
+    $cache = [];
+    $flush = function (array $buf) use ($app, $T, $use, $one, $at, &$cache): void {
+        if (!$buf) return;
+        $k = count($buf);
+        $cache[$k] ??= $app->prepare("INSERT INTO $T (CapAt, " . implode(', ', array_map(fn($c) => "[$c]", $use)) . ') VALUES ' . implode(', ', array_fill(0, $k, $one)));
+        $p = [];
+        foreach ($buf as $row) { $p[] = $at; foreach ($use as $c) $p[] = $row[$c] ?? null; }
+        $cache[$k]->execute($p);
+    };
+    $seen = 0; $new = 0; $buf = [];
+    while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+        $seen++;
+        $row = [];
+        foreach ($use as $c) $row[$c] = hvcap_val($r[$c] ?? null);
+        $row['TestDateTime'] = hvcap_time($row['TestDateTime'] ?? null);
+        if ($row['TestDateTime'] === null) continue;
+        $key = trim((string)($row['PanelCode'] ?? '')) . '|' . trim((string)($row['AssyLine'] ?? '')) . '|' . $row['TestDateTime'];
+        if (isset($haveK[$key])) continue;
+        $haveK[$key] = 1; $buf[] = $row;
+        if (count($buf) >= $per) { $flush($buf); $new += count($buf); $buf = []; }
+        if (time() - $beat >= 30) {   // still copying: keep the claim
+            $beat = time();
+            try { store_update('hvir_capture_full', fn(array $d) => empty($d['done']) ? ['run' => $d['run'] ?? gethostname(), 'runAt' => date('Y-m-d H:i:s'), 'seen' => $seen, 'new' => $new] : $d); } catch (Throwable $e) {}
+        }
+    }
+    $flush($buf); $new += count($buf);
+    return ['seen' => $seen, 'new' => $new, 'updated' => 0, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
+}
+
 function hvcap_state_file(): string { return store_dir() . '/hvir_capture_state.json'; }
 
 /**
@@ -122,6 +172,7 @@ function hvcap_state_file(): string { return store_dir() . '/hvir_capture_state.
  */
 function hvcap_run(PDO $app, array $src, bool $full = false): array
 {
+    if ($full) return hvcap_full_copy($app, $src);
     $t0 = microtime(true);
     [$s, $tq] = $src;
     // a big table (the tester keeps history too): only the last 3 days are looked at, else every row
@@ -146,32 +197,6 @@ function hvcap_run(PDO $app, array $src, bool $full = false): array
         if (!isset($prev[$sig])) $changed[] = $row;
     }
     $new = 0; $upd = 0;
-    // 12-12-2026 (plant: HVIR history never came): the FULL copy is fast — the tests we already have are read once, only the
-    // missing ones are inserted, many rows per INSERT, each statement on its own (no long lock: the page keeps reading)
-    if ($full && $changed) {
-        $T = hvcap_t($app); $lite = hvcap_sqlite($app);
-        $haveK = [];
-        $q = $app->query($lite ? "SELECT PanelCode, AssyLine, TestDateTime FROM $T" : "SELECT PanelCode, CAST(AssyLine AS nvarchar(50)) AS AssyLine, CONVERT(varchar(23), TestDateTime, 121) AS TestDateTime FROM $T");
-        while ($k = $q->fetch(PDO::FETCH_NUM)) $haveK[trim((string)$k[0]) . '|' . trim((string)$k[1]) . '|' . substr((string)$k[2], 0, 23)] = 1;
-        $todo = [];
-        foreach ($changed as $row) {
-            $key = trim((string)($row['PanelCode'] ?? '')) . '|' . trim((string)($row['AssyLine'] ?? '')) . '|' . $row['TestDateTime'];
-            if (isset($haveK[$key])) continue;
-            $haveK[$key] = 1; $todo[] = $row;
-        }
-        $at = date('Y-m-d H:i:s');
-        $per = max(1, min(200, intdiv(2000, count($use) + 1)));
-        foreach (array_chunk($todo, $per) as $chunk) {
-            $one = '(?, ' . implode(', ', array_fill(0, count($use), '?')) . ')';
-            $ins = $app->prepare("INSERT INTO $T (CapAt, " . implode(', ', array_map(fn($c) => "[$c]", $use)) . ') VALUES ' . implode(', ', array_fill(0, count($chunk), $one)));
-            $p = [];
-            foreach ($chunk as $row) { $p[] = $at; foreach ($use as $c) $p[] = $row[$c] ?? null; }
-            $ins->execute($p);
-            $new += count($chunk);
-        }
-        @file_put_contents($stateF, json_encode($now), LOCK_EX);
-        return ['seen' => $seen, 'new' => $new, 'updated' => 0, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
-    }
     if ($changed) {
         $T = hvcap_t($app);
         $find = $app->prepare("SELECT CapId FROM $T WHERE PanelCode = ? AND AssyLine = ? AND TestDateTime = ?");

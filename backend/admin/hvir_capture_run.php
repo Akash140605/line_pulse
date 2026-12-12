@@ -20,7 +20,7 @@ $statusF = store_dir() . '/hvir_capture_status.json';
 $fullF = store_dir() . '/hvir_capture_full.done';
 // 12-12-2026: the claim in the shared store too, so the other server / the HVIR page never copies the history at the same time
 if (in_array('--full', $argv ?? [], true) || (!is_file($fullF) && hvcap_full_pending() && hvcap_full_claim())) {
-    @set_time_limit(3600);
+    @set_time_limit(0); @ini_set('memory_limit', '1536M');   // 12-12-2026: the tester's long history, streamed
     try {
         $app = appdb(); $src = hvcap_source();
         if ($app && $src) { $r = hvcap_run($app, $src, true); @file_put_contents($fullF, date('Y-m-d H:i:s') . ' ' . json_encode($r)); hvcap_full_mark($r); echo 'full copy: ', json_encode($r), "\n"; }

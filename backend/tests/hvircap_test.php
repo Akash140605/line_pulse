@@ -64,9 +64,9 @@ $src2->commit();
 $GLOBALS['EMS_STORE_DIR'] = "$base/s2"; @mkdir("$base/s2");
 $S2 = [$src2, 'tbl'];
 $r = hvcap_run($app2, $S2);
-ok('big table: the model-only row seen (not the 20 050 old serial rows)', [$r['new'], (int)$app2->query('SELECT COUNT(*) FROM HvirCapture')->fetchColumn() <= 5100], [$r['new'], true]);
+ok('big table: only the newest rows by TRId looked at', (int)$app2->query('SELECT COUNT(*) FROM HvirCapture')->fetchColumn() <= 5100, true);
 $src2->exec("INSERT INTO tbl VALUES (20052, '120097314UEA092600842', 1, 'Pass', '2026-10-06 17:45:14.000')");
-$src2->exec("UPDATE tbl SET TestDateTime = '2026-10-06 17:46:00.000', FinalResult = 'Fail' WHERE TRId = 20051");
+$src2->exec("UPDATE tbl SET TestDateTime = '2026-10-06 17:46:00.000', FinalResult = 'Fail' WHERE TRId = 20051");   // within the newest 5000 TRIds
 $r = hvcap_run($app2, $S2);
 ok('wrong clock: the new row and the rewritten model row both copied', $r['new'], 2);
 ok('both in our copy', (int)$app2->query("SELECT COUNT(*) FROM HvirCapture WHERE PanelCode IN ('120097314UEA092600842', 'MWMSA120GDXKG')")->fetchColumn(), 3);

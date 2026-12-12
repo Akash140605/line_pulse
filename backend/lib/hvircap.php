@@ -217,8 +217,8 @@ function hvcap_run(PDO $app, array $src, bool $full = false): array
     // 12-12-2026), so the look is not only "the last 3 days": also the newest rows by TRId (new tests, whatever their date) and
     // the model-only codes (short codes: the rows the tester writes each next test over)
     $lite = hvcap_sqlite($s);
-    $w = $lite ? "TestDateTime >= datetime('now', '-3 days') OR TestDateTime > datetime('now', '+1 day') OR LENGTH(TRIM(PanelCode)) <= 20"
-               : 'TestDateTime >= DATEADD(DAY, -3, GETDATE()) OR TestDateTime > DATEADD(DAY, 1, GETDATE()) OR LEN(LTRIM(RTRIM(PanelCode))) <= 20';
+    $w = $lite ? "TestDateTime >= datetime('now', '-3 days') OR TestDateTime > datetime('now', '+1 day')"
+               : 'TestDateTime >= DATEADD(DAY, -3, GETDATE()) OR TestDateTime > DATEADD(DAY, 1, GETDATE())';
     if ($big) { try { $mx = (int)$s->query("SELECT MAX(TRId) FROM $tq")->fetchColumn(); if ($mx > 0) $w .= ' OR TRId > ' . ($mx - 5000); } catch (Throwable $e) {} }
     $st = $s->query("SELECT * FROM $tq" . ($big ? " WHERE $w" : ''));
     $cols = []; for ($i = 0, $n = $st->columnCount(); $i < $n; $i++) $cols[] = (string)($st->getColumnMeta($i)['name'] ?? "c$i");

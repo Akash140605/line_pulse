@@ -4078,14 +4078,36 @@
   ]
  },
  {
-  "id": "next",
-  "at": "2026-12-12 14:51",
+  "id": "1d09fd2",
+  "at": "2026-12-12 14:53",
   "rel": "r412",
   "items": [
    {
     "k": "new",
     "a": "Mobile",
-    "t": "Phone app: two choices in Install app — Plant Wi-Fi (LAN) shortcut and Internet link full app"
+    "t": "Phone app - Plant Wi-Fi (LAN) and Internet link choices"
+   }
+  ]
+ },
+ {
+  "id": "next",
+  "at": "2026-12-12 15:27",
+  "rel": "r413",
+  "items": [
+   {
+    "k": "fix",
+    "a": "TV",
+    "t": "TV: numbers bigger when the TV browser window is narrow / standing (it was shrunk from the 1440 px design)"
+   },
+   {
+    "k": "fix",
+    "a": "TV",
+    "t": "bigger Target-Actual table in tall cards"
+   },
+   {
+    "k": "fix",
+    "a": "TV",
+    "t": "Today plan % readable (dark green on the white box)"
    }
   ]
  }

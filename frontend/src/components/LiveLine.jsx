@@ -163,6 +163,10 @@ const STYLE = `
 [data-tv-light] .lp-pill[data-ach="#DC2626"]{color:#B91C1C !important}
 [data-tv-light] .lp-pill[data-ach="#F59E0B"]{color:#B45309 !important}
 [data-tv-light] .lp-pill[data-ach="#16A34A"]{color:#15803D !important}
+/* 12-12-2026 (plant: "Today plan white par green dikh nahi raha"): the Today plan box is white on every look — its % in the dark colours */
+.lp-dayplan .lp-pill[data-ach="#16A34A"]{color:#047857 !important}
+.lp-dayplan .lp-pill[data-ach="#F59E0B"]{color:#B45309 !important}
+.lp-dayplan .lp-pill[data-ach="#DC2626"]{color:#B91C1C !important}
 .lp-inbar{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:800;font-size:10.5px;line-height:1;white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .lp-roll{animation:lpRoll 3s ease-in-out infinite}
 .lp-spin{transform-box:fill-box;transform-origin:center;animation:lpSpin 2.4s steps(12) infinite}
@@ -1647,7 +1651,8 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   // 01-12-2026: the wall table — its rows and sizes worked out here, so the cards of one screen share one size
   // (the size followed each card's own longest number: Line 1 "93.1" big, Line 2 "109.5" small)
   const wallT = (() => {
-    const tWall = (wbox.w - 28) * 1.1 / 2.95 - 10;               // the tiles' room (width)
+    // 12-12-2026 (plant: "TV par number chhote"): a tall card has the table on half its width — the numbers sized for that room
+    const tWall = tall ? (wbox.w - 28) * 0.49 - 10 : (wbox.w - 28) * 1.1 / 2.95 - 10;   // the tiles' room (width)
     const hWall = tall ? (wbox.h - 20) * 0.31 - 8 : wideLow ? ((wbox.h - 14) * 1.05) / 2.25 - 10 : ((wbox.h - 14) * 1.12) / 2.12 - 8;
     const hourAch = hourTarget > 0 && hourShown != null ? Math.round((Number(hourShown) / hourTarget) * 1000) / 10 : null;
     const cycAch = Number(targetCycle) > 0 && cyc > 0 ? Math.round((Number(targetCycle) / cyc) * 1000) / 10 : null;
@@ -1660,7 +1665,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
     const colW = (tWall - 12) / 3.4;
     const longest = Math.max(...rows.flatMap(([, t, a, c]) => [String(t).length, String(a).length, c == null ? 1 : String(c).length]));
     const vz = Math.max(12, Math.min(rowH * 0.62, colW / (0.64 * Math.max(3, longest))));
-    const hz = Math.max(9, Math.min(vz * 0.62, rowH * 0.45, colW / (0.62 * 8.5)));
+    const hz = Math.max(tall ? 12 : 9, Math.min(vz * 0.62, rowH * 0.45, colW / (0.62 * 8.5)));   // 12-12-2026: a tall card's labels at least 12 px
     return { rows, vz, hz };
   })();
   const vzS = useGroupMin(shareOn, 'vz', wallT.vz);

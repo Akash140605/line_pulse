@@ -110,10 +110,14 @@ if (isset($tests[$fail])) $where[] = "LTRIM(RTRIM({$tests[$fail]})) = 'Fail'";
 if (isset($_GET['q']) && trim((string)$_GET['q']) !== '') { $where[] = 'PanelCode LIKE :q'; $P[':q'] = '%' . str_replace(['%', '_', '['], ['[%]', '[_]', '[[]'], mb_substr(trim((string)$_GET['q']), 0, 40)) . '%'; }
 $W = implode(' AND ', $where);
 
-$runQ = function (PDO $pdo, string $tq) use ($limit, $W, $P, $from, $to, $modelSql, $today, $codeFmt): array {
+// 12-12-2026 (plant: "HVIR ka data nahi aa raha" — the tester's table has 1.8 million tests): $split = ['<' | '>=', boundary] reads only
+// the tests before / from the boundary, so the tester's history and our copy are read together without counting a test twice
+$runQ = function (PDO $pdo, string $tq, ?array $split = null) use ($limit, $W, $P, $from, $to, $modelSql, $today, $codeFmt): array {
+    $sw = $split ? " AND TestDateTime {$split[0]} CAST(:b AS datetime2(3))" : '';
+    if ($split) { $W .= $sw; $P[':b'] = $split[1]; }
     // the last test of every assy line, whatever the date filter — shows a tester whose PC clock is wrong (old year).
     // Read FIRST (10-12-2026): a test saved while this request runs then shows in the list too, never only here
-    $last = $pdo->query("SELECT CAST(AssyLine AS varchar(20)) AS k, CONVERT(char(19), MAX(TestDateTime), 120) AS last, CONVERT(char(19), MIN(TestDateTime), 120) AS first, COUNT(*) AS n FROM $tq GROUP BY CAST(AssyLine AS varchar(20)) ORDER BY 1")->fetchAll(PDO::FETCH_ASSOC);
+    $last = $pdo->query("SELECT CAST(AssyLine AS varchar(20)) AS k, CONVERT(char(19), MAX(TestDateTime), 120) AS last, CONVERT(char(19), MIN(TestDateTime), 120) AS first, COUNT(*) AS n FROM $tq" . ($split ? ' WHERE 1 = 1' . str_replace(':b', $pdo->quote($split[1]), $sw) : '') . " GROUP BY CAST(AssyLine AS varchar(20)) ORDER BY 1")->fetchAll(PDO::FETCH_ASSOC);
     // 11-12-2026 (plant: "serial nhi aaya, kuch gadbad bhi na ho"): the tester still writes the model only, so the page numbers the tests
     // itself — AutoSerialNo = 1, 2, 3 … per model, assy line and day in test-time order (11-12-2026: "us model ka counter") (the serial of Model-Line-Date-Serial). Worked out in this
     // SELECT only: the HVIR database is never written. Numbered over the whole day before the other filters, so a filter never renumbers.
@@ -149,12 +153,48 @@ $runQ = function (PDO $pdo, string $tq) use ($limit, $W, $P, $from, $to, $modelS
     ];
     return $out;
 };
+/** 12-12-2026: the tester's history (before our copy's first test) + our copy, as one answer */
+function hvir_merge(array $h, array $c, int $limit): array
+{
+    $cols = $h['cols']; foreach ($c['cols'] as $x) if (!in_array($x, $cols, true)) $cols[] = $x;
+    $remap = function (array $o) use ($cols): array {
+        $ix = array_flip($o['cols']);
+        return array_map(fn($r) => array_map(fn($n) => isset($ix[$n]) ? ($r[$ix[$n]] ?? null) : null, $cols), $o['rows']);
+    };
+    $rows = array_merge($remap($c), $remap($h));
+    $ti = array_search('TestDateTime', $cols, true);
+    if ($ti !== false) usort($rows, fn($a, $b) => strcmp((string)$b[$ti], (string)$a[$ti]));
+    $grp = function (array $a, array $b): array {
+        $m = [];
+        foreach ([$a, $b] as $l) foreach ($l as $g) { $k = (string)$g['k']; $m[$k] ??= ['k' => $g['k'], 'n' => 0, 'fail' => 0]; $m[$k]['n'] += (int)$g['n']; $m[$k]['fail'] += (int)$g['fail']; }
+        ksort($m); return array_values($m);
+    };
+    $S = $c['summary']; $T = $h['summary'];
+    foreach (['total', 'pass', 'fail', 'panels'] as $k) $S[$k] = (int)($S[$k] ?? 0) + (int)($T[$k] ?? 0);
+    foreach ($S['byTest'] as $k => $v) $S['byTest'][$k] = (int)$v + (int)($T['byTest'][$k] ?? 0);
+    foreach (['byLine', 'byCustomer', 'byModel', 'byDay', 'byHour'] as $k) $S[$k] = $grp($T[$k] ?? [], $S[$k] ?? []);
+    $L = [];
+    foreach ([$h['lastByLine'] ?? [], $c['lastByLine'] ?? []] as $l) foreach ($l as $x) {
+        $k = (string)$x['k'];
+        if (!isset($L[$k])) { $L[$k] = $x; $L[$k]['n'] = (int)$x['n']; continue; }
+        $L[$k]['last'] = max((string)$L[$k]['last'], (string)$x['last']); $L[$k]['first'] = min((string)$L[$k]['first'], (string)$x['first']); $L[$k]['n'] += (int)$x['n'];
+    }
+    ksort($L);
+    return array_merge($c, ['cols' => $cols, 'rows' => array_slice($rows, 0, $limit), 'summary' => $S, 'lastByLine' => array_values($L)]);
+}
+
 try {
     $out = null;
     if ($cap) {
         try {
             try { $cap[0]->exec('SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED'); } catch (Throwable $e) {}   // 12-12-2026: a copy being written never blocks the page
-            $out = $runQ($cap[0], $cap[1]);
+            // 12-12-2026: our copy has every test from its first one on; the tester's own table has the history before it
+            $bnd = (string)($cap[0]->query("SELECT CONVERT(varchar(23), MIN(TestDateTime), 121) FROM $cap[1]")->fetchColumn() ?: '');
+            $out = $runQ($cap[0], $cap[1], $bnd !== '' ? ['>=', $bnd] : null);
+            if ($bnd !== '') {
+                try { $testerPdo = $testerPdo ?: $connectTester(); $out = hvir_merge($runQ($testerPdo, $tq, ['<', $bnd]), $out, $limit); $out['history'] = ['from' => 'tester', 'before' => $bnd]; }
+                catch (Throwable $e) { $out['history'] = ['error' => 'tester not reachable: only our copy shown']; }
+            }
             $ci = $cap[0]->query("SELECT CONVERT(char(19), MAX(CapAt), 120) AS last, SUM(CASE WHEN CapAt >= CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END) AS today, COUNT(*) AS n FROM $cap[1]")->fetch(PDO::FETCH_ASSOC) ?: [];
             $out['source'] = 'capture'; $out['capture'] = ['last' => $ci['last'] ?? '', 'today' => (int)($ci['today'] ?? 0), 'n' => (int)($ci['n'] ?? 0)];
             $out['capture']['task'] = is_array($capSt ?? null) ? array_intersect_key($capSt, array_flip(['ok', 'at', 'host', 'by', 'error'])) : null;   // the capture task's last look (before this page's own look)

@@ -49,11 +49,6 @@ $src->exec('DELETE FROM tbl WHERE TRId >= 100');
 ok('tester rows untouched', (int)$src->query('SELECT COUNT(*) FROM tbl')->fetchColumn(), 2);
 ok('time format', hvcap_time('2026-12-11T09:46:19.1234567'), '2026-12-11 09:46:19.123');
 array_map('unlink', glob("$base/*")); @rmdir($base);
-// 12-12-2026: the one-time full copy is claimed once (shared store), then done
-ok('full pending at first', hvcap_full_pending(), true);
-ok('first claim wins', hvcap_full_claim(), true);
-ok('second claim waits (another one is copying)', hvcap_full_claim(), false);
-hvcap_full_mark(['seen' => 5, 'new' => 5, 'ms' => 1]);
-ok('done: not pending', hvcap_full_pending(), false);
-ok('done: no claim', hvcap_full_claim(), false);
+// 12-12-2026: the full copy is off (the page reads the tester's history itself)
+ok('full copy off', hvcap_full_pending(), false);
 echo $fail ? "$fail FAILED\n" : "all ok\n"; exit($fail ? 1 : 0);

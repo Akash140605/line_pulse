@@ -96,7 +96,8 @@ function hvcap_time(?string $v): ?string
  * 12-12-2026 (plant: HVIR page showed 9 tests, the tester has years of tests): the one-time FULL copy of the tester's table,
  * claimed in the shared settings store so only ONE server (or page load) does it; done → never again (until reset).
  */
-function hvcap_full_pending(): bool { return empty(store_read('hvir_capture_full')['done']); }
+// 12-12-2026: OFF — the tester's table has 1.8 million tests; the page reads that history from the tester itself (api/hvir.php hvir_merge)
+function hvcap_full_pending(): bool { return false; }
 function hvcap_full_claim(): bool
 {
     $me = gethostname() . '#' . getmypid(); $got = false;

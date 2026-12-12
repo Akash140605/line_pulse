@@ -203,11 +203,25 @@ function tunnel_quick_connected(): bool
  * less than $grace seconds — cloudflared reconnects by itself) or 'restart' (not connected for $grace seconds or more: a new
  * quick tunnel, a new link). Returns [action, the time it was first seen not connected or null].
  */
-function tunnel_stuck_plan(bool $connected, ?int $downSince, int $now, int $grace = 180): array
+function tunnel_stuck_plan(bool $connected, ?int $downSince, int $now, int $grace = 300, bool $dnsOk = true, int $maxWait = 1800): array
 {
     if ($connected) return ['ok', null];
     $since = $downSince ?: $now;
+    // 12-12-2026 (plant: "DNS error se woh band bhi na ho"): while this PC cannot look up Cloudflare's names (a DNS outage) a
+    // new quick tunnel would not start either and the old link would be thrown away for nothing — wait: cloudflared connects
+    // again by itself, with the SAME link, when DNS is back. Only after $maxWait (30 min) down is a new one started anyway.
+    if (!$dnsOk && $now - $since < $maxWait) return ['wait', $since];
     return [$now - $since >= $grace ? 'restart' : 'wait', $since];
+}
+
+/** 12-12-2026: can this PC look up Cloudflare's tunnel names now (DNS working)? */
+function tunnel_dns_ok(): bool
+{
+    foreach (['region1.v2.argotunnel.com', 'api.trycloudflare.com'] as $h) {
+        $ip = @gethostbyname($h);
+        if (is_string($ip) && $ip !== $h && filter_var($ip, FILTER_VALIDATE_IP)) return true;
+    }
+    return false;
 }
 
 /**

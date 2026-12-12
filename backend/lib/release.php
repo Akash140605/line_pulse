@@ -192,6 +192,8 @@ function rel_report_keep(array $r): void
     $host = preg_replace('/[^A-Za-z0-9_.:\- ]/', '', (string)($r['host'] ?? '?')) ?: '?';
     $h[$host] = ['host' => $host, 'version' => mb_substr((string)($r['version'] ?? ''), 0, 40), 'build' => mb_substr((string)($r['build'] ?? ''), 0, 40),
         'at' => mb_substr((string)($r['at'] ?? ''), 0, 19), 'ok' => !empty($r['ok']), 'msg' => mb_substr((string)($r['msg'] ?? ''), 0, 300),
-        'ip' => (string)($_SERVER['REMOTE_ADDR'] ?? ''), 'seen' => date('Y-m-d H:i:s')];
+        'ip' => (string)($_SERVER['REMOTE_ADDR'] ?? ''), 'seen' => date('Y-m-d H:i:s'),
+        // 12-12-2026: the host's internet link (its tunnel), only a plain https address
+        'tunnel' => preg_match('#\Ahttps://[a-z0-9][a-z0-9.\-]{2,120}\z#i', (string)($r['tunnel'] ?? '')) ? (string)$r['tunnel'] : ''];
     rel_json_write($f, $h);
 }

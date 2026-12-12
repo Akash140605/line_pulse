@@ -78,12 +78,15 @@ export default function VersionsPage() {
 
       <div className={card}>
         <b className="text-[#1F3864]"><Server size={15} className="mr-1 inline" aria-hidden />Hosts</b>
-        <div className="overflow-x-auto"><table className="mt-2 w-full text-fs-13" data-testid="ver-hosts"><thead><tr className="text-left text-slate-500"><th>Server</th><th>IP</th><th>Runs version</th><th>Last report</th><th>Result</th></tr></thead>
+        <div className="overflow-x-auto"><table className="mt-2 w-full text-fs-13" data-testid="ver-hosts"><thead><tr className="text-left text-slate-500"><th>Server</th><th>IP</th><th>Runs version</th><th>Last report</th><th>Internet link</th><th>Result</th></tr></thead>
           <tbody>{hosts.map((h) => { const behind = P && h.version !== P.version; return (
             <tr key={h.host} className="border-t border-slate-100"><td className="py-1 font-bold">{h.host}</td><td className="font-mono">{h.ip}</td>
               <td className="font-mono" style={{ color: behind ? '#B45309' : '#15803D' }}>{h.version || '—'}{behind ? ' (not the current one yet)' : ' ✓'}</td>
-              <td>{h.seen} <span className="text-slate-500">{ago(h.seen)}</span></td><td style={{ color: h.ok ? '#334155' : '#B91C1C' }}>{h.msg}</td></tr>); })}
-            {!hosts.length && <tr><td colSpan={5} className="py-2 text-slate-500">No host has reported yet. On 192.168.2.162 run deploy\lan2\setup_release_162.ps1 once (as Administrator) with the release key.</td></tr>}</tbody></table></div>
+              <td>{h.seen} <span className="text-slate-500">{ago(h.seen)}</span></td>
+              {/* 12-12-2026: the server's tunnel (internet) link, as it reported it */}
+              <td>{/^https:\/\//.test(h.tunnel || '') ? <a href={`${h.tunnel}/ems-dashboard/frontend/dist/`} target="_blank" rel="noopener" className="break-all text-blue-700 underline" data-testid="ver-tunnel">{h.tunnel.replace('https://', '')}</a> : <span className="text-slate-500">—</span>}</td>
+              <td style={{ color: h.ok ? '#334155' : '#B91C1C' }}>{h.msg}</td></tr>); })}
+            {!hosts.length && <tr><td colSpan={6} className="py-2 text-slate-500">No host has reported yet. On 192.168.2.162 run deploy\lan2\setup_release_162.ps1 once (as Administrator) with the release key.</td></tr>}</tbody></table></div>
       </div>
 
       <div className={card}>

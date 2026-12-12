@@ -33,7 +33,11 @@ ok('watchdog: stopped by itself → quick again', tunnel_keep_plan(['keep' => tr
 ok('stuck quick tunnel: connected → ok, nothing kept', tunnel_stuck_plan(true, 1000, 2000) === ['ok', null]);
 ok('stuck quick tunnel: first seen not connected → wait, the time kept', tunnel_stuck_plan(false, null, 5000) === ['wait', 5000]);
 ok('stuck quick tunnel: not connected for 2 min → still wait', tunnel_stuck_plan(false, 5000, 5120) === ['wait', 5000]);
-ok('stuck quick tunnel: not connected for 3 min → restart', tunnel_stuck_plan(false, 5000, 5180) === ['restart', 5000]);
+ok('stuck quick tunnel: not connected for 3 min → still wait (12-12-2026: 5 min now)', tunnel_stuck_plan(false, 5000, 5180) === ['wait', 5000]);
+ok('stuck quick tunnel: not connected for 5 min → restart', tunnel_stuck_plan(false, 5000, 5300) === ['restart', 5000]);
+ok('DNS down: no restart after 5 min — the same link comes back by itself', tunnel_stuck_plan(false, 5000, 5300, 300, false) === ['wait', 5000]);
+ok('DNS down for 30 min: a new tunnel anyway', tunnel_stuck_plan(false, 5000, 6800, 300, false) === ['restart', 5000]);
+ok('DNS down but connected: ok', tunnel_stuck_plan(true, 5000, 6800, 300, false) === ['ok', null]);
 ok('watchdog: named with its token → named again; without the token → quick', tunnel_keep_plan(['keep' => true, 'mode' => 'named'], ['token' => $t], false) === 'start-named' && tunnel_keep_plan(['keep' => true, 'mode' => 'named'], [], false) === 'start-quick');
 ok('address from the tunnel\'s own status port', tunnel_host_from_status('{"hostname":"Santa-Oregon-Test.trycloudflare.com"}') === 'santa-oregon-test.trycloudflare.com');
 ok('anything else on that port is not an address', tunnel_host_from_status('{"hostname":"evil.example.com"}') === null && tunnel_host_from_status('{"hostname":""}') === null && tunnel_host_from_status('not json') === null && tunnel_host_from_status('{"hostname":"a.trycloudflare.com/x"}') === null);

@@ -4160,19 +4160,36 @@
   ]
  },
  {
-  "id": "next",
-  "at": "2026-12-12 22:13",
+  "id": "51df2f7",
+  "at": "2026-12-12 22:14",
   "rel": "r418",
   "items": [
    {
     "k": "change",
     "a": "Mobile app",
-    "t": "Phone design pass: a page bar holding only Refresh is gone on phones (pull down refreshes), the welcome note at the bottom like an app's note"
+    "t": "Phone design pass (no empty refresh bar, bottom welcome note), loading seconds on Plant Efficiency"
    },
    {
     "k": "change",
     "a": "Mobile app",
-    "t": "Plant Efficiency loading shows its seconds and says when the line servers are slow"
+    "t": "Published to .162 with r417"
+   }
+  ]
+ },
+ {
+  "id": "next",
+  "at": "2026-12-12 22:26",
+  "rel": "r419",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Remote access",
+    "t": "Internet (tunnel) links: every server reports its link — the Versions page shows the link of .162 too"
+   },
+   {
+    "k": "fix",
+    "a": "Remote access",
+    "t": "the tunnel is not thrown away during a DNS outage (waits for DNS, same link), a new one only after 5 min down (was 3)"
    }
   ]
  }

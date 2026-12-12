@@ -126,11 +126,16 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
     $ok = true;
     try { $msg = rp_run($check); } catch (Throwable $e) { $ok = false; $msg = 'FAILED: ' . $e->getMessage(); }
     if (!$check) {
-        $prevMsg = (string)(rel_json_read(rel_dir() . '/last_report.json', [])['msg'] ?? '');
-        if (!str_starts_with($msg, 'up to date') || $msg !== $prevMsg || time() - (int)@filemtime(rel_dir() . '/last_report.json') > 600) {
+        $prev = rel_json_read(rel_dir() . '/last_report.json', []);
+        $prevMsg = (string)($prev['msg'] ?? '');
+        // 12-12-2026 (plant: "tunnel do"): this server's internet (tunnel) link goes with the report, so the development
+        // server's Versions page shows the link of every server; a new link is reported at once
+        $tun = '';
+        try { require_once __DIR__ . '/../lib/tunnel.php'; $ts = tunnel_status(); $tun = !empty($ts['running']) ? (string)($ts['url'] ?? '') : ''; } catch (Throwable $e) { $tun = ''; }
+        if (!str_starts_with($msg, 'up to date') || $msg !== $prevMsg || $tun !== (string)($prev['tunnel'] ?? '') || time() - (int)@filemtime(rel_dir() . '/last_report.json') > 600) {
             rp_log($msg);
             $a = rel_json_read(rel_dir() . '/applied.json', []);
-            $rep = ['host' => php_uname('n'), 'version' => $a['version'] ?? '', 'build' => $a['build'] ?? '', 'at' => date('Y-m-d H:i:s'), 'ok' => $ok, 'msg' => $msg];
+            $rep = ['host' => php_uname('n'), 'version' => $a['version'] ?? '', 'build' => $a['build'] ?? '', 'at' => date('Y-m-d H:i:s'), 'ok' => $ok, 'msg' => $msg, 'tunnel' => $tun];
             try { rp_http(rp_cfg(), 'POST', 'what=report', json_encode($rep)); } catch (Throwable $e) { /* next run */ }
             rel_json_write(rel_dir() . '/last_report.json', $rep);
         }

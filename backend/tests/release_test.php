@@ -55,9 +55,12 @@ $v3 = rel_republish($v1['version'], 'admin');
 ok('back to v1 is a new version with v1\'s files', [$v3['from'], $v3['changedList'], str_starts_with($v3['notes'], 'Back to ')], [$v1['version'], ['backend/lib/a.php'], true]);
 $GLOBALS['EMS_REL_ROOT'] = $host; $GLOBALS['EMS_STORE_DIR'] = "$host/backend/data";
 ok('host after v3: a.php back to the v1 content', [rp_run(), file_get_contents("$host/backend/lib/a.php")], ["up to date ({$v3['version']})", '<?php // a1']);
-rp_http(rp_cfg(), 'POST', 'what=report', json_encode(['host' => 'HOST162', 'version' => $v1['version'], 'ok' => true, 'msg' => 'up to date']));   // as the task does after a run
+rp_http(rp_cfg(), 'POST', 'what=report', json_encode(['host' => 'HOST162', 'version' => $v1['version'], 'ok' => true, 'msg' => 'up to date', 'tunnel' => 'https://abc-def.trycloudflare.com']));   // as the task does after a run
 $GLOBALS['EMS_REL_ROOT'] = $dev; $GLOBALS['EMS_STORE_DIR'] = "$dev/backend/data";
 ok('the development server knows what the host runs', array_values(rel_json_read(rel_dir() . '/hosts.json', []))[0]['version'] ?? '', $v1['version']);
+ok('and its internet link (12-12-2026)', array_values(rel_json_read(rel_dir() . '/hosts.json', []))[0]['tunnel'] ?? '', 'https://abc-def.trycloudflare.com');
+rel_report_keep(['host' => 'BAD', 'tunnel' => 'javascript:alert(1)']);
+ok('a link that is not a plain https address is not kept', rel_json_read(rel_dir() . '/hosts.json', [])['BAD']['tunnel'] ?? 'x', '');
 $GLOBALS['EMS_REL_ROOT'] = $host; $GLOBALS['EMS_STORE_DIR'] = "$host/backend/data";
 // a wrong manifest path is refused
 $GLOBALS['RP_HTTP'] = fn($m, $u, $b, $s) => [200, json_encode(['version' => 'v20261210-235959', 'files' => ['backend/config/db.php' => [1, str_repeat('a', 64)]]])];

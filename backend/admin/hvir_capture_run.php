@@ -42,10 +42,14 @@ do {
         $st = ['ok' => true, 'at' => date('Y-m-d H:i:s'), 'host' => gethostname(), 'seen' => $r['seen'], 'ms' => $r['ms'],
             'lastNew' => $r['new'] ? date('Y-m-d H:i:s') : ($st['lastNew'] ?? ''), 'today' => (($st['day'] ?? '') === date('Y-m-d') ? (int)($st['today'] ?? 0) : 0) + $r['new'], 'day' => date('Y-m-d')];
         @file_put_contents($statusF, json_encode($st), LOCK_EX);
+        // 12-12-2026: the task's state also in the shared store (readable from both servers), once a minute
+        static $shared = 0;
+        if (time() - $shared >= 60) { $shared = time(); try { store_update('hvir_capture_task', fn(array $d) => $st + ['new' => $r['new'], 'updated' => $r['updated']]); } catch (Throwable $e) {} }
         if ($once) echo json_encode($r), "\n";
     } catch (Throwable $e) {
         $msg = preg_replace('/(PWD|Password)=[^;]*/i', '$1=***', $e->getMessage());
         @file_put_contents($statusF, json_encode(['ok' => false, 'at' => date('Y-m-d H:i:s'), 'host' => gethostname(), 'error' => mb_substr($msg, 0, 300)]), LOCK_EX);
+        try { store_update('hvir_capture_task', fn(array $d) => ['ok' => false, 'at' => date('Y-m-d H:i:s'), 'host' => gethostname(), 'error' => mb_substr($msg, 0, 300)]); } catch (Throwable $e2) {}
         if ($once) { echo "error: $msg\n"; exit(1); }
     }
     if (time() >= $end) break;

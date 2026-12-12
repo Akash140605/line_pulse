@@ -181,7 +181,9 @@ function hvcap_full_copy(PDO $app, array $src): array
 function hvcap_serials(PDO $app): int
 {
     $T = hvcap_t($app);
-    $rows = $app->query("SELECT CapId, PanelCode, AssyLine, TestDateTime FROM $T WHERE SerialNo IS NULL ORDER BY TestDateTime")->fetchAll(PDO::FETCH_NUM);
+    // only the tests the page shows from our copy (from HVCAP_START on); the old-dated rows keep no serial (12-12-2026: 150 000 of them)
+    $lite = hvcap_sqlite($app);
+    $rows = $app->query("SELECT " . ($lite ? '' : 'TOP 2000 ') . "CapId, PanelCode, AssyLine, TestDateTime FROM $T WHERE SerialNo IS NULL AND TestDateTime >= '" . HVCAP_START . "' ORDER BY TestDateTime" . ($lite ? ' LIMIT 2000' : ''))->fetchAll(PDO::FETCH_NUM);
     if (!$rows) return 0;
     $cnt = $app->prepare("SELECT COUNT(*) FROM $T WHERE (PanelCode = ? OR PanelCode LIKE ?) AND AssyLine = ? AND TestDateTime >= ? AND TestDateTime < ?");
     $up = $app->prepare("UPDATE $T SET SerialNo = ?, FullCode = ? WHERE CapId = ?");

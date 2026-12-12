@@ -23,6 +23,7 @@ import { addDays } from '../utils/mainFilter';
 import { useAuth } from './AuthGate';
 import { dayPlanOf } from '../utils/assemblyPlan';
 import { masterAnyFor } from '../utils/targetMethods';
+import PhoneLineCards from './PhoneLineCards';
 
 const LIVE_MS = 10000; // every 10 s (the server keeps a 4 s shared copy for several viewers)
 const pad = (n) => String(n).padStart(2, '0');
@@ -124,7 +125,8 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   const gridRef = useRef(null);
   const [fillH, setFillH] = useState(0);
   const headSlot = useHeaderSlot();   // the light filter row of the page header (wide screens)
-  const wide = useMediaQuery('(min-width: 1024px)');   // big screens: the short management card (same as TV), phones: stacked card
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const phone = useMediaQuery('(max-width: 767px)');   // 12-12-2026: the app-like line cards on a phone   // big screens: the short management card (same as TV), phones: stacked card
   const [data, setData] = useState(null);
   // 30-11-2026: the day's assembly plan — the admin only, never on the TV (read with the day, then every minute)
   const role = useAuth()?.role;
@@ -295,9 +297,12 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
 
   const pickRow = pickHour != null ? hourRows.find((r) => r.hour === pickHour) : null;
 
+  // 12-12-2026: a phone starts with the app-like line cards (PhoneLineCards); filled while the line cards are drawn below
+  const phoneRows = [];
+  const openLine = (id) => { const el = document.getElementById(`lp-line-${id}`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   return (
     // on the page the live cards use the MES light colours; in TV mode the look chosen on the TV applies
-    <div className={tv ? 'h-full flex flex-col gap-2' : 'space-y-2'} data-tv-light={tv ? undefined : '1'} style={tv ? undefined : TV_LOOKS.mes.vars}>
+    <div className={tv ? 'h-full flex flex-col gap-2' : 'flex flex-col gap-2'} data-tv-light={tv ? undefined : '1'} style={tv ? undefined : TV_LOOKS.mes.vars}>
       <style>{`
         .lp-shimmer{background:linear-gradient(90deg,#F1F5F9 0%,#FFFFFF 50%,#F1F5F9 100%);background-size:200% 100%;animation:lpShimmer 1.6s linear infinite}
         @keyframes lpShimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
@@ -330,7 +335,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             {live ? <><span className={`h-2 w-2 rounded-full bg-current ${status === 'live' ? 'animate-pulse' : ''}`} />{STATUS[status].text}<Pause size={13} aria-hidden /></> : <><Play size={13} aria-hidden /> Paused</>}
           </button>}
         </div>, headSlot)}
-      {(tv || !headSlot) && <div className="shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex flex-wrap items-center gap-x-5 gap-y-1">
+      {(tv || !headSlot) && <div className={`${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex flex-wrap items-center gap-x-5 gap-y-1`}>
         <div>
           <div className="text-fs-12 font-bold uppercase tracking-wide text-sky-100">All lines — production{oldDay ? ` · ${fmtDate(data?.focus)}` : ""}</div>
           <div className="font-mono tabular-nums text-2xl font-extrabold text-slate-300 leading-none">{nf(grand)}</div>
@@ -406,12 +411,14 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         {shown.map((l, i) => {
           const span = n === 3 && i === 2 ? (tv ? 'col-span-2' : 'lp-live-wide') : '';
           if (!l.ok) {
+            phoneRows.push({ line: l.line, name: l.name, color: COLORS[l.line], offline: true });
             return (
               <div key={l.line} className={`min-h-0 h-full ${span}`}><OfflineToday l={l} tv={tv} accent={COLORS[l.line]} noPlan={!!(showNoPlan && planDay && asmRead === planDay && !(asmPlan && dayPlanOf({ rows: asmPlan.rows, line: l.line, made: 0, shift: SHIFT_PLANT, nowMin: null, totals: asmPlan.totals })))} /></div>
             );
           }
           // offline and nothing from today: no old numbers on the live screen, just OFFLINE with the time of its last data
           if (l.backup && (l.day || String(l.backup.upTo || '').slice(0, 10)) !== data.today) {
+            phoneRows.push({ line: l.line, name: l.name, color: COLORS[l.line], offline: true });
             return <div key={l.line} className={`min-h-0 h-full ${span}`}><OfflineToday l={l} tv={tv} accent={COLORS[l.line]} noPlan={!!(showNoPlan && planDay && asmRead === planDay && !(asmPlan && dayPlanOf({ rows: asmPlan.rows, line: l.line, made: 0, shift: SHIFT_PLANT, nowMin: null, totals: asmPlan.totals })))} /></div>;
           }
           const h = l.lastHour;
@@ -466,8 +473,10 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             const u = upphNow({ made, target, hours: secs / 3600, mp: fmp, rate: mhRate });
             if (u) upph = { ...u, mp: fmp, frozen: !!frz, stdUsed: !frz && !hasEnt, made, target: Math.round(target), hours: secs / 3600, rate: mhRate };
           }
+          phoneRows.push({ line: l.line, name: l.name, color: COLORS[l.line], offline: !!l.backup, made: l.total, target: hourTargets ? Object.values(hourTargets).reduce((a, b) => a + (Number(b) || 0), 0) : null,
+            hourMade: hq, hourTarget, model: l.running?.model || l.model, company: l.company || l.running?.company });
           return (
-            <div key={l.line} className={`min-h-0 min-w-0 h-full ${span}`}>
+            <div key={l.line} id={`lp-line-${l.line}`} className={`min-h-0 min-w-0 h-full ${span}`} style={{ scrollMarginTop: 'calc(var(--lp-top-h, 120px) + 8px)' }}>
             <LiveLine fitGroup={single ? null : 'live-wall'} title={l.name} offline={l.backup || null} lag={l.lag || null} accent={COLORS[l.line]} compact={!single} wall={!single && (tv || wide)} tv={single && tv} tvWall={!!tv} noHead={!tv && !!headSlot && !single && wide}
               total={l.total} hourLabel={h != null ? hourSpanLabel(ls.shift, h) : ''} hourQty={hq} model={l.model} company={l.company || l.running?.company}
               avgCycle={realCycleSec(ls.shift, l.firstScan, l.lastScan, l.total) ?? l.avgCycle} hours={l.hours} hourModels={l.hourModels} nowHour={h} barsHour={hBars}
@@ -480,6 +489,9 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           );
         })}
       </div>
+
+      {/* 12-12-2026: phones — the line cards first (drawn here, after the cards above were counted; order puts it on top) */}
+      {phone && !tv && <div style={{ order: -1 }}><PhoneLineCards rows={phoneRows} grand={grand} onOpen={openLine} day={data?.focus} live={live && !oldDay} /></div>}
 
       {/* combined hourly output (below the fold — scroll down): lines stacked, total on top; a click on a bar opens its models */}
       {false && !tv && hourRows.length > 0 && (() => {   // 27-11-2026: "All lines — output by hour" taken off (as asked): the line cards alone, one screen

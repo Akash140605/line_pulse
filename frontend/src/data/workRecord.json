@@ -4131,39 +4131,31 @@
   ]
  },
  {
-  "id": "next",
-  "at": "2026-12-12 18:37",
+  "id": "8c77b7c",
+  "at": "2026-12-12 18:39",
   "rel": "r416",
   "items": [
    {
     "k": "fix",
     "a": "TV / Mobile",
-    "t": "TV never reloads by itself (no reload for a new version, no 6-hour reload). Phones: tables keep line names, headings and numbers on one line and scroll sideways"
+    "t": "TV never reloads by itself"
    },
    {
     "k": "fix",
     "a": "TV / Mobile",
-    "t": "choice buttons keep their words"
-   },
+    "t": "Phone tables, choice buttons, tab rows, New version bar, Monthly OLE title, scan box"
+   }
+  ]
+ },
+ {
+  "id": "next",
+  "at": "2026-12-12 21:38",
+  "rel": "r417",
+  "items": [
    {
-    "k": "fix",
-    "a": "TV / Mobile",
-    "t": "tab rows scroll"
-   },
-   {
-    "k": "fix",
-    "a": "TV / Mobile",
-    "t": "New version bar above the bottom bar"
-   },
-   {
-    "k": "fix",
-    "a": "TV / Mobile",
-    "t": "Monthly OLE title on its own row"
-   },
-   {
-    "k": "fix",
-    "a": "TV / Mobile",
-    "t": "Scan Station scan box text fits"
+    "k": "new",
+    "a": "Mobile app",
+    "t": "Phone app look (computers and TVs unchanged): one-row app bar with the page name, line and period choices as round chips, a Today card for every line at the top of the live screen (tap opens the line), swipe left / right to change the line, pull down to refresh, no browser back / reload by a swipe, the animated line hidden on phones, smaller app-size text"
    }
   ]
  }

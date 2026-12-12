@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { startExcelGate } from './utils/excelGate';
 import { startPwa } from './utils/pwaInstall';
+import { startPhoneGestures } from './utils/phoneGestures';
 import { watchVersion } from './utils/versionWatch';
 import { freshStart } from './utils/freshStart';
 import App from './App.jsx';
@@ -22,6 +23,7 @@ if (!leaveDevServer()) boot();
 
 function boot() {
   startPwa();   // 12-12-2026: the installable app (utils/pwaInstall.js) — Chrome's install offer comes early, it is caught here
+  startPhoneGestures();   // 12-12-2026: phones — swipe between lines, pull down to refresh
   // a version this browser has not run yet: the numbers it kept from the old version (targets, line data) are dropped first
   freshStart();
   // the theme kept in this browser goes on before the first paint (the server copy follows in useUiSettings)

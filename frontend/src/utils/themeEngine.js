@@ -137,6 +137,7 @@ export function themeVars(t) {
   v['--page'] = toRgb(t.page).join(' ');
   for (const l of ['1', '2', '3', '4']) v[`--line-${l}`] = t.lines[l];
   v['--fs'] = String(t.scale / 100);
+  v['--fs-ph'] = String(Math.round(t.scale * 0.9) / 100);   // 12-12-2026: phones (app look) — text a little smaller (extra.css)
   v['--fs-tv'] = String(t.tvScale / 100);
   v['--font-sans'] = `${FONTS[t.font].css}, "Segoe UI", system-ui, sans-serif`;
   v['--font-mono'] = `${MONOS[t.mono].css}, ui-monospace, Consolas, monospace`;

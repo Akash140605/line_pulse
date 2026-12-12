@@ -1815,7 +1815,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
         <div className="flex-1 min-h-0 p-2 pt-1 flex flex-col gap-2">
           {/* top: animation | 4 tiles; below: output by hour across the full card width (target next to actual, andon colours) */}
           <div className="grid gap-2 grid-cols-1 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] shrink-0">
-            <div className="relative rounded-lg bg-gradient-to-b from-blue-800/70 to-blue-950 border border-white/10 overflow-hidden aspect-[950/274] self-center">
+            <div className="lp-ll-scenebox relative rounded-lg bg-gradient-to-b from-blue-800/70 to-blue-950 border border-white/10 overflow-hidden aspect-[950/274] self-center">
               <Scene uid={uid} compact lite active={running} hourQty={hourShown} cartons={cartons} flashKey={last.key} deltaN={last.n} onDone={removeCarton} model={model} company={company} loaded={shown} />
               {model && (
                 <span className={`absolute left-2 top-1 max-w-[94%] break-words rounded bg-black/75 px-1.5 py-0.5 ${`${company || ''}${model}`.length > 28 ? 'text-fs-12' : 'text-fs-13'} leading-tight font-extrabold text-white`} title={[company, model].filter(Boolean).join(' · ')}>

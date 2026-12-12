@@ -240,26 +240,43 @@ function hvcap_run(PDO $app, array $src, bool $full = false): array
     }
     $new = 0; $upd = 0;
     if ($changed) {
-        $T = hvcap_t($app);
-        $find = $app->prepare("SELECT CapId FROM $T WHERE PanelCode = ? AND AssyLine = ? AND TestDateTime = ?");
-        $findNull = $app->prepare("SELECT CapId FROM $T WHERE PanelCode = ? AND AssyLine IS NULL AND TestDateTime = ?");
-        $ins = $app->prepare("INSERT INTO $T (CapAt, " . implode(', ', array_map(fn($c) => "[$c]", $use)) . ') VALUES (?, ' . implode(', ', array_fill(0, count($use), '?')) . ')');
+        // 12-12-2026: fast — the tests we have of these codes are read in a few queries (not one per row), the new ones
+        // inserted many per statement; a test we have already is updated (a value the tester filled in later)
+        $T = hvcap_t($app); $lite = hvcap_sqlite($app);
+        $kOf = fn($code, $line, $tm) => trim((string)$code) . '|' . trim((string)$line) . '|' . substr((string)$tm, 0, 23);
+        $have = [];
+        $codes = array_values(array_unique(array_map(fn($r) => trim((string)($r['PanelCode'] ?? '')), $changed)));
+        foreach (array_chunk($codes, 500) as $cc) {
+            $q = $app->prepare(($lite ? "SELECT CapId, PanelCode, AssyLine, TestDateTime FROM $T" : "SELECT CapId, PanelCode, CAST(AssyLine AS nvarchar(50)), CONVERT(varchar(23), TestDateTime, 121) FROM $T")
+                . ' WHERE PanelCode IN (' . implode(', ', array_fill(0, count($cc), '?')) . ')');
+            $q->execute($cc);
+            while ($k = $q->fetch(PDO::FETCH_NUM)) $have[$kOf($k[1], $k[2], $k[3])] = $k[0];
+            $q->closeCursor();
+        }
         $setCols = array_values(array_filter($use, fn($c) => !in_array($c, HVCAP_KEYS, true)));
         $up = $setCols ? $app->prepare("UPDATE $T SET " . implode(', ', array_map(fn($c) => "[$c] = ?", $setCols)) . ' WHERE CapId = ?') : null;
         $at = date('Y-m-d H:i:s');
-        $tx = count($changed) > 50 && !$app->inTransaction(); if ($tx) $app->beginTransaction();
+        $per = max(1, min(200, intdiv(2000, count($use) + 1)));
+        $one = '(?, ' . implode(', ', array_fill(0, count($use), '?')) . ')';
+        $buf = []; $cache = [];
+        $flush = function () use (&$buf, &$cache, &$new, $app, $T, $use, $one, $at): void {
+            if (!$buf) return;
+            $k = count($buf);
+            $cache[$k] ??= $app->prepare("INSERT INTO $T (CapAt, " . implode(', ', array_map(fn($c) => "[$c]", $use)) . ') VALUES ' . implode(', ', array_fill(0, $k, $one)));
+            $p = []; foreach ($buf as $row) { $p[] = $at; foreach ($use as $c) $p[] = $row[$c] ?? null; }
+            $cache[$k]->execute($p);
+            $new += $k; $buf = [];
+        };
         foreach ($changed as $row) {
-            if (($row['AssyLine'] ?? null) === null) { $findNull->execute([$row['PanelCode'] ?? '', $row['TestDateTime']]); $id = $findNull->fetchColumn(); $findNull->closeCursor(); }
-            else { $find->execute([$row['PanelCode'] ?? '', $row['AssyLine'], $row['TestDateTime']]); $id = $find->fetchColumn(); $find->closeCursor(); }
-            if ($id !== false && $id !== null) {
-                if ($up) { $up->execute([...array_map(fn($c) => $row[$c] ?? null, $setCols), $id]); $upd++; }
+            $key = $kOf($row['PanelCode'] ?? '', $row['AssyLine'] ?? '', $row['TestDateTime']);
+            if (isset($have[$key])) {
+                if ($up && $have[$key] !== true) { $up->execute([...array_map(fn($c) => $row[$c] ?? null, $setCols), $have[$key]]); $upd++; }
                 continue;
             }
-            $ins->execute([$at, ...array_map(fn($c) => $row[$c] ?? null, $use)]);
-            $new++;
-            if ($tx && $new % 500 === 0) { $app->commit(); $app->beginTransaction(); }
+            $have[$key] = true; $buf[] = $row;
+            if (count($buf) >= $per) $flush();
         }
-        if ($tx) $app->commit();
+        $flush();
     }
     @file_put_contents($stateF, json_encode($now), LOCK_EX);
     try { hvcap_serials($app); } catch (Throwable $e) {}   // 12-12-2026: the serial of every new test (and of the older ones once)

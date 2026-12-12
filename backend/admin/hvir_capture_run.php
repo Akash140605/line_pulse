@@ -9,7 +9,7 @@
  */
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
-@set_time_limit(80);
+@set_time_limit(300);
 require_once __DIR__ . '/../lib/hvircap.php';
 require_once __DIR__ . '/../lib/appdb.php';
 $once = in_array('--once', $argv ?? [], true);
@@ -25,7 +25,7 @@ if (in_array('--full', $argv ?? [], true) || (!is_file($fullF) && hvcap_full_pen
         $app = appdb(); $src = hvcap_source();
         if ($app && $src) { $r = hvcap_run($app, $src, true); @file_put_contents($fullF, date('Y-m-d H:i:s') . ' ' . json_encode($r)); hvcap_full_mark($r); echo 'full copy: ', json_encode($r), "\n"; }
     } catch (Throwable $e) { $m = preg_replace('/(PWD|Password)=[^;]*/i', '$1=***', $e->getMessage()); hvcap_full_mark(null, $m); echo 'full copy failed: ', $m, "\n"; }
-    @set_time_limit(80);
+    @set_time_limit(300);
 }
 $end = time() + ($once ? 0 : 55);
 $tot = ['new' => 0, 'updated' => 0, 'runs' => 0];

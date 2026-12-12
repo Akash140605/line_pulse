@@ -49,6 +49,17 @@ ok('full copy: the 450 old tests added, the current ones not doubled', [$r['new'
 $r = hvcap_run($app, $S, true);
 ok('full copy again: nothing added', [$r['new'], $n() - $before], [0, 450]);
 $src->exec('DELETE FROM tbl WHERE TRId >= 100');
+// 12-12-2026: the fast look (every 2 s, by TRId) — two tests written over the same row a few seconds apart: both kept
+$src->exec("UPDATE tbl SET TestDateTime = '" . date('Y-m-d') . " 10:00:01.000', FinalResult = 'Pass' WHERE TRId = 1");
+hvcap_run($app, $S);                       // the full look: row 1 is "hot" (written in the last 3 days)
+$b2 = $n();
+$src->exec("UPDATE tbl SET TestDateTime = '" . date('Y-m-d') . " 10:00:21.000', FinalResult = 'Fail' WHERE TRId = 1");
+$r1 = hvcap_run($app, $S, false, true);
+$src->exec("UPDATE tbl SET TestDateTime = '" . date('Y-m-d') . " 10:00:42.000', FinalResult = 'Pass' WHERE TRId = 1");
+$r2 = hvcap_run($app, $S, false, true);
+ok('fast look: each overwrite kept', [$r1['new'], $r2['new'], $n() - $b2], [1, 1, 2]);
+$r3 = hvcap_run($app, $S);
+ok('full look after fast looks: nothing doubled', $r3['new'], 0);
 // 12-12-2026: the tester's history table — two tests written over the same row between two looks: both kept
 $src->exec('CREATE TABLE tbl_Hist (HistId INTEGER PRIMARY KEY AUTOINCREMENT, HistAt TEXT, Op TEXT, TRId INTEGER, RowXml TEXT)');
 $src->exec("UPDATE tbl SET TestDateTime = '2026-12-12 11:00:20.000', FinalResult = 'Pass' WHERE TRId = 1");

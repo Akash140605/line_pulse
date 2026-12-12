@@ -29,14 +29,20 @@ if (in_array('--full', $argv ?? [], true) || (!is_file($fullF) && hvcap_full_pen
 }
 $end = time() + ($once ? 0 : 55);
 $tot = ['new' => 0, 'updated' => 0, 'runs' => 0];
+// 12-12-2026 (plant: "10 second me miss ho sakta hai — sync karo"): a fast look every 2 s (the rows the tester is writing
+// now, by TRId), the full look every 30 s (and first)
+$lastFull = 0; $srcKeep = null;
 do {
     $t = microtime(true);
     try {
         $app = appdb();
         if (!$app) throw new RuntimeException('settings database not reachable');
-        $src = hvcap_source();
+        $src = $srcKeep ?? hvcap_source();   // 12-12-2026: one connection to the tester for the whole minute (a look every 2 s)
         if (!$src) throw new RuntimeException('HVIR database not set up (config/hvir.php)');
-        $r = hvcap_run($app, $src);
+        $srcKeep = $src;
+        $isFull = $once || microtime(true) - $lastFull >= 30;
+        $r = hvcap_run($app, $src, false, !$isFull);
+        if ($isFull) $lastFull = microtime(true);
         $tot['new'] += $r['new']; $tot['updated'] += $r['updated']; $tot['runs']++;
         $st = @json_decode((string)@file_get_contents($statusF), true) ?: [];
         $st = ['ok' => true, 'at' => date('Y-m-d H:i:s'), 'host' => gethostname(), 'seen' => $r['seen'], 'ms' => $r['ms'],
@@ -47,12 +53,13 @@ do {
         if (time() - $shared >= 60) { $shared = time(); try { store_update('hvir_capture_task', fn(array $d) => $st + ['new' => $r['new'], 'updated' => $r['updated']]); } catch (Throwable $e) {} }
         if ($once) echo json_encode($r), "\n";
     } catch (Throwable $e) {
+        $srcKeep = null;   // connect again next time
         $msg = preg_replace('/(PWD|Password)=[^;]*/i', '$1=***', $e->getMessage());
         @file_put_contents($statusF, json_encode(['ok' => false, 'at' => date('Y-m-d H:i:s'), 'host' => gethostname(), 'error' => mb_substr($msg, 0, 300)]), LOCK_EX);
         try { store_update('hvir_capture_task', fn(array $d) => ['ok' => false, 'at' => date('Y-m-d H:i:s'), 'host' => gethostname(), 'error' => mb_substr($msg, 0, 300)]); } catch (Throwable $e2) {}
         if ($once) { echo "error: $msg\n"; exit(1); }
     }
     if (time() >= $end) break;
-    $wait = 10 - (microtime(true) - $t);
+    $wait = 2 - (microtime(true) - $t);
     if ($wait > 0) usleep((int)($wait * 1e6));
 } while (time() < $end);

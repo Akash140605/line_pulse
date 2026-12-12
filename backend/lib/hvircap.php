@@ -284,20 +284,31 @@ function hvcap_hist(PDO $app, array $src, array $use): array
     return $res;
 }
 
+function hvcap_hot_file(): string { return store_dir() . '/hvir_capture_hot.json'; }
+
 function hvcap_state_file(): string { return store_dir() . '/hvir_capture_state.json'; }
 
 /**
  * one look at the tester's table: the rows that are new or changed since the last look go into our table.
  * Returns ['seen' => rows read, 'new' => tests added, 'updated' => tests completed, 'ms' => time taken].
  */
-function hvcap_run(PDO $app, array $src, bool $full = false): array
+function hvcap_run(PDO $app, array $src, bool $full = false, bool $fast = false): array
 {
     if ($full) return hvcap_full_copy($app, $src);
     $t0 = microtime(true);
     [$s, $tq] = $src;
+    // 12-12-2026 (plant: "10 second me miss ho sakta hai — sync karo"): the FAST look, every 2 s — only the rows the tester is
+    // writing now: its newest 300 rows (new tests) and the rows it wrote in the last 3 days (the codes it writes each next test
+    // over), found by TRId (the table's key: a quick look, no scan of its 1.8 million rows)
+    if ($fast) {
+        $hot = @json_decode((string)@file_get_contents(hvcap_hot_file()), true);
+        $hot = is_array($hot) ? array_values(array_filter(array_map('intval', $hot), fn($v) => $v > 0)) : [];
+        $mx = (int)$s->query("SELECT MAX(TRId) FROM $tq")->fetchColumn();
+        $st = $s->query("SELECT * FROM $tq WHERE TRId > " . max(0, $mx - 300) . ($hot ? ' OR TRId IN (' . implode(',', array_slice($hot, 0, 2000)) . ')' : ''));
+    }
     // a big table (the tester keeps history too): only the last 3 days are looked at, else every row
     // 11-12-2026: $full = every row once (the history the tester has, so the page keeps showing the old days)
-    $big = !$full && (int)$s->query("SELECT COUNT(*) FROM $tq")->fetchColumn() > 20000;
+    $big = !$fast && (int)$s->query("SELECT COUNT(*) FROM $tq")->fetchColumn() > 20000;
     // 12-12-2026 (plant: tests made, nothing came): a tester PC with a wrong clock writes old dates (Line 1 wrote 06-10-2026 on
     // 12-12-2026), so the look is not only "the last 3 days": also the newest rows by TRId (new tests, whatever their date) and
     // the model-only codes (short codes: the rows the tester writes each next test over)
@@ -305,16 +316,17 @@ function hvcap_run(PDO $app, array $src, bool $full = false): array
     $w = $lite ? "TestDateTime >= datetime('now', '-3 days') OR TestDateTime > datetime('now', '+1 day')"
                : 'TestDateTime >= DATEADD(DAY, -3, GETDATE()) OR TestDateTime > DATEADD(DAY, 1, GETDATE())';
     if ($big) { try { $mx = (int)$s->query("SELECT MAX(TRId) FROM $tq")->fetchColumn(); if ($mx > 0) $w .= ' OR TRId > ' . ($mx - 5000); } catch (Throwable $e) {} }
-    $st = $s->query("SELECT * FROM $tq" . ($big ? " WHERE $w" : ''));
+    if (!$fast) $st = $s->query("SELECT * FROM $tq" . ($big ? " WHERE $w" : ''));
     $cols = []; for ($i = 0, $n = $st->columnCount(); $i < $n; $i++) $cols[] = (string)($st->getColumnMeta($i)['name'] ?? "c$i");
     $have = hvcap_table($app, $cols);
     $use = array_values(array_filter($cols, fn($c) => hvcap_col_ok($c) && in_array($c, $have, true)));
     $stateF = hvcap_state_file();
     $prev = @json_decode((string)@file_get_contents($stateF), true);
     $prev = is_array($prev) ? $prev : [];
-    $now = []; $changed = []; $seen = 0;
+    $now = []; $changed = []; $seen = 0; $hotNew = []; $since = date('Y-m-d', strtotime('-3 days'));
     while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
         $seen++;
+        if (isset($r['TRId']) && hvcap_time(hvcap_val($r['TestDateTime'] ?? null)) >= $since) $hotNew[] = (int)$r['TRId'];
         $row = [];
         foreach ($use as $c) $row[$c] = hvcap_val($r[$c] ?? null);
         $row['TestDateTime'] = hvcap_time($row['TestDateTime'] ?? null);
@@ -328,7 +340,9 @@ function hvcap_run(PDO $app, array $src, bool $full = false): array
     // 12-12-2026 (plant: "10 second me miss bhi ho sakta hai"): every version the tester wrote, from its history table (when
     // the plant has added it, deploy/lan2/hvir_history_install.sql) — nothing is lost between two looks
     try { [$hn, $hu] = hvcap_hist($app, $src, $use); $new += $hn; $upd += $hu; } catch (Throwable $e) {}
-    @file_put_contents($stateF, json_encode($now), LOCK_EX);
+    // the fast look sees a few rows only: it adds to what the full look saw (never replaces it)
+    @file_put_contents($stateF, json_encode($fast ? $prev + $now : $now), LOCK_EX);
+    if (!$fast) @file_put_contents(hvcap_hot_file(), json_encode(array_values(array_unique($hotNew))), LOCK_EX);
     try { hvcap_serials($app); } catch (Throwable $e) {}   // 12-12-2026: the serial of every new test (and of the older ones once)
     return ['seen' => $seen, 'new' => $new, 'updated' => $upd, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
 }

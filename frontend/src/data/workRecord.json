@@ -4006,8 +4006,8 @@
   "rel": "r407",
   "items": [
    {
-    "k": "new",
-    "a": "HVIR",
+    "k": "fix",
+    "a": "Mobile",
     "t": "Phone screens - compact header and user menu, HVIR chart scrolls, filters wrap, scan station stacks"
    }
   ]
@@ -4019,12 +4019,12 @@
   "items": [
    {
     "k": "new",
-    "a": "Screens & design",
+    "a": "Mobile",
     "t": "Install the Line Pulse app (PWA) with name/e-mail/mobile form"
    },
    {
     "k": "new",
-    "a": "Screens & design",
+    "a": "Mobile",
     "t": "Admin page App Downloads"
    }
   ]
@@ -4036,30 +4036,32 @@
   "items": [
    {
     "k": "new",
-    "a": "Screens & design",
+    "a": "Mobile",
     "t": "Frontend — Install app dialog, App Downloads page, manifest, service worker, icons"
    }
   ]
  },
  {
-  "id": "next",
-  "at": "2026-12-12 13:55",
+  "id": "5440a1f",
+  "at": "2026-12-12 13:56",
   "rel": "r409",
   "items": [
    {
-    "k": "new",
-    "a": "Screens & design",
-    "t": "Phones: line tabs (Overall, Line 1-4) on their own row with all lines visible, page buttons on the row under it"
-   },
-   {
-    "k": "fix",
-    "a": "Model master & cycle",
-    "t": "missing cycle time note is a small pill"
-   },
-   {
     "k": "change",
     "a": "Mobile",
-    "t": "shorter welcome note"
+    "t": "Phones - line tabs on their own row, small missing-cycle pill, shorter welcome"
+   }
+  ]
+ },
+ {
+  "id": "next",
+  "at": "2026-12-12 14:28",
+  "rel": "r410",
+  "items": [
+   {
+    "k": "fix",
+    "a": "TV",
+    "t": "TV / PC set to another time zone (a TV on US time showed 03:56 AM and no Today target): the dashboard always runs on India time, whatever the device's time zone"
    }
   ]
  }

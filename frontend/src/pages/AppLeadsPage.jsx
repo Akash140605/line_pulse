@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Smartphone, Search, Trash2, RefreshCw, Printer } from 'lucide-react';
 import { api } from '../api';
+import { serverToday } from '../utils/serverTime';
 import { qrSvg } from '../utils/qr';
 import { InstallAppButton } from '../components/InstallAppDialog';
 
@@ -31,7 +32,7 @@ export default function AppLeadsPage() {
     const t = q.trim().toLowerCase();
     return (items || []).filter((r) => !t || `${r.name} ${r.email} ${r.mobile} ${r.device}`.toLowerCase().includes(t));
   }, [items, q]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = serverToday();
   const nToday = (items || []).filter((r) => String(r.last || r.at).startsWith(today)).length;
   const del = async (r) => {
     if (!window.confirm(`Delete ${r.name} (${r.mobile}) from the list?`)) return;

@@ -71,13 +71,13 @@ function hvcap_table(PDO $a, array $srcCols): array
     }
     // 12-12-2026 (plant: "entry hamare database me serial number ke saath"): our own columns — the test's serial of its model,
     // assy line and day (1, 2, 3 … in test-time order) and its full code Model-Line-DDMMYY-0001
-    foreach (['SerialNo' => $lite ? 'INTEGER' : 'int NULL', 'FullCode' => $lite ? 'TEXT' : 'nvarchar(250) NULL', 'SavedAt' => $lite ? 'TEXT' : 'datetime2(3) NULL', 'RealTime' => $lite ? 'TEXT' : 'datetime2(3) NULL'] as $c => $ty) {
+    foreach (['SerialNo' => $lite ? 'INTEGER' : 'int NULL', 'FullCode' => $lite ? 'TEXT' : 'nvarchar(250) NULL', 'SavedAt' => $lite ? 'TEXT' : 'datetime2(3) NULL', 'RealTime' => $lite ? 'TEXT' : 'datetime2(3) NULL', 'ModelName' => $lite ? 'TEXT' : 'nvarchar(200) NULL'] as $c => $ty) {
         if (in_array($c, $have, true)) continue;
         $a->exec('ALTER TABLE ' . hvcap_t($a) . " ADD [$c] $ty");
         $have[] = $c;
     }
     foreach ($srcCols as $c) {
-        if (!hvcap_col_ok($c) || in_array($c, $have, true) || in_array($c, ['SerialNo', 'FullCode', 'SavedAt', 'RealTime'], true)) continue;
+        if (!hvcap_col_ok($c) || in_array($c, $have, true) || in_array($c, ['SerialNo', 'FullCode', 'SavedAt', 'RealTime', 'ModelName'], true)) continue;
         $a->exec('ALTER TABLE ' . hvcap_t($a) . " ADD [$c] " . $type($c));
         $have[] = $c;
     }
@@ -230,24 +230,73 @@ function hvcap_store(PDO $app, array $use, array $changed): array
 function hvcap_serials(PDO $app): int
 {
     $T = hvcap_t($app);
-    // only the tests the page shows from our copy (from HVCAP_START on); the old-dated rows keep no serial (12-12-2026: 150 000 of them)
+    // 12-12-2026: only the tests the page shows from our copy (from HVCAP_START on, at their real time) whose model is known
+    // (hvcap_models); the serial counts the tests of that MODEL (not of the barcode), assy line and real day before it
     $lite = hvcap_sqlite($app);
-    $rows = $app->query("SELECT " . ($lite ? '' : 'TOP 2000 ') . "CapId, PanelCode, AssyLine, COALESCE(RealTime, TestDateTime) AS T FROM $T WHERE SerialNo IS NULL AND COALESCE(RealTime, TestDateTime) >= '" . HVCAP_START . "' ORDER BY COALESCE(RealTime, TestDateTime)" . ($lite ? ' LIMIT 2000' : ''))->fetchAll(PDO::FETCH_NUM);
+    $rows = $app->query("SELECT " . ($lite ? '' : 'TOP 2000 ') . "CapId, PanelCode, AssyLine, COALESCE(RealTime, TestDateTime) AS T, ModelName FROM $T WHERE SerialNo IS NULL AND ModelName IS NOT NULL AND COALESCE(RealTime, TestDateTime) >= '" . HVCAP_START . "' ORDER BY COALESCE(RealTime, TestDateTime)" . ($lite ? ' LIMIT 2000' : ''))->fetchAll(PDO::FETCH_NUM);
     if (!$rows) return 0;
-    $cnt = $app->prepare("SELECT COUNT(*) FROM $T WHERE (PanelCode = ? OR PanelCode LIKE ?) AND AssyLine = ? AND COALESCE(RealTime, TestDateTime) >= ? AND COALESCE(RealTime, TestDateTime) < ?");
+    $cnt = $app->prepare("SELECT COUNT(*) FROM $T WHERE ModelName = ? AND AssyLine = ? AND COALESCE(RealTime, TestDateTime) >= ? AND COALESCE(RealTime, TestDateTime) < ?");
     $up = $app->prepare("UPDATE $T SET SerialNo = ?, FullCode = ? WHERE CapId = ?");
     $n = 0;
-    foreach ($rows as [$id, $code, $line, $tm]) {
-        $code = trim((string)$code); $line = trim((string)$line); $tm = substr((string)$tm, 0, 23);
+    foreach ($rows as [$id, $code, $line, $tm, $model]) {
+        $code = trim((string)$code); $line = trim((string)$line); $tm = substr((string)$tm, 0, 23); $model = trim((string)$model);
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $tm, $d)) continue;
         if (preg_match('/^(.+?)-([A-Za-z0-9]{1,3})-(\d{6})-(\d{1,6})$/', $code, $m)) { $up->execute([(int)$m[4], $code, $id]); $n++; continue; }
-        $model = explode('-', $code)[0];
-        $cnt->execute([$model, str_replace(['%', '_', '['], ['[%]', '[_]', '[[]'], $model) . '-%', $line, "$d[1]-$d[2]-$d[3] 00:00:00.000", $tm]);
+        $cnt->execute([$model, $line, "$d[1]-$d[2]-$d[3] 00:00:00.000", $tm]);
         $sn = (int)$cnt->fetchColumn() + 1; $cnt->closeCursor();
-        $up->execute([$sn, sprintf('%s-%s-%s%s%s-%04d', $model, $line, $d[3], $d[2], substr($d[1], 2), $sn), $id]);
+        $up->execute([$sn, sprintf('%s-%s-%s%s%s-%04d', preg_replace('/\s+/', '', $model), $line, $d[3], $d[2], substr($d[1], 2), $sn), $id]);
         $n++;
     }
     return $n;
+}
+
+/**
+ * 12-12-2026 (plant: Line 1's tester writes the panel's whole barcode, not the model): the model of each test of our copy.
+ * A code with '-' or a short one is the model itself (as before). A barcode: the model whose code sits in it (the line's
+ * Tab_ModelMaster ModelCode at VStartIndex…VEndIndex or at the start — lib/barcodemodel.php, the line database is only read,
+ * its list kept 10 minutes), else the piece among the line's recent scans. Not found: the barcode itself.
+ */
+function hvcap_models(PDO $app): int
+{
+    $T = hvcap_t($app); $lite = hvcap_sqlite($app);
+    $rows = $app->query("SELECT " . ($lite ? '' : 'TOP 300 ') . "CapId, PanelCode, AssyLine FROM $T WHERE ModelName IS NULL AND COALESCE(RealTime, TestDateTime) >= '" . HVCAP_START . "' ORDER BY COALESCE(RealTime, TestDateTime)" . ($lite ? ' LIMIT 300' : ''))->fetchAll(PDO::FETCH_NUM);
+    if (!$rows) return 0;
+    require_once __DIR__ . '/barcodemodel.php';
+    $up = $app->prepare("UPDATE $T SET ModelName = ?, SerialNo = NULL, FullCode = NULL WHERE CapId = ?");
+    $n = 0;
+    foreach ($rows as [$id, $code, $line]) {
+        $code = trim((string)$code); $ln = (int)trim((string)$line);
+        $model = explode('-', $code)[0];
+        if (!str_contains($code, '-') && strlen($code) >= 12 && preg_match('/\d{6}/', $code) && $ln >= 1 && $ln <= 4) {
+            $hit = hvcap_barcode_model($ln, $code);
+            if ($hit) $model = $hit;
+        }
+        $up->execute([mb_substr($model, 0, 200), $id]); $n++;
+    }
+    return $n;
+}
+
+/** the model of a barcode on line $ln (null = not found) */
+function hvcap_barcode_model(int $ln, string $code): ?string
+{
+    $models = $GLOBALS['EMS_HVIR_LINEMODELS'][$ln] ?? null;   // tests
+    if ($models === null) {
+        $f = store_dir() . "/hvir_models_line$ln.json";
+        $models = is_file($f) && time() - (int)@filemtime($f) < 600 ? json_decode((string)file_get_contents($f), true) : null;
+        if (!is_array($models)) {
+            try {
+                require_once __DIR__ . '/../config/db.php';
+                $_GET['line'] = (string)$ln;
+                $pdo = get_db();
+                $models = [];
+                foreach ($pdo->query("SELECT m.MMId, m.Model, m.ModelCode, m.VStartIndex, m.VEndIndex, c.CompanyTitle FROM dbo.Tab_ModelMaster m LEFT JOIN dbo.Tab_CompanyMaster c ON c.CompanyId = m.CompanyId WHERE ISNULL(m.BlockStatus, 0) = 0") as $r)
+                    $models[] = ['mmId' => (int)$r['MMId'], 'model' => trim((string)$r['Model']), 'code' => trim((string)$r['ModelCode']), 'vStart' => (int)$r['VStartIndex'], 'vEnd' => (int)$r['VEndIndex'], 'company' => trim((string)$r['CompanyTitle'])];
+                @file_put_contents($f, json_encode($models));
+            } catch (Throwable $e) { return null; }
+        }
+    }
+    $m = bm_match($code, $models);
+    return $m['best']['model'] ?? null;
 }
 
 /**
@@ -373,6 +422,7 @@ function hvcap_run(PDO $app, array $src, bool $full = false, bool $fast = false)
     // the fast look sees a few rows only: it adds to what the full look saw (never replaces it)
     @file_put_contents($stateF, json_encode($fast ? $prev + $now : $now), LOCK_EX);
     if (!$fast) @file_put_contents(hvcap_hot_file(), json_encode(array_values(array_unique($hotNew))), LOCK_EX);
+    try { hvcap_models($app); } catch (Throwable $e) {}   // 12-12-2026: the model of a barcode (before the serial)
     try { hvcap_serials($app); } catch (Throwable $e) {}   // 12-12-2026: the serial of every new test (and of the older ones once)
     return ['seen' => $seen, 'new' => $new, 'updated' => $upd, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
 }

@@ -95,7 +95,7 @@ export default function HvirPage() {
     };
     const pi = ci.PanelCode;
     const extra = serialOn && pi != null ? ['Model', 'Line (code)', 'Date (code)', 'Serial'] : [];
-    const extraOf = (r) => { if (!extra.length) return []; const p = hvirSerialOf(r[pi], r[ci.AssyLine], fmt(r[ci.TestDateTime]), r[ci.SerialNo] ?? r[ci.AutoSerialNo]); return [p.model, p.line, p.date, p.auto ? `${p.serial} (auto)` : p.serial]; };
+    const extraOf = (r) => { if (!extra.length) return []; const p0 = hvirSerialOf(r[pi], r[ci.AssyLine], fmt(r[ci.TestDateTime]), r[ci.SerialNo] ?? r[ci.AutoSerialNo]); const p = r[ci.ModelName] ? { ...p0, model: r[ci.ModelName], full: r[ci.FullCode] || p0.full } : p0; return [p.model, p.line, p.date, p.auto ? `${p.serial} (auto)` : p.serial]; };
     const data = {
       name: 'HVIR tests', cols: [...cols.map((c) => ({ width: c === 'PanelCode' ? 32 : c === 'TestDateTime' ? 20 : 16 })), ...extra.map(() => ({ width: 18 }))],
       rows: [[...cols, ...extra].map((v) => ({ v, s: 'head' })), ...rows.map((r) => [...r.map((v) => fmt(v)), ...extraOf(r)].map((v) => ({ v, s: 'text' })))],
@@ -299,7 +299,7 @@ function TestTable({ rows, ci, busy, serialOn }) {
             <tr key={i} className={`border-b border-slate-100 ${i % 2 ? 'bg-slate-50/60' : ''}`}>
               <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{fmt(get(r, 'TestDateTime')).replace(/^(\d{4})-(\d{2})-(\d{2}) /, '$3-$2-$1 ')}</td>
               <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12 font-semibold">{fmt(get(r, 'PanelCode'))}</td>
-              {serialOn && (() => { const p = hvirSerialOf(get(r, 'PanelCode'), get(r, 'AssyLine'), fmt(get(r, 'TestDateTime')), get(r, 'SerialNo') ?? get(r, 'AutoSerialNo'))   /* 12-12-2026: the serial stored in our copy first */; return (<>
+              {serialOn && (() => { const p0 = hvirSerialOf(get(r, 'PanelCode'), get(r, 'AssyLine'), fmt(get(r, 'TestDateTime')), get(r, 'SerialNo') ?? get(r, 'AutoSerialNo'))   /* 12-12-2026: the serial stored in our copy first */; const p = get(r, 'ModelName') ? { ...p0, model: get(r, 'ModelName'), full: get(r, 'FullCode') || p0.full } : p0   /* 12-12-2026: the model of a barcode (our copy) */; return (<>
                 <td className="whitespace-nowrap px-2 py-1 font-semibold">{p.model}</td>
                 <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{p.ok ? <span title={`line ${p.line} · ${p.date}`}>{p.serial} <span className="text-slate-500">· {p.date}</span></span>
                   : p.auto ? <span data-testid="hvir-auto-serial" title={`Numbered by this page (test ${Number(p.serial)} of this model on line ${p.line} on ${p.date}): ${p.full}. The tester wrote the model only; a panel tested again gets the next number.`}>{p.serial} <span className="text-slate-500">· {p.date}</span> <span className="rounded bg-slate-100 px-1 text-[10px] font-bold text-slate-500">auto</span></span>

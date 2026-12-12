@@ -107,7 +107,7 @@ if ($res === 'Pass' || $res === 'Fail') { $where[] = 'LTRIM(RTRIM(FinalResult)) 
 if (isset($_GET['line']) && $_GET['line'] !== '' && preg_match('/^\w{1,10}$/', (string)$_GET['line'])) { $where[] = 'CAST(AssyLine AS varchar(20)) = :l'; $P[':l'] = (string)$_GET['line']; }
 // the model of a panel code: the part before the first '-' (MODEL-LINE-DDMMYY-SERIAL), the whole code when it has none
 $modelSql = "LEFT(LTRIM(RTRIM(PanelCode)), CHARINDEX('-', LTRIM(RTRIM(PanelCode)) + '-') - 1)";
-if (isset($_GET['model']) && $_GET['model'] !== '') { $where[] = "$modelSql = :m"; $P[':m'] = mb_substr((string)$_GET['model'], 0, 40); }
+if (isset($_GET['model']) && $_GET['model'] !== '') { $where[] = "{MODEL} = :m"; $P[':m'] = mb_substr((string)$_GET['model'], 0, 40); }
 if (isset($_GET['customer']) && $_GET['customer'] !== '') { $where[] = 'LTRIM(RTRIM(CustomerCode)) = :c'; $P[':c'] = mb_substr((string)$_GET['customer'], 0, 20); }
 $tests = ['GT' => 'GTResult', 'IR' => 'IRResult', 'HV' => 'HVResult', 'RT' => 'RTResult', 'LC' => 'LCResult'];
 $fail = (string)($_GET['fail'] ?? '');
@@ -117,7 +117,10 @@ $W = implode(' AND ', $where);
 
 // 12-12-2026 (plant: "HVIR ka data nahi aa raha" — the tester's table has 1.8 million tests): $split = ['<' | '>=', boundary] reads only
 // the tests before / from the boundary, so the tester's history and our copy are read together without counting a test twice
-$runQ = function (PDO $pdo, string $tq, ?array $split = null, string $xw = '') use ($limit, $W, $P, $from, $to, $modelSql, $today, $codeFmt): array {
+$runQ = function (PDO $pdo, string $tq, ?array $split = null, string $xw = '', string $msql = '') use ($limit, $W, $P, $from, $to, $modelSql, $today, $codeFmt): array {
+    // 12-12-2026: our copy knows each test's model (ModelName — the model of a barcode too); the tester's table: the code's first part
+    if ($msql !== '') $modelSql = $msql;
+    $W = str_replace('{MODEL}', $modelSql, $W);
     $sw = $split ? " AND TestDateTime {$split[0]} CAST(:b AS datetime2(3))" : '';
     if ($split) { $W .= $sw; $P[':b'] = $split[1]; }
     if ($xw !== '') { $W .= " AND $xw"; $sw .= " AND $xw"; }   // 12-12-2026: tests shown from our copy at their real time
@@ -201,7 +204,9 @@ try {
             // the boundary is FIXED: the first test of our copy (10-12-2026 14:21:06). Our copy also keeps old-dated rows (a tester PC
             // with a wrong clock, the model-only rows) — those stay on the tester's side, so the boundary never moves back
             $bnd = HVCAP_START;
-            $out = $runQ($cap[0], $cap[1], $bnd !== '' ? ['>=', $bnd] : null);
+            $capCols = []; try { $capCols = hvcap_cols($cap[0]); } catch (Throwable $e) {}
+            $capM = in_array('ModelName', $capCols, true) ? "COALESCE(NULLIF(LTRIM(RTRIM(ModelName)), ''), $modelSql)" : '';
+            $out = $runQ($cap[0], $cap[1], $bnd !== '' ? ['>=', $bnd] : null, '', $capM);
             if ($bnd !== '') {
                 // a test whose tester clock was wrong is in our copy at its real time: not counted again from the tester
                 $fixed = [];

@@ -1210,3 +1210,22 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
   /* the Live updates switch is in the bar's dot; pull down refreshes too — the chips get the room */
   .lp-top-strip .lp-seg > button { padding: 0 12px !important; }
 }
+
+/* 12-12-2026 — phone filters as a shopping-app filter: one slim button, the choices in a sheet from the bottom (HeaderBar.jsx FilterShell) */
+.lp-fsum { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px; border-radius: 9999px;
+  border: 1px solid #CBD5E1; background: #fff; color: #0F172A; font-weight: 700; font-size: 14px; box-shadow: 0 1px 2px rgba(15,37,84,.06); text-align: left; }
+.lp-fsum svg { color: #1F3864; flex-shrink: 0; }
+.lp-fsum .lp-fsum-t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-fsheet-back { position: fixed; inset: 0; z-index: 88; background: rgba(15, 23, 42, .45); }
+.lp-fsheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 89; max-height: 82vh; overflow-y: auto; background: #fff;
+  border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(15,37,84,.25); padding: 0 14px calc(16px + env(safe-area-inset-bottom));
+  transform: translateY(105%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; }
+.lp-fsheet.lp-open { transform: none; visibility: visible; transition: transform .22s ease; }
+.lp-fsheet-grip { width: 42px; height: 5px; border-radius: 9999px; background: #CBD5E1; margin: 8px auto 4px; }
+.lp-fsheet-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 6px 0 10px; background: #fff; }
+.lp-fsheet-head b { font-size: 17px; color: #0F2554; }
+.lp-fsheet-head button { height: 36px; padding: 0 18px; border-radius: 9999px; background: #1F3864; color: #fff; font-weight: 800; font-size: 14px; }
+.lp-fsheet-body > * { border: 0 !important; box-shadow: none !important; padding: 0 !important; background: transparent !important; position: static !important; }
+.lp-fsheet-body .lp-seg, .lp-fsheet .lp-seg { flex-wrap: wrap !important; overflow: visible !important; }
+.lp-fsheet-body .lp-seg > button { margin-bottom: 2px; }
+@media (prefers-reduced-motion: reduce) { .lp-fsheet, .lp-fsheet.lp-open { transition: none; } }

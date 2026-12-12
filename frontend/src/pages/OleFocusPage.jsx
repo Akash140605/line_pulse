@@ -1,3 +1,4 @@
+import { FilterShell } from '../components/HeaderBar';
 import React, { useMemo, useState } from 'react';
 import { useLastScans } from '../hooks/useLastScans';
 import { createPortal } from 'react-dom';
@@ -571,7 +572,7 @@ export default function OleFocusPage({ factor = 'A' }) {
 
   return (
     <div className="flex flex-col gap-3" aria-label={`${title} focus`}>
-      {slot ? createPortal(filters, slot) : <div className="flex min-w-0 flex-col gap-2 lp-filterbar rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">{filters}</div>}
+      {slot ? createPortal(filters, slot) : <FilterShell className="flex min-w-0 flex-col gap-2 lp-filterbar rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">{filters}</FilterShell>}
       {D.err && <div role="alert" className="rounded-[3px] border border-slate-300 bg-slate-50 px-4 py-2 text-[14px] font-semibold text-slate-700">{D.err}</div>}
       {/* 24-11-2026: no navy band under the filters — the page title, the line buttons and the period above already say it */}
       {!R && !D.err ? <div className={`${card} px-4 py-10 text-center text-[15px] text-[#555]`}>Reading {who} · {periodChip} …</div> : body}

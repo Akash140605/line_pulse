@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useHeaderSlot } from '../components/HeaderBar';
+import { useHeaderSlot, FilterShell } from '../components/HeaderBar';
 import { ComposedChart, Area, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer } from 'recharts';
 import { ChevronRight, X } from 'lucide-react';
 import { PageLoader } from '../components/Loader';
@@ -321,10 +321,10 @@ export default function CleanDashboardPage({ onOpen = () => {}, canOpen = [] }) 
     <div className="flex flex-col gap-3" aria-label="Dashboard measures">
       {slot ? createPortal(filters, slot) : (
         // phones / small laptops: the filters on the page, wrapping
-        <div className="flex min-w-0 flex-col gap-2 lp-filterbar rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
+        <FilterShell className="flex min-w-0 flex-col gap-2 lp-filterbar rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
           {viewTabs && <div className="flex max-w-full flex-wrap [&>div]:flex-wrap">{viewTabs}</div>}
           <PeriodBar today={today} range={range} setRange={setRange} text={periodText} busy={busy} />
-        </div>
+        </FilterShell>
       )}
       {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-fs-13 font-semibold text-slate-700">{D.err}</div>}
       {!R && !D.err && <PageLoader label={`Reading ${group}`} sub="OLE, losses and RCA of the period" />}

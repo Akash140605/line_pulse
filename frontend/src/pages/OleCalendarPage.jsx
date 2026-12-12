@@ -1,3 +1,4 @@
+import { FilterShell } from '../components/HeaderBar';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLastScans } from '../hooks/useLastScans';
 import { createPortal } from 'react-dom';
@@ -329,7 +330,7 @@ export default function OleCalendarPage() {
   return (
     <div className="flex flex-col gap-3" aria-label="OLE calendar">
       <StageFpyHost />
-      {slot ? createPortal(filters, slot) : <div className="flex min-w-0 flex-col gap-2 lp-filterbar rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">{filters}</div>}
+      {slot ? createPortal(filters, slot) : <FilterShell className="flex min-w-0 flex-col gap-2 lp-filterbar rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">{filters}</FilterShell>}
       {D.err && <div role="alert" className="rounded-[3px] border border-slate-300 bg-slate-50 px-4 py-2 text-fs-13 font-semibold text-slate-700">{D.err}</div>}
       {future && <div className={`${card} px-4 py-6 text-center text-fs-14 text-slate-600`}>{MONTHS[m - 1]} {y} has not started yet.</div>}
       {!future && !R && !D.err && <PageLoader label={`Reading ${MONTHS[m - 1]} ${y}`} sub={`OLE of every day · ${group}`} />}

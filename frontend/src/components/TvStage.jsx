@@ -59,11 +59,7 @@ export default function TvStage({ base = 1280, title, onClose, children, fill = 
     const fit = () => {
       setVh(window.innerHeight);
       if (fill) {
-        // 12-12-2026 (plant: "TV par number chhote"): a window narrower than the design width (a TV browser not full screen,
-        // standing / split screen) is laid out a little narrower than itself (at least 1040 px) and scaled up ×1.12, not shrunk from the design width —
-        // the text keeps its size; a wide screen as before (design width, scaled up)
-        const iw = window.innerWidth, ih = Math.max(1, window.innerHeight);
-        const w = iw < base ? Math.max(1040, iw / 1.12) : Math.max(base, (720 * iw) / ih);
+        const w = Math.max(base, (720 * window.innerWidth) / Math.max(1, window.innerHeight));
         setWidth(w); setScale(Math.max(0.05, window.innerWidth / w) || 1); return;   // a hidden window can report 0 × 0
       }
       const el = inner.current; if (!el) return;

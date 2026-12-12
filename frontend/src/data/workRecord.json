@@ -4090,24 +4090,31 @@
   ]
  },
  {
-  "id": "next",
-  "at": "2026-12-12 15:27",
+  "id": "89071a0",
+  "at": "2026-12-12 15:29",
   "rel": "r413",
   "items": [
    {
     "k": "fix",
     "a": "TV",
-    "t": "TV: numbers bigger when the TV browser window is narrow / standing (it was shrunk from the 1440 px design)"
+    "t": "TV - bigger numbers in a narrow / standing window, bigger table in tall cards, Today plan % readable"
+   }
+  ]
+ },
+ {
+  "id": "next",
+  "at": "2026-12-12 15:34",
+  "rel": "r414",
+  "items": [
+   {
+    "k": "fix",
+    "a": "TV",
+    "t": "TV: the r413 window change taken back (Today plan bars and hour bars as before)"
    },
    {
     "k": "fix",
     "a": "TV",
-    "t": "bigger Target-Actual table in tall cards"
-   },
-   {
-    "k": "fix",
-    "a": "TV",
-    "t": "Today plan % readable (dark green on the white box)"
+    "t": "the bigger Target-Actual table and the readable Today plan % stay"
    }
   ]
  }

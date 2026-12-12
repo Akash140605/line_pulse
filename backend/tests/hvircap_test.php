@@ -5,7 +5,7 @@ $base = sys_get_temp_dir() . '/hvircap_' . getmypid(); @mkdir($base, 0777, true)
 $GLOBALS['EMS_STORE_DIR'] = $base;
 require_once __DIR__ . '/../lib/hvircap.php';
 // 12-12-2026: Line 1's model master (model code 1200973 at the start of its barcodes) — instead of the line database
-$GLOBALS['EMS_HVIR_LINEMODELS'] = [1 => [['mmId' => 7, 'model' => 'WTT14UEA', 'code' => '1200973', 'vStart' => 0, 'vEnd' => 0, 'company' => 'Voltas']], 2 => [], 3 => [], 4 => []];
+$GLOBALS['EMS_HVIR_LINEMODELS'] = [1 => [['mmId' => 7, 'model' => 'WTT14UEA/BKSSDG5GTDA', 'code' => '1200973', 'vStart' => 0, 'vEnd' => 0, 'company' => 'Voltas'], ['mmId' => 8, 'model' => 'WTTUEA/BKSSDGTDA', 'code' => '1200973', 'vStart' => 0, 'vEnd' => 0, 'company' => 'Voltas']], 2 => [], 3 => [], 4 => []];   // two models share the code: the name in the barcode decides
 $fail = 0;
 function ok($n, $a, $b) { global $fail; if ($a !== $b) { $fail++; echo "FAIL $n: got " . json_encode($a) . " expected " . json_encode($b) . "\n"; } else echo "ok   $n\n"; }
 $src = new PDO("sqlite:$base/tester.db", null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -72,8 +72,8 @@ ok('wrong clock: real time kept, tester time kept, serial of the real day', [sub
 $src->exec("INSERT INTO tbl (TRId, PanelCode, AssyLine, FinalResult, TestDateTime, HVLeakageCurrent, HVResult) VALUES (4, '120097314UEA092600856', 1, 'Pass', '2026-10-06 17:46:14.000', '1 mA', 'Pass')");
 sleep(1); hvcap_run($app, $S, false, true);
 $mm = $app->query("SELECT PanelCode, ModelName, SerialNo, FullCode FROM HvirCapture WHERE PanelCode LIKE '120097314UEA%' ORDER BY COALESCE(RealTime, TestDateTime), CapId")->fetchAll(PDO::FETCH_NUM);
-ok('barcode: the model from the line model master, serials of that model', array_map(fn($r) => [$r[1], (int)$r[2]], $mm), [['WTT14UEA', 1], ['WTT14UEA', 2]]);
-ok('barcode: the full code is of the model', substr((string)$mm[1][3], 0, 11), 'WTT14UEA-1-');
+ok('barcode: the model from the line model master, serials of that model', array_map(fn($r) => [$r[1], (int)$r[2]], $mm), [['WTT14UEA/BKSSDG5GTDA', 1], ['WTT14UEA/BKSSDG5GTDA', 2]]);
+ok('barcode: the full code is of the model', (string)$mm[1][3], 'WTT14UEA/BKSSDG5GTDA-1-' . date('dmy') . '-0002');
 $src->exec("DELETE FROM tbl WHERE TRId IN (3, 4)");
 // 12-12-2026: the tester's history table — two tests written over the same row between two looks: both kept
 $src->exec('CREATE TABLE tbl_Hist (HistId INTEGER PRIMARY KEY AUTOINCREMENT, HistAt TEXT, Op TEXT, TRId INTEGER, RowXml TEXT)');

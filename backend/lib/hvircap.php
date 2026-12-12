@@ -279,7 +279,17 @@ function hvcap_models(PDO $app): int
 /** the model of a barcode on line $ln (null = not found) */
 function hvcap_barcode_model(int $ln, string $code): ?string
 {
+    require_once __DIR__ . '/barcodemodel.php';
     $models = $GLOBALS['EMS_HVIR_LINEMODELS'][$ln] ?? null;   // tests
+    if ($models === null) {
+        // the line's model list the Scan station keeps (data/scantest/master_lineN.json, made from the line database)
+        $sf = store_dir() . "/scantest/master_line$ln.json";
+        $sj = is_file($sf) ? json_decode((string)file_get_contents($sf), true) : null;
+        if (is_array($sj['models'] ?? null) && $sj['models']) {
+            $models = [];
+            foreach ($sj['models'] as $r) if (empty($r['mBlocked'])) $models[] = ['mmId' => (int)($r['mmId'] ?? 0), 'model' => trim((string)($r['model'] ?? '')), 'code' => trim((string)($r['code'] ?? '')), 'vStart' => (int)($r['vs'] ?? 0), 'vEnd' => (int)($r['ve'] ?? 0), 'company' => trim((string)($r['company'] ?? ''))];
+        }
+    }
     if ($models === null) {
         $f = store_dir() . "/hvir_models_line$ln.json";
         $models = is_file($f) && time() - (int)@filemtime($f) < 600 ? json_decode((string)file_get_contents($f), true) : null;
@@ -296,7 +306,16 @@ function hvcap_barcode_model(int $ln, string $code): ?string
         }
     }
     $m = bm_match($code, $models);
-    return $m['best']['model'] ?? null;
+    if (!empty($m['best']['model'])) return $m['best']['model'];
+    // 12-12-2026: several models share the code (1200973 = WTTUEA/BKSSDGTDA and WTT14UEA/BKSSDG5GTDA): the one whose name
+    // has the longest piece (4+ letters / digits) in the barcode — "120097314UEA…" → WTT14UEA
+    $best = null; $bl = 0; $tie = false; $u = strtoupper($code);
+    foreach ($m['several'] ?? [] as $c) {
+        $nm = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$c['model'])); $l = 0;
+        for ($i = 0, $n = strlen($nm); $i < $n; $i++) for ($k = $n - $i; $k > $l && $k >= 4; $k--) if (str_contains($u, substr($nm, $i, $k))) { $l = $k; break; }
+        if ($l > $bl) { $best = $c['model']; $bl = $l; $tie = false; } elseif ($l === $bl && $l > 0) $tie = true;
+    }
+    return $best !== null && !$tie ? $best : null;
 }
 
 /**

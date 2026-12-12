@@ -71,13 +71,13 @@ function hvcap_table(PDO $a, array $srcCols): array
     }
     // 12-12-2026 (plant: "entry hamare database me serial number ke saath"): our own columns — the test's serial of its model,
     // assy line and day (1, 2, 3 … in test-time order) and its full code Model-Line-DDMMYY-0001
-    foreach (['SerialNo' => $lite ? 'INTEGER' : 'int NULL', 'FullCode' => $lite ? 'TEXT' : 'nvarchar(250) NULL', 'SavedAt' => $lite ? 'TEXT' : 'datetime2(3) NULL'] as $c => $ty) {
+    foreach (['SerialNo' => $lite ? 'INTEGER' : 'int NULL', 'FullCode' => $lite ? 'TEXT' : 'nvarchar(250) NULL', 'SavedAt' => $lite ? 'TEXT' : 'datetime2(3) NULL', 'RealTime' => $lite ? 'TEXT' : 'datetime2(3) NULL'] as $c => $ty) {
         if (in_array($c, $have, true)) continue;
         $a->exec('ALTER TABLE ' . hvcap_t($a) . " ADD [$c] $ty");
         $have[] = $c;
     }
     foreach ($srcCols as $c) {
-        if (!hvcap_col_ok($c) || in_array($c, $have, true) || in_array($c, ['SerialNo', 'FullCode', 'SavedAt'], true)) continue;
+        if (!hvcap_col_ok($c) || in_array($c, $have, true) || in_array($c, ['SerialNo', 'FullCode', 'SavedAt', 'RealTime'], true)) continue;
         $a->exec('ALTER TABLE ' . hvcap_t($a) . " ADD [$c] " . $type($c));
         $have[] = $c;
     }
@@ -196,7 +196,7 @@ function hvcap_store(PDO $app, array $use, array $changed): array
             while ($k = $q->fetch(PDO::FETCH_NUM)) $have[$kOf($k[1], $k[2], $k[3])] = $k[0];
             $q->closeCursor();
         }
-        $setCols = array_values(array_filter($use, fn($c) => !in_array($c, HVCAP_KEYS, true)));
+        $setCols = array_values(array_filter($use, fn($c) => !in_array($c, [...HVCAP_KEYS, 'RealTime'], true)));
         $up = $setCols ? $app->prepare("UPDATE $T SET " . implode(', ', array_map(fn($c) => "[$c] = ?", $setCols)) . ' WHERE CapId = ?') : null;
         $at = date('Y-m-d H:i:s');
         $per = max(1, min(200, intdiv(2000, count($use) + 1)));
@@ -232,9 +232,9 @@ function hvcap_serials(PDO $app): int
     $T = hvcap_t($app);
     // only the tests the page shows from our copy (from HVCAP_START on); the old-dated rows keep no serial (12-12-2026: 150 000 of them)
     $lite = hvcap_sqlite($app);
-    $rows = $app->query("SELECT " . ($lite ? '' : 'TOP 2000 ') . "CapId, PanelCode, AssyLine, TestDateTime FROM $T WHERE SerialNo IS NULL AND TestDateTime >= '" . HVCAP_START . "' ORDER BY TestDateTime" . ($lite ? ' LIMIT 2000' : ''))->fetchAll(PDO::FETCH_NUM);
+    $rows = $app->query("SELECT " . ($lite ? '' : 'TOP 2000 ') . "CapId, PanelCode, AssyLine, COALESCE(RealTime, TestDateTime) AS T FROM $T WHERE SerialNo IS NULL AND COALESCE(RealTime, TestDateTime) >= '" . HVCAP_START . "' ORDER BY COALESCE(RealTime, TestDateTime)" . ($lite ? ' LIMIT 2000' : ''))->fetchAll(PDO::FETCH_NUM);
     if (!$rows) return 0;
-    $cnt = $app->prepare("SELECT COUNT(*) FROM $T WHERE (PanelCode = ? OR PanelCode LIKE ?) AND AssyLine = ? AND TestDateTime >= ? AND TestDateTime < ?");
+    $cnt = $app->prepare("SELECT COUNT(*) FROM $T WHERE (PanelCode = ? OR PanelCode LIKE ?) AND AssyLine = ? AND COALESCE(RealTime, TestDateTime) >= ? AND COALESCE(RealTime, TestDateTime) < ?");
     $up = $app->prepare("UPDATE $T SET SerialNo = ?, FullCode = ? WHERE CapId = ?");
     $n = 0;
     foreach ($rows as [$id, $code, $line, $tm]) {
@@ -284,6 +284,24 @@ function hvcap_hist(PDO $app, array $src, array $use): array
     return $res;
 }
 
+/** 12-12-2026: dbo.HvirCaptureV — every column of our copy, TestDateTime = COALESCE(RealTime, TestDateTime), TesterTime = the
+ * tester's own time. Made again when our copy has a new column. false when our copy has no RealTime column yet. */
+function hvcap_view(PDO $a): bool
+{
+    $cols = hvcap_cols($a);
+    if (!in_array('RealTime', $cols, true)) return false;
+    $sel = [];
+    foreach ($cols as $c) if ($c !== 'TestDateTime' && preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,99}$/', $c)) $sel[] = "[$c]";
+    $sel[] = 'COALESCE([RealTime], [TestDateTime]) AS [TestDateTime]'; $sel[] = '[TestDateTime] AS [TesterTime]';
+    $V = HVCAP_TABLE . 'V';
+    $n = (int)$a->query("SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.$V')")->fetchColumn();
+    if ($n !== count($sel)) {
+        $a->exec("IF OBJECT_ID(N'dbo.$V') IS NOT NULL DROP VIEW dbo.$V");
+        $a->exec("CREATE VIEW dbo.$V AS SELECT " . implode(', ', $sel) . ' FROM dbo.' . HVCAP_TABLE);
+    }
+    return true;
+}
+
 function hvcap_hot_file(): string { return store_dir() . '/hvir_capture_hot.json'; }
 
 function hvcap_state_file(): string { return store_dir() . '/hvir_capture_state.json'; }
@@ -324,6 +342,12 @@ function hvcap_run(PDO $app, array $src, bool $full = false, bool $fast = false)
     $prev = @json_decode((string)@file_get_contents($stateF), true);
     $prev = is_array($prev) ? $prev : [];
     $now = []; $changed = []; $seen = 0; $hotNew = []; $since = date('Y-m-d', strtotime('-3 days'));
+    // 12-12-2026 (plant: "date time tum manage kar lo"): a tester PC with a wrong clock — a NEW test (TRId above the highest we
+    // had seen) whose time is more than 15 min away from now gets RealTime = the time we first saw it (a look every 2 s)
+    $mxF = store_dir() . '/hvir_capture_maxtrid.json';
+    $prevMax = (int)(@json_decode((string)@file_get_contents($mxF), true)['max'] ?? 0); $runMax = $prevMax;
+    $nowTs = time(); $nowS = date('Y-m-d H:i:s') . '.000';
+    $useRT = in_array('RealTime', hvcap_cols($app), true);
     while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
         $seen++;
         if (isset($r['TRId']) && hvcap_time(hvcap_val($r['TestDateTime'] ?? null)) >= $since) $hotNew[] = (int)$r['TRId'];
@@ -333,10 +357,16 @@ function hvcap_run(PDO $app, array $src, bool $full = false, bool $fast = false)
         if ($row['TestDateTime'] === null) continue;
         $sig = sha1(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
         $now[$sig] = 1;
-        if (!isset($prev[$sig])) $changed[] = $row;
+        $tr = (int)($r['TRId'] ?? 0); if ($tr > $runMax) $runMax = $tr;
+        if (!isset($prev[$sig])) {
+            if ($useRT && $prevMax > 0 && $tr > $prevMax && abs($nowTs - (int)strtotime(substr($row['TestDateTime'], 0, 19))) > 900) $row['RealTime'] = $nowS;
+            $changed[] = $row;
+        }
     }
     $new = 0; $upd = 0;
-    [$new, $upd] = hvcap_store($app, $use, $changed);
+    $useS = $useRT && array_filter($changed, fn($x) => isset($x['RealTime'])) ? [...$use, 'RealTime'] : $use;
+    [$new, $upd] = hvcap_store($app, $useS, $changed);
+    if ($runMax > $prevMax) @file_put_contents($mxF, json_encode(['max' => $runMax]), LOCK_EX);
     // 12-12-2026 (plant: "10 second me miss bhi ho sakta hai"): every version the tester wrote, from its history table (when
     // the plant has added it, deploy/lan2/hvir_history_install.sql) — nothing is lost between two looks
     try { [$hn, $hu] = hvcap_hist($app, $src, $use); $new += $hn; $upd += $hu; } catch (Throwable $e) {}
@@ -358,6 +388,8 @@ function hvcap_target(): ?array
         $n = $a->query("SELECT CASE WHEN OBJECT_ID(N'dbo." . HVCAP_TABLE . "') IS NULL THEN 0 ELSE 1 END")->fetchColumn();
         if (!(int)$n) return null;
         if (!$a->query('SELECT TOP 1 1 FROM dbo.' . HVCAP_TABLE)->fetchColumn()) return null;
+        // 12-12-2026: the page reads the view — TestDateTime = the real time (a wrong tester clock corrected), TesterTime = as written
+        try { if (hvcap_view($a)) return [$a, '[dbo].[' . HVCAP_TABLE . 'V]']; } catch (Throwable $e) {}
         return [$a, '[dbo].[' . HVCAP_TABLE . ']'];
     } catch (Throwable $e) { return null; }
 }

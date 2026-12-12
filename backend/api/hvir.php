@@ -117,9 +117,10 @@ $W = implode(' AND ', $where);
 
 // 12-12-2026 (plant: "HVIR ka data nahi aa raha" — the tester's table has 1.8 million tests): $split = ['<' | '>=', boundary] reads only
 // the tests before / from the boundary, so the tester's history and our copy are read together without counting a test twice
-$runQ = function (PDO $pdo, string $tq, ?array $split = null) use ($limit, $W, $P, $from, $to, $modelSql, $today, $codeFmt): array {
+$runQ = function (PDO $pdo, string $tq, ?array $split = null, string $xw = '') use ($limit, $W, $P, $from, $to, $modelSql, $today, $codeFmt): array {
     $sw = $split ? " AND TestDateTime {$split[0]} CAST(:b AS datetime2(3))" : '';
     if ($split) { $W .= $sw; $P[':b'] = $split[1]; }
+    if ($xw !== '') { $W .= " AND $xw"; $sw .= " AND $xw"; }   // 12-12-2026: tests shown from our copy at their real time
     // the last test of every assy line, whatever the date filter — shows a tester whose PC clock is wrong (old year).
     // Read FIRST (10-12-2026): a test saved while this request runs then shows in the list too, never only here
     $last = $pdo->query("SELECT CAST(AssyLine AS varchar(20)) AS k, CONVERT(char(19), MAX(TestDateTime), 120) AS last, CONVERT(char(19), MIN(TestDateTime), 120) AS first, COUNT(*) AS n FROM $tq" . ($split ? ' WHERE 1 = 1' . str_replace(':b', $pdo->quote($split[1]), $sw) : '') . " GROUP BY CAST(AssyLine AS varchar(20)) ORDER BY 1")->fetchAll(PDO::FETCH_ASSOC);
@@ -202,7 +203,11 @@ try {
             $bnd = HVCAP_START;
             $out = $runQ($cap[0], $cap[1], $bnd !== '' ? ['>=', $bnd] : null);
             if ($bnd !== '') {
-                try { $testerPdo = $testerPdo ?: $connectTester(); $out = hvir_merge($runQ($testerPdo, $tq, ['<', $bnd]), $out, $limit); $out['history'] = ['from' => 'tester', 'before' => $bnd]; }
+                // a test whose tester clock was wrong is in our copy at its real time: not counted again from the tester
+                $fixed = [];
+                try { $fixed = array_values(array_filter(array_map('intval', $cap[0]->query('SELECT TOP 20000 TRId FROM dbo.' . HVCAP_TABLE . ' WHERE RealTime IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN)))); } catch (Throwable $e) {}
+                $xw = $fixed ? 'TRId NOT IN (' . implode(',', $fixed) . ')' : '';
+                try { $testerPdo = $testerPdo ?: $connectTester(); $out = hvir_merge($runQ($testerPdo, $tq, ['<', $bnd], $xw), $out, $limit); $out['history'] = ['from' => 'tester', 'before' => $bnd]; }
                 catch (Throwable $e) { $out['history'] = ['error' => 'tester not reachable: only our copy shown']; }
             }
             $ci = $cap[0]->query("SELECT CONVERT(char(19), MAX(CapAt), 120) AS last, SUM(CASE WHEN CapAt >= CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END) AS today, COUNT(*) AS n FROM $cap[1]")->fetch(PDO::FETCH_ASSOC) ?: [];

@@ -60,6 +60,13 @@ $r2 = hvcap_run($app, $S, false, true);
 ok('fast look: each overwrite kept', [$r1['new'], $r2['new'], $n() - $b2], [1, 1, 2]);
 $r3 = hvcap_run($app, $S);
 ok('full look after fast looks: nothing doubled', $r3['new'], 0);
+// 12-12-2026: a tester PC with a wrong clock — a NEW test (TRId above the highest seen) written with an old date gets
+// RealTime = when we first saw it; its serial is of that real day
+$src->exec("INSERT INTO tbl (TRId, PanelCode, AssyLine, FinalResult, TestDateTime, HVLeakageCurrent, HVResult) VALUES (3, '120097314UEA092600842', 1, 'Pass', '2026-10-06 17:45:14.000', '1 mA', 'Pass')");
+$r = hvcap_run($app, $S, false, true);
+$rt = $app->query("SELECT RealTime, TestDateTime, FullCode FROM HvirCapture WHERE PanelCode = '120097314UEA092600842'")->fetch(PDO::FETCH_NUM);
+ok('wrong clock: real time kept, tester time kept, serial of the real day', [substr((string)$rt[0], 0, 10), $rt[1], (string)$rt[2] !== ''], [date('Y-m-d'), '2026-10-06 17:45:14.000', true]);
+$src->exec("DELETE FROM tbl WHERE TRId = 3");
 // 12-12-2026: the tester's history table — two tests written over the same row between two looks: both kept
 $src->exec('CREATE TABLE tbl_Hist (HistId INTEGER PRIMARY KEY AUTOINCREMENT, HistAt TEXT, Op TEXT, TRId INTEGER, RowXml TEXT)');
 $src->exec("UPDATE tbl SET TestDateTime = '2026-12-12 11:00:20.000', FinalResult = 'Pass' WHERE TRId = 1");

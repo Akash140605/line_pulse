@@ -402,6 +402,10 @@ export const api = {
   roadmapPost: (body) => post('roadmap.php', {}, body),
   adminNotes: () => get('adminnotes.php', {}, { noCache: true }),   // 11-12-2026
   adminNotesPost: (body) => post('adminnotes.php', {}, body),
+  // 12-12-2026: the Install app form — anyone may send it (also on the login screen); the list is the admin's
+  appLeadSend: (body) => post('appleads.php', {}, body),
+  appLeads: () => get('appleads.php', {}, { noCache: true }),
+  appLeadDelete: (id) => post('appleads.php', {}, { action: 'delete', id }),
   saveHvirFmt: (codeFmt) => post('hvir.php', {}, { action: 'codeFmt', codeFmt }),
   saveLineSettings: (line, body) => post('line_settings.php', { line }, body),
   /** Loss register of a line for a period. */

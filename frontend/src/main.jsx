@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { startExcelGate } from './utils/excelGate';
+import { startPwa } from './utils/pwaInstall';
 import { watchVersion } from './utils/versionWatch';
 import { freshStart } from './utils/freshStart';
 import App from './App.jsx';
@@ -20,6 +21,7 @@ try { Bar.defaultProps = { ...(Bar.defaultProps || {}), maxBarSize: 64 }; } catc
 if (!leaveDevServer()) boot();
 
 function boot() {
+  startPwa();   // 12-12-2026: the installable app (utils/pwaInstall.js) — Chrome's install offer comes early, it is caught here
   // a version this browser has not run yet: the numbers it kept from the old version (targets, line data) are dropped first
   freshStart();
   // the theme kept in this browser goes on before the first paint (the server copy follows in useUiSettings)

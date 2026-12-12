@@ -4001,14 +4001,31 @@
   ]
  },
  {
-  "id": "next",
-  "at": "2026-12-12 13:32",
+  "id": "b2d4946",
+  "at": "2026-12-12 13:33",
   "rel": "r407",
   "items": [
    {
-    "k": "fix",
+    "k": "new",
+    "a": "HVIR",
+    "t": "Phone screens - compact header and user menu, HVIR chart scrolls, filters wrap, scan station stacks"
+   }
+  ]
+ },
+ {
+  "id": "next",
+  "at": "2026-12-12 13:40",
+  "rel": "r408",
+  "items": [
+   {
+    "k": "new",
+    "a": "Login & users",
+    "t": "Install the Line Pulse app on a phone (PWA): Install app button on the login screen and in the user menu, name / e-mail / mobile asked first"
+   },
+   {
+    "k": "new",
     "a": "Mobile",
-    "t": "Phone screens: compact header with a ⋮ user menu, HVIR By-day chart scrolls sideways, Tests header wraps, Plant Efficiency period buttons wrap, Scan Station stacks on phones, every page checked at 360px"
+    "t": "admin page App Downloads with the list, install link and QR"
    }
   ]
  }

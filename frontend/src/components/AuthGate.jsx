@@ -6,6 +6,8 @@ import { api, ALL_LINE_IDS } from '../api';
 import { shareGeo, autoGeo, geoPossible } from '../utils/geoShare';
 import { AvatarPic, ProfileDialog, useAvatars } from './Avatar';
 import { getAuth, setAuth, clearAuth, AUTH_EVENT } from '../auth';
+import InstallAppDialog, { InstallAppButton } from './InstallAppDialog';
+import { isStandalone } from '../utils/pwaInstall';
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
@@ -176,6 +178,8 @@ function LoginPage() {
               {busy ? <><span className="lp-login-spin" aria-hidden /> Checking…</> : 'Log in'}
             </button>
             <p className="mt-4 text-center text-fs-13 text-slate-500">You stay signed in on this device for 7 days. Forgot your password? Ask the administrator.</p>
+            {/* 12-12-2026: the phone app (utils/pwaInstall.js) */}
+            <InstallAppButton className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 text-fs-14 font-bold text-blue-800 hover:bg-blue-100" label="Install the Line Pulse app" />
           </form>
           </div>
           <p className="mt-4 text-center text-fs-12 text-slate-400">Dixon MES</p>
@@ -436,6 +440,7 @@ export function UserMenu({ top = false }) {
   const me = useAuth();
   const [open, setOpen] = useState(false);
   const [pic, setPic] = useState(false);
+  const [inst, setInst] = useState(false);   // 12-12-2026: Install app
   const [more, setMore] = useState(false);   // 12-12-2026: phones — name, location, password and log out in one small menu
   const avatars = useAvatars(!!me && me.role !== 'tv');   // a TV screen does not ask
   if (!me) return null;
@@ -465,6 +470,7 @@ export function UserMenu({ top = false }) {
         <span className="lp-user-tools contents">
           {me.role !== 'tv' && geoPossible() && <GeoButton cls="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white" size={14} />}
           <button type="button" onClick={() => setOpen(true)} title={keyLabel} aria-label={keyLabel} className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white"><KeyRound size={14} /></button>
+          {!isStandalone() && me.role !== 'tv' && <button type="button" onClick={() => setInst(true)} title="Install the app on a phone" aria-label="Install app" className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M12 18h.01" /></svg></button>}
           <button type="button" onClick={clearAuth} title="Log out" aria-label="Log out" className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-red-600 hover:text-white"><LogOut size={14} /></button>
         </span>
         {/* phones: one button for the rest */}
@@ -479,11 +485,13 @@ export function UserMenu({ top = false }) {
             {me.role !== 'tv' && <button type="button" role="menuitem" className="block w-full px-3 py-2.5 text-left text-fs-13 font-semibold hover:bg-slate-50" onClick={() => { setMore(false); setPic(true); }}>Change my picture</button>}
             {me.role !== 'tv' && geoPossible() && <div className="flex items-center gap-2 px-3 py-1.5 text-fs-13 font-semibold"><GeoButton cls="rounded p-1.5 text-[#1F3864] hover:bg-slate-100" size={15} /> My location</div>}
             <button type="button" role="menuitem" className="block w-full px-3 py-2.5 text-left text-fs-13 font-semibold hover:bg-slate-50" onClick={() => { setMore(false); setOpen(true); }}>{keyLabel}</button>
+            {!isStandalone() && <button type="button" role="menuitem" data-testid="menu-install" className="block w-full px-3 py-2.5 text-left text-fs-13 font-bold text-blue-800 hover:bg-blue-50" onClick={() => { setMore(false); setInst(true); }}>📲 Install app</button>}
             <button type="button" role="menuitem" className="block w-full border-t border-slate-100 px-3 py-2.5 text-left text-fs-13 font-bold text-red-700 hover:bg-red-50" onClick={() => { setMore(false); clearAuth(); }}>Log out</button>
           </div>
         </div>, document.body)}
       {open && createPortal(<UsersDialog onClose={() => setOpen(false)} />, document.body)}
       {pic && <ProfileDialog me={me} onClose={() => setPic(false)} />}
+      {inst && <InstallAppDialog onClose={() => setInst(false)} />}
     </>
   );
   return (

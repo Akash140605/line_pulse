@@ -15,6 +15,7 @@ import { useAuth } from '../components/AuthGate';
 import { api } from '../api';
 import { useSharedState } from '../utils/sharedFilter';
 import ProdBoard from '../components/ProdBoard';
+import TaktBoard from '../components/TaktBoard';
 import { useLastScans } from '../hooks/useLastScans';
 import { prodBoard } from '../utils/prodBoard';
 import { exportPanel } from '../utils/domExcel';
@@ -254,7 +255,7 @@ export default function KpiGroupPage({ page }) {
   const topTitle = (k) => (k.id === 'childpart' ? 'Refused scans by kind' : k.id === 'lossmin' ? 'Loss reasons' : k.id === 'bdreasons' ? 'Breakdown reasons' : k.id === 'shift' ? 'Shifts' : k.id === 'takt' ? 'Station cycle (s)' : k.id === 'spares' ? 'Below minimum (last count)' : k.id === 'modelwise' ? 'Models' : 'Defects');
   const records = (c) => <KpiRecords coll={c} def={K.schema?.collections?.[c]} rows={recs[c] || []} setRows={setOne(c)} canFill={fill.has(c)} lines={IDS} masters={masters} models={models} defDate={range.end > today ? today : range.end} />;
   const chipCls = 'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-fs-13 font-bold text-slate-700 shadow-sm hover:border-[#1F3864] hover:text-[#1F3864]';
-  const WIDE = new Set(['tva', 'modelwise', 'schedule', 'childpart']);
+  const WIDE = new Set(['tva', 'modelwise', 'schedule', 'childpart', 'takt']);
   const dot = (st) => <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STATUS[st].bar }} />;
   return (
     <div className="flex flex-col gap-3" role="region" aria-label={G.label}>
@@ -316,7 +317,7 @@ export default function KpiGroupPage({ page }) {
                   {PB ? <ProdBoard B={PB} only={k.id} bare targets={{ [k.id]: sK.target ?? null }} />
                     : <>
                         {v.detail && <p className="text-fs-13 font-semibold text-slate-700">{v.detail}</p>}
-                        {lists.length > 0 ? <div className="flex flex-wrap gap-3">{lists.map(([t, r, u]) => <TopList key={t} title={t} rows={r} unit={u} />)}</div>
+                        {k.id === 'takt' && v.rows ? <TaktBoard rows={v.rows} /> : lists.length > 0 ? <div className="flex flex-wrap gap-3">{lists.map(([t, r, u]) => <TopList key={t} title={t} rows={r} unit={u} />)}</div>
                           : !has && <p className="rounded-md bg-slate-50 px-3 py-3 text-fs-13 font-semibold text-slate-500">No data yet for this period{k.colls.length ? ' — it is worked out from the entries below.' : '.'}</p>}
                       </>}
                   {k.id === 'childpart' && <RefusedScans rows={v.recent} catNames={X?.sc?.catNames} failed={(scan || []).filter((x) => x && !x.ok)} />}

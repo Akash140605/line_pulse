@@ -7,6 +7,8 @@
  */
 import { KPIS } from './kpiCatalog';
 import { normModel } from './modelAlias';
+import { taktRows, taktTotal } from './taktBoard';
+import { masterFor } from './targetMethods';
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const pct = (a, b) => (b > 0 ? (a / b) * 100 : null);
@@ -155,6 +157,8 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     shiftPlan: (num(T.shiftPlanQty) + num(T.extraPlanQty)) || num(T.planQty), plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
     stdSec: num(T.stdSec), rejects: num(T.rejects), rework: num(T.rework), ole: T.ole ?? null, A: T.A ?? null, P: T.P ?? null, Q: T.Q ?? null,
     hours, byModel, byShift, planSum, planMet, planDays, perLine,
+    // 12-12-2026: takt = the Model master's standard cycle; actual = scan-to-scan cycle, line × model
+    takt: taktRows({ lines, ids: [...want], start, end, stdOf: (m, d) => { try { return masterFor(m, d)?.cycle ?? null; } catch { return null; } } }),
     lossBy, defBy, stBy, mdBy, rejBy, rcaN, rcaClosed, lossRs,
     reworkRs, mhMorning, mhMixed, mhEntryDays: mhEntry.size, otEntry, morning,
     rec: Object.fromEntries(['manpower', 'deploy', 'stationct', 'trace', 'childpart', 'tests', 'fpa', 'breakdown', 'pm', 'spares', 'sapord', 'scrap', 'fg'].map((c) => [c, rows(c)])),
@@ -246,7 +250,11 @@ export function computeKpis(X) {
   // Line performance
   const st = R.stationct.filter((r) => num(r.cycleSec) > 0);
   const takt = st.length ? (st.find((r) => num(r.taktSec) > 0)?.taktSec || null) : null;
-  if (st.length) {
+  const TK = X.takt?.length ? taktTotal(X.takt) : null;
+  if (TK && TK.pct != null) {
+    // 12-12-2026 (plant: "takt time hamara standard cycle time hai"): actual cycle vs the Model master's standard, qty-weighted
+    o.takt = { value: TK.pct, detail: `actual ${TK.act.toFixed(1)} s vs standard ${TK.std.toFixed(1)} s (qty-weighted) · ${fmtN(TK.qty)} pcs${TK.noStdQty ? ` · ${fmtN(TK.noStdQty)} pcs of models without a standard cycle not counted` : ''}`, rows: X.takt };
+  } else if (st.length) {
     const slow = st.reduce((a, r) => (num(r.cycleSec) > num(a.cycleSec) ? r : a), st[0]);
     const tk = num(slow.taktSec) || num(takt) || (X.qty > 0 ? (X.plannedMin * 60) / X.qty : 0);
     o.takt = { value: tk > 0 ? pct(num(slow.cycleSec), tk) : null, detail: `slowest station ${slow.station} ${num(slow.cycleSec)} s vs takt ${tk ? tk.toFixed(1) : '—'} s · ${st.length} time studies`, top: st.slice(0, 8).map((r) => ({ name: r.station, qty: num(r.cycleSec) })) };
@@ -256,6 +264,7 @@ export function computeKpis(X) {
     const cyc = X.qty > 0 ? (X.actualMin * 60) / X.qty : null, std = X.qty > 0 ? X.stdSec / X.qty : null;
     o.takt = { value: cyc && std ? pct(cyc, std) : null, detail: cyc && std ? `line cycle ${cyc.toFixed(1)} s vs std ${std.toFixed(1)} s (no station time study yet)` : 'No qty' };
   }
+  if (X.takt?.length && !o.takt.rows) o.takt = { ...o.takt, rows: X.takt };   // the board shows the models even when none has a standard cycle yet
   o.lossmin = { value: X.qty || X.plannedMin ? X.lossMin : null, detail: X.lossBy.size ? `top: ${top(X.lossBy, 1)[0].name}` : 'No loss written', top: top(X.lossBy, 8) };
   o.lossrs = { value: X.qty || X.plannedMin ? X.lossRs : null, detail: `${fmtN(X.lossMin)} loss min × manpower × ₹ per man-hour` };
   o.ole = { value: X.ole != null ? X.ole * 100 : null, detail: X.A != null ? `A ${(X.A * 100).toFixed(1)}% · P ${X.P != null ? (X.P * 100).toFixed(1) : '—'}% · Q ${X.Q != null ? (X.Q * 100).toFixed(1) : '—'}%` : 'No data' };

@@ -30,7 +30,7 @@ export const KPIS = [
   K(5, 'lineeff', 'kpiprod', 'Line Efficiency %', 1, 'Std time of the qty made ÷ available (planned) time × 100', '%', 'up', 'auto', { link: 'pdash', target: 85 }),
   K(6, 'uph', 'kpiprod', 'UPH / Throughput', 1, 'Qty ÷ running hours', 'qty/h', 'up', 'auto', { link: 'kpidash' }),
   K(7, 'schedule', 'kpiprod', 'Schedule Adherence', 1, 'Σ min(actual, plan) per model ÷ Σ plan per model × 100 (Assembly Plan, model-wise)', '%', 'up', 'auto', { link: 'asmplan', target: 95 }),
-  K(8, 'takt', 'kpiline', 'Takt vs Cycle Time', 1, 'Slowest station cycle ÷ takt × 100 (station time study); without it the line cycle ÷ std cycle', '%', 'down', 'mixed', { colls: ['stationct'], link: 'control', target: 100 }),
+  K(8, 'takt', 'kpiline', 'Takt vs Cycle Time', 1, 'Takt = the standard cycle of the Model master. Actual cycle (scan to scan) ÷ standard cycle × 100, qty-weighted — company, model and line wise (100 % = on standard, more = slower)', '%', 'down', 'auto', { colls: ['stationct'], link: 'control', target: 100 }),
   K(9, 'lossmin', 'kpiline', 'Loss Minutes', 1, 'Line stop minutes (idle time), reason wise', 'min', 'down', 'auto', { link: 'lossan' }),
   K(10, 'lossrs', 'kpiline', 'Loss Minutes in RS', 1, 'Loss minutes ÷ 60 × manpower × ₹ per man-hour', '₹', 'down', 'auto', { link: 'lossrs' }),
   K(11, 'ole', 'kpiline', 'OLE', 1, 'Availability × Performance × Quality', '%', 'up', 'auto', { link: 'oleview', target: 85 }),

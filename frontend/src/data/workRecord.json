@@ -4102,19 +4102,31 @@
   ]
  },
  {
-  "id": "next",
-  "at": "2026-12-12 15:34",
+  "id": "3a31282",
+  "at": "2026-12-12 15:36",
   "rel": "r414",
   "items": [
    {
     "k": "fix",
     "a": "TV",
-    "t": "TV: the r413 window change taken back (Today plan bars and hour bars as before)"
+    "t": "TV - window change of r413 taken back (Today plan bars, hour bars as before)"
+   }
+  ]
+ },
+ {
+  "id": "next",
+  "at": "2026-12-12 15:40",
+  "rel": "r415",
+  "items": [
+   {
+    "k": "change",
+    "a": "TV",
+    "t": "TV: goes full screen by itself (at once where the TV browser allows it, else on the first touch after a refresh)"
    },
    {
-    "k": "fix",
+    "k": "change",
     "a": "TV",
-    "t": "the bigger Target-Actual table and the readable Today plan % stay"
+    "t": "the +qty · % of day line under Today plan removed"
    }
   ]
  }

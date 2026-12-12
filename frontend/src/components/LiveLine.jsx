@@ -700,6 +700,7 @@ function DayPlanBar({ p, small: small0 = false }) {
   const band = pct0 >= 100 ? 'ok' : pct0 >= 85 ? 'mid' : 'bad';
   const col = band === 'ok' ? '#16A34A' : band === 'mid' ? '#D97706' : '#DC2626';
   const w = (v) => Math.max(0, Math.min(100, (v / p.plan) * 100));
+  // 12-12-2026 (plant): the "+173 · 55% of day" line under the % is gone
   const pct = showNow ? Math.round((p.made / p.should) * 100) : Math.round((p.made / p.plan) * 100);
   const diff = p.made - (showNow ? p.should : p.plan);
   const row = (label, v, color, tid) => (
@@ -745,7 +746,6 @@ function DayPlanBar({ p, small: small0 = false }) {
         </div>
         <div data-testid="day-plan-pct" className="lp-pill mx-auto mt-1 shrink-0 text-center font-mono text-fs-14 font-extrabold leading-tight whitespace-nowrap" data-ach={ahead ? '#16A34A' : undefined}
           style={{ color: band === 'ok' ? '#059669' : band === 'mid' ? '#B45309' : '#DC2626', background: band === 'ok' ? '#16A34A1F' : band === 'mid' ? '#F59E0B26' : '#DC26261A' }}>{pct}% <span className="font-sans text-fs-11 font-bold">{showNow ? 'of target' : 'achieved'}</span></div>
-        {showNow && <div data-testid="day-plan-day" className="mt-0.5 shrink-0 text-center font-mono font-bold leading-tight text-slate-500 whitespace-nowrap" style={{ fontSize: 11 }}>{diff >= 0 ? '+' : '−'}{nfI(Math.abs(diff))} · {Math.round((p.made / p.plan) * 100)}% of day</div>}
       </div>
     );
   }
@@ -767,7 +767,6 @@ function DayPlanBar({ p, small: small0 = false }) {
       <div data-testid="day-plan-pct" className={`lp-pill mx-auto shrink-0 text-center font-mono font-extrabold leading-tight whitespace-nowrap ${tiny ? 'text-fs-12' : small ? 'text-fs-13' : 'text-fs-15'}`} data-ach={ahead ? '#16A34A' : undefined}
         style={{ color: band === 'ok' ? '#059669' : band === 'mid' ? '#B45309' : '#DC2626', background: band === 'ok' ? '#16A34A1F' : band === 'mid' ? '#F59E0B26' : '#DC26261A', ...(tiny ? { padding: '0 6px', lineHeight: '14px' } : {}) }} title={showNow ? 'Actual ÷ the target so far (the Today Target of the line)' : 'Actual ÷ plan of the day'}>{pct}% <span className="font-sans text-fs-10 font-bold">{showNow ? 'of target' : 'achieved'}</span></div>
       )}
-      {showNow && !tiny && <div data-testid="day-plan-day" className="shrink-0 text-center font-mono font-bold leading-tight text-slate-500 whitespace-nowrap" style={{ fontSize: small ? 11 : 12 }}>{diff >= 0 ? '+' : '−'}{nfI(Math.abs(diff))} · {Math.round((p.made / p.plan) * 100)}% of day</div>}
     </div>
   );
 }

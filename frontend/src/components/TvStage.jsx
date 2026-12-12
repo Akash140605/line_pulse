@@ -38,6 +38,7 @@ const TV_SIZES = [0.9, 1, 1.1, 1.2, 1.3];
 const LOOK_KEY = 'ems.tv.look.v2';   // v2 (14-11-2026): MES light became the default for every TV
 const readLook = () => { try { const v = JSON.parse(localStorage.getItem(LOOK_KEY) || '{}'); return { theme: TV_LOOKS[v.theme] ? v.theme : 'mes', style: TV_STYLES[v.style] ? v.style : 'solid', size: TV_SIZES.includes(v.size) ? v.size : 1 }; } catch { return { theme: 'mes', style: 'solid', size: 1 }; } };
 
+let autoAt = 0;   // when the auto full screen last asked for it (a touch on the Full screen button must not undo it)
 export default function TvStage({ base = 1280, title, onClose, children, fill = false, closeLabel = 'Close' }) {
   const inner = useRef(null);
   const [scale, setScale] = useState(1);
@@ -83,6 +84,20 @@ export default function TvStage({ base = 1280, title, onClose, children, fill = 
     return () => { clearTimeout(t); window.removeEventListener('mousemove', wake); window.removeEventListener('keydown', key); document.removeEventListener('fullscreenchange', fs); };
   }, [onClose]);
 
+  // 12-12-2026 (plant: "refresh karne ke baad automatic full screen ho jaye"): full screen by itself. A browser lets a page go
+  // full screen only after a touch / click / key, so: tried at once (a TV browser in kiosk mode allows it), else on the first
+  // touch anywhere on the screen. Once someone leaves full screen on purpose, it is not forced again until the next refresh.
+  useEffect(() => {
+    let off = false, was = !!document.fullscreenElement;
+    const go = () => { if (off || document.fullscreenElement || !document.documentElement.requestFullscreen) return; autoAt = Date.now(); document.documentElement.requestFullscreen().catch(() => { /* needs a touch first */ }); };
+    const onFs = () => { if (was && !document.fullscreenElement) off = true; was = !!document.fullscreenElement; };
+    go();
+    const opts = { capture: true };
+    window.addEventListener('pointerdown', go, opts); window.addEventListener('keydown', go, opts); window.addEventListener('touchstart', go, opts);
+    document.addEventListener('fullscreenchange', onFs);
+    return () => { window.removeEventListener('pointerdown', go, opts); window.removeEventListener('keydown', go, opts); window.removeEventListener('touchstart', go, opts); document.removeEventListener('fullscreenchange', onFs); };
+  }, []);
+
   // keep the TV from sleeping
   useEffect(() => {
     let lock = null; let gone = false;
@@ -96,6 +111,7 @@ export default function TvStage({ base = 1280, title, onClose, children, fill = 
   useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = o; }; }, []);
 
   const toggleFull = async () => {
+    if (Date.now() - autoAt < 1500) return;   // the same touch just made it full screen (the auto full screen above)
     try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { /* blocked */ }
   };
   const close = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* ignore */ } onClose(); };

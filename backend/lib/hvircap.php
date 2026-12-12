@@ -267,7 +267,8 @@ function hvcap_models(PDO $app): int
     foreach ($rows as [$id, $code, $line]) {
         $code = trim((string)$code); $ln = (int)trim((string)$line);
         $model = explode('-', $code)[0];
-        if (!str_contains($code, '-') && strlen($code) >= 12 && preg_match('/\d{6}/', $code) && $ln >= 1 && $ln <= 4) {
+        // a barcode (12+ characters with 6 digits in a row), or a bare model code of the line master (6–8 digits: 1200751 → 70DLIM 5)
+        if (!str_contains($code, '-') && ((strlen($code) >= 12 && preg_match('/\d{6}/', $code)) || preg_match('/^\d{6,8}$/', $code)) && $ln >= 1 && $ln <= 4) {
             $hit = hvcap_barcode_model($ln, $code);
             if ($hit) $model = $hit;
         }

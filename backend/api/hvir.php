@@ -14,6 +14,7 @@
 declare(strict_types=1);
 ini_set('display_errors', '0');
 @set_time_limit(90);
+@ini_set('memory_limit', '1024M');   // 12-12-2026: the tester's history (1.8 million tests) on All dates
 require_once __DIR__ . '/../lib/auth.php';
 $me = auth_guard('admin');
 require_once __DIR__ . '/../lib/store.php';
@@ -59,7 +60,11 @@ require_once __DIR__ . '/../lib/hvircap.php';
 if (($_GET['src'] ?? '') !== 'tester') {
     $capSt = @json_decode((string)@file_get_contents(store_dir() . '/hvir_capture_status.json'), true);
     $capAge = is_array($capSt) && !empty($capSt['at']) ? time() - (int)strtotime((string)$capSt['at']) : PHP_INT_MAX;
-    if ($capAge > 30 || empty($capSt['ok'])) {
+    // 12-12-2026: the capture task runs on .162 — its state is in the shared store; a page on the other server does not copy
+    // the tester itself while that task is looking (it made every page load slow on .111)
+    $taskSt = store_read('hvir_capture_task');
+    $taskFresh = !empty($taskSt['ok']) && !empty($taskSt['at']) && abs(time() - (int)strtotime((string)$taskSt['at'])) < 150;
+    if (!$taskFresh && ($capAge > 30 || empty($capSt['ok']))) {
         $lk = @fopen(store_dir() . '/hvir_capture.lock', 'c');
         if ($lk && flock($lk, LOCK_EX | LOCK_NB)) {
             try {
@@ -137,6 +142,8 @@ $runQ = function (PDO $pdo, string $tq, ?array $split = null) use ($limit, $W, $
         SUM(CASE WHEN LTRIM(RTRIM(HVResult)) = 'Fail' THEN 1 ELSE 0 END) AS HV, SUM(CASE WHEN LTRIM(RTRIM(RTResult)) = 'Fail' THEN 1 ELSE 0 END) AS RT,
         SUM(CASE WHEN LTRIM(RTRIM(LCResult)) = 'Fail' THEN 1 ELSE 0 END) AS LC FROM $tq WHERE $W")[0] ?? [];
     $grp = fn(string $k) => $one("SELECT $k AS k, COUNT(*) AS n, SUM(CASE WHEN LTRIM(RTRIM(FinalResult)) = 'Fail' THEN 1 ELSE 0 END) AS fail FROM $tq WHERE $W GROUP BY $k ORDER BY $k");
+    // 12-12-2026: the models — the 300 with most tests (old serial codes without '-' are each their own "model": 1.8 million groups ran the page out of memory)
+    $grpTop = fn(string $k) => $one("SELECT TOP 300 $k AS k, COUNT(*) AS n, SUM(CASE WHEN LTRIM(RTRIM(FinalResult)) = 'Fail' THEN 1 ELSE 0 END) AS fail FROM $tq WHERE $W GROUP BY $k ORDER BY COUNT(*) DESC");
     $out = [
         'ok' => true, 'from' => $from, 'to' => $to, 'cols' => $cols, 'rows' => $rows, 'limit' => $limit,
         'summary' => [
@@ -144,7 +151,7 @@ $runQ = function (PDO $pdo, string $tq, ?array $split = null) use ($limit, $W, $
             'byTest' => ['GT' => (int)($sum['GT'] ?? 0), 'IR' => (int)($sum['IR'] ?? 0), 'HV' => (int)($sum['HV'] ?? 0), 'RT' => (int)($sum['RT'] ?? 0), 'LC' => (int)($sum['LC'] ?? 0)],
             'byLine' => $grp('CAST(AssyLine AS varchar(20))'),
             'byCustomer' => $grp('LTRIM(RTRIM(CustomerCode))'),
-            'byModel' => $grp($modelSql),
+            'byModel' => $grpTop($modelSql),
             'byDay' => $grp('CONVERT(char(10), TestDateTime, 23)'),
             'byHour' => $grp('DATEPART(hour, TestDateTime)'),
         ],
@@ -173,6 +180,7 @@ function hvir_merge(array $h, array $c, int $limit): array
     foreach (['total', 'pass', 'fail', 'panels'] as $k) $S[$k] = (int)($S[$k] ?? 0) + (int)($T[$k] ?? 0);
     foreach ($S['byTest'] as $k => $v) $S['byTest'][$k] = (int)$v + (int)($T['byTest'][$k] ?? 0);
     foreach (['byLine', 'byCustomer', 'byModel', 'byDay', 'byHour'] as $k) $S[$k] = $grp($T[$k] ?? [], $S[$k] ?? []);
+    usort($S['byModel'], fn($a, $b) => $b['n'] <=> $a['n']); $S['byModel'] = array_slice($S['byModel'], 0, 300);
     $L = [];
     foreach ([$h['lastByLine'] ?? [], $c['lastByLine'] ?? []] as $l) foreach ($l as $x) {
         $k = (string)$x['k'];

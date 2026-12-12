@@ -52,7 +52,26 @@ $src->exec('DELETE FROM tbl WHERE TRId >= 100');
 // the tester's table was never written by the capture
 ok('tester rows untouched', (int)$src->query('SELECT COUNT(*) FROM tbl')->fetchColumn(), 2);
 ok('time format', hvcap_time('2026-12-11T09:46:19.1234567'), '2026-12-11 09:46:19.123');
-array_map('unlink', glob("$base/*")); @rmdir($base);
+// 12-12-2026: a big tester table (history) and a tester PC with a wrong clock — new rows (by TRId) and the model-only rows
+// the tester writes over are still seen, whatever date they carry
+$src2 = new PDO("sqlite:$base/tester2.db", null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$app2 = new PDO("sqlite:$base/app2.db", null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$src2->exec('CREATE TABLE tbl (TRId INTEGER, PanelCode TEXT, AssyLine INTEGER, FinalResult TEXT, TestDateTime TEXT)');
+$src2->beginTransaction(); $i2 = $src2->prepare('INSERT INTO tbl VALUES (?, ?, 2, ?, ?)');
+for ($i = 1; $i <= 20050; $i++) $i2->execute([$i, sprintf('120024470DLIM2112202%05d', $i), 'Pass', '2024-12-21 14:10:00.000']);
+$i2->execute([20051, 'MWMSA120GDXKG', 'Pass', '2026-11-01 10:00:00.000']);
+$src2->commit();
+$GLOBALS['EMS_STORE_DIR'] = "$base/s2"; @mkdir("$base/s2");
+$S2 = [$src2, 'tbl'];
+$r = hvcap_run($app2, $S2);
+ok('big table: the model-only row seen (not the 20 050 old serial rows)', [$r['new'], (int)$app2->query('SELECT COUNT(*) FROM HvirCapture')->fetchColumn() <= 5100], [$r['new'], true]);
+$src2->exec("INSERT INTO tbl VALUES (20052, '120097314UEA092600842', 1, 'Pass', '2026-10-06 17:45:14.000')");
+$src2->exec("UPDATE tbl SET TestDateTime = '2026-10-06 17:46:00.000', FinalResult = 'Fail' WHERE TRId = 20051");
+$r = hvcap_run($app2, $S2);
+ok('wrong clock: the new row and the rewritten model row both copied', $r['new'], 2);
+ok('both in our copy', (int)$app2->query("SELECT COUNT(*) FROM HvirCapture WHERE PanelCode IN ('120097314UEA092600842', 'MWMSA120GDXKG')")->fetchColumn(), 3);
+$GLOBALS['EMS_STORE_DIR'] = $base;
 // 12-12-2026: the full copy is off (the page reads the tester's history itself)
 ok('full copy off', hvcap_full_pending(), false);
+$src2 = $app2 = null; foreach (glob("$base/s2/*") as $f) @unlink($f); @rmdir("$base/s2"); array_map('unlink', glob("$base/*")); @rmdir($base);
 echo $fail ? "$fail FAILED\n" : "all ok\n"; exit($fail ? 1 : 0);

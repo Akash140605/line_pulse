@@ -66,6 +66,13 @@ if (($_GET['src'] ?? '') !== 'tester') {
                 require_once __DIR__ . '/../lib/appdb.php';
                 $capApp = appdb(); $capSrc = $capApp && !hvcap_sqlite($capApp) ? hvcap_source() : null;
                 if ($capApp && $capSrc) {
+                    // 12-12-2026: the tester's whole history once (shared claim: one server / page load only), then the usual look
+                    if (hvcap_full_pending() && hvcap_full_claim()) {
+                        @set_time_limit(900); ignore_user_abort(true);
+                        try { $rf = hvcap_run($capApp, $capSrc, true); hvcap_full_mark($rf); }
+                        catch (Throwable $e) { hvcap_full_mark(null, preg_replace('/(PWD|Password)=[^;]*/i', '$1=***', $e->getMessage())); }
+                        @set_time_limit(90);
+                    }
                     $r = hvcap_run($capApp, $capSrc);
                     @file_put_contents(store_dir() . '/hvir_capture_status.json', json_encode(['ok' => true, 'at' => date('Y-m-d H:i:s'), 'host' => gethostname(), 'seen' => $r['seen'], 'ms' => $r['ms'], 'by' => 'page',
                         'lastNew' => $r['new'] ? date('Y-m-d H:i:s') : ($capSt['lastNew'] ?? ''), 'today' => (($capSt['day'] ?? '') === date('Y-m-d') ? (int)($capSt['today'] ?? 0) : 0) + $r['new'], 'day' => date('Y-m-d')]), LOCK_EX);

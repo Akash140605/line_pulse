@@ -92,6 +92,28 @@ function hvcap_time(?string $v): ?string
     return $m[1] . ' ' . $m[2] . '.' . str_pad(substr($m[3] ?? '0', 0, 3), 3, '0');
 }
 
+/**
+ * 12-12-2026 (plant: HVIR page showed 9 tests, the tester has years of tests): the one-time FULL copy of the tester's table,
+ * claimed in the shared settings store so only ONE server (or page load) does it; done → never again (until reset).
+ */
+function hvcap_full_pending(): bool { return empty(store_read('hvir_capture_full')['done']); }
+function hvcap_full_claim(): bool
+{
+    $me = gethostname() . '#' . getmypid(); $got = false;
+    store_update('hvir_capture_full', function (array $d) use (&$got, $me) {
+        if (!empty($d['done'])) return $d;
+        if (!empty($d['run']) && time() - (int)strtotime((string)($d['runAt'] ?? '')) < 900) return $d;   // another one is copying
+        $got = true;
+        return ['run' => $me, 'runAt' => date('Y-m-d H:i:s')];
+    });
+    return $got;
+}
+function hvcap_full_mark(?array $r, string $err = ''): void
+{
+    store_update('hvir_capture_full', fn(array $d) => $r ? ['done' => date('Y-m-d H:i:s'), 'by' => gethostname(), 'seen' => $r['seen'], 'new' => $r['new'], 'ms' => $r['ms']]
+        : ['error' => mb_substr($err, 0, 300), 'at' => date('Y-m-d H:i:s')]);
+}
+
 function hvcap_state_file(): string { return store_dir() . '/hvir_capture_state.json'; }
 
 /**

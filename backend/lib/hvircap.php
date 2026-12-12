@@ -67,8 +67,15 @@ function hvcap_table(PDO $a, array $srcCols): array
         }
         $have = hvcap_cols($a);
     }
+    // 12-12-2026 (plant: "entry hamare database me serial number ke saath"): our own columns — the test's serial of its model,
+    // assy line and day (1, 2, 3 … in test-time order) and its full code Model-Line-DDMMYY-0001
+    foreach (['SerialNo' => $lite ? 'INTEGER' : 'int NULL', 'FullCode' => $lite ? 'TEXT' : 'nvarchar(250) NULL'] as $c => $ty) {
+        if (in_array($c, $have, true)) continue;
+        $a->exec('ALTER TABLE ' . hvcap_t($a) . " ADD [$c] $ty");
+        $have[] = $c;
+    }
     foreach ($srcCols as $c) {
-        if (!hvcap_col_ok($c) || in_array($c, $have, true)) continue;
+        if (!hvcap_col_ok($c) || in_array($c, $have, true) || in_array($c, ['SerialNo', 'FullCode'], true)) continue;
         $a->exec('ALTER TABLE ' . hvcap_t($a) . " ADD [$c] " . $type($c));
         $have[] = $c;
     }
@@ -165,6 +172,31 @@ function hvcap_full_copy(PDO $app, array $src): array
     return ['seen' => $seen, 'new' => $new, 'updated' => 0, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
 }
 
+/**
+ * 12-12-2026: gives every test of our copy that has none its serial and full code. A code the tester already wrote as
+ * Model-Line-DDMMYY-Serial keeps its own; a model-only code gets 1 + the tests of that model, assy line and day before it.
+ */
+function hvcap_serials(PDO $app): int
+{
+    $T = hvcap_t($app);
+    $rows = $app->query("SELECT CapId, PanelCode, AssyLine, TestDateTime FROM $T WHERE SerialNo IS NULL ORDER BY TestDateTime")->fetchAll(PDO::FETCH_NUM);
+    if (!$rows) return 0;
+    $cnt = $app->prepare("SELECT COUNT(*) FROM $T WHERE (PanelCode = ? OR PanelCode LIKE ?) AND AssyLine = ? AND TestDateTime >= ? AND TestDateTime < ?");
+    $up = $app->prepare("UPDATE $T SET SerialNo = ?, FullCode = ? WHERE CapId = ?");
+    $n = 0;
+    foreach ($rows as [$id, $code, $line, $tm]) {
+        $code = trim((string)$code); $line = trim((string)$line); $tm = substr((string)$tm, 0, 23);
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $tm, $d)) continue;
+        if (preg_match('/^(.+?)-([A-Za-z0-9]{1,3})-(\d{6})-(\d{1,6})$/', $code, $m)) { $up->execute([(int)$m[4], $code, $id]); $n++; continue; }
+        $model = explode('-', $code)[0];
+        $cnt->execute([$model, str_replace(['%', '_', '['], ['[%]', '[_]', '[[]'], $model) . '-%', $line, "$d[1]-$d[2]-$d[3] 00:00:00.000", $tm]);
+        $sn = (int)$cnt->fetchColumn() + 1; $cnt->closeCursor();
+        $up->execute([$sn, sprintf('%s-%s-%s%s%s-%04d', $model, $line, $d[3], $d[2], substr($d[1], 2), $sn), $id]);
+        $n++;
+    }
+    return $n;
+}
+
 function hvcap_state_file(): string { return store_dir() . '/hvir_capture_state.json'; }
 
 /**
@@ -221,6 +253,7 @@ function hvcap_run(PDO $app, array $src, bool $full = false): array
         if ($tx) $app->commit();
     }
     @file_put_contents($stateF, json_encode($now), LOCK_EX);
+    try { hvcap_serials($app); } catch (Throwable $e) {}   // 12-12-2026: the serial of every new test (and of the older ones once)
     return ['seen' => $seen, 'new' => $new, 'updated' => $upd, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
 }
 

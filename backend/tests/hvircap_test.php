@@ -31,6 +31,10 @@ $r = hvcap_run($app, $S);
 ok('same test completed: updated, not added', [$r['new'], $r['updated'], $n()], [0, 1, 4]);
 $rows = $app->query("SELECT PanelCode, TestDateTime, FinalResult, HVLeakageCurrent FROM HvirCapture WHERE PanelCode = '1200984' ORDER BY TestDateTime")->fetchAll(PDO::FETCH_NUM);
 ok('the 3 tests of 1200984 kept', $rows, [['1200984', '2026-12-11 09:51:49.000', 'Pass', '1.150 mA'], ['1200984', '2026-12-11 09:53:10.000', 'Fail', '3.95 mA'], ['1200984', '2026-12-11 09:54:40.000', 'Pass', '1.2 mA']]);
+// 12-12-2026: every test in our copy has its serial (model, assy line, day, test-time order) and its full code
+$sr = $app->query("SELECT PanelCode, AssyLine, TestDateTime, SerialNo, FullCode FROM HvirCapture ORDER BY TestDateTime")->fetchAll(PDO::FETCH_NUM);
+ok('serials stored', array_map(fn($r) => [$r[0], (int)$r[3], $r[4]], $sr), [
+    ['1200759', 1, '1200759-1-111226-0001'], ['1200984', 1, '1200984-2-111226-0001'], ['1200984', 2, '1200984-2-111226-0002'], ['1200984', 3, '1200984-2-111226-0003']]);
 // a column the tester adds later
 $src->exec('ALTER TABLE tbl ADD COLUMN Operator TEXT');
 $src->exec("UPDATE tbl SET TestDateTime = '2026-12-11 09:56:00.000', Operator = 'A1' WHERE TRId = 1");

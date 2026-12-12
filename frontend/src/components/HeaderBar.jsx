@@ -62,7 +62,7 @@ export function filterSummary(el) {
  * shopping app's Filter. The filters stay mounted (closed sheet off the screen), so the page keeps its choices.
  * Computers and TVs: the filter bar as before.
  */
-export function FilterShell({ className = '', label = 'Filters', children }) {
+export function FilterShell({ className = '', label = 'Filters', summary = '', children }) {
   const phone = useMediaQuery('(max-width: 767px)');
   const [open, setOpen] = useState(false);
   const [sum, setSum] = useState('');
@@ -86,8 +86,8 @@ export function FilterShell({ className = '', label = 'Filters', children }) {
   if (!phone) return <div className={className}>{children}</div>;
   return (
     <>
-      <button type="button" className="lp-fsum" onClick={() => setOpen(true)} aria-expanded={open} aria-label={`${label}: ${sum || 'choose'} — change`} data-testid="filter-sum">
-        <SlidersHorizontal size={16} aria-hidden /><span className="lp-fsum-t">{sum || 'Filters'}</span><ChevronDown size={16} aria-hidden />
+      <button type="button" className="lp-fsum" onClick={() => setOpen(true)} aria-expanded={open} aria-label={`${label}: ${summary || sum || 'choose'} — change`} data-testid="filter-sum">
+        <SlidersHorizontal size={16} aria-hidden /><span className="lp-fsum-t">{summary || sum || 'Filters'}</span><ChevronDown size={16} aria-hidden />
       </button>
       {open && <div className="lp-fsheet-back" onClick={() => setOpen(false)} aria-hidden />}
       <div ref={box} className={`lp-fsheet${open ? ' lp-open' : ''}`} role="dialog" aria-modal={open} aria-label={label} aria-hidden={!open} data-testid="filter-sheet">

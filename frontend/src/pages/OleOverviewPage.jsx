@@ -688,7 +688,7 @@ function FormulaTab({ t, lines, settings, group = '', period = '', rtyTarget = 9
         <button type="button" data-testid="formula-print" onClick={() => window.print()} className="no-print ml-auto inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[#1F4E79] bg-[#1F4E79] px-3 text-fs-13 font-bold text-white"><Printer size={15} aria-hidden="true" /> Print</button>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-fs-13">
+        <table className="lp-stack w-full border-collapse text-fs-13">
           <thead><tr className="bg-[#e3ecf8] text-left text-fs-12 text-dixon-navy">{['', 'Number', 'How it is worked out', 'This period'].map((h) => <th key={h} className="whitespace-nowrap border-b border-slate-300 px-3 py-1.5 font-bold">{h}</th>)}</tr></thead>
           <tbody>
             {rows.map(([g, name, how, val], i) => (

@@ -1126,7 +1126,8 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
   .lp-top-strip { padding: 4px 8px !important; gap: 6px !important; }
   /* the welcome note and the missing-cycle note above the bottom bar, not over the header or the bar */
   .lp-welcome { top: calc(var(--lp-top-h, 120px) + 6px) !important; bottom: auto !important; left: 8px !important; right: 8px !important; width: auto !important; max-width: none !important; }
-  [data-mc="chip"] { left: 8px !important; right: auto !important; bottom: calc(64px + env(safe-area-inset-bottom)) !important; }
+  /* 12-12-2026: the cycle-time note is a small round button at the right above the bottom bar (it covered the page's words at the left) */
+  [data-mc="chip"] { left: auto !important; right: 10px !important; bottom: calc(70px + env(safe-area-inset-bottom)) !important; height: 34px !important; padding: 0 10px !important; font-size: 12px !important; box-shadow: 0 4px 12px rgba(156,87,0,.25) !important; opacity: .95; }
   [data-mc="box"] { left: 8px !important; right: 8px !important; width: auto !important; bottom: calc(100px + env(safe-area-inset-bottom)) !important; }
   /* the page never wider than the phone: wide tables scroll inside their box */
   main, .lp-main { overflow-x: clip; }   /* clip: hidden would make main a scroll box and push the sticky filter bar down */
@@ -1229,3 +1230,23 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .lp-fsheet-body .lp-seg, .lp-fsheet .lp-seg { flex-wrap: wrap !important; overflow: visible !important; }
 .lp-fsheet-body .lp-seg > button { margin-bottom: 2px; }
 @media (prefers-reduced-motion: reduce) { .lp-fsheet, .lp-fsheet.lp-open { transition: none; } }
+
+/* 12-12-2026 — phones: the line chips leave the top strip on pages whose filter sheet has them (one clean row at the top) */
+@media (max-width: 767px) {
+  body:has(.lp-fsheet [aria-label="Production line"]) .lp-top-strip { display: none !important; }   /* pull down to refresh still works */
+  .lp-fsheet .lp-seg { width: 100%; }
+  .lp-fsheet [role="tablist"][aria-label="Production line"] > button { flex: 1 1 0; justify-content: center; }
+  .lp-fsheet-body select, .lp-fsheet-body input[type="date"] { min-height: 40px; font-size: 15px; }
+}
+@media (max-width: 767px) {
+  /* a long explanation table reads as cards on a phone: name and value on top, the explanation under it (Efficiency formulas) */
+  table.lp-stack thead { display: none; }
+  table.lp-stack tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px; padding: 10px 12px; align-items: start; }
+  table.lp-stack td { padding: 0 !important; white-space: normal !important; border: 0 !important; background: transparent !important; }
+  table.lp-stack td:nth-child(1):empty { display: none; }
+  table.lp-stack td:nth-child(1):empty + td { grid-column: 1 / 3; }
+  table.lp-stack td:nth-child(3) { grid-column: 1 / -1; order: 4; font-size: 13px; line-height: 1.45; }
+  /* section buttons (Setup, Masters …): one row of chips that slides sideways, like an app's tabs */
+  main [role="tablist"].flex-wrap { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
+  main [role="tablist"].flex-wrap > button { flex-shrink: 0; border-radius: 9999px; }
+}

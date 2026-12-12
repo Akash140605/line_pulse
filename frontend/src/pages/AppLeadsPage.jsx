@@ -4,6 +4,7 @@ import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { qrSvg } from '../utils/qr';
 import { InstallAppButton } from '../components/InstallAppDialog';
+import DesktopAppButtons from '../components/DesktopAppButtons';
 
 /*
  * App downloads (12-12-2026, plant: "admin se download apk ka bhi button do … download krte time name email number le le").
@@ -64,6 +65,8 @@ export default function AppLeadsPage() {
           </div>
         </div>
       </div>
+
+      <DesktopAppButtons link={link} />
 
       <div className={`${card} p-3`}>
         <div className="flex flex-wrap items-center gap-2">

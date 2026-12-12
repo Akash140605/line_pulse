@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Smartphone, Download, CheckCircle2, Share, MoreVertical, ExternalLink, User, Mail, Phone } from 'lucide-react';
 import { api } from '../api';
+import DesktopAppButtons from './DesktopAppButtons';
 import { canPrompt, promptInstall, onPwaChange, isStandalone, platformOf, secure, savedLead, keepLead, leadProblem } from '../utils/pwaInstall';
 
 /*
@@ -117,6 +118,8 @@ export default function InstallAppDialog({ onClose }) {
               </ol>
             )}
             <p className="text-fs-12 text-slate-500">The Line Pulse icon then opens the dashboard full screen, like any app.</p>
+            {/* 12-12-2026: on a computer also the desktop app — plant LAN and internet link */}
+            {plat === 'desktop' && <DesktopAppButtons link={url} compact />}
           </div>
         )}
 

@@ -4054,14 +4054,26 @@
   ]
  },
  {
-  "id": "next",
-  "at": "2026-12-12 14:28",
+  "id": "1bbf694",
+  "at": "2026-12-12 14:30",
   "rel": "r410",
   "items": [
    {
     "k": "fix",
     "a": "TV",
-    "t": "TV / PC set to another time zone (a TV on US time showed 03:56 AM and no Today target): the dashboard always runs on India time, whatever the device's time zone"
+    "t": "India time on every device (a TV on US time showed 03:56 AM and no targets)"
+   }
+  ]
+ },
+ {
+  "id": "next",
+  "at": "2026-12-12 14:48",
+  "rel": "r411",
+  "items": [
+   {
+    "k": "new",
+    "a": "Desktop app",
+    "t": "Desktop app for Windows PCs: Plant LAN and Internet link — a small file puts a Line Pulse icon on the desktop that opens the dashboard in its own window"
    }
   ]
  }

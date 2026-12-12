@@ -56,7 +56,7 @@ const LEGACY = `<script>(function(){try{var ok=window.CSS&&CSS.supports&&CSS.sup
 const PWA = `<link rel="manifest" href="manifest.json?v=${build}" /><meta name="theme-color" content="#1F3864" /><meta name="mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-title" content="Line Pulse" /><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /><link rel="apple-touch-icon" href="pwa/apple-touch-icon.png" /><link rel="icon" type="image/png" sizes="192x192" href="pwa/icon-192.png" />`;
 const html = readFileSync(join(pc, 'index.html'), 'utf8').replace(/\d{8}-\d{6}/g, build).replace(/(<link rel="stylesheet" href="app\.css[^>]*>)/, `$1${LEGACY}${PWA}`);
 mkdirSync(join(out, 'pwa'), { recursive: true });
-for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) copyFileSync(join('/home/claude/work/pwa', f), join(out, 'pwa', f));
+for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'linepulse.ico']) copyFileSync(join('/home/claude/work/pwa', f), join(out, 'pwa', f));
 copyFileSync('/home/claude/work/pwa/manifest.json', join(out, 'manifest.json'));
 copyFileSync('/home/claude/work/pwa/sw.js', join(out, 'sw.js'));
 writeFileSync(join(out, 'index.html'), html);

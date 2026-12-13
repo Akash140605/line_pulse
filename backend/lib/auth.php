@@ -218,6 +218,15 @@ function auth_guard(string $need = 'view', bool $postOk = false): ?array
     auth_cors();
     $m = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     if ($m === 'OPTIONS') { http_response_code(204); exit; }
+    // 13-12-2026: the production server asks this (development) server for a line it cannot reach — its backup copy (lib/peer.php)
+    if (isset($_SERVER['HTTP_X_EMS_PEER'])) {
+        require_once __DIR__ . '/peer.php';
+        $kf = store_dir() . '/release/key.txt';
+        $key = is_file($kf) ? trim((string)@file_get_contents($kf)) : '';
+        if (!peer_request_ok((string)$_SERVER['HTTP_X_EMS_PEER'], $key, $m, basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), store_private_ip(store_client_ip()))) auth_fail(403, 'Not allowed.');
+        $GLOBALS['EMS_LINES_ALLOWED'] = null;
+        return ['user' => 'peer', 'name' => 'Production server', 'role' => 'view', 'lines' => []];
+    }
     $tok = (string)($_SERVER['HTTP_X_EMS_AUTH'] ?? '');
     $me = $tok !== '' ? auth_token_check($tok) : null;
     if ($tok !== '' && !$me) auth_fail(401, 'Your login has expired. Please log in again.');

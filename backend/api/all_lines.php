@@ -25,6 +25,7 @@ auth_guard();   // login check (see lib/auth.php)
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../lib/cache.php';
 require_once __DIR__ . '/../lib/scanid.php';
+require_once __DIR__ . '/../lib/peer.php';
 json_headers();
 
 $ymd = '/^\d{4}-\d{2}-\d{2}$/';
@@ -190,8 +191,11 @@ ORDER BY qty DESC";
     } catch (Throwable $e) {
         $row['ok'] = false; $row['error'] = $e->getMessage();
         cache_note_error("line $id not answering", $row['error']);   // 26-11-2026: the reason is kept (ems_api_errors.log)
+        // 13-12-2026: line offline and no SQL backup on this server: the development server's backup copy of it (lib/peer.php)
+        $peerRow = snap_is_offline_error($row['error']) ? peer_line_row('all_lines.php', $_GET, (int)$id) : null;
+        if ($peerRow) { backup_mark_used((int)$id, $peerRow['backup']); $peerRow['offlineError'] = $row['error']; $row = $peerRow; }
         // line offline and no SQL backup: the last good answer of this line for the same period (lib/snapshot.php)
-        if (snap_is_offline_error($row['error'])) {
+        elseif (snap_is_offline_error($row['error'])) {
             if ($snap = snap_row('all', $id, $snapVariant)) { $snap['offlineError'] = $row['error']; $row = $snap; }
         }
     }
@@ -201,7 +205,7 @@ ORDER BY qty DESC";
 $focus = $focusReq ?: ($latest ?: $end);
 if ($only !== 'hourly') {
     foreach ($lines as &$ln) {
-        if (!$ln['ok'] || !empty($ln['snapshot'])) continue;
+        if (!$ln['ok'] || !empty($ln['snapshot']) || !empty($ln['peer'])) continue;
         try { $ln = array_merge($ln, hourly_for(connect_line((int)$ln['line']), $focus, (string)$ln['line'])); } catch (Throwable $e) { /* leave empty */ }
     }
     unset($ln);

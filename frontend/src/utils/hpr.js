@@ -24,6 +24,7 @@ import { normEntry, splitHourTarget } from './ole';
 import { targetOf } from './targets';
 import { deptName } from './lossan';
 import { masterAnyFor } from './targetMethods';
+import { colName } from './xlsxWriter';
 
 const COLS = [3.3, 15, 10, 12.5, 24, 9, 9, 9, 9, 10, 10, 16, 15, 17, 34, 30, 30, 22, 16, 16, 13, 9, 9];
 const HEAD = ['Line', 'Date', null, 'Model', 'Tgt ', 'Ach ', 'TTL ', 'Gap', 'I/T (Mins)', '%Efficiency', 'Parts Involved', 'Loss Cont Dept', 'Owner', 'Line Loss Reason',
@@ -257,7 +258,11 @@ function hprSheet(day, { rate, otX, otFrom, name }) {
       put(a, 20, { f: `IFERROR($C$7*J${a}/60*${mpRef}${h.ot ? '*$C$9' : ''},0)`, v: r2(U), s: 'hprDec' });
       put(a, 21, { f: `IFERROR(${FT}/${mpRef},0)`, v: mp ? (F || 0) / mp : 0, s: 'hprDec' });
       put(a, 22, { f: `IFERROR(H${a}/${mpRef},0)`, v: mp ? H / mp : 0, s: 'hprDec' });
-      for (let q = a + 1; q <= z; q++) put(q, 3, { v: h.slot, s: 'hprCenter' });   // 09-12-2026: no merged cells — the hour on every row
+      // 14-12-2026 (plant: "hourly report mein hour wise merge hona chahiye"): an hour with several models — its hour cell and
+      // its own figures (total, gap, I/T, %, reasons, RCA, loss ₹, UPPH) merged over its model rows; Model, Tgt and Ach
+      // stay one row per model. (09–11-12-2026 they were unmerged; the plant now wants them merged hour-wise.)
+      for (let q = a + 1; q <= z; q++) put(q, 3, { v: '', s: 'hprCenter' });
+      if (z > a) for (const c of [3, ...Array.from({ length: 16 }, (_, i) => 7 + i)]) merges.push(`${colName(c)}${a}:${colName(c)}${z}`);
       // 11-12-2026 (plant: "inke cell unmerged kro"): the hour's own figures sit in its first row; the rows under it get empty
       // cells with the same lines (no blank band that looked like one merged cell)
       const ST = { 7: 'hprInt', 8: 'hprInt', 9: 'hprDec', 10: 'hprPct', 12: 'hprCenter', 13: 'hprCenter', 18: 'hprCenter', 19: 'hprCenter', 20: 'hprDec', 21: 'hprDec', 22: 'hprDec' };

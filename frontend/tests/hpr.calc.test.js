@@ -132,7 +132,7 @@ describe('HPR layout', () => {
     expect(cell('C18').v).toBe(excelDate('2026-10-01'));
     expect(cell('C18').s).toBe('hprDate');
   });
-  it('hour rows: formulas of the plant, an hour with two models on two rows, nothing merged (09-12-2026)', () => {
+  it('hour rows: formulas of the plant, an hour with two models on two rows, the hour merged over them (14-12-2026)', () => {
     expect(cell('D18').v).toBe('09:00-10:00');
     expect(cell('I18').f).toBe('SUM(H18:H18)');
     expect(cell('K18').f).toBe('IFERROR(60/SUM(G18:G18)*J18,0)');
@@ -144,9 +144,11 @@ describe('HPR layout', () => {
     expect(cell('E20').v).toBe('WT80');
     expect(cell('I19').f).toBe('SUM(H19:H20)');
     expect([cell('G19').v, cell('G20').v]).toEqual([186, 1]);   // each model its own target row
-    expect(sh.merges).toEqual([]);
-    expect([cell('D19').v, cell('D20').v]).toEqual([cell('D19').v, cell('D19').v]);   // the hour on both rows
-    expect(cell('I20')?.f).toBeUndefined(); expect(cell('I20')?.v ?? '').toBe('');   // 11-12-2026: an empty cell with its lines (not merged, no figure)
+    // 14-12-2026 (plant): the hour cell and the hour's own figures merged over its model rows; model / Tgt / Ach one row per model
+    expect(sh.merges).toContain('D19:D20'); expect(sh.merges).toContain('I19:I20'); expect(sh.merges).toContain('L19:L20'); expect(sh.merges).toContain('X19:X20');
+    expect(sh.merges.some((m) => /^[EFGH]19/.test(m))).toBe(false);
+    expect(sh.merges.some((m) => /18:/.test(m))).toBe(false);   // a one-model hour: nothing merged
+    expect(cell('I20')?.f).toBeUndefined(); expect(cell('I20')?.v ?? '').toBe('');
     const lunch = sh.rows.findIndex((r) => r?.[3]?.v === '13:30-14:00') + 1;
     expect(cell(`K${lunch}`).f).toBe(`IFERROR(30/SUM(G${lunch}:G${lunch})*J${lunch},0)`);
     const ot = sh.rows.findIndex((r) => r?.[3]?.v === '18:00-19:00') + 1;

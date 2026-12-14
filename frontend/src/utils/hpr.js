@@ -233,7 +233,8 @@ function hprSheet(day, { rate, otX, otFrom, name }) {
       const U = mp != null ? rate * J / 60 * mp * (h.ot ? otX : 1) : 0;
       sF += F || 0; sG += H; sJ += J; sU += U;
       const none = h.early && !(F > 0);
-      if (none) { noT.push(a); sGn += H; }
+      // 14-12-2026 (plant: "efficiency HPR mein bhi badha do"): the pieces of 08–09 (no target of their own) DO count in the
+      // line's Gap and %Efficiency, as in Plant Efficiency's Performance — the hour itself still shows no target / gap / %
       const ls = h.reasons.filter((x) => x.kind === 'loss' || x.kind === 'stop');
       const rc = ls.map((x) => x.rca).filter(Boolean);
       put(a, 3, { v: h.slot, s: 'hprCenter' });
@@ -275,7 +276,7 @@ function hprSheet(day, { rate, otX, otFrom, name }) {
     put(t, 6, { f: `SUM(G${f}:G${l})`, v: sG, s: 'hprTotal' });
     put(t, 7, { f: `SUM(H${f}:H${l})`, v: sG, s: 'hprTotal' });
     const minusN = noT.map((x) => `-H${x}`).join('');   // pieces of the hours without a target: not in the gap / %
-    put(t, 8, { f: `SUM(I${f}:I${l})`, v: sG - sGn - sF, s: 'hprTotal' });
+    put(t, 8, { f: `H${t}-F${t}`, v: sG - sF, s: 'hprTotal' });   // 14-12-2026: every piece of the day (08–09 too) against the day's target
     put(t, 9, { f: `SUM(J${f}:J${l})`, v: r2(sJ), s: 'hprTotalDec' });
     put(t, 10, { f: minusN ? `IFERROR((H${t}${minusN})/F${t},0)` : `IFERROR(H${t}/F${t},0)`, v: sF ? (sG - sGn) / sF : 0, s: 'hprTotalPct' });
     put(t, 20, { f: `SUM(U${f}:U${l})`, v: r2(sU), s: 'hprTotalDec' });

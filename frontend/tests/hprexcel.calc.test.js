@@ -34,7 +34,7 @@ describe('HPR: no target before the shift', () => {
     const n = H.find((h) => h.hour === 21);   // 21-22 at night after a 21:00 end: no target either
     expect(n.target).toBe(null); expect(n.qty).toBe(15);
   });
-  it('the sheet: blank cells in 08-09, line % = 100 ÷ 150 (not 135 ÷ 150)', () => {
+  it('the sheet: blank cells in 08-09, line % = 135 ÷ 150 (14-12-2026: 08–09 and overtime pieces count, as Plant Efficiency)', () => {
     const sheets = buildHprSheets([{ date: '2026-11-24', lines: [{ line: '1', mp: 50, fromEntry: true, shift: MASTER, hours: H }] }], { rate: 65 });
     writeFileSync(join(tmpdir(), 'hpr_early.xlsx'), buildXlsx(sheets));
     const rowsOut = sheets[0].rows;
@@ -43,10 +43,10 @@ describe('HPR: no target before the shift', () => {
     expect(r8[8].v).toBe(20);
     expect([r8[9]?.v, r8[10]?.v, r8[11]?.v]).toEqual(['', '', '']);
     const tot = rowsOut.find((r) => r && r[4]?.v === 'TTL');
-    expect(tot[6].v).toBe(150); expect(tot[7].v).toBe(135); expect(tot[9].v).toBe(-50);
+    expect(tot[6].v).toBe(150); expect(tot[7].v).toBe(135); expect(tot[9].v).toBe(-15);
     const r21 = rowsOut.find((r) => r && r[3]?.v === '21:00-22:00');
     expect(r21[6]?.v ?? '').toBe(''); expect([r21[9]?.v, r21[10]?.v, r21[11]?.v]).toEqual(['', '', '']);
-    expect(tot[11].v).toBeCloseTo(100 / 150, 6);
+    expect(tot[11].v).toBeCloseTo(135 / 150, 6);
   });
 });
 

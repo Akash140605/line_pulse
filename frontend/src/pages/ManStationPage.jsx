@@ -89,7 +89,7 @@ export default function ManStationPage() {
       {tab === 'report' && <OleSource key={`${rng.from}|${rng.to}`} start={rng.from} end={rng.to} ids={ALL} onReady={(c) => { if (c) setCtx(c); }} />}
       <div className={`${card} flex flex-wrap items-center gap-2`}>
         <Users size={20} className="text-[#1F3864]" aria-hidden />
-        <div className="min-w-0 flex-1"><b className="block text-fs-17 text-[#16324F]">Man / Station — KPI 25</b>
+        <div className="min-w-0 flex-1"><b className="block text-fs-17 text-[#1F3864]">Man / Station — KPI 25</b>
           <span className="text-fs-12 text-slate-500">actual manpower ÷ standard manpower of the stations × 100 · target 100 %</span></div>
       </div>
       <div role="tablist" aria-label="Part" className="sticky top-0 z-20 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
@@ -155,7 +155,7 @@ export default function ManStationPage() {
           <div className="mb-2 flex flex-wrap items-center gap-2"><b className="text-fs-14 text-[#1F3864]">Stations & standard manpower</b><span className="text-fs-12 text-slate-500">Line blank = the station is on every line · the same list as KPI setup → Stations</span>
             {!edit ? <button type="button" onClick={() => setEdit(all.map((s) => ({ ...s })))} className="ml-auto h-9 rounded-lg bg-[#1F3864] px-3 text-fs-13 font-bold text-white" data-testid="mps-edit">Edit</button>
               : <div className="ml-auto flex gap-2"><button type="button" onClick={() => setEdit([...edit, { line: line, code: '', name: '', stdMan: 1 }])} className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700" data-testid="mps-add"><Plus size={14} /> Station</button>
-                <button type="button" onClick={saveStations} className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#16A34A] px-3 text-fs-13 font-bold text-white" data-testid="mps-save-st"><Save size={14} /> Save stations</button>
+                <button type="button" onClick={saveStations} className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-fs-13 font-bold text-white" data-testid="mps-save-st"><Save size={14} /> Save stations</button>
                 <button type="button" onClick={() => setEdit(null)} className="h-9 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700">Cancel</button></div>}</div>
           <table className="w-full border-collapse" style={{ minWidth: 640 }}>
             <thead><tr>{['Line', 'Code', 'Station', 'Std manpower', 'Area', ''].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>

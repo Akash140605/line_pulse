@@ -103,7 +103,7 @@ export default function SkillMatrixPage() {
       <div className={`${card} flex flex-wrap items-center gap-2`}>
         <GraduationCap size={20} className="text-[#1F3864]" aria-hidden />
         <div className="min-w-0 flex-1">
-          <b className="block text-fs-17 text-[#16324F]">Skill compliance — skill matrix</b>
+          <b className="block text-fs-17 text-[#1F3864]">Skill compliance — skill matrix</b>
           <span className="inline-flex flex-wrap items-center gap-1.5 text-fs-12 text-slate-500">required vs present skill of every person ·{[4, 3, 2, 1, 0].map((v) => <span key={v} className="inline-flex items-center gap-0.5"><Ball v={v} size={13} />{v * 25}%</span>)}· Highly Skilled ≥ 90 % · Skilled ≥ 80 %</span>
         </div>
         {Object.keys(mats).length > 0 && <select value={mid} onChange={(e) => { if (dirty && !window.confirm('Changes not saved — leave them?')) return; setDirty(false); setEdit(false); setMid(e.target.value); }} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13 font-bold" aria-label="Matrix">
@@ -128,7 +128,7 @@ export default function SkillMatrixPage() {
               className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold ${tab === k ? 'bg-[#1F3864] text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{ic}{l}</button>))}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {canEdit && (edit
-              ? <><button type="button" disabled={!dirty} onClick={() => save()} className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#16A34A] px-3 text-fs-13 font-bold text-white disabled:opacity-40" data-testid="skill-save"><Save size={14} /> Save{dirty ? ' changes' : ''}</button>
+              ? <><button type="button" disabled={!dirty} onClick={() => save()} className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-fs-13 font-bold text-white disabled:opacity-40" data-testid="skill-save"><Save size={14} /> Save{dirty ? ' changes' : ''}</button>
                 <button type="button" onClick={() => { if (dirty && !window.confirm('Leave the changes?')) return; setDirty(false); setEdit(false); setM(mats[mid] ? JSON.parse(JSON.stringify(mats[mid])) : null); }} className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700"><X size={14} /> Close edit</button></>
               : <button type="button" onClick={() => setEdit(true)} className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#1F3864] px-3 text-fs-13 font-bold text-white" data-testid="skill-edit"><Pencil size={14} /> Edit / update</button>)}
             <button type="button" onClick={excel} data-lp-xl="keep" className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-700 px-3 text-fs-13 font-bold text-white" data-testid="skill-excel"><Download size={14} /> Excel</button>
@@ -199,7 +199,7 @@ export default function SkillMatrixPage() {
                         <td rowSpan={2} className={`${td} text-center font-bold`} style={{ position: 'sticky', left: 0, background: '#fff', zIndex: 1 }}>{i + 1}</td>
                         <td rowSpan={2} className={td} style={{ position: 'sticky', left: 30, background: '#fff', zIndex: 1 }}>
                           {edit ? <><input value={p.name} onChange={(e) => change((x) => { x.emps.find((y) => y.id === p.id).name = e.target.value; })} className={inp} aria-label="Name" /><input value={p.code || ''} onChange={(e) => change((x) => { x.emps.find((y) => y.id === p.id).code = e.target.value; })} className={`${inp} mt-1`} placeholder="Emp. code" aria-label="Emp. code" /></>
-                            : <>{canEdit ? <button type="button" onClick={() => setPerson(JSON.parse(JSON.stringify(m.emps.find((e) => e.id === p.id))))} className="block text-left text-fs-13 font-bold text-[#1D4ED8] underline" title="Update this person">{p.name}</button> : <b className="block text-fs-13">{p.name}</b>}<span className="text-fs-11 text-slate-500">{p.code}</span></>}
+                            : <>{canEdit ? <button type="button" onClick={() => setPerson(JSON.parse(JSON.stringify(m.emps.find((e) => e.id === p.id))))} className="block text-left text-fs-13 font-bold text-blue-700 underline" title="Update this person">{p.name}</button> : <b className="block text-fs-13">{p.name}</b>}<span className="text-fs-11 text-slate-500">{p.code}</span></>}
                         </td>
                         <td rowSpan={2} className={td} style={{ minWidth: 170 }}>
                           {edit ? <div className="flex flex-col gap-1">
@@ -295,7 +295,7 @@ export default function SkillMatrixPage() {
           </div>
           <div className="flex gap-2 border-t border-slate-200 p-3">
             <button type="button" onClick={() => setPerson(null)} className="h-10 flex-1 rounded-lg border border-slate-300 text-fs-14 font-bold text-slate-700">Cancel</button>
-            <button type="button" disabled={!String(person.name || '').trim() || dirty} onClick={savePerson} className="inline-flex h-10 flex-1 items-center justify-center gap-1 rounded-lg bg-[#16A34A] text-fs-14 font-bold text-white disabled:opacity-40" data-testid="skill-panel-save"><Save size={15} /> Save</button>
+            <button type="button" disabled={!String(person.name || '').trim() || dirty} onClick={savePerson} className="inline-flex h-10 flex-1 items-center justify-center gap-1 rounded-lg bg-emerald-600 text-fs-14 font-bold text-white disabled:opacity-40" data-testid="skill-panel-save"><Save size={15} /> Save</button>
           </div>
           {dirty && <span className="px-3 pb-2 text-fs-11 text-amber-800">Save or close the table edit first.</span>}
         </div>

@@ -34,6 +34,17 @@ foreach (['cause' => 4000, 'action' => 4000, 'resp' => 200, 'status' => 200] as 
     $v = trim(str_replace("\r", '', (string)($in[$f] ?? '')));
     if ($v !== '') $clean[$f] = mb_substr($v, 0, $max);
 }
+// 14-12-2026 (plant: "yahan se photo lgane update ka do"): before / after photos of the improvement (files.php ids, at most 2)
+if (is_array($in['photos'] ?? null)) {
+    $ph = [];
+    foreach ($in['photos'] as $p) {
+        if (!is_array($p) || !preg_match('/^[a-f0-9]{24}$/', (string)($p['id'] ?? ''))) continue;
+        $ph[] = ['id' => (string)$p['id'], 'name' => mb_substr((string)($p['name'] ?? 'photo.jpg'), 0, 120), 'type' => mb_substr((string)($p['type'] ?? 'image/jpeg'), 0, 40),
+            'tag' => in_array($p['tag'] ?? '', ['before', 'after'], true) ? $p['tag'] : 'before'];
+        if (count($ph) >= 2) break;
+    }
+    if ($ph) $clean['photos'] = $ph;
+}
 $who = (string)($me['user'] ?? 'admin');
 $now = ems_now();
 $send(store_update('capa_month', function (array $d) use ($key, $clean, $who, $now) {

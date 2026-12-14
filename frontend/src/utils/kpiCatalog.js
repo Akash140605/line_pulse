@@ -40,12 +40,12 @@ export const KPIS = [
   K(15, 'defects', 'kpiqual', 'Defect-wise Analysis', 2, 'Pareto of the defects (rework + rejection) by defect, station and model', 'qty', 'down', 'auto', { link: 'qdash' }),
   K(16, 'rca', 'kpiqual', 'RCA', 2, 'RCAs closed ÷ RCAs of the period × 100', '%', 'up', 'auto', { link: 'rcadash', target: 90 }),
   K(17, 'copq', 'kpiqual', 'COPQ', 2, 'Scrap cost (scrap entries, else rejected qty × material cost) + rework cost (rework qty × ₹ per rework)', '₹', 'down', 'mixed', { colls: ['scrap'], link: 'lossrs' }),
-  K(18, 'trace', 'kpitest', 'Serial No. Traceability', 2, 'Scans with the serial linked to its carton ÷ all scans × 100 — every scan keeps serial, carton, model, customer, line, date and time (line database); operator / station from the traceability entry', '%', 'up', 'mixed', { colls: ['trace'], link: 'serials', target: 100 }),
-  K(19, 'childpart', 'kpitest', 'Child Part Scan (Poka-yoke)', 2, 'Scans right first time ÷ (good scans + scans the scanner refused) × 100 — refused: wrong part / component for the model, carton label of another qty, serial twice, wrong barcode, HVIR not tested (line database); plus the child part entries', '%', 'up', 'mixed', { colls: ['childpart'], target: 95 }),
-  K(20, 'functest', 'kpitest', 'Function Test Result', 2, 'Function test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 98 }),
+  K(18, 'trace', 'kpitest', 'Serial No. Traceability', 2, 'Scans with the serial linked to its carton ÷ all scans × 100 — every scan keeps serial, carton, model, customer, line, date and time (line database); operator / station from the traceability entry', '%', 'up', 'mixed', { colls: ['trace'], link: 'serials', target: 100 , retired: true }),
+  K(19, 'childpart', 'kpitest', 'Child Part Scan (Poka-yoke)', 2, 'Scans right first time ÷ (good scans + scans the scanner refused) × 100 — refused: wrong part / component for the model, carton label of another qty, serial twice, wrong barcode, HVIR not tested (line database); plus the child part entries', '%', 'up', 'mixed', { colls: ['childpart'], target: 95 , retired: true }),
+  K(20, 'functest', 'kpitest', 'Function Test Result', 2, 'Function test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 98 , retired: true }),
   K(21, 'hvir', 'kpitest', 'HVIR / Safety Test', 2, 'HVIR / safety test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 99.5 }),
-  K(22, 'leak', 'kpitest', 'Leak / Performance Test', 2, 'Leak and performance test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 98 }),
-  K(23, 'fpalpa', 'kpitest', 'FPA / LPA Audit', 2, 'FPA / LPA approved OK ÷ FPA / LPA done × 100', '%', 'up', 'entry', { colls: ['fpa'], target: 100 }),
+  K(22, 'leak', 'kpitest', 'Leak / Performance Test', 2, 'Leak and performance test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 98 , retired: true }),
+  K(23, 'fpalpa', 'kpiqual', 'FPA / LPA Audit', 2, 'FPA / LPA approved OK ÷ FPA / LPA done × 100', '%', 'up', 'entry', { colls: ['fpa'], target: 100 }),
   K(24, 'upmh', 'kpiman', 'Units / Man-hour', 3, 'Qty ÷ (manpower × hours worked) — manpower entry, else the Morning entry manpower', 'qty/man-h', 'up', 'mixed', { colls: ['manpower'], link: 'kpidash' }),
   K(25, 'manstation', 'kpiman', 'Man / Station', 3, 'Actual manpower ÷ standard manpower per station × 100', '%', null, 'entry', { colls: ['deploy'], target: 100, link: 'mpstation' }),
   K(26, 'skill', 'kpiman', 'Skill Compliance', 3, 'Operators with the required skill ÷ operators deployed × 100', '%', 'up', 'entry', { colls: ['manpower'], target: 100 }),
@@ -62,8 +62,17 @@ export const KPIS = [
   K(37, 'scrappost', 'kpisap', 'Scrap Posting', 4, 'Scrap qty posted in SAP ÷ scrap qty × 100', '%', 'up', 'entry', { colls: ['scrap'], target: 100 }),
   K(38, 'fgxfer', 'kpisap', 'FG Transfer', 4, 'FG qty posted in SAP ÷ qty made × 100', '%', 'up', 'entry', { colls: ['fg'], target: 100 }),
 ];
+// 14-12-2026 (plant: "Testing & Traceability me bs HVIR test wala kro, baki kuch nhi"): 18 serial traceability, 19 child part scan,
+// 20 function test and 22 leak test are retired — kept in the list (ids, saved entries and backend KPI_IDS unchanged) but shown nowhere;
+// 23 FPA / LPA audit moved to Quality. no = the number shown, 1 … N over the shown KPIs in area order (no gaps)
+{
+  let n = 0;
+  for (const g of KPI_GROUPS) for (const k of KPIS) if (k.page === g.page && !k.retired) k.no = ++n;
+  for (const k of KPIS) if (k.no == null) k.no = k.sr;
+}
+export const KPIS_SHOWN = KPI_GROUPS.flatMap((g) => KPIS.filter((k) => k.page === g.page && !k.retired));
 export const KPI_BY_ID = Object.fromEntries(KPIS.map((k) => [k.id, k]));
-export const kpisOf = (page) => KPIS.filter((k) => k.page === page);
+export const kpisOf = (page) => KPIS_SHOWN.filter((k) => k.page === page);
 export const groupOfPage = (page) => KPI_GROUPS.find((g) => g.page === page) || null;
 
 /** the entry lists of a KPI page, each once, in the order of its KPIs */
@@ -90,4 +99,4 @@ export function kpiStatus(value, target, better) {
 }
 
 /** the parts of a KPI page the sidebar tree jumps to (one per KPI) */
-export const kpiSubs = (page) => kpisOf(page).map((k) => [`kpi-${k.id}`, `${k.sr}. ${k.name}`]);
+export const kpiSubs = (page) => kpisOf(page).map((k) => [`kpi-${k.id}`, `${k.no}. ${k.name}`]);

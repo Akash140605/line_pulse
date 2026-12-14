@@ -186,14 +186,7 @@ export default function FpaAuditPage() {
 
   return (
     <div className="flex flex-col gap-3 p-2" data-testid="fpaaudit" style={{ paddingBottom: mode === 'fill' ? 84 : undefined }}>
-      <div className={`${card} flex flex-wrap items-center gap-2`}>
-        <ClipboardList size={20} className="text-[#1F3864]" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <b className="block text-fs-17 text-[#16324F]">FPA / LPA audit</b>
-          <span className="text-fs-12 text-slate-500">{FPA_DOC.title} · {FPA_DOC.doc} · first round of a model = FPA · 5–9 pm = LPA · counts in KPI 23</span>
-        </div>
-      </div>
-      <div role="tablist" aria-label="Part" className="sticky top-0 z-20 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
+      <div role="tablist" aria-label="Part" title={`${FPA_DOC.title} · ${FPA_DOC.doc} · first round of a model = FPA · 5–9 pm = LPA`} className="sticky top-0 z-20 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
         {tabBtn('fill', 'Fill audit', <ClipboardList size={15} />)}
         {tabBtn('check', 'Check', <ShieldCheck size={15} />, pending.length ? <span className="rounded px-1.5 text-fs-11" style={{ background: '#F59E0B', color: '#fff' }}>{pending.length} pending</span> : null)}
         {tabBtn('register', 'Register & download', <ListChecks size={15} />)}
@@ -304,7 +297,7 @@ export default function FpaAuditPage() {
               <label className="min-w-0 flex-1"><span className={lbl}>Checker's note (optional)</span><input value={note} onChange={(e) => setNote(e.target.value)} className={inp} aria-label="Checker's note" /></label>
               {openDoc.checkedBy
                 ? <button type="button" onClick={() => act(openDoc.key, { action: 'check', undo: true }, 'Check removed')} className="h-9 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700">Remove check</button>
-                : <button type="button" onClick={() => act(openDoc.key, { action: 'check', note }, `Checked · ${openDoc.model} · Line ${openDoc.line}`)} className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#16A34A] px-4 text-fs-13 font-bold text-white" data-testid="fpa-approve"><ShieldCheck size={15} /> Approve — checked</button>}
+                : <button type="button" onClick={() => act(openDoc.key, { action: 'check', note }, `Checked · ${openDoc.model} · Line ${openDoc.line}`)} className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-600 px-4 text-fs-13 font-bold text-white" data-testid="fpa-approve"><ShieldCheck size={15} /> Approve — checked</button>}
               {me.role === 'admin' && <button type="button" onClick={() => { if (window.confirm(`Delete this audit sheet (Line ${openDoc.line}, ${dmy(openDoc.date)}, ${openDoc.model})? Its KPI 23 entries go too.`)) { act(openDoc.key, { action: 'delete' }, 'Deleted'); setOpenKey(''); } }} className="inline-flex h-9 items-center gap-1 rounded-lg border border-red-300 px-3 text-fs-13 font-bold text-red-700"><Trash2 size={14} /> Delete</button>}
             </div> : <span className="mt-2 block text-fs-12 text-slate-500">Only the admin or a management login checks the sheets.</span>}
           </div>}

@@ -16,7 +16,7 @@ import { api } from '../api';
 import { useSharedState } from '../utils/sharedFilter';
 import { useLastScans } from '../hooks/useLastScans';
 import { KPI_GROUPS, kpisOf, collsOfPage, kpiSetupOf, kpiStatus } from '../utils/kpiCatalog';
-import { buildKpiContext, computeKpis } from '../utils/kpiCalc';
+import { buildKpiContext, computeKpis, hvirKpiOf } from '../utils/kpiCalc';
 import { fmtKpi } from './KpiGroupPage';
 
 /**
@@ -86,7 +86,7 @@ function AreaBox({ g, i, kpis, V, setup, canOpen }) {
         <div className="flex items-center gap-2">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15"><Icon size={16} aria-hidden /></span>
           <div className="min-w-0 flex-1">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-white/70">KPI {i + 1} · {kpis.length} measures</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-white/70">KPI {i + 1} · {kpis.length} {kpis.length === 1 ? "measure" : "measures"}</div>
             <h3 className="truncate text-fs-15 font-extrabold leading-tight">{g.name}</h3>
           </div>
           <div className="text-right leading-none">
@@ -99,6 +99,23 @@ function AreaBox({ g, i, kpis, V, setup, canOpen }) {
           <span>{counts.good} on</span><span>{counts.watch} near</span><span>{counts.bad} below</span>{counts.none > 0 && <span className="text-white/70">{counts.none} no target/data</span>}
         </div>
       </button>
+      {kpis.length === 1 ? (() => {
+        // 14-12-2026 (plant: "Testing & Traceability me bs HVIR test"): an area with one KPI shows it big
+        const k = kpis[0]; const v = V?.[k.id] || {}; const sv = kpiSetupOf(setup, k.id); const sk = st(k); const S = STATUS[sk];
+        const has = v.value != null && Number.isFinite(v.value); const f = towards(v.value, sv.target, k.better);
+        return (
+          <button type="button" onClick={() => openKpi(g.page, k.id)} disabled={!can} data-testid={`kpia-k-${k.id}`}
+            className="flex flex-1 flex-col justify-center gap-2 px-4 py-4 text-left hover:bg-sky-50 disabled:cursor-default" title={`${k.no}. ${k.name}\n${k.formula}`}>
+            <span className="flex items-center gap-2 text-fs-13 font-bold text-slate-700"><span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: S.bar }} /><span className="font-mono text-fs-11 text-slate-400">{k.no}</span>{k.name}</span>
+            <span className="flex items-baseline gap-2">
+              <b className="font-mono font-extrabold leading-none tabular-nums" style={{ fontSize: 42, color: sk === "none" ? "#1F3864" : S.text }}>{has ? fmtKpi(v.value, k.unit) : '—'}</b>
+              {has && unitText(k.unit) && <span className="text-fs-13 font-bold text-slate-400">{unitText(k.unit)}</span>}
+              {sv.target != null && <span className="ml-auto font-mono text-fs-12 text-slate-500">target {fmtKpi(sv.target, k.unit)}</span>}
+            </span>
+            {f != null && <span className="h-2 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden><span className="block h-full rounded-full" style={{ width: `${Math.round(f * 100)}%`, background: S.bar }} /></span>}
+            <span className="text-fs-12 leading-snug text-slate-500">{v.detail || k.formula}</span>
+          </button>);
+      })() : (
       <ul className="flex flex-1 flex-col divide-y divide-slate-100">
         {kpis.map((k) => {
           const v = V?.[k.id] || {}; const sv = kpiSetupOf(setup, k.id); const sk = st(k); const S = STATUS[sk];
@@ -106,10 +123,10 @@ function AreaBox({ g, i, kpis, V, setup, canOpen }) {
           const f = towards(v.value, sv.target, k.better);
           return (
             <li key={k.id} className="relative">
-              <button type="button" onClick={() => openKpi(g.page, k.id)} disabled={!can} className="flex w-full items-center gap-2 px-2.5 py-1 text-left hover:bg-sky-50 disabled:cursor-default"
-                title={`${k.sr}. ${k.name}\n${k.formula}${v.detail ? `\n${v.detail}` : ''}${sv.target != null ? `\nTarget ${fmtKpi(sv.target, k.unit)}` : ''}`} data-testid={`kpia-k-${k.id}`}>
+              <button type="button" onClick={() => openKpi(g.page, k.id)} disabled={!can} className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left hover:bg-sky-50 disabled:cursor-default"
+                title={`${k.no}. ${k.name}\n${k.formula}${v.detail ? `\n${v.detail}` : ''}${sv.target != null ? `\nTarget ${fmtKpi(sv.target, k.unit)}` : ''}`} data-testid={`kpia-k-${k.id}`}>
                 <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: S.bar }} />
-                <span className="w-4 shrink-0 text-right font-mono text-[10px] text-slate-400">{k.sr}</span>
+                <span className="w-4 shrink-0 text-right font-mono text-[10px] text-slate-400">{k.no}</span>
                 <span className="min-w-0 flex-1 truncate text-fs-12 font-semibold text-slate-800">{k.name}</span>
                 <span className="shrink-0 font-mono text-fs-13 font-extrabold tabular-nums" style={{ color: sk === 'none' ? '#1F3864' : S.text }}>{has ? fmtKpi(v.value, k.unit) : '—'}{has && unitText(k.unit) ? <span className="ml-0.5 font-sans text-[10px] font-bold text-slate-400">{unitText(k.unit)}</span> : null}</span>
                 {sv.target != null && <span className="shrink-0 text-right font-mono text-[10px] text-slate-400" style={{ width: 52 }}>/ {fmtKpi(sv.target, k.unit)}</span>}
@@ -119,6 +136,7 @@ function AreaBox({ g, i, kpis, V, setup, canOpen }) {
         })}
         {!kpis.length && <li className="px-3 py-2 text-fs-12 text-slate-500">Every KPI of this area is switched off (KPI setup).</li>}
       </ul>
+      )}
     </section>
   );
 }
@@ -185,13 +203,16 @@ export default function KpiOverviewPage() {
   useEffect(() => { let off = false; const s0 = new Date(Date.parse(`${endT}T00:00:00Z`) - 91 * 864e5).toISOString().slice(0, 10); const st = range.start < s0 ? s0 : range.start; Promise.allSettled(IDS.map((l) => api.scanChecks(l, st, endT))).then((rs) => { if (!off) setScan(rs.map((r, i) => (r.status === 'fulfilled' ? r.value : { line: IDS[i], ok: false, error: r.reason?.message || 'did not answer' }))); }); return () => { off = true; }; }, [IDS.join(), range.start, endT, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const [trace, setTrace] = useState(null);
   useEffect(() => { let live = true; api.traceKpi(range.start, endT, IDS.map(Number)).then((j) => live && setTrace(j?.kpi || null)).catch(() => live && setTrace(null)); return () => { live = false; }; }, [IDS.join(), range.start, endT, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 14-12-2026: KPI 21 HVIR / safety test from the HVIR tester (read only, api/hvir.php summary)
+  const [hv, setHv] = useState(null);
+  useEffect(() => { let live = true; api.hvir({ from: range.start, to: endT, limit: 1 }).then((j) => live && setHv(j?.ok ? j.summary : null)).catch(() => live && setHv(null)); return () => { live = false; }; }, [range.start, range.end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const { ui } = useUiSettings();
   const [cost, setCost] = useState(null);
   useEffect(() => { let off = false; api.oleCost().then((r) => { if (!off) setCost(r?.cost || {}); }).catch(() => { if (!off) setCost({}); }); return () => { off = true; }; }, []);
   const X = useMemo(() => (R ? buildKpiContext({
     R, lines: D.al?.lines || [], ent: D.ent, ids: IDS, start: range.start, end: range.end, recs, setup, plans,
-    rate: Number(ui?.hpr?.rate ?? 65), otFrom: ui?.hpr?.otFrom || '18:00', reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace,
-  }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan, trace]); // eslint-disable-line react-hooks/exhaustive-deps
+    rate: Number(ui?.hpr?.rate ?? 65), otFrom: ui?.hpr?.otFrom || '18:00', reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace, hvir: hvirKpiOf(hv, sel === 'all' ? null : IDS),
+  }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan, trace, hv]); // eslint-disable-line react-hooks/exhaustive-deps
   const V = useMemo(() => { try { return X ? computeKpis(X) : null; } catch { return null; } }, [X]);
   const pages = new Set((me?.role === 'admin' ? null : me?.pages) || []);
   const canOpen = (id) => me?.role === 'admin' || !pages.size || pages.has(id);
@@ -236,7 +257,7 @@ export default function KpiOverviewPage() {
             </div>
             <div className="basis-full"><div className="flex h-1.5 overflow-hidden rounded-full bg-white/15">{['good', 'watch', 'bad', 'none'].map((k) => tot[k] > 0 && <span key={k} style={{ width: `${(tot[k] / (tot.all || 1)) * 100}%`, background: k === 'none' ? 'rgba(255,255,255,.3)' : STATUS[k].bar }} />)}</div></div>
           </section>
-          <div className="grid items-start gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))' }} data-testid="kpia-boxes">
+          <div className="grid items-stretch gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }} data-testid="kpia-boxes">
             {areas.map(({ g, kpis }, i) => <AreaBox key={g.page} g={g} i={i} kpis={kpis} V={V} setup={setup} canOpen={canOpen} />)}
           </div>
           <p className="text-fs-11 text-slate-500">Health = KPIs on target (near counts half) ÷ KPIs with a target · click a box or a KPI to go inside · Edit = the entry lists · Setup = targets, owners, masters.</p>

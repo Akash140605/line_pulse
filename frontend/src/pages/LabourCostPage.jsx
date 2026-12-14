@@ -67,7 +67,7 @@ export default function LabourCostPage() {
       <OleSource key={`${run.from}|${run.to}`} start={run.from} end={run.to} ids={ALL} onReady={(c, e) => { if (c) setCtx(c); if (e) setMsg(`Data could not be read: ${e}`); }} />
       <div className={`${card} flex flex-wrap items-center gap-2`}>
         <IndianRupee size={20} className="text-[#1F3864]" aria-hidden />
-        <div className="min-w-0 flex-1"><b className="block text-fs-17 text-[#16324F]">Labour cost / unit — KPI 29</b>
+        <div className="min-w-0 flex-1"><b className="block text-fs-17 text-[#1F3864]">Labour cost / unit — KPI 29</b>
           <span className="text-fs-12 text-slate-500">(wages + OT cost) ÷ pieces made · man-hours: manpower entry, else Morning entry (OT after {ui?.hpr?.otFrom || '18:00'}), else std manpower</span></div>
       </div>
       <div className={`${card} flex flex-wrap items-end gap-2`}>
@@ -113,7 +113,7 @@ export default function LabourCostPage() {
         <div className="mb-2 flex flex-wrap items-center gap-2"><b className="text-fs-14 text-[#1F3864]">Wage rates</b><span className="text-fs-12 text-slate-500">₹ per man-hour · line blank = every line · the same list as KPI setup → Wage rates</span>
           {isAdmin && (!wEdit ? <button type="button" onClick={() => setWEdit(wages.length ? wages.map((w) => ({ ...w, line: w.line ? String(w.line) : '' })) : [{ line: '', perHour: '', otPerHour: '' }])} className="ml-auto h-9 rounded-lg bg-[#1F3864] px-3 text-fs-13 font-bold text-white" data-testid="lc-wedit">Edit rates</button>
             : <div className="ml-auto flex gap-2"><button type="button" onClick={() => setWEdit([...wEdit, { line: '', perHour: '', otPerHour: '' }])} className="h-9 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700">+ Rate</button>
-              <button type="button" onClick={saveWages} className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#16A34A] px-3 text-fs-13 font-bold text-white" data-testid="lc-wsave"><Save size={14} /> Save rates</button>
+              <button type="button" onClick={saveWages} className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-fs-13 font-bold text-white" data-testid="lc-wsave"><Save size={14} /> Save rates</button>
               <button type="button" onClick={() => setWEdit(null)} className="h-9 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700">Cancel</button></div>)}</div>
         <table className="border-collapse" style={{ minWidth: 420 }}><thead><tr>{['Line', '₹ / man-hour', 'OT ₹ / man-hour', ''].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
           <tbody>{(wEdit || wages).map((w, i) => <tr key={i}>{wEdit ? <>

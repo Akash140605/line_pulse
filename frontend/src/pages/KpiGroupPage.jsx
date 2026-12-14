@@ -20,7 +20,7 @@ import { useLastScans } from '../hooks/useLastScans';
 import { prodBoard } from '../utils/prodBoard';
 import { exportPanel } from '../utils/domExcel';
 import { kpisOf, groupOfPage, collsOfPage, kpiSetupOf, kpiStatus } from '../utils/kpiCatalog';
-import { buildKpiContext, computeKpis } from '../utils/kpiCalc';
+import { buildKpiContext, computeKpis, hvirKpiOf } from '../utils/kpiCalc';
 import { modelsRan } from '../utils/modelAlias';
 import KpiRecords from '../components/KpiRecords';
 
@@ -150,10 +150,10 @@ function KpiCard({ k, v, s, onJump, active = false }) {
   return (
     <button type="button" onClick={onJump} data-testid={`kpi-card-${k.id}`} aria-pressed={active}
       className={`lp-kpicard group relative flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border bg-white p-3 pt-3.5 text-left shadow-sm transition hover:-translate-y-px hover:shadow-md ${active ? 'border-[#1F3864] ring-2 ring-[#1F3864]/30' : 'border-slate-200'}`}
-      aria-label={`${k.sr}. ${k.name}: ${fmtKpi(v?.value, k.unit)}${s.target != null ? `, target ${fmtKpi(s.target, k.unit)}` : ''}${st.label ? `, ${st.label}` : ''}`}>
+      aria-label={`${k.no}. ${k.name}: ${fmtKpi(v?.value, k.unit)}${s.target != null ? `, target ${fmtKpi(s.target, k.unit)}` : ''}${st.label ? `, ${st.label}` : ''}`}>
       <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: st.bar }} />
       <span className="flex items-start gap-1.5">
-        <span className="shrink-0 rounded bg-[#1F3864] px-1.5 text-fs-11 font-bold leading-5 text-white">{k.sr}</span>
+        <span className="shrink-0 rounded bg-[#1F3864] px-1.5 text-fs-11 font-bold leading-5 text-white">{k.no}</span>
         <span className="min-w-0 flex-1 text-fs-13 font-extrabold leading-tight text-slate-800">{k.name}</span>
         {st.label && <span className="shrink-0 rounded-full px-2 py-0.5 text-fs-11 font-extrabold" style={{ background: st.bg, color: st.text }}>{st.label}</span>}
       </span>
@@ -217,6 +217,9 @@ export default function KpiGroupPage({ page }) {
     api.traceKpi(range.start, range.end > today ? today : range.end, IDS.map(Number)).then((j) => live && setTrace(j?.kpi || null)).catch(() => live && setTrace(null));
     return () => { live = false; };
   }, [page, IDS.join(), range.start, range.end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 14-12-2026: KPI 21 HVIR / safety test from the HVIR tester (read only, api/hvir.php summary)
+  const [hv, setHv] = useState(null);
+  useEffect(() => { if (page !== 'kpitest') { setHv(null); return undefined; } let live = true; api.hvir({ from: range.start, to: (range.end > today ? today : range.end), limit: 1 }).then((j) => live && setHv(j?.ok ? j.summary : null)).catch(() => live && setHv(null)); return () => { live = false; }; }, [page, range.start, range.end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const { ui } = useUiSettings();
   const [cost, setCost] = useState(null);
   useEffect(() => { let off = false; api.oleCost().then((r) => { if (!off) setCost(r?.cost || {}); }).catch(() => { if (!off) setCost({}); }); return () => { off = true; }; }, []);
@@ -224,8 +227,8 @@ export default function KpiGroupPage({ page }) {
   const masters = setup.masters || {};
   const X = useMemo(() => (R ? buildKpiContext({
     R, lines: D.al?.lines || [], ent: D.ent, ids: IDS, start: range.start, end: range.end, recs, setup, plans,
-    rate: Number(ui?.hpr?.rate ?? 65), otFrom: ui?.hpr?.otFrom || '18:00', reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace,
-  }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan, trace]); // eslint-disable-line react-hooks/exhaustive-deps
+    rate: Number(ui?.hpr?.rate ?? 65), otFrom: ui?.hpr?.otFrom || '18:00', reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace, hvir: hvirKpiOf(hv, sel === 'all' ? null : IDS),
+  }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan, trace, hv]); // eslint-disable-line react-hooks/exhaustive-deps
   const V = useMemo(() => (X ? computeKpis(X) : null), [X]);
   // 08-12-2026: the Production page's breakdown (by day, line, hour, shift, model; schedule) behind its KPIs
   const PB = useMemo(() => (page === 'kpiprod' && R ? prodBoard({ R, lines: D.al?.lines || [], plans, ids: IDS, start: range.start, end: range.end, shifts: setup?.masters?.shifts || [] }) : null),
@@ -286,7 +289,7 @@ export default function KpiGroupPage({ page }) {
           <nav aria-label={`${G.name} KPIs`} className="flex gap-1.5 overflow-x-auto pb-1" data-testid="kpi-jump">
             {kpis.map((k) => (
               <button key={k.id} type="button" onClick={() => go(`kpi-${k.id}`)} className={chipCls} data-testid={`kpi-view-${k.id}`}>
-                {dot(stOf(k))}<span className="font-mono text-fs-12 text-slate-400">{k.sr}</span>{k.name}
+                {dot(stOf(k))}<span className="font-mono text-fs-12 text-slate-400">{k.no}</span>{k.name}
               </button>
             ))}
             {allColls.length > 0 && <button type="button" onClick={() => go('kpi-entries')} className={`${chipCls} ml-auto`} data-testid="kpi-view-entries">Entries <span className="rounded-full bg-blue-100 px-1.5 text-fs-11 font-extrabold text-blue-800">{allColls.length}</span></button>}
@@ -302,11 +305,11 @@ export default function KpiGroupPage({ page }) {
               const lists = [[topTitle(k), v.top, k.id === 'lossmin' ? 'min' : k.id === 'takt' ? 's' : 'qty'], ['Stations', v.stations], ['Models', v.models], ['Machines', v.machines]].filter(([, r]) => r?.length);
               const has = v.value != null && Number.isFinite(v.value);
               return (
-                <section key={k.id} id={`kpi-${k.id}`} data-testid={`kpi-part-${k.id}`} aria-label={`${k.sr}. ${k.name}`}
+                <section key={k.id} id={`kpi-${k.id}`} data-testid={`kpi-part-${k.id}`} aria-label={`${k.no}. ${k.name}`}
                   className={`scroll-mt-28 relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-lg border border-slate-200 bg-white p-3 pt-4 shadow-sm ${WIDE.has(k.id) ? 'xl:col-span-2' : ''}`}>
                   <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: S.bar }} />
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="rounded bg-[#1F3864] px-1.5 text-fs-12 font-bold leading-6 text-white">{k.sr}</span>
+                    <span className="rounded bg-[#1F3864] px-1.5 text-fs-12 font-bold leading-6 text-white">{k.no}</span>
                     <h3 className="text-fs-16 font-extrabold uppercase tracking-wide text-[#1F3864]">{k.name}</h3>
                     <span className="font-mono text-fs-22 font-extrabold tabular-nums" style={{ color: st === 'none' ? '#1F3864' : S.text }}>{has ? fmtKpi(v.value, k.unit) : '—'}{has && unitText(k.unit) ? <span className="ml-1 font-sans text-fs-12 font-bold text-slate-500">{unitText(k.unit)}</span> : null}</span>
                     {S.label && <span className="rounded-full px-2 py-0.5 text-fs-12 font-extrabold" style={{ background: S.bg, color: S.text }}>{S.label}</span>}
@@ -335,7 +338,7 @@ export default function KpiGroupPage({ page }) {
               <h3 className="text-fs-16 font-extrabold uppercase tracking-wide text-[#1F3864]">Entries <span className="ml-1 text-fs-12 font-semibold normal-case tracking-normal text-slate-500">every entry list of {G.name} in one place · each feeds the KPIs named on it</span></h3>
               {allColls.map((c) => (
                 <div key={c} id={`kpi-entry-${c}`} className="scroll-mt-28 flex flex-col gap-1">
-                  <div className="flex flex-wrap gap-1.5 text-fs-12 font-bold text-slate-500">Feeds: {kpis.filter((k) => k.colls.includes(c)).map((k) => <button key={k.id} type="button" onClick={() => go(`kpi-${k.id}`)} className="rounded-full bg-white px-2 py-0.5 text-[#1F4E79] ring-1 ring-slate-200 hover:bg-blue-50">{k.sr}. {k.name}</button>)}</div>
+                  <div className="flex flex-wrap gap-1.5 text-fs-12 font-bold text-slate-500">Feeds: {kpis.filter((k) => k.colls.includes(c)).map((k) => <button key={k.id} type="button" onClick={() => go(`kpi-${k.id}`)} className="rounded-full bg-white px-2 py-0.5 text-[#1F4E79] ring-1 ring-slate-200 hover:bg-blue-50">{k.no}. {k.name}</button>)}</div>
                   {records(c)}
                 </div>
               ))}

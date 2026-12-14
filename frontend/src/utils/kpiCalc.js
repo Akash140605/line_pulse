@@ -50,7 +50,7 @@ export function pmDue(from, freq, start, end) {
  * R: oleRange of the lines shown · lines: all_lines rows (dhm, models) · ent: ole.php GET (entries, rca, setup, kpi) ·
  * recs: {collection: rows} · setup: KPI setup · plans: {date: Assembly Plan} · cost: ole cost (rework ₹, mp) · rate: ₹ per man-hour
  */
-export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], start, end, recs = {}, setup = {}, plans = {}, cost = null, rate = 65, reworkRs = 55, stdMp = {}, scan = null, trace = null, otFrom = '18:00' } = {}) {
+export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], start, end, recs = {}, setup = {}, plans = {}, cost = null, rate = 65, reworkRs = 55, stdMp = {}, scan = null, trace = null, hvir = null, otFrom = '18:00' } = {}) {
   const T = R?.total || {};
   const want = new Set(ids.map(String));
   const masters = setup?.masters || {};
@@ -149,6 +149,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   let otEntry = 0;
   for (const r of Object.values(ent?.kpi || {})) if (inRange(String(r.date || ''), start, end) && want.has(String(r.line))) otEntry += num(r.otPlan) + num(r.otUnplan);
   return {
+    hv: hvir && hvir.n > 0 ? hvir : null,   // 14-12-2026: KPI 21 from the HVIR tester's tests (api/hvir.php summary)
     sc: mergeScanChecks(scan, want),
     tr: trace && typeof trace === 'object' ? trace : null,   // 08-12-2026: KPI Sr 18–22 from the MES station scans (api/trace.php ?kpi)
     start, end, ids: [...want], masters,
@@ -310,6 +311,7 @@ export function computeKpis(X) {
   }
   for (const [id, kinds, label] of [['functest', ['Function'], 'function'], ['hvir', ['HVIR'], 'HVIR / safety'], ['leak', ['Leak', 'Performance'], 'leak / performance']]) {
     const f = firstPass(R.tests, kinds);
+    if (id === 'hvir' && X.hv) { o.hvir = { value: pct(X.hv.pass, X.hv.n), detail: `${fmtN(X.hv.pass)} of ${fmtN(X.hv.n)} HVIR tests passed (electrical safety tester)${X.hv.fail ? ` · ${fmtN(X.hv.fail)} failed` : ''}${X.hv.lines ? ` · ${X.hv.lines}` : ''}` }; continue; }
     const t = TR?.[id];
     if (t?.n > 0) { o[id] = { value: t.value, detail: `${fmtN(t.ok)} of ${fmtN(t.n)} ${label} tests OK first time at the MES stations${f.n ? ` · entries: ${fmtN(f.ok)} of ${fmtN(f.n)}` : ''}` }; continue; }
     // 09-12-2026: without test entries — the line's rework / rejection entries written at that test station (every piece
@@ -381,4 +383,14 @@ export function computeKpis(X) {
   o.fgxfer = { value: R.fg.length ? pct(fq, X.qty) : null, detail: R.fg.length ? `${fmtN(fq)} posted of ${fmtN(X.qty)} qty made` : 'No FG transfer entered' };
   for (const k of KPIS) if (!o[k.id]) o[k.id] = { value: null, detail: '' };
   return o;
+}
+
+/** 14-12-2026: KPI 21 HVIR from the tester's summary (api/hvir.php): all its tests for all lines, else the assy lines picked */
+export function hvirKpiOf(summary, ids = null) {
+  if (!summary) return null;
+  const by = (summary.byLine || []).map((x) => ({ k: String(x.k ?? '').trim(), n: Number(x.n) || 0, fail: Number(x.fail) || 0 }));
+  const rows = ids && ids.length ? by.filter((x) => ids.map(String).includes(x.k)) : by;
+  const n = ids && ids.length ? rows.reduce((a, x) => a + x.n, 0) : Number(summary.total) || 0;
+  const fail = ids && ids.length ? rows.reduce((a, x) => a + x.fail, 0) : Number(summary.fail) || 0;
+  return { n, fail, pass: Math.max(0, n - fail), lines: rows.filter((x) => x.n).map((x) => `Line ${x.k}: ${x.n}`).join(' · ') };
 }

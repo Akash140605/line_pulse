@@ -46,9 +46,9 @@ function KpiTab({ setup }) {
             {KPI_GROUPS.map((g) => (
               <React.Fragment key={g.page}>
                 <tr className="bg-slate-100"><td colSpan={7} className="px-2 py-1 text-fs-13 font-extrabold text-[#1F3864]">{g.name}</td></tr>
-                {KPIS.filter((k) => k.page === g.page).map((k) => (
+                {KPIS.filter((k) => k.page === g.page && !k.retired).map((k) => (
                   <tr key={k.id} className="border-b border-slate-100 align-top">
-                    <td className="px-2 py-1 font-mono">{k.sr}</td>
+                    <td className="px-2 py-1 font-mono">{k.no}</td>
                     <td className="px-2 py-1 font-bold">{k.name}<span className="block text-fs-11 font-semibold text-slate-500">{k.unit}{k.better === 'up' ? ' · higher is better' : k.better === 'down' ? ' · lower is better' : ''}</span></td>
                     <td className="px-2 py-1 text-center">{k.phase}</td>
                     <td className="px-2 py-1 text-fs-12 text-slate-600" style={{ maxWidth: 360 }}>{k.formula}</td>
@@ -250,7 +250,7 @@ function SourcesTab() {
         <div className="mt-2 overflow-x-auto">
           <table className="w-full border-collapse text-fs-13">
             <thead><tr className="bg-[#1F3864] text-left text-fs-12 text-white"><th className="px-2 py-1.5">Sr</th><th className="px-2 py-1.5">KPI</th><th className="px-2 py-1.5">Source</th><th className="px-2 py-1.5">Entry list</th></tr></thead>
-            <tbody>{KPIS.map((k) => <tr key={k.id} className="border-b border-slate-100"><td className="px-2 py-1 font-mono">{k.sr}</td><td className="px-2 py-1 font-bold">{k.name}</td>
+            <tbody>{KPIS.filter((k) => !k.retired).map((k) => <tr key={k.id} className="border-b border-slate-100"><td className="px-2 py-1 font-mono">{k.no}</td><td className="px-2 py-1 font-bold">{k.name}</td>
               <td className="px-2 py-1" style={{ color: k.src === 'entry' ? '#8D6E00' : k.src === 'mixed' ? '#1F3864' : '#1B5E20' }}>{SRC_OF[k.src]}</td><td className="px-2 py-1 text-slate-600">{k.colls.join(', ') || '—'}</td></tr>)}</tbody>
           </table>
         </div>

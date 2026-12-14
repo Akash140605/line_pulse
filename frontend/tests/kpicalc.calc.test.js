@@ -14,7 +14,9 @@ describe('KPI catalog', () => {
     expect(kpisOf('kpisap').map((k) => k.id)).toEqual(['sapord', 'scrappost', 'fgxfer']);
   });
   it('entry lists of a page once each; sidebar parts one per KPI', () => {
-    expect(collsOfPage('kpitest')).toEqual(['trace', 'childpart', 'tests', 'fpa']);
+    expect(collsOfPage('kpitest')).toEqual(['tests']);   // 14-12-2026: HVIR only
+    expect(kpisOf('kpitest').map((k) => k.id)).toEqual(['hvir']);
+    expect(kpisOf('kpiqual').map((k) => k.id).at(-1)).toBe('fpalpa');
     expect(collsOfPage('kpiman')).toEqual(['manpower', 'deploy']);
     expect(kpiSubs('kpiline')[0]).toEqual(['kpi-takt', '8. Takt vs Cycle Time']);
   });
@@ -210,5 +212,15 @@ describe('model mapping', () => {
     expect(K.functest.value).toBe(95);
     expect(K.hvir.value).toBe(100);
     expect(K.leak.value).toBe(null);
+  });
+});
+
+import { hvirKpiOf } from '../src/utils/kpiCalc';
+describe('KPI 21 HVIR from the tester', () => {
+  it('all lines: the total; one line: its own tests', () => {
+    const S = { total: 40, fail: 2, byLine: [{ k: '1', n: 23, fail: 0 }, { k: '2', n: 17, fail: 2 }] };
+    expect(hvirKpiOf(S)).toMatchObject({ n: 40, pass: 38, fail: 2 });
+    expect(hvirKpiOf(S, ['2'])).toMatchObject({ n: 17, pass: 15, fail: 2 });
+    expect(hvirKpiOf(null)).toBe(null);
   });
 });

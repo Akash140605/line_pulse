@@ -148,7 +148,7 @@ export function monthlyCapa({ days = [], ids = [], stations = [], sheet = [], rc
       return {
         sr: i + 1, key: t.key, defect: t.defect, qty: t.qty, share: t.qty / ct, byMonth, pctByMonth,
         cause: mainOf(t.rows, 'cause'), action: mainOf(t.rows, 'action'), worst: lineSh,
-        capa: { cause: pick('cause', auto?.cause || given(mainOf(t.rows, 'cause').name)), action: pick('action', auto?.action || given(mainOf(t.rows, 'action').name)), resp: pick('resp', auto?.resp || ''), status: pick('status', auto?.status || ''), photos: auto?.photos || [], fromRca: !!auto, edited: Object.keys(ed).some((f) => tidy(ed[f])) },
+        capa: { cause: pick('cause', auto?.cause || given(mainOf(t.rows, 'cause').name)), action: pick('action', auto?.action || given(mainOf(t.rows, 'action').name)), resp: pick('resp', auto?.resp || ''), status: pick('status', auto?.status || ''), photos: Array.isArray(ed.photos) && ed.photos.length ? ed.photos : auto?.photos || [], photosOwn: Array.isArray(ed.photos) && ed.photos.length > 0, fromRca: !!auto, edited: Object.keys(ed).some((f) => (f === 'photos' ? Array.isArray(ed.photos) && ed.photos.length > 0 : tidy(ed[f]))) },
       };
     });
     const topQty = topList.reduce((a, t) => a + t.qty, 0);

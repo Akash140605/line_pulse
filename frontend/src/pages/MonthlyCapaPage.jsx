@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ClipboardCheck, Download, Image as ImageIcon, RefreshCw, Save } from 'lucide-react';
+import { Camera, ClipboardCheck, Download, Image as ImageIcon, RefreshCw, Save } from 'lucide-react';
+import { useFileUrl } from '../components/Evidence';
+import { shrinkImage } from '../utils/fileData';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { nf, useOleLines } from '../components/OleParts';
@@ -23,15 +25,37 @@ const th = 'border-b border-slate-200 px-2 py-1.5 text-left text-fs-12 font-bold
 const TH = { background: '#1F3864', color: '#FFFFFF' };
 const td = 'border-b border-slate-100 px-2 py-1 text-fs-12';
 
+function PhotoThumb({ id, alt }) {
+  const { url } = useFileUrl(id);
+  return url ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={alt} className="h-16 w-20 rounded-md border border-slate-200 object-cover" /></a>
+    : <span className="h-16 w-20 animate-pulse rounded-md bg-slate-100" aria-label="photo loading" />;
+}
+
 function CapaRow({ t, cat, months, canEdit, onSaved }) {
   const key = `${cat}|${t.key}`;
   const [f, setF] = useState(t.capa);
   const [msg, setMsg] = useState('');
   useEffect(() => { setF(t.capa); }, [t.capa.cause, t.capa.action, t.capa.resp, t.capa.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = ['cause', 'action', 'resp', 'status'].some((k) => (f[k] || '') !== (t.capa[k] || ''));
-  const save = async (clear = false) => {
+  const own = t.capa.photosOwn ? t.capa.photos : null;   // photos put here (else the RCA's, shown as they are)
+  const save = async (clear = false, photos = own) => {
     setMsg('Saving…');
-    try { await api.capaMonthSave(key, clear ? {} : { cause: f.cause, action: f.action, resp: f.resp, status: f.status }); setMsg(clear ? 'Back to the RCA text' : 'Saved'); onSaved(); } catch (e) { setMsg(`Not saved: ${e.message}`); }
+    try { await api.capaMonthSave(key, clear ? {} : { cause: f.cause, action: f.action, resp: f.resp, status: f.status, ...(photos ? { photos } : {}) }); setMsg(clear ? 'Back to the RCA text' : 'Saved'); onSaved(); } catch (e) { setMsg(`Not saved: ${e.message}`); }
+  };
+  // 14-12-2026 (plant: "yahan se photo lgane update ka do"): before / after photo of the improvement, uploaded and saved at once
+  const [upBusy, setUpBusy] = useState('');
+  const putPhoto = async (tag, file) => {
+    if (!file) return;
+    setUpBusy(tag); setMsg('');
+    try {
+      const { name, data } = await shrinkImage(file);
+      const j = await api.uploadFile(/\.[a-z0-9]+$/i.test(name) ? name : `${name}.jpg`, data);
+      if (!j?.file?.id) throw new Error(j?.error || 'upload failed');
+      const base = (own || t.capa.photos || []).filter((p) => (p.tag || 'before') !== tag);
+      const next = [...base, { ...j.file, tag }].sort((a, b) => (a.tag === 'after' ? 1 : 0) - (b.tag === 'after' ? 1 : 0)).slice(0, 2);
+      await save(false, next);
+    } catch (e) { setMsg(`Photo not saved: ${e.message}`); }
+    setUpBusy('');
   };
   const box = 'w-full rounded-md border border-slate-300 px-1.5 py-1 text-fs-12';
   return (
@@ -43,7 +67,25 @@ function CapaRow({ t, cat, months, canEdit, onSaved }) {
       {months.map((m) => <td key={m.key} className={`${td} text-right font-mono`}>{t.pctByMonth[m.key] == null ? '—' : pc2(t.pctByMonth[m.key])}</td>)}
       <td className={td} style={{ minWidth: 240 }}><textarea rows={5} disabled={!canEdit} value={f.cause} onChange={(e) => setF({ ...f, cause: e.target.value })} className={box} aria-label={`Cause of ${t.defect}`} /></td>
       <td className={td} style={{ minWidth: 260 }}><textarea rows={5} disabled={!canEdit} value={f.action} onChange={(e) => setF({ ...f, action: e.target.value })} className={box} aria-label={`Action of ${t.defect}`} /></td>
-      <td className={`${td} text-center`}>{t.capa.photos.length ? <span className="inline-flex items-center gap-1 text-fs-12 text-slate-700"><ImageIcon size={13} aria-hidden />{t.capa.photos.map((p) => p.tag || 'photo').join(' + ')}</span> : <span className="text-fs-11 text-slate-400">no photo in the RCA</span>}</td>
+      <td className={td} style={{ minWidth: 190 }} data-testid={`capa-photos-${t.sr}`}>
+        <div className="grid grid-cols-2 gap-1.5">
+          {['before', 'after'].map((tag) => {
+            const p = (t.capa.photos || []).find((x) => (x.tag || 'before') === tag) || (tag === 'before' && t.capa.photos?.length === 1 && !t.capa.photos[0].tag ? t.capa.photos[0] : null);
+            return (
+              <div key={tag} className="flex flex-col items-center gap-1">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{tag}</span>
+                {p ? <PhotoThumb id={p.id} alt={`${tag} photo of ${t.defect}`} /> : <span className="flex h-16 w-20 items-center justify-center rounded-md border border-dashed border-slate-300 text-slate-300"><ImageIcon size={18} aria-hidden /></span>}
+                {canEdit && (
+                  <label className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded px-1.5 text-[11px] font-bold ${upBusy === tag ? 'bg-slate-200 text-slate-500' : 'bg-sky-50 text-sky-800 hover:bg-sky-100'}`} data-testid={`capa-up-${tag}-${t.sr}`}>
+                    <Camera size={11} aria-hidden />{upBusy === tag ? '…' : p ? 'Change' : 'Add'}
+                    <input type="file" accept="image/*" className="sr-only" disabled={!!upBusy} onChange={(e) => { const fl = e.target.files?.[0]; e.target.value = ''; putPhoto(tag, fl); }} />
+                  </label>)}
+              </div>);
+          })}
+        </div>
+        {!t.capa.photos?.length && <span className="mt-1 block text-center text-[10px] text-slate-400">goes into the PPT</span>}
+        {t.capa.photos?.length > 0 && !t.capa.photosOwn && <span className="mt-1 block text-center text-[10px] text-slate-400">from the RCA</span>}
+      </td>
       <td className={td} style={{ minWidth: 110 }}><input disabled={!canEdit} value={f.resp} onChange={(e) => setF({ ...f, resp: e.target.value })} className={box} aria-label={`Responsibility of ${t.defect}`} /></td>
       <td className={td} style={{ minWidth: 120 }}><input disabled={!canEdit} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} className={box} aria-label={`Status of ${t.defect}`} />
         {canEdit && <div className="mt-1 flex flex-wrap gap-1">
@@ -104,7 +146,7 @@ export default function MonthlyCapaPage() {
       <div className={`${card} flex flex-wrap items-center gap-2`}>
         <ClipboardCheck size={20} className="text-[#1F3864]" aria-hidden />
         <div className="mr-2">
-          <b className="block text-fs-17 text-[#16324F]">Monthly CAPA — Top defect action</b>
+          <b className="block text-fs-17 text-[#1F3864]">Monthly CAPA — Top defect action</b>
           <span className="text-fs-12 text-slate-500">RTY trend · IPQC defects · Pareto, top 5 and CAPA sheet of every category · the PowerPoint of the plant</span>
         </div>
         <span className="inline-flex items-center gap-1 text-fs-12">
@@ -113,7 +155,7 @@ export default function MonthlyCapaPage() {
         </span>
         <button type="button" onClick={make} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700" data-testid="capa-make"><RefreshCw size={13} className={run && !ctx ? 'animate-spin' : ''} /> Show {periodLabel(monthsOf(from, to))}</button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" disabled={!M || !!busy} onClick={ppt} data-lp-xl="keep" data-testid="capa-ppt" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#C55A11] px-3 text-fs-13 font-bold text-white disabled:opacity-40"><Download size={14} /> Download PPT</button>
+          <button type="button" disabled={!M || !!busy} onClick={ppt} data-lp-xl="keep" data-testid="capa-ppt" style={{ background: "#C55A11" }} className="inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-fs-13 font-bold text-white shadow-sm disabled:opacity-40"><Download size={14} /> Download PPT</button>
         </div>
       </div>
       <div className={`${card} flex flex-wrap items-center gap-2`}>
@@ -133,6 +175,10 @@ export default function MonthlyCapaPage() {
               {label}{S && <span className="rounded px-1 text-fs-11" style={{ background: on ? 'rgba(255,255,255,.2)' : '#E2E8F0' }}>{nf(S.total)}</span>}
               {S && open > 0 && <span className="rounded px-1 text-fs-11" style={{ background: '#F59E0B', color: '#fff' }} title="top defects without cause / action">{open} to fill</span>}</button>;
           })}
+          <button type="button" disabled={!!busy} onClick={ppt} data-lp-xl="keep" data-testid="capa-ppt2" style={{ background: '#C55A11' }}
+            className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold text-white shadow-sm disabled:opacity-50"
+            title={`PowerPoint of ${M.period}: ${3 * M.sections.length + 2} slides`}>
+            <Download size={15} /> {busy ? 'Making PPT…' : `Generate PPT · ${3 * M.sections.length + 2} slides`}</button>
         </div>
         {M.defects.byMonth.some((x) => x.prod > 0 && x.def === 0) && <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-fs-12 font-semibold text-amber-900">
           No rework / rejection entry in Dixon MES for {M.defects.byMonth.filter((x) => x.prod > 0 && x.def === 0).map((x) => x.label).join(', ')} — RTY and defects of {M.defects.byMonth.filter((x) => x.prod > 0 && x.def === 0).length > 1 ? 'these months' : 'this month'} stay empty. The admin can bring them in from the plant's Line Rejection MIS: Quality entry → Import rework sheet.</div>}

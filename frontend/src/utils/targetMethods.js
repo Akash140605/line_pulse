@@ -233,11 +233,11 @@ export function masterTargetOf(line, m, date = null) {
  * model list late, a browser with an old set) takes its cycle straight from the master, as OLE already does.
  * models = [{ mmId, model, company | companyTitle, modelCode }] → the same targets object when nothing is added.
  */
-export function withMasterFallback(targets, line, models) {
+export function withMasterFallback(targets, line, models, date = null) {   // date: the master of that day (14-12-2026)
   let out = targets || {};
   for (const m of models || []) {
     if (!m || m.mmId == null || Number(out?.[String(m.mmId)]?.cycle) > 0) continue;
-    const c = masterTargetOf(line, m);
+    const c = masterTargetOf(line, m, date);
     if (c > 0) { if (out === targets || out === undefined) out = { ...(targets || {}) }; out[String(m.mmId)] = { cycle: c, model: m.model, company: m.companyTitle || m.company || '', method: 'D', source: 'master-fallback' }; }
   }
   return out;

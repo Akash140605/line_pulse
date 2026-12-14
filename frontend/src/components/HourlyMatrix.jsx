@@ -3,6 +3,7 @@ import { ACH_ORANGE_FROM } from '../utils/achieve';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fmtDate, fmtSeconds } from '../api';
 import { mixTarget } from '../utils/targets';
+import { fillNoStd } from '../utils/hpr';
 import { savedUi } from '../hooks/useUiSettings';
 import { serverToday, serverNow } from '../utils/serverTime';
 import InfoTipBase from './InfoTip.jsx';
@@ -438,10 +439,20 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
   // 11-12-2026 (plant: "hourly analysis ka target plant efficiency se match nahi"): each day with ITS shift (morning entry)
   // and ITS targets (the method / master of that day), as Plant Efficiency and the HPR count it
   const workMinOf = (spec, date) => (shiftOn ? workSecInHour(shiftOn(date) || shift, spec.hour, null) / 60 : (spec.kind === 'work' ? spec.min : 60));
+  // 14-12-2026 (plant: "hourly, reports, plant efficiency sab same"): a model with no cycle in the master gets the day's
+  // average cycle (pieces-weighted, the models with a cycle) — as the HPR and Plant Efficiency do (utils/hpr fillNoStd)
+  const filledMemo = new Map();
+  const filledOn = (date) => {
+    if (filledMemo.has(date)) return filledMemo.get(date);
+    const rows = Object.values(matrix[date] || {}).map((row) => ({ models: (Array.isArray(row?.mix) ? row.mix : []).map(([mmId, qty]) => ({ mmId, quantity: qty })) }));
+    const t = fillNoStd(targetsOn ? targetsOn(date) : targets || {}, rows).targets;
+    filledMemo.set(date, t);
+    return t;
+  };
   const cellMix = (spec, date) => {
     const mix = matrix[date]?.[spec.hour]?.mix;
     if (!Array.isArray(mix) || !mix.length) return null;
-    const mt = mixTarget(mix.map(([mmId, qty]) => ({ mmId, qty })), targetsOn ? targetsOn(date) : targets);
+    const mt = mixTarget(mix.map(([mmId, qty]) => ({ mmId, qty })), filledOn(date));
     const min = workMinOf(spec, date);
     if (!(mt.cycle > 0)) return { plan: null, share: 0 };
     const share = mt.total > 0 ? mt.covered / mt.total : 1;
@@ -480,7 +491,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
     for (const spec of rowSpec) {
       if (spec.kind === 'lunch' || disabledRows.has(spec.hour)) continue;
       const qty = qtyOf(spec, date) ?? 0; const { plan, share } = cellPlan(spec, date);
-      if (!plan || !(qty > 0) || qty < minQty) continue;
+      if (!plan || !(qty > 0)) continue;   // 14-12-2026: every hour with pieces counts against the plan, as the HPR (min qty: cycle averages only)
       q += tgtQ(qty, share); pl += plan;
     }
     return { q, pl };
@@ -507,7 +518,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
           {hasPlan ? <>{legend(SOFT.ok.bg, 'Plan reached (100%+)', { border: `1px solid ${SOFT.ok.edge}66` })}{legend(SOFT.close.bg, `${ACH_ORANGE_FROM}–99%`, { border: `1px solid ${SOFT.close.edge}66` })}{legend(SOFT.bad.bg, `Below ${ACH_ORANGE_FROM}%`, { border: `1px solid ${SOFT.bad.edge}66` })}</> : legend(NO_TONE.bg, 'No target', { border: '1px solid #CBD5E1' })}
           {legend('#F8FAFC', 'Outside shift — no plan', { border: '1px solid #CBD5E1' })}
           {legend('transparent', 'Running hour (plan so far)', { border: '2px dashed #1E3A8A' })}
-          {legend('transparent', `Below ${minQty} qty — left out`, { border: '1.5px dashed #64748B' })}
+          {legend('transparent', `Below ${minQty} qty — out of the CT averages`, { border: '1.5px dashed #64748B' })}
         </div>
         {/* 11-12-2026 (plant: "last scan ka time kahin dikha do") */}
         {lastScan && <span className="ml-auto inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-fs-12 font-bold text-blue-900" data-testid="hm-last-scan" title={`Last scan of the line: ${lastScan}`}>Last scan {String(lastScan).slice(11, 19)}{String(lastScan).slice(0, 10) !== serverToday() ? ` · ${String(lastScan).slice(8, 10)}-${String(lastScan).slice(5, 7)}` : ''}</span>}
@@ -613,7 +624,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                       `${fmtDate(date)} · ${isWork ? spec.label : hourRangeLabel(hour)}`,
                       `${qty} qty${qtyKnown == null && isWork ? ' (whole hour — lunch split still loading)' : ''}`,
                       state === 'outside' ? 'Outside the shift: no plan' : state === 'future' ? 'Not started yet' : plan ? `Plan ${plan}${state === 'running' ? ` so far (of ${full} for the whole hour)` : ''} → ${pc ?? 0}%${pc >= 100 ? ' · reached' : ` · ${Math.max(0, plan - qty)} short`}` : 'No plan (no target cycle for these models)',
-                      below ? `Below ${minQty} qty: left out of the totals` : '', rowOff ? 'Hour left out of the totals' : '',
+                      below ? `Below ${minQty} qty: left out of the cycle-time averages` : '', rowOff ? 'Hour left out of the totals' : '',
                     ].filter(Boolean).join('\n');
                     return (
                       <td key={date} className="hm2-td" onMouseEnter={() => setHoverCell({ date, hour })} onMouseLeave={() => setHoverCell(null)}>

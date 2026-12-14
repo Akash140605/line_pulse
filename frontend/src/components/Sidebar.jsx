@@ -16,6 +16,7 @@ export const PAGES = [
   { id: 'lossrs', label: 'Profit & Loss in ₹', icon: TrendingUp, color: 'text-sky-300' },
   { id: 'mpdiff', label: 'Manpower: actual vs std', icon: Users, color: 'text-sky-300' },   // 09-12-2026
   { id: 'uphcov', label: 'UPH', icon: Gauge, color: 'text-sky-300' },
+  { id: 'ctmodel', label: 'Takt vs Cycle time', icon: Timer, color: 'text-sky-300' },   // 14-12-2026
   { id: 'schedadh', label: 'Schedule adherence', icon: CalendarCheck, color: 'text-sky-300' },
   { id: 'firsthour', label: 'First hour production', icon: Clock, color: 'text-sky-300' },
   // 05-12-2026: the KPI menu — the 38 KPIs of the plant's list, one page per area (each KPI a part of its page)

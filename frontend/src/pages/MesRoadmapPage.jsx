@@ -3,6 +3,7 @@ import { Map as MapIcon, Pencil, Plus, RefreshCw, Trash2, X, CalendarCheck } fro
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { roadmapStateOf, roadmapCounts, roadmapCols, RM_STATUS } from '../utils/roadmap';
+import RoadmapTracker from '../components/RoadmapTracker';
 
 /**
  * MES Roadmap (11-12-2026, plant: "MES Assembly slide ka tab banao — kab se kab complete hua, admin mai edit kr sku, jo
@@ -60,8 +61,10 @@ function Editor({ it, groups, onClose, onSave, onDelete, busy }) {
             <label className={lab}>MEI<select className={inp} value={f.mei} onChange={(e) => set('mei', e.target.value)}>{Object.entries(MARK).map(([k, [, l]]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <label className={lab}>Dixon<select className={inp} value={f.dixon} onChange={(e) => set('dixon', e.target.value)}>{Object.entries(MARK).map(([k, [, l]]) => <option key={k} value={k}>{l}</option>)}</select></label>
           </div>
-          <label className={lab}>Started on<input type="date" className={inp} value={f.start} onChange={(e) => set('start', e.target.value)} /></label>
-          <label className={lab}>Target date<input type="date" className={inp} value={f.target} onChange={(e) => set('target', e.target.value)} data-testid="rm-target" /></label>
+          <label className={lab}>Plan start<input type="date" className={inp} value={f.pstart || ''} onChange={(e) => set('pstart', e.target.value)} /></label>
+          <label className={lab}>% done<input type="number" min="0" max="100" step="5" className={inp} value={f.status === 'live' ? 100 : (f.pct ?? 0)} disabled={f.status === 'live'} onChange={(e) => set('pct', e.target.value)} /></label>
+          <label className={lab}>Started on (actual)<input type="date" className={inp} value={f.start} onChange={(e) => set('start', e.target.value)} /></label>
+          <label className={lab}>Target date (plan end)<input type="date" className={inp} value={f.target} onChange={(e) => set('target', e.target.value)} data-testid="rm-target" /></label>
           <label className={lab}>Live on (completed)<input type="date" className={inp} value={f.live} onChange={(e) => set('live', e.target.value)} data-testid="rm-live" /></label>
           <label className={lab}>Owner<input className={inp} value={f.owner} onChange={(e) => set('owner', e.target.value)} placeholder="who does it" /></label>
         </div>
@@ -156,6 +159,8 @@ export default function MesRoadmapPage() {
             </tbody>
           </table>))}
       </div>
+
+      <RoadmapTracker items={items} today={today} meta={doc || {}} busy={busy} onSave={(n) => post({ action: 'save', item: n })} />
 
       <div className="grid gap-3 xl:grid-cols-2">
         <div className={`${card} p-3`}>

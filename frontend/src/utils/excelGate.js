@@ -12,6 +12,7 @@ const TIP = /^(download excel|export to excel|excel:|export excel)/i;
 
 export function isExportButton(el) {
   if (!el || el.tagName !== 'BUTTON') return false;
+  if (el.dataset?.lpXl === 'keep') return false;   // 14-12-2026: an admin-only page's own export (MES roadmap tracker) always shows
   const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
   if (READS.test(t)) return false;
   if (t && t.length <= 40 && TEXT.test(t)) return true;

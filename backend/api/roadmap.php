@@ -9,6 +9,7 @@
  * POST { action: 'save', item }        → add or change one point
  * POST { action: 'delete', id }        → remove one point
  * POST { action: 'meta', title, plant }
+ * 14-12-2026: each point also has pstart (planned start) and pct (0 … 100) for the project tracker (Gantt) under the slide
  */
 declare(strict_types=1);
 ini_set('display_errors', '0');
@@ -73,6 +74,8 @@ if ($act === 'save') {
         'group' => $group, 'sub' => $sub,
         'mei' => in_array($it['mei'] ?? '', RM_MARK, true) ? $it['mei'] : 'cons', 'dixon' => in_array($it['dixon'] ?? '', RM_MARK, true) ? $it['dixon'] : 'cons',
         'status' => $st, 'start' => $date($it['start'] ?? ''), 'target' => $date($it['target'] ?? ''), 'live' => $date($it['live'] ?? ''),
+        // 14-12-2026 (project tracker): the planned start, and how much is done (0 … 100 %; live = 100)
+        'pstart' => $date($it['pstart'] ?? ''), 'pct' => $st === 'live' ? 100 : max(0, min(100, (int)($it['pct'] ?? 0))),
         'remark' => $clean($it['remark'] ?? '', 500), 'blocker' => $clean($it['blocker'] ?? '', 500), 'owner' => $clean($it['owner'] ?? '', 60),
         'updatedAt' => $now, 'updatedBy' => $who,
     ];
@@ -84,7 +87,7 @@ if ($act === 'save') {
         $found = false;
         foreach ($d['items'] as &$x) if ($id !== '' && $x['id'] === $id) {
             $chg = [];
-            foreach (['status', 'start', 'target', 'live', 'mei', 'dixon'] as $k) if (($x[$k] ?? '') !== $new[$k]) $chg[] = "$k: " . ($x[$k] ?? '') . ' → ' . $new[$k];
+            foreach (['status', 'pstart', 'start', 'target', 'live', 'pct', 'mei', 'dixon'] as $k) if ((string)($x[$k] ?? '') !== (string)$new[$k]) $chg[] = "$k: " . ($x[$k] ?? '') . ' → ' . $new[$k];
             $x = array_merge($x, $new); $found = true;
             if ($chg) array_unshift($d['log'], ['at' => $now, 'by' => $who, 'id' => $id, 'sub' => $new['sub'], 'what' => implode(' · ', $chg)]);
         }

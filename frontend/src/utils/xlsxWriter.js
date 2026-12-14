@@ -69,6 +69,18 @@ const HPR_LIST = [
   ['rwDate', 169, 0, 0, 'center', 0], ['rwInt', 1, 0, 0, 'center', 0], ['rwIntB', 1, 1, 0, 'center', 0], ['rwText', 0, 0, 0, 'left', 0],
 ];
 for (const [name, n, f, fill, h, w] of HPR_LIST) XF.push([n, f, fill, name === 'hprTitle' || name === 'hprNote' ? 0 : 1, h, w]);   // title / note: no border
+
+// 14-12-2026: the project tracker (Gantt) — day cells filled by state; appended so the ids above never move
+// fills 8 plan (light blue) · 9 done (green) · 10 in progress (amber) · 11 late (red) · 12 today (light yellow) · 13 deadline (light red)
+const GANTT_BASE = XF.length;
+const GANTT_LIST = [
+  ['gEmpty', 0, 0, 0, 'center', 0], ['gPlan', 0, 0, 8, 'center', 0], ['gDone', 0, 0, 9, 'center', 0], ['gWip', 0, 0, 10, 'center', 0],
+  ['gLate', 0, 0, 11, 'center', 0], ['gToday', 0, 0, 12, 'center', 0], ['gDeadline', 0, 0, 13, 'center', 0],
+  ['gDate', 169, 0, 0, 'center', 0], ['gPct', 9, 1, 0, 'center', 0], ['gHeadDay', 0, 5, 3, 'center', 0], ['gGroup', 0, 1, 2, 'left', 0],
+  ['gGroupDate', 169, 1, 2, 'center', 0], ['gGroupPct', 9, 1, 2, 'center', 0], ['gText', 0, 0, 0, 'left', 1], ['gTextC', 0, 0, 0, 'center', 0],
+];
+for (const [name, n, f, fill, h, w] of GANTT_LIST) XF.push([n, f, fill, 1, h, w]);
+const GANTT_IDS = Object.fromEntries(GANTT_LIST.map(([k], i) => [k, GANTT_BASE + i]));
 const HPR_IDS = Object.fromEntries(HPR_LIST.map(([k], i) => [k, HPR_BASE + i]));
 
 export const STYLE = {
@@ -76,6 +88,7 @@ export const STYLE = {
   center: 11, valueA: 12, valueB: 13, note: 14, totalLabel: 15, totalValue: 16,
   wrap: EXTRA_BASE, totalInt: EXTRA_BASE + 2, intA: EXTRA_BASE + 3,
   ...HPR_IDS,
+  ...GANTT_IDS,
 };
 const EXTRA_ZEBRA = { wrap: EXTRA_BASE + 1 };
 /** Style id of a body style on a shaded (zebra) row. */
@@ -99,7 +112,7 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <font><b/><sz val="9"/><name val="Arial"/><family val="2"/></font>
 <font><b/><u/><sz val="9"/><color rgb="FF0563C1"/><name val="Arial"/><family val="2"/></font>
 </fonts>
-<fills count="8">
+<fills count="14">
 <fill><patternFill patternType="none"/></fill>
 <fill><patternFill patternType="gray125"/></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill>
@@ -108,6 +121,12 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <fill><patternFill patternType="solid"><fgColor rgb="FFCCFBF1"/><bgColor indexed="64"/></patternFill></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFEDE9FE"/><bgColor indexed="64"/></patternFill></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFBFDBFE"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF22C55E"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFF59E0B"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFEF4444"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFFECACA"/><bgColor indexed="64"/></patternFill></fill>
 </fills>
 <borders count="2">
 <border><left/><right/><top/><bottom/><diagonal/></border>

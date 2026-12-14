@@ -78,7 +78,8 @@ const FormulasPage = lazy(() => import('./pages/FormulasPage'));
 const ControlChartsPage = lazy(() => import('./components/ControlChartsPage'));
 const StdCyclePage = lazy(() => import('./components/StdCyclePage'));
 const TaktCyclePage = lazy(() => import('./pages/TaktCyclePage'));
-const KpiOverviewPage = lazy(() => import('./pages/KpiOverviewPage'));   // 14-12-2026: the 7 KPI areas on one page   // 14-12-2026: Takt vs Cycle time, model wise
+const KpiOverviewPage = lazy(() => import('./pages/KpiOverviewPage'));
+import KpiNav, { KPI_INSIDE } from './components/KpiNav';   // 14-12-2026: the 7 KPI areas on one page   // 14-12-2026: Takt vs Cycle time, model wise
 const AIAnalysisPage = lazy(() => import('./pages/AIAnalysisPage'));
 const MainAIPage = lazy(() => import('./pages/MainAIPage'));
 const TargetMethodsPage = lazy(() => import('./pages/TargetMethodsPage'));
@@ -293,6 +294,7 @@ function MainView({ line, onLineChange, ui }) {
           {page === 'ole' && (
             <ErrorBoundary key="ole"><Suspense fallback={PAGE_FALLBACK}><OlePage /></Suspense></ErrorBoundary>
           )}
+          {KPI_INSIDE.has(page) && <KpiNav page={page} can={(id) => apages.some((p) => p.id === id)} />}
           {page === 'dash' && (
             <ErrorBoundary key="dash"><Suspense fallback={PAGE_FALLBACK}><DashboardPage onOpen={setPage} canOpen={apages.map((p) => p.id)} /></Suspense></ErrorBoundary>
           )}
@@ -775,6 +777,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
           {OWN_PERIOD_PAGES.includes(page) && (
             // OLE pages read the line databases / backup themselves for their own period: they do not wait for the scan data above
             <ErrorBoundary key={page}><Suspense fallback={PAGE_FALLBACK}>
+              {KPI_INSIDE.has(page) && <KpiNav page={page} can={(id) => apages.some((p) => p.id === id)} />}
               {page === 'dash' && <DashboardPage onOpen={setPage} canOpen={apages.map((p) => p.id)} />}
               {page === 'oleview' && <OleOverviewPage onOpen={setPage} canOpen={apages.map((p) => p.id)} />}
               {page === 'oleformula' && <OleOverviewPage key="oleformula" formulasOnly onOpen={setPage} canOpen={apages.map((p) => p.id)} />}
@@ -1026,6 +1029,7 @@ function ManagementView() {
               {page === 'explorer' && <ModelExplorerPage line="all" latestDate={today} />}
               {page === 'targetcheck' && <TargetCheckPage />}
               {page === 'linetargets' && <LineTargetsPage />}
+              {KPI_INSIDE.has(page) && <KpiNav page={page} can={(id) => pages.some((p) => p.id === id)} />}
               {page === 'dash' && <DashboardPage onOpen={setPage} canOpen={pages.map((p) => p.id)} />}
               {page === 'oleview' && <OleOverviewPage onOpen={setPage} canOpen={pages.map((p) => p.id)} />}
               {page === 'oleformula' && <OleOverviewPage key="oleformula" formulasOnly onOpen={setPage} canOpen={pages.map((p) => p.id)} />}

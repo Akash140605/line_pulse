@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Boxes, Gauge, ShieldCheck, ScanLine, Users, Wrench, Database, ChevronRight, LayoutGrid } from 'lucide-react';
+import { Boxes, Gauge, ShieldCheck, ScanLine, Users, Wrench, Database, ChevronRight, LayoutGrid, PencilLine, Settings2, X } from 'lucide-react';
+import { KPI_SYSTEMS, KPI_SETUPS } from '../components/KpiNav';
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
 import { PageLoader } from '../components/Loader';
 import { PeriodBar } from '../components/PeriodBar';
@@ -40,6 +41,7 @@ const AREA = {
   kpisap: { icon: Database, c1: '#0C4A6E', c2: '#1A6FA3' },
 };
 const unitText = (u) => (u === '%' || u === '₹' || u === 'min' || u === 'count' ? '' : u);
+const COLL_NAME = { stationct: 'Station cycle time', tests: 'Test results (function / HVIR / leak)', scrap: 'Scrap', trace: 'Traceability', childpart: 'Child part scans', fpa: 'FPA / LPA audits', manpower: 'Manpower & attendance', deploy: 'Station deployment', breakdown: 'Breakdowns', pm: 'PM done', spares: 'Spare stock count', sapord: 'SAP production orders', fg: 'FG transfer' };
 const ALL_COLLS = [...new Set(KPI_GROUPS.flatMap((g) => collsOfPage(g.page)))];
 
 /** how far the value is towards its target, 0 … 1 (lower-is-better: target ÷ value) */
@@ -50,12 +52,12 @@ function towards(v, t, better) {
 }
 
 /** open an area page and jump to one of its KPIs */
-function openKpi(page, id) {
+function openKpi(page, id, prefix = 'kpi-') {
   window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page } }));
   if (!id) return;
   let n = 0;
   const t = setInterval(() => {
-    const el = document.getElementById(`kpi-${id}`);
+    const el = document.getElementById(`${prefix}${id}`);
     if (el) { clearInterval(t); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('ring-2', 'ring-sky-400'); setTimeout(() => el.classList.remove('ring-2', 'ring-sky-400'), 2200); }
     if (++n > 60) clearInterval(t);
   }, 250);
@@ -77,53 +79,79 @@ function AreaBox({ g, i, kpis, V, setup, canOpen }) {
   kpis.forEach((k) => { counts[st(k)] += 1; });
   const scored = counts.good + counts.watch + counts.bad;
   const score = scored ? Math.round(((counts.good + counts.watch * 0.5) / scored) * 100) : null;
+  const can = canOpen(g.page);
   return (
-    <section className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg" aria-label={g.name} data-testid={`kpia-${g.page}`}>
-      <button type="button" disabled={!canOpen(g.page)} onClick={() => openKpi(g.page)} className="relative px-4 pb-3 pt-3.5 text-left text-white" style={{ background: `linear-gradient(135deg, ${A.c1}, ${A.c2})` }} title={`Open ${g.label}`}>
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25"><Icon size={20} aria-hidden /></span>
+    <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md" aria-label={g.name} data-testid={`kpia-${g.page}`}>
+      <button type="button" disabled={!can} onClick={() => openKpi(g.page)} className="px-3 pb-2 pt-2 text-left text-white" style={{ background: `linear-gradient(135deg, ${A.c1}, ${A.c2})` }} title={`Open ${g.label}`}>
+        <div className="flex items-center gap-2">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15"><Icon size={16} aria-hidden /></span>
           <div className="min-w-0 flex-1">
-            <div className="text-fs-11 font-bold uppercase tracking-widest text-white/70">KPI {i + 1} · {kpis.length} measures</div>
-            <h3 className="truncate text-fs-18 font-extrabold leading-tight">{g.name}</h3>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-white/70">KPI {i + 1} · {kpis.length} measures</div>
+            <h3 className="truncate text-fs-15 font-extrabold leading-tight">{g.name}</h3>
           </div>
-          <div className="text-right">
-            <div className="font-mono text-fs-24 font-extrabold leading-none tabular-nums">{score == null ? '—' : `${score}%`}</div>
-            <div className="text-fs-11 font-semibold text-white/70">health</div>
+          <div className="text-right leading-none">
+            <div className="font-mono text-fs-20 font-extrabold tabular-nums">{score == null ? '—' : `${score}%`}</div>
+            <div className="text-[10px] font-semibold text-white/70">health</div>
           </div>
         </div>
-        <div className="mt-3"><Health counts={counts} total={kpis.length || 1} /></div>
-        <div className="mt-1.5 flex flex-wrap gap-x-3 text-fs-11 font-semibold text-white/85">
-          <span>● {counts.good} on</span><span>● {counts.watch} near</span><span>● {counts.bad} below</span>{counts.none > 0 && <span className="text-white/60">{counts.none} no target / data</span>}
+        <div className="mt-1.5"><Health counts={counts} total={kpis.length || 1} /></div>
+        <div className="mt-1 flex flex-wrap gap-x-2.5 text-[10px] font-semibold text-white/85">
+          <span>{counts.good} on</span><span>{counts.watch} near</span><span>{counts.bad} below</span>{counts.none > 0 && <span className="text-white/70">{counts.none} no target/data</span>}
         </div>
       </button>
       <ul className="flex flex-1 flex-col divide-y divide-slate-100">
         {kpis.map((k) => {
-          const v = V?.[k.id] || {}; const s = kpiSetupOf(setup, k.id); const sk = st(k); const S = STATUS[sk];
+          const v = V?.[k.id] || {}; const sv = kpiSetupOf(setup, k.id); const sk = st(k); const S = STATUS[sk];
           const has = v.value != null && Number.isFinite(v.value);
-          const f = towards(v.value, s.target, k.better);
+          const f = towards(v.value, sv.target, k.better);
           return (
-            <li key={k.id}>
-              <button type="button" onClick={() => openKpi(g.page, k.id)} disabled={!canOpen(g.page)} className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left hover:bg-slate-50 disabled:cursor-default" title={`${k.formula}${v.detail ? `\n${v.detail}` : ''}`} data-testid={`kpia-k-${k.id}`}>
-                <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: S.bar }} />
-                <span className="w-5 shrink-0 font-mono text-fs-11 text-slate-400">{k.sr}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-fs-13 font-semibold text-slate-800">{k.name}</span>
-                  {f != null ? (
-                    <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full" style={{ width: `${Math.round(f * 100)}%`, background: S.bar }} /></span>
-                  ) : <span className="mt-0.5 block truncate text-fs-11 text-slate-400">{v.detail || (k.src === 'entry' ? 'from the entries of its page' : 'no target set')}</span>}
-                </span>
-                <span className="shrink-0 text-right">
-                  <span className="block font-mono text-fs-15 font-extrabold tabular-nums" style={{ color: sk === 'none' ? '#1F3864' : S.text }}>{has ? fmtKpi(v.value, k.unit) : '—'}{has && unitText(k.unit) ? <span className="ml-0.5 font-sans text-fs-11 font-bold text-slate-400">{unitText(k.unit)}</span> : null}</span>
-                  <span className="block text-fs-11 text-slate-400">{s.target != null ? `target ${fmtKpi(s.target, k.unit)}` : ' '}</span>
-                </span>
-                <ChevronRight size={14} className="shrink-0 text-slate-300 group-hover:text-slate-400" aria-hidden />
+            <li key={k.id} className="relative">
+              <button type="button" onClick={() => openKpi(g.page, k.id)} disabled={!can} className="flex w-full items-center gap-2 px-2.5 py-1 text-left hover:bg-sky-50 disabled:cursor-default"
+                title={`${k.sr}. ${k.name}\n${k.formula}${v.detail ? `\n${v.detail}` : ''}${sv.target != null ? `\nTarget ${fmtKpi(sv.target, k.unit)}` : ''}`} data-testid={`kpia-k-${k.id}`}>
+                <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: S.bar }} />
+                <span className="w-4 shrink-0 text-right font-mono text-[10px] text-slate-400">{k.sr}</span>
+                <span className="min-w-0 flex-1 truncate text-fs-12 font-semibold text-slate-800">{k.name}</span>
+                <span className="shrink-0 font-mono text-fs-13 font-extrabold tabular-nums" style={{ color: sk === 'none' ? '#1F3864' : S.text }}>{has ? fmtKpi(v.value, k.unit) : '—'}{has && unitText(k.unit) ? <span className="ml-0.5 font-sans text-[10px] font-bold text-slate-400">{unitText(k.unit)}</span> : null}</span>
+                {sv.target != null && <span className="shrink-0 text-right font-mono text-[10px] text-slate-400" style={{ width: 52 }}>/ {fmtKpi(sv.target, k.unit)}</span>}
               </button>
+              {f != null && <span aria-hidden className="absolute bottom-0 left-0 h-[2px]" style={{ width: `${Math.round(f * 100)}%`, background: S.bar, opacity: 0.7 }} />}
             </li>);
         })}
-        {!kpis.length && <li className="px-4 py-3 text-fs-13 text-slate-500">Every KPI of this area is switched off (KPI setup).</li>}
+        {!kpis.length && <li className="px-3 py-2 text-fs-12 text-slate-500">Every KPI of this area is switched off (KPI setup).</li>}
       </ul>
-      {canOpen(g.page) && <button type="button" onClick={() => openKpi(g.page)} className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-4 py-2 text-fs-12 font-bold text-[#1F4E79] hover:bg-slate-100"><span className="truncate">Open {g.name} — details & entries</span> <ChevronRight size={14} aria-hidden /></button>}
     </section>
+  );
+}
+
+/** the edit panel: every entry list of the KPIs, area by area — a click opens it on its area page */
+function EditPanel({ onClose, schema, canOpen }) {
+  return (
+    <div className="fixed inset-0 z-[90] flex justify-end bg-slate-900/40" onClick={onClose} role="dialog" aria-modal="true" aria-label="KPI entries">
+      <div className="flex h-full w-full flex-col bg-white shadow-2xl" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()} data-testid="kpia-edit">
+        <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
+          <PencilLine size={18} className="text-[#1F3864]" aria-hidden /><b className="text-fs-16 text-[#1F3864]">Edit — KPI entries</b>
+          <button type="button" onClick={onClose} className="ml-auto rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Close"><X size={18} /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-4 py-3">
+          <p className="mb-2 text-fs-12 text-slate-500">What the scans cannot know is entered here — pick a list, it opens on its area page ready to fill.</p>
+          {KPI_GROUPS.map((g) => {
+            const cs = collsOfPage(g.page);
+            if (!cs.length || !canOpen(g.page)) return null;
+            const A = AREA[g.page]; const Icon = A.icon;
+            return (
+              <div key={g.page} className="mb-3">
+                <div className="mb-1 flex items-center gap-1.5 text-fs-12 font-extrabold uppercase tracking-wide" style={{ color: A.c1 }}><Icon size={13} aria-hidden />{g.name}</div>
+                <div className="flex flex-col gap-1">
+                  {cs.map((c) => (
+                    <button key={c} type="button" onClick={() => { onClose(); openKpi(g.page, c, 'kpi-entry-'); }} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-left text-fs-13 font-semibold text-slate-800 hover:border-slate-400 hover:bg-sky-50" data-testid={`kpia-e-${c}`}>
+                      <span><span className="block">{schema?.collections?.[c]?.label || COLL_NAME[c] || c}</span><span className="block text-fs-11 font-normal text-slate-500">feeds {kpisOf(g.page).filter((k) => k.colls.includes(c)).map((k) => k.name).join(', ')}</span></span><ChevronRight size={14} className="text-slate-400" aria-hidden />
+                    </button>))}
+                </div>
+              </div>);
+          })}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -169,6 +197,7 @@ export default function KpiOverviewPage() {
   const canOpen = (id) => me?.role === 'admin' || !pages.size || pages.has(id);
   const periodText = range.start === range.end ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
   const group = sel === 'all' ? groupNameOf(ALL) : `Line ${sel}`;
+  const [edit, setEdit] = useState(false);
   const areas = KPI_GROUPS.map((g) => ({ g, kpis: kpisOf(g.page).filter((k) => kpiSetupOf(setup, k.id).on) }));
   const tot = { good: 0, watch: 0, bad: 0, none: 0, all: 0 };
   if (V) for (const a of areas) for (const k of a.kpis) { tot[kpiStatus(V[k.id]?.value, kpiSetupOf(setup, k.id).target, k.better)] += 1; tot.all += 1; }
@@ -185,27 +214,33 @@ export default function KpiOverviewPage() {
       {K.err && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{K.err}</div>}
       {!V ? <PageLoader label="Reading the 7 KPI areas…" /> : (
         <>
-          <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl px-5 py-4 text-white shadow-sm" style={{ background: 'linear-gradient(120deg,#0B1F3F,#1F3864 55%,#2E5C9A)' }} aria-label="All KPIs">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25"><LayoutGrid size={22} aria-hidden /></span>
-              <div>
-                <h2 className="text-fs-22 font-extrabold leading-tight">MES KPIs — 7 areas</h2>
-                <div className="text-fs-13 text-white/75">{group} · {periodText} · {tot.all} KPIs</div>
-              </div>
+          <section className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-4 py-2.5 text-white shadow-sm" style={{ background: 'linear-gradient(120deg,#0B1F3F,#1F3864 55%,#2E5C9A)' }} aria-label="All KPIs">
+            <LayoutGrid size={20} aria-hidden />
+            <div className="leading-tight">
+              <h2 className="text-fs-17 font-extrabold">MES KPIs — 7 areas</h2>
+              <div className="text-fs-11 text-white/75">{group} · {periodText} · {tot.all} KPIs</div>
             </div>
-            <div className="ml-auto flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {['good', 'watch', 'bad', 'none'].map((k) => (
-                <span key={k} className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
-                  <span aria-hidden className="h-3 w-3 rounded-full" style={{ background: k === 'none' ? '#CBD5E1' : STATUS[k].bar }} />
-                  <b className="font-mono text-fs-20 tabular-nums">{tot[k]}</b><span className="text-fs-12 font-semibold text-white/80">{STATUS[k].label}</span>
+                <span key={k} className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2 py-1">
+                  <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: k === 'none' ? '#CBD5E1' : STATUS[k].bar }} />
+                  <b className="font-mono text-fs-15 tabular-nums">{tot[k]}</b><span className="text-[11px] font-semibold text-white/80">{STATUS[k].label}</span>
                 </span>))}
             </div>
-            <div className="basis-full"><div className="flex h-2.5 overflow-hidden rounded-full bg-white/15">{['good', 'watch', 'bad', 'none'].map((k) => tot[k] > 0 && <span key={k} style={{ width: `${(tot[k] / (tot.all || 1)) * 100}%`, background: k === 'none' ? 'rgba(255,255,255,.3)' : STATUS[k].bar }} />)}</div></div>
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              {KPI_SYSTEMS.filter(([id]) => canOpen(id)).map(([id, l, I]) => (
+                <button key={id} type="button" onClick={() => openKpi(id)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/10 px-2.5 text-fs-12 font-bold hover:bg-white/20" data-testid={`kpia-sys-${id}`}><I size={13} aria-hidden />{l}</button>))}
+              <button type="button" onClick={() => setEdit(true)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-500 px-3 text-fs-12 font-extrabold text-white shadow hover:bg-emerald-700" data-testid="kpia-editbtn"><PencilLine size={14} aria-hidden />Edit</button>
+              {KPI_SETUPS.filter(([id]) => canOpen(id)).map(([id, l]) => (
+                <button key={id} type="button" onClick={() => openKpi(id)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-400 px-3 text-fs-12 font-extrabold text-slate-900 shadow" data-testid={`kpia-set-${id}`}><Settings2 size={14} aria-hidden />{l === 'KPI setup' ? 'Setup' : l}</button>))}
+            </div>
+            <div className="basis-full"><div className="flex h-1.5 overflow-hidden rounded-full bg-white/15">{['good', 'watch', 'bad', 'none'].map((k) => tot[k] > 0 && <span key={k} style={{ width: `${(tot[k] / (tot.all || 1)) * 100}%`, background: k === 'none' ? 'rgba(255,255,255,.3)' : STATUS[k].bar }} />)}</div></div>
           </section>
-          <div className="grid items-stretch gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))' }} data-testid="kpia-boxes">
+          <div className="grid items-start gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))' }} data-testid="kpia-boxes">
             {areas.map(({ g, kpis }, i) => <AreaBox key={g.page} g={g} i={i} kpis={kpis} V={V} setup={setup} canOpen={canOpen} />)}
           </div>
-          <p className="text-fs-12 text-slate-500">Health = KPIs on target (near target counts half) ÷ KPIs with a target. Click a KPI to open it on its area page. Targets: Setup → KPI setup.</p>
+          <p className="text-fs-11 text-slate-500">Health = KPIs on target (near counts half) ÷ KPIs with a target · click a box or a KPI to go inside · Edit = the entry lists · Setup = targets, owners, masters.</p>
+          {edit && <EditPanel onClose={() => setEdit(false)} schema={K.schema} canOpen={canOpen} />}
         </>
       )}
     </div>

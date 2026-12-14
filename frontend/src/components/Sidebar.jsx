@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import useMediaQuery from '../hooks/useMediaQuery';
 import DixonLogo, { DixonMark } from './DixonLogo';
 import CommandPalette from './CommandPalette';
+import { KPI_INSIDE } from './KpiNav';
 import { FOLDER_DEFAULT, RETIRED_PAGES } from '../utils/uiSettings';
 import { History, NotebookPen, Smartphone, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon } from 'lucide-react';
 import { kpiSubs, KPI_PAGE_IDS } from '../utils/kpiCatalog';
@@ -20,7 +21,7 @@ export const PAGES = [
   { id: 'schedadh', label: 'Schedule adherence', icon: CalendarCheck, color: 'text-sky-300' },
   { id: 'firsthour', label: 'First hour production', icon: Clock, color: 'text-sky-300' },
   // 05-12-2026: the KPI menu — the 38 KPIs of the plant's list, one page per area (each KPI a part of its page)
-  { id: 'kpiall', label: 'KPI Overview (7 areas)', icon: LayoutGrid, color: 'text-sky-300' },   // 14-12-2026
+  { id: 'kpiall', label: 'KPI', icon: LayoutGrid, color: 'text-sky-300' },   // 14-12-2026: the one KPI tab (areas, systems, setup inside)
   { id: 'kpiprod', label: 'KPI · Production', icon: Boxes, color: 'text-sky-300' },
   { id: 'kpiline', label: 'KPI · Line performance', icon: Gauge, color: 'text-sky-300' },
   { id: 'kpiqual', label: 'KPI · Quality', icon: ShieldCheck, color: 'text-sky-300' },
@@ -144,7 +145,9 @@ const short = (label) => { const w = String(label).split(' ').filter(Boolean); c
 export default function Sidebar({ page, onChange, focusDate, loading, pages: pagesIn = PAGES, brand = null, sections = false, folders = null }) {
   if (folders?.length) FOLDERS = folders;
   // every login: the pages folder by folder (the folder order of the admin), the saved order kept inside a folder
-  const pages = pagesIn.filter((p) => !RETIRED_PAGES.has(p.id)).map((p, i) => [p, i]).sort((x, y) => gi(x[0].id) - gi(y[0].id) || x[1] - y[1]).map(([p]) => p);
+  // 14-12-2026 (plant: "KPI ke saare tab hata kar single tab"): the KPI pages live inside KPI Overview (KpiNav) — not in the menu
+  const kpiTab = pagesIn.some((p) => p.id === 'kpiall');
+  const pages = pagesIn.filter((p) => !RETIRED_PAGES.has(p.id) && !(kpiTab && KPI_INSIDE.has(p.id))).map((p, i) => [p, i]).sort((x, y) => gi(x[0].id) - gi(y[0].id) || x[1] - y[1]).map(([p]) => p);
   const runs = pages.map((p) => groupOf(p.id)).filter((g, i, a) => i === 0 || a[i - 1] !== g);
   const grouped = pages.length > 7 && new Set(runs).size === runs.length;
   const bg = { background: 'rgb(var(--sidebar))' };   // sidebar colour of Setup → Theme (phones' bottom bar)
@@ -176,7 +179,7 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
     kpiman: ['KPI · Manpower', 'Manpower'], kpimnt: ['KPI · Maintenance', 'Maintenance'], kpisap: ['KPI · SAP / compliance', 'SAP / compliance'] };
   const inFolder = (id, label) => { const x = SIDE_NAME[id]; return x && String(label).toLowerCase() === x[0].toLowerCase() ? x[1] : label; };
   const item = ({ id, label, icon: Icon }, tree = true, folder = false) => {
-    const active = page === id;
+    const active = page === id || (id === 'kpiall' && kpiTab && KPI_INSIDE.has(page));
     return (
       <button
         key={id}
@@ -236,7 +239,7 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
               {found.length ? found.map((p) => item(p)) : <p className="px-2 py-2 text-[12px] text-[#777]">No page called “{q}”.</p>}
             </div>
           ) : secs.map(({ g, items }) => {
-            const hasOn = items.some((p) => p.id === page);
+            const hasOn = items.some((p) => p.id === page || (p.id === 'kpiall' && kpiTab && KPI_INSIDE.has(page)));
             const open = hasOn || !closed.includes(g);
             // 26-11-2026: a folder with one page (a management login) — no folder to open: its name as a small caption, the page under it
             if (items.length === 1) return (

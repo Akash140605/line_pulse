@@ -460,6 +460,14 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
       if (nowM <= a) return { plan: null, state: 'future' };
       if (nowM < b) return { plan: base ? Math.max(1, Math.round((base * (nowM - a)) / (b - a))) : null, state: 'running', full: base, share };
     }
+    // 14-12-2026 (plant, HPR sheet): a finished day's last hour is counted up to the day's last scan, as the HPR and Plant
+    // Efficiency count it (Line 1 12-12: 20:00–21:00 has 10 pcs made by 20:00 → a target of 3, not a full hour)
+    const ls = date !== today ? dayLastScan(date) : '';
+    const lm = (() => { const m = /(\d{2}):(\d{2}):(\d{2})/.exec(ls.slice(11)); return m ? Number(m[1]) * 60 + Number(m[2]) + (Number(m[3]) > 0 ? 1 : 0) : null; })();
+    if (base && lm != null && lm > a && lm < b && wm > 0) {
+      const cut = (shiftOn ? workSecInHour(shiftOn(date) || shift, spec.hour, lm) : workSecInHour(shift, spec.hour, lm)) / 60;
+      return { plan: Math.max(0, Math.round((base * cut) / wm)), state: 'ok', full: base, share, cut: true };
+    }
     return { plan: base, state: base ? 'ok' : 'noplan', share };
   };
   // the day's plan and pieces of the counted hours (row on, pieces made, not below the min qty) — the footer

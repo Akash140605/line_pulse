@@ -1,5 +1,5 @@
 import React from 'react';
-import { hm, hm2, okFrom, watchFrom, planTargetOf, goodOf, oleConfig, inQtyOf } from '../utils/ole';
+import { hm, hm2, okFrom, watchFrom, planTargetOf, shiftTargetOf, goodOf, oleConfig, inQtyOf } from '../utils/ole';
 import MesDrawer from './MesDrawer';
 import { nf, Gauge, band } from './OleParts';
 
@@ -194,7 +194,11 @@ export function factorsOf(t, zero = false) {
   // 08-12-2026 (plant testing): Plan Target Qty = the HPR's target (Performance % still on the run-time target)
   // 09-12-2026 (plant: "run time ke according hi dikhao plan target qty, 3 row hi rakho"): the run-time target is the
   // Plan Target Qty — Actual ÷ it = Performance %, Short / Excess against it
-  const planT = target;
+  // 14-12-2026 (plant: "yahan wala target Hourly Analysis se match hona chahiye"): Plan Target Qty = the shift plan of the
+  // hours (the Target row of Hourly Analysis / HPR); Performance % stays Actual ÷ the run-time target, shown as its own row
+  // when it differs (idle minutes take it below the shift plan)
+  const planT = target == null ? null : shiftTargetOf(t) ?? target;
+  const runT = target;
   return [
     { k: 'A', name: 'Availability', value: t.A, formula: 'Run Time ÷ Planned Time', lossName: 'Availability Loss', loss: t.A == null ? null : 1 - t.A,
       rows: [['Planned Time', hrs(t.plannedMin)], ['Run Time', hrs(t.actualMin)], ['Idle Time', hm2(Math.max(0, Number(t.lossMin) || 0)), t.lossMin ? 'text-[#C00000]' : '']] },
@@ -206,7 +210,8 @@ export function factorsOf(t, zero = false) {
       rows: [['Plan Target Qty', planT == null ? '—' : nf(planT)],
         ['Actual Qty', nf(t.qty)],
         // 09-12-2026 (plant: "of which 08–09 hata do"): the 08–09 pieces stay in Actual Qty, no row of their own
-        ['Short / Excess', planT == null ? '—' : signed(inQtyOf(t) - planT), planT != null && inQtyOf(t) < planT ? 'text-[#C00000]' : 'text-[#138A36]']] },
+        ['Short / Excess', planT == null ? '—' : signed(inQtyOf(t) - planT), planT != null && inQtyOf(t) < planT ? 'text-[#C00000]' : 'text-[#138A36]'],
+        ...(oleConfig().pMode === 'run' && runT != null && planT != null && runT !== planT ? [['Target for run time (P %)', nf(runT), 'text-slate-500']] : [])] },
     // 23-11-2026: no rejection any more (a bad piece is reworked or dismantled) — the third row is the rework; an old
     // rejection still shows in its place when the period has one
     // 26-11-2026: the formula as it is counted — Good = Actual − Rework (− Rejected); setup "rejections only": Actual − Rejected

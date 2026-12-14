@@ -258,7 +258,7 @@ function PerfList({ rows, cols, co, label, onRow, rowTitle, cardPlan = null }) {
         const tot = card ?? all, rest = card != null ? card - all : 0;
         return (
           <p className="border-t border-[#D9D9D9] px-2.5 py-1.5 text-mes-label text-[#555]" data-testid="perf-plan-sum">
-            Plan Target Qty {f.line ? `of Line ${f.line}` : 'of the lines'} (as the Performance card) = <b>{nf(tot)}</b> = models listed {nf(shown)}
+            Target for run time {f.line ? `of Line ${f.line}` : 'of the lines'} (Performance %, as the card) = <b>{nf(tot)}</b> = models listed {nf(shown)}
             {all - shown > 0 ? <> + models not listed (filter{f.few ? '' : ' / Hide too few qty'}) {nf(all - shown)}</> : null}
             {rest ? <> {rest > 0 ? '+' : '−'} hours whose plan is on no model (no model with a cycle in the hour) {nf(Math.abs(rest))}</> : null}
           </p>

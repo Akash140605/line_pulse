@@ -160,7 +160,7 @@ export default function MesRoadmapPage() {
           </table>))}
       </div>
 
-      <RoadmapTracker items={items} today={today} meta={doc || {}} busy={busy} onSave={(n) => post({ action: 'save', item: n })} />
+      <RoadmapTracker items={items} today={today} meta={doc || {}} busy={busy} onSave={(n) => post({ action: 'save', item: n })} onActions={(list) => post({ action: 'actions', actions: list })} />
 
       <div className="grid gap-3 xl:grid-cols-2">
         <div className={`${card} p-3`}>

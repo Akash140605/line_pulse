@@ -78,6 +78,8 @@ const GANTT_LIST = [
   ['gLate', 0, 0, 11, 'center', 0], ['gToday', 0, 0, 12, 'center', 0], ['gDeadline', 0, 0, 13, 'center', 0],
   ['gDate', 169, 0, 0, 'center', 0], ['gPct', 9, 1, 0, 'center', 0], ['gHeadDay', 0, 5, 3, 'center', 0], ['gGroup', 0, 1, 2, 'left', 0],
   ['gGroupDate', 169, 1, 2, 'center', 0], ['gGroupPct', 9, 1, 2, 'center', 0], ['gText', 0, 0, 0, 'left', 1], ['gTextC', 0, 0, 0, 'center', 0],
+  // the plant's plan sheet look: phase bar (navy) · Sunday / holiday (grey) · today's date in the header (white on red)
+  ['gPhase', 0, 0, 14, 'center', 0], ['gOff', 0, 0, 15, 'center', 0], ['gHeadToday', 0, 5, 11, 'center', 0],
 ];
 for (const [name, n, f, fill, h, w] of GANTT_LIST) XF.push([n, f, fill, 1, h, w]);
 const GANTT_IDS = Object.fromEntries(GANTT_LIST.map(([k], i) => [k, GANTT_BASE + i]));
@@ -112,7 +114,7 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <font><b/><sz val="9"/><name val="Arial"/><family val="2"/></font>
 <font><b/><u/><sz val="9"/><color rgb="FF0563C1"/><name val="Arial"/><family val="2"/></font>
 </fonts>
-<fills count="14">
+<fills count="16">
 <fill><patternFill patternType="none"/></fill>
 <fill><patternFill patternType="gray125"/></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill>
@@ -127,6 +129,8 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <fill><patternFill patternType="solid"><fgColor rgb="FFEF4444"/><bgColor indexed="64"/></patternFill></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/><bgColor indexed="64"/></patternFill></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFFECACA"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF0B2A55"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFEEF0F3"/><bgColor indexed="64"/></patternFill></fill>
 </fills>
 <borders count="2">
 <border><left/><right/><top/><bottom/><diagonal/></border>

@@ -9,6 +9,7 @@
  * POST { action: 'save', item }        → add or change one point
  * POST { action: 'delete', id }        → remove one point
  * POST { action: 'meta', title, plant }
+ * POST { action: 'actions', actions: [{id, action, target, owner, done, doneOn, remark}] }   the action items list (14-12-2026)
  * 14-12-2026: each point also has pstart (planned start) and pct (0 … 100) for the project tracker (Gantt) under the slide
  */
 declare(strict_types=1);
@@ -109,6 +110,27 @@ if ($act === 'delete') {
         $gone = array_values(array_filter($d['items'] ?? [], fn($x) => $x['id'] === $id));
         $d['items'] = array_values(array_filter($d['items'] ?? [], fn($x) => $x['id'] !== $id));
         if ($gone) array_unshift($d['log'], ['at' => $now, 'by' => $who, 'id' => $id, 'sub' => $gone[0]['sub'], 'what' => 'removed']);
+        return $d;
+    });
+    echo json_encode(['ok' => true, 'doc' => $doc], JSON_UNESCAPED_UNICODE); exit;
+}
+if ($act === 'actions') {   // 14-12-2026: the ACTION ITEMS under the tracker (what the plant has to share / decide, by when)
+    $in = is_array($body['actions'] ?? null) ? array_slice($body['actions'], 0, 150) : store_fail(400, 'actions missing');
+    $list = [];
+    foreach ($in as $i => $x) {
+        if (!is_array($x)) continue;
+        $txt = $clean($x['action'] ?? '', 200);
+        if ($txt === '') continue;
+        $list[] = ['id' => preg_match('/^[A-Za-z0-9_-]{1,20}$/', (string)($x['id'] ?? '')) ? (string)$x['id'] : 'a' . substr(md5($txt . $i . microtime()), 0, 8),
+            'action' => $txt, 'target' => $date($x['target'] ?? ''), 'owner' => $clean($x['owner'] ?? '', 60), 'done' => !empty($x['done']),
+            'doneOn' => !empty($x['done']) ? ($date($x['doneOn'] ?? '') ?: substr($now, 0, 10)) : '', 'remark' => $clean($x['remark'] ?? '', 300)];
+    }
+    $doc = store_update('mes_roadmap', function (array $d) use ($list, $who, $now) {
+        if (empty($d['items'])) $d = rm_seed();
+        $d['actions'] = $list;
+        $d['log'] = $d['log'] ?? [];
+        array_unshift($d['log'], ['at' => $now, 'by' => $who, 'id' => '', 'sub' => 'Action items', 'what' => count($list) . ' action items saved']);
+        $d['log'] = array_slice($d['log'], 0, 300);
         return $d;
     });
     echo json_encode(['ok' => true, 'doc' => $doc], JSON_UNESCAPED_UNICODE); exit;

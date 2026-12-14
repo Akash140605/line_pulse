@@ -56,6 +56,8 @@ const KPI_COLLECTIONS = [
         ['k' => 'station', 'label' => 'Station', 'type' => 'station', 'req' => true],
         ['k' => 'std', 'label' => 'Standard manpower', 'type' => 'int', 'max' => 500],
         ['k' => 'actual', 'label' => 'Actual manpower', 'type' => 'int', 'max' => 500, 'req' => true],
+        // 14-12-2026 (plant: "operator name, punch code bhi dal do"): the people at the station — "Name|Punch code; Name|Punch code"
+        ['k' => 'ops', 'label' => 'Operators (name | punch code)', 'type' => 'text'],
         ['k' => 'note', 'label' => 'Note', 'type' => 'text'],
     ]],
     'stationct' => ['page' => 'kpiline', 'label' => 'Station cycle time (time study)', 'fields' => [

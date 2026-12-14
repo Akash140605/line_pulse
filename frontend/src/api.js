@@ -405,6 +405,8 @@ export const api = {
   capaMonthSave: (key, edit) => post('capa_month.php', {}, { action: 'save', key, edit }),
   fpaAudit: (from, to) => get('fpa_audit.php', { from, to }, { noCache: true }),   // 14-12-2026: FPA / LPA process audit sheets
   fpaAuditPost: (body) => post('fpa_audit.php', {}, body),
+  skillMatrix: () => get('skill_matrix.php', {}, { noCache: true }),   // 14-12-2026: skill matrix / skill compliance
+  skillMatrixPost: (body) => post('skill_matrix.php', {}, body),
   adminNotesPost: (body) => post('adminnotes.php', {}, body),
   // 12-12-2026: the Install app form — anyone may send it (also on the login screen); the list is the admin's
   appLeadSend: (body) => post('appleads.php', {}, body),

@@ -46,7 +46,7 @@ describe('SAWM KPI plan: plant day of 11.25 h, ends at the last scan', () => {
 });
 
 // 25-11-2026: Plant Efficiency "Plan Target Qty", its model-wise targets and the SAWM KPI plan are ONE number
-import { planTargetOf, modelPerf, inQtyOf, shiftTargetOf } from '../src/utils/ole';
+import { planTargetOf, modelPerf, inQtyOf, shiftTargetOf, runTargetOf } from '../src/utils/ole';
 describe('one plan: Plant Efficiency = model-wise total = SAWM KPI', () => {
   const targets = { 1: { cycle: 20.6 }, 2: { cycle: 21.2 }, 3: { cycle: 24 } };
   const hrs = [];
@@ -61,11 +61,10 @@ describe('one plan: Plant Efficiency = model-wise total = SAWM KPI', () => {
       const R = { days: [{ date: '2026-11-01', byLine: { 1: { ok: true, ...L } } }] };
       const k = kpiDays({ R, targetsOf: () => targets, shiftOf: () => SHIFT_PLANT, lines: ['1'], lastScans: endMin ? { '2026-11-01|1': endMin } : {} })[0].lines['1'];
       const card = planTargetOf(L.total);
-      // 01-12-2026: on the dashboards an overtime hour's target = its pieces (9), so it does not move Performance;
-      // the SAWM KPI report keeps the shift plan
-      expect(card).toBe(Math.round(k.plan) + 9);
+      // 14-12-2026 (plant: "report se match"): an overtime hour has no target on the dashboards either — the same plan as the report
+      if (!endMin) expect(card).toBe(Math.round(k.plan));   // the SAWM report cuts its last hour at the last scan; the card (Hourly Analysis) does not
       const models = modelPerf(R, ['1']);
-      expect(models.reduce((a, m) => a + (m.target || 0), 0)).toBe(card);
+      expect(models.reduce((a, m) => a + (m.target || 0), 0)).toBe(runTargetOf(L.total));
       // tea break 18:30–18:45 out, overtime (21:00) no plan
       expect(L.plan.byHour[21]).toBeUndefined();
       expect(L.plan.byHour[18]).toBeLessThan(L.plan.byHour[17]);
@@ -150,7 +149,7 @@ describe('model target from the run time of its own hours', () => {
     expect(M.A.act).toBeLessThanOrEqual(M.A.std + 1e-9);   // 02-12-2026: Actual = target × std ÷ pieces (Achieved = Std ÷ Actual)
   });
   it('the model targets still add up to the line\'s Plan Target Qty', () => {
-    expect(M.A.target + M.B.target).toBe(planTargetOf(L.total));
+    expect(M.A.target + M.B.target).toBe(runTargetOf(L.total));
   });
 });
 

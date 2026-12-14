@@ -258,9 +258,9 @@ function PerfList({ rows, cols, co, label, onRow, rowTitle, cardPlan = null }) {
         const tot = card ?? all, rest = card != null ? card - all : 0;
         return (
           <p className="border-t border-[#D9D9D9] px-2.5 py-1.5 text-mes-label text-[#555]" data-testid="perf-plan-sum">
-            Target for run time {f.line ? `of Line ${f.line}` : 'of the lines'} (Performance %, as the card) = <b>{nf(tot)}</b> = models listed {nf(shown)}
+            Plan Target {f.line ? `of Line ${f.line}` : 'of the lines'} (as the card and Hourly Analysis) = <b>{nf(tot)}</b> = models listed {nf(shown)}
             {all - shown > 0 ? <> + models not listed (filter{f.few ? '' : ' / Hide too few qty'}) {nf(all - shown)}</> : null}
-            {rest ? <> {rest > 0 ? '+' : '−'} hours whose plan is on no model (no model with a cycle in the hour) {nf(Math.abs(rest))}</> : null}
+            {rest ? <> {rest > 0 ? '+' : '−'} plan of the idle minutes / hours with no model {nf(Math.abs(rest))}</> : null}
           </p>
         );
       })()}
@@ -355,7 +355,7 @@ function hourPerf(R, line) {
     // 09-12-2026 (plant: "card 1,689, table 1,608 — match nahi"): the hour's plan as the HPR shows it (idle minutes in) beside
     // its run-time target (idle minutes out — what Performance is worked out on); Short / Excess against the plan, as the card
     const plan = rs.reduce((a, r) => a + (Number(r.shiftPlanQty) || 0) + (Number(r.extraPlanQty) || 0), 0);
-    return { key: h, hour: h, extra: rs.some((r) => r.extra), days: rs.length, t, target: target > 0 ? Math.round(target) : null, plan: plan > 0 ? Math.round(plan) : null, qty: t.qty, models, rows: rs };
+    return { key: h, hour: h, extra: rs.some((r) => r.extra), days: rs.length, t, target: plan > 0 ? Math.round(plan) : target > 0 ? Math.round(target) : null, runTarget: target > 0 ? Math.round(target) : null, plan: plan > 0 ? Math.round(plan) : null, qty: t.qty, models, rows: rs };
   });
 }
 /**

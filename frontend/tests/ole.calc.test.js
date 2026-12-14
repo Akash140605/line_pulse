@@ -63,24 +63,24 @@ describe('one line, one day', () => {
     expect(h9.ole).toBeCloseTo((50 / 60) * (3000 / (50 * 60)) * (196 / 200));
   });
   it('hour without qty: A 100 %, P 0 → OLE 0', () => { expect(h10.qty).toBe(0); expect(h10.P).toBe(0); expect(h10.ole).toBe(0); });
-  it('day = sums of the hours, then the formulas; an hour after 21:00 with qty is an extra hour that does not change OLE', () => {
+  it('day = sums of the hours, then the formulas; an hour after 21:00 with qty is an extra hour: its pieces count, its time does not (14-12-2026)', () => {
     setCfg0({ pMode: 'std' });
     const h21 = d.rows.find((r) => r.hour === 21);
-    expect(h21.extra).toBe(true); expect(h21.qty).toBe(5); expect(h21.totalMin).toBeCloseTo(75 / 60, 1); expect(h21.P).toBeCloseTo(1, 1); expect(h21.A).toBe(1);
+    expect(h21.extra).toBe(true); expect(h21.qty).toBe(5); expect(h21.totalMin).toBe(0); expect(h21.plannedMin).toBe(0);
     expect(d.extraHours).toEqual([21]); expect(d.extraQty).toBe(5);
     expect(d.total.qty).toBe(305); expect(d.total.stopMin).toBe(0); expect(d.total.lossMin).toBe(10); expect(d.total.perfLossMin).toBe(5);
     const shift = oleSum(d.rows.filter((r) => !r.extra));
     // a finished day runs up to its last scan: the last shift hour with pieces is 13 → 09–14 = 270 min (lunch 30)
     expect(shift.totalMin).toBe(270); expect(shift.A).toBeCloseTo(260 / 270);
     expect(d.rows.find((r) => r.hour === 15).afterLast).toBe(true); expect(d.rows.find((r) => r.hour === 15).totalMin).toBe(0);
-    expect(d.total.ole).toBeCloseTo(shift.ole, 2);             // the extra hour leaves OLE (almost exactly) as it was
+    expect(d.total.totalMin).toBe(270); expect(d.total.plannedMin).toBe(shift.plannedMin);   // planned time stays inside the shift
     expect(d.total.Q).toBeCloseTo(301 / 305);
     expect(d.outsideQty).toBe(0);
     setCfg0({ pMode: 'plan' });
   });
   it('extra hour: entries are not used; an early hour counts its qty', () => {
     const x = oleLineDay({ hours, targets, entries: { 21: { stops: [{ reason: 'No plan', min: 45 }] } } }).rows.find((r) => r.hour === 21);
-    expect(x.stopMin).toBe(0); expect(x.A).toBe(1);
+    expect(x.stopMin).toBe(0); expect(x.totalMin).toBe(0);
     expect(oleLineDay({ hours: [{ hour: 8, quantity: 0, models: [] }], targets }).rows.some((r) => r.hour === 8)).toBe(false);
     const early = oleLineDay({ hours: [{ hour: 8, quantity: 12, models: [{ mmId: 7, model: 'WT70', quantity: 12 }] }, { hour: 9, quantity: 200, models: [{ mmId: 7, model: 'WT70', quantity: 200 }] }], targets });
     expect(early.rows[0].hour).toBe(8); expect(early.rows[0].extra).toBe(true); expect(early.total.qty).toBe(212);

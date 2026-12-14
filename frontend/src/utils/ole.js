@@ -211,8 +211,12 @@ const ZERO = () => ({ totalMin: 0, stopMin: 0, plannedMin: 0, lossMin: 0, perfLo
  *  total as the HPR shows it (idle minutes NOT taken out; extra hours after the shift: their pieces) — the run-time target
  *  (planTargetOf) stays what Performance is worked out on */
 export const shiftTargetOf = (t) => { const v = (Number(t?.shiftPlanQty) || 0) + (Number(t?.extraPlanQty) || 0); return v > 0 ? Math.round(v) : planTargetOf(t); };
+/** the run-time plan (idle minutes out) — what Performance % is worked out on and what the models' Target Qty add up to */
+export const runTargetOf = (t) => (!t ? null : t.planQty > 0 ? Math.round(t.planQty) : (t.Praw ?? t.P) > 0 ? Math.round(t.qty / (t.Praw ?? t.P)) : null);
 export const inQtyOf = (t) => Math.max(0, Number(t?.qty) || 0);   // 08-12-2026 (plant, later): every piece, 08–09 too — they count in Performance
-export const planTargetOf = (t) => (!t ? null : t.planQty > 0 ? Math.round(t.planQty) : (t.Praw ?? t.P) > 0 ? Math.round(t.qty / (t.Praw ?? t.P)) : null);
+// 14-12-2026 (plant: "target report se match karo"): the Target shown everywhere = the report's plan (Hourly Analysis / HPR:
+// shift hours with production, lunch and tea out, idle minutes in); Performance % keeps its run-time plan (planQty) in oleOf
+export const planTargetOf = (t) => (!t ? null : (Number(t.shiftPlanQty) || 0) + (Number(t.extraPlanQty) || 0) > 0 ? Math.round((Number(t.shiftPlanQty) || 0) + (Number(t.extraPlanQty) || 0)) : t.planQty > 0 ? Math.round(t.planQty) : (t.Praw ?? t.P) > 0 ? Math.round(t.qty / (t.Praw ?? t.P)) : null);
 export function oleSum(list) {
   const t = ZERO();
   for (const x of list || []) if (x) for (const k of Object.keys(t)) t[k] += x[k] || 0;
@@ -324,16 +328,13 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
     return { hour: h, extra: isExtra, afterLast, beforeFirst, fullMin: full, future, lunch, breakMin, models, entry: raw, e, ...oleOf({ totalMin, stopMin, plannedMin, lossMin, perfLossMin: Math.min(perfLossMin, plannedMin - lossMin), actualMin: plannedMin - lossMin, qty, stdSec, noStdQty, rejects, rework: rwQ, dismantle: disQ, idleAuto: lossMin !== lossW ? lossMin : 0 }) };
   });
   // extra hours: time = std time of their pieces, so they never move OLE up or down
-  const shiftRows = rows.filter((r) => !r.extra);
-  const S = shiftRows.reduce((a, r) => a + r.stdSec, 0), C = shiftRows.reduce((a, r) => a + r.qty - r.noStdQty, 0);
-  const avgSec = C > 0 ? S / C : null;
   rows = rows.map((r) => {
     if (!r.extra) return r;
-    const cov = r.qty - r.noStdQty;
     // 10-12-2026 (plant: "09 am se pehle wala time bhi Availability mein planned time mein na ho"): an extra hour before the
     // shift start has no time at all — its pieces still count (Performance), the hour is not in Total / Planned / Run time
-    const before = r.hour * 60 < sh.start;
-    const t = before ? 0 : cov > 0 ? (r.stdSec / 60) * (r.qty / cov) : avgSec ? (r.qty * avgSec) / 60 : 0;
+    // 14-12-2026 (plant: "planned time = 09:00 se last scan tak, lunch 30 + tea 15 minute bahar"): an hour after the shift
+    // end (overtime scans after 21:00) has no time either — the day's planned time never goes past the shift
+    const t = 0;
     return { ...r, fullMin: t, future: false, ...oleOf({ totalMin: t, stopMin: 0, plannedMin: t, lossMin: 0, actualMin: t, qty: r.qty, stdSec: r.stdSec, noStdQty: r.noStdQty, rejects: r.rejects, rework: r.rework, dismantle: r.dismantle || 0 }) };
   });
   const extraRows = rows.filter((r) => r.extra);
@@ -349,13 +350,21 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
   // counts the last hour in full, as Hourly Analysis and its Target row do (a finished day: every hour with production in
   // full; today: up to now) — the day's time still ends at the last scan for Availability / the run-time target (planQty)
   const full = closed ? null : hourlyPlanOf(out, targets, shift || SHIFT_PLANT, nowMin);
-  if (plan || full) out = out.map((r) => (plan?.byHour[r.hour] || full?.[r.hour] ? oleOf({ ...r, planQty: plan?.byHour[r.hour] ? runPlan(r, plan.byHour[r.hour]) : 0, shiftPlanQty: full?.[r.hour] || 0 }) : r));   // the hour's P from its plan too
+  // 14-12-2026 (plant: "card 1,734, popup 1,557 — bahar alag kyun"): Performance's plan comes from the same hourly plan as the
+  // report (last hour in full, hours under 10 pcs none) — only the idle minutes come out of it; the day plan is the fallback
+  // when no hour has an hourly plan
+  const useFull = full && Object.keys(full).length > 0;
+  // an hour with a model that has no cycle: the hourly plan covers only part of its pieces — that hour keeps the day plan
+  const allCov = (r) => (r.models || []).every((m) => !(Number(m.quantity) > 0) || targetOf(targets, m.mmId));
+  const baseOf = (r) => (useFull && allCov(r) ? full[r.hour] || 0 : plan?.byHour[r.hour] || 0);
+  if (plan || full) out = out.map((r) => (baseOf(r) || full?.[r.hour] ? oleOf({ ...r, planQty: baseOf(r) ? runPlan(r, baseOf(r)) : 0, shiftPlanQty: full?.[r.hour] || 0 }) : r));   // the hour's P from its plan too
   // 01-12-2026 (plant): an extra hour (before / after the shift) has no plan of its own — its target is the pieces it
   // made, so pieces made before 09:00 neither lift nor pull Performance, Achieved and Short / Excess of the day
   // 08-12-2026 (plant): 08:00–09:00 has NO target at all (not "target = its pieces") — its pieces stay in Actual Qty and
   // Quality but out of Plan Target Qty, Performance, Short / Excess and Achieved (freeQty), as in the HPR
-  if (!closed) out = out.map((r) => (r.hour < FIRST_TARGET_HOUR && r.qty > 0 && !(r.planQty > 0) ? oleOf({ ...r, planQty: 0, freeQty: r.qty })
-    : r.extra && r.qty > 0 && !(r.planQty > 0) ? oleOf({ ...r, planQty: r.qty, extraPlanQty: r.qty }) : r));
+  // 14-12-2026 (plant: "report se match karo"): an hour after the shift (overtime scans after 21:00) is the same — no target,
+  // no time; its pieces in Actual Qty only — so the card, the hour-by-hour table and the model list all add up to the report
+  if (!closed) out = out.map((r) => ((r.hour < FIRST_TARGET_HOUR || r.extra) && r.qty > 0 && !(r.planQty > 0) ? oleOf({ ...r, planQty: 0, freeQty: r.qty }) : r));
   return {
     rows: out, total: oleSum(out), closed, shift: sh, dayOff: dayOff || null, dayOffIgnored: !!dayOff && !closed, plan,
     outsideQty: 0, extraHours: extraRows.map((r) => r.hour), extraQty: extraRows.reduce((a, r) => a + r.qty, 0),

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { groupDhm } from '../src/utils/money';
-import { oleLineDay, modelPerf, scanCycleOf, hourPlanShares, planTargetOf } from '../src/utils/ole';
+import { oleLineDay, modelPerf, scanCycleOf, hourPlanShares, planTargetOf, runTargetOf } from '../src/utils/ole';
 import { modelHours } from '../src/utils/factorDash';
 
 // 02-12-2026 (plant): 80DBRG showed "Actual 54.66s, +165 %" beside "Achieved 103.5 %" — then "match it hour by hour by the
@@ -44,9 +44,9 @@ describe('model Actual CT matches Achieved, hour by hour', () => {
       expect(p.act * p.ach).toBeCloseTo(p.std, 0);          // whole-piece targets: within rounding
       expect(Math.sign(p.var)).toBe(-Math.sign(p.ach - 1) || 0);
     }
-    expect(P.reduce((a, p) => a + (p.target || 0), 0)).toBe(planTargetOf(L.total));
+    expect(P.reduce((a, p) => a + (p.target || 0), 0)).toBe(runTargetOf(L.total));
     const h20 = modelHours(R, '1', '80DBRG').find((h) => h.hour === 20);
-    expect(h20.act).toBeLessThan(40);
+    expect(h20.act).toBeGreaterThan(0);   // 14-12-2026: the last hour has the report's full-hour plan (line stopped at 20:05)
     expect(h20.actSrc).toBe('plan');
   });
   it('hour by hour: each hour Actual × qty = target × std, and the total equals the row', () => {

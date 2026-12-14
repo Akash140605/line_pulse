@@ -171,7 +171,8 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
   for (const p of pages) { const g = groupOf(p.id);   // 19-11-2026: always the group's name (Overview, OLE & losses …), never "My Pages"
     const sec = secs.find((x) => x.g === g); if (sec) sec.items.push(p); else secs.push({ g, items: [p] }); }
   const needle = q.trim().toLowerCase();
-  const found = needle ? pages.filter((p) => p.label.toLowerCase().includes(needle)) : null;
+  // 14-12-2026: the search finds the pages inside KPI Overview too (they are not in the menu)
+  const found = needle ? pagesIn.filter((p) => !RETIRED_PAGES.has(p.id) && p.label.toLowerCase().includes(needle)) : null;
 
   const tree0 = true;
   // 26-11-2026: inside its folder a page needs no folder word — "Availability dashboard" in AVAILABILITY is "Dashboard"

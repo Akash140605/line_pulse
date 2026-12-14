@@ -401,6 +401,8 @@ export const api = {
   mntLinePost: (body) => post('mntline.php', {}, body),
   roadmapPost: (body) => post('roadmap.php', {}, body),
   adminNotes: () => get('adminnotes.php', {}, { noCache: true }),   // 11-12-2026
+  capaMonth: () => get('capa_month.php', {}, { noCache: true }),   // 14-12-2026: Monthly CAPA text written over the RCA's
+  capaMonthSave: (key, edit) => post('capa_month.php', {}, { action: 'save', key, edit }),
   adminNotesPost: (body) => post('adminnotes.php', {}, body),
   // 12-12-2026: the Install app form — anyone may send it (also on the login screen); the list is the admin's
   appLeadSend: (body) => post('appleads.php', {}, body),

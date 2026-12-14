@@ -63,6 +63,7 @@ export const PAGES = [
   { id: 'capaday', label: 'Daily CAPA — rework', icon: ClipboardList, color: 'text-amber-300' },
   { id: 'idleday', label: 'Daily CAPA — idle time', icon: ClipboardList, color: 'text-sky-300' },
   { id: 'capatrack', label: 'CAPA loop & follow-up', icon: ListChecks, color: 'text-sky-300' },
+  { id: 'capamonth', label: 'Monthly CAPA (PPT)', icon: ClipboardCheck, color: 'text-sky-300' },   // 14-12-2026: Top defect action deck
   { id: 'capaverify', label: 'CAPA verification', icon: BadgeCheck, color: 'text-sky-300' },
   { id: 'entrydash', label: 'Entry dashboard', icon: ListChecks, color: 'text-sky-300' },
   { id: 'lossan', label: 'Loss analysis', icon: BarChart3, color: 'text-sky-300' },

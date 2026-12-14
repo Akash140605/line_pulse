@@ -1,0 +1,165 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ClipboardCheck, Download, Image as ImageIcon, RefreshCw, Save } from 'lucide-react';
+import { api } from '../api';
+import { serverToday } from '../utils/serverTime';
+import { nf, useOleLines } from '../components/OleParts';
+import OleSource from '../components/OleSource';
+import { stationsFor } from '../utils/ole';
+import { reworkSheet } from '../utils/reworkReport';
+import { useAuth } from '../components/AuthGate';
+import { monthlyCapa, monthsOf, periodLabel, CAPA_CATS, CAPA_DEFAULT_CATS, pc1, pc2, pc0 } from '../utils/monthlyCapa';
+
+/**
+ * Monthly CAPA (14-12-2026, plant: "yse ppt generate ho proper or monthly capa ka tab bnao usse") — the plant's
+ * "Top Defect Action" deck month by month from Dixon MES: RTY trend, IPQC defect summary, and for every chosen category its
+ * Pareto, its top 5 and its CAPA sheet (cause, action, photos, responsibility, status). The CAPA text comes from the RCA
+ * register and can be written over here (store 'capa_month'); "Download PPT" makes the PowerPoint (utils/capaPpt.js).
+ */
+const p2 = (n) => String(n).padStart(2, '0');
+const monthShift = (ym, k) => { const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + k, 1); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; };
+const lastDay = (ym) => { const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0); return `${ym}-${p2(d.getDate())}`; };
+const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
+const th = 'border-b border-slate-200 px-2 py-1.5 text-left text-fs-12 font-bold';
+const TH = { background: '#1F3864', color: '#FFFFFF' };
+const td = 'border-b border-slate-100 px-2 py-1 text-fs-12';
+
+function CapaRow({ t, cat, months, canEdit, onSaved }) {
+  const key = `${cat}|${t.key}`;
+  const [f, setF] = useState(t.capa);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { setF(t.capa); }, [t.capa.cause, t.capa.action, t.capa.resp, t.capa.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = ['cause', 'action', 'resp', 'status'].some((k) => (f[k] || '') !== (t.capa[k] || ''));
+  const save = async (clear = false) => {
+    setMsg('Saving…');
+    try { await api.capaMonthSave(key, clear ? {} : { cause: f.cause, action: f.action, resp: f.resp, status: f.status }); setMsg(clear ? 'Back to the RCA text' : 'Saved'); onSaved(); } catch (e) { setMsg(`Not saved: ${e.message}`); }
+  };
+  const box = 'w-full rounded-md border border-slate-300 px-1.5 py-1 text-fs-12';
+  return (
+    <tr className="align-top" data-testid={`capa-row-${t.sr}`}>
+      <td className={`${td} text-center font-bold`}>{t.sr}</td>
+      <td className={`${td} font-bold`} style={{ minWidth: 130 }}>{t.defect}<span className="block text-fs-11 font-normal text-slate-500">{nf(t.qty)} pcs · {pc1(t.share)}</span>
+        {t.capa.fromRca ? <span className="mt-1 inline-block rounded bg-sky-50 px-1 text-fs-11 font-bold text-sky-800">from RCA</span> : <span className="mt-1 inline-block rounded bg-amber-50 px-1 text-fs-11 font-bold text-amber-800">no RCA written</span>}
+        {t.capa.edited && <span className="ml-1 mt-1 inline-block rounded bg-emerald-50 px-1 text-fs-11 font-bold text-emerald-800">edited</span>}</td>
+      {months.map((m) => <td key={m.key} className={`${td} text-right font-mono`}>{t.pctByMonth[m.key] == null ? '—' : pc2(t.pctByMonth[m.key])}</td>)}
+      <td className={td} style={{ minWidth: 240 }}><textarea rows={5} disabled={!canEdit} value={f.cause} onChange={(e) => setF({ ...f, cause: e.target.value })} className={box} aria-label={`Cause of ${t.defect}`} /></td>
+      <td className={td} style={{ minWidth: 260 }}><textarea rows={5} disabled={!canEdit} value={f.action} onChange={(e) => setF({ ...f, action: e.target.value })} className={box} aria-label={`Action of ${t.defect}`} /></td>
+      <td className={`${td} text-center`}>{t.capa.photos.length ? <span className="inline-flex items-center gap-1 text-fs-12 text-slate-700"><ImageIcon size={13} aria-hidden />{t.capa.photos.map((p) => p.tag || 'photo').join(' + ')}</span> : <span className="text-fs-11 text-slate-400">no photo in the RCA</span>}</td>
+      <td className={td} style={{ minWidth: 110 }}><input disabled={!canEdit} value={f.resp} onChange={(e) => setF({ ...f, resp: e.target.value })} className={box} aria-label={`Responsibility of ${t.defect}`} /></td>
+      <td className={td} style={{ minWidth: 120 }}><input disabled={!canEdit} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} className={box} aria-label={`Status of ${t.defect}`} />
+        {canEdit && <div className="mt-1 flex flex-wrap gap-1">
+          <button type="button" disabled={!dirty} onClick={() => save(false)} className="inline-flex h-7 items-center gap-1 rounded-md bg-[#1F3864] px-2 text-fs-11 font-bold text-white disabled:opacity-40"><Save size={12} />Save</button>
+          {t.capa.edited && <button type="button" onClick={() => save(true)} className="h-7 rounded-md border border-slate-300 px-2 text-fs-11 font-bold text-slate-700">RCA text</button>}
+        </div>}
+        {msg && <span className="mt-1 block text-fs-11 text-slate-500">{msg}</span>}</td>
+    </tr>
+  );
+}
+
+export default function MonthlyCapaPage() {
+  const ALL = useOleLines();
+  const me = useAuth() || {};
+  const canEdit = me.role && me.role !== 'tv' && me.role !== 'view';
+  const today = serverToday();
+  const thisM = today.slice(0, 7);
+  const [fromM, setFromM] = useState(monthShift(thisM, -4));
+  const [toM, setToM] = useState(monthShift(thisM, -1));
+  const [cats, setCats] = useState(CAPA_DEFAULT_CATS);
+  const [run, setRun] = useState(null);   // { from, to, n }
+  const [ctx, setCtx] = useState(null);
+  const [err, setErr] = useState('');
+  const [edits, setEdits] = useState({});
+  const [busy, setBusy] = useState('');
+  const loadEdits = () => api.capaMonth().then((j) => setEdits(j?.doc?.edits || {})).catch(() => {});
+  useEffect(() => { loadEdits(); }, []);
+
+  const from = `${fromM}-01`, to = toM >= thisM ? today : lastDay(toM);
+  const make = () => { setErr(''); if (fromM > toM) { setErr('"From" month is after "To" month'); return; } setCtx(null); setRun({ from, to, n: (run?.n || 0) + 1 }); };
+  useEffect(() => { make(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const M = useMemo(() => {
+    if (!ctx || !run) return null;
+    const stations = ctx.D.ent.reasons?.station || [];
+    const sheet = reworkSheet({ entries: ctx.D.ent.entries || {}, start: run.from, end: run.to, ids: ALL, stations, kinds: ['rework', 'reject'] }).rows;
+    return monthlyCapa({ days: ctx.R.days, ids: ALL, stations: stationsFor(stations, ALL, { all: true }), sheet, rca: ctx.D.ent.rca || {}, from: run.from, to: run.to, cats, edits });
+  }, [ctx, run, cats.join(), edits, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const ppt = async () => {
+    if (!M) return;
+    setBusy('Making the PowerPoint…');
+    try {
+      const { capaDeck, capaFileName } = await import('../utils/capaPpt');
+      const blob = await capaDeck(M, { fileUrl: (id) => api.fileUrl(id) });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = capaFileName(M); document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      setBusy('');
+    } catch (e) { setBusy(''); setErr(`PowerPoint could not be made: ${e.message}`); }
+  };
+  const months = M?.months || monthsOf(from, to);
+  const allCats = [...new Set([...CAPA_CATS, ...(M?.defects.cats.map((c) => c.cat) || [])])].filter((c) => c !== 'Not set');
+
+  return (
+    <div className="flex flex-col gap-3 p-3" data-testid="capamonth">
+      {run && <OleSource key={`${run.from}|${run.to}|${run.n}`} start={run.from} end={run.to} ids={ALL} onReady={(c, e) => { if (c) setCtx(c); if (e) setErr(`Data could not be read: ${e}`); }} />}
+      <div className={`${card} flex flex-wrap items-center gap-2`}>
+        <ClipboardCheck size={20} className="text-[#1F3864]" aria-hidden />
+        <div className="mr-2">
+          <b className="block text-fs-17 text-[#16324F]">Monthly CAPA — Top defect action</b>
+          <span className="text-fs-12 text-slate-500">RTY trend · IPQC defects · Pareto, top 5 and CAPA sheet of every category · the PowerPoint of the plant</span>
+        </div>
+        <span className="inline-flex items-center gap-1 text-fs-12">
+          <input type="month" value={fromM} max={toM} onChange={(e) => e.target.value && setFromM(e.target.value)} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="From month" />
+          –<input type="month" value={toM} min={fromM} max={thisM} onChange={(e) => e.target.value && setToM(e.target.value)} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="To month" />
+        </span>
+        <button type="button" onClick={make} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700" data-testid="capa-make"><RefreshCw size={13} className={run && !ctx ? 'animate-spin' : ''} /> Show {periodLabel(monthsOf(from, to))}</button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <button type="button" disabled={!M || !!busy} onClick={ppt} data-lp-xl="keep" data-testid="capa-ppt" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#C55A11] px-3 text-fs-13 font-bold text-white disabled:opacity-40"><Download size={14} /> Download PPT</button>
+        </div>
+      </div>
+      <div className={`${card} flex flex-wrap items-center gap-2`}>
+        <span className="text-fs-12 font-bold text-slate-600">Categories in the deck:</span>
+        {allCats.map((c) => <label key={c} className="inline-flex items-center gap-1 text-fs-12"><input type="checkbox" checked={cats.includes(c)} onChange={(e) => setCats(e.target.checked ? [...cats, c] : cats.filter((x) => x !== c))} />{c}</label>)}
+        <span className="ml-auto text-fs-12 text-slate-500">{busy || (run && !ctx ? `Reading ${periodLabel(monthsOf(run.from, run.to))}…` : M ? `${M.period} · ${M.sections.length} categories · ${3 * M.sections.length + 2} slides` : '')}</span>
+      </div>
+      {err && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
+
+      {M && (<>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
+          {[['Production', nf(M.rty.prod)], ['Production-weighted RTY', M.rty.rty == null ? '—' : pc2(M.rty.rty)], ['RTY target', `${M.rty.target.toFixed(2)}%`], ['Months above target', `${M.rty.above} / ${M.rty.byMonth.filter((x) => x.rty != null).length}`], ['Defects', nf(M.defects.total)], ...M.defects.cats.slice(0, 3).map((c) => [c.cat, `${nf(c.qty)} · ${pc1(c.share)}`])].map(([k, v]) => (
+            <div key={k} className={card}><span className="block text-fs-11 font-bold uppercase text-slate-500">{k}</span><b className="font-mono text-fs-20 text-[#1F3864]">{v}</b></div>))}
+        </div>
+
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))' }}>
+          <div className={card}>
+            <b className="mb-2 block text-fs-14 text-[#1F3864]">Line-wise monthly RTY</b>
+            <table className="w-full border-collapse"><thead><tr>{['Month', 'Line', 'Production', 'RTY'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
+              <tbody>{M.rty.byLine.map((x) => <tr key={`${x.month}|${x.line}`}><td className={td}>{x.label}</td><td className={td}>{x.name}</td><td className={`${td} text-right font-mono`}>{nf(x.prod)}</td><td className={`${td} text-right font-mono`} style={{ color: x.rty != null && x.rty * 100 < M.rty.target ? '#B91C1C' : '#0E6E2E' }}>{x.rty == null ? '—' : pc2(x.rty)}</td></tr>)}</tbody></table>
+          </div>
+          <div className={card}>
+            <b className="mb-2 block text-fs-14 text-[#1F3864]">IPQC defects by category and month</b>
+            <table className="w-full border-collapse"><thead><tr><th className={th} style={TH}>Category</th>{M.months.map((m) => <th key={m.key} className={th} style={TH}>{m.short}</th>)}<th className={th} style={TH}>Total</th><th className={th} style={TH}>Share</th></tr></thead>
+              <tbody>{M.defects.cats.map((c) => <tr key={c.cat}><td className={`${td} font-bold`}>{c.cat}</td>{M.defects.byMonthCat.map((m) => <td key={m.month} className={`${td} text-right font-mono`}>{nf(m[c.cat] || 0)}</td>)}<td className={`${td} text-right font-mono font-bold`}>{nf(c.qty)}</td><td className={`${td} text-right font-mono`}>{pc1(c.share)}</td></tr>)}</tbody></table>
+            <div className="mt-2 flex flex-col gap-1.5">{M.defects.insights.map((x) => <div key={x.title} style={{ borderLeft: '3px solid #2E75B6' }} className="pl-2"><b className="block text-fs-12 text-[#1F3864]">{x.title}</b><span className="text-fs-12 text-slate-700">{x.text}</span></div>)}</div>
+          </div>
+        </div>
+
+        {M.sections.map((S) => (
+          <div key={S.cat} className={card} data-testid={`capa-sec-${S.cat}`}>
+            <b className="block text-fs-15 text-[#1F3864]">{S.cat} — {nf(S.total)} defects · {S.typeCount} types · top {S.k80.n} make {pc1(S.k80.share)}</b>
+            <div className="mt-2 grid gap-3" style={{ gridTemplateColumns: 'minmax(260px, 1fr) minmax(420px, 2fr)' }}>
+              <table className="w-full border-collapse self-start"><thead><tr>{['Defect', 'Qty', 'Share', 'Cum.'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
+                <tbody>{[...S.pareto, ...(S.others ? [S.others] : [])].map((p) => <tr key={p.defect}><td className={td}>{p.defect}</td><td className={`${td} text-right font-mono`}>{nf(p.qty)}</td><td className={`${td} text-right font-mono`}>{pc1(p.share)}</td><td className={`${td} text-right font-mono text-slate-500`}>{pc0(p.cum)}</td></tr>)}</tbody></table>
+              <table className="w-full border-collapse self-start"><thead><tr>{['#', 'Top defect', 'Qty', ...M.months.map((m) => m.short), 'Main root cause', 'Main action', 'Worst line'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
+                <tbody>{S.top.map((t) => <tr key={t.key}><td className={td}>{t.sr}</td><td className={`${td} font-bold`}>{t.defect}</td><td className={`${td} text-right font-mono`}>{nf(t.qty)}</td>{M.months.map((m) => <td key={m.key} className={`${td} text-right font-mono`}>{nf(t.byMonth[m.key])}</td>)}<td className={td}>{t.cause.name} ({pc0(t.cause.share)})</td><td className={td}>{t.action.name} ({pc0(t.action.share)})</td><td className={td}>{t.worst.name} ({pc0(t.worst.share)})</td></tr>)}</tbody></table>
+            </div>
+            <b className="mt-3 block text-fs-13 text-[#1F3864]">CAPA sheet — {S.cat} (goes into the PPT)</b>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse"><thead><tr>{['S.no', 'Defect', ...M.months.map((m) => `${m.short} %`), 'Cause (why-why)', 'Action', 'Improvement', 'Resp.', 'Status / date'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
+                <tbody>{S.top.map((t) => <CapaRow key={t.key} t={t} cat={S.cat} months={M.months} canEdit={canEdit} onSaved={loadEdits} />)}</tbody></table>
+            </div>
+          </div>
+        ))}
+        {!M.sections.length && <div className={`${card} text-fs-13 text-slate-500`}>No defect of the chosen categories in {M.period}.</div>}
+      </>)}
+    </div>
+  );
+}

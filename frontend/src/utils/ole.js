@@ -318,7 +318,11 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
   // 26-11-2026 (plant): the target of an hour is for its RUN time — the plan of the working minutes × run ÷ planned (idle
   // minutes out): a stopped line is Availability loss only, Performance = pieces ÷ the pieces the run time could make
   const runPlan = (r, hp) => (CFG.pMode === 'run' && r.plannedMin > 0 ? Math.round((hp * Math.max(0, r.actualMin)) / r.plannedMin) : hp);   // 'plan': the shift plan as it is
-  if (plan) out = out.map((r) => (plan.byHour[r.hour] ? oleOf({ ...r, planQty: runPlan(r, plan.byHour[r.hour]), shiftPlanQty: plan.byHour[r.hour] }) : r));   // the hour's P from its plan too
+  // 14-12-2026 (plant: "Plant Efficiency ka target Hourly Analysis se match ho"): the shift plan shown as Plan Target Qty
+  // counts the last hour in full, as Hourly Analysis and its Target row do (a finished day: every hour with production in
+  // full; today: up to now) — the day's time still ends at the last scan for Availability / the run-time target (planQty)
+  const full = closed ? null : (nowMin == null && endMin != null ? dayPlanOf({ rows: out, targets, shift: shift || SHIFT_PLANT, endMin: null }) : plan);
+  if (plan) out = out.map((r) => (plan.byHour[r.hour] || full?.byHour[r.hour] ? oleOf({ ...r, planQty: plan.byHour[r.hour] ? runPlan(r, plan.byHour[r.hour]) : 0, shiftPlanQty: full?.byHour[r.hour] ?? plan.byHour[r.hour] ?? 0 }) : r));   // the hour's P from its plan too
   // 01-12-2026 (plant): an extra hour (before / after the shift) has no plan of its own — its target is the pieces it
   // made, so pieces made before 09:00 neither lift nor pull Performance, Achieved and Short / Excess of the day
   // 08-12-2026 (plant): 08:00–09:00 has NO target at all (not "target = its pieces") — its pieces stay in Actual Qty and

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { monthlyCapa, monthsOf, periodLabel, capaFromRca, fyOf } from '../src/utils/monthlyCapa';
 
 // 14-12-2026: the plant's Top Defect Action deck — RTY by month and line, defects by category, Pareto, top 5, CAPA text
-const prodRow = (hour, qty) => ({ hour, qty, models: [{ mmId: 1, model: 'A', quantity: qty }], e: { rejects: [], rework: [], stops: [], losses: [] } });
+const prodRow = (hour, qty) => ({ hour, qty, models: [{ mmId: 1, model: 'A', quantity: qty }], e: {} });
 const day = (date, qty) => ({ date, byLine: { 1: { ok: true, rows: [prodRow(10, qty)] }, 2: { ok: true, rows: [prodRow(10, qty)] } } });
 const r = (date, line, cat, defect, total, cause = '', action = '') => ({ date, line: String(line), cat, defect, total, cause, action, kind: 'rework' });
 
@@ -25,6 +25,9 @@ describe('Monthly CAPA', () => {
     const M = monthlyCapa({ days, ids: ['1', '2'], sheet, from: '2026-10-01', to: '2026-11-30', cats: ['Moulding', 'Process', 'Part'] });
     expect(M.rty.prod).toBe(3000);
     expect(M.rty.byMonth.map((x) => x.prod)).toEqual([1000, 2000]);
+    // RTY = 1 − defects ÷ production; Oct line 2 has no quality entry → no RTY (not 100 %)
+    expect(M.rty.byLine.map((x) => [x.month, x.line, x.rty])).toEqual([['2026-10', '1', 1 - 30 / 500], ['2026-10', '2', null], ['2026-11', '1', 1 - 15 / 1000], ['2026-11', '2', 1 - 30 / 1000]]);
+    expect(M.rty.byMonth[0].rty).toBeCloseTo(1 - 30 / 500, 9);
     expect(M.defects.total).toBe(75);
     expect(M.defects.cats.map((c) => [c.cat, c.qty])).toEqual([['Moulding', 60], ['Process', 15]]);
     expect(M.sections.map((s) => s.cat)).toEqual(['Moulding', 'Process']);   // Part: no defect → no slides

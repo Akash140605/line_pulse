@@ -64,6 +64,7 @@ export const PAGES = [
   { id: 'idleday', label: 'Daily CAPA — idle time', icon: ClipboardList, color: 'text-sky-300' },
   { id: 'capatrack', label: 'CAPA loop & follow-up', icon: ListChecks, color: 'text-sky-300' },
   { id: 'capamonth', label: 'Monthly CAPA (PPT)', icon: ClipboardCheck, color: 'text-sky-300' },   // 14-12-2026: Top defect action deck
+  { id: 'fpaaudit', label: 'FPA / LPA audit', icon: ClipboardList, color: 'text-sky-300' },   // 14-12-2026: Process audit check sheet
   { id: 'capaverify', label: 'CAPA verification', icon: BadgeCheck, color: 'text-sky-300' },
   { id: 'entrydash', label: 'Entry dashboard', icon: ListChecks, color: 'text-sky-300' },
   { id: 'lossan', label: 'Loss analysis', icon: BarChart3, color: 'text-sky-300' },

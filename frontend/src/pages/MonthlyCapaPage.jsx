@@ -69,6 +69,7 @@ export default function MonthlyCapaPage() {
   const [err, setErr] = useState('');
   const [edits, setEdits] = useState({});
   const [busy, setBusy] = useState('');
+  const [tab, setTab] = useState('overview');   // 14-12-2026 (plant: "upar tab de do, category wise fill kar sake")
   const loadEdits = () => api.capaMonth().then((j) => setEdits(j?.doc?.edits || {})).catch(() => {});
   useEffect(() => { loadEdits(); }, []);
 
@@ -123,6 +124,19 @@ export default function MonthlyCapaPage() {
       {err && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
 
       {M && (<>
+        <div role="tablist" aria-label="Deck part" className="sticky top-0 z-20 flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm" data-testid="capa-tabs">
+          {[['overview', 'Overview · RTY & defects', null], ...M.sections.map((S) => [S.cat, S.cat, S])].map(([k, label, S]) => {
+            const on = (M.sections.some((x) => x.cat === tab) ? tab : 'overview') === k;
+            const open = S ? S.top.filter((t) => !t.capa.cause || !t.capa.action).length : 0;
+            return <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setTab(k)} data-testid={`capa-tab-${k}`}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold ${on ? 'bg-[#1F3864] text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
+              {label}{S && <span className="rounded px-1 text-fs-11" style={{ background: on ? 'rgba(255,255,255,.2)' : '#E2E8F0' }}>{nf(S.total)}</span>}
+              {S && open > 0 && <span className="rounded px-1 text-fs-11" style={{ background: '#F59E0B', color: '#fff' }} title="top defects without cause / action">{open} to fill</span>}</button>;
+          })}
+        </div>
+        {M.defects.byMonth.some((x) => x.prod > 0 && x.def === 0) && <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-fs-12 font-semibold text-amber-900">
+          No rework / rejection entry in Dixon MES for {M.defects.byMonth.filter((x) => x.prod > 0 && x.def === 0).map((x) => x.label).join(', ')} — RTY and defects of {M.defects.byMonth.filter((x) => x.prod > 0 && x.def === 0).length > 1 ? 'these months' : 'this month'} stay empty. The admin can bring them in from the plant's Line Rejection MIS: Quality entry → Import rework sheet.</div>}
+        {!M.sections.some((x) => x.cat === tab) && (<>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
           {[['Production', nf(M.rty.prod)], ['Production-weighted RTY', M.rty.rty == null ? '—' : pc2(M.rty.rty)], ['RTY target', `${M.rty.target.toFixed(2)}%`], ['Months above target', `${M.rty.above} / ${M.rty.byMonth.filter((x) => x.rty != null).length}`], ['Defects', nf(M.defects.total)], ...M.defects.cats.slice(0, 3).map((c) => [c.cat, `${nf(c.qty)} · ${pc1(c.share)}`])].map(([k, v]) => (
             <div key={k} className={card}><span className="block text-fs-11 font-bold uppercase text-slate-500">{k}</span><b className="font-mono text-fs-20 text-[#1F3864]">{v}</b></div>))}
@@ -132,7 +146,7 @@ export default function MonthlyCapaPage() {
           <div className={card}>
             <b className="mb-2 block text-fs-14 text-[#1F3864]">Line-wise monthly RTY</b>
             <table className="w-full border-collapse"><thead><tr>{['Month', 'Line', 'Production', 'RTY'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
-              <tbody>{M.rty.byLine.map((x) => <tr key={`${x.month}|${x.line}`}><td className={td}>{x.label}</td><td className={td}>{x.name}</td><td className={`${td} text-right font-mono`}>{nf(x.prod)}</td><td className={`${td} text-right font-mono`} style={{ color: x.rty != null && x.rty * 100 < M.rty.target ? '#B91C1C' : '#0E6E2E' }}>{x.rty == null ? '—' : pc2(x.rty)}</td></tr>)}</tbody></table>
+              <tbody>{M.rty.byLine.map((x) => <tr key={`${x.month}|${x.line}`}><td className={td}>{x.label}</td><td className={td}>{x.name}</td><td className={`${td} text-right font-mono`}>{nf(x.prod)}</td><td className={`${td} text-right font-mono`} style={{ color: x.rty != null && x.rty * 100 < M.rty.target ? '#B91C1C' : '#0E6E2E' }}>{x.rty == null ? 'no entry' : pc2(x.rty)}</td></tr>)}</tbody></table>
           </div>
           <div className={card}>
             <b className="mb-2 block text-fs-14 text-[#1F3864]">IPQC defects by category and month</b>
@@ -142,19 +156,21 @@ export default function MonthlyCapaPage() {
           </div>
         </div>
 
-        {M.sections.map((S) => (
+        </>)}
+        {M.sections.filter((S) => S.cat === tab).map((S) => (
           <div key={S.cat} className={card} data-testid={`capa-sec-${S.cat}`}>
             <b className="block text-fs-15 text-[#1F3864]">{S.cat} — {nf(S.total)} defects · {S.typeCount} types · top {S.k80.n} make {pc1(S.k80.share)}</b>
-            <div className="mt-2 grid gap-3" style={{ gridTemplateColumns: 'minmax(260px, 1fr) minmax(420px, 2fr)' }}>
+            <b className="mt-2 block text-fs-13 text-[#1F3864]">CAPA sheet — {S.cat} · fill cause, action, resp. and status of each top defect (goes into the PPT)</b>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse"><thead><tr>{['S.no', 'Defect', ...M.months.map((m) => `${m.short} %`), 'Cause (why-why)', 'Action', 'Improvement', 'Resp.', 'Status / date'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
+                <tbody>{S.top.map((t) => <CapaRow key={t.key} t={t} cat={S.cat} months={M.months} canEdit={canEdit} onSaved={loadEdits} />)}</tbody></table>
+            </div>
+            <b className="mt-4 block text-fs-13 text-[#1F3864]">Pareto and top {S.top.length}</b>
+            <div className="mt-4 grid gap-3" style={{ gridTemplateColumns: 'minmax(260px, 1fr) minmax(420px, 2fr)' }}>
               <table className="w-full border-collapse self-start"><thead><tr>{['Defect', 'Qty', 'Share', 'Cum.'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
                 <tbody>{[...S.pareto, ...(S.others ? [S.others] : [])].map((p) => <tr key={p.defect}><td className={td}>{p.defect}</td><td className={`${td} text-right font-mono`}>{nf(p.qty)}</td><td className={`${td} text-right font-mono`}>{pc1(p.share)}</td><td className={`${td} text-right font-mono text-slate-500`}>{pc0(p.cum)}</td></tr>)}</tbody></table>
               <table className="w-full border-collapse self-start"><thead><tr>{['#', 'Top defect', 'Qty', ...M.months.map((m) => m.short), 'Main root cause', 'Main action', 'Worst line'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
                 <tbody>{S.top.map((t) => <tr key={t.key}><td className={td}>{t.sr}</td><td className={`${td} font-bold`}>{t.defect}</td><td className={`${td} text-right font-mono`}>{nf(t.qty)}</td>{M.months.map((m) => <td key={m.key} className={`${td} text-right font-mono`}>{nf(t.byMonth[m.key])}</td>)}<td className={td}>{t.cause.name} ({pc0(t.cause.share)})</td><td className={td}>{t.action.name} ({pc0(t.action.share)})</td><td className={td}>{t.worst.name} ({pc0(t.worst.share)})</td></tr>)}</tbody></table>
-            </div>
-            <b className="mt-3 block text-fs-13 text-[#1F3864]">CAPA sheet — {S.cat} (goes into the PPT)</b>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse"><thead><tr>{['S.no', 'Defect', ...M.months.map((m) => `${m.short} %`), 'Cause (why-why)', 'Action', 'Improvement', 'Resp.', 'Status / date'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
-                <tbody>{S.top.map((t) => <CapaRow key={t.key} t={t} cat={S.cat} months={M.months} canEdit={canEdit} onSaved={loadEdits} />)}</tbody></table>
             </div>
           </div>
         ))}

@@ -1,7 +1,7 @@
 /**
  * Monthly CAPA (14-12-2026, plant: "yse ppt generate ho proper or monthly capa ka tab bnao") — the plant's
  * "Top Defect Action" deck from Dixon MES data, month by month:
- *   1  RTY performance trend        production and RTY of every month and line (RTY = utils/ole.js qualityOf, the Quality pages')
+ *   1  RTY performance trend        production and RTY of every month and line (RTY = 1 − defects ÷ production, as the plant's deck)
  *   2  IPQC defect summary          defects (rework + rejection rows of the Loss / Quality entry) by category and month
  *   per category (Moulding, Process, Part … as chosen):
  *      Pareto                       its defect types, most first, to ~80 % (6 … 12 rows) + Others
@@ -10,7 +10,6 @@
  * Cause / action / owner / status come from the RCA register of the defect (the newest, fullest one) and can be overwritten
  * on the page (store 'capa_month', key "cat|DEFECT").
  */
-import { qualityOf } from './ole';
 import { lineName } from './reworkReport';
 
 export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -90,15 +89,19 @@ export function monthlyCapa({ days = [], ids = [], stations = [], sheet = [], rc
   const mk = (d) => d.slice(0, 7);
   const lineIds = ids.map(String);
 
-  // ── production and RTY of every month and line
-  const prodRows = (m, l) => days.filter((d) => mk(d.date) === m && d.date >= from && d.date <= to)
-    .flatMap((d) => (l ? [l] : lineIds).flatMap((x) => (d.byLine?.[x]?.ok !== false ? (d.byLine?.[x]?.rows || []) : []).filter((r) => !r.closed && !r.future).map((r) => ({ ...r, line: x, date: d.date }))));
+  // ── production and RTY of every month and line (14-12-2026, as the plant's deck: RTY = 1 − defects ÷ production; a
+  //    line-month with no quality entry at all has no RTY — not 100 %)
+  const prodOf = (m, l) => days.filter((d) => mk(d.date) === m && d.date >= from && d.date <= to)
+    .reduce((a, d) => a + (d.byLine?.[l]?.ok !== false ? (d.byLine?.[l]?.rows || []) : []).filter((r) => !r.closed && !r.future).reduce((b, r) => b + (r.qty || 0), 0), 0);
+  const defRows = (sheet || []).filter((r) => r.date >= from && r.date <= to && r.total > 0);
   const rtyLine = [];
   for (const m of months) for (const l of lineIds) {
-    const q = qualityOf(prodRows(m.key, l), stations);
-    if (q.qty > 0) rtyLine.push({ month: m.key, label: m.label, line: l, name: lineName(l), prod: q.qty, rty: q.rty });
+    const prod = prodOf(m.key, l);
+    const R0 = defRows.filter((r) => String(r.line) === l && mk(r.date) === m.key);
+    const def = R0.reduce((a, r) => a + r.total, 0);
+    if (prod > 0) rtyLine.push({ month: m.key, label: m.label, line: l, name: lineName(l), prod, def, rty: R0.length ? Math.max(0, 1 - def / prod) : null });
   }
-  const wRty = (list) => { const p = list.reduce((a, x) => a + x.prod, 0); return p > 0 ? list.reduce((a, x) => a + (x.rty ?? 1) * x.prod, 0) / p : null; };
+  const wRty = (list) => { const L = list.filter((x) => x.rty != null); const p = L.reduce((a, x) => a + x.prod, 0); return p > 0 ? L.reduce((a, x) => a + x.rty * x.prod, 0) / p : null; };
   const rtyMonth = months.map((m) => { const L = rtyLine.filter((x) => x.month === m.key); return { month: m.key, label: m.label, short: m.short, prod: L.reduce((a, x) => a + x.prod, 0), rty: wRty(L) }; });
   const prodAll = rtyMonth.reduce((a, x) => a + x.prod, 0);
   const rtyAll = wRty(rtyLine);

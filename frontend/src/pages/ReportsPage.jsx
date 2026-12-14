@@ -151,7 +151,8 @@ export default function ReportsPage() {
     try { return rep.rows(rep.hpr ? { ...ctx, H: hprData } : rep.kpi ? { ...ctx, K: kpiData } : rep.rwk ? { ...ctx, W: rwkData } : rep.mis ? { ...ctx, M: misD } : rep.dpr ? { ...ctx, P: dprD } : rep.srl ? { ...ctx, B: srlD } : rep.cust ? { ...ctx, C: custD } : ctx); } catch (e) { return []; }
   }, [ctx, made, rid, auto, hprData, kpiData, rwkData, misD, dprD, custD]); // eslint-disable-line react-hooks/exhaustive-deps
   const cols = rep.cols.filter((c) => on.includes(c[0]));
-  const val = cellVal;
+  // 14-12-2026: a decimal column shows 1.52, not 1.5191545574636725 (preview and CSV; the Excel cell keeps the full value with its format)
+  const val = (c, r) => { const v = cellVal(c, r); return typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v; };
   const title = `${rep.name} · ${rep.src === 'ole' ? `${dmy(made?.from)} to ${dmy(made?.to)} · ` : ''}${(made?.lines || []).length === ALL.length ? 'All lines' : (made?.lines || []).map((l) => `Line ${l}`).join(', ')}`;
   const fileBase = `${rep.name.replace(/[^A-Za-z0-9 &-]/g, '').replace(/\s+/g, ' ').trim()} ${rep.src === 'ole' ? `${made?.from} to ${made?.to}` : today}`;
 
@@ -252,7 +253,7 @@ export default function ReportsPage() {
               </select></label>}
             {rep.cust && custD && <span className="rounded bg-sky-50 px-2 py-0.5 text-fs-12 font-bold text-sky-800">Summery + {custD.customers.length} customer sheets · {custD.total.toLocaleString('en-IN')} qty</span>}
             <div className="ml-auto flex gap-2">
-              <button type="button" onClick={excel} disabled={!rows.length || !cols.length} className={`${btn} border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Download size={15} />Excel</button>
+              <button type="button" onClick={excel} disabled={!rows.length || !cols.length} data-lp-xl="keep" title="Download as an Excel file (formatted)" data-testid="rep-excel" className={`${btn} border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800`}><Download size={15} />Excel</button>
               <button type="button" onClick={csv} disabled={!rows.length || !cols.length} className={`${btn} border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}><FileText size={15} />CSV</button>
               {rep.dpr && dprD && <button type="button" onClick={printDpr} disabled={!dprD.length} className={`${btn} border-slate-300 bg-white text-slate-800 hover:bg-slate-50`} data-testid="dpr-print"><Printer size={15} />Print</button>}
             </div>

@@ -20,6 +20,7 @@ export const PAGES = [
   { id: 'schedadh', label: 'Schedule adherence', icon: CalendarCheck, color: 'text-sky-300' },
   { id: 'firsthour', label: 'First hour production', icon: Clock, color: 'text-sky-300' },
   // 05-12-2026: the KPI menu — the 38 KPIs of the plant's list, one page per area (each KPI a part of its page)
+  { id: 'kpiall', label: 'KPI Overview (7 areas)', icon: LayoutGrid, color: 'text-sky-300' },   // 14-12-2026
   { id: 'kpiprod', label: 'KPI · Production', icon: Boxes, color: 'text-sky-300' },
   { id: 'kpiline', label: 'KPI · Line performance', icon: Gauge, color: 'text-sky-300' },
   { id: 'kpiqual', label: 'KPI · Quality', icon: ShieldCheck, color: 'text-sky-300' },

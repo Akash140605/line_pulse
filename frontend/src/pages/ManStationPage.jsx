@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, Download, Minus, Plus, Save, Search, UserRound } from 'lucide-react';
+import { Copy, Download, Minus, Plus, Save, Search } from 'lucide-react';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { nf, useOleLines } from '../components/OleParts';
@@ -45,6 +45,10 @@ export default function ManStationPage() {
   const [count, setCount] = useState({});
   const [ops, setOps] = useState({});      // station code → [{ name, code }]
   const [find, setFind] = useState('');
+  // 14-12-2026 (plant: "isko or easy to fill kro"): a quick list (one row per station, Enter → next box) or cards; area chips; show only short / not named
+  const [view, setView] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 900 ? 'cards' : 'list'));
+  const [zone, setZone] = useState('all');
+  const [only, setOnly] = useState('all');   // all · short · noname
   const [saved, setSaved] = useState([]);   // the day's per-station entries of the line
   const [msg, setMsg] = useState('');
   const [rng, setRng] = useState({ from: shiftDays(today, -13), to: today });
@@ -136,41 +140,92 @@ export default function ManStationPage() {
           {saved.length > 0 && <span className="mt-1 block text-fs-12 text-emerald-800">Saved already for this day — change and save again.</span>}
         </div>
         {!st.length && <div className={card}><b className="text-fs-14 text-[#1F3864]">No station is set up for Line {line}</b><span className="block text-fs-13 text-slate-600">{isAdmin ? 'Open "Stations & std manpower" and add the stations with their standard manpower.' : 'The admin adds the stations (Stations & std manpower).'}</span></div>}
-        {st.length > 0 && (
-          <div className={`${card} flex flex-wrap items-center gap-2`}>
-            <label className="flex min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-slate-300 px-2.5"><Search size={15} className="text-slate-400" aria-hidden />
-              <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a station, operator or punch code" className="h-9 w-full text-fs-13 outline-none" aria-label="Find" data-testid="mps-find" /></label>
-            {canFill && <button type="button" onClick={copyPrev} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-50" data-testid="mps-copy"><Copy size={14} /> Copy the day before</button>}
-            <span className="text-fs-12 text-slate-500">{Object.values(ops).reduce((a, l) => a + l.filter((o) => o.name || o.code).length, 0)} operators named of {act}</span>
-          </div>)}
+        {st.length > 0 && (() => {
+          const zonesAll = [...new Set(st.map((x) => x.zone || ''))];
+          const named = (x) => (ops[x.code] || []).slice(0, Number(count[x.code]) || 0).filter((o) => o.name || o.code).length;
+          const totNamed = st.reduce((a2, x) => a2 + named(x), 0);
+          const chip = (on) => `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-fs-12 font-bold ${on ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`;
+          return (
+          <div className={`${card} flex flex-col gap-2`} data-testid="mps-tools">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-slate-300 px-2.5"><Search size={15} className="text-slate-400" aria-hidden />
+                <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a station, operator or punch code" className="h-9 w-full text-fs-13 outline-none" aria-label="Find" data-testid="mps-find" /></label>
+              <span className="inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="View">
+                {[['list', 'Quick list'], ['cards', 'Cards']].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={`h-9 px-3 text-fs-12 font-bold ${view === k ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700'}`} style={view === k ? { background: '#1F3864', color: '#fff' } : undefined} data-testid={`mps-view-${k}`}>{l}</button>)}
+              </span>
+              {canFill && <button type="button" onClick={copyPrev} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-50" data-testid="mps-copy"><Copy size={14} /> Copy the day before</button>}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {zonesAll.length > 1 && [['all', `All areas · ${st.length}`], ...zonesAll.map((z) => [z, `${z || 'Other'} · ${st.filter((x) => (x.zone || '') === z).length}`])].map(([k, l]) => (
+                <button key={k || '-'} type="button" onClick={() => setZone(k)} className={chip(zone === k)} style={zone === k ? { background: '#1F3864', color: '#fff' } : undefined} data-testid={`mps-zone-${k || 'other'}`}>{l}</button>))}
+              <span className="mx-1 h-5 w-px bg-slate-200" />
+              {[['all', 'Every station'], ['short', `Short / over · ${st.filter((x) => (Number(count[x.code]) || 0) !== (Number(x.stdMan) || 0)).length}`], ['noname', `Names missing · ${st.filter((x) => named(x) < (Number(count[x.code]) || 0)).length}`]].map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setOnly(k)} className={chip(only === k)} style={only === k ? { background: '#1F3864', color: '#fff' } : undefined} data-testid={`mps-only-${k}`}>{l}</button>))}
+              <span className="ml-auto flex items-center gap-2 text-fs-12 text-slate-600"><span className="h-2 w-28 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full" style={{ width: `${act ? Math.round((totNamed / act) * 100) : 0}%`, background: '#2563EB' }} /></span>{totNamed} of {act} people named</span>
+            </div>
+          </div>); })()}
         {(() => {
           const q = find.trim().toLowerCase();
-          const shown = st.filter((s) => !q || `${s.code} ${s.name} ${s.zone || ''} ${(ops[s.code] || []).map((o) => `${o.name} ${o.code}`).join(' ')}`.toLowerCase().includes(q));
-          const zones = [...new Set(shown.map((s) => s.zone || ''))];
-          if (q && !shown.length) return <div className={`${card} text-fs-13 text-slate-500`}>No station or operator matches “{find}”.</div>;
-          return zones.map((z) => { const list = shown.filter((s) => (s.zone || '') === z); const zs = list.reduce((a, s) => a + (Number(s.stdMan) || 0), 0), za = list.reduce((a, s) => a + (Number(count[s.code]) || 0), 0); return (
+          const named = (x) => (ops[x.code] || []).slice(0, Number(count[x.code]) || 0).filter((o) => o.name || o.code).length;
+          const shown = st.filter((x) => (zone === 'all' || (x.zone || '') === zone)
+            && (only === 'all' || (only === 'short' ? (Number(count[x.code]) || 0) !== (Number(x.stdMan) || 0) : named(x) < (Number(count[x.code]) || 0)))
+            && (!q || `${x.code} ${x.name} ${x.zone || ''} ${(ops[x.code] || []).map((o) => `${o.name} ${o.code}`).join(' ')}`.toLowerCase().includes(q)));
+          if (st.length && !shown.length) return <div className={`${card} text-fs-13 text-slate-500`}>No station here{q ? ` matches “${find}”` : ''}.</div>;
+          // Enter in a box → the next box of the list (punch code → name → next person / next station)
+          const nextBox = (e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const boxes = [...document.querySelectorAll('[data-mps-box]')];
+            const i = boxes.indexOf(e.currentTarget);
+            if (i >= 0 && boxes[i + 1]) { boxes[i + 1].focus(); boxes[i + 1].select?.(); }
+          };
+          const stepper = (x, v, big) => (
+            <div className="flex items-center gap-1">
+              <button type="button" disabled={!canFill || v <= 0} onClick={() => setN(x.code, Math.max(0, v - 1))} className={`inline-flex ${big ? 'h-10 w-12' : 'h-8 w-8'} shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white disabled:opacity-40`} aria-label={`Less at ${x.name}`}><Minus size={big ? 16 : 14} /></button>
+              <input value={v} inputMode="numeric" disabled={!canFill} onFocus={(e) => e.target.select()} onChange={(e) => setN(x.code, Math.max(0, Math.min(500, Number(e.target.value.replace(/\D/g, '')) || 0)))} className={`${big ? 'h-10 w-full text-fs-17' : 'h-8 w-12 text-fs-14'} rounded-lg border border-slate-300 text-center font-mono font-bold`} aria-label={`People at ${x.name}`} />
+              <button type="button" disabled={!canFill} onClick={() => setN(x.code, v + 1)} className={`inline-flex ${big ? 'h-10 w-12' : 'h-8 w-8'} shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white disabled:opacity-40`} aria-label={`More at ${x.name}`}><Plus size={big ? 16 : 14} /></button>
+            </div>);
+          const people = (x, v, slim) => (
+            <div className={`flex flex-col ${slim ? 'gap-1' : 'gap-1.5'}`} data-testid={`mps-ops-${x.code}`}>
+              {Array.from({ length: Math.min(v, 6) }, (_, i) => { const o = (ops[x.code] || [])[i] || { name: '', code: '' }; return (
+                <div key={i} className="flex items-center gap-1.5">
+                  <span className="w-4 shrink-0 text-right font-mono text-[10px] text-slate-400">{i + 1}</span>
+                  <input data-mps-box value={o.code} disabled={!canFill} list="mps-op-codes" onKeyDown={nextBox} onChange={(e) => setOp(x.code, i, 'code', e.target.value)} placeholder="Punch code" className="h-8 w-28 shrink-0 rounded-md border border-slate-300 px-1.5 font-mono text-fs-12" aria-label={`Punch code ${i + 1} at ${x.name}`} />
+                  <input data-mps-box value={o.name} disabled={!canFill} list="mps-op-names" onKeyDown={nextBox} onChange={(e) => setOp(x.code, i, 'name', e.target.value)} placeholder="Operator name" className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 px-1.5 text-fs-12" aria-label={`Operator ${i + 1} at ${x.name}`} />
+                </div>); })}
+              {v > 6 && <span className="text-fs-11 text-slate-500">names of the first 6 people</span>}
+              {v === 0 && <span className="text-fs-12 text-slate-400">nobody at this station</span>}
+            </div>);
+          const badge = (v, sd) => { const c = v < sd ? '#DC2626' : v > sd ? '#D97706' : '#16A34A'; return <span className="whitespace-nowrap rounded px-1.5 text-fs-11 font-bold" style={{ background: c, color: '#fff' }}>{v < sd ? `${sd - v} short` : v > sd ? `${v - sd} over` : 'OK'}</span>; };
+          const zones = [...new Set(shown.map((x) => x.zone || ''))];
+          if (view === 'list') return (
+            <div className={`${card} overflow-x-auto p-0`} data-testid="mps-list">
+              <table className="w-full border-collapse" style={{ minWidth: 720 }}>
+                <thead><tr>{['#', 'Station', 'Std', 'People', '', 'Punch code · Operator name'].map((h, i) => <th key={i} className={th} style={{ ...TH, position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
+                <tbody>{zones.map((z) => [
+                  (zones.length > 1 || z) && <tr key={`z-${z}`}><td colSpan={6} className="px-2 py-1.5 text-fs-13 font-extrabold" style={{ background: '#EEF2F8', color: '#1F3864' }}>{z || 'Other stations'} <span className="font-normal text-slate-500">· {shown.filter((x) => (x.zone || '') === z).reduce((a2, x) => a2 + (Number(count[x.code]) || 0), 0)} of {shown.filter((x) => (x.zone || '') === z).reduce((a2, x) => a2 + (Number(x.stdMan) || 0), 0)}</span></td></tr>,
+                  ...shown.filter((x) => (x.zone || '') === z).map((x, i) => { const v = Number(count[x.code]) || 0, sd = Number(x.stdMan) || 0; return (
+                    <tr key={x.code} className="align-top" data-testid={`mps-st-${x.code}`} style={{ background: v !== sd ? '#FFF7F7' : undefined }}>
+                      <td className={`${td} text-center font-mono text-slate-400`}>{i + 1}</td>
+                      <td className={td} style={{ minWidth: 200 }}><b className="block text-fs-13">{x.name}</b><span className="font-mono text-fs-11 text-slate-500">{x.code}</span></td>
+                      <td className={`${td} text-center font-mono`}>{sd}</td>
+                      <td className={td}>{stepper(x, v, false)}</td>
+                      <td className={`${td} text-center`}>{badge(v, sd)}</td>
+                      <td className={td} style={{ minWidth: 300 }}>{people(x, v, true)}</td>
+                    </tr>); }),
+                ])}</tbody>
+              </table>
+            </div>);
+          return zones.map((z) => { const list = shown.filter((x) => (x.zone || '') === z); const zs = list.reduce((a2, x) => a2 + (Number(x.stdMan) || 0), 0), za = list.reduce((a2, x) => a2 + (Number(count[x.code]) || 0), 0); return (
             <section key={z || '-'} aria-label={z || 'Stations'}>
               {zones.length > 1 || z ? <div className="mb-1.5 mt-1 flex items-center gap-2 px-1"><b className="text-fs-14" style={{ color: '#1F3864' }}>{z || 'Other stations'}</b><span className="text-fs-12 text-slate-500">{list.length} stations · {za} of {zs}</span><span className="h-px flex-1 bg-slate-200" /></div> : null}
               <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 270px), 1fr))' }}>
-          {list.map((s) => { const v = Number(count[s.code]) || 0, sd = Number(s.stdMan) || 0; const c = v < sd ? '#DC2626' : v > sd ? '#D97706' : '#16A34A'; const people = ops[s.code] || []; return (
-            <div key={s.code} className={card} style={{ borderLeft: `4px solid ${c}` }} data-testid={`mps-st-${s.code}`}>
-              <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><b className="block text-fs-13">{s.name}</b><span className="text-fs-11 text-slate-500">{s.code} · std {sd}</span></div>
-                <span className="rounded px-1.5 text-fs-11 font-bold" style={{ background: c, color: '#fff' }}>{v < sd ? `${sd - v} short` : v > sd ? `${v - sd} over` : 'OK'}</span></div>
-              <div className="mt-2 flex items-center gap-2">
-                <button type="button" disabled={!canFill || v <= 0} onClick={() => setN(s.code, Math.max(0, v - 1))} className="inline-flex h-10 w-12 items-center justify-center rounded-lg border border-slate-300 bg-white disabled:opacity-40" aria-label={`Less at ${s.name}`}><Minus size={16} /></button>
-                <input value={v} inputMode="numeric" disabled={!canFill} onChange={(e) => setN(s.code, Math.max(0, Math.min(500, Number(e.target.value.replace(/\D/g, '')) || 0)))} className="h-10 w-full rounded-lg border border-slate-300 text-center font-mono text-fs-17 font-bold" aria-label={`People at ${s.name}`} />
-                <button type="button" disabled={!canFill} onClick={() => setN(s.code, v + 1)} className="inline-flex h-10 w-12 items-center justify-center rounded-lg border border-slate-300 bg-white disabled:opacity-40" aria-label={`More at ${s.name}`}><Plus size={16} /></button>
-              </div>
-              {v > 0 && <div className="mt-2 flex flex-col gap-1.5" data-testid={`mps-ops-${s.code}`}>
-                {Array.from({ length: Math.min(v, 6) }, (_, i) => { const o = people[i] || { name: '', code: '' }; return (
-                  <div key={i} className="flex items-center gap-1.5">
-                    <UserRound size={14} className="shrink-0 text-slate-400" aria-hidden />
-                    <input value={o.code} disabled={!canFill} list="mps-op-codes" onChange={(e) => setOp(s.code, i, 'code', e.target.value)} placeholder="Punch code" className="h-8 w-24 shrink-0 rounded-md border border-slate-300 px-1.5 font-mono text-fs-12" aria-label={`Punch code ${i + 1} at ${s.name}`} />
-                    <input value={o.name} disabled={!canFill} list="mps-op-names" onChange={(e) => setOp(s.code, i, 'name', e.target.value)} placeholder="Operator name" className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 px-1.5 text-fs-12" aria-label={`Operator ${i + 1} at ${s.name}`} />
+                {list.map((x) => { const v = Number(count[x.code]) || 0, sd = Number(x.stdMan) || 0; const c = v < sd ? '#DC2626' : v > sd ? '#D97706' : '#16A34A'; return (
+                  <div key={x.code} className={card} style={{ borderLeft: `4px solid ${c}` }} data-testid={`mps-st-${x.code}`}>
+                    <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><b className="block text-fs-13">{x.name}</b><span className="text-fs-11 text-slate-500">{x.code} · std {sd}</span></div>{badge(v, sd)}</div>
+                    <div className="mt-2">{stepper(x, v, true)}</div>
+                    {v > 0 && <div className="mt-2">{people(x, v, false)}</div>}
                   </div>); })}
-                {v > 6 && <span className="text-fs-11 text-slate-500">names of the first 6 people</span>}
-              </div>}
-            </div>); })}
               </div>
             </section>); });
         })()}

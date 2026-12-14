@@ -5,6 +5,8 @@ import { serverToday } from '../utils/serverTime';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { HVIR_FMTS, hvirCodeOf, hvirSerialOf, parseHvirCode } from '../utils/hvirCode';
 import { HvirTimingTab, HvirFailTab, HvirLiveScreen } from '../components/HvirTabs';
+import useKpiSetup from '../hooks/useKpiSetup';
+import { kpiSetupOf } from '../utils/kpiCatalog';
 
 /**
  * HVIR tests (10-12-2026, plant: "ek alag tab banao HVIR ke naam se, unse link mat karna, admin pe dikhao, sab filter
@@ -12,6 +14,8 @@ import { HvirTimingTab, HvirFailTab, HvirLiveScreen } from '../components/HvirTa
  * 192.168.2.97): Ground, IR, HV, Run and Leakage test of every panel — read only (api/hvir.php), kept apart from the line
  * databases (no link to the lines, models or OLE).
  */
+// 14-12-2026 (plant: "HVIR ka target bhi daldo"): the limits set on the tester (Jabbals automatic testing area screen, 14-12-2026)
+const LIMITS = { GT: '≤ 120 mΩ', IR: '≥ 10 MΩ at 500 V DC', HV: '≤ 3.5 mA at 1250 V', RT: '0 – 3 A run current', LC: '≤ 3.5 mA' };
 const TESTS = [['GT', 'Ground test', 'GroundTest', 'GTResult'], ['IR', 'Insulation (IR)', 'IR', 'IRResult'], ['HV', 'High voltage (HV)', 'HVLeakageCurrent', 'HVResult'], ['RT', 'Run test', 'RunTestWattage', 'RTResult'], ['LC', 'Leakage current', 'LeakageCurrent', 'LCResult']];
 const nf = (v) => (v == null ? '—' : Number(v).toLocaleString('en-IN'));
 const pc = (a, b) => (b > 0 ? `${((a / b) * 100).toFixed(1)}%` : '—');
@@ -40,6 +44,10 @@ export default function HvirPage() {
   // 11-12-2026 (plant: "timing, fail analysis, live TV screen — tab bna dena"): the page's tabs
   const [tab, setTab] = useState('overview');
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
+  // 14-12-2026: the first-pass target = KPI 21 HVIR / Safety Test target of KPI setup (99.5 % unless the admin changed it)
+  const KS = useKpiSetup();
+  const tgt = kpiSetupOf(KS.setup || {}, 'hvir').target;
+  const tgtColor = (p) => (p == null || tgt == null ? '#1F3864' : p >= tgt ? '#047857' : p >= tgt - 0.5 ? '#B45309' : '#B91C1C');
 
   const load = useCallback(async () => {
     setBusy(true); setErr('');
@@ -194,17 +202,23 @@ export default function HvirPage() {
         <>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
             {[['Tests', nf(S.total), serialOn && realSerial ? `${nf(S.panels)} panels` : `${nf((S.byModel || []).length)} models`, 'text-[#1F3864]'], ['Pass', nf(S.pass), pc(S.pass, S.total), 'text-emerald-700'], ['Fail', nf(S.fail), pc(S.fail, S.total), 'text-red-700'],
-              serialOn && realSerial ? ['Retests', nf(Math.max(0, S.total - S.panels)), 'tests of a panel tested before', 'text-amber-700'] : ['Retests', '—', serialOn ? 'the tester writes the model only (serial auto)' : 'needs a serial in the panel code', 'text-slate-400'], ['First-pass %', pc(S.pass, S.total), 'pass ÷ tests', 'text-[#1F3864]']].map(([l, v, sub, c]) => (
-              <div key={l} className={`${card} p-3`}><div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">{l}</div><div className={`font-mono text-fs-24 font-extrabold ${c}`}>{v}</div><div className="text-fs-12 text-slate-500">{sub}</div></div>
-            ))}
+              serialOn && realSerial ? ['Retests', nf(Math.max(0, S.total - S.panels)), 'tests of a panel tested before', 'text-amber-700'] : ['Retests', '—', serialOn ? 'the tester writes the model only (serial auto)' : 'needs a serial in the panel code', 'text-slate-400'], ['First-pass %', pc(S.pass, S.total), tgt != null ? `target ${tgt}% · pass ÷ tests` : 'pass ÷ tests', '', 'fp']].map(([l, v, sub, c, id]) => {
+              const fp = S.total ? (S.pass / S.total) * 100 : null;
+              return (
+              <div key={l} className={`${card} p-3`} style={id === 'fp' && fp != null && tgt != null ? { borderTop: `4px solid ${tgtColor(fp)}` } : undefined} data-testid={id === 'fp' ? 'hvir-fp' : undefined}>
+                <div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">{l}</div>
+                <div className={`font-mono text-fs-24 font-extrabold ${c}`} style={id === 'fp' ? { color: tgtColor(fp) } : undefined}>{v}</div>
+                <div className="text-fs-12 text-slate-500">{sub}</div>
+                {id === 'fp' && fp != null && tgt != null && <div className="mt-1 text-fs-12 font-bold" style={{ color: tgtColor(fp) }}>{fp >= tgt ? 'On target' : `${(tgt - fp).toFixed(2)} points below target`}</div>}
+              </div>); })}
           </div>
           <div className="grid gap-2 xl:grid-cols-3">
             <div className={`${card} p-3`}>
-              <b className="text-fs-13 text-[#1F3864]">Fails by test</b>
+              <b className="text-fs-13 text-[#1F3864]">Fails by test <span className="text-fs-11 font-normal text-slate-500">· limits as set on the tester</span></b>
               <div className="mt-2 flex flex-col gap-1.5">
                 {TESTS.map(([k, n]) => { const v = S.byTest[k] || 0, m = Math.max(1, ...Object.values(S.byTest)); return (
                   <button key={k} type="button" className={`flex items-center gap-2 rounded px-1 text-left text-fs-12 hover:bg-slate-50 ${f.fail === k ? 'ring-2 ring-[#1F3864]/30' : ''}`} onClick={() => set('fail', f.fail === k ? '' : k)} title="Show only these fails">
-                    <span className="w-32 shrink-0 font-semibold text-slate-700">{n}</span>
+                    <span className="w-40 shrink-0 font-semibold text-slate-700">{n}<span className="block text-[10px] font-normal text-slate-500">limit {LIMITS[k]}</span></span>
                     <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-red-500" style={{ width: `${(v / m) * 100}%` }} /></span>
                     <span className="w-10 text-right font-mono font-bold text-red-700">{nf(v)}</span>
                   </button>); })}
@@ -215,8 +229,9 @@ export default function HvirPage() {
               <table className="mt-2 w-full text-fs-12"><thead><tr className="text-left text-slate-500"><th>Line</th><th className="text-right">Tests</th><th className="text-right">Fail</th><th className="text-right">Pass %</th></tr></thead>
                 <tbody>{S.byLine.map((x) => (
                   <tr key={x.k} className={`cursor-pointer border-t border-slate-100 hover:bg-slate-50 ${f.line === String(x.k) ? 'bg-sky-50' : ''}`} onClick={() => set('line', f.line === String(x.k) ? '' : String(x.k))}>
-                    <td className="py-0.5 font-bold">{x.k ?? '—'}</td><td className="text-right font-mono">{nf(x.n)}</td><td className="text-right font-mono text-red-700">{nf(x.fail)}</td><td className="text-right font-mono">{pc(Number(x.n) - Number(x.fail), Number(x.n))}</td>
+                    <td className="py-0.5 font-bold">{x.k ?? '—'}</td><td className="text-right font-mono">{nf(x.n)}</td><td className="text-right font-mono text-red-700">{nf(x.fail)}</td><td className="text-right font-mono font-bold" style={{ color: tgtColor(Number(x.n) ? ((Number(x.n) - Number(x.fail)) / Number(x.n)) * 100 : null) }}>{pc(Number(x.n) - Number(x.fail), Number(x.n))}</td>
                   </tr>))}</tbody></table>
+              {tgt != null && <div className="mt-1 text-[11px] text-slate-500">Pass % against the target {tgt}% (KPI setup → HVIR / Safety Test)</div>}
               {(S.byModel || []).length > 0 && (<>
                 <b className="mt-3 block text-fs-13 text-[#1F3864]">By model</b>
                 <div className="mt-1 overflow-auto" style={{ maxHeight: 160 }}>

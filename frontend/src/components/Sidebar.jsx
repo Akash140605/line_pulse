@@ -4,7 +4,7 @@ import DixonLogo, { DixonMark } from './DixonLogo';
 import CommandPalette from './CommandPalette';
 import { KPI_INSIDE } from './KpiNav';
 import { FOLDER_DEFAULT, RETIRED_PAGES } from '../utils/uiSettings';
-import { GraduationCap, History, NotebookPen, Smartphone, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon } from 'lucide-react';
+import { IndianRupee, UserCheck, GraduationCap, History, NotebookPen, Smartphone, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon } from 'lucide-react';
 import { kpiSubs, KPI_PAGE_IDS } from '../utils/kpiCatalog';
 
 export const PAGES = [
@@ -35,6 +35,8 @@ export const PAGES = [
   { id: 'escdash', label: 'Breakdown escalation', icon: Siren, color: 'text-sky-300' },   // 09-12-2026
   { id: 'escsetup', label: 'Escalation matrix', icon: Siren, color: 'text-amber-300' },
   { id: 'mpwsys', label: 'Manpower system', icon: Users, color: 'text-sky-300' },
+  { id: 'mpstation', label: 'Man / Station', icon: UserCheck, color: 'text-sky-300' },   // 14-12-2026: KPI 25
+  { id: 'labourcost', label: 'Labour cost / unit', icon: IndianRupee, color: 'text-sky-300' },   // 14-12-2026: KPI 29
   // 08-12-2026: unit traceability
   { id: 'trsup', label: 'Supervisor desk', icon: UserCog, color: 'text-sky-300' },   // 08-12-2026
   { id: 'trlive', label: 'Live line (traceability)', icon: Activity, color: 'text-sky-300' },

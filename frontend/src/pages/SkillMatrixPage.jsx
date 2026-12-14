@@ -3,7 +3,7 @@ import { Download, GraduationCap, History, ListChecks, Pencil, Plus, Save, Trash
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { useAuth } from '../components/AuthGate';
-import { BALL_TEXT, LEVELS, matrixSummary, trainingNeeds, skillSheet, SKILL_SEED } from '../utils/skillMatrix';
+import { BALL_TEXT, LEVELS, matrixSummary, trainingNeeds, skillSheet, SKILL_SEED, personScore } from '../utils/skillMatrix';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 
 /**
@@ -52,6 +52,10 @@ export default function SkillMatrixPage() {
   const [tab, setTab] = useState('matrix');
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState('');
+  const [lvF, setLvF] = useState('all');
+  const [sort, setSort] = useState('order');
+  const [view, setView] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 760 ? 'cards' : 'table'));
+  const [person, setPerson] = useState(null);   // the person being updated in the panel (a copy)
 
   const load = () => api.skillMatrix().then((j) => setDoc(j?.doc || { matrices: {} })).catch((e) => setMsg(`Skill matrix could not be read: ${e.message}`));
   useEffect(() => { load(); }, []);
@@ -86,7 +90,12 @@ export default function SkillMatrixPage() {
   };
 
   if (!doc) return <div className="p-3 text-fs-13 text-slate-500">Reading the skill matrix…</div>;
-  const people = (S?.people || []).filter((p) => !q || `${p.name} ${p.code} ${p.stage}`.toUpperCase().includes(q.toUpperCase()));
+  const people = (S?.people || []).filter((p) => (!q || `${p.name} ${p.code} ${p.stage}`.toUpperCase().includes(q.toUpperCase())) && (lvF === 'all' || (lvF === 'gap' ? p.score.gaps.length > 0 : p.score.level === lvF)))
+    .sort((a, b) => (sort === 'low' ? (a.score.pct ?? 0) - (b.score.pct ?? 0) : sort === 'high' ? (b.score.pct ?? 0) - (a.score.pct ?? 0) : sort === 'name' ? a.name.localeCompare(b.name) : 0));
+  const savePerson = async () => {
+    const mm = { ...m, emps: m.emps.some((e) => e.id === person.id) ? m.emps.map((e) => (e.id === person.id ? person : e)) : [...m.emps, person] };
+    setM(mm); setPerson(null); await save(mm, `updated ${person.name}`);
+  };
   const skills = m?.skills || [];
 
   return (
@@ -133,16 +142,35 @@ export default function SkillMatrixPage() {
 
         {tab === 'matrix' && (<>
           <div className={`${card} flex flex-wrap items-end gap-2`}>
-            <label style={{ minWidth: 180 }}><span className={lbl}>Search person / stage</span><input value={q} onChange={(e) => setQ(e.target.value)} className={inp} aria-label="Search" /></label>
+            <label style={{ minWidth: 170 }}><span className={lbl}>Search person / stage</span><input value={q} onChange={(e) => setQ(e.target.value)} className={inp} aria-label="Search" /></label>
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Level filter">{[['all', 'All'], ...LEVELS.map((l) => [l, l]), ['gap', 'With a gap']].map(([k, l]) => <button key={k} type="button" aria-pressed={lvF === k} onClick={() => setLvF(k)} data-testid={`skill-f-${k}`}
+              className="h-8 rounded-full border px-2.5 text-fs-12 font-bold" style={lvF === k ? { background: '#1F3864', color: '#fff', borderColor: '#1F3864' } : { background: '#fff', color: '#334155', borderColor: '#CBD5E1' }}>{l}{k !== 'all' && k !== 'gap' ? ` · ${S.levels[k]}` : ''}</button>)}</div>
+            <label><span className={lbl}>Sort</span><select value={sort} onChange={(e) => setSort(e.target.value)} className={inp} aria-label="Sort"><option value="order">As the sheet</option><option value="low">% low → high</option><option value="high">% high → low</option><option value="name">Name</option></select></label>
+            <div className="flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="View">{[['table', 'Table'], ['cards', 'Cards']].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} data-testid={`skill-view-${k}`} className="h-8 px-3 text-fs-12 font-bold" style={view === k ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }}>{l}</button>)}</div>
             {edit ? <>
               <label><span className={lbl}>Title</span><input value={m.title || ''} onChange={(e) => change((x) => { x.title = e.target.value; })} className={inp} aria-label="Title" /></label>
               <label><span className={lbl}>Month</span><input type="month" value={m.asOf || ''} onChange={(e) => change((x) => { x.asOf = e.target.value; })} className={inp} aria-label="Month" /></label>
               <button type="button" onClick={() => change((x) => { x.emps.push({ id: newId('e'), name: 'New person', code: '', stage: '', qual: '', exp: null, req: Object.fromEntries(x.skills.map((s) => [s.k, 4])), pres: Object.fromEntries(x.skills.map((s) => [s.k, 0])) }); })} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700" data-testid="skill-add-person"><Plus size={13} /> Person</button>
               <button type="button" onClick={() => { const name = window.prompt('Skill name (e.g. Leakage)'); if (!name) return; const crit = window.confirm('Critical skill? OK = Critical · Cancel = Technical'); change((x) => { const k = newId('s'); x.skills.push({ k, name: name.trim().slice(0, 40), group: crit ? 'Critical' : 'Technical' }); x.emps.forEach((p) => { p.req = { ...(p.req || {}), [k]: 4 }; p.pres = { ...(p.pres || {}), [k]: 0 }; }); }); }} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700"><Plus size={13} /> Skill</button>
               <span className="text-fs-12 text-amber-800">Edit mode: click a ball to change it (○ → ◔ → ◑ → ◕ → ● → ○), then Save.</span>
-            </> : <span className="text-fs-12 text-slate-500">{m.title} · {monthName(m.asOf)} · last change {m.updatedBy || ''} {String(m.updatedAt || '').slice(0, 16)}</span>}
+            </> : <>{canEdit && <button type="button" onClick={() => setPerson({ id: newId('e'), name: '', code: '', stage: '', qual: '', exp: null, req: Object.fromEntries(skills.map((s) => [s.k, 4])), pres: Object.fromEntries(skills.map((s) => [s.k, 0])) })} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700" data-testid="skill-new-person"><Plus size={13} /> New person</button>}
+              <span className="text-fs-12 text-slate-500">{m.title} · {monthName(m.asOf)} · last change {m.updatedBy || ''} {String(m.updatedAt || '').slice(0, 16)}</span></>}
           </div>
-          <div className={`${card} overflow-x-auto`} style={{ padding: 0 }}>
+          {view === 'cards' && <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }} data-testid="skill-cards">
+            {people.map((p) => { const sc = p.score; return (
+              <div key={p.id} className={card} style={{ borderTop: `4px solid ${pctColor(sc.pct)}` }} data-testid={`skill-card-${p.id}`}>
+                <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><b className="block text-fs-14">{p.name}</b><span className="text-fs-11 text-slate-500">{p.code} · {p.stage}{p.exp != null ? ` · ${p.exp} yrs` : ''}</span></div>
+                  <div className="text-right"><b className="block font-mono text-fs-20" style={{ color: pctColor(sc.pct) }}>{sc.pct ?? '—'}%</b><span className="rounded px-1.5 text-fs-11 font-bold" style={LV_STYLE[sc.level]}>{sc.level}</span></div></div>
+                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100"><div style={{ width: `${sc.pct || 0}%`, height: '100%', background: pctColor(sc.pct) }} /></div>
+                <div className="mt-2 grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))' }}>
+                  {skills.map((s) => { const v = Number(p.pres?.[s.k] ?? 0), r = Number(p.req?.[s.k] ?? 4); return <span key={s.k} className="flex items-center gap-1 truncate rounded px-1 text-fs-11" style={v < r ? { background: '#FEF2F2', color: '#991B1B' } : { color: '#334155' }} title={`${s.name}: ${BALL_TEXT[v]} (required ${r})`}><Ball v={v} size={13} gap={v < r} />{s.name}</span>; })}
+                </div>
+                <div className="mt-2 flex items-center gap-2"><span className="text-fs-11 text-slate-500">{sc.pres}/{sc.req} · {sc.gaps.length} gap{sc.gaps.length === 1 ? '' : 's'}</span>
+                  {canEdit && <button type="button" onClick={() => setPerson(JSON.parse(JSON.stringify(m.emps.find((e) => e.id === p.id))))} className="ml-auto inline-flex h-8 items-center gap-1 rounded-lg bg-[#1F3864] px-2.5 text-fs-12 font-bold text-white" data-testid={`skill-upd-${p.id}`}><Pencil size={13} /> Update</button>}</div>
+              </div>); })}
+            {!people.length && <div className={`${card} text-fs-13 text-slate-500`}>Nobody here.</div>}
+          </div>}
+          {view === 'table' && <div className={`${card} overflow-x-auto`} style={{ padding: 0 }}>
             <table className="border-collapse" style={{ minWidth: '100%' }} data-testid="skill-table">
               <thead>
                 <tr>
@@ -171,7 +199,7 @@ export default function SkillMatrixPage() {
                         <td rowSpan={2} className={`${td} text-center font-bold`} style={{ position: 'sticky', left: 0, background: '#fff', zIndex: 1 }}>{i + 1}</td>
                         <td rowSpan={2} className={td} style={{ position: 'sticky', left: 30, background: '#fff', zIndex: 1 }}>
                           {edit ? <><input value={p.name} onChange={(e) => change((x) => { x.emps.find((y) => y.id === p.id).name = e.target.value; })} className={inp} aria-label="Name" /><input value={p.code || ''} onChange={(e) => change((x) => { x.emps.find((y) => y.id === p.id).code = e.target.value; })} className={`${inp} mt-1`} placeholder="Emp. code" aria-label="Emp. code" /></>
-                            : <><b className="block text-fs-13">{p.name}</b><span className="text-fs-11 text-slate-500">{p.code}</span></>}
+                            : <>{canEdit ? <button type="button" onClick={() => setPerson(JSON.parse(JSON.stringify(m.emps.find((e) => e.id === p.id))))} className="block text-left text-fs-13 font-bold text-[#1D4ED8] underline" title="Update this person">{p.name}</button> : <b className="block text-fs-13">{p.name}</b>}<span className="text-fs-11 text-slate-500">{p.code}</span></>}
                         </td>
                         <td rowSpan={2} className={td} style={{ minWidth: 170 }}>
                           {edit ? <div className="flex flex-col gap-1">
@@ -201,7 +229,7 @@ export default function SkillMatrixPage() {
                 {!people.length && <tr><td colSpan={8 + skills.length} className={`${td} text-slate-500`}>{m.emps.length ? 'Nobody matches the search.' : 'No person yet — Edit / update → + Person.'}</td></tr>}
               </tbody>
             </table>
-          </div>
+          </div>}
           <div className={card}>
             <b className="mb-2 block text-fs-14 text-[#1F3864]">Skill-wise coverage</b>
             <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
@@ -240,7 +268,38 @@ export default function SkillMatrixPage() {
           </div>
         </div>}
       </>)}
+
+      {person && m && <div role="dialog" aria-modal="true" aria-label={`Update ${person.name}`} className="fixed inset-0 z-50 flex items-stretch justify-end" style={{ background: 'rgba(15,23,42,.45)' }} onClick={() => setPerson(null)} data-testid="skill-panel">
+        <div className="flex h-full w-full flex-col bg-white shadow-2xl" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center gap-2 border-b border-slate-200 p-3" style={{ background: '#1F3864', color: '#fff' }}>
+            <b className="min-w-0 flex-1 truncate text-fs-15">Update · {person.name || 'New person'}</b>
+            {(() => { const sc = personScore(person, m.skills); return <span className="rounded px-1.5 font-mono text-fs-13 font-bold" style={{ background: '#fff', color: pctColor(sc.pct) }}>{sc.pct ?? '—'}% · {sc.level}</span>; })()}
+            <button type="button" onClick={() => setPerson(null)} aria-label="Close" className="ml-1"><X size={18} /></button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-3">
+            <div className="grid gap-2" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              {[['name', 'Name'], ['code', 'Emp. code'], ['stage', 'Stage'], ['qual', 'Qualification']].map(([k, l]) => <label key={k}><span className={lbl}>{l}</span><input value={person[k] || ''} onChange={(e) => setPerson({ ...person, [k]: e.target.value })} className={inp} aria-label={l} /></label>)}
+              <label><span className={lbl}>Experience (years)</span><input value={person.exp ?? ''} inputMode="decimal" onChange={(e) => setPerson({ ...person, exp: e.target.value === '' ? null : Number(e.target.value) })} className={inp} aria-label="Experience" /></label>
+              <label><span className={lbl}>Level</span><select value={person.level || ''} onChange={(e) => { const y = { ...person }; if (e.target.value) y.level = e.target.value; else delete y.level; setPerson(y); }} className={inp} aria-label="Person level"><option value="">Auto: {personScore(person, m.skills).auto}</option>{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
+            </div>
+            <div className="mt-3 flex flex-col gap-2">
+              {m.skills.map((s) => { const r = Number(person.req?.[s.k] ?? 4), v = Number(person.pres?.[s.k] ?? 0); return (
+                <div key={s.k} className="rounded-lg border p-2" style={{ borderColor: v < r ? '#FCA5A5' : '#E2E8F0', background: v < r ? '#FEF2F2' : '#fff' }}>
+                  <div className="flex items-center gap-2"><b className="text-fs-13">{s.name}</b><span className="text-fs-11 text-slate-500">{s.group}</span><span className="ml-auto text-fs-11 text-slate-600">{BALL_TEXT[v]}</span></div>
+                  {[['pres', 'Present', v], ['req', 'Required', r]].map(([f, l, cur]) => <div key={f} className="mt-1 flex items-center gap-1"><span className="w-16 shrink-0 text-fs-11 font-bold text-slate-500">{l}</span>
+                    {[0, 1, 2, 3, 4].map((n) => <button key={n} type="button" aria-pressed={cur === n} onClick={() => setPerson({ ...person, [f]: { ...(person[f] || {}), [s.k]: n } })} data-testid={`skill-set-${f}-${s.k}-${n}`}
+                      className="flex h-9 flex-1 items-center justify-center rounded-md border" style={cur === n ? { background: '#DBEAFE', borderColor: '#1D4ED8' } : { background: '#fff', borderColor: '#CBD5E1' }} title={BALL_TEXT[n]}><Ball v={n} size={18} gap={f === 'pres' && n < r} /></button>)}</div>)}
+                </div>); })}
+            </div>
+            {m.emps.some((e) => e.id === person.id) && <button type="button" onClick={() => { if (window.confirm(`Remove ${person.name} from the matrix?`)) { const mm = { ...m, emps: m.emps.filter((e) => e.id !== person.id) }; setM(mm); setPerson(null); save(mm, `removed ${person.name}`); } }} className="mt-3 inline-flex h-9 items-center gap-1 rounded-lg border border-red-300 px-3 text-fs-13 font-bold text-red-700"><Trash2 size={14} /> Remove person</button>}
+          </div>
+          <div className="flex gap-2 border-t border-slate-200 p-3">
+            <button type="button" onClick={() => setPerson(null)} className="h-10 flex-1 rounded-lg border border-slate-300 text-fs-14 font-bold text-slate-700">Cancel</button>
+            <button type="button" disabled={!String(person.name || '').trim() || dirty} onClick={savePerson} className="inline-flex h-10 flex-1 items-center justify-center gap-1 rounded-lg bg-[#16A34A] text-fs-14 font-bold text-white disabled:opacity-40" data-testid="skill-panel-save"><Save size={15} /> Save</button>
+          </div>
+          {dirty && <span className="px-3 pb-2 text-fs-11 text-amber-800">Save or close the table edit first.</span>}
+        </div>
+      </div>}
     </div>
   );
 }
-

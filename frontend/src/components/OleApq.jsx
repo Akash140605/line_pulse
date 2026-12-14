@@ -1,5 +1,5 @@
 import React from 'react';
-import { hm, hm2, okFrom, watchFrom, planTargetOf, shiftTargetOf, goodOf, oleConfig, inQtyOf } from '../utils/ole';
+import { hm, hm2, okFrom, watchFrom, planTargetOf, goodOf, oleConfig, inQtyOf } from '../utils/ole';
 import MesDrawer from './MesDrawer';
 import { nf, Gauge, band } from './OleParts';
 
@@ -197,7 +197,7 @@ export function factorsOf(t, zero = false) {
   // 14-12-2026 (plant: "yahan wala target Hourly Analysis se match hona chahiye"): Plan Target Qty = the shift plan of the
   // hours (the Target row of Hourly Analysis / HPR); Performance % stays Actual ÷ the run-time target, shown as its own row
   // when it differs (idle minutes take it below the shift plan)
-  const planT = target == null ? null : shiftTargetOf(t) ?? target;
+  const planT = Number(t?.shiftPlanQty) > 0 ? Math.round(t.shiftPlanQty) : target;   // an hour outside the shift has no target here either (as Hourly Analysis)
   return [
     { k: 'A', name: 'Availability', value: t.A, formula: 'Run Time ÷ Planned Time', lossName: 'Availability Loss', loss: t.A == null ? null : 1 - t.A,
       rows: [['Planned Time', hrs(t.plannedMin)], ['Run Time', hrs(t.actualMin)], ['Idle Time', hm2(Math.max(0, Number(t.lossMin) || 0)), t.lossMin ? 'text-[#C00000]' : '']] },

@@ -24,9 +24,9 @@
  */
 import { groupDhm } from './money';
 import { targetsOn } from './targetPeriods';   // 20-11-2026: the targets of the method in force that day
-import { targetOf, FIRST_TARGET_HOUR } from './targets';
+import { targetOf, FIRST_TARGET_HOUR, mixTarget } from './targets';
 import { masterTargetOf } from './targetMethods';   // 21-11-2026: Method D target from the master when a line's set is missing
-import { normShift, offMinOf, shiftOfDay, SHIFT_PLANT } from './shift';
+import { normShift, offMinOf, shiftOfDay, SHIFT_PLANT, workSecInHour } from './shift';
 import { dayPlanOf } from './dayPlan';   // 25-11-2026: one plan of a line-day (screens = reports)
 import { deptOfRow } from './deptRules';
 
@@ -226,6 +226,33 @@ export function oleSum(list) {
  *   nowMin  = minutes of the day now when the day is today, else null
  * → { rows: [...] (shift hours + extra hours, row.extra), total, outsideQty: 0, extraHours, extraQty }
  */
+/**
+ * 14-12-2026 (plant: "Plant Efficiency ka Plan Target Hourly Analysis se match ho"): the shift plan of each hour counted
+ * exactly as the Target row of Hourly Analysis (components/HourlyMatrix cellPlan): the hour's working minutes (the day's
+ * shift: lunch / tea out) × the share of its pieces whose model has a target ÷ the pieces-weighted target cycle of its
+ * mix; an hour with fewer than HOURLY_MIN_QTY pieces, outside the shift or not yet begun has none; today's running hour
+ * the minutes gone so far. → { hour: plan }
+ */
+export const HOURLY_MIN_QTY = 10;
+export function hourlyPlanOf(rows, targets, shift, nowMin = null) {
+  const out = {};
+  for (const r of rows || []) {
+    if (r.closed || r.future || r.afterLast) continue;
+    const qty = Number(r.qty) || 0;
+    if (!(qty > 0) || qty < HOURLY_MIN_QTY) continue;
+    const wm = workSecInHour(shift, r.hour, null) / 60;
+    if (!(wm > 0)) continue;
+    const mt = mixTarget((r.models || []).map((m) => ({ mmId: m.mmId, qty: m.quantity ?? m.qty })), targets);
+    if (!(mt.cycle > 0)) continue;
+    const share = mt.total > 0 ? mt.covered / mt.total : 1;
+    let p = Math.round((wm * 60 * share) / mt.cycle);
+    const a = r.hour * 60;
+    if (nowMin != null && nowMin < a + 60) p = nowMin <= a ? 0 : Math.max(1, Math.round((p * (nowMin - a)) / 60));
+    if (p > 0) out[r.hour] = p;
+  }
+  return out;
+}
+
 export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = null, dayOff = null, shift = null, mpFactor = 1, endMin = null, startMin = null }) {
   const sh = oleShift(shift);   // the line's own shift from the master (lunch + breaks are not working time)
   const byHour = Object.fromEntries((hours || []).map((h) => [Number(h.hour), h]));
@@ -321,8 +348,8 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
   // 14-12-2026 (plant: "Plant Efficiency ka target Hourly Analysis se match ho"): the shift plan shown as Plan Target Qty
   // counts the last hour in full, as Hourly Analysis and its Target row do (a finished day: every hour with production in
   // full; today: up to now) — the day's time still ends at the last scan for Availability / the run-time target (planQty)
-  const full = closed ? null : (nowMin == null && endMin != null ? dayPlanOf({ rows: out, targets, shift: shift || SHIFT_PLANT, endMin: null }) : plan);
-  if (plan) out = out.map((r) => (plan.byHour[r.hour] || full?.byHour[r.hour] ? oleOf({ ...r, planQty: plan.byHour[r.hour] ? runPlan(r, plan.byHour[r.hour]) : 0, shiftPlanQty: full?.byHour[r.hour] ?? plan.byHour[r.hour] ?? 0 }) : r));   // the hour's P from its plan too
+  const full = closed ? null : hourlyPlanOf(out, targets, shift || SHIFT_PLANT, nowMin);
+  if (plan || full) out = out.map((r) => (plan?.byHour[r.hour] || full?.[r.hour] ? oleOf({ ...r, planQty: plan?.byHour[r.hour] ? runPlan(r, plan.byHour[r.hour]) : 0, shiftPlanQty: full?.[r.hour] || 0 }) : r));   // the hour's P from its plan too
   // 01-12-2026 (plant): an extra hour (before / after the shift) has no plan of its own — its target is the pieces it
   // made, so pieces made before 09:00 neither lift nor pull Performance, Achieved and Short / Excess of the day
   // 08-12-2026 (plant): 08:00–09:00 has NO target at all (not "target = its pieces") — its pieces stay in Actual Qty and

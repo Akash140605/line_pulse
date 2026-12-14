@@ -35,6 +35,7 @@ export const PAGES = [
   { id: 'escdash', label: 'Breakdown escalation', icon: Siren, color: 'text-sky-300' },   // 09-12-2026
   { id: 'escsetup', label: 'Escalation matrix', icon: Siren, color: 'text-amber-300' },
   { id: 'mpwsys', label: 'Manpower system', icon: Users, color: 'text-sky-300' },
+  { id: 'mpkpi', label: 'Manpower KPIs', icon: Users, color: 'text-sky-300' },   // 14-12-2026: all manpower KPIs
   { id: 'mpstation', label: 'Man / Station', icon: UserCheck, color: 'text-sky-300' },   // 14-12-2026: KPI 25
   { id: 'labourcost', label: 'Labour cost / unit', icon: IndianRupee, color: 'text-sky-300' },   // 14-12-2026: KPI 29
   // 08-12-2026: unit traceability

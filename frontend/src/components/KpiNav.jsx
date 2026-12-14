@@ -13,7 +13,7 @@ export const KPI_AREAS = [
 ];
 export const KPI_SYSTEMS = [
   ['maint', 'Maintenance', Wrench], ['mntsys', 'Maintenance system', Wrench], ['escdash', 'Breakdown escalation', Siren], ['mpwsys', 'Manpower system', Users],
-  ['mpstation', 'Man / Station', UserCheck], ['labourcost', 'Labour cost / unit', IndianRupee],   // 14-12-2026
+  ['mpkpi', 'Manpower KPIs', Users], ['mpstation', 'Man / Station', UserCheck], ['labourcost', 'Labour cost / unit', IndianRupee],   // 14-12-2026
 ];
 export const KPI_SETUPS = [['kpisetup', 'KPI setup', Settings2], ['escsetup', 'Escalation matrix', Siren]];
 /** the pages that live inside the KPI tab (not in the menu of their own) */

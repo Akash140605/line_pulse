@@ -6,6 +6,7 @@
  *   computeKpis()      every KPI's value (null = no data yet) with a short detail line and, for a Pareto, its top rows
  */
 import { KPIS } from './kpiCatalog';
+import { labourCost } from './labourCost';
 import { normModel } from './modelAlias';
 import { taktRows, taktTotal } from './taktBoard';
 import { masterFor } from './targetMethods';
@@ -50,7 +51,7 @@ export function pmDue(from, freq, start, end) {
  * R: oleRange of the lines shown · lines: all_lines rows (dhm, models) · ent: ole.php GET (entries, rca, setup, kpi) ·
  * recs: {collection: rows} · setup: KPI setup · plans: {date: Assembly Plan} · cost: ole cost (rework ₹, mp) · rate: ₹ per man-hour
  */
-export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], start, end, recs = {}, setup = {}, plans = {}, cost = null, rate = 65, reworkRs = 55, stdMp = {}, scan = null, trace = null, hvir = null, otFrom = '18:00' } = {}) {
+export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], start, end, recs = {}, setup = {}, plans = {}, cost = null, rate = 65, reworkRs = 55, stdMp = {}, scan = null, trace = null, hvir = null, skillMx = null, otFrom = '18:00' } = {}) {
   const T = R?.total || {};
   const want = new Set(ids.map(String));
   const masters = setup?.masters || {};
@@ -148,7 +149,12 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   const morning = { days: mDays, present: mPresent, std: mStd, normalMh: mNormal, otMh: mOt, otFrom };
   let otEntry = 0;
   for (const r of Object.values(ent?.kpi || {})) if (inRange(String(r.date || ''), start, end) && want.has(String(r.line))) otEntry += num(r.otPlan) + num(r.otUnplan);
+  // 14-12-2026: labour cost / unit as the Labour cost tab works it out (entry wages, else man-hours × wage rates; Morning entry, else std manpower)
+  let lab = null;
+  try { lab = labourCost({ days: R?.days || [], ids, setup: ent?.setup || {}, manpower: rows('manpower'), wages: masters.wages || [], stdMp, otFrom }); } catch { lab = null; }
   return {
+    lab,
+    skillMx: skillMx && skillMx.pct != null ? skillMx : null,   // 14-12-2026: KPI Skill compliance from the skill matrix when there is no deployment entry
     hv: hvir && hvir.n > 0 ? hvir : null,   // 14-12-2026: KPI 21 from the HVIR tester's tests (api/hvir.php summary)
     sc: mergeScanChecks(scan, want),
     tr: trace && typeof trace === 'object' ? trace : null,   // 08-12-2026: KPI Sr 18–22 from the MES station scans (api/trace.php ?kpi)
@@ -336,6 +342,7 @@ export function computeKpis(X) {
   o.manstation = R.deploy.length || !(MO.std > 0) ? { value: pct(sum(R.deploy, 'actual'), dStd), detail: R.deploy.length ? `${fmtN(sum(R.deploy, 'actual'))} actual of ${fmtN(dStd)} standard` : 'No station manpower yet' }
     : { value: pct(MO.present, MO.std), detail: `${fmtN(MO.present)} at open of ${fmtN(MO.std)} std manpower · Morning entry, ${MO.days} line-day(s) (station by station: Manpower system)` };
   o.skill = { value: pct(sum(mp, 'skilled'), sum(mp, 'deployed')), detail: sum(mp, 'deployed') ? `${fmtN(sum(mp, 'skilled'))} skilled of ${fmtN(sum(mp, 'deployed'))} deployed` : 'No deployment entry yet' };
+  if (!(sum(mp, 'deployed') > 0) && X.skillMx) o.skill = { value: X.skillMx.pct, detail: `Skill matrix: ${fmtN(X.skillMx.pres)} of ${fmtN(X.skillMx.req)} skill points present · ${fmtN(X.skillMx.n)} people${X.skillMx.names ? ` (${X.skillMx.names})` : ''}` };
   const pl = sum(mp, 'planned'), pr = sum(mp, 'present');
   o.absent = pl > 0 || !(MO.std > 0) ? { value: pl > 0 ? pct(Math.max(0, pl - pr), pl) : null, detail: pl > 0 ? `${fmtN(Math.max(0, pl - pr))} absent of ${fmtN(pl)} planned` : 'No attendance entry yet' }
     : { value: pct(Math.max(0, MO.std - MO.present), MO.std), detail: `${fmtN(Math.max(0, MO.std - MO.present))} short of ${fmtN(MO.std)} std manpower (${fmtN(MO.present)} at open, Morning entry)` };
@@ -353,6 +360,8 @@ export function computeKpis(X) {
     how = 'man-hours × wage rates';
   }
   o.labourcost = { value: lc > 0 && X.qty > 0 ? lc / X.qty : null, detail: lc > 0 ? `₹ ${fmtN(lc)} (${how}) ÷ ${fmtN(X.qty)} qty` : 'No wages entered yet' };
+  const LT = X.lab?.total;
+  if (LT && LT.cost > 0 && LT.perUnit != null) o.labourcost = { value: LT.perUnit, detail: `₹ ${fmtN(Math.round(LT.cost))} ÷ ${fmtN(LT.qty)} qty · ${fmtN(Math.round(LT.mh))} man-h${LT.noRate ? ` · ${LT.noRate} line-day(s) without a wage rate left out` : ''}` };
   // Maintenance
   const bd = R.breakdown.map((r) => ({ ...r, down: spanMin(r.start, r.end) || 0, repair: spanMin(r.attend || r.start, r.end) || 0 }));
   const bdMin = bd.reduce((s, r) => s + r.down, 0);
@@ -393,4 +402,13 @@ export function hvirKpiOf(summary, ids = null) {
   const n = ids && ids.length ? rows.reduce((a, x) => a + x.n, 0) : Number(summary.total) || 0;
   const fail = ids && ids.length ? rows.reduce((a, x) => a + x.fail, 0) : Number(summary.fail) || 0;
   return { n, fail, pass: Math.max(0, n - fail), lines: rows.filter((x) => x.n).map((x) => `Line ${x.k}: ${x.n}`).join(' · ') };
+}
+
+/** 14-12-2026: the skill matrices together (store 'skill_matrix') → { pct, req, pres, n, names } for KPI Skill compliance */
+export function skillMxOf(doc, summarize) {
+  const ms = Object.values(doc?.matrices || {}).filter((m) => m && (m.emps || []).length);
+  if (!ms.length) return null;
+  let req = 0, pres = 0, n = 0;
+  for (const m of ms) { const S = summarize(m); req += S.req; pres += S.pres; n += S.n; }
+  return { pct: req ? Math.round((pres / req) * 100) : null, req, pres, n, names: ms.map((m) => m.name).filter(Boolean).join(', ') };
 }

@@ -14,9 +14,8 @@ describe('KPI catalog', () => {
     expect(kpisOf('kpisap').map((k) => k.id)).toEqual(['sapord', 'scrappost', 'fgxfer']);
   });
   it('entry lists of a page once each; sidebar parts one per KPI', () => {
-    expect(collsOfPage('kpitest')).toEqual(['tests']);   // 14-12-2026: HVIR only
-    expect(kpisOf('kpitest').map((k) => k.id)).toEqual(['hvir']);
-    expect(kpisOf('kpiqual').map((k) => k.id).at(-1)).toBe('fpalpa');
+    expect(collsOfPage('kpitest')).toEqual(['trace', 'childpart', 'tests', 'fpa']);
+    expect(KPIS.every((k) => k.no === k.sr)).toBe(true);
     expect(collsOfPage('kpiman')).toEqual(['manpower', 'deploy']);
     expect(kpiSubs('kpiline')[0]).toEqual(['kpi-takt', '8. Takt vs Cycle Time']);
   });

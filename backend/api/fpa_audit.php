@@ -9,7 +9,7 @@
  * GET ?from=&to=                                      → { ok, docs: [...] } (default: the last 31 days)
  * POST { action: 'save', date, line, model, mmId, brand, slot, round: { type, model, marks, result }, remarks }
  * POST { action: 'remarks', key, remarks }
- * POST { action: 'check', key, undo }                  → "Checked by" (admin or a management login)
+ * POST { action: 'check', key, undo, note }            → "Checked by" (admin or a management login), with the checker's note
  * POST { action: 'delete', key }                       → admin
  */
 declare(strict_types=1);
@@ -132,7 +132,7 @@ if ($act === 'remarks' || $act === 'check') {
         if (!isset($docs[$key])) return $d;
         if ($act === 'remarks') $docs[$key]['remarks'] = $txt($body['remarks'] ?? '', 1000);
         else if (!empty($body['undo'])) { $docs[$key]['checkedBy'] = ''; $docs[$key]['checkedAt'] = ''; }
-        else { $docs[$key]['checkedBy'] = $whoName; $docs[$key]['checkedUser'] = $who; $docs[$key]['checkedAt'] = $now; }
+        else { $docs[$key]['checkedBy'] = $whoName; $docs[$key]['checkedUser'] = $who; $docs[$key]['checkedAt'] = $now; $docs[$key]['checkNote'] = $txt($body['note'] ?? '', 500); }
         $docs[$key]['updatedBy'] = $who; $docs[$key]['updatedAt'] = $now;
         $out = $docs[$key];
         return ['docs' => $docs] + $d;

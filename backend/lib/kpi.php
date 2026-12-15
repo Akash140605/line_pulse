@@ -45,6 +45,7 @@ const KPI_COLLECTIONS = [
         ['k' => 'present', 'label' => 'Present', 'type' => 'int', 'max' => 5000, 'req' => true],
         ['k' => 'normalHrs', 'label' => 'Normal man-hours', 'type' => 'num', 'max' => 100000],
         ['k' => 'otHrs', 'label' => 'OT man-hours', 'type' => 'num', 'max' => 100000],
+        ['k' => 'otPeople', 'label' => 'OT people', 'type' => 'int', 'max' => 5000],   // 15-12-2026: OT % tab (OT people × hours each)
         ['k' => 'deployed', 'label' => 'Operators deployed', 'type' => 'int', 'max' => 5000],
         ['k' => 'skilled', 'label' => 'Deployed with the required skill', 'type' => 'int', 'max' => 5000],
         ['k' => 'wage', 'label' => 'Wages ₹', 'type' => 'num', 'max' => 1e9],

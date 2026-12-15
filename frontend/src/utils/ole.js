@@ -337,6 +337,21 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
     const t = 0;
     return { ...r, fullMin: t, future: false, ...oleOf({ totalMin: t, stopMin: 0, plannedMin: t, lossMin: 0, actualMin: t, qty: r.qty, stdSec: r.stdSec, noStdQty: r.noStdQty, rejects: r.rejects, rework: r.rework, dismantle: r.dismantle || 0 }) };
   });
+  // 15-12-2026 (plant: "45 minutes ka break bhi hai har line pr"): lunch 30 + tea 15 come off every line's day, also when the
+  // line closed before a break (Line 4 closed 17:28, tea 18:30–18:45): the break minutes after the last scan are taken out
+  // of the last worked hours (their time, planned and run time), so every finished day has the full 45 minutes out
+  // (a half day that closed before the lunch ended keeps only the minutes it ran)
+  if (t1Min != null && !CFG.breakOnlyInside && t1Min >= (sh.lunchEnd ?? 0)) {
+    let missed = Math.round(offMinOf(sh, Math.max(t1Min, sh.start), sh.end));
+    for (let i = rows.length - 1; i >= 0 && missed > 0; i--) {
+      const r = rows[i];
+      if (r.extra || !(r.totalMin > 0)) continue;
+      const cut = Math.min(missed, Math.max(0, r.plannedMin - r.lossMin));   // run minutes of the hour (idle minutes stay)
+      if (cut <= 0) continue;
+      missed -= cut;
+      rows[i] = { ...r, breakMin: (r.breakMin || 0) + cut, breakAfter: cut, ...oleOf({ totalMin: r.totalMin - cut, stopMin: r.stopMin, plannedMin: r.plannedMin - cut, lossMin: r.lossMin, perfLossMin: Math.min(r.perfLossMin || 0, r.plannedMin - cut - r.lossMin), actualMin: r.plannedMin - cut - r.lossMin, qty: r.qty, stdSec: r.stdSec, noStdQty: r.noStdQty, rejects: r.rejects, rework: r.rework, dismantle: r.dismantle || 0, idleAuto: r.idleAuto || 0 }) };
+    }
+  }
   const extraRows = rows.filter((r) => r.extra);
   const t0 = oleSum(rows);
   const closed = t0.qty === 0 && (dayOff || (t0.lossMin - (t0.idleAuto || 0) === 0 && !t0.perfLossMin)) ? (dayOff ? 'planned' : 'idle') : null;

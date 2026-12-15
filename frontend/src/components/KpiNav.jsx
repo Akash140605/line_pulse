@@ -19,7 +19,7 @@ export const KPI_SETUPS = [['kpisetup', 'KPI setup', Settings2], ['escsetup', 'E
 /** the pages that live inside the KPI tab (not in the menu of their own) */
 // 14-12-2026 (plant: "manpower ka kuch nhi aaya"): the manpower pages also stay in the menu (KPI folder) and its search
 export const KPI_NAV = new Set([...KPI_AREAS, ...KPI_SYSTEMS, ...KPI_SETUPS].map(([id]) => id));   // pages that show the KPI bar
-const IN_MENU = new Set(['mpkpi', 'mpstation', 'labourcost']);
+const IN_MENU = new Set(['mpkpi', 'mpstation', 'labourcost']);   // (mphub is its own page, not in the KPI bar)
 export const KPI_INSIDE = new Set([...KPI_AREAS, ...KPI_SYSTEMS, ...KPI_SETUPS].map(([id]) => id).filter((id) => !IN_MENU.has(id)));
 
 export const openPage = (page) => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page } }));

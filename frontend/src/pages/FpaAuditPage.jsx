@@ -268,7 +268,10 @@ export default function FpaAuditPage() {
                                   className="h-7 w-full rounded text-fs-12 font-extrabold" style={m.r === k ? MARK_STYLE[k] : { border: '1px solid #E2E8F0', background: 'transparent', color: '#94A3B8' }}>{m.r === k ? '✓' : k}</button>
                               </td>))}
                             <td className="border border-slate-200 p-0.5">
-                              {needsReading(p) && <input value={m.v || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { v: e.target.value })} placeholder={`Reading (${p.method})`} inputMode="decimal" className="h-7 w-full rounded border border-slate-300 px-1.5 text-fs-12" aria-label={`Reading of ${p.param}`} />}
+                              {/* 15-12-2026 (plant: "value likhne ka option sab me do, OK ke saath"): a gauge check needs its reading; every
+                                  other check takes an optional value — the make / spec seen (motors, timers, gear box, V-belt …) or any value */}
+                              {needsReading(p) ? <input value={m.v || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { v: e.target.value })} placeholder={`Reading (${p.method})`} inputMode="decimal" className="h-7 w-full rounded border border-slate-300 px-1.5 text-fs-12" aria-label={`Reading of ${p.param}`} />
+                                : <input value={m.v || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { v: e.target.value })} placeholder={/MAKE|SPEC|TIMER|MOTOR|GEAR|BELT|CAPACITOR|PUMP|SWITCH|SENSOR/i.test(`${p.param} ${p.stage}`) ? 'Make / spec / value (optional)' : 'Value (optional)'} className="h-7 w-full rounded border border-slate-200 bg-slate-50 px-1.5 text-fs-12 focus:bg-white" aria-label={`Value of ${p.param} (optional)`} data-testid={`fpa-val-${p.id}`} />}
                               {m.r === 'NG' && <input value={m.n || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { n: e.target.value })} placeholder="What was wrong / action" className="mt-0.5 h-7 w-full rounded border px-1.5 text-fs-12" style={{ borderColor: '#FCA5A5' }} aria-label={`Note of ${p.param}`} />}
                             </td>
                           </tr>);

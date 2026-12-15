@@ -8,6 +8,14 @@
  *                                       scrap / loss minutes → 2 − actual ÷ plan
  */
 import { buildXlsx, colName } from './xlsxWriter';
+import { oleRange } from './ole';
+import { buildKpiContext, computeKpis } from './kpiCalc';
+import { kpiSetupOf, KPI_GROUPS, collsOfPage } from './kpiCatalog';
+import { reworkRate, stdMpOf } from './lossCost';
+
+/** the entry lists every KPI reads (api.kpiRecs) */
+export const KRA_COLLS = [...new Set(KPI_GROUPS.flatMap((g) => collsOfPage(g.page)))];
+const PLANT_OF = { 1: 'C-8', 2: 'C-8', 3: 'C-3', 4: 'C-2' };
 
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
@@ -120,4 +128,56 @@ export function buildKpiReport({ lines, days, title = 'Production Key Performanc
     return { name: `LINE-${line}`, cols, rows, merges, freezeRow: h1 + 1, freezeCol: 2, rowHeights: { [h1 + 1]: 30 } };
   });
   return buildXlsx(sheets);
+}
+
+/** the days of a period (at most 31) */
+export function kraDays(start, end) {
+  const out = []; for (let d = start; d <= end && out.length < 31; d = new Date(Date.parse(`${d}T00:00:00Z`) + 864e5).toISOString().slice(0, 10)) out.push(d);
+  return out;
+}
+
+/**
+ * every line × day of the period worked out as the KPI pages do (utils/kpiCalc) → [{ line, floor, cells }].
+ * D = useOleData answer, settings = line settings, recs = api.kpiRecs rows, plans = { date: Assembly plan }, cost = api.oleCost
+ */
+export function kraLines({ D, settings, ids, start, end, today, lastScans = {}, setup = {}, recs = {}, plans = {}, ui = {}, cost = null, plantOf = (l) => PLANT_OF[Number(l)] || '' }) {
+  if (!D?.al) return [];
+  const days = kraDays(start, end > today ? today : end);
+  const tg = (id, def, f = (x) => x) => { const t = kpiSetupOf(setup, id).target; return t != null && t !== '' && Number.isFinite(Number(t)) ? f(Number(t)) : def; };
+  const targets = { oee: tg('ole', 0.85, (x) => x / 100), scrap: tg('rejpct', 0.5), defect: 0.033, trc: 0.035, loss: 75 };
+  return ids.map((l) => {
+    const cells = {};
+    for (const d of days) {
+      try {
+        const Rd = oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: d, end: d, today, nowMin: D.endMin, ids: [l], lastScans });
+        const Xd = buildKpiContext({ R: Rd, lines: D.al.lines || [], ent: D.ent, ids: [l], start: d, end: d, recs, setup, plans, rate: Number(ui?.hpr?.rate ?? 65), otFrom: ui?.hpr?.otFrom || '18:00', reworkRs: reworkRate(cost), stdMp: { [l]: stdMpOf(cost, l) } });
+        const Vd = computeKpis(Xd);
+        const rows = (Rd?.days || []).flatMap((dd) => dd.byLine?.[l]?.rows || dd.byLine?.[String(l)]?.rows || []);
+        cells[d] = dayCells({ X: Xd, V: Vd, rows, targets });
+      } catch { cells[d] = null; }
+    }
+    return { line: l, floor: plantOf(l), cells };
+  });
+}
+
+/** the file name: KPI-Nov-26.xlsx (KPI-Dec-26 (01-15).xlsx for part of a month) */
+export function kraFileName(start, end) {
+  const m = MONTH[Number(start.slice(5, 7)) - 1];
+  const whole = start.slice(8, 10) === '01' && end.slice(0, 7) === start.slice(0, 7) && Number(end.slice(8, 10)) >= 28;
+  return `KPI-${m}-${start.slice(2, 4)}${whole ? '' : ` (${start.slice(8, 10)}-${end.slice(8, 10)})`}.xlsx`;
+}
+
+/** the screen table of the Reports page: one row per line × KRA with the period's plan, actual and % achieved */
+export function kraRows(lines, days) {
+  const out = [];
+  for (const L of lines) for (const [sr, name, , unit, , kind, key] of KRA) {
+    if (!key) continue;
+    let sp = 0, sa = 0, n = 0;
+    for (const d of days) { const c = L.cells?.[d]?.[key]; if (c && c[0] != null && c[1] != null) { sp += c[0]; sa += c[1]; n += 1; } }
+    const sum = key === 'qty' || key === 'trcIn' || key === 'trcOut' || key === 'loss';
+    const p = n ? (sum ? sp : sp / n) : null, a = n ? (sum ? sa : sa / n) : null;
+    const r = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
+    out.push({ line: `Line ${L.line}`, sr, kra: name, unit, days: n, plan: r(p), actual: r(a), ach: achieved(kind, p, a) == null ? null : Math.round(achieved(kind, p, a) * 1000) / 10 });
+  }
+  return out;
 }

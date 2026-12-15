@@ -81,6 +81,13 @@ export const REPORTS = [
     rows: ({ B }) => (B?.lines || []).flatMap((l) => (l.total ? [...l.models.map((m) => ({ line: `Line ${l.line}`, brand: m.brand, model: m.model, qty: m.qty, period: B.period })), { line: `Line ${l.line} total`, brand: '', model: '', qty: l.total, period: B.period }] : [])).concat(B ? [{ line: 'ALL SELECTED LINES', brand: '', model: '', qty: B.total, period: B.period }] : []),
   },
   {
+    // 15-12-2026 (plant: "KPI-Nov-26 jaisi report", "report add nahi ki"): the plant's monthly Production KPI (KRA) sheet
+    id: 'kra', name: 'Production KPI (KRA) — monthly sheet', src: 'ole', kra: true, maxDays: 31,
+    about: 'The plant\'s KPI-Nov-26 sheet: one sheet per line, every KRA (production qty, UPPH, defect rate, UPH, OEE, first hour, TRC, scrap, loss minutes) with Plan · Actual · % achieved for every day and the month. Lot closure, WIP, LOB and costs stay blank to fill.',
+    cols: [['line', 'Line', 10, 'text'], ['sr', 'Sr.', 6, 'center'], ['kra', 'KRA', 40, 'textBold'], ['unit', 'Unit', 10, 'text'], ['days', 'Days', 7, 'int'], ['plan', 'Plan', 11, 'dec1'], ['actual', 'Actual', 11, 'dec1'], ['ach', '% achieved', 11, 'dec1']],
+    rows: ({ KR }) => KR?.rows || [],
+  },
+  {
     // 23-11-2026: the plant's "Customer_wise_production" workbook — Summary + one sheet per customer
     id: 'cust', name: 'Customer wise production', src: 'ole', cust: true,
     about: 'The plant\'s customer-wise workbook: Summary (customer × date, total, plan, backlog, balance, line totals) and one sheet per customer (model × date).',

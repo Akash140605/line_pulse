@@ -17,6 +17,8 @@ import { REPORTS, dmy, pad, loadMasterRows, loadTargetRows, tableSheet, cellVal 
 import { api } from '../api';
 import { useAuth } from '../components/AuthGate';
 import { reportsAllowed } from '../utils/uiSettings';
+import useKpiSetup from '../hooks/useKpiSetup';
+import { kraLines, kraRows, kraDays, kraFileName, buildKpiReport, KRA_COLLS } from '../utils/kraReport';
 import ReportAccess from '../components/ReportAccess';
 import { dprData, dprSheets, dprPrintHtml, custData, custSheets, daysOf, monthLabel, serialBook, serialSheets } from '../utils/prodReports';
 
@@ -60,6 +62,7 @@ export default function ReportsPage() {
   const me = useAuth() || {};
   const isAdmin = me.role === 'admin';
   const { ui, save: saveUi } = useUiSettings();
+  const KS = useKpiSetup();
   const allowed = reportsAllowed(ui, me.user, isAdmin);
   const LIST = allowed ? REPORTS.filter((r) => allowed.includes(r.id)) : REPORTS;
   const [rid0, setRid] = useState(saved.rid && REPORTS.some((r) => r.id === saved.rid) ? saved.rid : 'oleDay');
@@ -116,6 +119,21 @@ export default function ReportsPage() {
       } catch (e2) { if (n === oleSeq.current) setErr(`Serial numbers could not be read: ${e2.message}`); }
       return;
     }
+    if (rep.kra) {   // 15-12-2026: the KPI (KRA) sheet also needs the entries, the Assembly plans and the cost rates
+      const n = ++oleSeq.current;
+      try {
+        const days = kraDays(made.from, made.to > today ? today : made.to);
+        const [lastScans, recs, plansL, cost] = await Promise.all([
+          loadLastScans(c, today).catch(() => ({})),
+          api.kpiRecs(KRA_COLLS, made.from, made.to).then((j) => j?.rows || {}).catch(() => ({})),
+          Promise.allSettled(days.map((d) => api.olePlan(d))),
+          api.oleCost().then((r) => r?.cost || {}).catch(() => ({})),
+        ]);
+        const plans = {}; plansL.forEach((r, i) => { if (r.status === 'fulfilled' && r.value?.plan) plans[days[i]] = r.value.plan; });
+        if (n === oleSeq.current) setCtx({ ...c, lastScans, kraX: { recs, plans, cost } });
+      } catch (e2) { if (n === oleSeq.current) setErr(`KPI report could not be made: ${e2.message}`); }
+      return;
+    }
     if (!(rep.hpr || rep.kpi)) { setCtx(c); return; }
     const n = ++oleSeq.current;
     const lastScans = await loadLastScans(c, today).catch(() => ({}));
@@ -124,6 +142,13 @@ export default function ReportsPage() {
   // HPR / SAWM KPI / hourly rework data: the plant-layout reports (utils/reportData.js, shared with Report compare)
   const hprData = useMemo(() => (rep.hpr ? hprDataOf(ctx, auto, hprSet) : null), [ctx, auto, rep.hpr, JSON.stringify(hprSet)]); // eslint-disable-line react-hooks/exhaustive-deps
   const kpiData = useMemo(() => (rep.kpi ? kpiDataOf(ctx, auto) : null), [ctx, auto, rep.kpi]);
+  const kraD = useMemo(() => {
+    if (!rep.kra || !made || !ctx?.kraX || !ctx.D) return null;
+    const end = made.to > today ? today : made.to;
+    const lines = kraLines({ D: ctx.D, settings: ctx.settings, ids: (made.lines || ctx.ids || []).map(String), start: made.from, end, today, lastScans: ctx.lastScans || {}, setup: KS.setup || {}, ...ctx.kraX, ui });
+    const days = kraDays(made.from, end);
+    return { lines, days, rows: kraRows(lines, days) };
+  }, [rep.kra, made, ctx, KS.setup, ui, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const rwkData = useMemo(() => ((rep.rwk || rep.mis) && made ? rwkDataOf(ctx, made.from, made.to) : null), [ctx, made, rep.rwk, rep.mis]);
   // 25-11-2026: Quality MIS (IPQC daily, top defects with RCA, summary, hourly rework)
   const misD = useMemo(() => (rep.mis && made && rwkData && ctx?.R ? misData({ W: rwkData, R: ctx.R, ids: (made.lines || ctx.ids || []).map(String), rca: ctx.D?.ent?.rca || {}, from: made.from, to: made.to }) : null), [rep.mis, made, rwkData, ctx]);
@@ -148,7 +173,8 @@ export default function ReportsPage() {
     if ((rep.hpr || rep.kpi) && !auto) return null;
     if (rep.dpr && !dprD) return null;
     if (rep.srl && !srlD) return null;
-    try { return rep.rows(rep.hpr ? { ...ctx, H: hprData } : rep.kpi ? { ...ctx, K: kpiData } : rep.rwk ? { ...ctx, W: rwkData } : rep.mis ? { ...ctx, M: misD } : rep.dpr ? { ...ctx, P: dprD } : rep.srl ? { ...ctx, B: srlD } : rep.cust ? { ...ctx, C: custD } : ctx); } catch (e) { return []; }
+    if (rep.kra && !kraD) return null;
+    try { return rep.rows(rep.hpr ? { ...ctx, H: hprData } : rep.kpi ? { ...ctx, K: kpiData } : rep.rwk ? { ...ctx, W: rwkData } : rep.mis ? { ...ctx, M: misD } : rep.dpr ? { ...ctx, P: dprD } : rep.srl ? { ...ctx, B: srlD } : rep.cust ? { ...ctx, C: custD } : rep.kra ? { ...ctx, KR: kraD } : ctx); } catch (e) { return []; }
   }, [ctx, made, rid, auto, hprData, kpiData, rwkData, misD, dprD, custD]); // eslint-disable-line react-hooks/exhaustive-deps
   const cols = rep.cols.filter((c) => on.includes(c[0]));
   // 14-12-2026: a decimal column shows 1.52, not 1.5191545574636725 (preview and CSV; the Excel cell keeps the full value with its format)
@@ -169,6 +195,7 @@ export default function ReportsPage() {
     if (rep.kpi) { downloadXlsx(buildKpiXlsx(kpiData || []), kpiFileName(made?.to || today)); return; }
     if (rep.dpr) { downloadXlsx(buildXlsx(dprSheets(dprD || [])), `Daily production report ${made?.from} to ${made?.to}.xlsx`); return; }
     if (rep.srl) { downloadXlsx(buildXlsx(serialSheets(srlD || { lines: [], total: 0 })), `Daily_Production_Lines${(made?.lines || []).join('')}_${made?.from}${made?.to !== made?.from ? `_${made?.to}` : ''}${srlBrand ? `_${srlD?.brand}` : ''}.xlsx`); return; }
+    if (rep.kra) { if (kraD) downloadXlsx(buildKpiReport({ lines: kraD.lines, days: kraD.days }), kraFileName(made.from, made.to > today ? today : made.to)); return; }
     if (rep.cust) { downloadXlsx(buildXlsx(custSheets(custD || {})), `Customer_wise_production_${monthLabel(made?.from || today)}${made?.from?.slice(0, 7) !== made?.to?.slice(0, 7) ? ` to ${monthLabel(made?.to)}` : ''}.xlsx`); return; }
     if (rep.mis) { if (misD) downloadXlsx(buildXlsx(misSheets(misD, rwkData)), misFileName(made.to)); return; }
     if (rep.rwk) { downloadXlsx(buildXlsx([reworkXlsxSheet(rwkData || { rows: [], hours: [], totals: { total: 0, rs: 0, hours: {} } })]), `Hourly rework data ${made?.from} to ${made?.to}.xlsx`); return; }

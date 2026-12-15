@@ -334,8 +334,8 @@ const barPct = (p) => {
   if (p.value == null || !(w > 0)) return null;
   const txt = `${Math.round(p.value)}%`;
   const fs = Math.max(7, Math.min(11, (w - 2) / (txt.length * 0.62)));
-  const inside = h >= fs + 8;
-  return <text x={x + w / 2} y={inside ? y + fs + 3 : y - 3} textAnchor="middle" fontSize={fs} fontWeight={800} fill={inside ? '#fff' : '#334155'}>{txt}</text>;
+  void h;   // 15-12-2026 (plant: "white color dikh nahi raha"): always above the bar, dark — readable on any bar colour
+  return <text x={x + w / 2} y={y - 4} textAnchor="middle" fontSize={fs} fontWeight={800} fill="#0F172A">{txt}</text>;
 };
 const BandDot = ({ cx, cy, value }) => (cx == null || cy == null || value == null ? null : <circle cx={cx} cy={cy} r={4.5} fill={band(value)} stroke="#fff" strokeWidth={1.5} />);
 function SchedCharts({ S, many }) {

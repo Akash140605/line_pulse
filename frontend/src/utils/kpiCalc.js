@@ -63,11 +63,12 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   for (const l of lines || []) {
     if (!want.has(String(l.line))) continue;
     const names = Object.fromEntries((l.models || []).map((m) => [m.mmId, m.model]));
+    const cos = Object.fromEntries((l.models || []).map((m) => [m.mmId, String(m.company || l.mmCo?.[m.mmId] || '').trim()]));
     for (const r of l.dhm || []) {
       const [d, h, m, q] = r;
       if (!inRange(d, start, end) || !(q > 0)) continue;
       const name = names[m] || String(m), k = normModel(name);
-      const o = byModel.get(k) || { model: name, qty: 0 }; o.qty += q; byModel.set(k, o);
+      const o = byModel.get(k) || { model: name, qty: 0, company: cos[m] || '' }; o.qty += q; if (!o.company && cos[m]) o.company = cos[m]; byModel.set(k, o);
       const dk = `${d}|${l.line}|${k}`; byDLM.set(dk, (byDLM.get(dk) || 0) + q);
       const sh = shifts.length ? shiftOfHour(h, shifts) || (h < 12 ? 'Before shift' : 'After shift') : 'Day';
       byShift.set(sh, (byShift.get(sh) || 0) + q);
@@ -267,7 +268,10 @@ export function computeKpis(X) {
   const sh = [...X.byShift.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   o.shift = { value: X.qty || (sh.length ? sh.reduce((s, [, q]) => s + q, 0) : null), detail: sh.length ? sh.map(([k, q]) => `${k} ${fmtN(q)}`).join(' · ') : 'No qty', top: sh.map(([name, qty]) => ({ name, qty })) };
   const md = [...X.byModel.values()].sort((a, b) => b.qty - a.qty);
-  o.modelwise = { value: md.length ? md.reduce((s, m) => s + m.qty, 0) : null, detail: md.length ? `${md.length} models · top ${md[0].model} ${fmtN(md[0].qty)}` : 'No qty', top: md.slice(0, 8).map((m) => ({ name: m.model, qty: m.qty })) };
+  // 15-12-2026 (plant: "model wise me yeh dikha do kis company ke kitne model ban gaye"): company → models made · pieces
+  const byCo = new Map(); for (const m of md) { const c = m.company || 'Other'; const x = byCo.get(c) || { name: c, models: 0, qty: 0 }; x.models += 1; x.qty += m.qty; byCo.set(c, x); }
+  const cos = [...byCo.values()].sort((a, b) => b.qty - a.qty);
+  o.modelwise = { value: md.length ? md.reduce((s, m) => s + m.qty, 0) : null, detail: md.length ? `${md.length} models · ${cos.map((c) => `${c.name} ${c.models} model${c.models > 1 ? 's' : ''} ${fmtN(c.qty)}`).join(' · ')}` : 'No qty', top: md.slice(0, 8).map((m) => ({ name: m.model, qty: m.qty })), companies: cos, models: md.length };
   o.lineeff = { value: pct(X.stdSec / 60, X.plannedMin), detail: X.plannedMin > 0 ? `std time ${fmtN(X.stdSec / 60)} min of ${fmtN(X.plannedMin)} min available` : 'No available time' };
   o.uph = { value: X.actualMin > 0 ? X.qty / (X.actualMin / 60) : null, detail: X.actualMin > 0 ? `${fmtN(X.qty)} qty in ${(X.actualMin / 60).toFixed(1)} running h` : 'No running time' };
   o.schedule = { value: pct(X.planMet, X.planSum), detail: X.planSum > 0 ? `${fmtN(X.planMet)} of ${fmtN(X.planSum)} planned qty made model-wise · ${X.planDays} plan day(s)` : 'No Assembly Plan for this period' };

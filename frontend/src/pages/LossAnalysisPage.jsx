@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useSharedState } from '../utils/sharedFilter';
 import { Download, RefreshCw, X, ChevronLeft, ChevronDown, ChevronRight, Search, Table2, BarChart3, Factory, ArrowUpDown } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn, fieldCls } from '../components/HeaderBar';
 import { api } from '../api';
@@ -87,18 +88,24 @@ export default function LossAnalysisPage({ onOpen = null, canOpen = [] }) {
   const hprSet = ui.hpr || { rate: 65, otFrom: '18:00', otX: 2 };
   const saved = read(SAVE) || {};
   const [boot] = useState(() => takeOpen());   // opened from another page (Dashboard) with a period, a type and filters
+  // 15-12-2026 (plant: "KPI ke according aur uske drill down tak, management ke according"): opened from a KPI, the page
+  // takes the KPI's period and opens on the overview of the time losses — the same minutes as the KPI tile
+  const [trail] = useSharedState('kpiTrail', null, (v) => v == null || (v && Array.isArray(v.items)));
+  const [kRange] = useSharedState('range', null, () => true);
+  const fromKpi = !boot && trail?.page === 'lossan' && kRange?.start && kRange?.end ? kRange : null;
   const [range, setRange] = useState(() => {
     if (boot) return { start: boot.start, end: boot.end > today ? today : boot.end };
+    if (fromKpi) return { start: fromKpi.start, end: fromKpi.end > today ? today : fromKpi.end };
     const p = quickPeriods(today).find((x) => x.key === (saved.period || 'month'));
     return p ? { start: p.start, end: p.end } : { start: `${today.slice(0, 8)}01`, end: today };
   });
-  const [type, setTypeS] = useState(() => (TYPES.some((t) => t.id === boot?.type) ? boot.type : TYPES.some((t) => t.id === saved.type) ? saved.type : 'loss'));
-  const [measure, setMeasureS] = useState(saved.measure || 'value');
+  const [type, setTypeS] = useState(() => (fromKpi ? 'loss' : TYPES.some((t) => t.id === boot?.type) ? boot.type : TYPES.some((t) => t.id === saved.type) ? saved.type : 'loss'));
+  const [measure, setMeasureS] = useState(fromKpi ? 'value' : saved.measure || 'value');
   const [split, setSplit] = useState(saved.split || 'dept');
   const [heat, setHeat] = useState(HEATS.some((h) => h[0] === saved.heat) ? saved.heat : 'line-dept');
   const [compare, setCompare] = useState(saved.compare ?? true);
   const [trendTable, setTrendTable] = useState(false);
-  const [tab, setTab] = useState(['overview', 'where', 'lost', 'entries'].includes(saved.tab) ? saved.tab : 'overview');
+  const [tab, setTab] = useState(!fromKpi && ['overview', 'where', 'lost', 'entries'].includes(saved.tab) ? saved.tab : 'overview');
   const [filters, setFiltersS] = useState(() => {
     if (boot) { const f = Array.isArray(boot.filters) ? boot.filters.filter((x) => x && DIMS[x.dim] && x.value != null) : []; write(DRILL, f, sessionStorage); return f; }
     return Array.isArray(read(DRILL, sessionStorage)) ? read(DRILL, sessionStorage) : [];

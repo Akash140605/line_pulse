@@ -223,7 +223,7 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
 
           {/* 27-11-2026: Day by day (defect %) taken off (as asked) · 30-11-2026: the drawer's Hour of the day and Day by day too */}
           <div className="grid grid-cols-1 gap-3">
-            <section className={card} aria-label="Lines">
+            <section id="qd-lines" className={`${card} scroll-mt-28`} aria-label="Lines">
               <Title right={worstText(Q.worstLine, lineName)}>Line by line</Title>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-13">
@@ -257,7 +257,7 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
               <Title right="qty · share">Category</Title>
               <Ranked rows={Q.cats} label="Category" onPick={(r) => setPick({ field: 'cat', value: r.name })} right={(r) => <>{nf(r.bad)} <span className="text-fs-11 font-semibold text-slate-500">{Math.round(r.share || 0)}%</span></>} />
             </section>
-            <section className={card} aria-label="Stations">
+            <section id="qd-stations" className={`${card} scroll-mt-28`} aria-label="Stations">
               <Title right="qty · stage FPY · click for details">Stations</Title>
               {/* 27-11-2026: all six stages, 0 where nothing was found; a click opens the stage */}
               <Ranked rows={S ? KPI_STAGES.map((n, i) => ({ name: n, bad: S.all.stages?.[i] || 0, fpy: S.all.fpy?.[i] ?? (S.all.qty ? 1 : null), idx: i })) : Q.stations} label="Stations" onPick={S ? (r) => setStage({ idx: r.idx, line: sel === 'all' ? '' : String(sel) }) : null}

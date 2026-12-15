@@ -36,7 +36,8 @@ export function openKpiInFrame(trail, id) {
   sharedSet('kpiTrail', { ...trail, kpi: id, page: it.page });
   window.scrollTo?.({ top: 0 });
   if (it.page === trail.area) { openKpi(trail.area, id); return; }
-  openKpi(it.page);
+  // 15-12-2026 (plant: "defect-wise analysis me yeh part open ho"): a KPI can open its page at the part that shows it
+  if (it.at) openKpi(it.page, it.at, ''); else openKpi(it.page);
   // a page this view does not have (not in this login's menu): the KPI opens on its area page instead, in the same frame
   setTimeout(() => {
     const now = document.querySelector('[data-page]')?.dataset.page;

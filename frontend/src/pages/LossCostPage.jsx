@@ -130,6 +130,60 @@ function Rates({ cost, rate, ids, onSaved }) {
   );
 }
 
+/** 15-12-2026: COPQ — cost of poor quality only: reworked qty × ₹ per piece, line by line and day by day */
+function CopqView({ X, group, periodText }) {
+  const [open, setOpen] = useState(null);
+  const rate = X.reworkRs;
+  const L = X.lines.map((x) => ({ ...x, made: x.days.reduce((a, d) => a + (d.qty || 0), 0) }));
+  const tot = { rework: L.reduce((a, x) => a + (x.rework || 0), 0), rs: L.reduce((a, x) => a + (x.qualRs || 0), 0), made: L.reduce((a, x) => a + x.made, 0) };
+  const mx = Math.max(1, ...L.map((x) => x.qualRs || 0));
+  const big = (name, value, sub, col) => (
+    <div className="rounded-xl border bg-white px-3 py-2 shadow-sm" style={{ borderColor: '#E2E8F0', borderTop: `3px solid ${col}` }}>
+      <div className="text-fs-12 font-bold text-slate-500">{name}</div>
+      <div className="font-mono font-extrabold tabular-nums" style={{ fontSize: 26, color: col }}>{value}</div>
+      <div className="text-fs-12 text-slate-500">{sub}</div>
+    </div>);
+  return (
+    <div className="flex flex-col gap-2" data-testid="lc-copq">
+      <section className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }} aria-label="Cost of poor quality">
+        {big('COPQ · cost of poor quality', rs(tot.rs), `${group} · ${periodText}`, '#B91C1C')}
+        {big('Reworked qty', nf(tot.rework), `of ${nf(tot.made)} made · ${tot.made ? ((tot.rework / tot.made) * 100).toFixed(2) : '0.00'} %`, '#C2410C')}
+        {big('Conversion cost per piece', `₹ ${nf(rate)}`, 'COPQ = reworked qty × this rate', '#1F3864')}
+        {big('Cost per piece made', tot.made ? `₹ ${(tot.rs / tot.made).toFixed(2)}` : '—', 'COPQ ÷ qty made', '#7C3AED')}
+      </section>
+      <section className={card} aria-label="COPQ line by line">
+        <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">COPQ · line by line <span className="ml-2 text-fs-12 font-semibold text-slate-500" style={{ textTransform: 'none' }}>click a line for its days</span></h3>
+        <table className="w-full border-collapse text-fs-13" data-testid="lc-copq-table">
+          <thead><tr>{['Line', 'Made', 'Reworked', 'Rework %', 'Q %', 'COPQ ₹'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`} style={{ textTransform: 'none' }}>{h}</th>)}</tr></thead>
+          <tbody>
+            {L.map((x) => (
+              <React.Fragment key={x.line}>
+                <tr role="button" tabIndex={0} onClick={() => setOpen((o) => (o === x.line ? null : x.line))} onKeyDown={(e) => e.key === 'Enter' && setOpen((o) => (o === x.line ? null : x.line))} className="cursor-pointer hover:bg-sky-50" style={open === x.line ? { background: '#E0F2FE' } : undefined}>
+                  <td className={td}><b>Line {x.line}</b></td>
+                  <td className={`${td} text-right font-mono`}>{nf(x.made)}</td>
+                  <td className={`${td} text-right font-mono font-bold`}>{nf(x.rework || 0)}</td>
+                  <td className={`${td} text-right font-mono`}>{x.made ? ((x.rework / x.made) * 100).toFixed(2) : '0.00'} %</td>
+                  <td className={`${td} text-right font-mono`}>{x.Q == null ? '—' : `${(x.Q * 100).toFixed(1)} %`}</td>
+                  <td className={`${td} text-right font-mono font-extrabold`} style={{ color: '#B91C1C' }}><DataBar frac={(x.qualRs || 0) / mx} color="#FCA5A5">{rs(x.qualRs || 0)}</DataBar></td>
+                </tr>
+                {open === x.line && (
+                  <tr><td colSpan={6} style={{ padding: '6px 10px', background: '#F8FAFC', border: '2px solid #7DD3FC', borderTop: 0 }}>
+                    <table className="w-full border-collapse text-fs-12">
+                      <thead><tr>{['Date', 'Made', 'Reworked', `× ₹ ${nf(rate)}`].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`} style={{ textTransform: 'none' }}>{h}</th>)}</tr></thead>
+                      <tbody>{x.days.filter((d) => d.qty || d.rework).map((d) => (
+                        <tr key={d.date}><td className={td}>{dmy(d.date)}</td><td className={`${td} text-right font-mono`}>{nf(d.qty || 0)}</td><td className={`${td} text-right font-mono`}>{d.rework ? nf(d.rework) : '—'}</td><td className={`${td} text-right font-mono font-bold`} style={{ color: d.rework ? '#B91C1C' : undefined }}>{d.rework ? rs(d.qualRs) : '—'}</td></tr>))}</tbody>
+                    </table>
+                  </td></tr>)}
+              </React.Fragment>))}
+            {L.length > 1 && <tr className="bg-slate-50 font-extrabold"><td className={td}>Total</td><td className={`${td} text-right font-mono`}>{nf(tot.made)}</td><td className={`${td} text-right font-mono`}>{nf(tot.rework)}</td><td className={`${td} text-right font-mono`}>{tot.made ? ((tot.rework / tot.made) * 100).toFixed(2) : '0.00'} %</td><td className={td} /><td className={`${td} text-right font-mono`} style={{ color: '#B91C1C' }}>{rs(tot.rs)}</td></tr>}
+          </tbody>
+        </table>
+        <p className="mt-2 text-fs-12 text-slate-500">COPQ = reworked qty × ₹ {nf(rate)} conversion cost per piece (the rework of the Quality entries). Availability and Performance ₹ are on the Loss Minutes in ₹ KPI.</p>
+      </section>
+    </div>
+  );
+}
+
 export default function LossCostPage({ view = null }) {   // 09-12-2026: view = mpdiff | uphcov | schedadh — the page shows only that part (own sidebar item)
   const isAdmin = useAuth()?.role === 'admin';
   const ALL = useOleLines();
@@ -166,6 +220,9 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
   // 10-12-2026: the cycle-time target of each model (run time ÷ cycle time, as the Performance card) next to the plan
   const CT = useMemo(() => (mtab === 'sched' && R ? ctTargetIndex(R, IDS) : null), [mtab, R, IDS]);
   const S = useMemo(() => (plans && D.al && mAt ? scheduleTwoWays({ plans, lines: D.al.lines || [], ids: IDS, start: range.start, end: range.end, masterOf: masterAnyFor, ct: CT }) : null), [plans, D.al, IDS, range.start, range.end, mAt, CT]);
+  // 15-12-2026 (plant: "COPQ me bas quality ka ho"): opened from the COPQ KPI, the page shows only the cost of quality
+  const [trail] = useSharedState('kpiTrail', null, (v) => v == null || (v && Array.isArray(v.items)));
+  const copq = !view && trail?.kpi === 'copq' && trail?.page === 'lossrs';
   const [open, setOpen] = useState(null);   // a line clicked → its day-by-day calculation
   const [treeOpen, setTreeOpen] = useState(() => new Set());   // 01-12-2026: the opened rows of the bifurcation ('all' = every row)
   const [treeMore, setTreeMore] = useState(() => new Set());
@@ -201,7 +258,7 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
       </HeaderBar>
       {(D.err || ratesErr) && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-fs-14 font-semibold text-slate-700">{D.err || ratesErr}</div>}
       {isAdmin && showRates && <Rates cost={rates} rate={hpr.rate ?? 65} ids={IDS} onSaved={(c) => setRates(c)} />}
-      {!X ? <PageLoader label="Reading the period" /> : (
+      {!X ? <PageLoader label="Reading the period" /> : copq ? <CopqView X={X} group={group} periodText={periodText} /> : (
         <div ref={bodyRef} className="flex flex-col gap-2">
           {X.frozen && <div role="status" data-testid="lc-frozen" className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-1.5 text-fs-13 font-semibold text-sky-900">Standard manpower — {IDS.filter((l) => X.frozen[l] > 0).map((l) => `Line ${l}: ${X.frozen[l]}`).join(' · ')}. Every loss and UPPH figure uses these head counts (not the Morning entry){isAdmin ? ' — change or switch off in Rates.' : '.'}</div>}
           {(t.noMpMin > 0 || t.estMin > 0) && (

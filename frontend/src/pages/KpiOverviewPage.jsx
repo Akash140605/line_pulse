@@ -200,7 +200,7 @@ function Gauge({ p, w = 64, zones = [0.5, 0.8], dark = false, text = null, sub =
   return (
     <svg width={w} height={h + (text != null ? Math.round(w * 0.2) : 0)} viewBox={`0 0 ${w} ${h + (text != null ? Math.round(w * 0.2) : 0)}`} aria-hidden style={{ overflow: 'visible' }}>
       {has ? (<>
-        {arc(0, zones[0], '#EF4444', dark ? 0.95 : 0.85)}{arc(zones[0], zones[1], '#F59E0B', dark ? 0.95 : 0.85)}{arc(zones[1], 1, '#22C55E', dark ? 0.95 : 0.85)}
+        {arc(0, zones[0], '#EF4444', 1)}{arc(zones[0], zones[1], '#F59E0B', 1)}{arc(zones[1], 1, '#22C55E', 1)}
         <line x1={cx} y1={cy} x2={nx} y2={ny} stroke={ink} strokeWidth={Math.max(1.8, w * 0.035)} strokeLinecap="round" />
         <circle cx={cx} cy={cy} r={Math.max(2.5, w * 0.055)} fill={ink} />
       </>) : arc(0, 1, dark ? '#FFFFFF' : '#CBD5E1', dark ? 0.35 : 1)}
@@ -213,7 +213,7 @@ function Gauge({ p, w = 64, zones = [0.5, 0.8], dark = false, text = null, sub =
 function Meter({ f, tgt, label }) {
   return (
     <span className="flex shrink-0 flex-col items-center justify-end" title={`${label}${tgt ? ` · target ${tgt}` : ''} · ${Math.round(f * 100)}% of the way to the target`} data-testid="kpia-meter">
-      <Gauge p={f} w={44} zones={[0.85, 0.97]} />
+      <Gauge p={f} w={46} zones={[0.85, 0.97]} />
       {tgt && <span className="whitespace-nowrap font-semibold leading-none text-slate-600" style={{ fontSize: 11, marginTop: 1 }}>Tgt <b className="text-slate-900">{tgt}</b></span>}
     </span>
   );
@@ -306,9 +306,13 @@ function KpiCard({ k, g, v, setup, canOpen, onOpen }) {
         <span className="min-w-0 flex-1 text-fs-15 font-extrabold leading-snug text-slate-800">{k.name}</span>
         {can && <ArrowUpRight size={17} className="kpia-arrow shrink-0 text-slate-300" aria-hidden />}
       </div>
-      <div className="flex items-baseline gap-1.5">
-        <b className="font-mono font-extrabold leading-none tabular-nums" style={{ fontSize: 34, color: !has ? '#CBD5E1' : r.held ? '#94A3B8' : sk === 'none' ? '#1F3864' : S.text }}>{has ? fmtKpi(v.value, k.unit) : '—'}</b>
-        {has && unitText(k.unit) && <span className="text-fs-13 font-bold text-slate-400">{unitText(k.unit)}</span>}
+      {/* 15-12-2026 (plant: "meters sab jagah sahi karo"): the value with a speedometer towards the target beside it */}
+      <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+          <b className="font-mono font-extrabold leading-none tabular-nums" style={{ fontSize: 34, color: !has ? '#CBD5E1' : r.held ? '#94A3B8' : sk === 'none' ? '#1F3864' : S.text }}>{has ? fmtKpi(v.value, k.unit) : '—'}</b>
+          {has && unitText(k.unit) && <span className="text-fs-13 font-bold text-slate-500">{unitText(k.unit)}</span>}
+        </div>
+        {f != null && <span className="flex shrink-0 flex-col items-center" title={`${Math.round(f * 100)}% of the way to the target`}><Gauge p={f} w={78} zones={[0.85, 0.97]} text={`${Math.round(f * 100)}%`} /><span className="text-[10px] font-semibold text-slate-500">of target</span></span>}
       </div>
       <div>
         <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: '#EEF2F7' }} aria-hidden>{f != null && <div className="h-full rounded-full" style={{ width: `${Math.max(3, Math.round(f * 100))}%`, background: S.bar }} />}</div>

@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { fmtSeconds } from '../api';
 
 import { ct1 } from '../utils/ct';
+import { masterAnyFor } from '../utils/targetMethods';
 // Same working window as the hourly matrix, so a model's breakdown lines up
 // with how the rest of the app reads "the day".
 // working window and lunch come from the line's shift settings (Shift & lunch) through the `shift` prop
@@ -87,26 +88,23 @@ export default function ModelAnalysisTable({ models, lowVolumeModels, minQty, sh
               <th className="text-left font-normal px-2.5 py-2.5">Company</th>
               <th className="text-right font-normal px-2.5 py-2.5">Qty</th>
               <th className="text-right font-normal px-2.5 py-2.5">Active hrs</th>
+              {/* 15-12-2026 (plant: "bas avg actual aur std model master wali dikhao"): min / max / theoretical taken off */}
               <th className="text-right font-normal px-2.5 py-2.5 text-sky-600">Avg actual</th>
-              <th className="text-right font-normal px-2.5 py-2.5">Min actual</th>
-              <th className="text-right font-normal px-2.5 py-2.5">Max actual</th>
-              <th className="text-right font-normal px-5 py-2.5 text-slate-700">Avg theoretical</th>
+              <th className="text-right font-normal px-5 py-2.5 text-slate-700">Std (Model master)</th>
             </tr>
           </thead>
           <tbody>
             {models.length === 0 && (
               <tr>
-                <td colSpan={8} className="text-center text-slate-700 py-8">
+                <td colSpan={6} className="text-center text-slate-700 py-8">
                   No scans recorded for this date.
                 </td>
               </tr>
             )}
             {models.map((m, idx) => {
               const isOpen = expanded === m.mmId;
-              const bottleneck =
-                m.avgActualCycleSeconds &&
-                m.avgTheoreticalCycleSeconds &&
-                m.avgActualCycleSeconds > m.avgTheoreticalCycleSeconds * 1.3;
+              const std = Number(masterAnyFor({ model: m.model, modelCode: m.modelCode, company: m.companyTitle })?.r?.cycle ?? masterAnyFor({ model: m.model, modelCode: m.modelCode, company: m.companyTitle })?.cycle) || null;
+              const bottleneck = m.avgActualCycleSeconds && std && m.avgActualCycleSeconds > std;
               return (
                 <React.Fragment key={m.mmId}>
                   <tr
@@ -137,15 +135,11 @@ export default function ModelAnalysisTable({ models, lowVolumeModels, minQty, sh
                     <td className={`px-2.5 py-2.5 text-right font-mono ${bottleneck ? 'text-red-600' : 'text-sky-600'}`}>
                       {fmtSeconds(m.avgActualCycleSeconds)}
                     </td>
-                    <td className="px-2.5 py-2.5 text-right font-mono text-slate-600">{fmtSeconds(m.minActualCycleSeconds)}</td>
-                    <td className="px-2.5 py-2.5 text-right font-mono text-slate-600">{fmtSeconds(m.maxActualCycleSeconds)}</td>
-                    <td className="px-5 py-2.5 text-right font-mono text-slate-700">
-                      {fmtSeconds(m.avgTheoreticalCycleSeconds)}
-                    </td>
+                    <td className="px-5 py-2.5 text-right font-mono font-bold text-slate-800">{std > 0 ? `${ct1(std)}s` : '—'}</td>
                   </tr>
                   {isOpen && (
                     <tr>
-                      <td colSpan={8} className="px-5 pb-3">
+                      <td colSpan={6} className="px-5 pb-3">
                         <HourlyBreakdown shift={shift} hourly={m.hourly} />
                       </td>
                     </tr>

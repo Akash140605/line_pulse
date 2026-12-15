@@ -123,22 +123,25 @@ export default function ManStationPage() {
   return (
     <div className="flex flex-col gap-3 p-2" data-testid="mpstation">
       {tab === 'report' && <OleSource key={`${rng.from}|${rng.to}`} start={rng.from} end={rng.to} ids={ALL} onReady={(c) => { if (c) setCtx(c); }} />}
-      <div role="tablist" aria-label="Part" title="KPI 25 Man / Station: actual manpower ÷ standard manpower of the stations × 100 · target 100 %" className="sticky top-0 z-20 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
-        {[['entry', "Today's entry"], ['report', 'Report'], ...(isAdmin ? [['stations', 'Stations & std manpower']] : [])].map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`mps-tab-${k}`} className={`inline-flex h-10 flex-1 items-center justify-center rounded-lg px-3 text-fs-13 font-bold ${tab === k ? 'bg-[#1F3864] text-white' : 'text-slate-700 hover:bg-slate-100'}`} style={{ minWidth: 130 }}>{l}</button>))}
+      {/* 15-12-2026 (plant: "isko kam jagah me karo aur proper banao"): the parts, date, line and the day's numbers in one bar */}
+      <div className={`${card} sticky top-0 z-20 flex flex-wrap items-center gap-2`} style={{ padding: 8 }}>
+        <div role="tablist" aria-label="Part" title="KPI 25 Man / Station: actual manpower ÷ standard manpower of the stations × 100 · target 100 %" className="inline-flex overflow-hidden rounded-lg border border-slate-300">
+          {[['entry', "Today's entry"], ['report', 'Report'], ...(isAdmin ? [['stations', 'Stations']] : [])].map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`mps-tab-${k}`} className="h-9 px-3 text-fs-13 font-bold" style={tab === k ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }}>{l}</button>))}
+        </div>
+        {tab === 'entry' && (<>
+          <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Date" />
+          <select value={line} onChange={(e) => setLine(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13 font-bold" aria-label="Line">{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select>
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            {[['Std', std, '#1F3864'], ['Actual', act, tone(std ? act / std : null)], ['Man / station', pc(std ? act / std : null), tone(std ? act / std : null)], ['Short', st.filter((s) => (Number(count[s.code]) || 0) < (Number(s.stdMan) || 0)).length, '#B91C1C']].map(([k, v, c]) => (
+              <span key={k} className="inline-flex items-baseline gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1"><span className="text-fs-11 font-bold uppercase text-slate-500">{k}</span><b className="font-mono text-fs-17" style={{ color: c }}>{v}</b></span>))}
+            {saved.length > 0 && <span className="rounded-lg px-2 py-1 text-fs-11 font-bold" style={{ background: '#ECFDF5', color: '#166534' }} title="Saved already for this day — change and save again">✓ Saved</span>}
+          </div>
+        </>)}
       </div>
       {msg && <div role="status" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-fs-12 font-semibold text-slate-700">{msg}</div>}
 
       {tab === 'entry' && (<>
-        <div className={card}>
-          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-            <label><span className={lbl}>Date</span><input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className={inp} aria-label="Date" /></label>
-            <label><span className={lbl}>Line</span><select value={line} onChange={(e) => setLine(e.target.value)} className={inp} aria-label="Line">{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></label>
-            {[['Standard', std, '#1F3864'], ['Actual', act, tone(std ? act / std : null)], ['Man / station', pc(std ? act / std : null), tone(std ? act / std : null)], ['Stations short', st.filter((s) => (Number(count[s.code]) || 0) < (Number(s.stdMan) || 0)).length, '#B91C1C']].map(([k, v, c]) => (
-              <div key={k} className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1"><span className={lbl}>{k}</span><b className="font-mono text-fs-20" style={{ color: c }}>{v}</b></div>))}
-          </div>
-          {saved.length > 0 && <span className="mt-1 block text-fs-12 text-emerald-800">Saved already for this day — change and save again.</span>}
-        </div>
         {!st.length && <div className={card}><b className="text-fs-14 text-[#1F3864]">No station is set up for Line {line}</b><span className="block text-fs-13 text-slate-600">{isAdmin ? 'Open "Stations & std manpower" and add the stations with their standard manpower.' : 'The admin adds the stations (Stations & std manpower).'}</span></div>}
         {st.length > 0 && (() => {
           const zonesAll = [...new Set(st.map((x) => x.zone || ''))];
@@ -146,23 +149,20 @@ export default function ManStationPage() {
           const totNamed = st.reduce((a2, x) => a2 + named(x), 0);
           const chip = (on) => `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-fs-12 font-bold ${on ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`;
           return (
-          <div className={`${card} flex flex-col gap-2`} data-testid="mps-tools">
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="flex min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-slate-300 px-2.5"><Search size={15} className="text-slate-400" aria-hidden />
-                <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a station, operator or punch code" className="h-9 w-full text-fs-13 outline-none" aria-label="Find" data-testid="mps-find" /></label>
-              <span className="inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="View">
-                {[['list', 'Quick list'], ['cards', 'Cards']].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={`h-9 px-3 text-fs-12 font-bold ${view === k ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700'}`} style={view === k ? { background: '#1F3864', color: '#fff' } : undefined} data-testid={`mps-view-${k}`}>{l}</button>)}
-              </span>
-              {canFill && <button type="button" onClick={copyPrev} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-50" data-testid="mps-copy"><Copy size={14} /> Copy the day before</button>}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {zonesAll.length > 1 && [['all', `All areas · ${st.length}`], ...zonesAll.map((z) => [z, `${z || 'Other'} · ${st.filter((x) => (x.zone || '') === z).length}`])].map(([k, l]) => (
-                <button key={k || '-'} type="button" onClick={() => setZone(k)} className={chip(zone === k)} style={zone === k ? { background: '#1F3864', color: '#fff' } : undefined} data-testid={`mps-zone-${k || 'other'}`}>{l}</button>))}
-              <span className="mx-1 h-5 w-px bg-slate-200" />
-              {[['all', 'Every station'], ['short', `Short / over · ${st.filter((x) => (Number(count[x.code]) || 0) !== (Number(x.stdMan) || 0)).length}`], ['noname', `Names missing · ${st.filter((x) => named(x) < (Number(count[x.code]) || 0)).length}`]].map(([k, l]) => (
-                <button key={k} type="button" onClick={() => setOnly(k)} className={chip(only === k)} style={only === k ? { background: '#1F3864', color: '#fff' } : undefined} data-testid={`mps-only-${k}`}>{l}</button>))}
-              <span className="ml-auto flex items-center gap-2 text-fs-12 text-slate-600"><span className="h-2 w-28 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full" style={{ width: `${act ? Math.round((totNamed / act) * 100) : 0}%`, background: '#2563EB' }} /></span>{totNamed} of {act} people named</span>
-            </div>
+          <div className={`${card} flex flex-wrap items-center gap-2`} style={{ padding: 8 }} data-testid="mps-tools">
+            <label className="flex min-w-[180px] flex-1 items-center gap-2 rounded-lg border border-slate-300 px-2"><Search size={14} className="text-slate-400" aria-hidden />
+              <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find station / operator / punch" className="h-8 w-full text-fs-13 outline-none" aria-label="Find" data-testid="mps-find" /></label>
+            {zonesAll.length > 1 && <select value={zone} onChange={(e) => setZone(e.target.value)} className="h-9 rounded-lg border border-slate-300 px-2 text-fs-13 font-semibold" aria-label="Area" data-testid="mps-zone">
+              {[['all', `All areas · ${st.length}`], ...zonesAll.map((z) => [z, `${z || 'Other'} · ${st.filter((x) => (x.zone || '') === z).length}`])].map(([k, l]) => <option key={k || '-'} value={k}>{l}</option>)}</select>}
+            <span className="inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Show">
+              {[['all', 'All'], ['short', `Short / over · ${st.filter((x) => (Number(count[x.code]) || 0) !== (Number(x.stdMan) || 0)).length}`], ['noname', `No name · ${st.filter((x) => named(x) < (Number(count[x.code]) || 0)).length}`]].map(([k, l]) => (
+                <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(k)} className="h-8 px-2.5 text-fs-12 font-bold" style={only === k ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={`mps-only-${k}`}>{l}</button>))}
+            </span>
+            <span className="inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="View">
+              {[['list', 'List'], ['cards', 'Cards']].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className="h-8 px-2.5 text-fs-12 font-bold" style={view === k ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={`mps-view-${k}`}>{l}</button>)}
+            </span>
+            {canFill && <button type="button" onClick={copyPrev} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700 hover:bg-slate-50" data-testid="mps-copy" title="Copy the people of the day before"><Copy size={13} /> Day before</button>}
+            <span className="flex items-center gap-1.5 text-fs-11 text-slate-600" title="people named of the people at the stations"><span className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full" style={{ width: `${act ? Math.round((totNamed / act) * 100) : 0}%`, background: '#2563EB' }} /></span>{totNamed}/{act} named</span>
           </div>); })()}
         {(() => {
           const q = find.trim().toLowerCase();
@@ -181,17 +181,17 @@ export default function ManStationPage() {
           };
           const stepper = (x, v, big) => (
             <div className="flex items-center gap-1">
-              <button type="button" disabled={!canFill || v <= 0} onClick={() => setN(x.code, Math.max(0, v - 1))} className={`inline-flex ${big ? 'h-10 w-12' : 'h-8 w-8'} shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white disabled:opacity-40`} aria-label={`Less at ${x.name}`}><Minus size={big ? 16 : 14} /></button>
-              <input value={v} inputMode="numeric" disabled={!canFill} onFocus={(e) => e.target.select()} onChange={(e) => setN(x.code, Math.max(0, Math.min(500, Number(e.target.value.replace(/\D/g, '')) || 0)))} className={`${big ? 'h-10 w-full text-fs-17' : 'h-8 w-12 text-fs-14'} rounded-lg border border-slate-300 text-center font-mono font-bold`} aria-label={`People at ${x.name}`} />
-              <button type="button" disabled={!canFill} onClick={() => setN(x.code, v + 1)} className={`inline-flex ${big ? 'h-10 w-12' : 'h-8 w-8'} shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white disabled:opacity-40`} aria-label={`More at ${x.name}`}><Plus size={big ? 16 : 14} /></button>
+              <button type="button" disabled={!canFill || v <= 0} onClick={() => setN(x.code, Math.max(0, v - 1))} className={`inline-flex ${big ? 'h-10 w-12' : 'h-7 w-7'} shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white disabled:opacity-40`} aria-label={`Less at ${x.name}`}><Minus size={big ? 16 : 14} /></button>
+              <input value={v} inputMode="numeric" disabled={!canFill} onFocus={(e) => e.target.select()} onChange={(e) => setN(x.code, Math.max(0, Math.min(500, Number(e.target.value.replace(/\D/g, '')) || 0)))} className={`${big ? 'h-10 w-full text-fs-17' : 'h-7 w-10 text-fs-13'} rounded-lg border border-slate-300 text-center font-mono font-bold`} aria-label={`People at ${x.name}`} />
+              <button type="button" disabled={!canFill} onClick={() => setN(x.code, v + 1)} className={`inline-flex ${big ? 'h-10 w-12' : 'h-7 w-7'} shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white disabled:opacity-40`} aria-label={`More at ${x.name}`}><Plus size={big ? 16 : 14} /></button>
             </div>);
           const people = (x, v, slim) => (
-            <div className={`flex flex-col ${slim ? 'gap-1' : 'gap-1.5'}`} data-testid={`mps-ops-${x.code}`}>
+            <div className={slim ? 'flex flex-wrap gap-x-2 gap-y-1' : 'flex flex-col gap-1.5'} data-testid={`mps-ops-${x.code}`}>
               {Array.from({ length: Math.min(v, 6) }, (_, i) => { const o = (ops[x.code] || [])[i] || { name: '', code: '' }; return (
-                <div key={i} className="flex items-center gap-1.5">
-                  <span className="w-4 shrink-0 text-right font-mono text-[10px] text-slate-400">{i + 1}</span>
-                  <input data-mps-box value={o.code} disabled={!canFill} list="mps-op-codes" onKeyDown={nextBox} onChange={(e) => setOp(x.code, i, 'code', e.target.value)} placeholder="Punch code" className="h-8 w-28 shrink-0 rounded-md border border-slate-300 px-1.5 font-mono text-fs-12" aria-label={`Punch code ${i + 1} at ${x.name}`} />
-                  <input data-mps-box value={o.name} disabled={!canFill} list="mps-op-names" onKeyDown={nextBox} onChange={(e) => setOp(x.code, i, 'name', e.target.value)} placeholder="Operator name" className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 px-1.5 text-fs-12" aria-label={`Operator ${i + 1} at ${x.name}`} />
+                <div key={i} className="flex items-center gap-1" style={slim ? { flex: '1 1 250px', maxWidth: 340 } : undefined}>
+                  {(v > 1 || !slim) && <span className="w-3 shrink-0 text-right font-mono text-[10px] text-slate-400">{i + 1}</span>}
+                  <input data-mps-box value={o.code} disabled={!canFill} list="mps-op-codes" onKeyDown={nextBox} onChange={(e) => setOp(x.code, i, 'code', e.target.value)} placeholder="Punch" className={`${slim ? 'h-7 w-20' : 'h-8 w-28'} shrink-0 rounded-md border border-slate-300 px-1.5 font-mono text-fs-12`} aria-label={`Punch code ${i + 1} at ${x.name}`} />
+                  <input data-mps-box value={o.name} disabled={!canFill} list="mps-op-names" onKeyDown={nextBox} onChange={(e) => setOp(x.code, i, 'name', e.target.value)} placeholder="Operator name" className={`${slim ? 'h-7' : 'h-8'} min-w-0 flex-1 rounded-md border border-slate-300 px-1.5 text-fs-12`} aria-label={`Operator ${i + 1} at ${x.name}`} />
                 </div>); })}
               {v > 6 && <span className="text-fs-11 text-slate-500">names of the first 6 people</span>}
               {v === 0 && <span className="text-fs-12 text-slate-400">nobody at this station</span>}
@@ -201,17 +201,16 @@ export default function ManStationPage() {
           if (view === 'list') return (
             <div className={`${card} overflow-x-auto p-0`} data-testid="mps-list">
               <table className="w-full border-collapse" style={{ minWidth: 720 }}>
-                <thead><tr>{['#', 'Station', 'Std', 'People', '', 'Punch code · Operator name'].map((h, i) => <th key={i} className={th} style={{ ...TH, position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['#', 'Station', 'Std', 'People', 'Punch code · Operator name'].map((h, i) => <th key={i} className={th} style={{ ...TH, position: 'sticky', top: 0, ...(i === 2 ? { width: 40, textAlign: 'center' } : i === 3 ? { width: 170 } : i === 0 ? { width: 30 } : {}) }}>{h}</th>)}</tr></thead>
                 <tbody>{zones.map((z) => [
-                  (zones.length > 1 || z) && <tr key={`z-${z}`}><td colSpan={6} className="px-2 py-1.5 text-fs-13 font-extrabold" style={{ background: '#EEF2F8', color: '#1F3864' }}>{z || 'Other stations'} <span className="font-normal text-slate-500">· {shown.filter((x) => (x.zone || '') === z).reduce((a2, x) => a2 + (Number(count[x.code]) || 0), 0)} of {shown.filter((x) => (x.zone || '') === z).reduce((a2, x) => a2 + (Number(x.stdMan) || 0), 0)}</span></td></tr>,
+                  (zones.length > 1 || z) && <tr key={`z-${z}`}><td colSpan={5} className="px-2 py-1 text-fs-12 font-extrabold" style={{ background: '#EEF2F8', color: '#1F3864' }}>{z || 'Other stations'} <span className="font-normal text-slate-500">· {shown.filter((x) => (x.zone || '') === z).reduce((a2, x) => a2 + (Number(count[x.code]) || 0), 0)} of {shown.filter((x) => (x.zone || '') === z).reduce((a2, x) => a2 + (Number(x.stdMan) || 0), 0)}</span></td></tr>,
                   ...shown.filter((x) => (x.zone || '') === z).map((x, i) => { const v = Number(count[x.code]) || 0, sd = Number(x.stdMan) || 0; return (
-                    <tr key={x.code} className="align-top" data-testid={`mps-st-${x.code}`} style={{ background: v !== sd ? '#FFF7F7' : undefined }}>
-                      <td className={`${td} text-center font-mono text-slate-400`}>{i + 1}</td>
-                      <td className={td} style={{ minWidth: 200 }}><b className="block text-fs-13">{x.name}</b><span className="font-mono text-fs-11 text-slate-500">{x.code}</span></td>
-                      <td className={`${td} text-center font-mono`}>{sd}</td>
-                      <td className={td}>{stepper(x, v, false)}</td>
-                      <td className={`${td} text-center`}>{badge(v, sd)}</td>
-                      <td className={td} style={{ minWidth: 300 }}>{people(x, v, true)}</td>
+                    <tr key={x.code} className="align-middle" data-testid={`mps-st-${x.code}`} style={{ background: v !== sd ? '#FFF7F7' : undefined, boxShadow: `inset 3px 0 0 ${v < sd ? '#DC2626' : v > sd ? '#D97706' : '#16A34A'}` }}>
+                      <td className={`${td} text-center font-mono text-slate-400`} style={{ paddingTop: 2, paddingBottom: 2 }}>{i + 1}</td>
+                      <td className={td} style={{ minWidth: 200, paddingTop: 2, paddingBottom: 2 }}><span className="text-fs-13 font-bold leading-tight">{x.name}</span> <span className="font-mono text-[10px] text-slate-400">{x.code}</span></td>
+                      <td className={`${td} text-center font-mono font-bold`} style={{ paddingTop: 2, paddingBottom: 2 }}>{sd}</td>
+                      <td className={td} style={{ paddingTop: 2, paddingBottom: 2 }}><div className="flex items-center gap-1.5">{stepper(x, v, false)}{v !== sd && badge(v, sd)}</div></td>
+                      <td className={td} style={{ minWidth: 300, paddingTop: 2, paddingBottom: 2 }}>{people(x, v, true)}</td>
                     </tr>); }),
                 ])}</tbody>
               </table>

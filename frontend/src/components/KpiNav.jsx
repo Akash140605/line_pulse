@@ -12,7 +12,7 @@ export const KPI_AREAS = [
   ['kpiman', 'Manpower', Users], ['kpimnt', 'Maintenance', Wrench], ['kpisap', 'SAP / compliance', Database],
 ];
 export const KPI_SYSTEMS = [
-  ['maint', 'Maintenance', Wrench], ['mntsys', 'Maintenance system', Wrench], ['escdash', 'Breakdown escalation', Siren], ['mpwsys', 'Manpower system', Users],
+  ['maint', 'Maintenance dashboard', Wrench], ['mntsys', 'Maintenance system', Wrench], ['escdash', 'Breakdown escalation', Siren], ['mpwsys', 'Manpower system', Users],
   ['mphub', 'Manpower', Users], ['mpstation', 'Man / Station', UserCheck], ['labourcost', 'Labour cost / unit', IndianRupee],   // 14-12-2026
 ];
 export const KPI_SETUPS = [['kpisetup', 'KPI setup', Settings2], ['escsetup', 'Escalation matrix', Siren]];
@@ -25,6 +25,8 @@ export const KPI_INSIDE = new Set([...KPI_AREAS, ...KPI_SYSTEMS, ...KPI_SETUPS].
 export const openPage = (page) => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page } }));
 
 export default function KpiNav({ page, can = () => true }) {
+  // 15-12-2026 (plant: "isko kam jagah me karo"): the pages of the side menu (Man / Station, Manpower, Labour cost) without the KPI bar
+  if (IN_MENU.has(page)) return null;
   const chip = (id, label, Icon, kind = 'area') => {
     if (!can(id)) return null;
     const on = page === id;

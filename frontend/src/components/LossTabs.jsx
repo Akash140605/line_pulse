@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { rs } from '../utils/lossCost';
+import { BarChart, Bar as RBar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from 'recharts';
+import { schedChartData, STATUS_KEYS } from '../utils/schedCharts';
 
 /**
  * Loss in ₹ — the tabs next to the profit & loss matrix (09-12-2026, plant: "tab badao — actual punch ho rahe hain aur
@@ -203,6 +205,7 @@ export function ScheduleTab({ S, loading }) {
         <button type="button" className="font-bold text-blue-700 hover:underline" onClick={() => setWhy((v) => !v)} aria-expanded={why}>{why ? 'Less' : 'Why two?'}</button>
         {why && <span className="block pt-1">Extra pieces of one model do not make up for a model short of its plan. The gap between the two numbers = pieces of models not in the plan, or made beyond their plan.</span>}
       </div>
+      <SchedCharts S={S} many={many} />
       {many && (
         <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 320 }}>
           <table className="w-full border-collapse text-fs-13" aria-label="Schedule adherence day by day">
@@ -290,6 +293,92 @@ function ModelTable({ S, many = false }) {
         </table>
       </div>
       <p className="text-fs-11 text-slate-500">"Made on the line as" — the line's own model name when it differs from the plan: matched by the SAP code through the Model master, or by a similar name. Over = more than the plan of that model (counted only up to its plan in the model mix).{S.hasCt && ' CT target = the run time of the model that day ÷ its cycle time (— when it did not run or has no cycle time); vs CT = actual ÷ CT target.'}</p>
+    </div>
+  );
+}
+
+/**
+ * 15-12-2026 (plant: "is par ek proper analysis ke liye graphs bhi do"): the graphs of Schedule adherence — the trend day by
+ * day (by quantity, by model mix, by cycle-time target, against 95 %), plan vs actual day by day, line by line, the model
+ * status of each line and the 10 models furthest short of their plan.
+ */
+const C = { qty: '#1F3864', mix: '#0E9F8E', ct: '#D97706', plan: '#CBD5E1', made: '#1F3864', short: '#DC2626' };
+const STC = { Met: '#16A34A', Over: '#0284C7', Short: '#F59E0B', 'Not made': '#DC2626', 'Not in plan': '#94A3B8' };
+const ax = { fontSize: 11, fill: '#64748B' };
+const tip = { contentStyle: { fontSize: 12, borderRadius: 8, border: '1px solid #E2E8F0' } };
+function ChartBox({ title, sub, children, h = 260, wide = false }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3" style={wide ? { gridColumn: '1 / -1' } : undefined}>
+      <div className="mb-1 flex flex-wrap items-baseline gap-2"><b className="text-fs-14" style={{ color: '#1F3864' }}>{title}</b>{sub && <span className="text-fs-11 text-slate-500">{sub}</span>}</div>
+      <div style={{ height: h }}>{children}</div>
+    </div>
+  );
+}
+function SchedCharts({ S, many }) {
+  const [ln, setLn] = useState('all');
+  const D = useMemo(() => schedChartData(S, ln), [S, ln]);
+  if (!D) return null;
+  const lines = (S.lines || []).map((x) => x.line);
+  const pctTick = (v) => `${v}%`;
+  const fmtPct = (v) => (v == null ? '—' : `${v}%`);
+  return (
+    <div className="flex flex-col gap-2" data-testid="sched-charts">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <b className="mr-1 text-fs-15" style={{ color: '#1F3864' }}>Analysis</b>
+        {['all', ...lines].map((l) => <button key={l} type="button" aria-pressed={ln === l} onClick={() => setLn(l)} className="h-7 rounded-md px-2.5 text-fs-12 font-bold" style={ln === l ? { background: '#1F3864', color: '#fff' } : { border: '1px solid #CBD5E1', background: '#fff', color: '#334155' }}>{l === 'all' ? 'All lines' : `Line ${l}`}</button>)}
+        <span className="text-fs-11 text-slate-500">· the line buttons change the day-by-day graphs and the short models</span>
+      </div>
+      <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))' }}>
+        {many && (
+          <ChartBox title="Adherence trend — day by day" sub="target 95 %">
+            <ResponsiveContainer><LineChart data={D.days} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
+              <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} tickFormatter={pctTick} domain={[0, (max) => Math.max(110, Math.ceil(max / 10) * 10)]} />
+              <Tooltip {...tip} formatter={(v) => fmtPct(v)} /><Legend wrapperStyle={{ fontSize: 12 }} />
+              <ReferenceLine y={95} stroke="#16A34A" strokeDasharray="5 4" label={{ value: '95%', position: 'right', fontSize: 10, fill: '#16A34A' }} />
+              <Line type="monotone" dataKey="qtyPct" name="By quantity" stroke={C.qty} strokeWidth={2} dot={{ r: 3 }} connectNulls />
+              <Line type="monotone" dataKey="mixPct" name="By model mix" stroke={C.mix} strokeWidth={2} dot={{ r: 3 }} connectNulls />
+              {D.hasCt && <Line type="monotone" dataKey="ctPct" name="By CT target" stroke={C.ct} strokeWidth={2} strokeDasharray="4 3" dot={{ r: 3 }} connectNulls />}
+            </LineChart></ResponsiveContainer>
+          </ChartBox>)}
+        {many && (
+          <ChartBox title="Plan vs actual — day by day" sub="qty · red = planned qty not made model-wise">
+            <ResponsiveContainer><BarChart data={D.days} maxBarSize={28} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={2}>
+              <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} tickFormatter={(v) => nf(v)} />
+              <Tooltip {...tip} formatter={(v) => nf(v)} /><Legend wrapperStyle={{ fontSize: 12 }} />
+              <RBar dataKey="plan" name="Plan" fill={C.plan} radius={[3, 3, 0, 0]} />
+              <RBar dataKey="made" name="Actual" fill={C.made} radius={[3, 3, 0, 0]} />
+              <RBar dataKey="short" name="Short (model-wise)" fill={C.short} radius={[3, 3, 0, 0]} />
+            </BarChart></ResponsiveContainer>
+          </ChartBox>)}
+        {D.lines.length > 0 && (
+          <ChartBox title="Line by line" sub="the whole period">
+            <ResponsiveContainer><BarChart data={D.lines} maxBarSize={46} margin={{ top: 8, right: 12, left: -8, bottom: 0 }} barGap={2}>
+              <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} tickFormatter={pctTick} />
+              <Tooltip {...tip} formatter={(v) => fmtPct(v)} /><Legend wrapperStyle={{ fontSize: 12 }} />
+              <ReferenceLine y={95} stroke="#16A34A" strokeDasharray="5 4" />
+              <RBar dataKey="qtyPct" name="By quantity" fill={C.qty} radius={[3, 3, 0, 0]} />
+              <RBar dataKey="mixPct" name="By model mix" fill={C.mix} radius={[3, 3, 0, 0]} />
+              {D.hasCt && <RBar dataKey="ctPct" name="By CT target" fill={C.ct} radius={[3, 3, 0, 0]} />}
+            </BarChart></ResponsiveContainer>
+          </ChartBox>)}
+        {D.status.length > 0 && (
+          <ChartBox title="Plan rows — status per line" sub="how many model rows met, over, short, not made">
+            <ResponsiveContainer><BarChart data={D.status} maxBarSize={56} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
+              <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} allowDecimals={false} />
+              <Tooltip {...tip} /><Legend wrapperStyle={{ fontSize: 12 }} />
+              {STATUS_KEYS.map((k, i) => <RBar key={k} dataKey={k} stackId="s" fill={STC[k]} radius={i === STATUS_KEYS.length - 1 ? [3, 3, 0, 0] : 0} />)}
+            </BarChart></ResponsiveContainer>
+          </ChartBox>)}
+        {D.topShort.length > 0 && (
+          <ChartBox title="Top 10 short models" sub={`plan − actual${ln === 'all' ? '' : ` · Line ${ln}`}`} h={Math.max(200, D.topShort.length * 28 + 40)} wide>
+            <ResponsiveContainer><BarChart data={D.topShort} layout="vertical" margin={{ top: 4, right: 40, left: 8, bottom: 0 }}>
+              <CartesianGrid stroke="#EEF2F7" horizontal={false} /><XAxis type="number" tick={ax} tickFormatter={(v) => nf(v)} />
+              <YAxis type="category" dataKey="model" tick={{ ...ax, fill: '#334155' }} width={190} />
+              <Tooltip {...tip} formatter={(v, n, p) => [`${nf(v)} short (plan ${nf(p.payload.plan)}, made ${nf(p.payload.actual)})`, 'Gap']} />
+              <RBar dataKey="gap" name="Short" fill={C.short} radius={[0, 3, 3, 0]} label={{ position: 'right', fontSize: 11, fill: '#334155', formatter: (v) => nf(v) }} />
+            </BarChart></ResponsiveContainer>
+          </ChartBox>)}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Boxes, Gauge, ShieldCheck, ScanLine, Users, Wrench, Database, ChevronRight, ChevronLeft, ArrowUpRight, PencilLine, Settings2, X, Cpu, Hammer, CheckCircle2, Hourglass } from 'lucide-react';
+import { ChevronRight, ChevronLeft, ArrowUpRight, PencilLine, Settings2, X, Cpu, Hammer, CheckCircle2, Hourglass } from 'lucide-react';
 import { KPI_SETUPS } from '../components/KpiNav';
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
 import { PageLoader } from '../components/Loader';
@@ -18,6 +18,7 @@ import { useLastScans } from '../hooks/useLastScans';
 import { KPI_GROUPS, kpisOf, collsOfPage, kpiSetupOf, kpiStatus } from '../utils/kpiCatalog';
 import { buildKpiContext, computeKpis, hvirKpiOf } from '../utils/kpiCalc';
 import { fmtKpi } from './KpiGroupPage';
+import { AREA, openKpi, openKpiInFrame } from '../components/KpiTrail';
 
 /**
  * KPI overview (14-12-2026, plant: "jo 7 KPI hain ek page banao single, usme 7 box hon aur uski sub-details hon, UI/UX
@@ -31,15 +32,6 @@ const STATUS = {
   bad: { bar: '#DC2626', bg: '#FEF2F2', text: '#991B1B', label: 'Below target' },
   none: { bar: '#94A3B8', bg: '#F8FAFC', text: '#475569', label: 'No target / data' },
 };
-const AREA = {
-  kpiprod: { icon: Boxes, c1: '#1F3864', c2: '#2E5C9A' },
-  kpiline: { icon: Gauge, c1: '#0F4C5C', c2: '#16798F' },
-  kpiqual: { icon: ShieldCheck, c1: '#14532D', c2: '#1E7B44' },
-  kpitest: { icon: ScanLine, c1: '#4C1D95', c2: '#6D3FC0' },
-  kpiman: { icon: Users, c1: '#7C2D12', c2: '#B4541E' },
-  kpimnt: { icon: Wrench, c1: '#374151', c2: '#5B6474' },
-  kpisap: { icon: Database, c1: '#0C4A6E', c2: '#1A6FA3' },
-};
 const unitText = (u) => (u === '%' || u === '₹' || u === 'min' || u === 'count' ? '' : u);
 const COLL_NAME = { stationct: 'Station cycle time', tests: 'Test results (function / HVIR / leak)', scrap: 'Scrap', trace: 'Traceability', childpart: 'Child part scans', fpa: 'FPA / LPA audits', manpower: 'Manpower & attendance', deploy: 'Station deployment', breakdown: 'Breakdowns', pm: 'PM done', spares: 'Spare stock count', sapord: 'SAP production orders', fg: 'FG transfer' };
 const ALL_COLLS = [...new Set(KPI_GROUPS.flatMap((g) => collsOfPage(g.page)))];
@@ -51,17 +43,6 @@ function towards(v, t, better) {
   return v <= 0 ? 1 : Math.max(0, Math.min(1, t / v));
 }
 
-/** open an area page and jump to one of its KPIs */
-function openKpi(page, id, prefix = 'kpi-') {
-  window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page } }));
-  if (!id) return;
-  let n = 0;
-  const t = setInterval(() => {
-    const el = document.getElementById(`${prefix}${id}`);
-    if (el) { clearInterval(t); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('ring-2', 'ring-sky-400'); setTimeout(() => el.classList.remove('ring-2', 'ring-sky-400'), 2200); }
-    if (++n > 60) clearInterval(t);
-  }, 250);
-}
 
 // hover lift (the Tailwind build of the app has no hover:-translate / hover:shadow-lg)
 const LIFT_CSS = '.kpia-lift{transition:transform .15s ease,box-shadow .15s ease}.kpia-lift:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 12px 28px -8px rgba(15,23,42,.22)!important}.kpia-go{transition:gap .15s}.kpia-lift:hover .kpia-go{gap:6px}.kpia-lift:hover .kpia-arrow{color:#2563EB}';
@@ -159,7 +140,7 @@ function AreaCard({ g, i, kpis, V, setup, onOpen }) {
 }
 
 /** level 2: the KPIs of one area as cards — value against target; a click opens the KPI on its page */
-function KpiCard({ k, g, v, setup, canOpen }) {
+function KpiCard({ k, g, v, setup, canOpen, onOpen }) {
   const sv = kpiSetupOf(setup, k.id);
   const sk = kpiStatus(v?.value, sv.target, k.better); const S = STATUS[sk];
   const has = v?.value != null && Number.isFinite(v.value);
@@ -169,7 +150,7 @@ function KpiCard({ k, g, v, setup, canOpen }) {
   const can = canOpen(page);
   const muted = r.key === 'hw' || r.key === 'dev';
   return (
-    <button type="button" disabled={!can} onClick={() => (page === g.page ? openKpi(g.page, k.id) : openKpi(page))} data-testid={`kpia-k-${k.id}`}
+    <button type="button" disabled={!can} onClick={() => onOpen(k.id)} data-testid={`kpia-k-${k.id}`}
       className="group flex min-w-0 flex-col gap-2.5 rounded-2xl border bg-white p-4 text-left shadow-sm kpia-lift disabled:cursor-default"
       style={{ borderColor: '#E2E8F0', borderLeft: `4px solid ${muted ? READY_UI[r.key].fg : S.bar}` }} title={`${k.no}. ${k.name}\n${k.formula}`}>
       <div className="flex items-start gap-2">
@@ -285,6 +266,14 @@ export default function KpiOverviewPage() {
   const tot = { good: 0, watch: 0, bad: 0, none: 0, all: 0 };
   if (V) for (const a of areas) for (const k of a.kpis) { tot[kpiStatus(V[k.id]?.value, kpiSetupOf(setup, k.id).target, k.better)] += 1; tot.all += 1; }
   const allScore = scoreOf(tot);
+  // the KPI frame a KPI opens in: its area and every KPI of it with the value and status shown here
+  const trailOf = (a, i) => ({
+    area: a.g.page, areaNo: i + 1, areaName: a.g.name, period: periodText,
+    items: a.kpis.map((k) => {
+      const sv = kpiSetupOf(setup, k.id); const v = V?.[k.id]?.value; const has = v != null && Number.isFinite(v);
+      return { id: k.id, no: k.no, name: k.name, page: k.link && canOpen(k.link) ? k.link : a.g.page, v: has ? `${fmtKpi(v, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : '', t: sv.target != null ? fmtKpi(sv.target, k.unit) : '', sk: kpiStatus(v, sv.target, k.better) };
+    }),
+  });
   const wide = useWide();
 
   return (
@@ -367,7 +356,7 @@ export default function KpiOverviewPage() {
                     </div>
                   </div>
                   <div className="grid items-stretch gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 270px), 1fr))' }} data-testid="kpia-cards">
-                    {cur.kpis.map((k) => <KpiCard key={k.id} k={k} g={cur.g} v={V[k.id]} setup={setup} canOpen={canOpen} />)}
+                    {cur.kpis.map((k) => <KpiCard key={k.id} k={k} g={cur.g} v={V[k.id]} setup={setup} canOpen={canOpen} onOpen={(id) => openKpiInFrame(trailOf(cur, i), id)} />)}
                     {!cur.kpis.length && <p className="text-fs-13 text-slate-500">Every KPI of this area is switched off (KPI setup).</p>}
                   </div>
                 </div>

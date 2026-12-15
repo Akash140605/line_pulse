@@ -357,9 +357,11 @@ export function computeKpis(X) {
   // 15-12-2026: the OT in rupees too (wage rate of KPI setup, OT = the OT rate, else double)
   const rt0 = (X.masters?.wages || []).find((x) => !x.line) || (X.masters?.wages || [])[0] || null;
   const otRs = (h) => (rt0 && h > 0 ? ` · ₹ ${fmtN(Math.round(h * (num(rt0.otPerHour) || num(rt0.perHour) * 2)))} OT at ₹ ${fmtN(num(rt0.otPerHour) || num(rt0.perHour) * 2)}/h` : '');
-  o.ot = otH > 0 || nH > 0 ? { value: pct(otH, nH), detail: `${fmtN(otH)} OT man-h of ${fmtN(nH)} normal${otRs(otH)}` }
-    : X.otEntry > 0 || !(MO.normalMh > 0) ? { value: X.otEntry > 0 && X.mhMorning > 0 ? pct(X.otEntry, X.mhMorning) : null, detail: X.otEntry > 0 ? `${fmtN(X.otEntry)} OT man-h (KPI entry) of ${fmtN(X.mhMorning)} man-h` : 'No OT entry yet' }
-      : { value: pct(MO.otMh, MO.normalMh), detail: `${fmtN(MO.otMh)} OT man-h (after ${MO.otFrom} to shift close) of ${fmtN(MO.normalMh)} normal man-h · Morning entry${otRs(MO.otMh)}` };
+  // 15-12-2026 (plant: "OT simple: jitni manpower line par, 5:30 ke baad last scan tak"): from the scans first — people at
+  // open × (OT time → the line's last scan, breaks out); the manpower entry / KPI entry only without Morning entry + scans
+  o.ot = MO.normalMh > 0 ? { value: pct(MO.otMh, MO.normalMh), detail: `${fmtN(MO.otMh)} OT man-h (${MO.otFrom} → last scan, everyone present) of ${fmtN(MO.normalMh)} normal man-h${otRs(MO.otMh)}` }
+    : otH > 0 || nH > 0 ? { value: pct(otH, nH), detail: `${fmtN(otH)} OT man-h of ${fmtN(nH)} normal${otRs(otH)}` }
+      : { value: X.otEntry > 0 && X.mhMorning > 0 ? pct(X.otEntry, X.mhMorning) : null, detail: X.otEntry > 0 ? `${fmtN(X.otEntry)} OT man-h (KPI entry) of ${fmtN(X.mhMorning)} man-h` : 'No OT entry yet' };
   const wage = sum(mp, 'wage') + sum(mp, 'otCost');
   let lc = wage, how = 'manpower entry';
   if (!(lc > 0)) {

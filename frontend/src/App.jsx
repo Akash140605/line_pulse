@@ -88,7 +88,8 @@ const OvertimePage = lazy(() => import('./pages/OvertimePage'));
 const AbsentPage = lazy(() => import('./pages/AbsentPage'));   // 15-12-2026: Absenteeism in the menu   // 15-12-2026: Overtime in the menu   // 15-12-2026: Manpower, 6 sub-tabs   // 14-12-2026: all manpower KPIs on one page
 const LabourCostPage = lazy(() => import('./pages/LabourCostPage'));   // 14-12-2026
 const KpiOverviewPage = lazy(() => import('./pages/KpiOverviewPage'));
-import KpiNav, { KPI_NAV } from './components/KpiNav';   // 14-12-2026: the 7 KPI areas on one page   // 14-12-2026: Takt vs Cycle time, model wise
+import KpiNav, { KPI_NAV } from './components/KpiNav';
+import KpiTrail, { useKpiFrame, SIDE_W } from './components/KpiTrail';   // 15-12-2026: a KPI opened from the KPI page keeps the KPI frame   // 14-12-2026: the 7 KPI areas on one page   // 14-12-2026: Takt vs Cycle time, model wise
 const AIAnalysisPage = lazy(() => import('./pages/AIAnalysisPage'));
 const MainAIPage = lazy(() => import('./pages/MainAIPage'));
 const TargetMethodsPage = lazy(() => import('./pages/TargetMethodsPage'));
@@ -215,6 +216,7 @@ function useOpenPageEvent(setPage, ids) {
 function MainView({ line, onLineChange, ui }) {
   const apages = adminPages(ui, PAGES, SETUP_PAGE).filter((p) => MAIN_PAGE_IDS.includes(p.id));
   const [page, setPage] = useState(() => apages[0].id);
+  const kpiFrame = useKpiFrame(page);   // 15-12-2026: a KPI opened from the KPI page, its KPIs on the left
   useOpenPageEvent(setPage, apages.map((p) => p.id));
   useActivityPage(page, apages.find((p) => p.id === page)?.label || page, 'all');   // activity log: the page this login opened
   const [takt] = useTakt();
@@ -234,8 +236,9 @@ function MainView({ line, onLineChange, ui }) {
         <Header title={!MAIN_SWITCH_PAGES.includes(page) ? (apages.find((p) => p.id === page)?.label || 'Main') : `${apages.find((p) => p.id === page)?.label || 'Main'} · ${scopeLabel()}`} onRefresh={() => window.location.reload()} loading={false}
           extra={<>{MAIN_SWITCH_PAGES.includes(page) && <LineSwitch line={line} onChange={onLineChange} />}<TvButton onClick={() => setTv(true)} /></>} />
         {/* Pages open with a short rise / fade (lp-anim); the live lines keep their own steady look */}
-        <main className={`lp-main flex-1 w-full px-3 lg:px-5 py-3 flex flex-col gap-3${page === 'overview' || MAIN_LINE_PAGES.includes(page) ? '' : ' lp-anim'}`} data-page={page}>
+        <main className={`lp-main relative flex-1 w-full px-3 lg:px-5 py-3 flex flex-col gap-3${page === 'overview' || MAIN_LINE_PAGES.includes(page) ? '' : ' lp-anim'}`} data-page={page} style={kpiFrame.side ? { paddingLeft: SIDE_W } : undefined}>
           <BackupBanner line="all" />
+          <KpiTrail page={page} />
           {page === 'overview' && (
             <ErrorBoundary key="overview">
               <div className="flex flex-col gap-3">
@@ -304,7 +307,7 @@ function MainView({ line, onLineChange, ui }) {
           {page === 'ole' && (
             <ErrorBoundary key="ole"><Suspense fallback={PAGE_FALLBACK}><OlePage /></Suspense></ErrorBoundary>
           )}
-          {KPI_NAV.has(page) && <KpiNav page={page} can={(id) => apages.some((p) => p.id === id)} />}
+          {KPI_NAV.has(page) && <KpiTrail page={page} nav={<KpiNav page={page} can={(id) => apages.some((p) => p.id === id)} />} />}
           {page === 'dash' && (
             <ErrorBoundary key="dash"><Suspense fallback={PAGE_FALLBACK}><DashboardPage onOpen={setPage} canOpen={apages.map((p) => p.id)} /></Suspense></ErrorBoundary>
           )}
@@ -459,6 +462,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
   const [pageS, setPage] = useState(() => apages[0].id);
   useOpenPageEvent(setPage, apages.map((p) => p.id));
   const page = pageProp || pageS;
+  const kpiFrame = useKpiFrame(page);   // 15-12-2026: a KPI opened from the KPI page, its KPIs on the left
   // activity log: the page opened on this line (a TV screen is not logged; inside Main the page is noted by Main)
   useActivityPage(tvOnly || embedded ? null : page, apages.find((p) => p.id === page)?.label || page, String(line));
   // pages with their own data (OLE, Dashboard, targets …): the line's scan data is not read / polled while they are open
@@ -727,9 +731,10 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {!idle && <LineSwitch line={line} onChange={onLineChange} />}{!idle && <ExportBar onExcel={doExport} />}{page !== 'hourly' && <TvButton onClick={openTv} />}{!idle && page !== 'hourly' && <LiveControl live={d.live} active={d.liveActive} onToggle={d.toggleLive} lastUpdated={d.lastUpdated} />}</>} />
         )}
 
-        <MainTag className={embedded ? 'w-full flex flex-col gap-3' : 'lp-main flex-1 w-full px-3 lg:px-5 py-3 flex flex-col gap-3'}>
+        <MainTag className={embedded ? 'w-full flex flex-col gap-3' : 'lp-main relative flex-1 w-full px-3 lg:px-5 py-3 flex flex-col gap-3'} data-page={embedded ? undefined : page} style={!embedded && kpiFrame.side ? { paddingLeft: SIDE_W } : undefined}>
           {page === 'setup' ? <ErrorBoundary key="setup"><Suspense fallback={PAGE_FALLBACK}><SetupPage /></Suspense></ErrorBoundary> : (<>
           <BackupBanner line={line} />
+          {!embedded && <KpiTrail page={page} />}
           {d.error && !OWN_PERIOD_PAGES.includes(page) && describeLoadError(d.error).kind !== 'error' && (
             <LineOffline lineName={`Line ${line}`} error={d.error}
               onRetry={() => { d.clearError(); d.refresh(); }}
@@ -796,7 +801,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
           {OWN_PERIOD_PAGES.includes(page) && (
             // OLE pages read the line databases / backup themselves for their own period: they do not wait for the scan data above
             <ErrorBoundary key={page}><Suspense fallback={PAGE_FALLBACK}>
-              {KPI_NAV.has(page) && <KpiNav page={page} can={(id) => apages.some((p) => p.id === id)} />}
+              {KPI_NAV.has(page) && <KpiTrail page={page} nav={<KpiNav page={page} can={(id) => apages.some((p) => p.id === id)} />} />}
               {page === 'dash' && <DashboardPage onOpen={setPage} canOpen={apages.map((p) => p.id)} />}
               {page === 'oleview' && <OleOverviewPage onOpen={setPage} canOpen={apages.map((p) => p.id)} />}
               {page === 'oleformula' && <OleOverviewPage key="oleformula" formulasOnly onOpen={setPage} canOpen={apages.map((p) => p.id)} />}
@@ -1016,6 +1021,7 @@ function ManagementView() {
   const seesQuality = pages.some((p) => p.id === 'quality');
   const [pageS, setPageS] = useState(null);                 // null = the home page chosen by the admin
   const page = pages.some((p) => p.id === pageS) ? pageS : pages.some((p) => p.id === ui.management.home) ? ui.management.home : pages[0]?.id;   // own list: first of it
+  const kpiFrame = useKpiFrame(page);   // 15-12-2026: a KPI opened from the KPI page, its KPIs on the left
   const [mline, setMline] = useState(() => (LINE_IDS.includes(getLine()) ? getLine() : LINE_IDS[0]));
   useActivityPage(view === 'all' ? page : null, pages.find((p) => p.id === page)?.label || page, LINE_PAGE_IDS.has(page) ? mline : 'all');   // activity log
   // the api layer must know the line before a line page mounts (also when the home page itself is a line page)
@@ -1041,8 +1047,9 @@ function ManagementView() {
         <Header title={title} onRefresh={() => window.location.reload()} loading={false}
           extra={<TvButton onClick={() => setTv(true)} />} />   {/* no Line 1–4 / Main switch for management: its pages are in the sidebar, line pages have their own line buttons */}
         {/* Pages open with a short rise / fade (lp-anim); the live lines keep their own steady look */}
-        <main className={`lp-main flex-1 w-full px-3 lg:px-5 py-3 flex flex-col gap-3${page === 'overview' || MAIN_LINE_PAGES.includes(page) ? '' : ' lp-anim'}`} data-page={page}>
+        <main className={`lp-main relative flex-1 w-full px-3 lg:px-5 py-3 flex flex-col gap-3${page === 'overview' || MAIN_LINE_PAGES.includes(page) ? '' : ' lp-anim'}`} data-page={page} style={kpiFrame.side ? { paddingLeft: SIDE_W } : undefined}>
           <BackupBanner line="all" />
+          <KpiTrail page={page} />
           <QualityCtx.Provider value={seesQuality}>
           <ErrorBoundary key={page}>
             <Suspense fallback={PAGE_FALLBACK}>
@@ -1057,7 +1064,7 @@ function ManagementView() {
               {page === 'explorer' && <ModelExplorerPage line="all" latestDate={today} />}
               {page === 'targetcheck' && <TargetCheckPage />}
               {page === 'linetargets' && <LineTargetsPage />}
-              {KPI_NAV.has(page) && <KpiNav page={page} can={(id) => pages.some((p) => p.id === id)} />}
+              {KPI_NAV.has(page) && <KpiTrail page={page} nav={<KpiNav page={page} can={(id) => pages.some((p) => p.id === id)} />} />}
               {page === 'dash' && <DashboardPage onOpen={setPage} canOpen={pages.map((p) => p.id)} />}
               {page === 'oleview' && <OleOverviewPage onOpen={setPage} canOpen={pages.map((p) => p.id)} />}
               {page === 'oleformula' && <OleOverviewPage key="oleformula" formulasOnly onOpen={setPage} canOpen={pages.map((p) => p.id)} />}

@@ -86,6 +86,19 @@ export default function AttendOtPage({ mode = 'absent' }) {
     for (const l of ALL) {
       const r = recOf(date, l); const m = morningOf(suOf(date, l), otFrom, lastMinOf(date, l) ?? tm(otFrom)); const std = stdMpOf(cost, l) || null;   // no scan yet: no OT
       const otP = num(r?.otPeople);
+      // 15-12-2026 (plant: "OT simple: jitni manpower line par, 5:30 ke baad jis line par last scan tak"): with scans the
+      // OT always comes from them — people at open × (OT time → the line's last scan, breaks out); a saved entry before
+      // the line closed no longer holds it at 0. OT people of a saved entry (when given) still count instead of all.
+      const last = lastMinOf(date, l);
+      if (isOt && m && last != null) {
+        const per = (m.otHrs || 0) / m.mp; const ppl = otP > 0 ? otP : m.mp;
+        f[l] = {
+          planned: r?.planned ?? std ?? m.mp, present: r?.present ?? m.mp,
+          normalHrs: Math.round(m.normalHrs * 10) / 10, otPeople: ppl, otPer: Math.round(per * 100) / 100, otHrs: Math.round(ppl * per * 10) / 10,
+          src: `${setup[`${date}|${l}`] ? 'Morning entry' : 'std manpower'} · last scan ${hhmmOf(last)}${last > tm(otFrom) ? ` · OT ${otFrom} → ${hhmmOf(last)}` : ` · OT starts ${otFrom}`}`,
+        };
+        continue;
+      }
       f[l] = {
         planned: r?.planned ?? std ?? m?.mp ?? '', present: r?.present ?? m?.mp ?? '',
         normalHrs: r?.normalHrs ?? (m?.normalHrs != null ? Math.round(m.normalHrs * 10) / 10 : ''),
@@ -134,9 +147,12 @@ export default function AttendOtPage({ mode = 'absent' }) {
     for (const d of daysOf(rng.from, rng.to)) for (const l of ALL) {
       const r = recOf(d, l); const m = morningOf(setup[`${d}|${l}`], otFrom, lastMinOf(d, l)); const std = stdMpOf(cost, l) || null;   // report: the days the line ran (Morning entry) only
       if (isOt) {
-        const nH = r && (num(r.normalHrs) || num(r.otHrs)) ? num(r.normalHrs) : m?.normalHrs; const oH = r && (num(r.normalHrs) || num(r.otHrs)) ? num(r.otHrs) || 0 : m?.otHrs;
-        if (!(nH > 0) || (!(r && (num(r.normalHrs) || num(r.otHrs))) && lastMinOf(d, l) == null)) continue;   // a day without scans: no OT
-        out.push({ date: d, line: l, src: r && (num(r.normalHrs) || num(r.otHrs)) ? 'entry' : `Morning entry · last scan ${hhmmOf(lastMinOf(d, l))}`, a: nH, b: oH || 0, people: num(r?.otPeople), v: ((oH || 0) / nH) * 100, otRs: (oH || 0) * rateL(l).ot, nRs: nH * rateL(l).n });
+        // the scans first (people at open × OT time → last scan); a saved entry only for a day without scans
+        const sc = m && lastMinOf(d, l) != null && m.normalHrs > 0; const ent = r && (num(r.normalHrs) || num(r.otHrs));
+        const ppl = num(r?.otPeople) > 0 ? num(r.otPeople) : m?.mp;
+        const nH = sc ? m.normalHrs : ent ? num(r.normalHrs) : null; const oH = sc ? ((m.otHrs || 0) / m.mp) * ppl : ent ? num(r.otHrs) || 0 : 0;
+        if (!(nH > 0)) continue;   // a day without scans and without an entry: no OT
+        out.push({ date: d, line: l, src: sc ? `Morning entry · last scan ${hhmmOf(lastMinOf(d, l))}` : 'entry', a: nH, b: oH || 0, people: sc ? ppl : num(r?.otPeople), v: ((oH || 0) / nH) * 100, otRs: (oH || 0) * rateL(l).ot, nRs: nH * rateL(l).n });
       } else {
         const pl = r && num(r.planned) ? num(r.planned) : std; const pr = r && num(r.present) != null ? num(r.present) : m?.mp;
         if (!(pl > 0) || pr == null) continue;

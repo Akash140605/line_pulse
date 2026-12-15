@@ -6,6 +6,7 @@ import { useAuth, linesText, PRESETS, LinePick, DeptInput, OleEditBox, PasswordF
 import { MGMT_CATALOG, RETIRED_PAGES, FOLDER_DEFAULT } from '../utils/uiSettings';
 import { fmtDateTime } from '../theme';
 import { matrixRoles } from '../utils/escalation';
+import { KPI_ONLY_PAGES, KPI_ONLY_FLAG } from '../utils/kpiCatalog';
 
 /**
  * Setup → Users & logins (admin): every login in one table.
@@ -56,8 +57,11 @@ function PagePick({ value, onChange }) {
     <div className="grid gap-2">
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Pages of this login">
         <button type="button" role="radio" aria-checked={!own} onClick={() => onChange([])} className={`h-8 rounded-lg border px-2.5 text-fs-13 font-bold ${!own ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>Same as Management view</button>
-        <button type="button" role="radio" aria-checked={own} onClick={() => !own && onChange(['dash'])} className={`h-8 rounded-lg border px-2.5 text-fs-13 font-bold ${own ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>Only these pages</button>
+        <button type="button" role="radio" aria-checked={own && !value.includes(KPI_ONLY_FLAG)} onClick={() => (!own ? onChange(['dash']) : value.includes(KPI_ONLY_FLAG) && onChange(value.filter((x) => x !== KPI_ONLY_FLAG)))} className={`h-8 rounded-lg border px-2.5 text-fs-13 font-bold ${own && !value.includes(KPI_ONLY_FLAG) ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>Only these pages</button>
+        {/* 15-12-2026: KPI only — the KPI page full screen without the side menu, with the pages its KPIs open */}
+        <button type="button" role="radio" aria-checked={value.includes(KPI_ONLY_FLAG)} onClick={() => onChange(KPI_ONLY_PAGES)} data-testid="pages-kpionly" className={`h-8 rounded-lg border px-2.5 text-fs-13 font-bold ${value.includes(KPI_ONLY_FLAG) ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>KPI only — full screen</button>
       </div>
+      {value.includes(KPI_ONLY_FLAG) && <p className="text-fs-12 text-slate-600">This login opens on the KPI page, full screen, without the side menu. A KPI opens its own page inside the KPI frame. The pages below are ticked for it — untick any you do not want.</p>}
       {own && (
         <div className="grid gap-2" role="group" aria-label="Pages">
           {/* 28-11-2026: the pages in their menu folders, with a search and All / None per folder */}

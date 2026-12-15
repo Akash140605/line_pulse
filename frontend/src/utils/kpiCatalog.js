@@ -99,3 +99,11 @@ export function kpiStatus(value, target, better) {
 
 /** the parts of a KPI page the sidebar tree jumps to (one per KPI) */
 export const kpiSubs = (page) => kpisOf(page).map((k) => [`kpi-${k.id}`, `${k.no}. ${k.name}`]);
+
+/**
+ * 15-12-2026 (plant: "ek login us type ka banao, bas KPI dikhe, sidebar hata kar full screen"): the page list of a KPI-only
+ * login — 'kpionly' (the full-screen KPI view, no side menu), the KPI page, the 7 area pages and every page a KPI opens.
+ */
+export const KPI_ONLY_FLAG = 'kpionly';
+// the HVIR page reads the tester database: admin only — for this login the HVIR KPI opens on its area page
+export const KPI_ONLY_PAGES = [...new Set([KPI_ONLY_FLAG, 'kpiall', ...KPI_GROUPS.map((g) => g.page), ...KPIS.map((k) => k.link).filter((x) => x && x !== 'hvir')])];

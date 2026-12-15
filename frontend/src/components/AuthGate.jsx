@@ -8,6 +8,7 @@ import { AvatarPic, ProfileDialog, useAvatars } from './Avatar';
 import { getAuth, setAuth, clearAuth, AUTH_EVENT } from '../auth';
 import InstallAppDialog from './InstallAppDialog';
 import { isStandalone } from '../utils/pwaInstall';
+import { KPI_ONLY_PAGES } from '../utils/kpiCatalog';
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
@@ -224,6 +225,8 @@ const ROLE_TEXT = { admin: 'Admin — everything', management: 'View only', tv: 
 /** "Line 1 & 2" / "All lines" for a list of lines ([] = all). */
 export const linesText = (lines) => (!lines?.length || lines.length >= ALL_LINE_IDS.length ? 'All lines' : `Line ${lines.join(' & ')}`);
 export const PRESETS = [
+  // 15-12-2026: KPI only — the KPI page full screen, no side menu; the pages its KPIs open (utils/kpiCatalog KPI_ONLY_PAGES)
+  { label: 'KPI only (full screen)', user: 'kpi', display: 'KPI', lines: [], oleEdit: false, pages: KPI_ONLY_PAGES },
   // a supervisor fills the morning entry, the loss entry and the RCA of its lines (the admin ticks the lines)
   { label: 'Supervisor', user: 'supervisor', display: 'Supervisor', lines: [], oleEdit: true, pages: ['daily', 'live', 'oleentry', 'qentry', 'rca'] },
   // 08-12-2026: the traceability supervisor — the desk (all stations, plans), live line, station scan and search (the admin ticks the lines)

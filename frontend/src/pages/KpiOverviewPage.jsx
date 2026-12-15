@@ -136,14 +136,27 @@ function AreaCard({ g, i, kpis, V, setup, onOpen, tall = false }) {
           const v = V?.[k.id]; const r = readyOf(k, v); const sk = stOf(k, v, setup);
           const has = v?.value != null && Number.isFinite(v.value) && !r.held;
           const col = !has ? '#94A3B8' : sk === 'none' ? '#1F3864' : STATUS[sk].text;
+          const dotC = !has ? (r.key === 'hw' ? '#7C3AED' : r.key === 'dev' ? '#EA580C' : r.key === 'pend' ? '#D97706' : '#CBD5E1') : sk === 'none' ? '#2563EB' : STATUS[sk].bar;
+          const valTxt = has ? `${fmtKpi(v.value, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : r.key === 'hw' ? 'HW' : r.key === 'dev' ? 'Dev' : r.key === 'pend' ? 'Pending' : '—';
+          const f = has ? towards(v.value, kpiSetupOf(setup, k.id).target, k.better) : null;
           return (
-            <li key={k.id} className={`flex flex-col justify-center border-b border-slate-100 last:border-b-0 ${tall ? 'py-1' : 'py-1'}`} style={tall ? { flex: '1 1 0', maxHeight: 68 } : undefined}>
-              <span className="flex items-center gap-1.5">
-                <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: !has ? (r.key === 'hw' ? '#7C3AED' : r.key === 'dev' ? '#EA580C' : r.key === 'pend' ? '#D97706' : '#CBD5E1') : sk === 'none' ? '#2563EB' : STATUS[sk].bar }} />
-                <span className={`min-w-0 flex-1 truncate font-semibold leading-4 text-slate-700 ${tall ? 'text-fs-14' : 'text-fs-12'}`} title={k.name}>{k.name}</span>
-                <span className={`shrink-0 font-mono font-extrabold leading-4 tabular-nums ${tall ? 'text-fs-17' : 'text-fs-12'}`} style={{ color: col }}>{has ? `${fmtKpi(v.value, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : r.key === 'hw' ? 'HW' : r.key === 'dev' ? 'Dev' : r.key === 'pend' ? 'Pending' : '—'}</span>
-              </span>
-              {tall && (() => { const f = has ? towards(v.value, kpiSetupOf(setup, k.id).target, k.better) : null; return f != null ? <span aria-hidden className="ml-3 mt-1 block h-1 overflow-hidden rounded-full" style={{ background: '#EEF2F7' }}><span className="block h-full rounded-full" style={{ width: `${Math.max(3, Math.round(f * 100))}%`, background: STATUS[sk].bar }} /></span> : null; })()}
+            <li key={k.id} className="flex flex-col justify-center border-b border-slate-100 py-1 last:border-b-0" style={tall ? { flex: '1 1 0', maxHeight: 84 } : undefined}>
+              {tall ? (<>
+                {/* 15-12-2026 (plant: "text na cut ho"): the big screen — the whole name, the value under it with its bar */}
+                <span className="flex items-start gap-1.5">
+                  <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: dotC }} />
+                  <span className="min-w-0 flex-1 text-fs-13 font-semibold leading-tight text-slate-700" title={k.name}>{k.name}</span>
+                </span>
+                <span className="mt-0.5 flex items-center gap-2 pl-3">
+                  <span aria-hidden className="block h-1 flex-1 overflow-hidden rounded-full" style={{ background: f != null ? '#EEF2F7' : 'transparent' }}>{f != null && <span className="block h-full rounded-full" style={{ width: `${Math.max(3, Math.round(f * 100))}%`, background: STATUS[sk].bar }} />}</span>
+                  <span className="shrink-0 font-mono text-fs-17 font-extrabold leading-5 tabular-nums" style={{ color: col }}>{valTxt}</span>
+                </span>
+              </>) : (
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: dotC }} />
+                  <span className="min-w-0 flex-1 truncate text-fs-12 font-semibold leading-4 text-slate-700" title={k.name}>{k.name}</span>
+                  <span className="shrink-0 font-mono text-fs-12 font-extrabold leading-4 tabular-nums" style={{ color: col }}>{valTxt}</span>
+                </span>)}
             </li>);
         })}
       </ul>

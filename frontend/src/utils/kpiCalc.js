@@ -77,7 +77,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   const hours = [];
   for (const day of R?.days || []) for (const l of Object.keys(day.byLine || {})) {
     if (!want.has(String(l))) continue;
-    for (const r of day.byLine[l]?.rows || []) { const hp = num(r.shiftPlanQty) || num(r.planQty); if (!r.extra && !r.future && !r.closed && !(num(r.freeQty) > 0) && hp > 0) hours.push({ qty: num(r.qty), plan: hp }); }   // 08-12-2026: the hour's shift plan (as the HPR)
+    for (const r of day.byLine[l]?.rows || []) { const hp = num(r.shiftPlanQty) || num(r.planQty); if (!r.extra && !r.future && !r.closed && !(num(r.freeQty) > 0) && hp > 0) hours.push({ qty: num(r.qty), plan: hp, line: String(l), date: day.date }); }   // 08-12-2026: the hour's shift plan (as the HPR)
   }
   // 09-12-2026: available minutes, qty and shift plan per line (takt of a line from its station master)
   const perLine = {};
@@ -260,7 +260,10 @@ export function computeKpis(X) {
   const tq = X.qty;   // 08-12-2026: the 08–09 pieces count too
   o.tva = { value: pct(tq, plan), detail: plan > 0 ? `${fmtN(tq)} made of ${fmtN(plan)} (${X.planSum > 0 ? 'Assembly Plan' : 'hour plan'})` : 'No plan for this period' };
   const hit = X.hours.filter((h) => h.qty >= h.plan).length;
-  o.hourly = { value: pct(hit, X.hours.length), detail: X.hours.length ? `${hit} of ${X.hours.length} hours made their target` : 'No hour with a target' };
+  // 15-12-2026 (plant: "hourly production me 64% kyun aa raha hai"): line by line, so the line that pulls it down shows
+  const byLn = new Map(); for (const h of X.hours) { const o = byLn.get(h.line) || { n: 0, hit: 0 }; o.n += 1; if (h.qty >= h.plan) o.hit += 1; byLn.set(h.line, o); }
+  const lnTxt = [...byLn.entries()].sort((a, b) => Number(a[0]) - Number(b[0])).map(([l, o]) => `L${l} ${Math.round((o.hit / o.n) * 100)}%`).join(' · ');
+  o.hourly = { value: pct(hit, X.hours.length), detail: X.hours.length ? `${hit} of ${X.hours.length} hours made their target (100 % of the hour plan)${byLn.size > 1 ? ` · ${lnTxt}` : ''}` : 'No hour with a target', byLine: Object.fromEntries(byLn) };
   const sh = [...X.byShift.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   o.shift = { value: X.qty || (sh.length ? sh.reduce((s, [, q]) => s + q, 0) : null), detail: sh.length ? sh.map(([k, q]) => `${k} ${fmtN(q)}`).join(' · ') : 'No qty', top: sh.map(([name, qty]) => ({ name, qty })) };
   const md = [...X.byModel.values()].sort((a, b) => b.qty - a.qty);

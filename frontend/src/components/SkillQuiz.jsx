@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, XCircle, Play, Plus, Save, Trash2, Download, BookOpen, ClipboardCheck, ListOrdered } from 'lucide-react';
+import { CheckCircle2, XCircle, Play, Plus, Save, Trash2, Download, BookOpen, ClipboardCheck, ListOrdered, Award, Printer } from 'lucide-react';
+import { passedBest, certHtml } from '../utils/skillCert';
+import { serverToday } from '../utils/serverTime';
 import { api } from '../api';
 import { PASS_PCT, QUIZ_N, pickQuestions, starterBank } from '../utils/skillQuiz';
 import { BALL_TEXT } from '../utils/skillMatrix';
@@ -81,12 +83,28 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
       rows: [['Date', 'Person', 'Code', 'Skill', 'Questions', 'Right', 'Score %', 'Result', 'By'].map(H), ...shown.map((r) => [dmyt(r.at), r.empName, r.code, r.skillName, r.n, r.right, r.pct, r.pass ? 'Pass' : 'Fail', r.by].map(C))] }]), `Skill_quiz_${m?.name || mid}.xlsx`);
   };
   const tabBtn = (k, l, I) => <button key={k} type="button" onClick={() => setPart(k)} aria-pressed={part === k} className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold ${part === k ? 'text-white' : 'border border-slate-300 bg-white text-slate-700'}`} style={part === k ? { background: '#1F3864' } : undefined} data-testid={`quiz-part-${k}`}><I size={14} aria-hidden />{l}</button>;
+  // certificate (15-12-2026): a person (or everybody who passed), the skills chosen → printable A4 certificates
+  const passed = useMemo(() => passedBest(results), [results]);
+  const [ce, setCe] = useState('');
+  const [cSk, setCSk] = useState(null);   // null = every passed skill
+  const passedOf = (eid) => skills.filter((s) => passed[`${eid}|${s.k}`]);
+  const certPeople = emps.filter((e) => passedOf(e.id).length);
+  const certSkills = ce === '__all' ? skills.filter((s) => certPeople.some((e) => passed[`${e.id}|${s.k}`])) : ce ? passedOf(ce) : [];
+  const chosen = (k) => (cSk == null ? true : cSk.includes(k));
+  const togSk = (k) => setCSk((x) => { const cur = x == null ? certSkills.map((s) => s.k) : x; return cur.includes(k) ? cur.filter((y) => y !== k) : [...cur, k]; });
+  const certs = (ce === '__all' ? certPeople : emps.filter((e) => e.id === ce)).map((e) => ({ name: e.name, code: e.code, id: e.id, skills: skills.filter((s) => chosen(s.k) && passed[`${e.id}|${s.k}`]).map((s) => ({ name: s.name, pct: passed[`${e.id}|${s.k}`].pct, at: passed[`${e.id}|${s.k}`].at })) })).filter((c) => c.skills.length);
+  const printCerts = () => {
+    const html = certHtml({ certs, matrix: m?.name || '', mid, today: serverToday(), plant: 'C8 · C3 · C2 Plants' });
+    const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(f); const w = f.contentWindow; w.document.open(); w.document.write(html); w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } catch { /* */ } setTimeout(() => f.remove(), 60000); }, 300);
+  };
   const nQ = Object.values(bank).reduce((a, l) => a + (l?.length || 0), 0);
 
   return (
     <div className="flex flex-col gap-3" data-testid="skill-quiz">
       <div className={`${card} flex flex-wrap items-center gap-2`}>
-        {tabBtn('take', 'Take a quiz', Play)}{tabBtn('results', `Results · ${results.length}`, ListOrdered)}{canEdit && tabBtn('bank', `Question bank · ${nQ}`, BookOpen)}
+        {tabBtn('take', 'Take a quiz', Play)}{tabBtn('results', `Results · ${results.length}`, ListOrdered)}{tabBtn('cert', 'Certificate', Award)}{canEdit && tabBtn('bank', `Question bank · ${nQ}`, BookOpen)}
         <span className="ml-auto inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Language">
           {[['both', 'English + हिंदी'], ['en', 'English'], ['hi', 'हिंदी']].map(([k, l]) => <button key={k} type="button" aria-pressed={lang === k} onClick={() => setL(k)} className={`h-9 px-3 text-fs-12 font-bold ${lang === k ? 'text-white' : 'bg-white text-slate-700'}`} style={lang === k ? { background: '#1F3864' } : undefined} data-testid={`quiz-lang-${k}`}>{l}</button>)}
         </span>
@@ -145,6 +163,33 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
                 {!shown.length && <tr><td colSpan={6} className="border border-slate-200 px-2 py-2 text-fs-13 text-slate-500">No quiz taken yet.</td></tr>}</tbody>
             </table>
           </div>
+        </div>)}
+
+      {part === 'cert' && (
+        <div className={card} data-testid="quiz-cert">
+          <div className="flex flex-wrap items-end gap-2">
+            <label style={{ flex: '1 1 260px' }}><span className={lbl}>Person</span>
+              <select value={ce} onChange={(e) => { setCe(e.target.value); setCSk(null); }} className={inp} aria-label="Certificate person" data-testid="cert-person">
+                <option value="">Choose… ({certPeople.length} passed a quiz)</option>
+                {certPeople.length > 1 && <option value="__all">Everybody who passed ({certPeople.length})</option>}
+                {certPeople.map((e) => <option key={e.id} value={e.id}>{e.name}{e.code ? ` · ${e.code}` : ''} — {passedOf(e.id).length} skill(s)</option>)}
+              </select></label>
+            <button type="button" onClick={printCerts} disabled={!certs.length} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-fs-14 font-bold text-white disabled:opacity-40" style={{ background: '#1F3864' }} data-testid="cert-print"><Printer size={16} aria-hidden /> Print / PDF · {certs.length} certificate{certs.length === 1 ? '' : 's'}</button>
+          </div>
+          {ce ? (<>
+            <span className={`${lbl} mt-3`}>Skills on the certificate <span style={{ textTransform: 'none' }}>(only skills passed with {PASS_PCT}% or more)</span></span>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {skills.map((s) => {
+                const ok = certSkills.some((x) => x.k === s.k); const r = ce !== '__all' ? passed[`${ce}|${s.k}`] : null; const on = ok && chosen(s.k);
+                return (
+                  <label key={s.k} className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-fs-13 ${ok ? 'cursor-pointer' : 'opacity-50'}`} style={on ? { borderColor: '#16A34A', background: '#F0FDF4' } : { borderColor: '#CBD5E1', background: '#fff' }} title={ok ? '' : 'Not passed yet'}>
+                    <input type="checkbox" disabled={!ok} checked={on} onChange={() => togSk(s.k)} data-testid={`cert-sk-${s.k}`} />
+                    <span className="font-semibold">{s.name}</span>{r && <span className="font-mono text-fs-11 font-bold text-emerald-700">{r.pct}%</span>}{!ok && <span className="text-fs-11 text-slate-500">not passed</span>}
+                  </label>);
+              })}
+            </div>
+            {certs.length > 0 && <p className="mt-2 text-fs-12 text-slate-500">{certs.map((c) => `${c.name}: ${c.skills.length} skill(s)`).join(' · ')} · A4 landscape, English + हिंदी · in the print window choose "Save as PDF" for a file.</p>}
+          </>) : <p className="mt-2 text-fs-13 text-slate-500">Pick a person — the certificate lists the skills they passed in the quiz, with the best score and its date. Tick only the skills you want on it.</p>}
         </div>)}
 
       {part === 'bank' && canEdit && (

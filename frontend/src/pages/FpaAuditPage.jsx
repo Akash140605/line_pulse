@@ -110,7 +110,6 @@ export default function FpaAuditPage() {
   const [model, setModel] = useState('');
   const [other, setOther] = useState('');
   const [slot, setSlot] = useState(slotOfHour(nowH));
-  const [stage, setStage] = useState(1);
   const [docs, setDocs] = useState([]);
   const [draft, setDraft] = useState(null);
   const [remarks, setRemarks] = useState('');
@@ -178,14 +177,12 @@ export default function FpaAuditPage() {
   useEffect(() => { setNote(openDoc?.checkNote || ''); }, [openKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!draft) return null;
-  const vis = FPA_POINTS.filter((p) => !stage || p.sno === stage);
-  const si = STAGES.findIndex((g) => g.sno === stage);
   const tabBtn = (k, label, icon, extra) => (
     <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)} data-testid={`fpa-mode-${k}`}
       className={`inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold ${mode === k ? 'bg-[#1F3864] text-white' : 'text-slate-700 hover:bg-slate-100'}`} style={{ minWidth: 140 }}>{icon}{label}{extra}</button>);
 
   return (
-    <div className="flex flex-col gap-3 p-2" data-testid="fpaaudit" style={{ paddingBottom: mode === 'fill' ? 84 : undefined }}>
+    <div className="flex flex-col gap-3 p-2" data-testid="fpaaudit" >
       <div role="tablist" aria-label="Part" title={`${FPA_DOC.title} · ${FPA_DOC.doc} · first round of a model = FPA · 5–9 pm = LPA`} className="sticky top-0 z-20 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
         {tabBtn('fill', 'Fill audit', <ClipboardList size={15} />)}
         {tabBtn('check', 'Check', <ShieldCheck size={15} />, pending.length ? <span className="rounded px-1.5 text-fs-11" style={{ background: '#F59E0B', color: '#fff' }}>{pending.length} pending</span> : null)}
@@ -194,79 +191,99 @@ export default function FpaAuditPage() {
       {msg && <div role="status" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-fs-12 font-semibold text-slate-700">{msg}</div>}
 
       {mode === 'fill' && (<>
-        <div className={card}>
-          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-            <label><span className={lbl}>Date</span><input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className={inp} aria-label="Date" /></label>
-            <label><span className={lbl}>Line</span><select value={line} onChange={(e) => setLine(e.target.value)} className={inp} aria-label="Line" data-testid="fpa-line">{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></label>
-            <label style={{ gridColumn: 'span 2' }}><span className={lbl}>Model {brand ? `· ${brand}` : ''}</span>
-              <select value={model} onChange={(e) => setModel(e.target.value)} className={inp} aria-label="Model" data-testid="fpa-model">
-                <option value="">{slotTop(slot) ? `Running now: ${slotTop(slot)}` : dayModels[0] ? `First of the day: ${dayModels[0].model}` : D.al ? 'No scan on this day' : 'Reading the line…'}</option>
-                {dayModels.map((m) => <option key={m.model} value={m.model}>{m.model} · {m.company} · {nf(m.qty)} pcs from {String(m.first).padStart(2, '0')}:00</option>)}
-                <option value="__other">Other model (type it)…</option>
-              </select></label>
-            {model === '__other' && <label><span className={lbl}>Model name</span><input value={other} onChange={(e) => setOther(e.target.value)} className={inp} aria-label="Other model" /></label>}
-            <label><span className={lbl}>Round type</span><select value={draft.type} disabled={!canFill} onChange={(e) => setDraft({ ...draft, type: e.target.value })} className={inp} aria-label="Round type" data-testid="fpa-type">
-              {ROUND_TYPES.map((t) => <option key={t} value={t}>{t === 'Process' ? 'Process audit' : t === 'FPA' ? 'FPA (first piece)' : 'LPA (last piece)'}</option>)}</select></label>
-          </div>
-          <span className={`${lbl} mt-2`}>Round</span>
-          <div className="mt-1 flex gap-1 overflow-x-auto pb-1">
-            {FPA_SLOTS.map((s) => { const rd = slotsOf(doc)[s.k]; const x = roundResult(rd); const on = slot === s.k; return (
-              <button key={s.k} type="button" aria-pressed={on} onClick={() => setSlot(s.k)} data-testid={`fpa-slot-${s.k}`}
-                className={`flex shrink-0 flex-col items-start rounded-lg border px-2.5 py-1 text-left ${on ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`} style={{ minWidth: 112 }}>
-                <b className="text-fs-12">{s.label}</b>{rd ? <Pill r={x.result}>{rd.type} {x.result}</Pill> : <span className="text-fs-11 opacity-70">not done</span>}</button>); })}
-          </div>
-        </div>
-
-        <div className={card}>
-          <div className="flex flex-wrap items-center gap-2">
-            <b className="text-fs-14 text-[#1F3864]" data-testid="fpa-sheet-model">{sheetModel || '—'}</b><span className="text-fs-12 text-slate-500">Line {line} · {dmy(date)} · {FPA_SLOTS.find((s) => s.k === slot).label}</span>
-            <span className="ml-auto"><Pill r={res.result}>{res.result}</Pill></span>
-          </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100" aria-label={`${res.marked} of ${res.total} marked`}>
-            <div style={{ width: `${(res.marked / res.total) * 100}%`, height: '100%', background: res.ng ? '#DC2626' : '#16A34A' }} />
-          </div>
-          <div className="mt-2 flex gap-1 overflow-x-auto pb-1" role="tablist" aria-label="Stage" data-testid="fpa-stages">
-            {[{ sno: 0, stage: 'All', ids: FPA_POINTS.map((p) => p.id) }, ...STAGES].map((g) => {
-              const done = g.ids.filter((id) => draft.marks[id]?.r).length, ng = g.ids.filter((id) => draft.marks[id]?.r === 'NG').length, on = stage === g.sno;
-              return <button key={g.sno} type="button" role="tab" aria-selected={on} onClick={() => setStage(g.sno)} data-testid={`fpa-stage-${g.sno}`} title={g.stage}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-fs-12 font-bold ${on ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
-                {g.sno ? `${g.sno}. ${g.stage.length > 16 ? `${g.stage.slice(0, 15)}…` : g.stage}` : 'All stages'}
-                <span className="rounded-full px-1.5 text-fs-11" style={ng ? { background: '#DC2626', color: '#fff' } : done === g.ids.length ? { background: '#16A34A', color: '#fff' } : { background: on ? 'rgba(255,255,255,.25)' : '#E2E8F0' }}>{done}/{g.ids.length}</span></button>;
-            })}
+        {/* 15-12-2026 (plant: "isko single page me easy Excel format me kar do, ek hi screen par pura page dikhe"): the
+            heading in one row, every check point of every stage in one Excel-like sheet, OK / NG / NA in their own columns */}
+        <div className={`${card} flex flex-wrap items-end gap-2`} style={{ padding: 8 }}>
+          <label style={{ width: 150 }}><span className={lbl}>Date</span><input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className={inp} aria-label="Date" /></label>
+          <label style={{ width: 100 }}><span className={lbl}>Line</span><select value={line} onChange={(e) => setLine(e.target.value)} className={inp} aria-label="Line" data-testid="fpa-line">{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></label>
+          <label style={{ flex: '1 1 260px' }}><span className={lbl}>Model {brand ? `· ${brand}` : ''}</span>
+            <select value={model} onChange={(e) => setModel(e.target.value)} className={inp} aria-label="Model" data-testid="fpa-model">
+              <option value="">{slotTop(slot) ? `Running now: ${slotTop(slot)}` : dayModels[0] ? `First of the day: ${dayModels[0].model}` : D.al ? 'No scan on this day' : 'Reading the line…'}</option>
+              {dayModels.map((m) => <option key={m.model} value={m.model}>{m.model} · {m.company} · {nf(m.qty)} pcs from {String(m.first).padStart(2, '0')}:00</option>)}
+              <option value="__other">Other model (type it)…</option>
+            </select></label>
+          {model === '__other' && <label style={{ width: 200 }}><span className={lbl}>Model name</span><input value={other} onChange={(e) => setOther(e.target.value)} className={inp} aria-label="Other model" /></label>}
+          <label style={{ width: 170 }}><span className={lbl}>Round type</span><select value={draft.type} disabled={!canFill} onChange={(e) => setDraft({ ...draft, type: e.target.value })} className={inp} aria-label="Round type" data-testid="fpa-type">
+            {ROUND_TYPES.map((t) => <option key={t} value={t}>{t === 'Process' ? 'Process audit' : t === 'FPA' ? 'FPA (first piece)' : 'LPA (last piece)'}</option>)}</select></label>
+          <div style={{ flex: '2 1 420px', minWidth: 0 }}>
+            <span className={lbl}>Round</span>
+            <div className="flex gap-1 overflow-x-auto">
+              {FPA_SLOTS.map((s) => { const rd = slotsOf(doc)[s.k]; const x = roundResult(rd); const on = slot === s.k; return (
+                <button key={s.k} type="button" aria-pressed={on} onClick={() => setSlot(s.k)} data-testid={`fpa-slot-${s.k}`} title={rd ? `${rd.type} ${x.result}` : 'not done'}
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-md border px-2 text-fs-12 font-bold"
+                  style={on ? { background: '#1F3864', borderColor: '#1F3864', color: '#fff' } : { background: '#fff', borderColor: '#CBD5E1', color: '#334155' }}>
+                  {s.label}{rd && <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: RES_STYLE[x.result]?.background || '#94A3B8' }} />}</button>); })}
+            </div>
           </div>
         </div>
 
-        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }} data-testid="fpa-cards">
-          {vis.map((p) => {
-            const m = draft.marks[p.id] || {};
-            return (
-              <div key={p.id} className={card} style={{ borderLeft: `4px solid ${m.r === 'NG' ? '#DC2626' : m.r === 'OK' ? '#16A34A' : m.r === 'NA' ? '#64748B' : '#CBD5E1'}` }} data-testid={`fpa-row-${p.id}`}>
-                <span className="text-fs-11 font-bold uppercase text-slate-500">{p.sno}. {p.stage}</span>
-                <b className="block text-fs-13 text-slate-900">{p.param}</b>
-                {p.spec && <span className="block text-fs-12 text-slate-700">{p.spec}</span>}
-                <div className="mt-1 flex flex-wrap items-center gap-1">
-                  {p.method && <span className="rounded bg-slate-100 px-1.5 text-fs-11 font-bold text-slate-700">{p.method}</span>}
-                  {FPA_SLOTS.filter((s) => s.k !== slot && slotsOf(doc)[s.k]?.marks?.[p.id]?.r).map((s) => { const o = slotsOf(doc)[s.k].marks[p.id]; return <span key={s.k} className="rounded px-1 text-fs-11" style={SOFT[o.r]} title={`${s.label}: ${o.r}${o.v ? ` · ${o.v}` : ''}`}>{s.label.split(' ').slice(0, 2).join('')} {o.r}</span>; })}
-                </div>
-                <div className="mt-2 grid grid-cols-3 gap-1">{MARKS.map((k) => <button key={k} type="button" disabled={!canFill} aria-pressed={m.r === k} onClick={() => setMark(p.id, { r: m.r === k ? '' : k })} data-testid={`fpa-${p.id}-${k}`}
-                  className="h-10 rounded-lg text-fs-14 font-bold" style={m.r === k ? MARK_STYLE[k] : { border: '1px solid #CBD5E1', background: '#fff', color: '#334155' }}>{k}</button>)}</div>
-                {needsReading(p) && <input value={m.v || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { v: e.target.value })} placeholder={`Reading (${p.method})`} inputMode="decimal" className={`${inp} mt-1`} aria-label={`Reading of ${p.param}`} />}
-                {m.r === 'NG' && <input value={m.n || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { n: e.target.value })} placeholder="What was wrong / action taken" className={`${inp} mt-1`} style={{ borderColor: '#FCA5A5' }} aria-label={`Note of ${p.param}`} />}
-              </div>
-            );
-          })}
+        <div className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-300 px-3 py-1.5" style={{ background: '#F8FAFC' }}>
+            <b className="text-fs-14" style={{ color: '#1F3864' }} data-testid="fpa-sheet-model">{sheetModel || '—'}</b>
+            <span className="text-fs-12 text-slate-500">Line {line} · {dmy(date)} · {FPA_SLOTS.find((s) => s.k === slot).label} · {draft.type}</span>
+            <span className="ml-auto text-fs-12 font-bold text-slate-700">{res.marked}/{res.total} · <span style={{ color: '#15803D' }}>{res.ok} OK</span> · <span style={{ color: '#B91C1C' }}>{res.ng} NG</span> · {res.na} NA</span>
+            <span className="h-2 overflow-hidden rounded-full bg-slate-200" style={{ width: 120 }} aria-label={`${res.marked} of ${res.total} marked`}><span className="block h-full" style={{ width: `${(res.marked / res.total) * 100}%`, background: res.ng ? '#DC2626' : '#16A34A' }} /></span>
+            <Pill r={res.result}>{res.result}</Pill>
+          </div>
+          <div className="overflow-auto" style={{ maxHeight: 'calc(100vh - 340px)', minHeight: 320 }} data-testid="fpa-cards">
+            <table className="w-full border-collapse" style={{ minWidth: 860 }}>
+              <thead className="sticky top-0 z-10"><tr style={TH}>
+                <th className={th} style={{ width: 40 }}>#</th>
+                <th className={th} style={{ width: '24%' }}>Check point</th>
+                <th className={th}>Specification</th>
+                <th className={th} style={{ width: 90 }}>Method</th>
+                <th className={th} style={{ width: 120 }}>Other rounds</th>
+                {MARKS.map((k) => <th key={k} className={`${th} text-center`} style={{ width: 52 }}>{k}</th>)}
+                <th className={th} style={{ width: 190 }}>Reading / NG note</th>
+              </tr></thead>
+              <tbody>
+                {STAGES.map((g) => {
+                  const pts = FPA_POINTS.filter((p) => p.sno === g.sno);
+                  const done = g.ids.filter((id) => draft.marks[id]?.r).length, ng = g.ids.filter((id) => draft.marks[id]?.r === 'NG').length;
+                  return (
+                    <React.Fragment key={g.sno}>
+                      <tr style={{ background: '#E8EEF7' }} data-testid={`fpa-stage-${g.sno}`}>
+                        <td colSpan={9} className="border border-slate-300 px-2 py-1">
+                          <div className="flex items-center gap-2">
+                            <b className="text-fs-12 uppercase" style={{ color: '#1F3864' }}>{g.sno}. {g.stage}</b>
+                            <span className="rounded px-1.5 text-fs-11 font-bold" style={ng ? { background: '#DC2626', color: '#fff' } : done === g.ids.length ? { background: '#16A34A', color: '#fff' } : { background: '#fff', color: '#475569' }}>{done}/{g.ids.length}</span>
+                            {canFill && done < g.ids.length && <button type="button" onClick={() => restOk(g.ids)} className="ml-auto inline-flex h-6 items-center gap-1 rounded border border-emerald-600 bg-white px-2 text-fs-11 font-bold text-emerald-800" data-testid={`fpa-stage-ok-${g.sno}`}><CheckCheck size={12} /> Rest OK</button>}
+                          </div>
+                        </td>
+                      </tr>
+                      {pts.map((p, i) => {
+                        const m = draft.marks[p.id] || {};
+                        const same = i > 0 && pts[i - 1].param === p.param;   // like a merged cell in Excel
+                        const rowBg = m.r === 'NG' ? '#FEF2F2' : m.r === 'OK' ? '#F0FDF4' : i % 2 ? '#FAFBFC' : '#fff';
+                        return (
+                          <tr key={p.id} style={{ background: rowBg }} data-testid={`fpa-row-${p.id}`}>
+                            <td className={`${td} text-center font-mono text-slate-500`}>{FPA_POINTS.indexOf(p) + 1}</td>
+                            <td className={`${td} font-semibold text-slate-800`} style={same ? { borderTopColor: 'transparent', color: 'transparent' } : undefined}>{p.param}</td>
+                            <td className={`${td} text-slate-700`}>{p.spec}</td>
+                            <td className={td}>{p.method && <span className="rounded bg-slate-100 px-1 text-fs-11 font-bold text-slate-700">{p.method}</span>}</td>
+                            <td className={td}>{FPA_SLOTS.filter((s) => s.k !== slot && slotsOf(doc)[s.k]?.marks?.[p.id]?.r).map((s) => { const o = slotsOf(doc)[s.k].marks[p.id]; return <span key={s.k} className="mr-0.5 inline-block rounded px-1 text-fs-11" style={SOFT[o.r]} title={`${s.label}: ${o.r}${o.v ? ` · ${o.v}` : ''}`}>{s.label.split(' ').slice(0, 2).join('')} {o.r}</span>; })}</td>
+                            {MARKS.map((k) => (
+                              <td key={k} className="border border-slate-200 p-0.5 text-center">
+                                <button type="button" disabled={!canFill} aria-pressed={m.r === k} aria-label={`${k}: ${p.spec || p.param}`} onClick={() => setMark(p.id, { r: m.r === k ? '' : k })} data-testid={`fpa-${p.id}-${k}`}
+                                  className="h-7 w-full rounded text-fs-12 font-extrabold" style={m.r === k ? MARK_STYLE[k] : { border: '1px solid #E2E8F0', background: 'transparent', color: '#94A3B8' }}>{m.r === k ? '✓' : k}</button>
+                              </td>))}
+                            <td className="border border-slate-200 p-0.5">
+                              {needsReading(p) && <input value={m.v || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { v: e.target.value })} placeholder={`Reading (${p.method})`} inputMode="decimal" className="h-7 w-full rounded border border-slate-300 px-1.5 text-fs-12" aria-label={`Reading of ${p.param}`} />}
+                              {m.r === 'NG' && <input value={m.n || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { n: e.target.value })} placeholder="What was wrong / action" className="mt-0.5 h-7 w-full rounded border px-1.5 text-fs-12" style={{ borderColor: '#FCA5A5' }} aria-label={`Note of ${p.param}`} />}
+                            </td>
+                          </tr>);
+                      })}
+                    </React.Fragment>);
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {stage > 0 && si > 0 && <button type="button" onClick={() => setStage(STAGES[si - 1].sno)} className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700"><ChevronLeft size={15} /> Previous stage</button>}
-          {canFill && <button type="button" onClick={() => restOk(vis.map((p) => p.id))} className="inline-flex h-10 items-center gap-1 rounded-lg border border-emerald-600 bg-white px-3 text-fs-13 font-bold text-emerald-800" data-testid="fpa-stage-ok"><CheckCheck size={15} /> {stage ? 'This stage: rest OK' : 'All: rest OK'}</button>}
-          {stage > 0 && si < STAGES.length - 1 && <button type="button" onClick={() => setStage(STAGES[si + 1].sno)} className="inline-flex h-10 items-center gap-1 rounded-lg bg-[#1F3864] px-3 text-fs-13 font-bold text-white" data-testid="fpa-next">Next stage <ChevronRight size={15} /></button>}
-        </div>
-        <label className={card}><span className={lbl}>Remarks</span><textarea rows={2} value={remarks} disabled={!canFill} onChange={(e) => setRemarks(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-fs-13" aria-label="Remarks" /></label>
 
         {canFill && <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-slate-300 bg-white p-2 shadow-lg" data-testid="fpa-savebar">
-          <span className="text-fs-13 font-bold text-slate-700">{res.marked}/{res.total} · <span style={{ color: '#15803D' }}>{res.ok} OK</span> · <span style={{ color: '#B91C1C' }}>{res.ng} NG</span> · {res.na} NA</span>
+          <input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Remarks (optional)" className="h-10 rounded-lg border border-slate-300 px-2 text-fs-13" style={{ flex: '1 1 260px' }} aria-label="Remarks" />
           <button type="button" onClick={() => restOk(FPA_POINTS.map((p) => p.id))} className="inline-flex h-10 items-center gap-1 rounded-lg border border-emerald-600 px-3 text-fs-13 font-bold text-emerald-800" data-testid="fpa-allok"><CheckCheck size={15} /> Rest all OK</button>
-          <button type="button" onClick={save} className="ml-auto inline-flex h-10 items-center gap-1 rounded-lg bg-[#1F3864] px-4 text-fs-14 font-bold text-white" data-testid="fpa-save"><Save size={16} /> Save round</button>
+          <button type="button" onClick={save} className="inline-flex h-10 items-center gap-1 rounded-lg px-4 text-fs-14 font-bold text-white" style={{ background: '#1F3864' }} data-testid="fpa-save"><Save size={16} /> Save round</button>
         </div>}
       </>)}
 

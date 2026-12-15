@@ -10,7 +10,7 @@ import { buildCtRows, ctTotals, masterChangesIn } from '../utils/taktCycle';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 
 /**
- * Takt vs Cycle time — model wise (14-12-2026, plant: "saare model line wise, company, model wise cycle time ka proper ho,
+ * Model master CT vs Actual CT — model wise (14-12-2026, plant: "saare model line wise, company, model wise cycle time ka proper ho,
  * master se cycle time jo jo change hui uske according"). Every model that ran on every line: the Model master cycle in
  * force on each day (revisions split the period), the actual cycle from the scans, the gap, and the takt of the line-day
  * (available time ÷ planned qty of the Assembly plan). utils/taktCycle.js does the counting.
@@ -61,7 +61,7 @@ function exportXlsx(rows, changes, start, end) {
     { v: r.segments.map((g) => `${g.cycle ? `${g.cycle}s` : 'no CT'}${g.rev ? ` (R${g.rev})` : ''} ${dm(g.from)}–${dm(g.to)}: ${nf(g.qty)} pcs, actual ${s1(g.actual)}s`).join(' | '), s: 'wrap' },
   ]);
   const sheet1 = { name: 'Takt vs CT', cols: H.map((h, i) => ({ width: [8, 16, 26, 14, 6, 9, 9, 9, 11, 11, 10, 8, 8, 9, 9, 16, 60][i] })), freezeRow: 4, headerRow: 4, autoFilter: `A4:Q${rows.length + 4}`,
-    rows: [[{ v: 'Takt vs Cycle time — model wise', s: 'title' }], [{ v: `${dm(start)} to ${dm(end)} · master CT as in force on each day (revisions) · actual CT from the scans (gaps 1–180 s)`, s: 'subtitle' }], [], H.map((h) => ({ v: h, s: 'head' })), ...body] };
+    rows: [[{ v: 'Model master CT vs Actual CT — model wise', s: 'title' }], [{ v: `${dm(start)} to ${dm(end)} · master CT as in force on each day (revisions) · actual CT from the scans (gaps 1–180 s)`, s: 'subtitle' }], [], H.map((h) => ({ v: h, s: 'head' })), ...body] };
   const C = ['From', 'Revision', 'Company', 'Model', 'Code', 'Old CT (s)', 'New CT (s)', 'Change (s)'];
   const sheet2 = { name: 'Master changes', cols: C.map((_, i) => ({ width: [10, 9, 16, 28, 14, 10, 10, 10][i] })), freezeRow: 3, headerRow: 3,
     rows: [[{ v: 'Model master cycle time changes in the period', s: 'title' }], [], C.map((h) => ({ v: h, s: 'head' })), ...changes.map((c) => [{ v: dm(c.from), s: 'center' }, { v: c.rev ? `R${c.rev}` : '', s: 'center' }, { v: c.company, s: 'text' }, { v: c.model, s: 'text' }, { v: c.code, s: 'text' },
@@ -142,7 +142,7 @@ export default function TaktCyclePage() {
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
         <Timer size={20} className="text-[#1F3864]" aria-hidden />
         <div className="mr-2">
-          <b className="block text-fs-17 text-[#16324F]">Takt vs Cycle time — model wise</b>
+          <b className="block text-fs-17 text-[#16324F]">Model master CT vs Actual CT — model wise</b>
           <span className="text-fs-12 text-slate-500">master CT as on each day (revisions) · actual CT from the scans · takt = available time ÷ plan</span>
         </div>
         <div role="group" aria-label="Period" className="flex flex-wrap overflow-hidden rounded-lg border border-slate-300">

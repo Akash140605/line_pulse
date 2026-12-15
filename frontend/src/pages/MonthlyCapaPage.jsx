@@ -107,6 +107,9 @@ export default function MonthlyCapaPage() {
   const [toM, setToM] = useState(monthShift(thisM, -1));
   // 15-12-2026 (plant: "single month ka bhi option ho"): one month, or a range of months
   const [one, setOne] = useState(false);
+  // 15-12-2026 (plant: "weekly ka bhi, week wise nikal len; customer wise chahen to wese bhi"): month / week columns, one customer
+  const [unit, setUnit] = useState('month');
+  const [cust, setCust] = useState('');
   const [cats, setCats] = useState(CAPA_DEFAULT_CATS);
   const [run, setRun] = useState(null);   // { from, to, n }
   const [ctx, setCtx] = useState(null);
@@ -124,9 +127,11 @@ export default function MonthlyCapaPage() {
   const M = useMemo(() => {
     if (!ctx || !run) return null;
     const stations = ctx.D.ent.reasons?.station || [];
-    const sheet = reworkSheet({ entries: ctx.D.ent.entries || {}, start: run.from, end: run.to, ids: ALL, stations, kinds: ['rework', 'reject'] }).rows;
-    return monthlyCapa({ days: ctx.R.days, ids: ALL, stations: stationsFor(stations, ALL, { all: true }), sheet, rca: ctx.D.ent.rca || {}, from: run.from, to: run.to, cats, edits });
-  }, [ctx, run, cats.join(), edits, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+    const lines = ctx.D.al?.lines || [];
+    const co = new Map(); for (const L of lines) for (const m of L.models || []) { const c = String(m.company || L.mmCo?.[m.mmId] || '').trim(); if (c && m.model) co.set(String(m.model).trim().toUpperCase(), c); }
+    const sheet = reworkSheet({ entries: ctx.D.ent.entries || {}, start: run.from, end: run.to, ids: ALL, stations, kinds: ['rework', 'reject'], companyOf: (m) => co.get(String(m || '').trim().toUpperCase()) || '' }).rows;
+    return monthlyCapa({ days: ctx.R.days, ids: ALL, stations: stationsFor(stations, ALL, { all: true }), sheet, rca: ctx.D.ent.rca || {}, from: run.from, to: run.to, cats, edits, unit, customer: cust, lines });
+  }, [ctx, run, cats.join(), edits, ALL.join(), unit, cust]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ppt = async () => {
     if (!M) return;
@@ -140,6 +145,7 @@ export default function MonthlyCapaPage() {
     } catch (e) { setBusy(''); setErr(`PowerPoint could not be made: ${e.message}`); }
   };
   const months = M?.months || monthsOf(from, to);
+  const customers = useMemo(() => { const c = new Set(); for (const L of ctx?.D.al?.lines || []) for (const m of L.models || []) { const x = String(m.company || L.mmCo?.[m.mmId] || '').trim(); if (x) c.add(x); } return [...c].sort(); }, [ctx]);
   const allCats = [...new Set([...CAPA_CATS, ...(M?.defects.cats.map((c) => c.cat) || [])])].filter((c) => c !== 'Not set');
 
   return (
@@ -161,6 +167,12 @@ export default function MonthlyCapaPage() {
           <input type="month" value={fromM} max={toM} onChange={(e) => e.target.value && setFromM(e.target.value)} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="From month" />
           –<input type="month" value={toM} min={fromM} max={thisM} onChange={(e) => e.target.value && setToM(e.target.value)} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="To month" />
         </span>)}
+        <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Columns">
+          {[['month', 'Monthly'], ['week', 'Weekly']].map(([v, l]) => <button key={v} type="button" aria-pressed={unit === v} onClick={() => setUnit(v)} className="h-8 px-2.5 text-fs-12 font-bold" style={unit === v ? { background: '#C55A11', color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={`capa-unit-${v}`}>{l}</button>)}
+        </span>
+        <select value={cust} onChange={(e) => setCust(e.target.value)} className="h-8 rounded-md border border-slate-300 px-1.5 text-fs-12 font-semibold" aria-label="Customer" data-testid="capa-cust" style={{ maxWidth: 190 }}>
+          <option value="">All customers</option>{customers.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
         <button type="button" onClick={make} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700" data-testid="capa-make"><RefreshCw size={13} className={run && !ctx ? 'animate-spin' : ''} /> Show {periodLabel(monthsOf(from, to))}</button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button type="button" disabled={!M || !!busy} onClick={ppt} data-lp-xl="keep" data-testid="capa-ppt" style={{ background: "#C55A11" }} className="inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-fs-13 font-bold text-white shadow-sm disabled:opacity-40"><Download size={14} /> Download PPT</button>
@@ -192,14 +204,14 @@ export default function MonthlyCapaPage() {
           No rework / rejection entry in Dixon MES for {M.defects.byMonth.filter((x) => x.prod > 0 && x.def === 0).map((x) => x.label).join(', ')} — RTY and defects of {M.defects.byMonth.filter((x) => x.prod > 0 && x.def === 0).length > 1 ? 'these months' : 'this month'} stay empty. The admin can bring them in from the plant's Line Rejection MIS: Quality entry → Import rework sheet.</div>}
         {!M.sections.some((x) => x.cat === tab) && (<>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
-          {[['Production', nf(M.rty.prod)], ['Production-weighted RTY', M.rty.rty == null ? '—' : pc2(M.rty.rty)], ['RTY target', `${M.rty.target.toFixed(2)}%`], ['Months above target', `${M.rty.above} / ${M.rty.byMonth.filter((x) => x.rty != null).length}`], ['Defects', nf(M.defects.total)], ...M.defects.cats.slice(0, 3).map((c) => [c.cat, `${nf(c.qty)} · ${pc1(c.share)}`])].map(([k, v]) => (
+          {[['Production', nf(M.rty.prod)], ['Production-weighted RTY', M.rty.rty == null ? '—' : pc2(M.rty.rty)], ['RTY target', `${M.rty.target.toFixed(2)}%`], [M.unit === 'week' ? 'Weeks above target' : 'Months above target', `${M.rty.above} / ${M.rty.byMonth.filter((x) => x.rty != null).length}`], ['Defects', nf(M.defects.total)], ...M.defects.cats.slice(0, 3).map((c) => [c.cat, `${nf(c.qty)} · ${pc1(c.share)}`])].map(([k, v]) => (
             <div key={k} className={card}><span className="block text-fs-11 font-bold uppercase text-slate-500">{k}</span><b className="font-mono text-fs-20 text-[#1F3864]">{v}</b></div>))}
         </div>
 
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))' }}>
           <div className={card}>
             <b className="mb-2 block text-fs-14 text-[#1F3864]">Line-wise monthly RTY</b>
-            <table className="w-full border-collapse"><thead><tr>{['Month', 'Line', 'Production', 'RTY'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
+            <table className="w-full border-collapse"><thead><tr>{[M.unit === 'week' ? 'Week' : 'Month', 'Line', 'Production', 'RTY'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
               <tbody>{M.rty.byLine.map((x) => <tr key={`${x.month}|${x.line}`}><td className={td}>{x.label}</td><td className={td}>{x.name}</td><td className={`${td} text-right font-mono`}>{nf(x.prod)}</td><td className={`${td} text-right font-mono`} style={{ color: x.rty != null && x.rty * 100 < M.rty.target ? '#B91C1C' : '#0E6E2E' }}>{x.rty == null ? 'no entry' : pc2(x.rty)}</td></tr>)}</tbody></table>
           </div>
           <div className={card}>

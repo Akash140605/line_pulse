@@ -81,7 +81,7 @@ export async function capaDeck(M, { fileUrl = null, photos = true, outputType = 
         valAxisMinVal: Math.floor(lo - 1), valAxisMaxVal: Math.min(100, Math.ceil(hi + 0.6)), valAxisLabelFormatCode: '0.0"%"', ...chartAxis });
     }
     s.addText(single ? 'LINE-WISE RTY' : 'LINE-WISE MONTHLY RTY', { x: 7.1, y: 2.1, w: 5.8, h: 0.3, fontFace: FONT, fontSize: 12, bold: true, color: NAVY, margin: 0, isTextBox: true });
-    const rows = [[hc('Month'), hc('Line'), hc('Production'), hc('RTY')]];
+    const rows = [[hc(M.unit === 'week' ? 'Week' : 'Month'), hc('Line'), hc('Production'), hc('RTY')]];
     for (const x of r.byLine) rows.push([tc(x.label), tc(x.name), tc(nf(x.prod), { align: 'right' }), tc(x.rty == null ? '—' : pc2(x.rty), { align: 'right', color: x.rty != null && x.rty * 100 < r.target ? RED : '262626' })]);
     const fs = rows.length > 17 ? 7.5 : 9;
     s.addTable(rows, { x: 7.1, y: 2.45, w: 5.8, colW: [1.5, 1.6, 1.4, 1.3], fontFace: FONT, fontSize: fs, rowH: Math.min(0.26, 3.9 / rows.length), border: { type: 'solid', color: 'D9D9D9', pt: 0.5 }, margin: 0.03 });
@@ -223,4 +223,4 @@ export async function capaDeck(M, { fileUrl = null, photos = true, outputType = 
   } catch { return pres.write({ outputType }); }
 }
 
-export const capaFileName = (M) => `Top_Defect_Action_${M.period.replace(/[–\s]+/g, '_')}.pptx`;
+export const capaFileName = (M) => `Top_Defect_Action_${M.period.replace(/[()]/g, '').replace(/[–·\s]+/g, '_').replace(/_+/g, '_')}.pptx`;

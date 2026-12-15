@@ -24,7 +24,7 @@ require_once __DIR__ . '/../lib/clock.php';
 $body = store_begin();
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
-$send = function (array $doc) { echo json_encode(['ok' => true, 'doc' => $doc + ['matrices' => [], 'log' => []]], JSON_UNESCAPED_UNICODE); exit; };
+$send = function (array $doc) { echo json_encode(['ok' => true, 'doc' => $doc + ['matrices' => [], 'log' => [], 'changes' => []]], JSON_UNESCAPED_UNICODE); exit; };
 $role = (string)($me['role'] ?? '');
 $isAdmin = $role === 'admin';
 $canEdit = $isAdmin || ($role === 'management' && !empty($me['oleEdit']));
@@ -37,6 +37,32 @@ if ($body === null) {
 // questions, pass 60 %; the score sets the person's present level of that station (4 right = ● … 1 right = ◔, 0 = ○) — the
 // skill level of the person (Highly Skilled / Skilled / Semi Skilled / Trainee) then follows from the matrix
 $PASS = 60;
+/**
+ * 15-12-2026 (plant: "revision history ka tab do — kaun sa banda kab kab change hua, improve hua"): every change of a person
+ * on a save or a quiz, kept: { at, by, matrix, emp, name, code, kind (added | removed | field | skill | req | quiz), field,
+ * skill, skillName, from, to }. A skill going up is an improvement.
+ */
+function sm_changes(array $old, array $new, string $mid, string $who, string $now): array
+{
+    $out = [];
+    $sk = []; foreach (array_merge((array)($old['skills'] ?? []), (array)($new['skills'] ?? [])) as $s) if (isset($s['k'])) $sk[$s['k']] = (string)($s['name'] ?? $s['k']);
+    $o = []; foreach ((array)($old['emps'] ?? []) as $e) if (isset($e['id'])) $o[$e['id']] = $e;
+    $n = []; foreach ((array)($new['emps'] ?? []) as $e) if (isset($e['id'])) $n[$e['id']] = $e;
+    $base = fn($e) => ['at' => $now, 'by' => $who, 'matrix' => $mid, 'emp' => (string)$e['id'], 'name' => (string)($e['name'] ?? ''), 'code' => (string)($e['code'] ?? '')];
+    foreach ($n as $eid => $e) {
+        if (!isset($o[$eid])) { $out[] = $base($e) + ['kind' => 'added', 'to' => (string)($e['stage'] ?? '')]; continue; }
+        $p = $o[$eid];
+        foreach (['name' => 'Name', 'code' => 'Code', 'stage' => 'Stage', 'qual' => 'Qualification', 'exp' => 'Experience', 'line' => 'Line', 'level' => 'Skill level (by hand)', 'note' => 'Note'] as $f => $label) {
+            $a = (string)($p[$f] ?? ''); $b = (string)($e[$f] ?? '');
+            if ($a !== $b) $out[] = $base($e) + ['kind' => 'field', 'field' => $label, 'from' => $a, 'to' => $b];
+        }
+        foreach ((array)($e['pres'] ?? []) as $k => $v) { $a = (int)($p['pres'][$k] ?? 0); if ($a !== (int)$v) $out[] = $base($e) + ['kind' => 'skill', 'skill' => (string)$k, 'skillName' => $sk[$k] ?? (string)$k, 'from' => $a, 'to' => (int)$v]; }
+        foreach ((array)($e['req'] ?? []) as $k => $v) { $a = (int)($p['req'][$k] ?? 4); if ($a !== (int)$v) $out[] = $base($e) + ['kind' => 'req', 'skill' => (string)$k, 'skillName' => $sk[$k] ?? (string)$k, 'from' => $a, 'to' => (int)$v]; }
+    }
+    foreach ($o as $eid => $e) if (!isset($n[$eid])) $out[] = $base($e) + ['kind' => 'removed', 'from' => (string)($e['stage'] ?? '')];
+    return $out;
+}
+
 if ((string)($body['action'] ?? '') === 'quizresult') {   // any login (an operator takes the quiz on the supervisor's screen)
     $txt0 = fn($v, int $max) => mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F<>]+/u', ' ', strip_tags((string)$v))), 0, $max);
     $mid = preg_match('/^[A-Za-z0-9_-]{1,40}$/', (string)($body['mid'] ?? '')) ? (string)$body['mid'] : store_fail(400, 'matrix missing');
@@ -65,7 +91,12 @@ if ((string)($body['action'] ?? '') === 'quizresult') {   // any login (an opera
         if (isset($d['matrices'][$mid]['emps']) && is_array($d['matrices'][$mid]['emps'])) {
             foreach ($d['matrices'][$mid]['emps'] as $i => $e) {
                 if (($e['id'] ?? '') !== $eid) continue;
+                $prev = (int)($e['pres'][$sk] ?? 0);
                 $d['matrices'][$mid]['emps'][$i]['pres'][$sk] = $lvl;
+                // 15-12-2026: the quiz in the revision history too (the level it set, from → to)
+                $skn = $sk; foreach ((array)($d['matrices'][$mid]['skills'] ?? []) as $s0) if (($s0['k'] ?? '') === $sk) $skn = (string)($s0['name'] ?? $sk);
+                $ch0 = ['at' => $now0, 'by' => $who0, 'matrix' => $mid, 'emp' => $eid, 'name' => (string)($e['name'] ?? ''), 'code' => (string)($e['code'] ?? ''), 'kind' => 'quiz', 'skill' => $sk, 'skillName' => $skn, 'from' => $prev, 'to' => $lvl];
+                $d['changes'] = array_slice(array_merge([$ch0], is_array($d['changes'] ?? null) ? $d['changes'] : []), 0, 5000);
                 unset($d['matrices'][$mid]['emps'][$i]['level']);
             }
             $d['matrices'][$mid]['updatedBy'] = $who0; $d['matrices'][$mid]['updatedAt'] = $now0;
@@ -123,6 +154,8 @@ if ($act === 'save') {
         'skills' => $skills, 'emps' => $emps, 'history' => $hist, 'updatedBy' => $who, 'updatedAt' => $now];
     $send(store_update('skill_matrix', function (array $d) use ($mid, $clean, $who, $now, $body) {
         $d['matrices'] = is_array($d['matrices'] ?? null) ? $d['matrices'] : [];
+        $ch = sm_changes(is_array($d['matrices'][$mid] ?? null) ? $d['matrices'][$mid] : [], $clean, $mid, $who, $now);
+        if ($ch) $d['changes'] = array_slice(array_merge(array_reverse($ch), is_array($d['changes'] ?? null) ? $d['changes'] : []), 0, 5000);
         $d['matrices'][$mid] = $clean;
         $log = is_array($d['log'] ?? null) ? $d['log'] : [];
         array_unshift($log, ['at' => $now, 'by' => $who, 'matrix' => $mid, 'what' => mb_substr((string)($body['what'] ?? 'saved'), 0, 200)]);

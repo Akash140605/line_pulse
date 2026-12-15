@@ -36,9 +36,24 @@ export function monthsOf(from, to) {
   return out;
 }
 
+/** 15-12-2026 (plant: "weekly ka bhi chahiye, week wise nikal len"): Monday-to-Sunday weeks of a period, as the months above */
+const addD = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+export const mondayOf = (d) => { const w = new Date(`${d}T00:00:00Z`).getUTCDay(); return addD(d, -((w + 6) % 7)); };
+const isoWeek = (d) => { const t = new Date(`${d}T00:00:00Z`); const th = new Date(t); th.setUTCDate(t.getUTCDate() + 3 - ((t.getUTCDay() + 6) % 7)); const y0 = new Date(Date.UTC(th.getUTCFullYear(), 0, 4)); return 1 + Math.round(((th - y0) / 864e5 - 3 + ((y0.getUTCDay() + 6) % 7)) / 7); };
+export function weeksOf(from, to) {
+  const out = [];
+  for (let m = mondayOf(from); m <= to; m = addD(m, 7)) {
+    const a = m < from ? from : m, b = addD(m, 6) > to ? to : addD(m, 6);
+    const dm = (x) => `${x.slice(8, 10)}-${x.slice(5, 7)}`;
+    out.push({ key: m, label: `Week ${isoWeek(m)} (${dm(a)} – ${dm(b)})`, short: `W${isoWeek(m)}`, year: Number(m.slice(0, 4)), week: true, from: a, to: b });
+  }
+  return out;
+}
+
 /** 'Aug–Nov 2026', 'Nov 2026', 'Dec 2026–Jan 2027' */
 export function periodLabel(months, long = false) {
   if (!months.length) return '';
+  if (months[0].week) { const a = months[0], b = months[months.length - 1]; return a.key === b.key ? `${a.short} ${a.year} (${a.from.slice(8, 10)}-${a.from.slice(5, 7)} – ${a.to.slice(8, 10)}-${a.to.slice(5, 7)})` : `${a.short}–${b.short} ${b.year} (weekly)`; }
   const a = months[0], b = months[months.length - 1];
   const n = (x) => (long ? x.label : x.short);
   if (a.key === b.key) return `${n(a)} ${a.year}`;
@@ -84,14 +99,27 @@ export function capaFromRca(rca = {}, defectKey, { from = '', to = '' } = {}) {
 /** Indian financial year of a month key: '2026-08' → '2026-27' */
 export const fyOf = (m) => { const y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)); const a = mo >= 4 ? y : y - 1; return `${a}-${String((a + 1) % 100).padStart(2, '0')}`; };
 
-export function monthlyCapa({ days = [], ids = [], stations = [], sheet = [], rca = {}, from, to, cats = CAPA_DEFAULT_CATS, edits = {}, top = CAPA_TOP, rtyTarget = CAPA_RTY_TARGET } = {}) {
-  const months = monthsOf(from, to);
-  const mk = (d) => d.slice(0, 7);
+export function monthlyCapa({ days = [], ids = [], stations = [], sheet = [], rca = {}, from, to, cats = CAPA_DEFAULT_CATS, edits = {}, top = CAPA_TOP, rtyTarget = CAPA_RTY_TARGET, unit = 'month', customer = '', lines = null } = {}) {
+  // 15-12-2026 (plant: "week wise bhi nikal len, customer wise chahen to wese bhi"): months or weeks; one customer or all
+  const months = unit === 'week' ? weeksOf(from, to) : monthsOf(from, to);
+  const mk = unit === 'week' ? mondayOf : (d) => d.slice(0, 7);
+  const cu = String(customer || '').trim().toUpperCase();
+  const coOf = (x) => String(x || '').trim().toUpperCase();
+  if (cu) sheet = (sheet || []).filter((r) => coOf(r.brand) === cu);
+  // a customer's production: the line scans of that customer's models (the line rows have no model split)
+  const custProd = cu && lines ? (() => {
+    const m = new Map();
+    for (const L of lines) {
+      const co = Object.fromEntries((L.models || []).map((x) => [x.mmId, coOf(x.company || L.mmCo?.[x.mmId])]));
+      for (const [d, , mm, q] of L.dhm || []) if (d >= from && d <= to && co[mm] === cu && q > 0) { const k = `${mk(d)}|${L.line}`; m.set(k, (m.get(k) || 0) + q); }
+    }
+    return m;
+  })() : null;
   const lineIds = ids.map(String);
 
   // ── production and RTY of every month and line (14-12-2026, as the plant's deck: RTY = 1 − defects ÷ production; a
   //    line-month with no quality entry at all has no RTY — not 100 %)
-  const prodOf = (m, l) => days.filter((d) => mk(d.date) === m && d.date >= from && d.date <= to)
+  const prodOf = (m, l) => custProd ? (custProd.get(`${m}|${l}`) || 0) : days.filter((d) => mk(d.date) === m && d.date >= from && d.date <= to)
     .reduce((a, d) => a + (d.byLine?.[l]?.ok !== false ? (d.byLine?.[l]?.rows || []) : []).filter((r) => !r.closed && !r.future).reduce((b, r) => b + (r.qty || 0), 0), 0);
   const defRows = (sheet || []).filter((r) => r.date >= from && r.date <= to && r.total > 0);
   const rtyLine = [];
@@ -182,7 +210,7 @@ export function monthlyCapa({ days = [], ids = [], stations = [], sheet = [], rc
   }
 
   return {
-    from, to, months, period: periodLabel(months), periodLong: periodLabel(months, true), ids: lineIds,
+    from, to, months, unit, customer: customer || '', period: `${periodLabel(months)}${customer ? ` · ${customer}` : ''}`, periodLong: `${periodLabel(months, true)}${customer ? ` · ${customer}` : ''}`, ids: lineIds,
     rty: { byLine: rtyLine, byMonth: rtyMonth, prod: prodAll, rty: rtyAll, target: rtyTarget, above, best, worst },
     defects: { total, cats: catList, byMonthCat, byMonth: monthDef, insights },
     sections,

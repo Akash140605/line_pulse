@@ -17,7 +17,7 @@ describe('KPI catalog', () => {
     expect(collsOfPage('kpitest')).toEqual(['trace', 'childpart', 'tests', 'fpa']);
     expect(KPIS.every((k) => k.no === k.sr)).toBe(true);
     expect(collsOfPage('kpiman')).toEqual(['manpower', 'deploy']);
-    expect(kpiSubs('kpiline')[0]).toEqual(['kpi-takt', '8. Takt vs Cycle Time']);
+    expect(kpiSubs('kpiline')[0]).toEqual(['kpi-takt', '8. Model master CT vs Actual CT']);
   });
   it('setup: on by default, the admin target over the catalog target', () => {
     expect(kpiSetupOf({}, 'ole')).toEqual({ on: true, target: 85, owner: '' });

@@ -39,21 +39,35 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
   const [res, setRes] = useState(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  // 15-12-2026 (plant: "ek insaan sabka test dega to neeche aate jayen"): sk '__all' = every station of the matrix, 4
+  // questions each, one under the other; one Submit marks each station on its own (its level set from its own score)
   const start = () => {
-    const list = bank[sk] || [];
     if (!emp || !sk) { setMsg('Choose the person and the skill'); return; }
-    if (!list.length) { setMsg('This skill has no questions yet — Question bank'); return; }
-    setQs(pickQuestions(list, QUIZ_N).map((q) => ({ id: q.id, q: q.q, opts: q.opts, hi: hiOf(q), order: shuffle(q.opts.map((_, i) => i)) })));
+    const keys = sk === '__all' ? skills.map((s) => s.k).filter((k) => (bank[k] || []).length) : [sk];
+    if (!keys.length || !(bank[keys[0]] || []).length) { setMsg('This skill has no questions yet — Question bank'); return; }
+    setQs(keys.flatMap((k) => pickQuestions(bank[k], QUIZ_N).map((q) => ({ id: q.id, skill: k, q: q.q, opts: q.opts, hi: hiOf(q), order: shuffle(q.opts.map((_, i) => i)) }))));
     setAns({}); setRes(null); setMsg('');
+    window.scrollTo?.({ top: 0 });
   };
   const submit = async () => {
-    if (qs.some((q) => ans[q.id] == null)) { setMsg('Answer every question'); return; }
+    const miss = qs.findIndex((q) => ans[q.id] == null);
+    if (miss >= 0) { setMsg(`Answer every question — question ${miss + 1} is left`); document.querySelector(`[data-testid=quiz-q-${miss}]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     setBusy(true); setMsg('');
-    try { const j = await api.skillMatrixPost({ action: 'quizresult', mid, skill: sk, emp, answers: ans }); setRes(j.result); if (j.doc) setDoc(j.doc); } catch (e) { setMsg(`Not saved: ${e.message}`); }
+    try {
+      const keys = [...new Set(qs.map((q) => q.skill))];
+      const out = []; let doc2 = null;
+      for (const k of keys) {
+        const a = Object.fromEntries(qs.filter((q) => q.skill === k).map((q) => [q.id, ans[q.id]]));
+        const j = await api.skillMatrixPost({ action: 'quizresult', mid, skill: k, emp, answers: a });
+        out.push(j.result); if (j.doc) doc2 = j.doc;
+      }
+      if (doc2) setDoc(doc2);
+      setRes(keys.length > 1 ? { multi: out, emp, empName: out[0]?.empName } : out[0]);
+    } catch (e) { setMsg(`Not saved: ${e.message}`); }
     setBusy(false);
   };
   const person = emps.find((e) => e.id === emp);
-  const skillName = skills.find((s) => s.k === sk)?.name || '';
+  const skillName = sk === '__all' ? 'All stations' : skills.find((s) => s.k === sk)?.name || '';
 
   // question bank (editor)
   const [bsk, setBsk] = useState(skills[0]?.k || '');
@@ -119,14 +133,18 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
         <div className={card}>
           {!qs && (<div className="flex flex-wrap items-end gap-2">
             <label className="min-w-[200px] flex-1"><span className={lbl}>Person</span><select value={emp} onChange={(e) => setEmp(e.target.value)} className={inp} aria-label="Person" data-testid="quiz-emp"><option value="">Choose…</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.name}{e.code ? ` · ${e.code}` : ''}</option>)}</select></label>
-            <label className="min-w-[200px] flex-1"><span className={lbl}>Skill</span><select value={sk} onChange={(e) => setSk(e.target.value)} className={inp} aria-label="Skill" data-testid="quiz-skill"><option value="">Choose…</option>{skills.map((s) => <option key={s.k} value={s.k}>{s.name} · {(bank[s.k] || []).length} questions</option>)}</select></label>
+            <label className="min-w-[200px] flex-1"><span className={lbl}>Skill</span><select value={sk} onChange={(e) => setSk(e.target.value)} className={inp} aria-label="Skill" data-testid="quiz-skill"><option value="">Choose…</option><option value="__all">All stations — full test ({skills.filter((x) => (bank[x.k] || []).length).length} × {QUIZ_N} questions)</option>{skills.map((s) => <option key={s.k} value={s.k}>{s.name} · {(bank[s.k] || []).length} questions</option>)}</select></label>
             <button type="button" onClick={start} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-fs-14 font-bold text-white" style={{ background: '#1F3864' }} data-testid="quiz-start"><Play size={15} /> Start quiz</button>
           </div>)}
           {qs && !res && (<div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-baseline gap-2"><b className="text-fs-15 text-[#1F3864]">{person?.name} · {skillName}</b><span className="text-fs-12 text-slate-500">{Object.keys(ans).length} of {qs.length} answered</span>
+            <div className="flex flex-wrap items-baseline gap-2"><b className="text-fs-15 text-[#1F3864]">{person?.name} · {skillName}</b><span className="text-fs-12 text-slate-500">{Object.keys(ans).length} of {qs.length} answered</span><span className="h-1.5 w-32 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full" style={{ width: `${(Object.keys(ans).length / qs.length) * 100}%`, background: '#16A34A' }} /></span>
               <button type="button" onClick={() => setQs(null)} className="ml-auto text-fs-12 font-bold text-slate-600 underline">Cancel</button></div>
-            {qs.map((q, i) => (
-              <fieldset key={q.id} className="rounded-lg border border-slate-200 p-3" data-testid={`quiz-q-${i}`}>
+            {qs.map((q, i) => (<React.Fragment key={q.id}>
+              {sk === '__all' && (i === 0 || qs[i - 1].skill !== q.skill) && (() => {
+                const list = qs.filter((x) => x.skill === q.skill); const done = list.filter((x) => ans[x.id] != null).length;
+                return <div className="sticky top-0 z-10 -mb-1 mt-2 flex items-center gap-2 rounded-lg px-3 py-1.5 text-white shadow-sm" style={{ background: '#1F3864' }}><b className="text-fs-14">{skills.findIndex((x) => x.k === q.skill) + 1}. {skills.find((x) => x.k === q.skill)?.name}</b><span className="ml-auto text-fs-12 font-bold" style={{ color: done === list.length ? '#86EFAC' : '#CBD5E1' }}>{done}/{list.length}</span></div>;
+              })()}
+              <fieldset className="rounded-lg border border-slate-200 p-3" data-testid={`quiz-q-${i}`}>
                 <legend className="px-1 text-fs-14 font-bold text-slate-800" style={{ textTransform: "none" }}>{i + 1}. {T(q.q, q.hi.q)}</legend>
                 <div className="mt-1 grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))' }}>
                   {q.order.map((oi) => (
@@ -134,10 +152,35 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
                       <input type="radio" name={q.id} checked={ans[q.id] === oi} onChange={() => setAns((a) => ({ ...a, [q.id]: oi }))} className="mt-0.5" /><span>{T(q.opts[oi], q.hi.opts[oi])}</span>
                     </label>))}
                 </div>
-              </fieldset>))}
-            <button type="button" disabled={busy} onClick={submit} className="inline-flex h-11 items-center justify-center gap-1.5 self-end rounded-lg px-5 text-fs-14 font-bold text-white disabled:opacity-50" style={{ background: '#15803D' }} data-testid="quiz-submit"><ClipboardCheck size={16} /> Submit</button>
+              </fieldset></React.Fragment>))}
+            <button type="button" disabled={busy} onClick={submit} className="inline-flex h-11 items-center justify-center gap-1.5 self-end rounded-lg px-5 text-fs-14 font-bold text-white disabled:opacity-50" style={{ background: '#15803D' }} data-testid="quiz-submit"><ClipboardCheck size={16} /> {busy ? 'Marking…' : sk === '__all' ? `Submit all ${[...new Set(qs.map((q) => q.skill))].length} stations` : 'Submit'}</button>
           </div>)}
-          {res && (<div className="flex flex-col items-center gap-2 py-4 text-center" data-testid="quiz-result">
+          {res?.multi && (() => {
+            const now = doc?.matrices?.[mid]?.emps?.find((e) => e.id === res.emp); const sc = now ? personScore(now, skills) : null;
+            const R = res.multi.reduce((a, r) => ({ right: a.right + r.right, n: a.n + r.n }), { right: 0, n: 0 });
+            return (
+              <div className="flex flex-col gap-3 py-2" data-testid="quiz-result-all">
+                <div className="flex flex-wrap items-center gap-3 rounded-xl px-4 py-3" style={{ background: '#F1F5F9' }}>
+                  <div><b className="block text-fs-17" style={{ color: '#1F3864' }}>{res.empName} — full test</b><span className="text-fs-13 text-slate-600">{R.right} of {R.n} right · {res.multi.filter((r) => r.pass).length} of {res.multi.length} stations passed</span>
+                    <span lang="hi" className="block text-fs-12 text-slate-600">{R.n} में से {R.right} सही · {res.multi.length} में से {res.multi.filter((r) => r.pass).length} स्टेशन पास</span></div>
+                  {sc && <div className="ml-auto text-right"><b className="block font-mono text-[32px] leading-none" style={{ color: '#1F3864' }}>{sc.pct}%</b><span className="text-fs-13 font-bold">{sc.level}</span></div>}
+                </div>
+                <div className="overflow-x-auto rounded-lg border border-slate-200">
+                  <table className="w-full border-collapse text-fs-13">
+                    <thead><tr>{['Station', 'Right', 'Score', 'Result', 'Level'].map((h) => <th key={h} className="px-2 py-1.5 text-left text-fs-12 font-bold" style={{ background: '#1F3864', color: '#fff', textTransform: 'none' }}>{h}</th>)}</tr></thead>
+                    <tbody>{res.multi.map((r, i) => (
+                      <tr key={r.id} className={i % 2 ? 'bg-slate-50' : 'bg-white'}>
+                        <td className="px-2 py-1 font-bold">{r.skillName}</td><td className="px-2 py-1 font-mono">{r.right}/{r.n}</td>
+                        <td className="px-2 py-1 font-mono font-bold" style={{ color: r.pass ? '#15803D' : '#B91C1C' }}>{r.pct}%</td>
+                        <td className="px-2 py-1"><span className="rounded px-1.5 text-fs-11 font-bold" style={r.pass ? { background: '#DCFCE7', color: '#166534' } : { background: '#FEE2E2', color: '#991B1B' }}>{r.pass ? 'PASS' : 'FAIL'}</span></td>
+                        <td className="px-2 py-1"><span className="text-fs-15">{BALLS[r.prev] ?? '○'}</span> → <span className="text-fs-17" style={{ color: '#1F3864' }}>{BALLS[r.level]}</span> <span className="text-fs-11 text-slate-500">{BALL_TEXT[r.level]}</span></td>
+                      </tr>))}</tbody>
+                  </table>
+                </div>
+                <div className="flex gap-2"><button type="button" onClick={() => { setQs(null); setRes(null); setEmp(''); }} className="h-10 rounded-lg px-4 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }}>Next person</button><button type="button" onClick={() => { setCe(res.emp); setCSk(null); setPart('cert'); }} className="h-10 rounded-lg border border-slate-300 px-4 text-fs-13 font-bold text-slate-700">Certificate</button></div>
+              </div>);
+          })()}
+          {res && !res.multi && (<div className="flex flex-col items-center gap-2 py-4 text-center" data-testid="quiz-result">
             {res.pass ? <CheckCircle2 size={44} className="text-emerald-600" aria-hidden /> : <XCircle size={44} className="text-red-600" aria-hidden />}
             <b className="font-mono text-[40px] leading-none" style={{ color: res.pass ? '#15803D' : '#B91C1C' }}>{res.pct}%</b>
             <span className="text-fs-15 font-bold">{res.right} of {res.n} right · {res.pass ? 'PASS' : `FAIL (pass is ${PASS_PCT}%)`}</span>

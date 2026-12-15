@@ -202,6 +202,8 @@ const todayStr = () => serverToday();   // DB server ka din (is PC ki ghadi gala
 const MAIN_PAGE_IDS = ['abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
 // one-line pages the admin also opens from Main: the line's own page with Line 1–4 buttons above it (like management)
 const MAIN_LINE_PAGES = ['hourly'];
+// 15-12-2026 (plant: "top bar single row me rahe"): line pages whose filters stay in one row (no TV / live switch, Excel on the right)
+const ONE_ROW_PAGES = new Set(['hourly', 'models']);
 // Main pages without their own line buttons keep the Line 1–4 / Main switch in the header; the others pick lines on the page
 const MAIN_SWITCH_PAGES = ['overview', 'ai'];
 /** 23-11-2026: a notification (the bell) opens its page — only a page this view has */
@@ -702,7 +704,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
             <div className={segGroup} role="group" aria-label="Line">
               {LINE_IDS.map((l) => <button key={l} type="button" aria-pressed={String(line) === l} onClick={() => onLineChange(l)} className={segBtn(String(line) === l, 'navy')}>Line {l}</button>)}
             </div>
-            {d.range && !OWN_PERIOD_PAGES.includes(page) && <div className="contents"><FilterBar bare inline hideMinQty={page === 'hourly'} compact={page === 'hourly'}
+            {d.range && !OWN_PERIOD_PAGES.includes(page) && <div className="contents"><FilterBar bare inline hideMinQty={page === 'hourly'} compact={page === 'hourly' || page === 'models'}
                 companies={d.companies} models={d.models} companyId={d.companyId} mmId={d.mmId}
                 onCompanyChange={d.changeCompany} onModelChange={d.changeModel}
                 range={d.range} onRangeChange={d.changeRange}
@@ -711,7 +713,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
             {d.range && !OWN_PERIOD_PAGES.includes(page) && page !== 'hourly' && (
               // outlier settings: a small button that opens them (no extra row on the page)
               <details className="group relative">
-                <summary className="lp-field inline-flex h-8 cursor-pointer select-none list-none items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-fs-13 font-semibold text-slate-700 hover:bg-slate-50" aria-label="Outlier settings">⚙ Outliers</summary>
+                <summary className="lp-field inline-flex h-8 cursor-pointer select-none list-none items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-fs-13 font-semibold text-slate-700 hover:bg-slate-50" aria-label="Outlier settings" title="Outlier settings">{ONE_ROW_PAGES.has(page) ? '⚙' : '⚙ Outliers'}</summary>
                 <div className="absolute right-0 top-full z-50 mt-1 w-[min(900px,92vw)] rounded-lg border border-slate-300 bg-white p-1 shadow-2xl">
                   <OutlierBar bare
                     outlier={d.outlier} onChange={d.setOutlier} onReset={() => d.setOutlier(d.outlierDefault)}
@@ -722,10 +724,10 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
                 </div>
               </details>
             )}
-            {page === 'hourly' ? <HeaderActions><ExportBar onExcel={doExport} /></HeaderActions> : <ExportBar onExcel={doExport} />}
+            {ONE_ROW_PAGES.has(page) ? <HeaderActions><ExportBar onExcel={doExport} /></HeaderActions> : <ExportBar onExcel={doExport} />}
             {/* 11-12-2026 (plant: "live ko hatao, sab ek hi top pe"): Hourly Analysis — one row, no TV / live switch here */}
-            {page !== 'hourly' && <TvButton onClick={openTv} />}
-            {page !== 'hourly' && <LiveControl live={d.live} active={d.liveActive} onToggle={d.toggleLive} lastUpdated={d.lastUpdated} />}
+            {!ONE_ROW_PAGES.has(page) && <TvButton onClick={openTv} />}
+            {!ONE_ROW_PAGES.has(page) && <LiveControl live={d.live} active={d.liveActive} onToggle={d.toggleLive} lastUpdated={d.lastUpdated} />}
           </HeaderBar>
         ) : (
           <Header title={pageTitle} onRefresh={idle ? () => window.location.reload() : d.refresh} loading={!idle && d.loading}
@@ -1088,6 +1090,7 @@ function ManagementView() {
               {page === 'lossrs' && <LossCostPage />}
               {['mpdiff', 'uphcov', 'schedadh'].includes(page) && <LossCostPage key={page} view={page} />}
               {page === 'ctmodel' && <Suspense fallback={PAGE_FALLBACK}><TaktCyclePage /></Suspense>}
+              {page === 'hvir' && <Suspense fallback={PAGE_FALLBACK}><HvirPage /></Suspense>}   {/* 15-12-2026: HVIR for a KPI login (read only) */}
               {page === 'capamonth' && <Suspense fallback={PAGE_FALLBACK}><MonthlyCapaPage /></Suspense>}
               {page === 'fpaaudit' && <Suspense fallback={PAGE_FALLBACK}><FpaAuditPage /></Suspense>}
               {page === 'skillmx' && <Suspense fallback={PAGE_FALLBACK}><SkillMatrixPage /></Suspense>}

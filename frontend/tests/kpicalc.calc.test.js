@@ -170,8 +170,9 @@ describe('scan checks (line database)', () => {
   it('traceability and poka-yoke from the scans', () => {
     const K = computeKpis(buildKpiContext({ R: { total: { qty: 1000 } }, ids: ['1', '2'], start: '2026-12-01', end: '2026-12-01', scan: sc }));
     expect(K.trace.value).toBe(99);                                          // 990 linked of 1000
-    expect(K.childpart.value).toBeCloseTo(1000 / 1100 * 100);                // right first time
-    expect(K.childpart.top[0]).toEqual({ name: 'Wrong part / component', qty: 60 });
+    // 15-12-2026: the line scanner's refusals (carton / serial / barcode) are no child part scan — hardware pending
+    expect(K.childpart.value).toBe(null);
+    expect(K.childpart.detail).toContain('hardware pending');
     expect(K.hvir.detail).toMatch(/HVIR interlock sent back 1 qty/);
   });
 });

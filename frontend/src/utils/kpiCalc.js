@@ -325,14 +325,13 @@ export function computeKpis(X) {
   }
   const cpOk = R.childpart.filter((r) => r.result === 'OK').length, stops = R.childpart.filter((r) => r.stopped === 'Yes').length;
   const cpTxt = R.childpart.length ? ` · child part entries: ${fmtN(R.childpart.length)} scans, ${R.childpart.length - cpOk} NG, ${stops} line stops` : '';
-  if (TR?.childpart?.n > 0 && !(SC && SC.n + SC.refused > 0)) {
-    o.childpart = { value: TR.childpart.value, detail: `${fmtN(TR.childpart.ok)} part QRs accepted at the MES stations · ${fmtN(TR.childpart.n - TR.childpart.ok)} refused (wrong part / used twice / no rule)` };
-  } else if (SC && SC.n + SC.refused > 0) {
-    const c = SC.cats || {};
-    o.childpart = { value: pct(SC.n, SC.n + SC.refused), detail: `${fmtN(SC.refused)} scans refused: ${fmtN(c.part || 0)} wrong part / component · ${fmtN(c.carton || 0)} carton mismatch · ${fmtN(c.dup || 0)} serial twice · ${fmtN(c.length || 0)} wrong barcode${c.hvir ? ` · ${fmtN(c.hvir)} HVIR not tested` : ''}${cpTxt}`,
-      top: Object.entries(c).filter(([, q]) => q > 0).map(([k, q]) => ({ name: SC.catNames[k] || k, qty: q })).sort((a, b) => b.qty - a.qty), models: SC.models, recent: SC.recent };
+  // 15-12-2026 (plant: "child part poka-yoke carton wala nahi hai — jaise child part hote hain spin motor, wash motor woh
+  // wala"): only the child parts (motor, PCB … QR at the MES stations, or the child part entries) — never the line
+  // scanner's refusals (carton / serial / barcode)
+  if (TR?.childpart?.n > 0) {
+    o.childpart = { value: TR.childpart.value, detail: `${fmtN(TR.childpart.ok)} child part QRs accepted at the MES stations · ${fmtN(TR.childpart.n - TR.childpart.ok)} refused (wrong part / used twice / no rule)` };
   } else {
-    o.childpart = { value: pct(cpOk, R.childpart.length), detail: R.childpart.length ? `${fmtN(R.childpart.length)} scans · ${R.childpart.length - cpOk} NG caught · ${stops} line stops` : 'No child part scan yet' };
+    o.childpart = { value: pct(cpOk, R.childpart.length), detail: R.childpart.length ? `${fmtN(R.childpart.length)} child part scans · ${R.childpart.length - cpOk} NG caught · ${stops} line stops` : 'Child part scanning (spin motor, wash motor …) — hardware pending; no part scan yet' };
   }
   for (const [id, kinds, label] of [['functest', ['Function'], 'function'], ['hvir', ['HVIR'], 'HVIR / safety'], ['leak', ['Leak', 'Performance'], 'leak / performance']]) {
     const f = firstPass(R.tests, kinds);

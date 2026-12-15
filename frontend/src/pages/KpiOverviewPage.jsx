@@ -86,9 +86,8 @@ export const READY = {
   // 15-12-2026 (plant: "serial number traceability aur child part scan me hardware ki wajah se pending dikhao"): the third
   // field true = pending even with a value (the value so far is shown grey, the KPI is not counted in the health)
   trace: ['hw', 'Serial ↔ carton scanner link (hardware) pending — the value is from the line data so far', true],
-  childpart: ['hw', 'Child-part scanner (poka-yoke) at the station to be connected — the value is from the line data so far', true],
-  functest: ['hw', 'Function tester data link to be connected'],
-  leak: ['hw', 'Leak / performance tester data link to be connected'],
+  childpart: ['hw', 'Child-part scanning (spin motor, wash motor …) at the stations — hardware pending'],
+  // functest / leak: taken by hand — the Quality entries (function / leakage inspection rework) give them
   fpalpa: ['pend', 'Pending — the FPA / LPA Audit page is ready; the KPI starts with the first audit rounds'],
   sapord: ['dev', 'SAP production order link under development'],
   scrappost: ['dev', 'SAP scrap posting link under development'],
@@ -132,6 +131,20 @@ function AreaCard({ g, i, kpis, V, setup, onOpen }) {
         <Ring pct={score} />
       </div>
       <StatusBar counts={counts} total={kpis.length} />
+      {/* 15-12-2026 (plant: "jo sub KPI hain uski bhi upar se dikhta rahe thoda"): every KPI of the area with its value */}
+      <ul className="flex flex-col divide-y divide-slate-100 rounded-lg border border-slate-100" data-testid={`kpia-sub-${g.page}`}>
+        {kpis.map((k) => {
+          const v = V?.[k.id]; const r = readyOf(k, v); const sk = stOf(k, v, setup);
+          const has = v?.value != null && Number.isFinite(v.value) && !r.held;
+          const col = !has ? '#94A3B8' : sk === 'none' ? '#1F3864' : STATUS[sk].text;
+          return (
+            <li key={k.id} className="flex items-center gap-2 px-2 py-1">
+              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: !has ? (r.key === 'hw' ? '#7C3AED' : r.key === 'dev' ? '#EA580C' : r.key === 'pend' ? '#D97706' : '#CBD5E1') : sk === 'none' ? '#2563EB' : STATUS[sk].bar }} />
+              <span className="min-w-0 flex-1 truncate text-fs-12 font-semibold text-slate-700" title={k.name}>{k.name}</span>
+              <span className="shrink-0 font-mono text-fs-12 font-extrabold tabular-nums" style={{ color: col }}>{has ? `${fmtKpi(v.value, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : r.key === 'hw' ? 'HW' : r.key === 'dev' ? 'Dev' : r.key === 'pend' ? 'Pending' : '—'}</span>
+            </li>);
+        })}
+      </ul>
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-fs-12">
         {counts.good > 0 && <Dot k="good" n={counts.good} l="on target" />}
         {counts.watch > 0 && <Dot k="watch" n={counts.watch} l="near" />}
@@ -310,6 +323,8 @@ export default function KpiOverviewPage() {
             <div className="min-w-0 leading-tight">
               <h2 className="text-fs-20 font-extrabold text-slate-900">Assembly Lines KPIs</h2>
               <div className="text-fs-12 text-slate-500">{group} · {periodText} · {tot.all} KPIs in 7 areas</div>
+              {/* 15-12-2026 (plant: "yeh live update hota rahe"): the page reads the lines again every 20 s when today is in the period */}
+              {range.end >= today && <div className="mt-0.5 inline-flex items-center gap-1.5 text-fs-11 font-bold text-emerald-700" data-testid="kpia-live"><span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />Live · updated {D.updatedAt ? [D.updatedAt.getHours(), D.updatedAt.getMinutes(), D.updatedAt.getSeconds()].map((x) => String(x).padStart(2, '0')).join(':') : '…'}</div>}
             </div>
             <div className="flex flex-wrap gap-2">
               {['good', 'watch', 'bad', 'none'].map((k) => (
@@ -327,7 +342,7 @@ export default function KpiOverviewPage() {
           {(() => {
             const cur = areas.find((a) => a.g.page === area);
             if (!cur) return (
-              <div className="grid items-stretch gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 330px), 1fr))' }} data-testid="kpia-boxes">
+              <div className="grid items-stretch gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))' }} data-testid="kpia-boxes">
                 {areas.map(({ g, kpis }, i) => <AreaCard key={g.page} g={g} i={i} kpis={kpis} V={V} setup={setup} onOpen={() => setArea(g.page)} />)}
               </div>);
             const i = areas.indexOf(cur); const A = AREA[cur.g.page] || AREA.kpiprod; const Icon = A.icon;

@@ -264,6 +264,29 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
           : <Stat label="Weight shipped" value={totals.totalKg ? `≥ ${(totals.totalKg / 1000).toFixed(1)} t` : '—'} sub={<span className="text-slate-700">only {totals.kgCoverage.toFixed(0)}% of qty have a weight — add the missing ones in Standard cycle time</span>} bar="bg-slate-500" />}
       </div>
 
+      {/* 15-12-2026 (plant: "table bhi aaye — line, company, model, qty"): every model of the period in one plain table */}
+      <Card title={`Model-wise qty · ${lineLabel}`} sub={`${rows.length} models · ${n0(totals.qty ?? rows.reduce((x, r) => x + (r.qty || 0), 0))} qty · ${dmy(a.startDate)}${a.endDate !== a.startDate ? ` to ${dmy(a.endDate)}` : ''}`}>
+        <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 320 }} data-testid="models-qty-table">
+          <table className="w-full border-collapse text-fs-13">
+            <thead className="sticky top-0"><tr>{[['#', 'r'], ['Line', 'l'], ['Company', 'l'], ['Model', 'l'], ['Qty', 'r'], ['Share', 'r'], ['Avg cycle', 'r']].map(([h, al]) => <th key={h} className={`border-b border-slate-300 px-2 py-1.5 text-fs-12 font-bold ${al === 'r' ? 'text-right' : 'text-left'}`} style={{ background: '#1F3864', color: '#fff', textTransform: 'none' }}>{h}</th>)}</tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.mmId} className={i % 2 ? 'bg-slate-50' : 'bg-white'}>
+                  <td className="px-2 py-1 text-right font-mono text-slate-400">{i + 1}</td>
+                  <td className="px-2 py-1 font-bold">{lineLabel}</td>
+                  <td className="px-2 py-1">{r.company || '—'}</td>
+                  <td className="px-2 py-1 font-bold">{r.model}{r.modelCode && <span className="ml-1 text-fs-11 font-normal text-slate-500">{r.modelCode}</span>}</td>
+                  <td className="px-2 py-1 text-right font-mono font-extrabold">{n0(r.qty)}</td>
+                  <td className="px-2 py-1 text-right font-mono">{r.share != null ? `${r.share.toFixed(1)}%` : '—'}</td>
+                  <td className="px-2 py-1 text-right font-mono text-sky-700">{r.mean != null ? `${s1(r.mean)}` : '—'}</td>
+                </tr>))}
+              {!rows.length && <tr><td colSpan={7} className="px-2 py-2 text-slate-500">No model made in this period.</td></tr>}
+            </tbody>
+            {rows.length > 0 && <tfoot><tr className="font-extrabold" style={{ background: '#E8EEF7' }}><td colSpan={4} className="px-2 py-1.5 text-right">Total</td><td className="px-2 py-1.5 text-right font-mono">{n0(rows.reduce((x, r) => x + (r.qty || 0), 0))}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td /></tr></tfoot>}
+          </table>
+        </div>
+      </Card>
+
       {/* P-Q chart */}
       <Card title="P-Q chart — quantity by model" sub={`${top === 'all' ? 'All' : `Top ${Math.min(nTop, rows.length)} of`} ${rows.length} models · bars = qty (colour = class) · violet line = cumulative % · dashed red = 80 %, amber = 95 %`}
         formula="sorted by qty · share = qty ÷ total · class A = first 80 % of output, B = up to 95 %, C = the rest"

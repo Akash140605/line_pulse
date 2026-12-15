@@ -19,7 +19,9 @@ require_once __DIR__ . '/../lib/auth.php';
 // 15-12-2026 (plant: "HVIR test jo hum le rahe hain woh dikha do" — KPI 21 for every login): GET for any login, but a
 // login that is not the admin gets the summary only (no test rows); POST (settings) stays admin only
 $me = auth_guard('view');
-$hvAdmin = (($me['role'] ?? 'admin') === 'admin');
+// the whole page (test rows too) for the admin and a login given the HVIR page or the KPI-only view; others the summary
+$hvPages = (array)($me['pages'] ?? []);
+$hvAdmin = (($me['role'] ?? 'admin') === 'admin') || in_array('hvir', $hvPages, true) || in_array('kpionly', $hvPages, true);
 require_once __DIR__ . '/../lib/store.php';
 require_once __DIR__ . '/../lib/clock.php';
 $body = store_begin();

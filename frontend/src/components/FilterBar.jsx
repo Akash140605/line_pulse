@@ -1,5 +1,6 @@
 import React from 'react';
 import { shiftDate } from '../api';
+import { serverToday } from '../utils/serverTime';
 
 function presetRanges(latestDate) {
   if (!latestDate) return [];
@@ -10,8 +11,11 @@ function presetRanges(latestDate) {
   const lastMonthEnd = new Date(d.getFullYear(), d.getMonth(), 0);
   const lastMonthStart = new Date(lastMonthEnd.getFullYear(), lastMonthEnd.getMonth(), 1);
 
+  // 15-12-2026 (plant: "today ka option bhi nahi hai"): Today first; Latest (the last day with scans) only when it is not today
+  const today = serverToday();
   return [
-    { label: 'Latest day', short: 'Latest', start: latestDate, end: latestDate },
+    { label: 'Today', short: 'Today', start: today, end: today },
+    ...(latestDate !== today ? [{ label: 'Latest day', short: 'Latest', start: latestDate, end: latestDate }] : []),
     { label: 'Last 7 days', short: '7 days', tiny: '7d', start: shiftDate(latestDate, -6), end: latestDate },
     { label: 'Last 10 days', short: '10 days', tiny: '10d', start: shiftDate(latestDate, -9), end: latestDate },
     { label: 'Last 30 days', short: '30 days', tiny: '30d', start: shiftDate(latestDate, -29), end: latestDate },

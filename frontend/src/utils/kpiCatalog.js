@@ -28,9 +28,9 @@ export const KPIS = [
   K(3, 'shift', 'kpiprod', 'Shift-wise Production', 1, 'Qty made in each shift (shift times from KPI setup → Shifts)', 'qty', null, 'auto', { link: 'summary' }),
   K(4, 'modelwise', 'kpiprod', 'Model-wise Production', 1, 'Qty made per model', 'qty', null, 'auto', { link: 'models' }),
   K(5, 'lineeff', 'kpiprod', 'Line Efficiency %', 1, 'Std time of the qty made ÷ available (planned) time × 100', '%', 'up', 'auto', { link: 'pdash', target: 85 }),
-  K(6, 'uph', 'kpiprod', 'UPH / Throughput', 1, 'Qty ÷ running hours', 'qty/h', 'up', 'auto', { link: 'kpidash' }),
-  K(7, 'schedule', 'kpiprod', 'Schedule Adherence', 1, 'Σ min(actual, plan) per model ÷ Σ plan per model × 100 (Assembly Plan, model-wise)', '%', 'up', 'auto', { link: 'asmplan', target: 95 }),
-  K(8, 'takt', 'kpiline', 'Takt vs Cycle Time', 1, 'Takt = the standard cycle of the Model master. Actual cycle (scan to scan) ÷ standard cycle × 100, qty-weighted — company, model and line wise (100 % = on standard, more = slower)', '%', 'down', 'auto', { colls: ['stationct'], link: 'control', target: 100 }),
+  K(6, 'uph', 'kpiprod', 'UPH / Throughput', 1, 'Qty ÷ running hours', 'qty/h', 'up', 'auto', { link: 'uphcov' }),   // 15-12-2026 (plant: "UPH me jo UPH wala page hai woh dikha do")
+  K(7, 'schedule', 'kpiprod', 'Schedule Adherence', 1, 'Σ min(actual, plan) per model ÷ Σ plan per model × 100 (Assembly Plan, model-wise)', '%', 'up', 'auto', { link: 'schedadh', target: 95 }),   // 15-12-2026: the Schedule adherence page
+  K(8, 'takt', 'kpiline', 'Takt vs Cycle Time', 1, 'Takt = the standard cycle of the Model master. Actual cycle (scan to scan) ÷ standard cycle × 100, qty-weighted — company, model and line wise (100 % = on standard, more = slower)', '%', 'down', 'auto', { colls: ['stationct'], link: 'ctmodel', target: 100 }),   // 15-12-2026: model master cycle vs actual (Takt vs Cycle page)
   K(9, 'lossmin', 'kpiline', 'Loss Minutes', 1, 'Line stop minutes (idle time), reason wise', 'min', 'down', 'auto', { link: 'lossan' }),
   K(10, 'lossrs', 'kpiline', 'Loss Minutes in RS', 1, 'Loss minutes ÷ 60 × manpower × ₹ per man-hour', '₹', 'down', 'auto', { link: 'lossrs' }),
   K(11, 'ole', 'kpiline', 'OLE', 1, 'Availability × Performance × Quality', '%', 'up', 'auto', { link: 'oleview', target: 85 }),
@@ -42,9 +42,9 @@ export const KPIS = [
   K(17, 'copq', 'kpiqual', 'COPQ', 2, 'Rework qty × ₹ 55 conversion cost (the rate of Loss in ₹ → rework)', '₹', 'down', 'auto', { link: 'lossrs' }),
   K(18, 'trace', 'kpitest', 'Serial No. Traceability', 2, 'Scans with the serial linked to its carton ÷ all scans × 100 — every scan keeps serial, carton, model, customer, line, date and time (line database); operator / station from the traceability entry', '%', 'up', 'mixed', { colls: ['trace'], link: 'serials', target: 100 }),
   K(19, 'childpart', 'kpitest', 'Child Part Scan (Poka-yoke)', 2, 'Scans right first time ÷ (good scans + scans the scanner refused) × 100 — refused: wrong part / component for the model, carton label of another qty, serial twice, wrong barcode, HVIR not tested (line database); plus the child part entries', '%', 'up', 'mixed', { colls: ['childpart'], target: 95 }),
-  K(20, 'functest', 'kpitest', 'Function Test Result', 2, 'Function test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 98 }),
+  K(20, 'functest', 'kpitest', 'Function Test Result', 2, 'Function test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 98, link: 'qdash' }),
   K(21, 'hvir', 'kpitest', 'HVIR / Safety Test', 2, 'HVIR / safety test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 99.5, link: 'hvir' }),
-  K(22, 'leak', 'kpitest', 'Leak / Performance Test', 2, 'Leak and performance test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 98 }),
+  K(22, 'leak', 'kpitest', 'Leak / Performance Test', 2, 'Leak and performance test first-time pass ÷ tested × 100', '%', 'up', 'entry', { colls: ['tests'], target: 98, link: 'qdash' }),
   K(23, 'fpalpa', 'kpitest', 'FPA / LPA Audit', 2, 'FPA / LPA approved OK ÷ FPA / LPA done × 100', '%', 'up', 'entry', { colls: ['fpa'], target: 100, link: 'fpaaudit' }),
   K(24, 'upmh', 'kpiman', 'Units / Man-hour', 3, 'Qty ÷ (manpower × hours worked) — manpower entry, else the Morning entry manpower', 'qty/man-h', 'up', 'mixed', { colls: ['manpower'], link: 'mphub' }),
   K(25, 'manstation', 'kpiman', 'Man / Station', 3, 'Actual manpower ÷ standard manpower per station × 100', '%', null, 'entry', { colls: ['deploy'], target: 100, link: 'mpstation' }),
@@ -105,5 +105,5 @@ export const kpiSubs = (page) => kpisOf(page).map((k) => [`kpi-${k.id}`, `${k.no
  * login — 'kpionly' (the full-screen KPI view, no side menu), the KPI page, the 7 area pages and every page a KPI opens.
  */
 export const KPI_ONLY_FLAG = 'kpionly';
-// the HVIR page reads the tester database: admin only — for this login the HVIR KPI opens on its area page
-export const KPI_ONLY_PAGES = [...new Set([KPI_ONLY_FLAG, 'kpiall', ...KPI_GROUPS.map((g) => g.page), ...KPIS.map((k) => k.link).filter((x) => x && x !== 'hvir')])];
+// 15-12-2026: the HVIR page (read only) is given to this login too
+export const KPI_ONLY_PAGES = [...new Set([KPI_ONLY_FLAG, 'kpiall', ...KPI_GROUPS.map((g) => g.page), ...KPIS.map((k) => k.link).filter(Boolean)])];

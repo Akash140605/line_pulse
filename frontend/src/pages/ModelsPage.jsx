@@ -11,6 +11,7 @@ import { Sparkline } from '../components/ChartKit';
 import { PAL, SERIES } from '../utils/stats';
 import { buildModelRows, dailyByModel, exportModelXlsx, exportCycleTableXlsx, printModelReport, HEALTH_LABEL } from '../utils/modelReport';
 import useControlData from '../hooks/useControlData';
+import { useSharedState } from '../utils/sharedFilter';
 import { dmy } from '../utils/stdReport';
 import { METHOD_DEFAULTS, modelMethods } from '../utils/targetMethods';
 import { currentRule } from '../hooks/useAutoTargets';
@@ -70,6 +71,49 @@ const methodsByModel = (models, vo = VALID()) => Object.fromEntries((models || [
   }];
 }));
 
+/** All lines: every model of every line in one table — line chips with their qty, search, the table */
+function AllLinesModels({ rows, loading, range, q, setQ, children }) {
+  const [ln, setLn] = useState('all');
+  const lines = [...new Set(rows.map((r) => r.line))].sort((a, b) => Number(a) - Number(b));
+  const needle = q.trim().toUpperCase();
+  const shown = rows.filter((r) => (ln === 'all' || r.line === ln) && (!needle || `${r.model} ${r.modelCode || ''} ${r.company}`.toUpperCase().includes(needle)));
+  const tot = shown.reduce((x, r) => x + r.qty, 0);
+  const qtyOf = (l) => rows.filter((r) => r.line === l).reduce((x, r) => x + r.qty, 0);
+  return (
+    <div className="space-y-3">
+      {children}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
+        <div className="mr-auto"><div className="text-fs-16 font-extrabold text-slate-950">Model-wise production · All lines</div>
+          <div className="text-fs-13 font-semibold text-slate-600">{range ? `${dmy(range.start)} to ${dmy(range.end)}` : ''} · {rows.length} models · {n0(rows.reduce((x, r) => x + r.qty, 0))} qty</div></div>
+        <div className="inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Line">
+          {['all', ...lines].map((l) => <button key={l} type="button" aria-pressed={ln === l} onClick={() => setLn(l)} className="h-8 px-2.5 text-fs-12 font-bold" style={ln === l ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }}>{l === 'all' ? 'All' : `Line ${l} · ${n0(qtyOf(l))}`}</button>)}
+        </div>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search model / company" className="h-8 w-56 rounded-lg border border-slate-300 px-2 text-fs-13" aria-label="Search the models" />
+      </div>
+      <div className="overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm" style={{ maxHeight: 'calc(100vh - 260px)' }} data-testid="models-all-table">
+        <table className="w-full border-collapse text-fs-13">
+          <thead className="sticky top-0"><tr>{[['#', 'r'], ['Line', 'l'], ['Company', 'l'], ['Model', 'l'], ['Qty', 'r'], ['Share', 'r'], ['Avg cycle', 'r']].map(([h, al]) => <th key={h} className={`px-2 py-1.5 text-fs-12 font-bold ${al === 'r' ? 'text-right' : 'text-left'}`} style={{ background: '#1F3864', color: '#fff', textTransform: 'none' }}>{h}</th>)}</tr></thead>
+          <tbody>
+            {loading && !rows.length && <tr><td colSpan={7} className="px-2 py-3 text-slate-500">Reading every line…</td></tr>}
+            {shown.map((r, i) => (
+              <tr key={r.key} className={i % 2 ? 'bg-slate-50' : 'bg-white'}>
+                <td className="px-2 py-1 text-right font-mono text-slate-400">{i + 1}</td>
+                <td className="px-2 py-1 font-bold">Line {r.line}</td>
+                <td className="px-2 py-1">{r.company || '—'}</td>
+                <td className="px-2 py-1 font-bold">{r.model}{r.modelCode && <span className="ml-1 text-fs-11 font-normal text-slate-500">{r.modelCode}</span>}</td>
+                <td className="px-2 py-1 text-right font-mono font-extrabold">{n0(r.qty)}</td>
+                <td className="px-2 py-1 text-right font-mono">{tot ? `${((r.qty / tot) * 100).toFixed(1)}%` : '—'}</td>
+                <td className="px-2 py-1 text-right font-mono text-sky-700">{r.mean != null ? s1(r.mean) : '—'}</td>
+              </tr>))}
+            {!loading && !shown.length && <tr><td colSpan={7} className="px-2 py-3 text-slate-500">No model made in this period.</td></tr>}
+          </tbody>
+          {shown.length > 0 && <tfoot><tr className="font-extrabold" style={{ background: '#E8EEF7' }}><td colSpan={4} className="px-2 py-1.5 text-right">Total</td><td className="px-2 py-1.5 text-right font-mono">{n0(tot)}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td /></tr></tfoot>}
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function ModelsPage({ a, takt, loading, error, onPickModel, meta = [], children, line: lineProp, range = null, companyId = null, targets = null, onSetTargets = null }) {
   // achieved cycle needs the raw gaps per model (same data as Control charts / Model explorer)
   const cd = useControlData({ start: range?.start, end: range?.end, companyId, line: lineProp ?? getLine(), enabled: !!range });
@@ -111,11 +155,22 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
   const [explain, setExplain] = useState(true);
   const [ctOpen, setCtOpen] = useState(false);
 
+  // 15-12-2026 (plant: "all lines ka bhi option do"): All lines (top bar) — every line's models in one table
+  const [modelsAll] = useSharedState('modelsAll', false, (v) => typeof v === 'boolean');
+  const cdAll = useControlData({ start: range?.start, end: range?.end, companyId: '', line: 'all', enabled: !!modelsAll && !!range });
+  const allRows = useMemo(() => {
+    if (!modelsAll || !cdAll.data) return [];
+    const list = (cdAll.data.models || []).map((m) => { const r = modelMethods(m, vo); return { key: `${m.line}|${m.mmId}`, line: String(m.line || ''), company: m.company || '', model: m.model, modelCode: m.modelCode, qty: r.qty, mean: r.avg }; })
+      .filter((r) => r.qty > 0).sort((x, y) => y.qty - x.qty);
+    const tot = list.reduce((x, r) => x + r.qty, 0);
+    return list.map((r) => ({ ...r, share: tot ? (r.qty / tot) * 100 : 0 }));
+  }, [modelsAll, cdAll.data, vo]);
   const base = useMemo(() => buildModelRows(a, takt, meta, readKg()), [a, takt, meta]);
   const rows = useMemo(() => base.rows.map((r) => ({ ...r, ...(mMap[String(r.mmId)] || {}) })), [base, mMap]);
   const { totals } = base;
   const daily = useMemo(() => (a ? dailyByModel(a, rows, 6) : []), [a, rows]);
 
+  if (modelsAll) return <AllLinesModels rows={allRows} loading={cdAll.loading} range={range} q={q} setQ={setQ}>{children}</AllLinesModels>;
   if (!a) return <PageLoading loading={loading} error={error} />;
 
   const line = getLine();

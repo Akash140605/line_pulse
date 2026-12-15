@@ -90,7 +90,7 @@ const LabourCostPage = lazy(() => import('./pages/LabourCostPage'));   // 14-12-
 const KpiOverviewPage = lazy(() => import('./pages/KpiOverviewPage'));
 import KpiNav, { KPI_NAV } from './components/KpiNav';
 import KpiTrail, { useKpiFrame, SIDE_W } from './components/KpiTrail';
-import { sharedSet } from './utils/sharedFilter';
+import { sharedSet, useSharedState } from './utils/sharedFilter';
 import { KPI_ONLY_FLAG, KPI_ONLY_PAGES, KPI_PAGE_IDS as KPI_AREA_IDS } from './utils/kpiCatalog';   // 15-12-2026: a KPI opened from the KPI page keeps the KPI frame   // 14-12-2026: the 7 KPI areas on one page   // 14-12-2026: Takt vs Cycle time, model wise
 const AIAnalysisPage = lazy(() => import('./pages/AIAnalysisPage'));
 const MainAIPage = lazy(() => import('./pages/MainAIPage'));
@@ -466,6 +466,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
   const [pageS, setPage] = useState(() => apages[0].id);
   useOpenPageEvent(setPage, apages.map((p) => p.id));
   const page = pageProp || pageS;
+  const [modelsAll] = useSharedState('modelsAll', false, (v) => typeof v === 'boolean');
   const kpiFrame = useKpiFrame(page);   // 15-12-2026: a KPI opened from the KPI page, its KPIs on the left
   // activity log: the page opened on this line (a TV screen is not logged; inside Main the page is noted by Main)
   useActivityPage(tvOnly || embedded ? null : page, apages.find((p) => p.id === page)?.label || page, String(line));
@@ -702,9 +703,11 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
           // 19-11-2026: in the top bar of the page (as every page's filters), not a card on the page
           <HeaderBar label="Line page filters">
             <div className={segGroup} role="group" aria-label="Line">
-              {LINE_IDS.map((l) => <button key={l} type="button" aria-pressed={String(line) === l} onClick={() => onLineChange(l)} className={segBtn(String(line) === l, 'navy')}>Line {l}</button>)}
+              {/* 15-12-2026 (plant: "all lines ka bhi option do"): Model analysis — All lines (every line's models in one table) */}
+              {page === 'models' && <button type="button" aria-pressed={!!modelsAll} onClick={() => sharedSet('modelsAll', true)} className={segBtn(!!modelsAll, 'navy')} data-testid="models-all">All lines</button>}
+              {LINE_IDS.map((l) => <button key={l} type="button" aria-pressed={String(line) === l && !(page === 'models' && modelsAll)} onClick={() => { sharedSet('modelsAll', false); onLineChange(l); }} className={segBtn(String(line) === l && !(page === 'models' && modelsAll), 'navy')}>{page === 'models' ? `L${l}` : `Line ${l}`}</button>)}
             </div>
-            {d.range && !OWN_PERIOD_PAGES.includes(page) && <div className="contents"><FilterBar bare inline hideMinQty={page === 'hourly'} compact={page === 'hourly' || page === 'models'}
+            {d.range && !OWN_PERIOD_PAGES.includes(page) && <div className="contents"><FilterBar bare inline hideMinQty={page === 'hourly' || page === 'models'} compact={page === 'hourly' || page === 'models'}
                 companies={d.companies} models={d.models} companyId={d.companyId} mmId={d.mmId}
                 onCompanyChange={d.changeCompany} onModelChange={d.changeModel}
                 range={d.range} onRangeChange={d.changeRange}
@@ -724,7 +727,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
                 </div>
               </details>
             )}
-            {ONE_ROW_PAGES.has(page) ? <HeaderActions><ExportBar onExcel={doExport} /></HeaderActions> : <ExportBar onExcel={doExport} />}
+            {page === 'models' ? null : ONE_ROW_PAGES.has(page) ? <HeaderActions><ExportBar onExcel={doExport} /></HeaderActions> : <ExportBar onExcel={doExport} />}
             {/* 11-12-2026 (plant: "live ko hatao, sab ek hi top pe"): Hourly Analysis — one row, no TV / live switch here */}
             {!ONE_ROW_PAGES.has(page) && <TvButton onClick={openTv} />}
             {!ONE_ROW_PAGES.has(page) && <LiveControl live={d.live} active={d.liveActive} onToggle={d.toggleLive} lastUpdated={d.lastUpdated} />}

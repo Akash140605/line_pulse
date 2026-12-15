@@ -57,7 +57,41 @@ export function useKpiFrame(page) {
   const on = !!t && t.page === page;
   return { on, side: on && wide };
 }
-export const SIDE_W = 256;
+export const SIDE_W = 214;   // 15-12-2026 (plant: "side bar patla ho jaye")
+
+/** wide screen: the KPIs of the area in a slim panel on the left, kept under the page header while the page scrolls */
+function SidePanel({ t, A, Icon, cur, back }) {
+  // 15-12-2026 (plant: "side bar patla ho jaye aur upar ghuse na"): the panel sticks below the app header, never under it
+  const [top, setTop] = React.useState(64);
+  useEffect(() => {
+    const f = () => { const h = document.querySelector('header'); const r = h ? h.getBoundingClientRect() : null; setTop(r && r.bottom > 0 ? Math.round(r.bottom) + 8 : 8); };
+    f(); window.addEventListener('scroll', f, { passive: true }); window.addEventListener('resize', f);
+    return () => { window.removeEventListener('scroll', f); window.removeEventListener('resize', f); };
+  }, []);
+  return (
+    <div className="absolute bottom-3 left-2 top-3" style={{ width: SIDE_W - 12 }}>
+      <nav className="sticky flex flex-col gap-0.5 overflow-y-auto rounded-xl p-1.5" style={{ top, background: '#F1F5F9', maxHeight: `calc(100vh - ${top + 40}px)` }} aria-label="KPI" data-testid="kpi-trail">
+        <button type="button" onClick={back} className="inline-flex h-8 items-center gap-1 rounded-lg px-1.5 text-fs-12 font-bold text-slate-600 hover:bg-white" data-testid="kpi-trail-back"><ChevronLeft size={15} aria-hidden />All KPIs</button>
+        <button type="button" onClick={back} className="mb-1 flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-white" style={{ background: `linear-gradient(135deg, ${A.c1}, ${A.c2})` }} title="Back to the KPI cards of this area">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white/15"><Icon size={14} aria-hidden /></span>
+          <span className="min-w-0 leading-tight"><span className="block text-[10px] font-bold uppercase tracking-wider text-white/70">KPI {t.areaNo}</span><b className="block text-fs-13" style={{ textTransform: 'none' }}>{t.areaName}</b></span>
+        </button>
+        {t.items.map((x) => {
+          const on2 = x.id === t.kpi;
+          return (
+            <button key={x.id} type="button" onClick={() => !on2 && openKpiInFrame(t, x.id)} aria-current={on2 ? 'page' : undefined} data-testid={`kpi-trail-${x.id}`}
+              className={`flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left ${on2 ? 'bg-white shadow-sm' : 'hover:bg-white/70'}`}
+              style={on2 ? { boxShadow: `inset 3px 0 0 ${A.c2}, 0 1px 3px rgba(15,23,42,.08)` } : undefined}>
+              <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: SK[x.sk] || SK.none }} />
+              <span className={`min-w-0 flex-1 text-fs-12 leading-tight ${on2 ? 'font-extrabold text-slate-900' : 'font-semibold text-slate-600'}`} style={{ textTransform: 'none' }}>{x.name}</span>
+              <span className="shrink-0 font-mono text-[11px] font-extrabold tabular-nums" style={{ color: x.sk === 'none' ? '#1F3864' : SK[x.sk] }}>{x.v || '—'}</span>
+            </button>);
+        })}
+        {cur && <p className="mt-1 px-2 text-[10px] leading-snug text-slate-500">{t.period}{cur.t ? ` · target ${cur.t}` : ''}</p>}
+      </nav>
+    </div>
+  );
+}
 
 export default function KpiTrail({ page, nav }) {
   const [t] = useSharedState('kpiTrail', null, (v) => v == null || (v && Array.isArray(v.items)));
@@ -70,31 +104,7 @@ export default function KpiTrail({ page, nav }) {
   const A = AREA[t.area] || AREA.kpiprod; const Icon = A.icon;
   const cur = t.items.find((x) => x.id === t.kpi);
   const back = () => { sharedSet('kpiArea', t.area); sharedSet('kpiTrail', null); openKpi('kpiall'); };
-  if (wide) return (
-    // wide screen (15-12-2026, plant: "sub KPI ke single pages ... usi jagah me khul jayen"): the KPIs of the area on the
-    // left, the KPI's own page (the one of the side menu) in the room beside it — as the KPI page shows its cards
-    <div className="absolute bottom-3 left-3 top-3" style={{ width: SIDE_W - 16 }}>
-      <nav className="sticky top-2 flex flex-col gap-1 overflow-y-auto rounded-2xl p-2" style={{ background: '#F1F5F9', maxHeight: 'calc(100vh - 120px)' }} aria-label="KPI" data-testid="kpi-trail">
-        <button type="button" onClick={back} className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-fs-13 font-bold text-slate-600 hover:bg-white" data-testid="kpi-trail-back"><ChevronLeft size={16} aria-hidden />All KPIs</button>
-        <button type="button" onClick={back} className="mb-1 flex items-center gap-2 rounded-xl px-2.5 py-2 text-left text-white shadow-sm" style={{ background: `linear-gradient(135deg, ${A.c1}, ${A.c2})` }} title="Back to the KPI cards of this area">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15"><Icon size={16} aria-hidden /></span>
-          <span className="min-w-0 leading-tight"><span className="block text-[10px] font-bold uppercase tracking-wider text-white/70">KPI {t.areaNo}</span><b className="block text-fs-14" style={{ textTransform: 'none' }}>{t.areaName}</b></span>
-        </button>
-        {t.items.map((x) => {
-          const on2 = x.id === t.kpi;
-          return (
-            <button key={x.id} type="button" onClick={() => !on2 && openKpiInFrame(t, x.id)} aria-current={on2 ? 'page' : undefined} data-testid={`kpi-trail-${x.id}`}
-              className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left ${on2 ? 'bg-white shadow-sm' : 'hover:bg-white/70'}`}
-              style={on2 ? { boxShadow: `inset 3px 0 0 ${A.c2}, 0 1px 3px rgba(15,23,42,.08)` } : undefined}>
-              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: SK[x.sk] || SK.none }} />
-              <span className={`min-w-0 flex-1 text-fs-13 leading-tight ${on2 ? 'font-extrabold text-slate-900' : 'font-semibold text-slate-600'}`} style={{ textTransform: 'none' }}>{x.name}</span>
-              <span className="shrink-0 font-mono text-fs-12 font-extrabold tabular-nums" style={{ color: x.sk === 'none' ? '#1F3864' : SK[x.sk] }}>{x.v || '—'}</span>
-            </button>);
-        })}
-        {cur && <p className="mt-1 px-2.5 text-fs-11 leading-snug text-slate-500">{t.period}{cur.t ? ` · target ${cur.t}` : ''}</p>}
-      </nav>
-    </div>
-  );
+  if (wide) return <SidePanel t={t} A={A} Icon={Icon} cur={cur} back={back} />;
   return (
     <nav className="overflow-hidden rounded-2xl border bg-white shadow-sm" style={{ borderColor: '#E2E8F0' }} aria-label="KPI" data-testid="kpi-trail">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-white" style={{ background: `linear-gradient(120deg, ${A.c1}, ${A.c2})` }}>

@@ -9,7 +9,7 @@ import OleSource from '../components/OleSource';
 import { stationsFor } from '../utils/ole';
 import { reworkSheet } from '../utils/reworkReport';
 import { useAuth } from '../components/AuthGate';
-import { monthlyCapa, monthsOf, periodLabel, CAPA_CATS, CAPA_DEFAULT_CATS, pc1, pc2, pc0 } from '../utils/monthlyCapa';
+import { monthlyCapa, monthsOf, weeksOf, mondayOf, periodLabel, CAPA_CATS, CAPA_DEFAULT_CATS, pc1, pc2, pc0 } from '../utils/monthlyCapa';
 
 /**
  * Monthly CAPA (14-12-2026, plant: "yse ppt generate ho proper or monthly capa ka tab bnao usse") — the plant's
@@ -97,6 +97,11 @@ function CapaRow({ t, cat, months, canEdit, onSaved }) {
   );
 }
 
+// 15-12-2026 (plant: "range me multiple week, week range bhi select kar saken"): ISO week ⇄ its Monday (<input type="week">)
+const wAdd = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const mondayOfIsoWeek = (v) => { const m = /^(\d{4})-W(\d{2})$/.exec(v || ''); if (!m) return null; const j4 = `${m[1]}-01-04`; return wAdd(mondayOf(j4), (Number(m[2]) - 1) * 7); };
+const isoWeekOf = (d) => { const mo = mondayOf(d); const th = wAdd(mo, 3); const y = th.slice(0, 4); const w1 = mondayOf(`${y}-01-04`); return `${y}-W${String(Math.round((Date.parse(mo) - Date.parse(w1)) / (7 * 864e5)) + 1).padStart(2, '0')}`; };
+
 export default function MonthlyCapaPage() {
   const ALL = useOleLines();
   const me = useAuth() || {};
@@ -110,6 +115,8 @@ export default function MonthlyCapaPage() {
   // 15-12-2026 (plant: "weekly ka bhi, week wise nikal len; customer wise chahen to wese bhi"): month / week columns, one customer
   const [unit, setUnit] = useState('month');
   const [cust, setCust] = useState('');
+  const [toW, setToW] = useState(() => isoWeekOf(serverToday()));
+  const [fromW, setFromW] = useState(() => isoWeekOf(wAdd(serverToday(), -21)));
   const [cats, setCats] = useState(CAPA_DEFAULT_CATS);
   const [run, setRun] = useState(null);   // { from, to, n }
   const [ctx, setCtx] = useState(null);
@@ -120,8 +127,10 @@ export default function MonthlyCapaPage() {
   const loadEdits = () => api.capaMonth().then((j) => setEdits(j?.doc?.edits || {})).catch(() => {});
   useEffect(() => { loadEdits(); }, []);
 
-  const from = `${fromM}-01`, to = toM >= thisM ? today : lastDay(toM);
-  const make = () => { setErr(''); if (fromM > toM) { setErr('"From" month is after "To" month'); return; } setCtx(null); setRun({ from, to, n: (run?.n || 0) + 1 }); };
+  const wFrom = mondayOfIsoWeek(one ? toW : fromW) || today, wTo0 = wAdd(mondayOfIsoWeek(toW) || today, 6);
+  const from = unit === 'week' ? wFrom : `${fromM}-01`;
+  const to = unit === 'week' ? (wTo0 > today ? today : wTo0) : toM >= thisM ? today : lastDay(toM);
+  const make = () => { setErr(''); if (from > to) { setErr(unit === 'week' ? '"From" week is after "To" week' : '"From" month is after "To" month'); return; } setCtx(null); setRun({ from, to, n: (run?.n || 0) + 1 }); };
   useEffect(() => { make(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const M = useMemo(() => {
@@ -157,23 +166,29 @@ export default function MonthlyCapaPage() {
           <b className="block text-fs-17 text-[#1F3864]">Monthly CAPA — Top defect action</b>
           <span className="text-fs-12 text-slate-500">RTY trend · IPQC defects · Pareto, top 5 and CAPA sheet of every category · the PowerPoint of the plant</span>
         </div>
-        <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Period">
-          {[[true, 'One month'], [false, 'Range']].map(([v, l]) => <button key={l} type="button" aria-pressed={one === v} onClick={() => { setOne(v); if (v) setFromM(toM); }} className="h-8 px-2.5 text-fs-12 font-bold" style={one === v ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={`capa-mode-${v ? 'one' : 'range'}`}>{l}</button>)}
+        <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Columns">
+          {[['month', 'Monthly'], ['week', 'Weekly']].map(([v, l]) => <button key={v} type="button" aria-pressed={unit === v} onClick={() => { setUnit(v); setCtx(null); }} className="h-8 px-2.5 text-fs-12 font-bold" style={unit === v ? { background: '#C55A11', color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={`capa-unit-${v}`}>{l}</button>)}
         </span>
-        {one ? (
+        <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Period">
+          {[[true, unit === 'week' ? 'One week' : 'One month'], [false, unit === 'week' ? 'Week range' : 'Month range']].map(([v, l]) => <button key={l} type="button" aria-pressed={one === v} onClick={() => { setOne(v); if (v) { setFromM(toM); setFromW(toW); } }} className="h-8 px-2.5 text-fs-12 font-bold" style={one === v ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={`capa-mode-${v ? 'one' : 'range'}`}>{l}</button>)}
+        </span>
+        {unit === 'week' ? (one ? (
+          <input type="week" value={toW} max={isoWeekOf(today)} onChange={(e) => { if (e.target.value) { setToW(e.target.value); setFromW(e.target.value); } }} className="h-8 rounded-md border border-slate-300 px-1.5 text-fs-12" aria-label="Week" data-testid="capa-week" />
+        ) : (
+        <span className="inline-flex items-center gap-1 text-fs-12">
+          <input type="week" value={fromW} max={toW} onChange={(e) => e.target.value && setFromW(e.target.value)} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="From week" data-testid="capa-week-from" />
+          –<input type="week" value={toW} min={fromW} max={isoWeekOf(today)} onChange={(e) => e.target.value && setToW(e.target.value)} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="To week" data-testid="capa-week-to" />
+        </span>)) : one ? (
           <input type="month" value={toM} max={thisM} onChange={(e) => { if (e.target.value) { setToM(e.target.value); setFromM(e.target.value); } }} className="h-8 rounded-md border border-slate-300 px-1.5 text-fs-12" aria-label="Month" data-testid="capa-month" />
         ) : (
         <span className="inline-flex items-center gap-1 text-fs-12">
           <input type="month" value={fromM} max={toM} onChange={(e) => e.target.value && setFromM(e.target.value)} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="From month" />
           –<input type="month" value={toM} min={fromM} max={thisM} onChange={(e) => e.target.value && setToM(e.target.value)} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="To month" />
         </span>)}
-        <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Columns">
-          {[['month', 'Monthly'], ['week', 'Weekly']].map(([v, l]) => <button key={v} type="button" aria-pressed={unit === v} onClick={() => setUnit(v)} className="h-8 px-2.5 text-fs-12 font-bold" style={unit === v ? { background: '#C55A11', color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={`capa-unit-${v}`}>{l}</button>)}
-        </span>
         <select value={cust} onChange={(e) => setCust(e.target.value)} className="h-8 rounded-md border border-slate-300 px-1.5 text-fs-12 font-semibold" aria-label="Customer" data-testid="capa-cust" style={{ maxWidth: 190 }}>
           <option value="">All customers</option>{customers.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
-        <button type="button" onClick={make} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700" data-testid="capa-make"><RefreshCw size={13} className={run && !ctx ? 'animate-spin' : ''} /> Show {periodLabel(monthsOf(from, to))}</button>
+        <button type="button" onClick={make} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700" data-testid="capa-make"><RefreshCw size={13} className={run && !ctx ? 'animate-spin' : ''} /> Show {periodLabel(unit === 'week' ? weeksOf(from, to) : monthsOf(from, to))}</button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button type="button" disabled={!M || !!busy} onClick={ppt} data-lp-xl="keep" data-testid="capa-ppt" style={{ background: "#C55A11" }} className="inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-fs-13 font-bold text-white shadow-sm disabled:opacity-40"><Download size={14} /> Download PPT</button>
         </div>

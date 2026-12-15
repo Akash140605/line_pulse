@@ -1,4 +1,7 @@
 import { hvirFetch } from '../utils/hvirAll';
+import { buildKpiReport, dayCells } from '../utils/kraReport';
+import { downloadXlsx } from '../utils/xlsxWriter';
+import { plantOf } from '../components/OleParts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, ChevronLeft, ArrowUpRight, PencilLine, Settings2, X, Cpu, Hammer, CheckCircle2, Hourglass, AlertTriangle, XCircle, Plus, Wrench } from 'lucide-react';
 import { KPI_SETUPS } from '../components/KpiNav';
@@ -511,6 +514,34 @@ export default function KpiOverviewPage() {
     rate: Number(ui?.hpr?.rate ?? 65), otFrom: ui?.hpr?.otFrom || '18:00', reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace, hvir: hvirKpiOf(hv, sel === 'all' ? null : IDS), skillMx: smx,
   }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan, trace, hv, smx]); // eslint-disable-line react-hooks/exhaustive-deps
   const V = useMemo(() => { try { return X ? computeKpis(X) : null; } catch { return null; } }, [X]);
+  // 15-12-2026 (plant: "KPI-Nov-26 jaisi report generate kar do"): the plant's monthly KPI sheet, one sheet per line, every day
+  const [repBusy, setRepBusy] = useState(false);
+  const kpiReport = async () => {
+    if (!D.al || repBusy) return;
+    setRepBusy(true);
+    await new Promise((r) => setTimeout(r, 30));
+    try {
+      const days = []; for (let d = range.start; d <= endT && days.length < 31; d = new Date(Date.parse(`${d}T00:00:00Z`) + 864e5).toISOString().slice(0, 10)) days.push(d);
+      const tg = (id, def, f = (x) => x) => { const t = kpiSetupOf(setup, id).target; return t != null && t !== '' && Number.isFinite(Number(t)) ? f(Number(t)) : def; };
+      const targets = { oee: tg('ole', 0.85, (x) => x / 100), scrap: tg('rejpct', 0.5), defect: 0.033, trc: 0.035, loss: 75 };
+      const lines = IDS.map((l) => {
+        const cells = {};
+        for (const d of days) {
+          try {
+            const Rd = oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: d, end: d, today, nowMin: D.endMin, ids: [l], lastScans });
+            const Xd = buildKpiContext({ R: Rd, lines: D.al.lines || [], ent: D.ent, ids: [l], start: d, end: d, recs, setup, plans, rate: Number(ui?.hpr?.rate ?? 65), otFrom: ui?.hpr?.otFrom || '18:00', reworkRs: reworkRate(cost), stdMp: { [l]: stdMpOf(cost, l) } });
+            const Vd = computeKpis(Xd);
+            const rows = (Rd?.days || []).flatMap((dd) => dd.byLine?.[l]?.rows || dd.byLine?.[String(l)]?.rows || []);
+            cells[d] = dayCells({ X: Xd, V: Vd, rows, targets });
+          } catch { cells[d] = null; }
+        }
+        return { line: l, floor: plantOf(l), cells };
+      });
+      const bytes = buildKpiReport({ lines, days });
+      const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(range.start.slice(5, 7)) - 1];
+      downloadXlsx(bytes, `KPI-${m}-${range.start.slice(2, 4)}${days.length ? ` (${days[0].slice(8, 10)}-${days[days.length - 1].slice(8, 10)})` : ''}.xlsx`);
+    } finally { setRepBusy(false); }
+  };
   const pages = new Set((me?.role === 'admin' ? null : me?.pages) || []);
   const canOpen = (id) => me?.role === 'admin' || !pages.size || pages.has(id) || (pages.has(KPI_ONLY_FLAG) && KPI_ONLY_PAGES.includes(id));
   const periodText = range.start === range.end ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
@@ -576,6 +607,8 @@ export default function KpiOverviewPage() {
             </div>
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
               {/* 15-12-2026 (plant: "yeh bhi remove kar do"): no Set up pending / Entries buttons on the overview */}
+              <button type="button" disabled={!D.al || repBusy} onClick={kpiReport} data-testid="kpia-report" data-lp-xl="keep" title="The plant's monthly KPI sheet (as KPI-Nov-26): one sheet per line, Plan · Actual · % achieved for every day of the period"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-700 px-3 text-fs-12 font-bold text-white hover:bg-emerald-800 disabled:opacity-60">{repBusy ? 'Making the report…' : 'KPI report (Excel)'}</button>
               {KPI_SETUPS.filter(([id]) => canOpen(id)).map(([id, l]) => (
                 <button key={id} type="button" onClick={() => openKpi(id)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-12 font-bold text-slate-700 hover:bg-slate-50" data-testid={`kpia-set-${id}`}><Settings2 size={14} aria-hidden />{l === 'KPI setup' ? 'Setup' : l}</button>))}
             </div>

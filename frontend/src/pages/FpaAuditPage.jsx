@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Download, FileCheck2, ListChecks, Save, ShieldCheck, Trash2 } from 'lucide-react';
+import { CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Download, FileCheck2, ListChecks, Save, ShieldCheck, Trash2, LayoutDashboard } from 'lucide-react';
 import { api } from '../api';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList } from 'recharts';
 import { serverToday, serverNow } from '../utils/serverTime';
 import { nf, useOleData, useOleLines } from '../components/OleParts';
 import { useAuth } from '../components/AuthGate';
@@ -109,6 +110,9 @@ export default function FpaAuditPage() {
   const [line, setLine] = useState(ALL[0] || '1');
   const [model, setModel] = useState('');
   const [other, setOther] = useState('');
+  // 15-12-2026 (plant: "other me hamare model master se hi model aaye"): the Model master's models to pick from
+  const [mm, setMm] = useState([]);
+  useEffect(() => { let on = true; api.modelMaster().then((j) => { if (!on) return; const m = new Map(); (j?.rows || []).forEach((r) => { const n = String(r?.model || '').trim(); if (n && !m.has(n.toUpperCase())) m.set(n.toUpperCase(), { model: n, company: String(r.company || '').trim() }); }); setMm([...m.values()]); }).catch(() => {}); return () => { on = false; }; }, []);
   const [slot, setSlot] = useState(slotOfHour(nowH));
   const [docs, setDocs] = useState([]);
   const [draft, setDraft] = useState(null);
@@ -186,6 +190,7 @@ export default function FpaAuditPage() {
       <div role="tablist" aria-label="Part" title={`${FPA_DOC.title} · ${FPA_DOC.doc} · first round of a model = FPA · 5–9 pm = LPA`} className="sticky top-0 z-20 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
         {tabBtn('fill', 'Fill audit', <ClipboardList size={15} />)}
         {tabBtn('check', 'Check', <ShieldCheck size={15} />, pending.length ? <span className="rounded px-1.5 text-fs-11" style={{ background: '#F59E0B', color: '#fff' }}>{pending.length} pending</span> : null)}
+        {tabBtn('dash', 'Dashboard', <LayoutDashboard size={15} />)}
         {tabBtn('register', 'Register & download', <ListChecks size={15} />)}
       </div>
       {msg && <div role="status" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-fs-12 font-semibold text-slate-700">{msg}</div>}
@@ -202,7 +207,15 @@ export default function FpaAuditPage() {
               {dayModels.map((m) => <option key={m.model} value={m.model}>{m.model} · {m.company} · {nf(m.qty)} pcs from {String(m.first).padStart(2, '0')}:00</option>)}
               <option value="__other">Other model (type it)…</option>
             </select></label>
-          {model === '__other' && <label style={{ width: 200 }}><span className={lbl}>Model name</span><input value={other} onChange={(e) => setOther(e.target.value)} className={inp} aria-label="Other model" /></label>}
+          {model === '__other' && (() => {
+            const cos = [...new Set(mm.map((x) => x.company || 'Other'))].sort((a, b) => (a === brand ? -1 : b === brand ? 1 : a.localeCompare(b)));
+            return (
+              <label style={{ width: 280 }}><span className={lbl}>Model (Model master · {mm.length})</span>
+                <select value={other} onChange={(e) => setOther(e.target.value)} className={inp} aria-label="Other model" data-testid="fpa-other">
+                  <option value="">{mm.length ? 'Pick the model…' : 'Reading the Model master…'}</option>
+                  {cos.map((c) => <optgroup key={c} label={c}>{mm.filter((x) => (x.company || 'Other') === c).sort((a, b) => a.model.localeCompare(b.model)).map((x) => <option key={x.model} value={x.model}>{x.model}</option>)}</optgroup>)}
+                </select></label>);
+          })()}
           <label style={{ width: 170 }}><span className={lbl}>Round type</span><select value={draft.type} disabled={!canFill} onChange={(e) => setDraft({ ...draft, type: e.target.value })} className={inp} aria-label="Round type" data-testid="fpa-type">
             {ROUND_TYPES.map((t) => <option key={t} value={t}>{t === 'Process' ? 'Process audit' : t === 'FPA' ? 'FPA (first piece)' : 'LPA (last piece)'}</option>)}</select></label>
           <div style={{ flex: '2 1 420px', minWidth: 0 }}>
@@ -271,7 +284,7 @@ export default function FpaAuditPage() {
                               {/* 15-12-2026 (plant: "value likhne ka option sab me do, OK ke saath"): a gauge check needs its reading; every
                                   other check takes an optional value — the make / spec seen (motors, timers, gear box, V-belt …) or any value */}
                               {needsReading(p) ? <input value={m.v || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { v: e.target.value })} placeholder={`Reading (${p.method})`} inputMode="decimal" className="h-7 w-full rounded border border-slate-300 px-1.5 text-fs-12" aria-label={`Reading of ${p.param}`} />
-                                : <input value={m.v || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { v: e.target.value })} placeholder={/MAKE|SPEC|TIMER|MOTOR|GEAR|BELT|CAPACITOR|PUMP|SWITCH|SENSOR/i.test(`${p.param} ${p.stage}`) ? 'Make / spec / value (optional)' : 'Value (optional)'} className="h-7 w-full rounded border border-slate-200 bg-slate-50 px-1.5 text-fs-12 focus:bg-white" aria-label={`Value of ${p.param} (optional)`} data-testid={`fpa-val-${p.id}`} />}
+                                : <input value={m.v || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { v: e.target.value })} placeholder={/\b(MAKE|TIMER|MOTOR|GEAR ?BOX|V-?BELT|CAPACITOR|PUMP|SWITCH|SENSOR)\b/i.test(p.param) ? 'Make / spec / value (optional)' : 'Value (optional)'} className="h-7 w-full rounded border border-slate-200 bg-slate-50 px-1.5 text-fs-12 focus:bg-white" aria-label={`Value of ${p.param} (optional)`} data-testid={`fpa-val-${p.id}`} />}
                               {m.r === 'NG' && <input value={m.n || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { n: e.target.value })} placeholder="What was wrong / action" className="mt-0.5 h-7 w-full rounded border px-1.5 text-fs-12" style={{ borderColor: '#FCA5A5' }} aria-label={`Note of ${p.param}`} />}
                             </td>
                           </tr>);
@@ -324,6 +337,7 @@ export default function FpaAuditPage() {
         </div>
       )}
 
+      {mode === 'dash' && <FpaDashboard docs={docs} rng={rng} setRng={setRng} ALL={ALL} today={today} lbl={lbl} inp={inp} />}
       {mode === 'register' && (<>
         <div className={card}>
           <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
@@ -362,6 +376,100 @@ export default function FpaAuditPage() {
           </table>
         </div>
       </>)}
+    </div>
+  );
+}
+
+/**
+ * 15-12-2026 (plant: "FPA LPA ka ek dashboard bhi daal do"): the audits of a period at a glance — sheets, rounds by type,
+ * compliance (OK ÷ OK + NG), NG check points, line by line, day by day and the check points found NG most.
+ */
+function FpaDashboard({ docs, rng, setRng, ALL, today, lbl, inp }) {
+  const D = useMemo(() => {
+    const ds = docs.filter((d) => d.date >= rng.from && d.date <= rng.to && (rng.line === 'all' || String(d.line) === rng.line));
+    const t = { sheets: ds.length, rounds: 0, FPA: 0, LPA: 0, Process: 0, fpaOk: 0, lpaOk: 0, ok: 0, ng: 0, ngRounds: 0, pending: 0 };
+    const lines = new Map(), days = new Map(), pts = new Map();
+    for (const d of ds) {
+      const S = sheetSummary({ ...d, slots: slotsOf(d) });
+      if (!d.checkedBy) t.pending += 1;
+      const L = lines.get(String(d.line)) || { line: String(d.line), sheets: 0, FPA: 0, LPA: 0, Process: 0, ok: 0, ng: 0, ngRounds: 0, pending: 0 };
+      const Dy = days.get(d.date) || { date: d.date, label: `${d.date.slice(8, 10)}-${d.date.slice(5, 7)}`, okR: 0, ngR: 0, openR: 0 };
+      L.sheets += 1; if (!d.checkedBy) L.pending += 1;
+      for (const r of S.rounds) {
+        const ty = r.type || 'Process'; t.rounds += 1; t[ty] = (t[ty] || 0) + 1; L[ty] = (L[ty] || 0) + 1;
+        if (r.result === 'OK') { if (ty === 'FPA') t.fpaOk += 1; if (ty === 'LPA') t.lpaOk += 1; Dy.okR += 1; } else if (r.result === 'NG') { t.ngRounds += 1; L.ngRounds += 1; Dy.ngR += 1; } else Dy.openR += 1;
+        t.ok += r.ok; t.ng += r.ng; L.ok += r.ok; L.ng += r.ng;
+        for (const p of r.ngPoints) { const k = `${p.stage} · ${p.param || p.spec}`; pts.set(k, (pts.get(k) || 0) + 1); }
+      }
+      lines.set(String(d.line), L); days.set(d.date, Dy);
+    }
+    return { t, lines: [...lines.values()].sort((a, b) => Number(a.line) - Number(b.line)), days: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)), pts: [...pts.entries()].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n).slice(0, 10) };
+  }, [docs, rng.from, rng.to, rng.line]);
+  const { t } = D;
+  const pc = (a, b) => (b > 0 ? `${((a / b) * 100).toFixed(1)}%` : '—');
+  const comp = t.ok + t.ng ? (t.ok / (t.ok + t.ng)) * 100 : null;
+  const kpi23 = t.FPA + t.LPA ? ((t.fpaOk + t.lpaOk) / (t.FPA + t.LPA)) * 100 : null;
+  const tone = (v) => (v == null ? '#475569' : v >= 100 ? '#15803D' : v >= 95 ? '#B45309' : '#B91C1C');
+  const Card = ({ l, v, sub, c }) => (
+    <div className="rounded-xl border bg-white px-3 py-2 shadow-sm" style={{ borderColor: '#E2E8F0', borderTop: `3px solid ${c || '#1F3864'}` }}>
+      <div className="text-fs-12 font-bold text-slate-500">{l}</div>
+      <div className="font-mono font-extrabold tabular-nums" style={{ fontSize: 26, color: c || '#0F172A' }}>{v}</div>
+      {sub && <div className="text-fs-12 text-slate-500">{sub}</div>}
+    </div>);
+  const th = 'border-b border-slate-200 bg-slate-50 px-2 py-1.5 text-fs-12 font-extrabold text-slate-700';
+  const td = 'border-b border-slate-100 px-2 py-1.5 text-fs-13';
+  return (
+    <div className="flex flex-col gap-2" data-testid="fpa-dash">
+      <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+        <label><span className={lbl}>From</span><input type="date" value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng({ ...rng, from: e.target.value })} className={inp} aria-label="Dashboard from" /></label>
+        <label><span className={lbl}>To</span><input type="date" value={rng.to} min={rng.from} max={today} onChange={(e) => e.target.value && setRng({ ...rng, to: e.target.value })} className={inp} aria-label="Dashboard to" /></label>
+        <label><span className={lbl}>Line</span><select value={rng.line} onChange={(e) => setRng({ ...rng, line: e.target.value })} className={inp} aria-label="Dashboard line"><option value="all">All lines</option>{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></label>
+      </div>
+      <section className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
+        <Card l="KPI 23 · FPA / LPA approved" v={kpi23 == null ? '—' : `${kpi23.toFixed(1)}%`} sub={`${t.fpaOk + t.lpaOk} OK of ${t.FPA + t.LPA} FPA / LPA rounds`} c={tone(kpi23)} />
+        <Card l="FPA (first piece)" v={t.FPA} sub={`${t.fpaOk} OK · ${pc(t.fpaOk, t.FPA)}`} c="#2563EB" />
+        <Card l="LPA (last piece)" v={t.LPA} sub={`${t.lpaOk} OK · ${pc(t.lpaOk, t.LPA)}`} c="#7C3AED" />
+        <Card l="Process audit rounds" v={t.Process} sub={`${t.rounds} rounds in all · ${t.sheets} sheets`} c="#0D9488" />
+        <Card l="Check point compliance" v={comp == null ? '—' : `${comp.toFixed(1)}%`} sub={`${t.ok} OK · ${t.ng} NG check points`} c={tone(comp)} />
+        <Card l="NG rounds" v={t.ngRounds} sub="rounds with at least one NG" c={t.ngRounds ? '#B91C1C' : '#15803D'} />
+        <Card l="Waiting for check" v={t.pending} sub="sheets not checked yet" c={t.pending ? '#B45309' : '#15803D'} />
+      </section>
+      <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))' }}>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          <b className="text-fs-14" style={{ color: '#1F3864' }}>Line by line</b>
+          <table className="mt-1 w-full border-collapse" data-testid="fpa-dash-lines">
+            <thead><tr>{['Line', 'Sheets', 'FPA', 'LPA', 'Process', 'Compliance', 'NG rounds', 'To check'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`} style={{ textTransform: 'none' }}>{h}</th>)}</tr></thead>
+            <tbody>
+              {D.lines.map((L) => { const c = L.ok + L.ng ? (L.ok / (L.ok + L.ng)) * 100 : null; return (
+                <tr key={L.line}><td className={`${td} font-bold`}>Line {L.line}</td><td className={`${td} text-right font-mono`}>{L.sheets}</td><td className={`${td} text-right font-mono`}>{L.FPA || 0}</td><td className={`${td} text-right font-mono`}>{L.LPA || 0}</td><td className={`${td} text-right font-mono`}>{L.Process || 0}</td>
+                  <td className={`${td} text-right font-mono font-bold`} style={{ color: tone(c) }}>{c == null ? '—' : `${c.toFixed(1)}%`}</td><td className={`${td} text-right font-mono`} style={{ color: L.ngRounds ? '#B91C1C' : undefined }}>{L.ngRounds}</td><td className={`${td} text-right font-mono`}>{L.pending}</td></tr>); })}
+              {!D.lines.length && <tr><td colSpan={8} className={`${td} text-center text-slate-500`}>No audit in this period.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          <div className="flex flex-wrap items-baseline gap-2"><b className="text-fs-14" style={{ color: '#1F3864' }}>Rounds day by day</b>
+            <span className="inline-flex items-center gap-3 text-[11px] font-semibold text-slate-600"><span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm" style={{ background: '#16A34A' }} />OK</span><span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm" style={{ background: '#DC2626' }} />NG</span><span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm" style={{ background: '#CBD5E1' }} />Open</span></span></div>
+          <div style={{ height: 230 }}>
+            <ResponsiveContainer><BarChart data={D.days} margin={{ top: 14, right: 8, left: -18, bottom: 0 }} maxBarSize={34}>
+              <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} /><YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
+              <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+              <Bar dataKey="okR" name="OK" stackId="r" fill="#16A34A" /><Bar dataKey="ngR" name="NG" stackId="r" fill="#DC2626" /><Bar dataKey="openR" name="Open" stackId="r" fill="#CBD5E1" radius={[3, 3, 0, 0]} />
+            </BarChart></ResponsiveContainer>
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm" style={{ gridColumn: '1 / -1' }}>
+          <b className="text-fs-14" style={{ color: '#1F3864' }}>Check points found NG most</b> <span className="text-fs-12 text-slate-500">times NG in the period</span>
+          {D.pts.length ? (
+            <div style={{ height: Math.max(140, D.pts.length * 28 + 30) }}>
+              <ResponsiveContainer><BarChart data={D.pts} layout="vertical" margin={{ top: 4, right: 36, left: 8, bottom: 0 }}>
+                <CartesianGrid stroke="#EEF2F7" horizontal={false} /><XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} /><YAxis type="category" dataKey="name" width={360} tick={{ fontSize: 11.5, fill: '#334155' }} />
+                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+                <Bar dataKey="n" name="Times NG" fill="#DC2626" radius={[0, 3, 3, 0]}><LabelList dataKey="n" position="right" style={{ fontSize: 11, fontWeight: 700, fill: '#334155' }} /></Bar>
+              </BarChart></ResponsiveContainer>
+            </div>) : <p className="mt-2 text-fs-13 font-semibold text-emerald-700">No check point found NG in this period.</p>}
+        </div>
+      </div>
     </div>
   );
 }

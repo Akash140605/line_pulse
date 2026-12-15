@@ -230,11 +230,17 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
         {/* 15-12-2026 (plant: "KPI 2 upar ghusa"): the name up to 2 lines, the number and counts in one short line — nothing spills */}
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block font-extrabold" style={{ fontSize: 15, letterSpacing: '-0.01em', textTransform: 'none', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={g.name}>{g.name}</span>
-          <span className="mt-0.5 block truncate font-semibold" style={{ fontSize: 11.5, color: 'rgba(255,255,255,.92)' }}>KPI {i + 1}{counts.good > 0 ? ` · ${counts.good} on` : ''}{counts.watch > 0 ? ` · ${counts.watch} near` : ''}{counts.bad > 0 ? ` · ${counts.bad} below` : ''}</span>
+          <span className="mt-0.5 block truncate font-semibold" style={{ fontSize: 11.5, color: 'rgba(255,255,255,.92)' }}>KPI {i + 1} · {kpis.length} KPIs</span>
         </span>
-        <span className="flex shrink-0 flex-col items-center" title={score == null ? 'No KPI with a target and data' : `Health ${score}% — KPIs on target (near counts half)`} data-testid="kpia-gauge">
-          <Gauge p={score == null ? null : score / 100} w={52} zones={[0.5, 0.8]} dark text={score == null ? '—' : `${score}%`} />
-        </span>
+        {/* 15-12-2026 (plant: "meter samajh nahi aa raha"): the health as words — % on target, how many of how many, a split bar */}
+        {(() => { const n = counts.good + counts.watch + counts.bad; return (
+          <span className="flex shrink-0 flex-col items-end rounded-lg px-2 py-1 leading-none" style={{ background: 'rgba(255,255,255,.14)', width: 64 }} title="KPIs with a target and data: on target (near counts half)" data-testid="kpia-gauge">
+            <b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 19 }}>{score == null ? '—' : `${score}%`}</b>
+            <span className="mt-0.5 whitespace-nowrap font-semibold" style={{ fontSize: 10, color: 'rgba(255,255,255,.9)' }}>{n ? `${counts.good}/${n} on target` : 'no data'}</span>
+            {n > 0 && <span className="mt-1 flex w-full overflow-hidden rounded-full" style={{ height: 5, gap: 1, background: 'rgba(255,255,255,.25)' }} aria-hidden>
+              {counts.good > 0 && <span style={{ flex: counts.good, background: '#4ADE80' }} />}{counts.watch > 0 && <span style={{ flex: counts.watch, background: '#FBBF24' }} />}{counts.bad > 0 && <span style={{ flex: counts.bad, background: '#F87171' }} />}
+            </span>}
+          </span>); })()}
       </button>
       {Array.from({ length: cols }, (_, j) => {
         const k = kpis[j]; if (!k) return <span key={`e${j}`} aria-hidden />;
@@ -548,7 +554,10 @@ export default function KpiOverviewPage() {
       {!V ? <PageLoader label="Reading the 7 KPI areas…" /> : (
         <>
           <section className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border bg-white px-3 py-1 shadow-sm" style={{ borderColor: '#E2E8F0' }} aria-label="All KPIs">
-            <Gauge p={allScore == null ? null : allScore / 100} w={46} zones={[0.5, 0.8]} text={allScore == null ? '—' : `${allScore}%`} />
+            <span className="flex flex-col items-center rounded-lg px-2 py-0.5 leading-none" style={{ background: allScore == null ? '#F1F5F9' : allScore >= 80 ? '#DCFCE7' : allScore >= 50 ? '#FEF3C7' : '#FEE2E2' }} title="KPIs on target (near counts half)">
+              <b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 20, color: allScore == null ? '#475569' : allScore >= 80 ? '#15803D' : allScore >= 50 ? '#B45309' : '#B91C1C' }}>{allScore == null ? '—' : `${allScore}%`}</b>
+              <span className="font-semibold text-slate-600" style={{ fontSize: 10 }}>on target</span>
+            </span>
             <div className="min-w-0 leading-tight">
               <h2 className="font-extrabold text-slate-900" style={{ fontSize: 17, textTransform: 'none' }}>Assembly Lines KPIs <span className="ml-1 text-fs-12 font-semibold text-slate-500">{group} · {periodText} · {tot.all} KPIs in 7 areas</span></h2>
               {/* 15-12-2026 (plant: "yeh live update hota rahe"): the page reads the lines again every 20 s when today is in the period */}

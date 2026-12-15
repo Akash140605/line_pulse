@@ -439,8 +439,12 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           // 09-12-2026 (plant: "jis time line ka last scan ho utna hi target"): an earlier day ends at the line's last scan —
           // the hour of the last scan has a target only up to that minute, the hours after it none (as the HPR)
           const lastM = (() => { const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(l.lastScan || '')); return m && m[1] === day ? Number(m[2]) * 60 + Number(m[3]) + 1 : null; })();
-          const tMin = day !== data.today ? (l.backup ? null : lastM) : l.backup ? (up.slice(0, 10) === day ? Number(up.slice(11, 13)) * 60 + Number(up.slice(14, 16)) : null) : now.getHours() * 60 + now.getMinutes();
-          const wsec = h != null && ls.shift ? workSecInHour(ls.shift, h, isToday && h === now.getHours() ? now.getHours() * 60 + now.getMinutes() : !isToday && tMin != null && h === Math.floor(tMin / 60) ? tMin : null) : null;
+          // 15-12-2026 (plant: "Line 4 pe target 180 kyon — 17:32 pe line band ho gayi"): today, a line with no scan for 20 min or
+          // more has stopped — its target ends at its last scan (as an earlier day), not at the clock; a new scan starts it again
+          const nowMinT = now.getHours() * 60 + now.getMinutes();
+          const stopped = day === data.today && !l.backup && lastM != null && nowMinT - lastM >= 20;
+          const tMin = day !== data.today ? (l.backup ? null : lastM) : l.backup ? (up.slice(0, 10) === day ? Number(up.slice(11, 13)) * 60 + Number(up.slice(14, 16)) : null) : stopped ? lastM : nowMinT;
+          const wsec = h != null && ls.shift ? workSecInHour(ls.shift, h, (!isToday || stopped) && tMin != null && h === Math.floor(tMin / 60) ? tMin : isToday && h === now.getHours() ? nowMinT : null) : null;
           let hourTarget = tc && wsec != null ? Math.round(wsec / tc) : null;
           const lq = lunchQ[l.line]?.day === day ? lunchQ[l.line].hours : null;   // lunch scans of this day per hour
           const lunchTotal = lq ? Object.values(lq).reduce((a, b) => a + (Number(b) || 0), 0) : null;

@@ -600,10 +600,16 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
     // offline line shown from saved data: its targets run up to the time of that data, not up to now
     const up = offlineInfo?.upTo || '';
     const nowMin = d.focusDate === todayStr()
-      ? (offlineInfo && up.slice(0, 10) === d.focusDate ? Number(up.slice(11, 13)) * 60 + Number(up.slice(14, 16)) : now.getHours() * 60 + now.getMinutes())
+      ? (offlineInfo && up.slice(0, 10) === d.focusDate ? Number(up.slice(11, 13)) * 60 + Number(up.slice(14, 16)) : (() => {
+        // 15-12-2026 (plant): a line with no scan for 20 min or more has stopped — today's target ends at its last scan
+        const n = now.getHours() * 60 + now.getMinutes();
+        const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(liveRun?.lastScan || ''));
+        const last = m && m[1] === d.focusDate ? Number(m[2]) * 60 + Number(m[3]) + 1 : null;
+        return last != null && n - last >= 20 ? last : n;
+      })())
       : null;
     return hourPlanOf({ hours: d.summary.hours, shift: ls.shift, targets: ls.targets, nowMin, fallbackCycle: runTarget, lunchByHour: lunchDay });
-  }, [d.summary, ls.shift, ls.targets, runTarget, lunchDay, d.focusDate, d.lastUpdated, offlineInfo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [d.summary, ls.shift, ls.targets, runTarget, lunchDay, d.focusDate, d.lastUpdated, offlineInfo, liveRun?.lastScan]); // eslint-disable-line react-hooks/exhaustive-deps
   const hourTargets = hourPlan?.targets || null;
   // 11-12-2026 (plant: "plan pdh jaye to show kr do", TV login too): the day's Assembly plan of this line when one is entered
   const [asmPlan1, setAsmPlan1] = useState(null);

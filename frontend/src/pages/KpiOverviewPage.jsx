@@ -266,7 +266,7 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
             {/* 15-12-2026 (plant: "har KPI ka meter lagao"): name and value on the left, a small meter towards the target on the right */}
             {/* 15-12-2026 (plant: "standard karo, clear"): the name on its own full-width line, under it the value and the meter */}
             <span className="flex items-center gap-1">
-              <span className="min-w-0 flex-1 truncate font-bold leading-tight" style={{ fontSize: k.name.replace(' (Poka-yoke)', '').length > 21 ? 12.5 : 13.5, color: '#1E293B', textTransform: 'none', letterSpacing: '-0.005em' }} title={k.name}>{k.name.replace(' (Poka-yoke)', '')}</span>
+              <span className="min-w-0 flex-1 font-bold leading-tight" style={{ fontSize: k.name.replace(' (Poka-yoke)', '').length > 21 ? 12 : 13.5, color: '#1E293B', textTransform: 'none', letterSpacing: '-0.01em', whiteSpace: 'nowrap', overflow: 'visible' }} title={k.name}>{k.name.replace(' (Poka-yoke)', '')}</span>
               {SI && <SI size={14} className="shrink-0" style={{ color: S.bar }} aria-label={S.label} />}
             </span>
             <span className="flex min-h-0 flex-1 items-end justify-between gap-1">

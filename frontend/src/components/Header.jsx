@@ -113,7 +113,7 @@ function StatusBar({ title }) {
   );
 }
 
-export default function Header({ onRefresh, loading, title, extra }) {
+export default function Header({ onRefresh, loading, title, extra, stripOptional = false }) {
   const [busy] = useBusy();
   const plants = plantCodes();
   const base = String(title || 'Dixon MES').split(' · ')[0];
@@ -158,8 +158,11 @@ export default function Header({ onRefresh, loading, title, extra }) {
           <UserMenu top />
         </div>
       </div>
+      {/* 15-12-2026 (plant: "yeh unnecessary space hai, isko hata do"): a page with no filters in the strip (FPA / LPA, CAPA,
+          skill matrix …) has no strip — the page starts right under the navy bar; F5 refreshes it */}
+      <style>{'.lp-strip-opt:has(#lp-header-slot:empty):has(#lp-header-actions:empty){display:none}'}</style>
       {/* 2 — the light strip: the page's filters, then Up to date and Refresh */}
-      <div className="lp-top-strip flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 lg:px-4">
+      <div className={`lp-top-strip${stripOptional ? ' lp-strip-opt' : ''} flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 lg:px-4`}>
         <div id="lp-header-slot" className="flex min-w-0 flex-1 flex-wrap items-center gap-2" />
         <div className="ml-auto flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
           <div id="lp-header-actions" className="flex shrink-0 items-center gap-1.5" />

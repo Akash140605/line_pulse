@@ -237,7 +237,7 @@ function MainView({ line, onLineChange, ui }) {
       {tv && <TvStage base={1440} fill title={`Main — ${scopeLabel().toLowerCase() === 'all lines' ? 'all lines' : scopeLabel()}`} onClose={() => setTv(false)}><MainLive tv /></TvStage>}
       <Sidebar sections page={page} onChange={setPage} focusDate={today} loading={false} pages={apages} brand={ui.brand} folders={ui.folders} />
       <div className="flex-1 min-w-0 flex flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-        <Header title={!MAIN_SWITCH_PAGES.includes(page) ? (apages.find((p) => p.id === page)?.label || 'Main') : `${apages.find((p) => p.id === page)?.label || 'Main'} · ${scopeLabel()}`} onRefresh={() => window.location.reload()} loading={false}
+        <Header stripOptional={!MAIN_SWITCH_PAGES.includes(page)} title={!MAIN_SWITCH_PAGES.includes(page) ? (apages.find((p) => p.id === page)?.label || 'Main') : `${apages.find((p) => p.id === page)?.label || 'Main'} · ${scopeLabel()}`} onRefresh={() => window.location.reload()} loading={false}
           extra={<>{MAIN_SWITCH_PAGES.includes(page) && <LineSwitch line={line} onChange={onLineChange} />}<TvButton onClick={() => setTv(true)} /></>} />
         {/* Pages open with a short rise / fade (lp-anim); the live lines keep their own steady look */}
         <main className={`lp-main relative flex-1 w-full px-3 lg:px-5 py-3 flex flex-col gap-3${page === 'overview' || MAIN_LINE_PAGES.includes(page) ? '' : ' lp-anim'}`} data-page={page} style={kpiFrame.side ? { paddingLeft: SIDE_W } : undefined}>
@@ -733,7 +733,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
             {!ONE_ROW_PAGES.has(page) && <LiveControl live={d.live} active={d.liveActive} onToggle={d.toggleLive} lastUpdated={d.lastUpdated} />}
           </HeaderBar>
         ) : (
-          <Header title={pageTitle} onRefresh={idle ? () => window.location.reload() : d.refresh} loading={!idle && d.loading}
+          <Header stripOptional={idle && page !== 'setup'} title={pageTitle} onRefresh={idle ? () => window.location.reload() : d.refresh} loading={!idle && d.loading}
             extra={<>{/* OLE / Dashboard / targets pages pick their lines on the page: no second line switch in the header */}
               {!idle && <LineSwitch line={line} onChange={onLineChange} />}{!idle && <ExportBar onExcel={doExport} />}{page !== 'hourly' && <TvButton onClick={openTv} />}{!idle && page !== 'hourly' && <LiveControl live={d.live} active={d.liveActive} onToggle={d.toggleLive} lastUpdated={d.lastUpdated} />}</>} />
         )}
@@ -1058,7 +1058,7 @@ function ManagementView() {
       {tv && <TvStage base={1440} fill title={`Main — ${scopeLabel().toLowerCase() === 'all lines' ? 'all lines' : scopeLabel()}`} onClose={() => setTv(false)}><MainLive tv /></TvStage>}
       {!kpiOnly && <Sidebar page={page} onChange={setPage} focusDate={today} loading={!loaded} pages={pages} brand={ui.brand} folders={ui.folders} />}
       <div className={`flex-1 min-w-0 flex flex-col ${kpiOnly ? '' : 'pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0'}`}>
-        <Header title={kpiOnly ? (page === 'kpiall' ? 'Assembly Lines KPI' : `Assembly Lines KPI · ${title}`) : title} onRefresh={() => window.location.reload()} loading={false}
+        <Header stripOptional={!kpiOnly} title={kpiOnly ? (page === 'kpiall' ? 'Assembly Lines KPI' : `Assembly Lines KPI · ${title}`) : title} onRefresh={() => window.location.reload()} loading={false}
           extra={kpiOnly ? (
             // 15-12-2026 (plant: "isme sabse upar ek Live lines wala add kar do"): KPI and Live lines at the top
             <span className="inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="View">

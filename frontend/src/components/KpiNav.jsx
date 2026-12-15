@@ -13,13 +13,13 @@ export const KPI_AREAS = [
 ];
 export const KPI_SYSTEMS = [
   ['maint', 'Maintenance', Wrench], ['mntsys', 'Maintenance system', Wrench], ['escdash', 'Breakdown escalation', Siren], ['mpwsys', 'Manpower system', Users],
-  ['mpkpi', 'Manpower KPIs', Users], ['mpstation', 'Man / Station', UserCheck], ['labourcost', 'Labour cost / unit', IndianRupee],   // 14-12-2026
+  ['mphub', 'Manpower', Users], ['mpstation', 'Man / Station', UserCheck], ['labourcost', 'Labour cost / unit', IndianRupee],   // 14-12-2026
 ];
 export const KPI_SETUPS = [['kpisetup', 'KPI setup', Settings2], ['escsetup', 'Escalation matrix', Siren]];
 /** the pages that live inside the KPI tab (not in the menu of their own) */
 // 14-12-2026 (plant: "manpower ka kuch nhi aaya"): the manpower pages also stay in the menu (KPI folder) and its search
 export const KPI_NAV = new Set([...KPI_AREAS, ...KPI_SYSTEMS, ...KPI_SETUPS].map(([id]) => id));   // pages that show the KPI bar
-const IN_MENU = new Set(['mpkpi', 'mpstation', 'labourcost']);   // (mphub is its own page, not in the KPI bar)
+const IN_MENU = new Set(['mphub', 'mpkpi', 'mpstation', 'labourcost']);   // (mphub is its own page, not in the KPI bar)
 export const KPI_INSIDE = new Set([...KPI_AREAS, ...KPI_SYSTEMS, ...KPI_SETUPS].map(([id]) => id).filter((id) => !IN_MENU.has(id)));
 
 export const openPage = (page) => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page } }));

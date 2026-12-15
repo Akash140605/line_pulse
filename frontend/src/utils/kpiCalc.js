@@ -347,16 +347,19 @@ export function computeKpis(X) {
   o.absent = pl > 0 || !(MO.std > 0) ? { value: pl > 0 ? pct(Math.max(0, pl - pr), pl) : null, detail: pl > 0 ? `${fmtN(Math.max(0, pl - pr))} absent of ${fmtN(pl)} planned` : 'No attendance entry yet' }
     : { value: pct(Math.max(0, MO.std - MO.present), MO.std), detail: `${fmtN(Math.max(0, MO.std - MO.present))} short of ${fmtN(MO.std)} std manpower (${fmtN(MO.present)} at open, Morning entry)` };
   const otH = sum(mp, 'otHrs'), nH = sum(mp, 'normalHrs');
-  o.ot = otH > 0 || nH > 0 ? { value: pct(otH, nH), detail: `${fmtN(otH)} OT man-h of ${fmtN(nH)} normal` }
+  // 15-12-2026: the OT in rupees too (wage rate of KPI setup, OT = the OT rate, else double)
+  const rt0 = (X.masters?.wages || []).find((x) => !x.line) || (X.masters?.wages || [])[0] || null;
+  const otRs = (h) => (rt0 && h > 0 ? ` · ₹ ${fmtN(Math.round(h * (num(rt0.otPerHour) || num(rt0.perHour) * 2)))} OT at ₹ ${fmtN(num(rt0.otPerHour) || num(rt0.perHour) * 2)}/h` : '');
+  o.ot = otH > 0 || nH > 0 ? { value: pct(otH, nH), detail: `${fmtN(otH)} OT man-h of ${fmtN(nH)} normal${otRs(otH)}` }
     : X.otEntry > 0 || !(MO.normalMh > 0) ? { value: X.otEntry > 0 && X.mhMorning > 0 ? pct(X.otEntry, X.mhMorning) : null, detail: X.otEntry > 0 ? `${fmtN(X.otEntry)} OT man-h (KPI entry) of ${fmtN(X.mhMorning)} man-h` : 'No OT entry yet' }
-      : { value: pct(MO.otMh, MO.normalMh), detail: `${fmtN(MO.otMh)} OT man-h (after ${MO.otFrom} to shift close) of ${fmtN(MO.normalMh)} normal man-h · Morning entry` };
+      : { value: pct(MO.otMh, MO.normalMh), detail: `${fmtN(MO.otMh)} OT man-h (after ${MO.otFrom} to shift close) of ${fmtN(MO.normalMh)} normal man-h · Morning entry${otRs(MO.otMh)}` };
   const wage = sum(mp, 'wage') + sum(mp, 'otCost');
   let lc = wage, how = 'manpower entry';
   if (!(lc > 0)) {
     const w = X.masters.wages || [];
     const rateOf = (l) => w.find((x) => String(x.line || '') === String(l)) || w.find((x) => !x.line) || null;
     lc = 0;
-    for (const l of X.ids) { const r = rateOf(l); if (r) lc += (X.mhMorning / Math.max(1, X.ids.length)) * num(r.perHour) + (otH / Math.max(1, X.ids.length)) * num(r.otPerHour); }
+    for (const l of X.ids) { const r = rateOf(l); if (r) lc += (X.mhMorning / Math.max(1, X.ids.length)) * num(r.perHour) + (otH / Math.max(1, X.ids.length)) * (num(r.otPerHour) || num(r.perHour) * 2); }
     how = 'man-hours × wage rates';
   }
   o.labourcost = { value: lc > 0 && X.qty > 0 ? lc / X.qty : null, detail: lc > 0 ? `₹ ${fmtN(lc)} (${how}) ÷ ${fmtN(X.qty)} qty` : 'No wages entered yet' };

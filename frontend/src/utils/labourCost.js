@@ -13,6 +13,8 @@ const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const tm = (v) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const span = (a, b, gaps) => { if (a == null || b == null || b <= a) return 0; let x = b - a; for (const [g0, g1] of gaps) if (g0 != null && g1 != null) x -= Math.max(0, Math.min(b, g1) - Math.max(a, g0)); return Math.max(0, x); };
 
+// 15-12-2026 (plant: "65 rupay per hour, 5:30 ke bad double OT"): OT rate = the OT rate written, else double the wage rate
+export const otRateOf = (rt) => (rt ? num(rt.otPerHour) || num(rt.perHour) * 2 : 0);
 export const rateOf = (wages = [], line) => wages.find((x) => String(x.line || '') === String(line)) || wages.find((x) => !x.line) || null;
 
 /** the man-hours of one line-day from its Morning entry: { mp, normalMh, otMh } (null without a Morning entry) */
@@ -44,9 +46,9 @@ export function labourCost({ days = [], ids = [], setup = {}, manpower = [], wag
       else { src = 'Std manpower'; mp = num(stdMp[l]) || null; normalMh = (num(stdMp[l]) * num(L.total?.plannedMin)) / 60; otMh = 0; }
     }
     if (e && e.wage + e.otCost > 0) { wageCost = e.wage; otCost = e.otCost; cost = e.wage + e.otCost; }
-    else if (rt) { wageCost = normalMh * num(rt.perHour); otCost = otMh * num(rt.otPerHour || rt.perHour); cost = wageCost + otCost; }
+    else if (rt) { wageCost = normalMh * num(rt.perHour); otCost = otMh * otRateOf(rt); cost = wageCost + otCost; }
     else cost = null;
-    rows.push({ date: d.date, line: l, qty, mp, normalMh, otMh, mh: normalMh + otMh, src, rate: rt ? num(rt.perHour) : null, otRate: rt ? num(rt.otPerHour || rt.perHour) : null, wageCost, otCost, cost, perUnit: cost != null && qty ? cost / qty : null, upmh: normalMh + otMh > 0 ? qty / (normalMh + otMh) : null });
+    rows.push({ date: d.date, line: l, qty, mp, normalMh, otMh, mh: normalMh + otMh, src, rate: rt ? num(rt.perHour) : null, otRate: rt ? otRateOf(rt) : null, wageCost, otCost, cost, perUnit: cost != null && qty ? cost / qty : null, upmh: normalMh + otMh > 0 ? qty / (normalMh + otMh) : null });
   }
   const sumOf = (list) => { const c = list.filter((r) => r.cost != null); const q = list.reduce((a, r) => a + r.qty, 0), cq = c.reduce((a, r) => a + r.qty, 0), cost = c.reduce((a, r) => a + r.cost, 0), mh = list.reduce((a, r) => a + r.mh, 0), ot = list.reduce((a, r) => a + r.otMh, 0);
     return { qty: q, cost, mh, otMh: ot, otCost: c.reduce((a, r) => a + r.otCost, 0), perUnit: cq ? cost / cq : null, upmh: mh ? q / mh : null, otShare: mh ? ot / mh : null, days: list.length, noRate: list.length - c.length }; };

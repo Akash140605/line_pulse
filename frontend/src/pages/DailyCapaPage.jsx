@@ -477,7 +477,6 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
           </div>
         )}
         {/* 01-12-2026 (plant): the page is still being built — said on the page (the note about the RCA / register is gone) */}
-        <span data-testid="capa-dev-note" title="Daily CAPA is still in the developing phase: some things may still change." className="ml-auto inline-flex h-7 items-center rounded-full border border-amber-300 bg-amber-50 px-3 text-fs-12 font-bold text-amber-800 no-print">In developing phase</span>
         <div className="flex gap-2 no-print">
           <button type="button" onClick={() => window.print()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100"><Printer size={15} />Print</button>
           <button type="button" data-testid="capa-pdf-all" disabled={mode !== 'day' || !savedRecs.length || !!pdfBusy} onClick={() => pdfOf(savedRecs.slice(0, 40), `CAPA_${date}_Line${line}.pdf`, 'all')} title={savedRecs.length ? `The CAPA form of the ${savedRecs.length} saved RCA of this day as one PDF` : 'No RCA saved yet for this day'} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"><FileSpreadsheet size={15} />{pdfBusy === 'all' ? 'Making…' : 'PDF'}</button>

@@ -111,7 +111,7 @@ export const MGMT_CATALOG = [
 ];
 // 23-11-2026: no separate rejection any more (a piece is reworked or dismantled) — these pages are left out everywhere
 // 15-12-2026 (plant: "Manpower or Manpower KPIs same hai, ek rakho"): Manpower KPIs is the first tab of Manpower (mphub), not a page of its own
-export const RETIRED_PAGES = new Set(['rejan', 'rejection', 'mpkpi']);
+export const RETIRED_PAGES = new Set(['rejan', 'rejection', 'mpkpi', 'capatrack']);   // 15-12-2026 (plant: "CAPA simple karo"): CAPA loop & follow-up off the menus
 export const MGMT_DEFAULT_ON = ['abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live2'];
 /** 24-11-2026: the review pages of management, switched on once for a Setup saved before (mgmtV < 2) — mirrors UI_MGMT_REVIEW in ui.php */
 export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour'];

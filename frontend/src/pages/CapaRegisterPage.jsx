@@ -104,12 +104,12 @@ export default function CapaRegisterPage() {
       {err && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
       {!rca ? <PageLoader label="Reading the RCAs" sub={`${dmy(from)} – ${dmy(to)}`} /> : (
         <>
-          <div className="lp-kpis grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          <div className="lp-kpis grid grid-cols-2 gap-3 md:grid-cols-4">
             <Tile name="All RCAs" value={nf(T.all)} sub={`${dmy(from)} – ${dmy(to)}`} on={status === 'all'} onClick={() => setStatus('all')} />
             <Tile name="Open" value={nf(T.open)} sub="submitted, action not closed" tone="text-amber-700" on={status === 'open'} onClick={() => setStatus('open')} />
             <Tile name="Overdue" value={nf(T.overdue)} sub="past the corrective target date" tone={T.overdue ? 'text-red-700' : 'text-slate-900'} on={status === 'overdue'} onClick={() => setStatus('overdue')} />
             <Tile name="Closed" value={nf(T.closed)} sub={T.all ? `${Math.round((T.closed / T.all) * 100)}% of the RCAs` : '—'} tone="text-emerald-700" on={status === 'closed'} onClick={() => setStatus('closed')} />
-            <Tile name="Verified" value={nf(T.verified)} sub={`${nf(T.photos)} with photo / file evidence`} tone="text-blue-700" on={status === 'verified'} onClick={() => setStatus('verified')} />
+            {/* 15-12-2026 (plant: "CAPA simple karo"): four cards — all, open, overdue, closed (Verified stays a filter below) */}
           </div>
 
           <section className={card} aria-label="CAPA list">

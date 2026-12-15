@@ -134,7 +134,6 @@ export default function CapaVerifyPage({ isAdmin = true }) {
           <button type="button" onClick={() => setShow('few')} aria-pressed={show === 'few'} data-testid="cv-few" className={`rounded-lg border px-3 py-1.5 text-fs-13 font-bold ${show === 'few' ? 'border-amber-700 bg-amber-100 text-amber-900' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'}`}>Saved with less than 3 whys <span className="font-mono">{T.few}</span></button>
           <button type="button" disabled={!sel.size} onClick={removeSel} data-testid="cv-remove" className="rounded-lg border border-red-600 bg-white px-3 py-1.5 text-fs-13 font-bold text-red-700 hover:bg-red-50 disabled:opacity-40">Take out selected ({sel.size})</button>
           <button type="button" onClick={() => (arc ? setArc(null) : loadArc())} data-testid="cv-archive" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-fs-13 font-bold text-slate-700 hover:bg-slate-100">{arc ? 'Hide removed' : 'Removed (archive)'}</button>
-          <span className="text-fs-12 text-slate-500">Taken out = moved to the archive, never deleted; it can be put back.</span>
         </div>)}
       {note && <div role="status" className={`rounded-xl border px-4 py-2 text-fs-13 font-semibold ${note.bad ? 'border-red-200 bg-red-50 text-red-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{note.text}</div>}
       {arc && (
@@ -201,7 +200,6 @@ export default function CapaVerifyPage({ isAdmin = true }) {
               </tbody>
             </table>
           </div>)}
-        <p className="mt-2 text-fs-12 text-slate-500">"{WIN} days after action": the same defect / reason on the same line in the {WIN} days after the action was done (close date, else target date) — from the loss entries. ✓ none came again · ↓ less than before · ↑ not less.</p>
       </section>
       {open && <VerifyDialog r={open} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); setTick((t) => t + 1); }} onPdf={pdf} />}
     </div>

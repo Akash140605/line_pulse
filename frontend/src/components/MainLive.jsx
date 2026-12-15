@@ -15,7 +15,7 @@ import { useAllLineSettings } from '../hooks/useLineSettings';
 import { targetOf, pphOf, hourPlanOf } from '../utils/targets';
 import { withMasterFallback } from '../utils/targetMethods';
 import useDaySetups from '../hooks/useDaySetups';
-import { workSecInHour, hourSpanLabel, SHIFT_PLANT, realCycleSec, runCycleOf, shiftOfDay, shiftHours } from '../utils/shift';
+import { workSecInHour, hourSpanLabel, SHIFT_PLANT, realCycleSec, runCycleOf, shiftOfDay, shiftHours, normShift } from '../utils/shift';
 import { frozenOf, upphNow, stdMpOf } from '../utils/lossCost';
 import useUiSettings from '../hooks/useUiSettings';
 import { serverNow, serverToday } from '../utils/serverTime';
@@ -442,7 +442,11 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           // 15-12-2026 (plant: "Line 4 pe target 180 kyon — 17:32 pe line band ho gayi"): today, a line with no scan for 20 min or
           // more has stopped — its target ends at its last scan (as an earlier day), not at the clock; a new scan starts it again
           const nowMinT = now.getHours() * 60 + now.getMinutes();
-          const stopped = day === data.today && !l.backup && lastM != null && nowMinT - lastM >= 20;
+          // 15-12-2026 (plant: "Line 4 ki closing 5:30, uske 10 minute aas-paas line ruki matlab close ho gayi"): stopped within
+          // 10 min of the line's closing time (its shift end) = closed at its last scan, at once (no 20-min wait)
+          const closeM = ls.shift ? normShift(ls.shift).end : null;
+          const nearClose = closeM != null && lastM != null && Math.abs(lastM - closeM) <= 10 && nowMinT - lastM >= 2;
+          const stopped = day === data.today && !l.backup && lastM != null && (nowMinT - lastM >= 20 || nearClose);
           const tMin = day !== data.today ? (l.backup ? null : lastM) : l.backup ? (up.slice(0, 10) === day ? Number(up.slice(11, 13)) * 60 + Number(up.slice(14, 16)) : null) : stopped ? lastM : nowMinT;
           const wsec = h != null && ls.shift ? workSecInHour(ls.shift, h, (!isToday || stopped) && tMin != null && h === Math.floor(tMin / 60) ? tMin : isToday && h === now.getHours() ? nowMinT : null) : null;
           let hourTarget = tc && wsec != null ? Math.round(wsec / tc) : null;

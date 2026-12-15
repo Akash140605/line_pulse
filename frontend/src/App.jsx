@@ -61,7 +61,7 @@ import TargetsEditor from './components/TargetsEditor';
 import { targetOf, pphOf, hourPlanOf } from './utils/targets';
 import { withMasterFallback, masterTargetOf } from './utils/targetMethods';
 import { settingsOn } from './utils/targetPeriods';
-import { workSecInHour, hourSpanLabel, realCycleSec, runCycleOf, setupShift, shiftOfDay } from './utils/shift';
+import { workSecInHour, hourSpanLabel, realCycleSec, runCycleOf, setupShift, shiftOfDay, normShift } from './utils/shift';
 import { dayPlanOf } from './utils/assemblyPlan';   // 11-12-2026: the day's plan on the single-line live card / TV
 import useDaySetups from './hooks/useDaySetups';
 import { buildHourLoss } from './utils/loss';
@@ -605,7 +605,8 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
         const n = now.getHours() * 60 + now.getMinutes();
         const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(liveRun?.lastScan || ''));
         const last = m && m[1] === d.focusDate ? Number(m[2]) * 60 + Number(m[3]) + 1 : null;
-        return last != null && n - last >= 20 ? last : n;
+        const closeM = ls.shift ? normShift(ls.shift).end : null;   // stopped within 10 min of the closing time: closed at once
+        return last != null && (n - last >= 20 || (closeM != null && Math.abs(last - closeM) <= 10 && n - last >= 2)) ? last : n;
       })())
       : null;
     return hourPlanOf({ hours: d.summary.hours, shift: ls.shift, targets: ls.targets, nowMin, fallbackCycle: runTarget, lunchByHour: lunchDay });

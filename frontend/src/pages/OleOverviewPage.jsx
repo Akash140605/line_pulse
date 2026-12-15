@@ -861,7 +861,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
   // ── columns of the tables
   const lineCell = (l) => <span className="whitespace-nowrap font-bold">Line {l}{plantOf(l) && <span className="ml-1 text-fs-12 font-semibold text-slate-500">{plantOf(l)}</span>}</span>;
   // 27-11-2026: cause / action of a defect — the most written first, the rest on hover
-  const textsCell = (l = []) => (!l.length ? <span className="text-amber-700">not written</span> : <span title={l.join('\n')}>{l[0]}{l.length > 1 && <span className="ml-1 text-fs-11 font-bold text-slate-500">+{l.length - 1}</span>}</span>);
+  const textsCell = (l = []) => (!l.length ? <span className="text-amber-700">not written</span> : <span title={l.join('\n')}>{l[0]}</span>);   // 15-12-2026 (plant testing #13): no "+5" / "+4" — the others are on hover
   const C = {
     down: [{ k: 'name', label: 'Reason', wrap: true, render: (r) => <span className="font-semibold">{nice(r.name)}</span> }, { k: 'models', label: 'Main Model', render: (r) => topModelCell(r.models, 'min', co) }, { k: 'nmodels', label: 'Models', right: true, render: (r) => <ModelCount r={r} /> }, { k: 'dept', label: 'Department', render: (r) => (r.dept && r.dept !== 'Not set' ? r.dept : '—') }, { k: 'value', label: 'Idle Time', right: true, render: (r) => hr2(r.show ?? r.value) }, { k: 'share', label: 'Contribution', right: true, render: (r) => shareCell(r.share) }],
     lineLoss: [{ k: 'line', label: 'Line', render: (r) => lineCell(r.line) },
@@ -1023,19 +1023,19 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           {trend.length > 0 && <div id="ov-trend" className="lp-anchor"><Trend data={trend} title={`${mode === 'year' || grain === 'month' ? 'Month-Wise' : grain === 'week' ? 'Week-Wise' : 'Day-Wise'} Trend${mode !== 'year' ? ` · ${MONTH_FULL[Number(monthR.start.slice(5, 7)) - 1]} ${monthR.start.slice(0, 4)}` : ''}`} label="OLE trend" gid="oleFill" /></div>}
 
           {/* 4 — per factor: its tables */}
-          <FactorBanner name="Availability" value={T.A} sub={`idle time ${hrs(T.lossMin)} of ${hrs(T.plannedMin)} planned`} />
+          <FactorBanner name="Availability" value={T.A} />   {/* 15-12-2026 (plant testing #14): no text beside the % */}
           {/* 26-11-2026: each table the full width — no text cut, no sideways scroll */}
           <div className="grid gap-3">
             {/* 26-11-2026: one table — the lines as tabs above it (the Line-Wise Idle Time table is gone) */}
             <QTable title="Idle Time by Reason" rows={idleRows} cols={C.down} expand={expandOf('down')} empty={idleL === 'all' ? 'No idle time entered for this period.' : `No idle time entered for Line ${idleL} in this period.`} onAll={() => setWin({ kind: 'down' })} onRow={drill('down')}
               tabs={IDS.length > 1 ? [{ k: 'all', label: 'All lines', sub: hr2(lineLossTotal) }, ...IDS.map((l) => ({ k: String(l), label: `Line ${l}`, sub: hr2((lineLoss.find((x) => String(x.line) === String(l)) || {}).min || 0) }))] : null} tab={idleL} onTab={setIdleLine} />
           </div>
-          <FactorBanner name="Performance" value={T.P} sub={`speed loss ${hrs(T.speedMin || 0)}${modelInP ? ` · written ${hrs(T.perfLossMin || 0)}` : ''}`} />
+          <FactorBanner name="Performance" value={T.P} />
           <div className="grid gap-3">
             {modelInP && <QTable title="Performance Loss Reasons" rows={perfRows} cols={C.down} expand={expandOf('perfLoss')} empty="No performance loss written for this period." onAll={() => setWin({ kind: 'perfLoss' })} onRow={drill('perfLoss')} />}
             <QTable title="Cycle Time vs Standard" rows={perf} cols={C.perf} empty="No model with a std cycle in this period." onAll={() => setWin({ kind: 'perf' })} onRow={(r) => setWin({ kind: 'model', row: r })} />
           </div>
-          <FactorBanner name="Quality" value={T.Q} sub={`${nf((T.rejects || 0) + (T.rework || 0))} reworked of ${nf(T.qty)} made`} />
+          <FactorBanner name="Quality" value={T.Q} />
           <QTable title="Rework / Defect Reasons" rows={defects} cols={C.defects} expand={expandOf('defects')} empty="No rework entered for this period." onAll={() => setWin({ kind: 'defects' })} onRow={drill('defects')} />
           <div className="grid gap-3 xl:grid-cols-2">
             <QTable title="Rework by Line" rows={lineRej} cols={C.lineRej} empty="No rework entered for this period." onAll={() => setWin({ kind: 'lineRej' })} onRow={drill('lineRej')} />
@@ -1284,7 +1284,13 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     { k: 'var', label: 'Var.', right: true, render: (r) => varCell(r.var) },
                     { k: 'lost', label: 'Time Lost', right: true, render: (r) => lostCell(r.lostMin) },
                     { k: 'others', label: 'Other Models In The Hour', render: (r) => modelsCell(r.others, 'qty', 2, co) }]}
-                    total={{ date: 'Total', qty: nf(q), target: m.target == null ? '—' : nf(m.target), ach: m.target ? achChip(q / m.target) : '—',   /* 08–09 pieces counted */ std: secText(sQ ? sS / sQ : null), act: secText(aQ ? aS / aQ : null), lost: lostCell(lost) }} />}
+                    total={{ date: 'Total', qty: nf(q), target: m.target == null ? '—' : nf(m.target), ach: m.target ? achChip(q / m.target) : '—',   /* 08–09 pieces counted */ std: secText(sQ ? sS / sQ : null), act: (() => {
+                      // 15-12-2026 (plant testing #15): the Total row shows the average of the hours' Actual CT (as the plant adds it up);
+                      // the overall cycle (all the time ÷ all the pieces) under it
+                      const hv = hs.map((h) => h.act).filter((v) => v != null && Number.isFinite(v));
+                      const avg = hv.length ? hv.reduce((a, v) => a + v, 0) / hv.length : null;
+                      return <span title={`Average of the ${hv.length} hours: ${secText(avg)} · overall (time ÷ qty): ${secText(aQ ? aS / aQ : null)}`}>{secText(avg)}<span className="block text-fs-11 font-normal text-slate-500">overall {secText(aQ ? aS / aQ : null)}</span></span>;
+                    })(), lost: lostCell(lost) }} />}
               </Window>
             );
           })()}

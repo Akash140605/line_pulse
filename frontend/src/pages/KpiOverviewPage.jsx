@@ -213,43 +213,32 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
         const uTxt = (unitText(k.unit) || '').replace(/^₹\s*\/\s*/, '/');
         const edge = has ? (sk === 'none' ? '#3B82F6' : S.bar) : U ? U.fg : '#CBD5E1';
         const SI = has && sk !== 'none' ? (sk === 'good' ? CheckCircle2 : sk === 'watch' ? AlertTriangle : XCircle) : null;
-        const canEntry = !has && k.colls?.length && canOpen(g.page);
         const go = () => onKpi(k.id);
         return (
           <div key={k.id} role="button" tabIndex={0} onClick={go} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }} data-testid={`kpia-t-${k.id}`}
             title={`${k.no}. ${k.name}${k.formula ? `\n${k.formula}` : ''}${r.why ? `\n${r.why}` : ''}`}
             className="relative flex min-w-0 cursor-pointer flex-col justify-between overflow-hidden rounded-xl border text-left shadow-sm kpia-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500"
-            style={{ padding: '7px 10px 7px 14px', gap: 3, borderColor: has && (sk === 'bad' || sk === 'watch') ? `${S.bar}55` : '#E2E8F0', background: has && sk === 'bad' ? '#FEF2F2' : has && sk === 'watch' ? '#FFFBEB' : has && sk === 'good' ? 'linear-gradient(180deg, #fff 50%, #ECFDF5)' : U ? '#FAFBFC' : '#fff', borderStyle: U && !has ? 'dashed' : 'solid' }}>
+            style={{ padding: '7px 10px 7px 14px', gap: 3, borderColor: '#E2E8F0', background: '#fff' }}>
             <span aria-hidden className="absolute inset-y-0 left-0" style={{ width: 5, background: edge }} />
             <span className="flex items-start gap-1">
-              <span className="min-w-0 flex-1 text-[12.5px] font-bold leading-tight text-slate-700" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textTransform: 'none' }}>{k.name}</span>
+              <span className="min-w-0 flex-1 font-semibold leading-tight text-slate-800" style={{ fontSize: 13, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textTransform: 'none' }}>{k.name}</span>
               {SI && <SI size={16} className="shrink-0" style={{ color: S.bar }} aria-label={S.label} />}
             </span>
             {has && v.companies?.length ? (
-              <span className="flex min-h-0 flex-1 flex-col justify-center gap-0.5 overflow-hidden" data-testid="kpia-mw-cos">
-                <span className="whitespace-nowrap leading-none"><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 19, color: '#1E3A8A' }}>{fmtKpi(v.value, k.unit)}</b><span className="ml-1 text-[11px] font-semibold text-slate-500">qty · {v.models} models · {v.companies.length} {v.companies.length > 1 ? 'companies' : 'company'}</span></span>
-                {v.companies.slice(0, 4).map((c, ci) => (
-                  <span key={c.name} className="flex items-center gap-1.5 text-[11.5px] leading-tight">
-                    <span aria-hidden className="h-2 w-2 shrink-0 rounded-sm" style={{ background: ['#2563EB', '#0D9488', '#7C3AED', '#EA580C'][ci] }} />
-                    <b className="min-w-0 flex-1 truncate text-slate-800">{c.name}</b>
-                    <span className="shrink-0 rounded px-1 text-[10.5px] font-bold" style={{ background: '#EEF2FF', color: '#3730A3' }}>{c.models} model{c.models > 1 ? 's' : ''}</span>
-                    <b className="w-11 shrink-0 text-right font-mono tabular-nums text-slate-900">{fmtKpi(c.qty, 'qty')}</b>
-                  </span>))}
-                {v.companies.length > 4 && <span className="text-[10.5px] font-semibold text-slate-400">+{v.companies.length - 4} more companies</span>}
+              // 15-12-2026 (plant: "itna dikhao — 5 company, 20 model, clutter na ho"): the counts only; the split is in the tooltip
+              <span className="flex items-end justify-between gap-1 whitespace-nowrap leading-none" data-testid="kpia-mw-cos" title={v.companies.map((c) => `${c.name}: ${c.models} models · ${fmtKpi(c.qty, 'qty')} qty`).join('\n')}>
+                <span><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 24, color: '#1E3A8A' }}>{v.companies.length}</b><span className="ml-1 text-[11px] font-semibold text-slate-500">{v.companies.length > 1 ? 'companies' : 'company'}</span>
+                  <b className="ml-2 font-mono font-extrabold tabular-nums" style={{ fontSize: 24, color: '#1E3A8A' }}>{v.models}</b><span className="ml-1 text-[11px] font-semibold text-slate-500">models</span></span>
               </span>
             ) : has ? (
               <span className="flex items-end justify-between gap-1">
-                <span className="whitespace-nowrap leading-none"><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 23, color: sk === 'none' ? '#1E3A8A' : S.text }}>{fmtKpi(v.value, k.unit)}</b>{uTxt && <span className="ml-0.5 text-[11px] font-semibold text-slate-500">{uTxt}</span>}</span>
-                {t != null && t !== '' && <span className="whitespace-nowrap rounded px-1 text-[10.5px] font-bold text-slate-500" style={{ background: 'rgba(255,255,255,.7)' }}>Target {fmtKpi(Number(t), k.unit)}</span>}
+                <span className="whitespace-nowrap leading-none"><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 24, color: sk === 'none' ? '#1E3A8A' : S.text }}>{fmtKpi(v.value, k.unit)}</b>{uTxt && <span className="ml-0.5 text-[11px] font-semibold text-slate-500">{uTxt}</span>}</span>
+                {t != null && t !== '' && <span className="whitespace-nowrap font-semibold text-slate-500" style={{ fontSize: 11 }}>Target <b className="text-slate-700">{fmtKpi(Number(t), k.unit)}</b></span>}
               </span>
             ) : (
               <span className="flex items-center gap-1 overflow-hidden">
-                {U ? <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: U.bg, color: U.fg }}><U.icon size={12} className="shrink-0" aria-hidden />{r.key === 'wait' ? (k.colls?.length ? 'No entry yet' : 'No data yet') : r.key === 'dev' ? 'In development' : r.key === 'hw' ? 'Hardware' : U.label}</span>
+                {U ? <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: U.bg, color: U.fg }}><U.icon size={12} className="shrink-0" aria-hidden />{r.key === 'wait' ? (k.colls?.length ? 'No entry yet' : 'No data yet') : r.key === 'dev' ? 'In development' : r.key === 'hw' ? 'Hardware pending' : U.label}</span>
                   : <b className="font-mono text-[20px] font-extrabold leading-none text-slate-300">—</b>}
-                {canEntry ? (
-                  <button type="button" onClick={(e) => { e.stopPropagation(); openKpi(g.page, k.colls[0], 'kpi-entry-'); }} data-testid={`kpia-add-${k.id}`}
-                    className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold text-white hover:opacity-90" style={{ background: '#2563EB' }} title="Add the entry that feeds this KPI"><Plus size={12} aria-hidden />Add</button>
-                ) : null}
               </span>
             )}
             {f != null && <span aria-hidden className="block overflow-hidden rounded-full" style={{ height: 5, background: '#E2E8F0' }}><span className="block h-full rounded-full" style={{ width: `${Math.max(3, Math.round(f * 100))}%`, background: S.bar }} /></span>}
@@ -349,7 +338,7 @@ function PendingPanel({ onClose, areas, V, setup, schema, canOpen, onKpi }) {
           <button type="button" onClick={onClose} className="ml-auto rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Close"><X size={18} /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-3">
-          <p className="mb-3 text-fs-12 text-slate-500">Each KPI below is not live yet or has no target. <b>Add entry</b> opens the list that feeds it on its area page, ready to fill; <b>Target</b> opens KPI setup. Once the first entry is saved the tile turns live on its own.</p>
+          <p className="mb-3 text-fs-12 text-slate-500">Each KPI below is not live yet or has no target. <b>Open its page</b> opens the KPI's own page (FPA / LPA Audit, Skill matrix …) inside the KPI view, where its data is entered; <b>Target</b> opens KPI setup. Once the first entry is saved the tile turns live on its own.</p>
           {rows.map(({ g, i, list }) => { const A = AREA[g.page] || AREA.kpiprod; const Icon = A.icon; return (
             <div key={g.page} className="mb-4">
               <div className="mb-1.5 flex items-center gap-1.5 text-fs-12 font-extrabold uppercase tracking-wide" style={{ color: A.c1 }}><Icon size={13} aria-hidden />KPI {i + 1} · {g.name}</div>
@@ -363,15 +352,41 @@ function PendingPanel({ onClose, areas, V, setup, schema, canOpen, onKpi }) {
                     </div>
                     {(r.why || k.formula) && <div className="mt-0.5 text-fs-11 text-slate-500">{r.why || k.formula}</div>}
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {canOpen(g.page) && (k.colls || []).map((c) => (
-                        <button key={c} type="button" onClick={() => { onClose(); openKpi(g.page, c, 'kpi-entry-'); }} className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-fs-12 font-bold text-white hover:opacity-90" style={{ background: '#2563EB' }} data-testid={`kpia-pend-add-${k.id}-${c}`}><Plus size={13} aria-hidden />Add entry · {schema?.collections?.[c]?.label || COLL_NAME[c] || c}</button>))}
-                      <button type="button" onClick={() => { onClose(); onKpi(g, i, k.id); }} className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-50"><ArrowUpRight size={13} aria-hidden />Open page</button>
+                      <button type="button" onClick={() => { onClose(); onKpi(g, i, k.id); }} className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-fs-12 font-bold text-white hover:opacity-90" style={{ background: '#2563EB' }} data-testid={`kpia-pend-open-${k.id}`}><ArrowUpRight size={13} aria-hidden />Open its page</button>
                       {canOpen('kpisetup') && <button type="button" onClick={() => { onClose(); openKpi('kpisetup', k.id); }} className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-50"><Settings2 size={13} aria-hidden />Target</button>}
                     </div>
                   </div>); })}
               </div>
             </div>); })}
           {!n && <p className="text-fs-13 font-semibold text-emerald-700">Every KPI is live with a target.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 15-12-2026: a KPI without a page of its own — its value, target, how it is worked out and what it waits for */
+function KpiDetail({ id, areas, V, setup, onClose }) {
+  const hit = areas.map((a, i) => ({ ...a, i, k: a.kpis.find((x) => x.id === id) })).find((a) => a.k); if (!hit) return null;
+  const { k, g, i } = hit; const v = V?.[k.id]; const r = readyOf(k, v); const sk = stOf(k, v, setup); const S = STATUS[sk];
+  const has = v?.value != null && Number.isFinite(v.value) && !r.held; const t = kpiSetupOf(setup, k.id).target;
+  const A = AREA[g.page] || AREA.kpiprod; const U = READY_UI[r.key];
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={k.name}>
+      <div className="w-full overflow-hidden rounded-2xl bg-white shadow-2xl" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()} data-testid="kpia-detail">
+        <div className="flex items-center gap-2 px-4 py-3 text-white" style={{ background: `linear-gradient(120deg, ${A.c1}, ${A.c2})` }}>
+          <div className="min-w-0 flex-1 leading-tight"><div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'rgba(255,255,255,.75)' }}>KPI {i + 1} · {g.name} · No. {k.no}</div><div className="text-fs-18 font-extrabold" style={{ textTransform: 'none' }}>{k.name}</div></div>
+          <button type="button" onClick={onClose} className="rounded p-1 hover:bg-white/20" aria-label="Close"><X size={18} /></button>
+        </div>
+        <div className="flex flex-col gap-3 px-4 py-4 text-fs-14">
+          <div className="flex flex-wrap items-end gap-4">
+            <div><div className="text-fs-12 font-bold text-slate-500">Value</div><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 32, color: has ? (sk === 'none' ? '#1E3A8A' : S.text) : '#94A3B8' }}>{has ? `${fmtKpi(v.value, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : '—'}</b></div>
+            <div><div className="text-fs-12 font-bold text-slate-500">Target</div><b className="font-mono text-fs-20 text-slate-800">{t != null && t !== '' ? fmtKpi(Number(t), k.unit) : '—'}</b></div>
+            <span className="mb-1 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-fs-12 font-bold" style={has ? { background: S.bg, color: S.text } : { background: U.bg, color: U.fg }}>{has ? S.label : U.label}</span>
+          </div>
+          {v?.detail && <p className="text-slate-700">{v.detail}</p>}
+          {r.why && <p className="rounded-lg px-3 py-2 font-semibold" style={{ background: U.bg, color: U.fg }}>{r.why}</p>}
+          <p className="border-l-4 border-slate-300 pl-3 text-fs-13 text-slate-600"><b>How it is worked out:</b> {k.formula}</p>
         </div>
       </div>
     </div>
@@ -459,6 +474,7 @@ export default function KpiOverviewPage() {
   const group = sel === 'all' ? groupNameOf(ALL) : `Line ${sel}`;
   const [edit, setEdit] = useState(false);
   const [pend, setPend] = useState(false);
+  const [detailId, setDetailId] = useSharedState('kpiDetail', null, (v) => v == null || typeof v === 'string');
   const [area, setArea] = useSharedState('kpiArea', null, (v) => v == null || KPI_GROUPS.some((g) => g.page === v));   // level 2: one area open
   const areas = KPI_GROUPS.map((g) => ({ g, kpis: kpisOf(g.page).filter((k) => kpiSetupOf(setup, k.id).on) }));
   const pendN = V ? areas.reduce((a, x) => a + x.kpis.filter((k) => { const r = readyOf(k, V[k.id]); return r.key !== 'live' || r.held; }).length, 0) : 0;
@@ -514,8 +530,7 @@ export default function KpiOverviewPage() {
                 </div>))}
             </div>
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              <button type="button" onClick={() => setPend(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-12 font-bold text-white hover:opacity-90" style={{ background: '#2563EB' }} data-testid="kpia-pendbtn"><Wrench size={14} aria-hidden />Set up pending KPIs{pendN ? ` (${pendN})` : ''}</button>
-              <button type="button" onClick={() => setEdit(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-12 font-bold text-slate-700 hover:bg-slate-50" data-testid="kpia-editbtn"><PencilLine size={14} aria-hidden />Entries</button>
+              {/* 15-12-2026 (plant: "yeh bhi remove kar do"): no Set up pending / Entries buttons on the overview */}
               {KPI_SETUPS.filter(([id]) => canOpen(id)).map(([id, l]) => (
                 <button key={id} type="button" onClick={() => openKpi(id)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-12 font-bold text-slate-700 hover:bg-slate-50" data-testid={`kpia-set-${id}`}><Settings2 size={14} aria-hidden />{l === 'KPI setup' ? 'Setup' : l}</button>))}
             </div>
@@ -581,6 +596,7 @@ export default function KpiOverviewPage() {
                 </div>
               </section>);
           })()}
+          {detailId && <KpiDetail id={detailId} areas={areas} V={V} setup={setup} onClose={() => setDetailId(null)} />}
           {pend && <PendingPanel onClose={() => setPend(false)} areas={areas} V={V} setup={setup} schema={K.schema} canOpen={canOpen} onKpi={(g, i, id) => openKpiInFrame(trailOf(areas[i], i), id)} />}
           {edit && <EditPanel onClose={() => setEdit(false)} schema={K.schema} canOpen={canOpen} />}
         </>

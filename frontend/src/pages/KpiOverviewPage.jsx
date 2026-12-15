@@ -180,6 +180,59 @@ function AreaCard({ g, i, kpis, V, setup, onOpen, tall = false }) {
   );
 }
 
+/**
+ * 15-12-2026 (plant: "isko kisi aur tarah se show karo ki dekhne me achha lage"): the big-screen scorecard — one row per
+ * area (its name, health and counts on the left), its KPIs as tiles across the row: name, the value large in its status
+ * colour, the target and a bar towards it. Seven columns, so the tiles line up from row to row like a scoreboard.
+ */
+function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi }) {
+  const A = AREA[g.page] || AREA.kpiprod; const Icon = A.icon;
+  const { counts, score } = countsOf(kpis, V, setup);
+  return (
+    <div className="grid min-h-0 gap-1.5" style={{ gridTemplateColumns: `230px repeat(${cols}, minmax(0, 1fr))`, flex: '1 1 0' }} data-testid={`kpia-row-${g.page}`}>
+      <button type="button" onClick={onArea} className="relative flex min-w-0 items-center gap-2.5 overflow-hidden rounded-xl text-left text-white shadow-sm kpia-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500"
+        style={{ padding: '6px 8px 6px 12px', background: `linear-gradient(120deg, ${A.c1}, ${A.c2})` }} data-testid={`kpia-${g.page}`} aria-label={`${g.name}: open its ${kpis.length} KPIs`}>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style={{ background: 'rgba(255,255,255,.16)' }}><Icon size={18} aria-hidden /></span>
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: 'rgba(255,255,255,.7)' }}>KPI {i + 1} · {kpis.length} measures</span>
+          <span className="block text-fs-14 font-extrabold" style={{ textTransform: 'none' }}>{g.name}</span>
+          <span className="mt-0.5 flex gap-2 text-[11px] font-semibold" style={{ color: 'rgba(255,255,255,.85)' }}>
+            {counts.good > 0 && <span>● {counts.good} on</span>}{counts.watch > 0 && <span>● {counts.watch} near</span>}{counts.bad > 0 && <span style={{ color: '#FECACA' }}>● {counts.bad} below</span>}
+          </span>
+        </span>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white"><Ring pct={score} size={40} stroke={4} /></span>
+      </button>
+      {Array.from({ length: cols }, (_, j) => {
+        const k = kpis[j]; if (!k) return <span key={`e${j}`} aria-hidden />;
+        const v = V?.[k.id]; const r = readyOf(k, v); const sk = stOf(k, v, setup);
+        const has = v?.value != null && Number.isFinite(v.value) && !r.held;
+        const t = kpiSetupOf(setup, k.id).target;
+        const f = has ? towards(v.value, t, k.better) : null;
+        const S = STATUS[has ? sk : 'none'];
+        const U = !has && r.key !== 'live' ? READY_UI[r.key] : null;
+        const uTxt = (unitText(k.unit) || '').replace(/^₹\s*\/\s*/, '/');
+        const edge = has ? (sk === 'none' ? '#3B82F6' : S.bar) : U ? U.fg : '#CBD5E1';
+        return (
+          <button key={k.id} type="button" onClick={() => onKpi(k.id)} data-testid={`kpia-t-${k.id}`} title={`${k.no}. ${k.name}${k.formula ? `\n${k.formula}` : ''}${r.why ? `\n${r.why}` : ''}`}
+            className="relative flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border bg-white text-left shadow-sm kpia-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500"
+            style={{ padding: '7px 10px 7px 14px', gap: 4, borderColor: '#E2E8F0', background: has && sk !== 'none' ? `linear-gradient(180deg, #fff 55%, ${S.bg})` : '#fff' }}>
+            <span aria-hidden className="absolute inset-y-0 left-0" style={{ width: 4, background: edge }} />
+            <span className="text-[12px] font-semibold leading-tight text-slate-600" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textTransform: 'none' }}>{k.name}</span>
+            {has ? (
+              <span className="flex items-end justify-between gap-1">
+                <span className="whitespace-nowrap leading-none"><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 21, color: sk === 'none' ? '#1E3A8A' : S.text }}>{fmtKpi(v.value, k.unit)}</b>{uTxt && <span className="ml-0.5 text-[11px] font-semibold text-slate-400">{uTxt}</span>}</span>
+                {t != null && t !== '' && <span className="whitespace-nowrap text-[10.5px] font-semibold text-slate-400">Tgt {fmtKpi(Number(t), k.unit)}</span>}
+              </span>
+            ) : U ? (
+              <span className="inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: U.bg, color: U.fg }}><U.icon size={12} aria-hidden />{U.label}</span>
+            ) : <b className="font-mono text-[20px] font-extrabold leading-none text-slate-300">—</b>}
+            <span aria-hidden className="block h-1 overflow-hidden rounded-full" style={{ background: f != null ? '#E8EDF4' : 'transparent' }}>{f != null && <span className="block h-full rounded-full" style={{ width: `${Math.max(3, Math.round(f * 100))}%`, background: S.bar }} />}</span>
+          </button>);
+      })}
+    </div>
+  );
+}
+
 /** level 2: the KPIs of one area as cards — value against target; a click opens the KPI on its page */
 function KpiCard({ k, g, v, setup, canOpen, onOpen }) {
   const sv = kpiSetupOf(setup, k.id);
@@ -353,7 +406,7 @@ export default function KpiOverviewPage() {
   const [fillH, setFillH] = useState(null);
   useEffect(() => {
     if (!seven) { setFillH(null); return undefined; }
-    const f = () => { const el = fillRef.current; if (!el) return; const top = el.getBoundingClientRect().top + window.scrollY; setFillH(Math.max(460, Math.round(window.innerHeight - top - 44))); };
+    const f = () => { const el = fillRef.current; if (!el) return; const top = el.getBoundingClientRect().top + window.scrollY; setFillH(Math.max(540, Math.round(window.innerHeight - top - 44))); };
     f(); const t = setTimeout(f, 300); window.addEventListener('resize', f);
     return () => { clearTimeout(t); window.removeEventListener('resize', f); };
   }, [seven, area, !!V]); // eslint-disable-line react-hooks/exhaustive-deps   // 15-12-2026 (plant: "ek hi saath saaton dikh jayen"): the 7 areas side by side on a wide screen
@@ -396,9 +449,14 @@ export default function KpiOverviewPage() {
             const cur = areas.find((a) => a.g.page === area);
             if (!cur) return (
               <div ref={fillRef} className="flex flex-col gap-2" style={seven && fillH ? { height: fillH } : undefined}>
-                <div className="grid min-h-0 flex-1 items-stretch gap-2" style={{ gridTemplateColumns: seven ? 'repeat(7, minmax(0, 1fr))' : 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))' }} data-testid="kpia-boxes">
-                  {areas.map(({ g, kpis }, i) => <AreaCard key={g.page} g={g} i={i} kpis={kpis} V={V} setup={setup} onOpen={() => setArea(g.page)} tall={seven && !!fillH} />)}
-                </div>
+                {seven && fillH ? (
+                  <div className="flex min-h-0 flex-1 flex-col gap-1.5" data-testid="kpia-boxes">
+                    {areas.map(({ g, kpis }, i) => <AreaRow key={g.page} g={g} i={i} kpis={kpis} V={V} setup={setup} cols={Math.max(...areas.map((a) => a.kpis.length), 1)} onArea={() => setArea(g.page)} onKpi={(id) => openKpiInFrame(trailOf({ g, kpis }, i), id)} />)}
+                  </div>
+                ) : (
+                <div className="grid min-h-0 flex-1 items-stretch gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))' }} data-testid="kpia-boxes">
+                  {areas.map(({ g, kpis }, i) => <AreaCard key={g.page} g={g} i={i} kpis={kpis} V={V} setup={setup} onOpen={() => setArea(g.page)} />)}
+                </div>)}
                 {seven && <Attention areas={areas} V={V} setup={setup} onOpen={(a) => setArea(a)} />}
               </div>);
             const i = areas.indexOf(cur); const A = AREA[cur.g.page] || AREA.kpiprod; const Icon = A.icon;

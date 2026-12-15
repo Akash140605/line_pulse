@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { rs } from '../utils/lossCost';
-import { BarChart, Bar as RBar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from 'recharts';
+import { BarChart, Bar as RBar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine, ReferenceArea, LabelList, Cell } from 'recharts';
 import { schedChartData, STATUS_KEYS } from '../utils/schedCharts';
 
 /**
@@ -302,18 +302,32 @@ function ModelTable({ S, many = false }) {
  * day (by quantity, by model mix, by cycle-time target, against 95 %), plan vs actual day by day, line by line, the model
  * status of each line and the 10 models furthest short of their plan.
  */
-const C = { qty: '#1F3864', mix: '#0E9F8E', ct: '#D97706', plan: '#CBD5E1', made: '#1F3864', short: '#DC2626' };
-const STC = { Met: '#16A34A', Over: '#0284C7', Short: '#F59E0B', 'Not made': '#DC2626', 'Not in plan': '#94A3B8' };
+// 15-12-2026 (plant: "legend lagao, data points dikhen, colour coding industry standard"): plan grey, actual blue, short red;
+// status green ≥ 95 % (target) · amber 85–95 % · red < 85 %; each series its own hue, every chart with its legend and labels
+const C = { qty: '#2563EB', mix: '#0D9488', ct: '#7C3AED', plan: '#94A3B8', made: '#2563EB', short: '#DC2626' };
+const STC = { Met: '#16A34A', Over: '#0284C7', Short: '#F59E0B', 'Not made': '#DC2626', 'Not in plan': '#CBD5E1' };
+const TGT = 95, NEAR = 85;
+const band = (v) => (v == null ? '#94A3B8' : v >= TGT ? '#16A34A' : v >= NEAR ? '#F59E0B' : '#DC2626');
 const ax = { fontSize: 11, fill: '#64748B' };
 const tip = { contentStyle: { fontSize: 12, borderRadius: 8, border: '1px solid #E2E8F0' } };
-function ChartBox({ title, sub, children, h = 260, wide = false }) {
+const lg = { fontSize: 12, paddingTop: 4 };
+const Key = ({ c, t, line = false, dash = false }) => (
+  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+    {line ? <svg width="18" height="8" aria-hidden><line x1="0" y1="4" x2="18" y2="4" stroke={c} strokeWidth="2" strokeDasharray={dash ? '4 3' : undefined} /></svg> : <span aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ background: c }} />}
+    {t}
+  </span>);
+const BANDS = <><Key c="#16A34A" t={`≥ ${TGT}% on target`} /><Key c="#F59E0B" t={`${NEAR}–${TGT}% near`} /><Key c="#DC2626" t={`< ${NEAR}% below`} /><Key c="#16A34A" t={`target ${TGT}%`} line dash /></>;
+function ChartBox({ title, sub, children, h = 280, wide = false, keys = null }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3" style={wide ? { gridColumn: '1 / -1' } : undefined}>
-      <div className="mb-1 flex flex-wrap items-baseline gap-2"><b className="text-fs-14" style={{ color: '#1F3864' }}>{title}</b>{sub && <span className="text-fs-11 text-slate-500">{sub}</span>}</div>
+      <div className="mb-0.5 flex flex-wrap items-baseline gap-2"><b className="text-fs-14" style={{ color: '#1F3864' }}>{title}</b>{sub && <span className="text-fs-11 text-slate-500">{sub}</span>}</div>
+      {keys && <div className="mb-1 flex flex-wrap gap-x-3 gap-y-0.5 rounded-md bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600" data-testid="sched-key">{keys}</div>}
       <div style={{ height: h }}>{children}</div>
     </div>
   );
 }
+/** a dot coloured by its band, with its value above (the main series of the trend) */
+const BandDot = ({ cx, cy, value }) => (cx == null || cy == null || value == null ? null : <circle cx={cx} cy={cy} r={4.5} fill={band(value)} stroke="#fff" strokeWidth={1.5} />);
 function SchedCharts({ S, many }) {
   const [ln, setLn] = useState('all');
   const D = useMemo(() => schedChartData(S, ln), [S, ln]);
@@ -330,47 +344,55 @@ function SchedCharts({ S, many }) {
       </div>
       <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))' }}>
         {many && (
-          <ChartBox title="Adherence trend — day by day" sub="target 95 %">
-            <ResponsiveContainer><LineChart data={D.days} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
+          <ChartBox title="Adherence trend — day by day" sub="% of the plan made, each day" keys={<>{BANDS}<span className="text-slate-400">· dot colour = By quantity band</span></>}>
+            <ResponsiveContainer><LineChart data={D.days} margin={{ top: 18, right: 64, left: -8, bottom: 0 }}>
               <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} tickFormatter={pctTick} domain={[0, (max) => Math.max(110, Math.ceil(max / 10) * 10)]} />
-              <Tooltip {...tip} formatter={(v) => fmtPct(v)} /><Legend wrapperStyle={{ fontSize: 12 }} />
-              <ReferenceLine y={95} stroke="#16A34A" strokeDasharray="5 4" label={{ value: '95%', position: 'right', fontSize: 10, fill: '#16A34A' }} />
-              <Line type="monotone" dataKey="qtyPct" name="By quantity" stroke={C.qty} strokeWidth={2} dot={{ r: 3 }} connectNulls />
-              <Line type="monotone" dataKey="mixPct" name="By model mix" stroke={C.mix} strokeWidth={2} dot={{ r: 3 }} connectNulls />
-              {D.hasCt && <Line type="monotone" dataKey="ctPct" name="By CT target" stroke={C.ct} strokeWidth={2} strokeDasharray="4 3" dot={{ r: 3 }} connectNulls />}
+              <Tooltip {...tip} formatter={(v) => fmtPct(v)} />
+              <ReferenceArea y1={TGT} y2={200} fill="#16A34A" fillOpacity={0.05} ifOverflow="hidden" />
+              <ReferenceLine y={TGT} stroke="#16A34A" strokeDasharray="5 4" label={{ value: `Target ${TGT}%`, position: 'right', fontSize: 10, fill: '#15803D', fontWeight: 700 }} />
+              <Line type="monotone" dataKey="qtyPct" name="By quantity" stroke={C.qty} strokeWidth={2.5} dot={<BandDot />} activeDot={{ r: 6 }} connectNulls>
+                <LabelList dataKey="qtyPct" position="top" offset={8} formatter={(v) => (v == null ? '' : `${v}%`)} style={{ fontSize: 10, fontWeight: 700, fill: '#1E3A8A' }} />
+              </Line>
+              <Line type="monotone" dataKey="mixPct" name="By model mix" stroke={C.mix} strokeWidth={2} dot={{ r: 3, fill: C.mix }} connectNulls />
+              {D.hasCt && <Line type="monotone" dataKey="ctPct" name="By CT target" stroke={C.ct} strokeWidth={2} strokeDasharray="4 3" dot={{ r: 3, fill: C.ct }} connectNulls />}
             </LineChart></ResponsiveContainer>
           </ChartBox>)}
         {many && (
-          <ChartBox title="Plan vs actual — day by day" sub="qty · red = planned qty not made model-wise">
-            <ResponsiveContainer><BarChart data={D.days} maxBarSize={28} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={2}>
+          <ChartBox title="Plan vs actual — day by day" sub="qty · label on Actual = % of plan made" keys={<><Key c={C.plan} t="Plan qty" /><Key c={C.made} t="Actual qty" /><Key c={C.short} t="Short — planned models not made" /></>}>
+            <ResponsiveContainer><BarChart data={D.days} maxBarSize={28} margin={{ top: 18, right: 12, left: 0, bottom: 0 }} barGap={2}>
               <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} tickFormatter={(v) => nf(v)} />
-              <Tooltip {...tip} formatter={(v) => nf(v)} /><Legend wrapperStyle={{ fontSize: 12 }} />
+              <Tooltip {...tip} formatter={(v) => nf(v)} />
               <RBar dataKey="plan" name="Plan" fill={C.plan} radius={[3, 3, 0, 0]} />
-              <RBar dataKey="made" name="Actual" fill={C.made} radius={[3, 3, 0, 0]} />
+              <RBar dataKey="made" name="Actual" fill={C.made} radius={[3, 3, 0, 0]}>
+                <LabelList dataKey="qtyPct" position="top" formatter={(v) => (v == null ? '' : `${v}%`)} style={{ fontSize: 9.5, fontWeight: 700, fill: '#1E3A8A' }} />
+              </RBar>
               <RBar dataKey="short" name="Short (model-wise)" fill={C.short} radius={[3, 3, 0, 0]} />
             </BarChart></ResponsiveContainer>
           </ChartBox>)}
         {D.lines.length > 0 && (
-          <ChartBox title="Line by line" sub="the whole period">
-            <ResponsiveContainer><BarChart data={D.lines} maxBarSize={46} margin={{ top: 8, right: 12, left: -8, bottom: 0 }} barGap={2}>
+          <ChartBox title="Line by line" sub="the whole period · % of the plan made" keys={<><Key c={C.qty} t="By quantity" /><Key c={C.mix} t="By model mix" />{D.hasCt && <Key c={C.ct} t="By CT target" />}<Key c="#16A34A" t={`target ${TGT}%`} line dash /><span className="text-slate-400">· label colour = band (green / amber / red)</span></>}>
+            <ResponsiveContainer><BarChart data={D.lines} maxBarSize={46} margin={{ top: 18, right: 64, left: -8, bottom: 0 }} barGap={2}>
               <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} tickFormatter={pctTick} />
-              <Tooltip {...tip} formatter={(v) => fmtPct(v)} /><Legend wrapperStyle={{ fontSize: 12 }} />
-              <ReferenceLine y={95} stroke="#16A34A" strokeDasharray="5 4" />
-              <RBar dataKey="qtyPct" name="By quantity" fill={C.qty} radius={[3, 3, 0, 0]} />
-              <RBar dataKey="mixPct" name="By model mix" fill={C.mix} radius={[3, 3, 0, 0]} />
-              {D.hasCt && <RBar dataKey="ctPct" name="By CT target" fill={C.ct} radius={[3, 3, 0, 0]} />}
+              <Tooltip {...tip} formatter={(v) => fmtPct(v)} />
+              <ReferenceLine y={TGT} stroke="#16A34A" strokeDasharray="5 4" label={{ value: `Target ${TGT}%`, position: 'right', fontSize: 10, fill: '#15803D', fontWeight: 700 }} />
+              <RBar dataKey="qtyPct" name="By quantity" fill={C.qty} radius={[3, 3, 0, 0]}><LabelList dataKey="qtyPct" position="top" content={(p) => (p.value == null ? null : <text x={p.x + p.width / 2} y={p.y - 4} textAnchor="middle" fontSize={11} fontWeight={800} fill={band(p.value)}>{p.value}%</text>)} /></RBar>
+              <RBar dataKey="mixPct" name="By model mix" fill={C.mix} radius={[3, 3, 0, 0]}><LabelList dataKey="mixPct" position="top" content={(p) => (p.value == null ? null : <text x={p.x + p.width / 2} y={p.y - 4} textAnchor="middle" fontSize={11} fontWeight={800} fill={band(p.value)}>{p.value}%</text>)} /></RBar>
+              {D.hasCt && <RBar dataKey="ctPct" name="By CT target" fill={C.ct} radius={[3, 3, 0, 0]}><LabelList dataKey="ctPct" position="top" content={(p) => (p.value == null ? null : <text x={p.x + p.width / 2} y={p.y - 4} textAnchor="middle" fontSize={11} fontWeight={800} fill={band(p.value)}>{p.value}%</text>)} /></RBar>}
             </BarChart></ResponsiveContainer>
           </ChartBox>)}
         {D.status.length > 0 && (
-          <ChartBox title="Plan rows — status per line" sub="how many model rows met, over, short, not made">
+          <ChartBox title="Plan rows — status per line" sub="model rows of the plan · number in each block" keys={<><Key c={STC.Met} t="Met — made the plan qty" /><Key c={STC.Over} t="Over — made more" /><Key c={STC.Short} t="Short — made less" /><Key c={STC['Not made']} t="Not made — planned, 0 made" /><Key c={STC['Not in plan']} t="Not in plan — made, not planned" /></>}>
             <ResponsiveContainer><BarChart data={D.status} maxBarSize={56} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
               <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} allowDecimals={false} />
-              <Tooltip {...tip} /><Legend wrapperStyle={{ fontSize: 12 }} />
-              {STATUS_KEYS.map((k, i) => <RBar key={k} dataKey={k} stackId="s" fill={STC[k]} radius={i === STATUS_KEYS.length - 1 ? [3, 3, 0, 0] : 0} />)}
+              <Tooltip {...tip} />
+              {STATUS_KEYS.map((k, i) => (
+                <RBar key={k} dataKey={k} stackId="s" fill={STC[k]} stroke="#fff" strokeWidth={1} radius={i === STATUS_KEYS.length - 1 ? [3, 3, 0, 0] : 0}>
+                  <LabelList dataKey={k} content={(p) => (!p.value || p.height < 13 ? null : <text x={p.x + p.width / 2} y={p.y + p.height / 2 + 4} textAnchor="middle" fontSize={11} fontWeight={800} fill={k === 'Not in plan' || k === 'Short' ? '#1F2937' : '#fff'}>{p.value}</text>)} />
+                </RBar>))}
             </BarChart></ResponsiveContainer>
           </ChartBox>)}
         {D.topShort.length > 0 && (
-          <ChartBox title="Top 10 short models" sub={`plan − actual${ln === 'all' ? '' : ` · Line ${ln}`}`} h={Math.max(200, D.topShort.length * 28 + 40)} wide>
+          <ChartBox title="Top 10 short models" sub={`plan − actual${ln === 'all' ? '' : ` · Line ${ln}`}`} h={Math.max(200, D.topShort.length * 28 + 40)} wide keys={<><Key c={C.short} t="Qty short of the plan (label = short qty)" /></>}>
             <ResponsiveContainer><BarChart data={D.topShort} layout="vertical" margin={{ top: 4, right: 40, left: 8, bottom: 0 }}>
               <CartesianGrid stroke="#EEF2F7" horizontal={false} /><XAxis type="number" tick={ax} tickFormatter={(v) => nf(v)} />
               <YAxis type="category" dataKey="model" tick={{ ...ax, fill: '#334155' }} width={190} />

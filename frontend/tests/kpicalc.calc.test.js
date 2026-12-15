@@ -223,3 +223,19 @@ describe('KPI 21 HVIR from the tester', () => {
     expect(hvirKpiOf(null)).toBe(null);
   });
 });
+
+// 15-12-2026 (plant: "breakdown jo maintenance ke department me line 1, 2 ke log ja rahe hain woh show hon")
+describe('breakdowns from the losses written to Maintenance', () => {
+  const ent = { entries: {
+    '2026-12-01|1|10': { losses: [{ reason: 'Conveyor breakdown', dept: 'Maint', min: 20 }, { reason: 'Model change', dept: 'Prod', min: 15 }] },
+    '2026-12-01|2|11': { losses: [{ reason: 'Jig not working', min: 10 }] },   // no department written: the reason says Maint
+  } };
+  const R = { total: { qty: 1000, plannedMin: 600, actualMin: 560 }, days: [] };
+  it('every Maintenance loss is a breakdown; a ticket of the same line-day is used instead', () => {
+    const K = computeKpis(buildKpiContext({ R, ent, ids: ['1', '2'], start: '2026-12-01', end: '2026-12-01' }));
+    expect(K.bdreasons.list.map((r) => [r.line, r.reason, r.down, r.src])).toEqual([['1', 'Conveyor breakdown', 20, 'Loss entry'], ['2', 'Jig not working', 10, 'Loss entry']]);
+    expect(K.mttr.value).toBe(15);
+    const T = computeKpis(buildKpiContext({ R, ent, ids: ['1', '2'], start: '2026-12-01', end: '2026-12-01', recs: { breakdown: [{ date: '2026-12-01', line: 1, reason: 'Conveyor motor', start: '10:00', end: '10:30' }] } }));
+    expect(T.bdreasons.list.map((r) => [r.line, r.src, r.down])).toEqual([['1', 'Ticket', 30], ['2', 'Loss entry', 10]]);
+  });
+});

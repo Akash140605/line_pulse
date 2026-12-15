@@ -10,6 +10,7 @@ import { labourCost } from './labourCost';
 import { normModel } from './modelAlias';
 import { taktRows, taktTotal } from './taktBoard';
 import { masterFor } from './targetMethods';
+import { deptOfRow } from './deptRules';
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const pct = (a, b) => (b > 0 ? (a / b) * 100 : null);
@@ -100,10 +101,15 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   }
   // the entries of the lines: losses, defects, RCA, morning manpower, KPI entry OT
   const lossBy = new Map(), defBy = new Map(), stBy = new Map(), mdBy = new Map(), rejBy = new Map();
+  const mntLoss = [];
   for (const [k, e] of Object.entries(ent?.entries || {})) {
     const [d, ln] = k.split('|');
     if (!inRange(d, start, end) || !want.has(ln)) continue;
     for (const r of e.losses || []) { const o = lossBy.get(r.reason || 'Not written') || { qty: 0, dept: r.dept || '' }; o.qty += num(r.min); lossBy.set(r.reason || 'Not written', o); }
+    // 15-12-2026 (plant: "breakdown jo maintenance ke department me line 1, 2 ke log ja rahe hain woh show hon"): every idle
+    // loss written against the Maintenance department is a breakdown of that line and hour
+    const hr = k.split('|')[2];
+    for (const r of [...(e.losses || []), ...(e.stops || [])]) if (num(r.min) > 0 && /^maint/i.test(deptOfRow(r, 'loss'))) mntLoss.push({ date: d, line: ln, hour: Number(hr), reason: r.reason || 'Not written', model: r.model || '', min: num(r.min), dept: deptOfRow(r, 'loss') });
     for (const kind of ['rejects', 'rework']) for (const r of e[kind] || []) {
       const q = num(r.qty); if (!(q > 0)) continue;
       const add = (m, key) => { const o = m.get(key) || { qty: 0 }; o.qty += q; m.set(key, o); };
@@ -168,7 +174,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     // 12-12-2026: takt = the Model master's standard cycle; actual = scan-to-scan cycle, line × model
     takt: taktRows({ lines, ids: [...want], start, end, stdOf: (m, d) => { try { return masterFor(m, d)?.cycle ?? null; } catch { return null; } } }),
     lossBy, defBy, stBy, mdBy, rejBy, rcaN, rcaClosed, lossRs,
-    reworkRs, mhMorning, mhMixed, mhEntryDays: mhEntry.size, otEntry, morning,
+    reworkRs, mhMorning, mhMixed, mhEntryDays: mhEntry.size, otEntry, morning, mntLoss,
     rec: Object.fromEntries(['manpower', 'deploy', 'stationct', 'trace', 'childpart', 'tests', 'fpa', 'breakdown', 'pm', 'spares', 'sapord', 'scrap', 'fg'].map((c) => [c, rows(c)])),
     allSpares: (recs.spares || []).filter((r) => String(r.date || '') <= end),
   };
@@ -367,14 +373,17 @@ export function computeKpis(X) {
   const LT = X.lab?.total;
   if (LT && LT.cost > 0 && LT.perUnit != null) o.labourcost = { value: LT.perUnit, detail: `₹ ${fmtN(Math.round(LT.cost))} ÷ ${fmtN(LT.qty)} qty · ${fmtN(Math.round(LT.mh))} man-h${LT.noRate ? ` · ${LT.noRate} line-day(s) without a wage rate left out` : ''}` };
   // Maintenance
-  const bd = R.breakdown.map((r) => ({ ...r, down: spanMin(r.start, r.end) || 0, repair: spanMin(r.attend || r.start, r.end) || 0 }));
+  // breakdowns: the tickets of the Maintenance system; a line-day without tickets: its losses written to Maintenance (loss entry)
+  const tk = R.breakdown.map((r) => ({ ...r, line: String(r.line ?? ''), src: 'Ticket', down: spanMin(r.start, r.end) || 0, repair: spanMin(r.attend || r.start, r.end) || 0 }));
+  const tkDay = new Set(tk.map((r) => `${r.date}|${r.line}`));
+  const bd = [...tk, ...(X.mntLoss || []).filter((r) => !tkDay.has(`${r.date}|${r.line}`)).map((r) => ({ ...r, src: 'Loss entry', machine: r.model || '', down: r.min, repair: r.min }))];
   const bdMin = bd.reduce((s, r) => s + r.down, 0);
-  o.bdpct = { value: bd.length || X.plannedMin ? pct(bdMin, X.plannedMin) : null, detail: `${fmtN(bdMin)} breakdown min of ${fmtN(X.plannedMin)} available · ${bd.length} breakdowns` };
+  o.bdpct = { value: bd.length || X.plannedMin ? pct(bdMin, X.plannedMin) : null, detail: `${fmtN(bdMin)} breakdown min of ${fmtN(X.plannedMin)} available · ${bd.length} breakdowns${bd.some((r) => r.src === 'Loss entry') ? ' (Maintenance losses of the loss entry)' : ''}` };
   const bdBy = new Map(); for (const r of bd) { const k = r.reason || 'Not written'; const x = bdBy.get(k) || { qty: 0, min: 0 }; x.qty += 1; x.min += r.down; bdBy.set(k, x); }
   const mcBy = new Map(); for (const r of bd) { const k = r.machine || '—'; const x = mcBy.get(k) || { qty: 0, min: 0 }; x.qty += 1; x.min += r.down; mcBy.set(k, x); }
-  o.bdreasons = { value: bd.length || null, detail: bd.length ? `top: ${top(bdBy, 1)[0].name}` : 'No breakdown entered', top: top(bdBy, 8), machines: top(mcBy, 5) };
-  o.mtbf = { value: bd.length ? X.actualMin / 60 / bd.length : null, detail: bd.length ? `${(X.actualMin / 60).toFixed(1)} running h ÷ ${bd.length} breakdowns` : 'No breakdown entered' };
-  o.mttr = { value: bd.length ? bd.reduce((s, r) => s + r.repair, 0) / bd.length : null, detail: bd.length ? `${fmtN(bd.reduce((s, r) => s + r.repair, 0))} repair min ÷ ${bd.length}` : 'No breakdown entered' };
+  o.bdreasons = { value: bd.length || null, detail: bd.length ? `top: ${top(bdBy, 1)[0].name}` : 'No breakdown (ticket or Maintenance loss) in this period', top: top(bdBy, 8), machines: top(mcBy, 5), list: bd };
+  o.mtbf = { value: bd.length ? X.actualMin / 60 / bd.length : null, detail: bd.length ? `${(X.actualMin / 60).toFixed(1)} running h ÷ ${bd.length} breakdowns` : 'No breakdown (ticket or Maintenance loss) in this period' };
+  o.mttr = { value: bd.length ? bd.reduce((s, r) => s + r.repair, 0) / bd.length : null, detail: bd.length ? `${fmtN(bd.reduce((s, r) => s + r.repair, 0))} repair min ÷ ${bd.length}` : 'No breakdown (ticket or Maintenance loss) in this period' };
   const mLine = Object.fromEntries((X.masters.machines || []).map((m) => [m.code, m.line ? String(m.line) : '']));
   const plans = (X.masters.pmplan || []).filter((p) => !mLine[p.machine] || X.ids.includes(mLine[p.machine]));
   const due = plans.reduce((s, p) => s + pmDue(p.from, p.freqDays, X.start, X.end), 0);

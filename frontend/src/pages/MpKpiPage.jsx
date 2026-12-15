@@ -43,14 +43,14 @@ const towards = (v, t, better) => {
 const open = (page) => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page } }));
 const nf = (v, d = 0) => (v == null || !Number.isFinite(v) ? '—' : v.toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: d }));
 
-function KpiCard({ k, v, setup, canOpen }) {
+export function KpiCard({ k, v, setup, canOpen, openMap = OPEN }) {
   const sv = kpiSetupOf(setup, k.id);
   // Man / station has no "better" direction in the catalog: 100 % is right, short is what matters
   const better = k.better || (k.id === 'manstation' ? 'up' : null);
   const sk = kpiStatus(v?.value, sv.target, better); const S = STATUS[sk];
   const has = v?.value != null && Number.isFinite(v.value);
   const f = towards(v?.value, sv.target, better);
-  const [pg, lbl] = OPEN[k.id] || ['kpiman', 'Open'];
+  const [pg, lbl] = openMap[k.id] || openMap.default || ['kpiman', 'Open'];
   return (
     <section className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white shadow-sm" style={{ borderTop: `4px solid ${S.bar}` }} data-testid={`mpk-${k.id}`} aria-label={k.name}>
       <div className="flex items-start gap-2 px-4 pt-3">

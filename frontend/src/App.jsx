@@ -146,7 +146,8 @@ const WorkRecordPage = lazy(() => import('./pages/WorkRecordPage'));   // 11-12-
 const VersionsPage = lazy(() => import('./pages/VersionsPage'));   // 10-12-2026: versions, publish to the host (admin)   // 10-12-2026: HVIR safety tests (admin)
 const LossCostPage = lazy(() => import('./pages/LossCostPage'));
 const FirstHourPage = lazy(() => import('./pages/FirstHourPage'));
-const KpiGroupPage = lazy(() => import('./pages/KpiGroupPage'));   // 05-12-2026: the KPI menu — one page per area of the plant's KPI list
+const KpiGroupPage = lazy(() => import('./pages/KpiGroupPage'));
+const MaintKpiPage = lazy(() => import('./pages/MaintKpiPage'));   // 15-12-2026: KPI · Maintenance as a dashboard   // 05-12-2026: the KPI menu — one page per area of the plant's KPI list
 const KpiSetupPage = lazy(() => import('./pages/KpiSetupPage'));
 const ScanStationPage = lazy(() => import('./pages/ScanStationPage'));   // 10-12-2026: Dixon Scan Station (TEST mode)
 const StationPage = lazy(() => import('./pages/StationPage'));   // 08-12-2026: traceability — station scan, search, live line, setup
@@ -329,7 +330,7 @@ function MainView({ line, onLineChange, ui }) {
           {page === 'adash' && (<ErrorBoundary key="adash"><Suspense fallback={PAGE_FALLBACK}><FactorDashboardPage key="A" factor="A" /></Suspense></ErrorBoundary>)}
           {page === 'pdash' && (<ErrorBoundary key="pdash"><Suspense fallback={PAGE_FALLBACK}><FactorDashboardPage key="P" factor="P" /></Suspense></ErrorBoundary>)}
           {page === 'firsthour' && (<ErrorBoundary key="firsthour"><Suspense fallback={PAGE_FALLBACK}><FirstHourPage /></Suspense></ErrorBoundary>)}
-          {KPI_PAGE_IDS.includes(page) && (<ErrorBoundary key={page}><Suspense fallback={PAGE_FALLBACK}><KpiGroupPage key={page} page={page} /></Suspense></ErrorBoundary>)}
+          {KPI_PAGE_IDS.includes(page) && (<ErrorBoundary key={page}><Suspense fallback={PAGE_FALLBACK}>{page === 'kpimnt' ? <MaintKpiPage /> : <KpiGroupPage key={page} page={page} />}</Suspense></ErrorBoundary>)}
           {page === 'kpisetup' && (<ErrorBoundary key="kpisetup"><Suspense fallback={PAGE_FALLBACK}><KpiSetupPage /></Suspense></ErrorBoundary>)}
           {page === 'station' && (<ErrorBoundary key="station"><Suspense fallback={PAGE_FALLBACK}><StationPage /></Suspense></ErrorBoundary>)}
           {page === 'scanst' && (<ErrorBoundary key="scanst"><Suspense fallback={PAGE_FALLBACK}><ScanStationPage /></Suspense></ErrorBoundary>)}
@@ -817,7 +818,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'labourcost' && <Suspense fallback={PAGE_FALLBACK}><LabourCostPage /></Suspense>}
               {page === 'kpiall' && <Suspense fallback={PAGE_FALLBACK}><KpiOverviewPage /></Suspense>}
               {page === 'firsthour' && <FirstHourPage />}
-              {KPI_PAGE_IDS.includes(page) && <KpiGroupPage key={page} page={page} />}
+              {KPI_PAGE_IDS.includes(page) && (page === 'kpimnt' ? <MaintKpiPage /> : <KpiGroupPage key={page} page={page} />)}
               {page === 'kpisetup' && <KpiSetupPage />}
               {page === 'escsetup' && <EscalationSetupPage />}
               {page === 'station' && <StationPage />}
@@ -1078,7 +1079,7 @@ function ManagementView() {
               {page === 'labourcost' && <Suspense fallback={PAGE_FALLBACK}><LabourCostPage /></Suspense>}
               {page === 'kpiall' && <Suspense fallback={PAGE_FALLBACK}><KpiOverviewPage /></Suspense>}
               {page === 'firsthour' && <FirstHourPage />}
-              {KPI_PAGE_IDS.includes(page) && <KpiGroupPage key={page} page={page} />}
+              {KPI_PAGE_IDS.includes(page) && (page === 'kpimnt' ? <MaintKpiPage /> : <KpiGroupPage key={page} page={page} />)}
               {page === 'kpisetup' && <KpiSetupPage />}
               {page === 'escsetup' && <EscalationSetupPage />}
               {page === 'station' && <StationPage />}

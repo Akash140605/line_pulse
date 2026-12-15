@@ -329,9 +329,13 @@ function ChartBox({ title, sub, children, h = 280, wide = false, keys = null, st
 }
 /** a dot coloured by its band, with its value above (the main series of the trend) */
 const barPct = (p) => {
-  if (p.value == null || !(p.width > 0)) return null;
-  const txt = `${Math.round(p.value)}%`; const inside = p.height >= 22;
-  return <text x={p.x + p.width / 2} y={inside ? p.y + 14 : p.y - 4} textAnchor="middle" fontSize={Math.min(12, Math.max(9, p.width / 3.2))} fontWeight={800} fill={inside ? '#fff' : '#334155'}>{txt}</text>;
+  // 15-12-2026 (plant: "isko theek karo"): the label never wider than its bar — font from the bar width; a short bar: above it
+  const w = Number(p.width), h = Number(p.height), x = Number(p.x), y = Number(p.y);
+  if (p.value == null || !(w > 0)) return null;
+  const txt = `${Math.round(p.value)}%`;
+  const fs = Math.max(7, Math.min(11, (w - 2) / (txt.length * 0.62)));
+  const inside = h >= fs + 8;
+  return <text x={x + w / 2} y={inside ? y + fs + 3 : y - 3} textAnchor="middle" fontSize={fs} fontWeight={800} fill={inside ? '#fff' : '#334155'}>{txt}</text>;
 };
 const BandDot = ({ cx, cy, value }) => (cx == null || cy == null || value == null ? null : <circle cx={cx} cy={cy} r={4.5} fill={band(value)} stroke="#fff" strokeWidth={1.5} />);
 function SchedCharts({ S, many }) {

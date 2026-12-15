@@ -105,6 +105,8 @@ export default function MonthlyCapaPage() {
   const thisM = today.slice(0, 7);
   const [fromM, setFromM] = useState(monthShift(thisM, -4));
   const [toM, setToM] = useState(monthShift(thisM, -1));
+  // 15-12-2026 (plant: "single month ka bhi option ho"): one month, or a range of months
+  const [one, setOne] = useState(false);
   const [cats, setCats] = useState(CAPA_DEFAULT_CATS);
   const [run, setRun] = useState(null);   // { from, to, n }
   const [ctx, setCtx] = useState(null);
@@ -149,10 +151,16 @@ export default function MonthlyCapaPage() {
           <b className="block text-fs-17 text-[#1F3864]">Monthly CAPA — Top defect action</b>
           <span className="text-fs-12 text-slate-500">RTY trend · IPQC defects · Pareto, top 5 and CAPA sheet of every category · the PowerPoint of the plant</span>
         </div>
+        <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Period">
+          {[[true, 'One month'], [false, 'Range']].map(([v, l]) => <button key={l} type="button" aria-pressed={one === v} onClick={() => { setOne(v); if (v) setFromM(toM); }} className="h-8 px-2.5 text-fs-12 font-bold" style={one === v ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={`capa-mode-${v ? 'one' : 'range'}`}>{l}</button>)}
+        </span>
+        {one ? (
+          <input type="month" value={toM} max={thisM} onChange={(e) => { if (e.target.value) { setToM(e.target.value); setFromM(e.target.value); } }} className="h-8 rounded-md border border-slate-300 px-1.5 text-fs-12" aria-label="Month" data-testid="capa-month" />
+        ) : (
         <span className="inline-flex items-center gap-1 text-fs-12">
           <input type="month" value={fromM} max={toM} onChange={(e) => e.target.value && setFromM(e.target.value)} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="From month" />
           –<input type="month" value={toM} min={fromM} max={thisM} onChange={(e) => e.target.value && setToM(e.target.value)} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="To month" />
-        </span>
+        </span>)}
         <button type="button" onClick={make} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700" data-testid="capa-make"><RefreshCw size={13} className={run && !ctx ? 'animate-spin' : ''} /> Show {periodLabel(monthsOf(from, to))}</button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button type="button" disabled={!M || !!busy} onClick={ppt} data-lp-xl="keep" data-testid="capa-ppt" style={{ background: "#C55A11" }} className="inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-fs-13 font-bold text-white shadow-sm disabled:opacity-40"><Download size={14} /> Download PPT</button>

@@ -33,7 +33,10 @@ if ($body === null) {
     if (!$canEdit) foreach ((array)($d['quiz'] ?? []) as $qm => $qx) if (is_array($qx['bank'] ?? null)) foreach ($qx['bank'] as $sk => $list) foreach ((array)$list as $i => $q) unset($d['quiz'][$qm]['bank'][$sk][$i]['ans']);
     $send($d);
 }
-$PASS = 80;
+// 15-12-2026 (plant: "har station ke char question, 60% passing, usi ke according unskilled / semi ... decide hoga"): 4
+// questions, pass 60 %; the score sets the person's present level of that station (4 right = ● … 1 right = ◔, 0 = ○) — the
+// skill level of the person (Highly Skilled / Skilled / Semi Skilled / Trainee) then follows from the matrix
+$PASS = 60;
 if ((string)($body['action'] ?? '') === 'quizresult') {   // any login (an operator takes the quiz on the supervisor's screen)
     $txt0 = fn($v, int $max) => mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F<>]+/u', ' ', strip_tags((string)$v))), 0, $max);
     $mid = preg_match('/^[A-Za-z0-9_-]{1,40}$/', (string)($body['mid'] ?? '')) ? (string)$body['mid'] : store_fail(400, 'matrix missing');
@@ -55,7 +58,18 @@ if ((string)($body['action'] ?? '') === 'quizresult') {   // any login (an opera
     $pct = (int)round($right / $n * 100);
     $r = ['id' => substr(md5($mid . $sk . $eid . microtime()), 0, 12), 'at' => $now0, 'by' => $who0, 'mid' => $mid, 'skill' => $sk, 'skillName' => $txt0($skill['name'] ?? $sk, 40),
         'emp' => $eid, 'empName' => $txt0($emp['name'] ?? '', 60), 'code' => $txt0($emp['code'] ?? '', 20), 'n' => $n, 'right' => $right, 'pct' => $pct, 'pass' => $pct >= $PASS, 'wrong' => $wrong];
-    $out = store_update('skill_matrix', function (array $d) use ($r) {
+    $lvl = max(0, min(4, (int)round($pct / 25)));
+    $r['level'] = $lvl; $r['prev'] = (int)($emp['pres'][$sk] ?? 0);
+    $out = store_update('skill_matrix', function (array $d) use ($r, $mid, $eid, $sk, $lvl, $who0, $now0) {
+        // the present level of this station = the quiz score; a level written by hand over the person is dropped
+        if (isset($d['matrices'][$mid]['emps']) && is_array($d['matrices'][$mid]['emps'])) {
+            foreach ($d['matrices'][$mid]['emps'] as $i => $e) {
+                if (($e['id'] ?? '') !== $eid) continue;
+                $d['matrices'][$mid]['emps'][$i]['pres'][$sk] = $lvl;
+                unset($d['matrices'][$mid]['emps'][$i]['level']);
+            }
+            $d['matrices'][$mid]['updatedBy'] = $who0; $d['matrices'][$mid]['updatedAt'] = $now0;
+        }
         $d['quiz'] = is_array($d['quiz'] ?? null) ? $d['quiz'] : [];
         $res = is_array($d['quiz']['results'] ?? null) ? $d['quiz']['results'] : [];
         array_unshift($res, $r);
@@ -90,6 +104,7 @@ if ($act === 'save') {
         $req = []; $pres = [];
         foreach ($keys as $k) { $req[$k] = $lv($e['req'][$k] ?? 4); $pres[$k] = $lv($e['pres'][$k] ?? 0); }
         $row = ['id' => $eid, 'name' => $txt($e['name'] ?? '', 60), 'code' => $txt($e['code'] ?? '', 20), 'stage' => $txt($e['stage'] ?? '', 60), 'qual' => $txt($e['qual'] ?? '', 40),
+            'line' => preg_match('/^[1-9]$/', (string)($e['line'] ?? '')) ? (string)$e['line'] : '',   // 15-12-2026: the line of the person (line-wise view)
             'exp' => is_numeric($e['exp'] ?? null) ? round((float)$e['exp'], 1) : null, 'req' => $req, 'pres' => $pres];
         if (in_array($e['level'] ?? '', ['Highly Skilled', 'Skilled', 'Semi Skilled', 'Trainee'], true)) $row['level'] = $e['level'];
         if (($n = $txt($e['note'] ?? '', 300)) !== '') $row['note'] = $n;

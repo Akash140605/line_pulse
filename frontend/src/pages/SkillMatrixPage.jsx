@@ -4,6 +4,7 @@ import SkillQuiz from '../components/SkillQuiz';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { useAuth } from '../components/AuthGate';
+import { useOleLines } from '../components/OleParts';
 import { BALL_TEXT, LEVELS, matrixSummary, trainingNeeds, skillSheet, SKILL_SEED, personScore } from '../utils/skillMatrix';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 
@@ -54,6 +55,9 @@ export default function SkillMatrixPage() {
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState('');
   const [lvF, setLvF] = useState('all');
+  // 15-12-2026 (plant: "isme line-wise ka option de do"): the people of one line — the counts and % above follow it
+  const LINES = useOleLines();
+  const [lnF, setLnF] = useState('all');
   const [sort, setSort] = useState('order');
   const [view, setView] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 760 ? 'cards' : 'table'));
   const [person, setPerson] = useState(null);   // the person being updated in the panel (a copy)
@@ -63,7 +67,9 @@ export default function SkillMatrixPage() {
   const mats = asObj(doc?.matrices);
   useEffect(() => { if (!dirty) setM(mats[mid] ? JSON.parse(JSON.stringify(mats[mid])) : null); }, [doc, mid]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const S = useMemo(() => (m ? matrixSummary(m) : null), [m]);
+  const mView = useMemo(() => (m && lnF !== 'all' ? { ...m, emps: (m.emps || []).filter((e) => (lnF === 'none' ? !e.line : String(e.line || '') === lnF)) } : m), [m, lnF]);
+  const S = useMemo(() => (mView ? matrixSummary(mView) : null), [mView]);
+  const lineCount = (l) => (m?.emps || []).filter((e) => (l === 'none' ? !e.line : String(e.line || '') === l)).length;
   const change = (fn) => { setM((x) => { const y = JSON.parse(JSON.stringify(x)); fn(y); return y; }); setDirty(true); };
   const save = async (mm = m, what = 'saved') => {
     setMsg('Saving…');
@@ -79,7 +85,8 @@ export default function SkillMatrixPage() {
   const cycle = (e, k, f) => change((x) => { const p = x.emps.find((y) => y.id === e.id); p[f] = p[f] || {}; const v = Number(p[f][k] ?? (f === 'req' ? 4 : 0)); p[f][k] = (v + 1) % 5; });
   const snapshot = async () => {
     const month = m.asOf || today.slice(0, 7);
-    const h = { month, at: today, by: me.user || '', pct: S.pct, n: S.n, people: Object.fromEntries(S.people.map((p) => [p.id, p.score.pct])) };
+    const SA = matrixSummary(m);   // every line, whatever line is picked on the screen
+    const h = { month, at: today, by: me.user || '', pct: SA.pct, n: SA.n, people: Object.fromEntries(SA.people.map((p) => [p.id, p.score.pct])) };
     const mm = { ...m, history: [...(m.history || []).filter((x) => x.month !== month), h].sort((a, b) => a.month.localeCompare(b.month)) };
     setM(mm); await save(mm, `month record ${month}`);
   };
@@ -143,6 +150,13 @@ export default function SkillMatrixPage() {
 
         {tab === 'matrix' && (<>
           <div className={`${card} flex flex-wrap items-end gap-2`}>
+            <div className="basis-full flex flex-wrap items-center gap-1" role="group" aria-label="Line" data-testid="skill-lines">
+              <span className="mr-1 text-fs-12 font-bold uppercase text-slate-500">Line</span>
+              {['all', ...LINES.map(String), ...(lineCount('none') ? ['none'] : [])].map((l) => <button key={l} type="button" aria-pressed={lnF === l} onClick={() => setLnF(l)} data-testid={`skill-line-${l}`}
+                className="h-8 rounded-lg border px-3 text-fs-12 font-bold" style={lnF === l ? { background: '#1F3864', color: '#fff', borderColor: '#1F3864' } : { background: '#fff', color: '#334155', borderColor: '#CBD5E1' }}>
+                {l === 'all' ? `All lines · ${(m?.emps || []).length}` : l === 'none' ? `Line not set · ${lineCount('none')}` : `Line ${l} · ${lineCount(l)}`}</button>)}
+              {lineCount('none') > 0 && canEdit && <span className="text-fs-11 text-slate-500">· set the line of a person: click the name → Line</span>}
+            </div>
             <label style={{ minWidth: 170 }}><span className={lbl}>Search person / stage</span><input value={q} onChange={(e) => setQ(e.target.value)} className={inp} aria-label="Search" /></label>
             <div className="flex flex-wrap gap-1" role="group" aria-label="Level filter">{[['all', 'All'], ...LEVELS.map((l) => [l, l]), ['gap', 'With a gap']].map(([k, l]) => <button key={k} type="button" aria-pressed={lvF === k} onClick={() => setLvF(k)} data-testid={`skill-f-${k}`}
               className="h-8 rounded-full border px-2.5 text-fs-12 font-bold" style={lvF === k ? { background: '#1F3864', color: '#fff', borderColor: '#1F3864' } : { background: '#fff', color: '#334155', borderColor: '#CBD5E1' }}>{l}{k !== 'all' && k !== 'gap' ? ` · ${S.levels[k]}` : ''}</button>)}</div>
@@ -160,7 +174,7 @@ export default function SkillMatrixPage() {
           {view === 'cards' && <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }} data-testid="skill-cards">
             {people.map((p) => { const sc = p.score; return (
               <div key={p.id} className={card} style={{ borderTop: `4px solid ${pctColor(sc.pct)}` }} data-testid={`skill-card-${p.id}`}>
-                <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><b className="block text-fs-14">{p.name}</b><span className="text-fs-11 text-slate-500">{p.code} · {p.stage}{p.exp != null ? ` · ${p.exp} yrs` : ''}</span></div>
+                <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><b className="block text-fs-14">{p.name}</b><span className="text-fs-11 text-slate-500">{p.line ? `Line ${p.line} · ` : ''}{p.code} · {p.stage}{p.exp != null ? ` · ${p.exp} yrs` : ''}</span></div>
                   <div className="text-right"><b className="block font-mono text-fs-20" style={{ color: pctColor(sc.pct) }}>{sc.pct ?? '—'}%</b><span className="rounded px-1.5 text-fs-11 font-bold" style={LV_STYLE[sc.level]}>{sc.level}</span></div></div>
                 <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100"><div style={{ width: `${sc.pct || 0}%`, height: '100%', background: pctColor(sc.pct) }} /></div>
                 <div className="mt-2 grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))' }}>
@@ -204,10 +218,11 @@ export default function SkillMatrixPage() {
                         </td>
                         <td rowSpan={2} className={td} style={{ minWidth: 170 }}>
                           {edit ? <div className="flex flex-col gap-1">
-                            <input value={p.stage || ''} onChange={(e) => change((x) => { x.emps.find((y) => y.id === p.id).stage = e.target.value; })} className={inp} placeholder="Stage" aria-label="Stage" />
+                            <div className="flex gap-1"><select value={p.line || ''} onChange={(e) => change((x) => { x.emps.find((y) => y.id === p.id).line = e.target.value; })} className={inp} style={{ width: 80 }} aria-label="Line"><option value="">Line</option>{LINES.map((l) => <option key={l} value={String(l)}>L{l}</option>)}</select>
+                            <input value={p.stage || ''} onChange={(e) => change((x) => { x.emps.find((y) => y.id === p.id).stage = e.target.value; })} className={inp} placeholder="Stage" aria-label="Stage" /></div>
                             <div className="flex gap-1"><input value={p.qual || ''} onChange={(e) => change((x) => { x.emps.find((y) => y.id === p.id).qual = e.target.value; })} className={inp} placeholder="Qualification" aria-label="Qualification" />
                               <input value={p.exp ?? ''} inputMode="decimal" onChange={(e) => change((x) => { const v = e.target.value; x.emps.find((y) => y.id === p.id).exp = v === '' ? null : Number(v); })} className={inp} style={{ width: 70 }} placeholder="Years" aria-label="Experience years" /></div>
-                          </div> : <><b className="block text-fs-12">{p.stage}</b><span className="text-fs-11 text-slate-600">{p.qual}{p.exp != null ? ` · ${p.exp} years` : ''}</span></>}
+                          </div> : <><b className="block text-fs-12">{p.line ? <span className="mr-1 rounded px-1 text-fs-11" style={{ background: '#E8EEF7', color: '#1F3864' }}>L{p.line}</span> : null}{p.stage}</b><span className="text-fs-11 text-slate-600">{p.qual}{p.exp != null ? ` · ${p.exp} years` : ''}</span></>}
                         </td>
                         <td className={`${td} whitespace-nowrap text-fs-11 text-slate-600`}>Required</td>
                         {ord.map((s) => { const v = Number(p.req?.[s.k] ?? 4); return <td key={s.k} className={`${td} text-center`}>{edit ? <button type="button" onClick={() => cycle(p, s.k, 'req')} title={`Required: ${BALL_TEXT[v]}`}><Ball v={v} /></button> : <Ball v={v} />}</td>; })}
@@ -282,6 +297,7 @@ export default function SkillMatrixPage() {
           <div className="flex-1 overflow-y-auto p-3">
             <div className="grid gap-2" style={{ gridTemplateColumns: '1fr 1fr' }}>
               {[['name', 'Name'], ['code', 'Emp. code'], ['stage', 'Stage'], ['qual', 'Qualification']].map(([k, l]) => <label key={k}><span className={lbl}>{l}</span><input value={person[k] || ''} onChange={(e) => setPerson({ ...person, [k]: e.target.value })} className={inp} aria-label={l} /></label>)}
+              <label><span className={lbl}>Line</span><select value={person.line || ''} onChange={(e) => setPerson({ ...person, line: e.target.value })} className={inp} aria-label="Line" data-testid="skill-person-line"><option value="">Not set</option>{LINES.map((l) => <option key={l} value={String(l)}>Line {l}</option>)}</select></label>
               <label><span className={lbl}>Experience (years)</span><input value={person.exp ?? ''} inputMode="decimal" onChange={(e) => setPerson({ ...person, exp: e.target.value === '' ? null : Number(e.target.value) })} className={inp} aria-label="Experience" /></label>
               <label><span className={lbl}>Level</span><select value={person.level || ''} onChange={(e) => { const y = { ...person }; if (e.target.value) y.level = e.target.value; else delete y.level; setPerson(y); }} className={inp} aria-label="Person level"><option value="">Auto: {personScore(person, m.skills).auto}</option>{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
             </div>

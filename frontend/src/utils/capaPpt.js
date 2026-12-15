@@ -51,6 +51,7 @@ export async function capaDeck(M, { fileUrl = null, photos = true, outputType = 
   const foot = `IPQC MIS | Defect Analysis | ${M.period}`;
   let n = 0;
   const months = M.months;
+  const single = months.length === 1;
 
   // ── 1 · RTY performance trend
   {
@@ -65,14 +66,21 @@ export async function capaDeck(M, { fileUrl = null, photos = true, outputType = 
       s.addText(v, { x: x + 0.15, y: 1.3, w: 2.7, h: 0.5, fontFace: FONT, fontSize: 24, bold: true, color: i === 1 && r.rty != null ? (r.rty * 100 >= r.target ? GREEN : RED) : NAVY, margin: 0, isTextBox: true });
     });
     const withR = r.byMonth.filter((x) => x.rty != null);
-    if (withR.length) {
-      const lo = Math.min(r.target, ...withR.map((x) => x.rty * 100)), hi = Math.max(r.target, ...withR.map((x) => x.rty * 100));
-      s.addChart('line', [
-        { name: 'Actual RTY', labels: withR.map((x) => x.label), values: withR.map((x) => Math.round(x.rty * 10000) / 100) },
-        { name: 'Target', labels: withR.map((x) => x.label), values: withR.map(() => r.target) },
-      ], { x: 0.4, y: 2.1, w: 6.4, h: 3.6, chartColors: [BLUE, RED], lineSize: 2, lineDataSymbolSize: 7, showTitle: true, title: 'MONTHLY RTY', titleFontFace: FONT, titleFontSize: 12, titleColor: NAVY, showValue: true, dataLabelFormatCode: '0.00"%"', dataLabelFontSize: 9, dataLabelPosition: 't', showLegend: true, legendPos: 'b', legendFontSize: 9, valAxisMinVal: Math.floor(lo - 0.5), valAxisMaxVal: Math.ceil(hi + 0.3), valAxisLabelFormatCode: '0.0', ...chartAxis });
+    // 15-12-2026 (plant: "single month ka bhi option, graphs label ke saath"): one month → RTY line by line (and the
+    // plant), more months → RTY month by month; columns with their value on top, the target as a line (no labels)
+    const pts = single
+      ? [...r.byLine.filter((x) => x.rty != null).map((x) => ({ label: x.name, v: x.rty })), ...(r.rty != null ? [{ label: 'Plant', v: r.rty }] : [])]
+      : withR.map((x) => ({ label: x.label, v: x.rty }));
+    if (pts.length) {
+      const vals = pts.map((x) => Math.round(x.v * 10000) / 100);
+      const lo = Math.min(r.target, ...vals), hi = Math.max(r.target, ...vals);
+      s.addChart([
+        { type: 'bar', data: [{ name: 'Actual RTY', labels: pts.map((x) => x.label), values: vals }], options: { barDir: 'col', chartColors: [BLUE], barGapWidthPct: 70, showValue: true, dataLabelPosition: 'outEnd', dataLabelFormatCode: '0.00"%"', dataLabelFontSize: 10, dataLabelFontBold: true, dataLabelColor: NAVY } },
+        { type: 'line', data: [{ name: `Target ${r.target.toFixed(2)}%`, labels: pts.map((x) => x.label), values: pts.map(() => r.target) }], options: { chartColors: [RED], lineSize: 2, lineDataSymbol: 'none', showValue: false } },
+      ], { x: 0.4, y: 2.1, w: 6.4, h: 3.6, showTitle: true, title: single ? `RTY LINE-WISE · ${M.period.toUpperCase()}` : 'MONTHLY RTY', titleFontFace: FONT, titleFontSize: 12, titleColor: NAVY, showLegend: true, legendPos: 'b', legendFontSize: 9,
+        valAxisMinVal: Math.floor(lo - 1), valAxisMaxVal: Math.min(100, Math.ceil(hi + 0.6)), valAxisLabelFormatCode: '0.0"%"', ...chartAxis });
     }
-    s.addText('LINE-WISE MONTHLY RTY', { x: 7.1, y: 2.1, w: 5.8, h: 0.3, fontFace: FONT, fontSize: 12, bold: true, color: NAVY, margin: 0, isTextBox: true });
+    s.addText(single ? 'LINE-WISE RTY' : 'LINE-WISE MONTHLY RTY', { x: 7.1, y: 2.1, w: 5.8, h: 0.3, fontFace: FONT, fontSize: 12, bold: true, color: NAVY, margin: 0, isTextBox: true });
     const rows = [[hc('Month'), hc('Line'), hc('Production'), hc('RTY')]];
     for (const x of r.byLine) rows.push([tc(x.label), tc(x.name), tc(nf(x.prod), { align: 'right' }), tc(x.rty == null ? '—' : pc2(x.rty), { align: 'right', color: x.rty != null && x.rty * 100 < r.target ? RED : '262626' })]);
     const fs = rows.length > 17 ? 7.5 : 9;
@@ -80,7 +88,8 @@ export async function capaDeck(M, { fileUrl = null, photos = true, outputType = 
     const obs = [];
     if (withR.length) {
       const below = withR.filter((x) => x.rty * 100 < r.target);
-      obs.push(below.length ? `${below.length} of ${withR.length} months below the ${r.target.toFixed(2)}% target (${below.map((x) => x.label).join(', ')}).` : `All ${withR.length === 1 ? 'the month' : `${withR.length} months`} remained above the ${r.target.toFixed(2)}% target.`);
+      if (single) { const bl = r.byLine.filter((x) => x.rty != null && x.rty * 100 < r.target); obs.push(bl.length ? `${bl.map((x) => `${x.name} (${pc2(x.rty)})`).join(', ')} below the ${r.target.toFixed(2)}% target.` : `Every line above the ${r.target.toFixed(2)}% target.`); }
+      else obs.push(below.length ? `${below.length} of ${withR.length} months below the ${r.target.toFixed(2)}% target (${below.map((x) => x.label).join(', ')}).` : `All ${withR.length === 1 ? 'the month' : `${withR.length} months`} remained above the ${r.target.toFixed(2)}% target.`);
       if (r.best && withR.length > 1) obs.push(`Highest RTY: ${r.best.label} (${pc2(r.best.rty)}).`, `Lowest RTY: ${r.worst.label} (${pc2(r.worst.rty)}).`);
     }
     s.addText('KEY OBSERVATIONS', { x: 0.4, y: 5.85, w: 6.4, h: 0.28, fontFace: FONT, fontSize: 11, bold: true, color: NAVY, margin: 0, isTextBox: true });
@@ -101,9 +110,13 @@ export async function capaDeck(M, { fileUrl = null, photos = true, outputType = 
     if (b) tile(s, 6.74, 1.2, 3.0, 1.05, nf(b.qty), `${b.cat}  |  ${pc1(b.share)} of total`);
     if (rest.length) tile(s, 9.91, 1.2, 3.0, 1.05, nf(restQty), `${rest.length > 2 ? `${rest[0].cat} + ${rest.length - 1} more` : rest.map((c) => c.cat).join(' + ')}  |  ${pc1(D.total ? restQty / D.total : 0)} of total`);
     const cats = D.cats.slice(0, 6);
-    if (cats.length) {
+    if (cats.length && single) {
+      // one month: the categories side by side, qty on top of each
+      s.addChart('bar', [{ name: 'Defects', labels: cats.map((c) => c.cat), values: cats.map((c) => c.qty) }],
+        { x: 0.4, y: 2.45, w: 6.6, h: 4.45, barDir: 'col', chartColors: [BLUE], showTitle: true, title: `Defects by category · ${M.period}`, titleFontFace: FONT, titleFontSize: 12, titleColor: NAVY, showLegend: false, showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 11, dataLabelFontBold: true, dataLabelColor: NAVY, barGapWidthPct: 60, ...chartAxis, catAxisLabelFontSize: 10 });
+    } else if (cats.length) {
       s.addChart('bar', cats.map((c) => ({ name: c.cat, labels: D.byMonthCat.map((m) => m.short), values: D.byMonthCat.map((m) => m[c.cat] || 0) })),
-        { x: 0.4, y: 2.45, w: 6.6, h: 4.45, barDir: 'col', barGrouping: 'stacked', chartColors: CAT_COLORS.slice(0, cats.length), showTitle: true, title: 'Monthly defects by category', titleFontFace: FONT, titleFontSize: 12, titleColor: NAVY, showLegend: true, legendPos: 'b', legendFontSize: 9, showValue: false, barGapWidthPct: 60, ...chartAxis });
+        { x: 0.4, y: 2.45, w: 6.6, h: 4.45, barDir: 'col', barGrouping: 'stacked', chartColors: CAT_COLORS.slice(0, cats.length), showTitle: true, title: 'Monthly defects by category', titleFontFace: FONT, titleFontSize: 12, titleColor: NAVY, showLegend: true, legendPos: 'b', legendFontSize: 9, showValue: true, dataLabelPosition: 'ctr', dataLabelFontSize: 8, dataLabelColor: 'FFFFFF', barGapWidthPct: 60, ...chartAxis });
     }
     D.insights.slice(0, 4).forEach((t, i) => {
       const y = 2.5 + i * 1.1;
@@ -130,9 +143,9 @@ export async function capaDeck(M, { fileUrl = null, photos = true, outputType = 
       const labels = list.map((p) => (p.types ? 'Others' : p.defect));
       const cumv = list.map((p) => { cum += p.qty; return Math.round((cum / S.total) * 1000) / 10; });
       s.addChart([
-        { type: 'bar', data: [{ name: 'Qty', labels, values: list.map((p) => p.qty) }], options: { barDir: 'col', chartColors: [BLUE], barGapWidthPct: 40 } },
-        { type: 'line', data: [{ name: 'Cumulative %', labels, values: cumv }], options: { chartColors: [RED], lineSize: 2, lineDataSymbolSize: 5, secondaryValAxis: true, secondaryCatAxis: true } },
-      ], { x: 5.3, y: 1.2, w: 7.6, h: 5.75, showLegend: true, legendPos: 'b', legendFontSize: 9, showValue: true, dataLabelFontSize: 8, dataLabelPosition: 'outEnd',
+        { type: 'bar', data: [{ name: 'Qty', labels, values: list.map((p) => p.qty) }], options: { barDir: 'col', chartColors: [BLUE], barGapWidthPct: 40, showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 9, dataLabelFontBold: true, dataLabelColor: NAVY } },
+        { type: 'line', data: [{ name: 'Cumulative %', labels, values: cumv }], options: { chartColors: [RED], lineSize: 2, lineDataSymbolSize: 5, secondaryValAxis: true, secondaryCatAxis: true, showValue: true, dataLabelPosition: 't', dataLabelFontSize: 8, dataLabelColor: RED, dataLabelFormatCode: '0"%"' } },
+      ], { x: 5.3, y: 1.2, w: 7.6, h: 5.75, showTitle: true, title: `Pareto · ${S.cat}`, titleFontFace: FONT, titleFontSize: 12, titleColor: NAVY, showLegend: true, legendPos: 'b', legendFontSize: 9,
         valAxes: [{ showValAxisTitle: false, valAxisLabelFontSize: 9, valGridLine: { color: 'E7E6E6', size: 0.5 } }, { showValAxisTitle: false, valAxisMaxVal: 100, valAxisMinVal: 0, valAxisLabelFormatCode: '0"%"', valAxisLabelFontSize: 9, valGridLine: { style: 'none' } }],
         catAxes: [{ catAxisLabelFontSize: 8, catAxisLabelRotate: -45 }, { catAxisHidden: true }] });
       footer(s, foot, n);
@@ -144,8 +157,15 @@ export async function capaDeck(M, { fileUrl = null, photos = true, outputType = 
       subOf(s, `Top ${S.top.length} = ${nf(S.topQty)} pcs, ${pc1(S.topShare)} of ${S.cat.toLowerCase()} defects (${M.period})`);
       s.addChart('bar', [{ name: 'Qty', labels: S.top.map((t) => t.defect), values: S.top.map((t) => t.qty) }],
         { x: 0.4, y: 1.15, w: 6.1, h: 3.0, barDir: 'col', chartColors: [BLUE], showTitle: true, title: `Quantity (${M.period})`, titleFontFace: FONT, titleFontSize: 11, titleColor: NAVY, showValue: true, dataLabelFontSize: 9, dataLabelPosition: 'outEnd', showLegend: false, barGapWidthPct: 50, ...chartAxis, catAxisLabelFontSize: 8 });
-      s.addChart('line', S.top.map((t) => ({ name: t.defect, labels: months.map((m) => m.short), values: months.map((m) => t.byMonth[m.key] || 0) })),
-        { x: 6.8, y: 1.15, w: 6.1, h: 3.0, chartColors: TREND_COLORS, lineSize: 2, lineDataSymbolSize: 6, showTitle: true, title: 'Monthly trend', titleFontFace: FONT, titleFontSize: 11, titleColor: NAVY, showLegend: true, legendPos: 'r', legendFontSize: 8, ...chartAxis });
+      if (single) {
+        // one month: a trend of one point says nothing — the top defects line by line instead
+        const lns = [...new Set(S.top.flatMap((t) => Object.keys(t.byLine || {})))].sort((a, b) => Number(a) - Number(b));
+        if (lns.length) s.addChart('bar', lns.map((l) => ({ name: `Line-${l}`, labels: S.top.map((t) => t.defect), values: S.top.map((t) => t.byLine?.[l] || 0) })),
+          { x: 6.8, y: 1.15, w: 6.1, h: 3.0, barDir: 'col', chartColors: TREND_COLORS, showTitle: true, title: `Line-wise (${M.period})`, titleFontFace: FONT, titleFontSize: 11, titleColor: NAVY, showLegend: true, legendPos: 'b', legendFontSize: 8, showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 8, dataLabelFormatCode: '#,##0;;;', barGapWidthPct: 60, ...chartAxis, catAxisLabelFontSize: 8 });
+      } else {
+        s.addChart('line', S.top.map((t) => ({ name: t.defect, labels: months.map((m) => m.short), values: months.map((m) => t.byMonth[m.key] || 0) })),
+          { x: 6.8, y: 1.15, w: 6.1, h: 3.0, chartColors: TREND_COLORS, lineSize: 2, lineDataSymbolSize: 6, showTitle: true, title: 'Monthly trend', titleFontFace: FONT, titleFontSize: 11, titleColor: NAVY, showLegend: true, legendPos: 'r', legendFontSize: 8, showValue: months.length <= 6, dataLabelPosition: 't', dataLabelFontSize: 7, ...chartAxis });
+      }
       const rows = [[hc('S.No'), hc('Defect', { align: 'left' }), hc('Qty'), hc('Cont. %'), hc('Main root cause', { align: 'left' }), hc('Main action taken', { align: 'left' }), hc('Worst line', { align: 'left' })]];
       S.top.forEach((t) => rows.push([tc(t.sr, { align: 'center' }), tc(t.defect, { bold: true }), tc(nf(t.qty), { align: 'right' }), tc(pc1(t.share), { align: 'right' }), tc(`${t.cause.name} (${pc0(t.cause.share)})`), tc(`${t.action.name} (${pc0(t.action.share)})`), tc(`${t.worst.name} (${pc0(t.worst.share)})`)]));
       s.addTable(rows, { x: 0.4, y: 4.4, w: W - 0.8, colW: [0.6, 2.6, 0.9, 0.9, 2.65, 2.65, 2.233], fontFace: FONT, fontSize: 10, rowH: 0.36, border: { type: 'solid', color: 'D9D9D9', pt: 0.5 }, margin: 0.05 });
@@ -190,7 +210,17 @@ export async function capaDeck(M, { fileUrl = null, photos = true, outputType = 
       footer(s, foot, n);
     }
   }
-  return pres.write({ outputType });
+  // 15-12-2026: no folder entries in the ZIP (they make the file fail to open from OneDrive / SharePoint)
+  const raw = await pres.write({ outputType: 'arraybuffer' });
+  try {
+    const { default: JSZip } = await import('jszip');
+    const z = await JSZip.loadAsync(raw); const out = new JSZip();
+    const names = Object.keys(z.files).filter((k) => !z.files[k].dir);
+    // [Content_Types].xml first, as PowerPoint writes it
+    names.sort((a, b) => (a === '[Content_Types].xml' ? -1 : b === '[Content_Types].xml' ? 1 : 0));
+    for (const k of names) out.file(k, await z.files[k].async('uint8array'), { createFolders: false });
+    return out.generateAsync({ type: outputType === 'nodebuffer' ? 'nodebuffer' : 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+  } catch { return pres.write({ outputType }); }
 }
 
 export const capaFileName = (M) => `Top_Defect_Action_${M.period.replace(/[–\s]+/g, '_')}.pptx`;

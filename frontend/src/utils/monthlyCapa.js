@@ -142,11 +142,13 @@ export function monthlyCapa({ days = [], ids = [], stations = [], sheet = [], rc
       const byMonth = Object.fromEntries(months.map((m) => [m.key, t.rows.filter((r) => r.m === m.key).reduce((a, r) => a + r.total, 0)]));
       const pctByMonth = Object.fromEntries(months.map((m) => { const p = rtyMonth.find((x) => x.month === m.key)?.prod || 0; return [m.key, p ? byMonth[m.key] / p : null]; }));
       const lineSh = mainOf(t.rows.map((r) => ({ ...r, ln: `Line-${r.line}` })), 'ln');
+      // 15-12-2026: qty of each line (the single-month deck shows the top 5 line by line instead of a one-point trend)
+      const byLine = {}; for (const r of t.rows) byLine[String(r.line)] = (byLine[String(r.line)] || 0) + r.total;
       const auto = capaFromRca(rca, t.key, { from, to });
       const ed = edits?.[`${cat}|${t.key}`] || {};
       const pick = (f, fb) => (tidy(ed[f]) ? String(ed[f]) : fb);
       return {
-        sr: i + 1, key: t.key, defect: t.defect, qty: t.qty, share: t.qty / ct, byMonth, pctByMonth,
+        sr: i + 1, key: t.key, defect: t.defect, qty: t.qty, share: t.qty / ct, byMonth, pctByMonth, byLine,
         cause: mainOf(t.rows, 'cause'), action: mainOf(t.rows, 'action'), worst: lineSh,
         capa: { cause: pick('cause', auto?.cause || given(mainOf(t.rows, 'cause').name)), action: pick('action', auto?.action || given(mainOf(t.rows, 'action').name)), resp: pick('resp', auto?.resp || ''), status: pick('status', auto?.status || ''), photos: Array.isArray(ed.photos) && ed.photos.length ? ed.photos : auto?.photos || [], photosOwn: Array.isArray(ed.photos) && ed.photos.length > 0, fromRca: !!auto, edited: Object.keys(ed).some((f) => (f === 'photos' ? Array.isArray(ed.photos) && ed.photos.length > 0 : tidy(ed[f]))) },
       };

@@ -3,7 +3,8 @@ import { CheckCircle2, XCircle, Play, Plus, Save, Trash2, Download, BookOpen, Cl
 import { passedBest, certHtml } from '../utils/skillCert';
 import { serverToday } from '../utils/serverTime';
 import { api } from '../api';
-import { PASS_PCT, QUIZ_N, pickQuestions, starterBank } from '../utils/skillQuiz';
+import { PASS_PCT, QUIZ_N, pickQuestions, starterMissing } from '../utils/skillQuiz';
+import { BALLS, personScore } from '../utils/skillMatrix';
 import { BALL_TEXT } from '../utils/skillMatrix';
 import { hiOf } from '../utils/skillQuizHi';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
@@ -64,12 +65,14 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
     try { const j = await api.skillMatrixPost({ action: 'quizbank', mid, skill, questions: list }); setDoc(j.doc); setEdit(null); setMsg(`Saved · ${list.length} questions`); } catch (e) { setMsg(`Not saved: ${e.message}`); }
     setBusy(false);
   };
+  // 15-12-2026: 4 questions a station — the starter questions a station is short of are added to its bank (nothing replaced)
+  const short = useMemo(() => starterMissing(skills, bank), [skills, bank]);
+  const nShort = Object.keys(short).length;
   const loadStarter = async () => {
-    const sb = starterBank(skills);
-    const keys = Object.keys(sb).filter((k) => !(bank[k] || []).length);
-    if (!keys.length) { setMsg('Every skill with a starter set has questions already'); return; }
+    const keys = Object.keys(short);
+    if (!keys.length) { setMsg('Every station has its starter questions already'); return; }
     setBusy(true);
-    try { let j = null; for (const k of keys) j = await api.skillMatrixPost({ action: 'quizbank', mid, skill: k, questions: sb[k] }); if (j) setDoc(j.doc); setMsg(`Starter questions loaded for ${keys.length} skills — check them and change to your standard`); } catch (e) { setMsg(`Not saved: ${e.message}`); }
+    try { let j = null; for (const k of keys) j = await api.skillMatrixPost({ action: 'quizbank', mid, skill: k, questions: short[k] }); if (j) setDoc(j.doc); setMsg(`Starter questions added to ${keys.length} station(s) — check them and change to your standard`); } catch (e) { setMsg(`Not saved: ${e.message}`); }
     setBusy(false);
   };
 
@@ -108,7 +111,7 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
         <span className="ml-auto inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Language">
           {[['both', 'English + हिंदी'], ['en', 'English'], ['hi', 'हिंदी']].map(([k, l]) => <button key={k} type="button" aria-pressed={lang === k} onClick={() => setL(k)} className={`h-9 px-3 text-fs-12 font-bold ${lang === k ? 'text-white' : 'bg-white text-slate-700'}`} style={lang === k ? { background: '#1F3864' } : undefined} data-testid={`quiz-lang-${k}`}>{l}</button>)}
         </span>
-        <span className="text-fs-12 text-slate-500">{QUIZ_N} questions · pass {PASS_PCT}% <span lang="hi">({QUIZ_N} सवाल · पास {PASS_PCT}%)</span></span>
+        <span className="text-fs-12 text-slate-500" title="The score sets the present level of the station: 4 right = ●, 3 = ◕, 2 = ◑, 1 = ◔, 0 = ○ — the person's skill level (Highly Skilled / Skilled / Semi Skilled / Trainee) follows from the matrix">{QUIZ_N} questions a station · pass {PASS_PCT}% · score = level <span lang="hi">({QUIZ_N} सवाल · पास {PASS_PCT}% · स्कोर से लेवल)</span></span>
       </div>
       {msg && <p role="status" className="text-fs-13 font-semibold text-amber-800">{msg}</p>}
 
@@ -140,7 +143,15 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
             <span className="text-fs-15 font-bold">{res.right} of {res.n} right · {res.pass ? 'PASS' : `FAIL (pass is ${PASS_PCT}%)`}</span>
             <span lang="hi" className="text-fs-14 font-semibold text-slate-700">{res.n} में से {res.right} सही · {res.pass ? 'पास' : `फेल (पास ${PASS_PCT}% पर)`}</span>
             <span className="text-fs-13 text-slate-600">{res.empName} · {res.skillName}</span>
-            {res.pass && canEdit && onRaise && (() => { const cur = Number(person?.pres?.[sk] ?? 0); return cur < 3 ? <button type="button" onClick={() => onRaise(emp, sk, 3)} className="mt-1 inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }} data-testid="quiz-raise">Raise {skillName} to “{BALL_TEXT[3]}”</button> : null; })()}
+            {res.level != null && (() => {
+              const now = doc?.matrices?.[mid]?.emps?.find((e) => e.id === res.emp); const sc = now ? personScore(now, skills) : null;
+              return (
+                <div className="mt-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2" data-testid="quiz-level">
+                  <span className="block text-fs-13 font-bold text-slate-800">{res.skillName}: level <span className="text-fs-17">{BALLS[res.prev] ?? '○'}</span> → <span className="text-fs-20" style={{ color: '#1F3864' }}>{BALLS[res.level]}</span> {BALL_TEXT[res.level]}</span>
+                  <span lang="hi" className="block text-fs-12 text-slate-600">स्टेशन का लेवल क्विज़ के स्कोर से सेट हुआ ({res.right}/{res.n} सही)</span>
+                  {sc && <span className="mt-1 block text-fs-13 font-bold" style={{ color: '#1F3864' }}>{res.empName}: {sc.pct}% · {sc.level}</span>}
+                </div>);
+            })()}
             <div className="mt-2 flex gap-2"><button type="button" onClick={start} className="h-10 rounded-lg border border-slate-300 px-4 text-fs-13 font-bold text-slate-700">Again</button><button type="button" onClick={() => { setQs(null); setRes(null); setEmp(''); }} className="h-10 rounded-lg px-4 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }}>Next person</button></div>
           </div>)}
         </div>)}
@@ -198,7 +209,7 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
             <label className="min-w-[200px]"><span className={lbl}>Skill</span><select value={bsk} onChange={(e) => { setBsk(e.target.value); setEdit(null); }} className={inp} aria-label="Bank skill" data-testid="bank-skill">{skills.map((s) => <option key={s.k} value={s.k}>{s.name} · {(bank[s.k] || []).length}</option>)}</select></label>
             <button type="button" onClick={() => setEdit([...editList, { id: '', q: '', opts: ['', '', '', ''], ans: 0 }])} className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700" data-testid="bank-add"><Plus size={14} /> Question</button>
             <button type="button" disabled={!edit || busy} onClick={() => saveBank()} className="inline-flex h-10 items-center gap-1 rounded-lg px-3 text-fs-13 font-bold text-white disabled:opacity-40" style={{ background: '#15803D' }} data-testid="bank-save"><Save size={14} /> Save</button>
-            {nQ === 0 && <button type="button" disabled={busy} onClick={loadStarter} className="ml-auto inline-flex h-10 items-center gap-1 rounded-lg px-3 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }} data-testid="bank-starter"><BookOpen size={14} /> Load starter questions</button>}
+            {nShort > 0 && <button type="button" disabled={busy} onClick={loadStarter} className="ml-auto inline-flex h-10 items-center gap-1 rounded-lg px-3 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }} data-testid="bank-starter"><BookOpen size={14} /> {nQ === 0 ? 'Load starter questions' : `Add starter questions · ${nShort} station(s) short`}</button>}
           </div>
           <div className="mt-3 flex flex-col gap-2">
             {editList.map((q, i) => (

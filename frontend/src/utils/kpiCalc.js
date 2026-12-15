@@ -142,7 +142,8 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     const su = ent?.setup?.[`${day.date}|${l}`]; const mp = num(su?.mp);
     if (!(mp > 0)) continue;
     mDays += 1; mPresent += mp; mStd += num(stdMp[l]);
-    const a = tm(su.start), b = tm(su.end);
+    // 15-12-2026 (plant: "actual scan se data lena hai"): the day ends at the line's last scan (OT = OT time → last scan)
+    const ls = num(day.byLine[l]?.lastScanMin); const a = tm(su.start), b = ls > 0 ? ls : tm(su.end);
     const gaps = [[tm(su.lunchStart), tm(su.lunchEnd)], ...(su.breaks || []).map((x) => [tm(x.start), tm(x.end)])];
     if (a != null && b != null) { mNormal += (mp * span(a, Math.min(b, otM), gaps)) / 60; mOt += (mp * span(Math.max(a, otM), b, gaps)) / 60; }
   }

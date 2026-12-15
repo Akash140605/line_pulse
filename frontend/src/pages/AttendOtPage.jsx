@@ -12,6 +12,8 @@ import { stdMpOf } from '../utils/lossCost';
 import { kpiSetupOf } from '../utils/kpiCatalog';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { rateOf, otRateOf } from '../utils/labourCost';
+import { morningOf, tm } from '../utils/otScan';
+export { morningOf };
 
 /**
  * Absenteeism (KPI 27) and OT % (KPI 28) — 15-12-2026, plant: "manpower ka ek main bana kar ... OT % ka alag se manage karna".
@@ -30,16 +32,6 @@ const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null 
 const f1 = (v) => (v == null ? '—' : (Math.round(v * 10) / 10).toLocaleString('en-IN'));
 const pcT = (v) => (v == null ? '—' : `${(Math.round(v * 10) / 10).toFixed(1)}%`);
 const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : '');
-const tm = (v) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
-const span = (a, b, gaps) => { if (a == null || b == null || b <= a) return 0; let x = b - a; for (const [g0, g1] of gaps) if (g0 != null && g1 != null) x -= Math.max(0, Math.min(b, g1) - Math.max(a, g0)); return Math.max(0, x); };
-/** Morning entry of a line-day → manpower at open and its man-hours before / after the OT time */
-export function morningOf(su, otFrom = '18:00') {
-  const mp = num(su?.mp);
-  if (!(mp > 0)) return null;
-  const a = tm(su.start), b = tm(su.end), otM = tm(otFrom) ?? 1080;
-  const gaps = [[tm(su.lunchStart), tm(su.lunchEnd)], ...(su.breaks || []).map((x) => [tm(x.start), tm(x.end)])];
-  return { mp, normalHrs: a != null && b != null ? (mp * span(a, Math.min(b, otM), gaps)) / 60 : null, otHrs: a != null && b != null ? (mp * span(Math.max(a, otM), b, gaps)) / 60 : 0, perHead: a != null && b != null ? span(a, Math.min(b, otM), gaps) / 60 : null };
-}
 const daysOf = (a, b) => { const out = []; const d = new Date(`${a}T00:00:00`), e = new Date(`${b}T00:00:00`); while (d <= e && out.length < 400) { out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); d.setDate(d.getDate() + 1); } return out; };
 
 export default function AttendOtPage({ mode = 'absent' }) {
@@ -59,7 +51,20 @@ export default function AttendOtPage({ mode = 'absent' }) {
   const [cost, setCost] = useState(null);
   useEffect(() => { api.oleCost().then((r) => setCost(r?.cost || {})).catch(() => setCost({})); }, []);
   const from = rng.from < date ? rng.from : date, to = rng.to > date ? rng.to : date;
-  const D = useOleData({ start: from, end: to, ids: ALL, prod: false });
+  const D = useOleData({ start: from, end: to, ids: ALL });
+  // the first / last scan of every line-day (all_lines: per hour row, seconds of the day in [6] / [7])
+  const scans = useMemo(() => {
+    const o = {};
+    for (const l of D.al?.lines || []) for (const r of l.dhm || []) {
+      const k = `${r[0]}|${l.line}`; const f = Number(r[6]), e = Number(r[7]);
+      if (!o[k]) o[k] = { first: null, last: null };
+      if (r[6] != null && Number.isFinite(f)) o[k].first = o[k].first == null ? f : Math.min(o[k].first, f);
+      if (r[7] != null && Number.isFinite(e)) o[k].last = o[k].last == null ? e : Math.max(o[k].last, e);
+    }
+    return o;
+  }, [D.al]);
+  const lastMinOf = (d, l) => { const x = scans[`${d}|${l}`]; return x?.last != null ? Math.ceil((x.last + 1) / 60) : null; };
+  const hhmmOf = (m) => (m == null ? '' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
   const daySet = useDaySetups(date);   // the entry day's Morning entry (read the same way as the Morning entry page)
   const setup = { ...(D.ent?.setup || {}), ...daySet };
   // 15-12-2026 (plant: "standard to bata hi rakhi hai, morning entry se baaki cheezein le lo"): no Morning entry for a line-day →
@@ -79,7 +84,7 @@ export default function AttendOtPage({ mode = 'absent' }) {
   useEffect(() => {
     const f = {};
     for (const l of ALL) {
-      const r = recOf(date, l); const m = morningOf(suOf(date, l), otFrom); const std = stdMpOf(cost, l) || null;
+      const r = recOf(date, l); const m = morningOf(suOf(date, l), otFrom, lastMinOf(date, l) ?? tm(otFrom)); const std = stdMpOf(cost, l) || null;   // no scan yet: no OT
       const otP = num(r?.otPeople);
       f[l] = {
         planned: r?.planned ?? std ?? m?.mp ?? '', present: r?.present ?? m?.mp ?? '',
@@ -87,15 +92,15 @@ export default function AttendOtPage({ mode = 'absent' }) {
         // no entry: the OT of the Morning entry (everybody at open stays from the OT time to the shift close)
         otPeople: otP ?? (!r && m?.otHrs > 0 ? m.mp : ''),
         otPer: otP > 0 && num(r?.otHrs) != null ? Math.round((r.otHrs / otP) * 100) / 100 : !r && m?.otHrs > 0 ? Math.round((m.otHrs / m.mp) * 100) / 100 : '',
-        otHrs: r?.otHrs ?? (!r && m?.otHrs > 0 ? Math.round(m.otHrs * 10) / 10 : ''), src: r ? 'saved' : m ? (setup[`${date}|${l}`] ? 'Morning entry' : 'std manpower · plant day') : '',
+        otHrs: r?.otHrs ?? (!r && m?.otHrs > 0 ? Math.round(m.otHrs * 10) / 10 : ''), src: r ? 'saved' : m ? `${setup[`${date}|${l}`] ? 'Morning entry' : 'std manpower'}${lastMinOf(date, l) != null ? ` · last scan ${hhmmOf(lastMinOf(date, l))}` : ' · no scan yet'}` : '',
       };
     }
     setForm(f);
-  }, [date, recs, D.ent, daySet, cost, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [date, recs, D.ent, daySet, scans, cost, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (l, k, v) => setForm((o) => {
     const x = { ...o[l], [k]: v.replace(/[^\d.]/g, '') };
     if ((k === 'otPeople' || k === 'otPer') && num(x.otPeople) != null && num(x.otPer) != null) x.otHrs = String(Math.round(num(x.otPeople) * num(x.otPer) * 10) / 10);
-    if (k === 'present' && isOt) { const m = morningOf(suOf(date, l), otFrom); if (m?.perHead && num(x.present) != null) x.normalHrs = String(Math.round(num(x.present) * m.perHead * 10) / 10); }
+    if (k === 'present' && isOt) { const m = morningOf(suOf(date, l), otFrom, lastMinOf(date, l) ?? tm(otFrom)); if (m?.perHead && num(x.present) != null) x.normalHrs = String(Math.round(num(x.present) * m.perHead * 10) / 10); }
     return { ...o, [l]: x };
   });
   const save = async () => {
@@ -125,11 +130,11 @@ export default function AttendOtPage({ mode = 'absent' }) {
   const rows = useMemo(() => {
     const out = [];
     for (const d of daysOf(rng.from, rng.to)) for (const l of ALL) {
-      const r = recOf(d, l); const m = morningOf(setup[`${d}|${l}`], otFrom); const std = stdMpOf(cost, l) || null;   // report: the days the line ran (Morning entry) only
+      const r = recOf(d, l); const m = morningOf(setup[`${d}|${l}`], otFrom, lastMinOf(d, l)); const std = stdMpOf(cost, l) || null;   // report: the days the line ran (Morning entry) only
       if (isOt) {
         const nH = r && (num(r.normalHrs) || num(r.otHrs)) ? num(r.normalHrs) : m?.normalHrs; const oH = r && (num(r.normalHrs) || num(r.otHrs)) ? num(r.otHrs) || 0 : m?.otHrs;
-        if (!(nH > 0)) continue;
-        out.push({ date: d, line: l, src: r && (num(r.normalHrs) || num(r.otHrs)) ? 'entry' : 'Morning entry', a: nH, b: oH || 0, people: num(r?.otPeople), v: ((oH || 0) / nH) * 100, otRs: (oH || 0) * rateL(l).ot, nRs: nH * rateL(l).n });
+        if (!(nH > 0) || (!(r && (num(r.normalHrs) || num(r.otHrs))) && lastMinOf(d, l) == null)) continue;   // a day without scans: no OT
+        out.push({ date: d, line: l, src: r && (num(r.normalHrs) || num(r.otHrs)) ? 'entry' : `Morning entry · last scan ${hhmmOf(lastMinOf(d, l))}`, a: nH, b: oH || 0, people: num(r?.otPeople), v: ((oH || 0) / nH) * 100, otRs: (oH || 0) * rateL(l).ot, nRs: nH * rateL(l).n });
       } else {
         const pl = r && num(r.planned) ? num(r.planned) : std; const pr = r && num(r.present) != null ? num(r.present) : m?.mp;
         if (!(pl > 0) || pr == null) continue;
@@ -137,7 +142,7 @@ export default function AttendOtPage({ mode = 'absent' }) {
       }
     }
     return out;
-  }, [recs, D.ent, daySet, cost, rng.from, rng.to, ALL.join(), isOt, otFrom, wages]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [recs, D.ent, daySet, scans, cost, rng.from, rng.to, ALL.join(), isOt, otFrom, wages]); // eslint-disable-line react-hooks/exhaustive-deps
   const tot = rows.reduce((o, r) => ({ a: o.a + r.a, b: o.b + r.b, otRs: o.otRs + (r.otRs || 0), nRs: o.nRs + (r.nRs || 0) }), { a: 0, b: 0, otRs: 0, nRs: 0 });
   const totV = tot.a > 0 ? (isOt ? (tot.b / tot.a) * 100 : (Math.max(0, tot.a - tot.b) / tot.a) * 100) : null;
   const byLine = ALL.map((l) => { const x = rows.filter((r) => r.line === l); const a = x.reduce((s, r) => s + r.a, 0), b = x.reduce((s, r) => s + r.b, 0); return { l, a, b, otRs: x.reduce((s, r) => s + (r.otRs || 0), 0), v: a > 0 ? (isOt ? (b / a) * 100 : (Math.max(0, a - b) / a) * 100) : null }; });
@@ -188,7 +193,7 @@ export default function AttendOtPage({ mode = 'absent' }) {
                 </tr>); })}</tbody>
           </table>
         </div>
-        <p className="mt-1 text-fs-11 text-slate-500">{isOt ? 'Present and normal man-hours start from the Morning entry (manpower at open × its hours before the OT time); OT man-hours = OT people × OT hours each, or type the man-hours.' : 'Planned headcount starts from the line\'s std manpower, present from the Morning entry (manpower at open) — change them and Save.'}</p>
+        <p className="mt-1 text-fs-11 text-slate-500">{isOt ? 'From the scans: OT hours each = the OT time to the line\'s last scan (breaks out); people = Morning entry manpower at open (else std manpower); normal man-hours = people × the hours from the shift start to the OT time (or the last scan), lunch and breaks out. Change any box and Save.' : 'Planned headcount starts from the line\'s std manpower, present from the Morning entry (manpower at open) — change them and Save.'}</p>
       </div>
 
       <div className={card}>

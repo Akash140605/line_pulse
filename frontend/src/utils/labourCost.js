@@ -18,9 +18,10 @@ export const otRateOf = (rt) => (rt ? num(rt.otPerHour) || num(rt.perHour) * 2 :
 export const rateOf = (wages = [], line) => wages.find((x) => String(x.line || '') === String(line)) || wages.find((x) => !x.line) || null;
 
 /** the man-hours of one line-day from its Morning entry: { mp, normalMh, otMh } (null without a Morning entry) */
-export function morningMh(su, otFrom = '18:00') {
+// 15-12-2026: the day ends at the line's last scan when known (endMin), else at the shift close of the Morning entry
+export function morningMh(su, otFrom = '18:00', endMin = null) {
   const mp = num(su?.mp); if (!(mp > 0)) return null;
-  const a = tm(su.start), b = tm(su.end), otM = tm(otFrom) ?? 1080;
+  const a = tm(su.start), b = endMin > 0 ? endMin : tm(su.end), otM = tm(otFrom) ?? 1080;
   if (a == null || b == null) return { mp, normalMh: 0, otMh: 0 };
   const gaps = [[tm(su.lunchStart), tm(su.lunchEnd)], ...(su.breaks || []).map((x) => [tm(x.start), tm(x.end)])];
   return { mp, normalMh: (mp * span(a, Math.min(b, otM), gaps)) / 60, otMh: (mp * span(Math.max(a, otM), b, gaps)) / 60 };
@@ -41,7 +42,7 @@ export function labourCost({ days = [], ids = [], setup = {}, manpower = [], wag
     let src, mp, normalMh, otMh, cost, wageCost = 0, otCost = 0;
     if (e && e.normalMh + e.otMh > 0) { src = 'Manpower entry'; mp = e.present || null; normalMh = e.normalMh; otMh = e.otMh; }
     else {
-      const m = morningMh(setup?.[k], otFrom);
+      const m = morningMh(setup?.[k], otFrom, num(L?.lastScanMin));
       if (m) { src = 'Morning entry'; mp = m.mp; normalMh = m.normalMh; otMh = m.otMh; }
       else { src = 'Std manpower'; mp = num(stdMp[l]) || null; normalMh = (num(stdMp[l]) * num(L.total?.plannedMin)) / 60; otMh = 0; }
     }

@@ -423,7 +423,7 @@ export function oleDayLines({ lines, settings, entries = {}, days = {}, setups =
       const c = masterTargetOf(id, m, date);
       if (c) { tg = { ...tg, [String(m.mmId)]: { cycle: c, model: m.model, company: m.company || '', method: 'D', from: 'master' } }; }
     }
-    out[id] = { line: id, name: l.name || `Line ${id}`, ok: true, backup: l.backup || null, mp: mpOfDay(setup), stdMp: Number(CFG.stdMp?.[id]) || null, mpFactor, ...oleLineDay({ hours: g[date] || [], targets: tg, entries: ent, nowMin: nm, dayOff: days?.[`${date}|${id}`] || null, shift: shiftOfDay(setups, date, id, settings?.[id]?.shift || null), mpFactor, endMin: lastScans?.[`${date}|${id}`] ?? lastMin, startMin: firstMin }) };   // the morning entry of that day, else the master
+    out[id] = { line: id, name: l.name || `Line ${id}`, ok: true, backup: l.backup || null, firstScanMin: firstMin, lastScanMin: lastMin, mp: mpOfDay(setup), stdMp: Number(CFG.stdMp?.[id]) || null, mpFactor, ...oleLineDay({ hours: g[date] || [], targets: tg, entries: ent, nowMin: nm, dayOff: days?.[`${date}|${id}`] || null, shift: shiftOfDay(setups, date, id, settings?.[id]?.shift || null), mpFactor, endMin: lastScans?.[`${date}|${id}`] ?? lastMin, startMin: firstMin }) };   // the morning entry of that day, else the master
   }
   return out;
 }

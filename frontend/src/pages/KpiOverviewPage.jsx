@@ -137,20 +137,29 @@ function AreaCard({ g, i, kpis, V, setup, onOpen, tall = false }) {
           const has = v?.value != null && Number.isFinite(v.value) && !r.held;
           const col = !has ? '#94A3B8' : sk === 'none' ? '#1F3864' : STATUS[sk].text;
           const dotC = !has ? (r.key === 'hw' ? '#7C3AED' : r.key === 'dev' ? '#EA580C' : r.key === 'pend' ? '#D97706' : '#CBD5E1') : sk === 'none' ? '#2563EB' : STATUS[sk].bar;
-          const valTxt = has ? `${fmtKpi(v.value, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : r.key === 'hw' ? 'HW' : r.key === 'dev' ? 'Dev' : r.key === 'pend' ? 'Pending' : '—';
+          const numTxt = has ? fmtKpi(v.value, k.unit) : '';
+          const uTxt = has ? (unitText(k.unit) || '').replace(/^₹\s*\/\s*/, '/') : '';
+          const valTxt = has ? `${fmtKpi(v.value, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : r.key === 'hw' ? 'Hardware' : r.key === 'dev' ? 'In dev' : r.key === 'pend' ? 'Pending' : '—';
           const f = has ? towards(v.value, kpiSetupOf(setup, k.id).target, k.better) : null;
           return (
             <li key={k.id} className="flex flex-col justify-center border-b border-slate-100 py-1 last:border-b-0" style={tall ? { flex: '1 1 0', maxHeight: 84 } : undefined}>
               {tall ? (<>
-                {/* 15-12-2026 (plant: "text na cut ho"): the big screen — the whole name, the value under it with its bar */}
-                <span className="flex items-start gap-1.5">
-                  <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: dotC }} />
-                  <span className="min-w-0 flex-1 text-fs-13 font-semibold leading-tight text-slate-700" title={k.name}>{k.name}</span>
+                {/* 15-12-2026 (plant: "standard nahi lag raha"): one row — name left (2 lines max), value right, unit small; bar under */}
+                <span className="flex items-center gap-2">
+                  <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: dotC }} />
+                  <span className="min-w-0 flex-1 text-fs-13 font-semibold leading-tight text-slate-700" title={k.name} style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{k.name}</span>
+                  {has ? (
+                    <span className="shrink-0 text-right leading-none" style={{ whiteSpace: 'nowrap' }}>
+                      <span className="font-mono text-fs-16 font-extrabold tabular-nums" style={{ color: col }}>{numTxt}</span>
+                      {uTxt && <span className="ml-0.5 text-fs-11 font-semibold text-slate-400">{uTxt}</span>}
+                    </span>
+                  ) : valTxt === '—' ? (
+                    <span className="shrink-0 text-fs-14 font-bold text-slate-300">—</span>
+                  ) : (
+                    <span className="shrink-0 rounded px-1.5 py-0.5 text-fs-10 font-bold uppercase" style={{ color: dotC, background: `${dotC}14`, border: `1px solid ${dotC}40`, letterSpacing: '.04em' }}>{valTxt}</span>
+                  )}
                 </span>
-                <span className="mt-0.5 flex items-center gap-2 pl-3">
-                  <span aria-hidden className="block h-1 flex-1 overflow-hidden rounded-full" style={{ background: f != null ? '#EEF2F7' : 'transparent' }}>{f != null && <span className="block h-full rounded-full" style={{ width: `${Math.max(3, Math.round(f * 100))}%`, background: STATUS[sk].bar }} />}</span>
-                  <span className="shrink-0 font-mono text-fs-17 font-extrabold leading-5 tabular-nums" style={{ color: col }}>{valTxt}</span>
-                </span>
+                <span aria-hidden className="mt-1.5 block h-1 overflow-hidden rounded-full" style={{ marginLeft: 14, background: f != null ? '#EEF2F7' : 'transparent' }}>{f != null && <span className="block h-full rounded-full" style={{ width: `${Math.max(3, Math.round(f * 100))}%`, background: STATUS[sk].bar }} />}</span>
               </>) : (
                 <span className="flex items-center gap-1.5">
                   <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: dotC }} />

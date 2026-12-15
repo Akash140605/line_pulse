@@ -90,9 +90,11 @@ export default function AttendOtPage({ mode = 'absent' }) {
         planned: r?.planned ?? std ?? m?.mp ?? '', present: r?.present ?? m?.mp ?? '',
         normalHrs: r?.normalHrs ?? (m?.normalHrs != null ? Math.round(m.normalHrs * 10) / 10 : ''),
         // no entry: the OT of the Morning entry (everybody at open stays from the OT time to the shift close)
-        otPeople: otP ?? (!r && m?.otHrs > 0 ? m.mp : ''),
-        otPer: otP > 0 && num(r?.otHrs) != null ? Math.round((r.otHrs / otP) * 100) / 100 : !r && m?.otHrs > 0 ? Math.round((m.otHrs / m.mp) * 100) / 100 : '',
-        otHrs: r?.otHrs ?? (!r && m?.otHrs > 0 ? Math.round(m.otHrs * 10) / 10 : ''), src: r ? 'saved' : m ? `${setup[`${date}|${l}`] ? 'Morning entry' : 'std manpower'}${lastMinOf(date, l) != null ? ` · last scan ${hhmmOf(lastMinOf(date, l))}` : ' · no scan yet'}` : '',
+        // 15-12-2026 (plant: "OT sabki hota hai — line 5:30 ke baad jab band hoti tab tak sabki OT lagti hai"): every person
+        // present is on OT from the OT time to the line's last scan
+        otPeople: otP ?? (!r && m ? m.mp : ''),
+        otPer: otP > 0 && num(r?.otHrs) != null ? Math.round((r.otHrs / otP) * 100) / 100 : !r && m ? Math.round(((m.otHrs || 0) / m.mp) * 100) / 100 : '',
+        otHrs: r?.otHrs ?? (!r && m?.otHrs > 0 ? Math.round(m.otHrs * 10) / 10 : ''), src: r ? 'saved' : m ? `${setup[`${date}|${l}`] ? 'Morning entry' : 'std manpower'}${lastMinOf(date, l) != null ? ` · last scan ${hhmmOf(lastMinOf(date, l))}${lastMinOf(date, l) > tm(otFrom) ? ` · OT ${otFrom} → ${hhmmOf(lastMinOf(date, l))}` : ` · OT starts ${otFrom}`}` : ' · no scan yet'}` : '',
       };
     }
     setForm(f);

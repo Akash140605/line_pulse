@@ -3,6 +3,7 @@ import { CheckCircle2, XCircle, Play, Plus, Save, Trash2, Download, BookOpen, Cl
 import { api } from '../api';
 import { PASS_PCT, QUIZ_N, pickQuestions, starterBank } from '../utils/skillQuiz';
 import { BALL_TEXT } from '../utils/skillMatrix';
+import { hiOf } from '../utils/skillQuizHi';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 
 /**
@@ -20,6 +21,10 @@ const dmyt = (s) => (s ? `${s.slice(8, 10)}-${s.slice(5, 7)}-${s.slice(0, 4)} ${
 
 export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
   const [part, setPart] = useState('take');
+  // 15-12-2026 (plant: "quiz ko Hindi English dono language me karo"): both languages, or one
+  const [lang, setLang] = useState(() => { try { return localStorage.getItem('lp.quizLang') || 'both'; } catch { return 'both'; } });
+  const setL = (v) => { setLang(v); try { localStorage.setItem('lp.quizLang', v); } catch { /* private mode */ } };
+  const T = (en, hi) => (lang === 'hi' && hi ? <span lang="hi">{hi}</span> : lang === 'en' || !hi ? en : <>{en}<span lang="hi" className="mt-0.5 block font-normal text-slate-600">{hi}</span></>);
   const bank = doc?.quiz?.[mid]?.bank || {};
   const results = (doc?.quiz?.results || []).filter((r) => r.mid === mid);
   const skills = m?.skills || [];
@@ -35,7 +40,7 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
     const list = bank[sk] || [];
     if (!emp || !sk) { setMsg('Choose the person and the skill'); return; }
     if (!list.length) { setMsg('This skill has no questions yet — Question bank'); return; }
-    setQs(pickQuestions(list, QUIZ_N).map((q) => ({ id: q.id, q: q.q, opts: q.opts, order: shuffle(q.opts.map((_, i) => i)) })));
+    setQs(pickQuestions(list, QUIZ_N).map((q) => ({ id: q.id, q: q.q, opts: q.opts, hi: hiOf(q), order: shuffle(q.opts.map((_, i) => i)) })));
     setAns({}); setRes(null); setMsg('');
   };
   const submit = async () => {
@@ -82,7 +87,10 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
     <div className="flex flex-col gap-3" data-testid="skill-quiz">
       <div className={`${card} flex flex-wrap items-center gap-2`}>
         {tabBtn('take', 'Take a quiz', Play)}{tabBtn('results', `Results · ${results.length}`, ListOrdered)}{canEdit && tabBtn('bank', `Question bank · ${nQ}`, BookOpen)}
-        <span className="ml-auto text-fs-12 text-slate-500">{QUIZ_N} questions a quiz · pass {PASS_PCT}% or more</span>
+        <span className="ml-auto inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Language">
+          {[['both', 'English + हिंदी'], ['en', 'English'], ['hi', 'हिंदी']].map(([k, l]) => <button key={k} type="button" aria-pressed={lang === k} onClick={() => setL(k)} className={`h-9 px-3 text-fs-12 font-bold ${lang === k ? 'text-white' : 'bg-white text-slate-700'}`} style={lang === k ? { background: '#1F3864' } : undefined} data-testid={`quiz-lang-${k}`}>{l}</button>)}
+        </span>
+        <span className="text-fs-12 text-slate-500">{QUIZ_N} questions · pass {PASS_PCT}% <span lang="hi">({QUIZ_N} सवाल · पास {PASS_PCT}%)</span></span>
       </div>
       {msg && <p role="status" className="text-fs-13 font-semibold text-amber-800">{msg}</p>}
 
@@ -98,11 +106,11 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
               <button type="button" onClick={() => setQs(null)} className="ml-auto text-fs-12 font-bold text-slate-600 underline">Cancel</button></div>
             {qs.map((q, i) => (
               <fieldset key={q.id} className="rounded-lg border border-slate-200 p-3" data-testid={`quiz-q-${i}`}>
-                <legend className="px-1 text-fs-14 font-bold text-slate-800" style={{ textTransform: "none" }}>{i + 1}. {q.q}</legend>
+                <legend className="px-1 text-fs-14 font-bold text-slate-800" style={{ textTransform: "none" }}>{i + 1}. {T(q.q, q.hi.q)}</legend>
                 <div className="mt-1 grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))' }}>
                   {q.order.map((oi) => (
                     <label key={oi} className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-fs-13 ${ans[q.id] === oi ? 'border-sky-500 bg-sky-50' : 'border-slate-200 hover:bg-slate-50'}`}>
-                      <input type="radio" name={q.id} checked={ans[q.id] === oi} onChange={() => setAns((a) => ({ ...a, [q.id]: oi }))} className="mt-0.5" />{q.opts[oi]}
+                      <input type="radio" name={q.id} checked={ans[q.id] === oi} onChange={() => setAns((a) => ({ ...a, [q.id]: oi }))} className="mt-0.5" /><span>{T(q.opts[oi], q.hi.opts[oi])}</span>
                     </label>))}
                 </div>
               </fieldset>))}
@@ -112,6 +120,7 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
             {res.pass ? <CheckCircle2 size={44} className="text-emerald-600" aria-hidden /> : <XCircle size={44} className="text-red-600" aria-hidden />}
             <b className="font-mono text-[40px] leading-none" style={{ color: res.pass ? '#15803D' : '#B91C1C' }}>{res.pct}%</b>
             <span className="text-fs-15 font-bold">{res.right} of {res.n} right · {res.pass ? 'PASS' : `FAIL (pass is ${PASS_PCT}%)`}</span>
+            <span lang="hi" className="text-fs-14 font-semibold text-slate-700">{res.n} में से {res.right} सही · {res.pass ? 'पास' : `फेल (पास ${PASS_PCT}% पर)`}</span>
             <span className="text-fs-13 text-slate-600">{res.empName} · {res.skillName}</span>
             {res.pass && canEdit && onRaise && (() => { const cur = Number(person?.pres?.[sk] ?? 0); return cur < 3 ? <button type="button" onClick={() => onRaise(emp, sk, 3)} className="mt-1 inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }} data-testid="quiz-raise">Raise {skillName} to “{BALL_TEXT[3]}”</button> : null; })()}
             <div className="mt-2 flex gap-2"><button type="button" onClick={start} className="h-10 rounded-lg border border-slate-300 px-4 text-fs-13 font-bold text-slate-700">Again</button><button type="button" onClick={() => { setQs(null); setRes(null); setEmp(''); }} className="h-10 rounded-lg px-4 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }}>Next person</button></div>
@@ -150,13 +159,19 @@ export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
             {editList.map((q, i) => (
               <div key={q.id || i} className="rounded-lg border border-slate-200 p-2.5">
                 <div className="flex items-start gap-2"><span className="mt-2 font-mono text-fs-12 text-slate-400">{i + 1}</span>
-                  <textarea value={q.q} onChange={(e) => setQ(i, (x) => ({ ...x, q: e.target.value }))} rows={2} className="min-h-[44px] flex-1 rounded-lg border border-slate-300 px-2 py-1 text-fs-13" aria-label={`Question ${i + 1}`} placeholder="Question" />
+                  <div className="flex flex-1 flex-col gap-1">
+                    <textarea value={q.q} onChange={(e) => setQ(i, (x) => ({ ...x, q: e.target.value }))} rows={2} className="min-h-[44px] rounded-lg border border-slate-300 px-2 py-1 text-fs-13" aria-label={`Question ${i + 1}`} placeholder="Question (English)" />
+                    <textarea lang="hi" value={q.qHi ?? hiOf(q).q} onChange={(e) => setQ(i, (x) => ({ ...x, qHi: e.target.value }))} rows={2} className="min-h-[44px] rounded-lg border border-slate-300 px-2 py-1 text-fs-13" aria-label={`Question ${i + 1} Hindi`} placeholder="सवाल (हिंदी)" />
+                  </div>
                   <button type="button" onClick={() => setEdit(editList.filter((_, j) => j !== i))} className="mt-1 text-red-700" aria-label={`Remove question ${i + 1}`}><Trash2 size={16} /></button></div>
                 <div className="mt-1.5 grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' }}>
                   {[0, 1, 2, 3].map((oi) => (
                     <label key={oi} className="flex items-center gap-1.5 text-fs-12">
                       <input type="radio" name={`ans-${i}`} checked={Number(q.ans) === oi} onChange={() => setQ(i, (x) => ({ ...x, ans: oi }))} aria-label={`Right answer ${i + 1}.${oi + 1}`} title="the right answer" />
-                      <input value={q.opts[oi] || ''} onChange={(e) => setQ(i, (x) => { x.opts[oi] = e.target.value; return x; })} className="h-9 flex-1 rounded-md border border-slate-300 px-2" placeholder={`Option ${oi + 1}${oi > 1 ? ' (optional)' : ''}`} aria-label={`Option ${i + 1}.${oi + 1}`} />
+                      <span className="flex flex-1 flex-col gap-1">
+                        <input value={q.opts[oi] || ''} onChange={(e) => setQ(i, (x) => { x.opts[oi] = e.target.value; return x; })} className="h-9 rounded-md border border-slate-300 px-2" placeholder={`Option ${oi + 1}${oi > 1 ? ' (optional)' : ''}`} aria-label={`Option ${i + 1}.${oi + 1}`} />
+                        <input lang="hi" value={(q.optsHi || hiOf(q).opts)[oi] || ''} onChange={(e) => setQ(i, (x) => { const h = [...(x.optsHi || hiOf(x).opts)]; h[oi] = e.target.value; return { ...x, optsHi: h }; })} className="h-9 rounded-md border border-slate-300 px-2" placeholder={`विकल्प ${oi + 1} (हिंदी)`} aria-label={`Option ${i + 1}.${oi + 1} Hindi`} />
+                      </span>
                     </label>))}
                 </div>
               </div>))}

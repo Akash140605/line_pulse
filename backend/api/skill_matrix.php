@@ -124,7 +124,12 @@ if ($act === 'quizbank') {
         $opts = array_values(array_filter(array_map(fn($o) => $txt($o, 120), array_slice((array)($q['opts'] ?? []), 0, 4)), fn($o) => $o !== ''));
         if (count($opts) < 2) continue;
         $a = (int)($q['ans'] ?? 0); if ($a < 0 || $a >= count($opts)) $a = 0;
-        $qs[] = ['id' => $id($q['id'] ?? '') ?: ($sk . 'q' . substr(md5($t . $i . microtime()), 0, 6)), 'q' => $t, 'opts' => $opts, 'ans' => $a];
+        $row = ['id' => $id($q['id'] ?? '') ?: ($sk . 'q' . substr(md5($t . $i . microtime()), 0, 6)), 'q' => $t, 'opts' => $opts, 'ans' => $a];
+        // 15-12-2026: the Hindi of the question and of its options (optional)
+        if (($h = $txt($q['qHi'] ?? '', 300)) !== '') $row['qHi'] = $h;
+        $oh = array_map(fn($o) => $txt($o, 120), array_slice((array)($q['optsHi'] ?? []), 0, count($opts)));
+        if (array_filter($oh, fn($o) => $o !== '')) $row['optsHi'] = $oh;
+        $qs[] = $row;
     }
     $send(store_update('skill_matrix', function (array $d) use ($mid, $sk, $qs, $who, $now) {
         $d['quiz'] = is_array($d['quiz'] ?? null) ? $d['quiz'] : [];

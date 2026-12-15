@@ -8,6 +8,11 @@
  * GET                                   → { ok, doc }
  * POST { action: 'save', matrix }        → admin, or a management login that fills entries (oleEdit)
  * POST { action: 'delete', id }          → admin
+ * 15-12-2026 (plant: "skill compliance me quiz daal do"): quiz = { mid: { bank: { skillK: [{ id, q, opts: [2..4], ans }] } },
+ *   results: [{ id, at, by, mid, skill, skillName, emp, empName, code, n, right, pct, pass }] }
+ * POST { action: 'quizbank', mid, skill, questions }  → admin / entry login: the questions of one skill
+ * POST { action: 'quizresult', mid, skill, emp, answers: { qid: optionIndex } } → any login: marked here, kept
+ * GET for a login that cannot edit: the right answers are left out of the bank
  */
 declare(strict_types=1);
 ini_set('display_errors', '0');
@@ -20,11 +25,49 @@ $body = store_begin();
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 $send = function (array $doc) { echo json_encode(['ok' => true, 'doc' => $doc + ['matrices' => [], 'log' => []]], JSON_UNESCAPED_UNICODE); exit; };
-if ($body === null) $send(store_read('skill_matrix'));
-
 $role = (string)($me['role'] ?? '');
 $isAdmin = $role === 'admin';
-if (!$isAdmin && !($role === 'management' && !empty($me['oleEdit']))) store_fail(403, 'Only the admin or a login that fills entries can change the skill matrix.');
+$canEdit = $isAdmin || ($role === 'management' && !empty($me['oleEdit']));
+if ($body === null) {
+    $d = store_read('skill_matrix');
+    if (!$canEdit) foreach ((array)($d['quiz'] ?? []) as $qm => $qx) if (is_array($qx['bank'] ?? null)) foreach ($qx['bank'] as $sk => $list) foreach ((array)$list as $i => $q) unset($d['quiz'][$qm]['bank'][$sk][$i]['ans']);
+    $send($d);
+}
+$PASS = 80;
+if ((string)($body['action'] ?? '') === 'quizresult') {   // any login (an operator takes the quiz on the supervisor's screen)
+    $txt0 = fn($v, int $max) => mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F<>]+/u', ' ', strip_tags((string)$v))), 0, $max);
+    $mid = preg_match('/^[A-Za-z0-9_-]{1,40}$/', (string)($body['mid'] ?? '')) ? (string)$body['mid'] : store_fail(400, 'matrix missing');
+    $sk = preg_match('/^[A-Za-z0-9_-]{1,40}$/', (string)($body['skill'] ?? '')) ? (string)$body['skill'] : store_fail(400, 'skill missing');
+    $eid = preg_match('/^[A-Za-z0-9_-]{1,40}$/', (string)($body['emp'] ?? '')) ? (string)$body['emp'] : store_fail(400, 'person missing');
+    $ans = is_array($body['answers'] ?? null) ? $body['answers'] : [];
+    $who0 = (string)($me['user'] ?? '');
+    $now0 = ems_now();
+    // checked and marked on the stored bank first (nothing is thrown inside the store update)
+    $d0 = store_read('skill_matrix');
+    $m = $d0['matrices'][$mid] ?? null; if (!$m) store_fail(404, 'Skill matrix not found');
+    $emp = null; foreach ($m['emps'] ?? [] as $e) if (($e['id'] ?? '') === $eid) $emp = $e;
+    $skill = null; foreach ($m['skills'] ?? [] as $x) if (($x['k'] ?? '') === $sk) $skill = $x;
+    if (!$emp || !$skill) store_fail(404, 'Person or skill not found');
+    $bank = []; foreach ((array)($d0['quiz'][$mid]['bank'][$sk] ?? []) as $q) $bank[(string)$q['id']] = $q;
+    $n = 0; $right = 0; $wrong = [];
+    foreach (array_slice($ans, 0, 20, true) as $qid => $pick) { if (!isset($bank[(string)$qid])) continue; $n++; if ((int)$pick === (int)$bank[(string)$qid]['ans']) $right++; else $wrong[] = (string)$qid; }
+    if ($n === 0) store_fail(400, 'No answer to mark');
+    $pct = (int)round($right / $n * 100);
+    $r = ['id' => substr(md5($mid . $sk . $eid . microtime()), 0, 12), 'at' => $now0, 'by' => $who0, 'mid' => $mid, 'skill' => $sk, 'skillName' => $txt0($skill['name'] ?? $sk, 40),
+        'emp' => $eid, 'empName' => $txt0($emp['name'] ?? '', 60), 'code' => $txt0($emp['code'] ?? '', 20), 'n' => $n, 'right' => $right, 'pct' => $pct, 'pass' => $pct >= $PASS, 'wrong' => $wrong];
+    $out = store_update('skill_matrix', function (array $d) use ($r) {
+        $d['quiz'] = is_array($d['quiz'] ?? null) ? $d['quiz'] : [];
+        $res = is_array($d['quiz']['results'] ?? null) ? $d['quiz']['results'] : [];
+        array_unshift($res, $r);
+        $d['quiz']['results'] = array_slice($res, 0, 3000);
+        return $d;
+    });
+    $out['lastQuiz'] = $r;
+    $last = $out['lastQuiz'] ?? null;
+    if (!$canEdit) foreach ((array)($out['quiz'] ?? []) as $qm => $qx) if (is_array($qx['bank'] ?? null)) foreach ($qx['bank'] as $sk2 => $list) foreach ((array)$list as $i => $q) unset($out['quiz'][$qm]['bank'][$sk2][$i]['ans']);
+    echo json_encode(['ok' => true, 'result' => $last, 'doc' => $out + ['matrices' => [], 'log' => []]], JSON_UNESCAPED_UNICODE); exit;
+}
+if (!$canEdit) store_fail(403, 'Only the admin or a login that fills entries can change the skill matrix.');
 $who = (string)($me['user'] ?? 'admin');
 $now = ems_now();
 $txt = fn($v, int $max) => mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F<>]+/u', ' ', strip_tags((string)$v))), 0, $max);
@@ -68,6 +111,27 @@ if ($act === 'save') {
         $d['matrices'][$mid] = $clean;
         $log = is_array($d['log'] ?? null) ? $d['log'] : [];
         array_unshift($log, ['at' => $now, 'by' => $who, 'matrix' => $mid, 'what' => mb_substr((string)($body['what'] ?? 'saved'), 0, 200)]);
+        $d['log'] = array_slice($log, 0, 300);
+        return $d;
+    }));
+}
+if ($act === 'quizbank') {
+    $mid = $id($body['mid'] ?? '') ?: store_fail(400, 'matrix missing');
+    $sk = $id($body['skill'] ?? '') ?: store_fail(400, 'skill missing');
+    $qs = [];
+    foreach (array_slice((array)($body['questions'] ?? []), 0, 60) as $i => $q) {
+        $t = $txt($q['q'] ?? '', 300); if ($t === '') continue;
+        $opts = array_values(array_filter(array_map(fn($o) => $txt($o, 120), array_slice((array)($q['opts'] ?? []), 0, 4)), fn($o) => $o !== ''));
+        if (count($opts) < 2) continue;
+        $a = (int)($q['ans'] ?? 0); if ($a < 0 || $a >= count($opts)) $a = 0;
+        $qs[] = ['id' => $id($q['id'] ?? '') ?: ($sk . 'q' . substr(md5($t . $i . microtime()), 0, 6)), 'q' => $t, 'opts' => $opts, 'ans' => $a];
+    }
+    $send(store_update('skill_matrix', function (array $d) use ($mid, $sk, $qs, $who, $now) {
+        $d['quiz'] = is_array($d['quiz'] ?? null) ? $d['quiz'] : [];
+        $d['quiz'][$mid] = is_array($d['quiz'][$mid] ?? null) ? $d['quiz'][$mid] : ['bank' => []];
+        $d['quiz'][$mid]['bank'][$sk] = $qs;
+        $log = is_array($d['log'] ?? null) ? $d['log'] : [];
+        array_unshift($log, ['at' => $now, 'by' => $who, 'matrix' => $mid, 'what' => 'quiz questions of ' . $sk . ': ' . count($qs)]);
         $d['log'] = array_slice($log, 0, 300);
         return $d;
     }));

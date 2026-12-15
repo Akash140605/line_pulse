@@ -1,0 +1,169 @@
+import React, { useMemo, useState } from 'react';
+import { CheckCircle2, XCircle, Play, Plus, Save, Trash2, Download, BookOpen, ClipboardCheck, ListOrdered } from 'lucide-react';
+import { api } from '../api';
+import { PASS_PCT, QUIZ_N, pickQuestions, starterBank } from '../utils/skillQuiz';
+import { BALL_TEXT } from '../utils/skillMatrix';
+import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
+
+/**
+ * Skill quiz (15-12-2026, plant: "skill compliance me quiz daal do") — the Quiz tab of Skill compliance:
+ *   Take a quiz      person + skill → 5 questions (options in a mixed order) → marked on the server → pass ≥ 80 %
+ *                    (an editor can then raise the person's present level of that skill)
+ *   Question bank    the questions of every skill (admin / entry login); a starter bank for the Quality matrix
+ *   Results          every quiz taken, filters, Excel
+ */
+const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
+const lbl = 'block text-fs-11 font-bold uppercase text-slate-500';
+const inp = 'h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-fs-14';
+const shuffle = (a) => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+const dmyt = (s) => (s ? `${s.slice(8, 10)}-${s.slice(5, 7)}-${s.slice(0, 4)} ${s.slice(11, 16)}` : '');
+
+export default function SkillQuiz({ doc, m, mid, canEdit, setDoc, onRaise }) {
+  const [part, setPart] = useState('take');
+  const bank = doc?.quiz?.[mid]?.bank || {};
+  const results = (doc?.quiz?.results || []).filter((r) => r.mid === mid);
+  const skills = m?.skills || [];
+  const emps = m?.emps || [];
+  const [emp, setEmp] = useState('');
+  const [sk, setSk] = useState('');
+  const [qs, setQs] = useState(null);      // the quiz on the screen: [{ id, q, order: [option index] }]
+  const [ans, setAns] = useState({});
+  const [res, setRes] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const start = () => {
+    const list = bank[sk] || [];
+    if (!emp || !sk) { setMsg('Choose the person and the skill'); return; }
+    if (!list.length) { setMsg('This skill has no questions yet — Question bank'); return; }
+    setQs(pickQuestions(list, QUIZ_N).map((q) => ({ id: q.id, q: q.q, opts: q.opts, order: shuffle(q.opts.map((_, i) => i)) })));
+    setAns({}); setRes(null); setMsg('');
+  };
+  const submit = async () => {
+    if (qs.some((q) => ans[q.id] == null)) { setMsg('Answer every question'); return; }
+    setBusy(true); setMsg('');
+    try { const j = await api.skillMatrixPost({ action: 'quizresult', mid, skill: sk, emp, answers: ans }); setRes(j.result); if (j.doc) setDoc(j.doc); } catch (e) { setMsg(`Not saved: ${e.message}`); }
+    setBusy(false);
+  };
+  const person = emps.find((e) => e.id === emp);
+  const skillName = skills.find((s) => s.k === sk)?.name || '';
+
+  // question bank (editor)
+  const [bsk, setBsk] = useState(skills[0]?.k || '');
+  const [edit, setEdit] = useState(null);   // the questions of bsk being edited
+  const editList = edit ?? (bank[bsk] || []);
+  const setQ = (i, f) => setEdit(editList.map((q, j) => (j === i ? f({ ...q, opts: [...q.opts] }) : q)));
+  const saveBank = async (skill = bsk, list = editList) => {
+    setBusy(true); setMsg('');
+    try { const j = await api.skillMatrixPost({ action: 'quizbank', mid, skill, questions: list }); setDoc(j.doc); setEdit(null); setMsg(`Saved · ${list.length} questions`); } catch (e) { setMsg(`Not saved: ${e.message}`); }
+    setBusy(false);
+  };
+  const loadStarter = async () => {
+    const sb = starterBank(skills);
+    const keys = Object.keys(sb).filter((k) => !(bank[k] || []).length);
+    if (!keys.length) { setMsg('Every skill with a starter set has questions already'); return; }
+    setBusy(true);
+    try { let j = null; for (const k of keys) j = await api.skillMatrixPost({ action: 'quizbank', mid, skill: k, questions: sb[k] }); if (j) setDoc(j.doc); setMsg(`Starter questions loaded for ${keys.length} skills — check them and change to your standard`); } catch (e) { setMsg(`Not saved: ${e.message}`); }
+    setBusy(false);
+  };
+
+  // results
+  const [rf, setRf] = useState({ emp: '', skill: '' });
+  const shown = results.filter((r) => (!rf.emp || r.emp === rf.emp) && (!rf.skill || r.skill === rf.skill));
+  const best = useMemo(() => { const o = {}; for (const r of results) { const k = `${r.emp}|${r.skill}`; if (!o[k] || r.pct > o[k].pct) o[k] = r; } return o; }, [results]);
+  const excel = () => {
+    const H = (v) => ({ v, s: 'hprHead' }), C = (v) => ({ v: v ?? '', s: 'hprText' });
+    downloadXlsx(buildXlsx([{ name: 'Quiz results', freezeRow: 1, cols: [18, 24, 12, 18, 8, 8, 8, 8, 14].map((width) => ({ width })),
+      rows: [['Date', 'Person', 'Code', 'Skill', 'Questions', 'Right', 'Score %', 'Result', 'By'].map(H), ...shown.map((r) => [dmyt(r.at), r.empName, r.code, r.skillName, r.n, r.right, r.pct, r.pass ? 'Pass' : 'Fail', r.by].map(C))] }]), `Skill_quiz_${m?.name || mid}.xlsx`);
+  };
+  const tabBtn = (k, l, I) => <button key={k} type="button" onClick={() => setPart(k)} aria-pressed={part === k} className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold ${part === k ? 'text-white' : 'border border-slate-300 bg-white text-slate-700'}`} style={part === k ? { background: '#1F3864' } : undefined} data-testid={`quiz-part-${k}`}><I size={14} aria-hidden />{l}</button>;
+  const nQ = Object.values(bank).reduce((a, l) => a + (l?.length || 0), 0);
+
+  return (
+    <div className="flex flex-col gap-3" data-testid="skill-quiz">
+      <div className={`${card} flex flex-wrap items-center gap-2`}>
+        {tabBtn('take', 'Take a quiz', Play)}{tabBtn('results', `Results · ${results.length}`, ListOrdered)}{canEdit && tabBtn('bank', `Question bank · ${nQ}`, BookOpen)}
+        <span className="ml-auto text-fs-12 text-slate-500">{QUIZ_N} questions a quiz · pass {PASS_PCT}% or more</span>
+      </div>
+      {msg && <p role="status" className="text-fs-13 font-semibold text-amber-800">{msg}</p>}
+
+      {part === 'take' && (
+        <div className={card}>
+          {!qs && (<div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-[200px] flex-1"><span className={lbl}>Person</span><select value={emp} onChange={(e) => setEmp(e.target.value)} className={inp} aria-label="Person" data-testid="quiz-emp"><option value="">Choose…</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.name}{e.code ? ` · ${e.code}` : ''}</option>)}</select></label>
+            <label className="min-w-[200px] flex-1"><span className={lbl}>Skill</span><select value={sk} onChange={(e) => setSk(e.target.value)} className={inp} aria-label="Skill" data-testid="quiz-skill"><option value="">Choose…</option>{skills.map((s) => <option key={s.k} value={s.k}>{s.name} · {(bank[s.k] || []).length} questions</option>)}</select></label>
+            <button type="button" onClick={start} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-fs-14 font-bold text-white" style={{ background: '#1F3864' }} data-testid="quiz-start"><Play size={15} /> Start quiz</button>
+          </div>)}
+          {qs && !res && (<div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-baseline gap-2"><b className="text-fs-15 text-[#1F3864]">{person?.name} · {skillName}</b><span className="text-fs-12 text-slate-500">{Object.keys(ans).length} of {qs.length} answered</span>
+              <button type="button" onClick={() => setQs(null)} className="ml-auto text-fs-12 font-bold text-slate-600 underline">Cancel</button></div>
+            {qs.map((q, i) => (
+              <fieldset key={q.id} className="rounded-lg border border-slate-200 p-3" data-testid={`quiz-q-${i}`}>
+                <legend className="px-1 text-fs-14 font-bold text-slate-800" style={{ textTransform: "none" }}>{i + 1}. {q.q}</legend>
+                <div className="mt-1 grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))' }}>
+                  {q.order.map((oi) => (
+                    <label key={oi} className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-fs-13 ${ans[q.id] === oi ? 'border-sky-500 bg-sky-50' : 'border-slate-200 hover:bg-slate-50'}`}>
+                      <input type="radio" name={q.id} checked={ans[q.id] === oi} onChange={() => setAns((a) => ({ ...a, [q.id]: oi }))} className="mt-0.5" />{q.opts[oi]}
+                    </label>))}
+                </div>
+              </fieldset>))}
+            <button type="button" disabled={busy} onClick={submit} className="inline-flex h-11 items-center justify-center gap-1.5 self-end rounded-lg px-5 text-fs-14 font-bold text-white disabled:opacity-50" style={{ background: '#15803D' }} data-testid="quiz-submit"><ClipboardCheck size={16} /> Submit</button>
+          </div>)}
+          {res && (<div className="flex flex-col items-center gap-2 py-4 text-center" data-testid="quiz-result">
+            {res.pass ? <CheckCircle2 size={44} className="text-emerald-600" aria-hidden /> : <XCircle size={44} className="text-red-600" aria-hidden />}
+            <b className="font-mono text-[40px] leading-none" style={{ color: res.pass ? '#15803D' : '#B91C1C' }}>{res.pct}%</b>
+            <span className="text-fs-15 font-bold">{res.right} of {res.n} right · {res.pass ? 'PASS' : `FAIL (pass is ${PASS_PCT}%)`}</span>
+            <span className="text-fs-13 text-slate-600">{res.empName} · {res.skillName}</span>
+            {res.pass && canEdit && onRaise && (() => { const cur = Number(person?.pres?.[sk] ?? 0); return cur < 3 ? <button type="button" onClick={() => onRaise(emp, sk, 3)} className="mt-1 inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }} data-testid="quiz-raise">Raise {skillName} to “{BALL_TEXT[3]}”</button> : null; })()}
+            <div className="mt-2 flex gap-2"><button type="button" onClick={start} className="h-10 rounded-lg border border-slate-300 px-4 text-fs-13 font-bold text-slate-700">Again</button><button type="button" onClick={() => { setQs(null); setRes(null); setEmp(''); }} className="h-10 rounded-lg px-4 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }}>Next person</button></div>
+          </div>)}
+        </div>)}
+
+      {part === 'results' && (
+        <div className={card}>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-[180px]"><span className={lbl}>Person</span><select value={rf.emp} onChange={(e) => setRf({ ...rf, emp: e.target.value })} className={inp} aria-label="Result person"><option value="">Everybody</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
+            <label className="min-w-[160px]"><span className={lbl}>Skill</span><select value={rf.skill} onChange={(e) => setRf({ ...rf, skill: e.target.value })} className={inp} aria-label="Result skill"><option value="">Every skill</option>{skills.map((s) => <option key={s.k} value={s.k}>{s.name}</option>)}</select></label>
+            <button type="button" onClick={excel} disabled={!shown.length} data-lp-xl="keep" className="ml-auto inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700 disabled:opacity-40"><Download size={14} /> Excel</button>
+          </div>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full border-collapse" style={{ minWidth: 640 }} data-testid="quiz-results">
+              <thead><tr>{['Date', 'Person', 'Skill', 'Score', 'Result', 'Best'].map((h) => <th key={h} className="border border-slate-300 px-2 py-1.5 text-left text-fs-12 font-bold" style={{ background: '#1F3864', color: '#fff' }}>{h}</th>)}</tr></thead>
+              <tbody>{shown.slice(0, 300).map((r) => (
+                <tr key={r.id}><td className="border border-slate-200 px-2 py-1 font-mono text-fs-12">{dmyt(r.at)}</td><td className="border border-slate-200 px-2 py-1 text-fs-13 font-semibold">{r.empName}<span className="ml-1 text-fs-11 text-slate-500">{r.code}</span></td>
+                  <td className="border border-slate-200 px-2 py-1 text-fs-13">{r.skillName}</td><td className="border border-slate-200 px-2 py-1 text-right font-mono text-fs-13 font-bold">{r.pct}% <span className="font-normal text-slate-500">({r.right}/{r.n})</span></td>
+                  <td className="border border-slate-200 px-2 py-1 text-fs-12 font-bold" style={{ color: r.pass ? '#15803D' : '#B91C1C' }}>{r.pass ? 'Pass' : 'Fail'}</td>
+                  <td className="border border-slate-200 px-2 py-1 text-right font-mono text-fs-12">{best[`${r.emp}|${r.skill}`]?.pct}%</td></tr>))}
+                {!shown.length && <tr><td colSpan={6} className="border border-slate-200 px-2 py-2 text-fs-13 text-slate-500">No quiz taken yet.</td></tr>}</tbody>
+            </table>
+          </div>
+        </div>)}
+
+      {part === 'bank' && canEdit && (
+        <div className={card}>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-[200px]"><span className={lbl}>Skill</span><select value={bsk} onChange={(e) => { setBsk(e.target.value); setEdit(null); }} className={inp} aria-label="Bank skill" data-testid="bank-skill">{skills.map((s) => <option key={s.k} value={s.k}>{s.name} · {(bank[s.k] || []).length}</option>)}</select></label>
+            <button type="button" onClick={() => setEdit([...editList, { id: '', q: '', opts: ['', '', '', ''], ans: 0 }])} className="inline-flex h-10 items-center gap-1 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700" data-testid="bank-add"><Plus size={14} /> Question</button>
+            <button type="button" disabled={!edit || busy} onClick={() => saveBank()} className="inline-flex h-10 items-center gap-1 rounded-lg px-3 text-fs-13 font-bold text-white disabled:opacity-40" style={{ background: '#15803D' }} data-testid="bank-save"><Save size={14} /> Save</button>
+            {nQ === 0 && <button type="button" disabled={busy} onClick={loadStarter} className="ml-auto inline-flex h-10 items-center gap-1 rounded-lg px-3 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }} data-testid="bank-starter"><BookOpen size={14} /> Load starter questions</button>}
+          </div>
+          <div className="mt-3 flex flex-col gap-2">
+            {editList.map((q, i) => (
+              <div key={q.id || i} className="rounded-lg border border-slate-200 p-2.5">
+                <div className="flex items-start gap-2"><span className="mt-2 font-mono text-fs-12 text-slate-400">{i + 1}</span>
+                  <textarea value={q.q} onChange={(e) => setQ(i, (x) => ({ ...x, q: e.target.value }))} rows={2} className="min-h-[44px] flex-1 rounded-lg border border-slate-300 px-2 py-1 text-fs-13" aria-label={`Question ${i + 1}`} placeholder="Question" />
+                  <button type="button" onClick={() => setEdit(editList.filter((_, j) => j !== i))} className="mt-1 text-red-700" aria-label={`Remove question ${i + 1}`}><Trash2 size={16} /></button></div>
+                <div className="mt-1.5 grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' }}>
+                  {[0, 1, 2, 3].map((oi) => (
+                    <label key={oi} className="flex items-center gap-1.5 text-fs-12">
+                      <input type="radio" name={`ans-${i}`} checked={Number(q.ans) === oi} onChange={() => setQ(i, (x) => ({ ...x, ans: oi }))} aria-label={`Right answer ${i + 1}.${oi + 1}`} title="the right answer" />
+                      <input value={q.opts[oi] || ''} onChange={(e) => setQ(i, (x) => { x.opts[oi] = e.target.value; return x; })} className="h-9 flex-1 rounded-md border border-slate-300 px-2" placeholder={`Option ${oi + 1}${oi > 1 ? ' (optional)' : ''}`} aria-label={`Option ${i + 1}.${oi + 1}`} />
+                    </label>))}
+                </div>
+              </div>))}
+            {!editList.length && <p className="text-fs-13 text-slate-500">No question for this skill yet — + Question{nQ === 0 ? ', or Load starter questions' : ''}.</p>}
+            <p className="text-fs-11 text-slate-500">Tick the right answer of each question. The options are shown in a mixed order in the quiz; the answers are marked on the server and are not shown to a login that cannot edit.</p>
+          </div>
+        </div>)}
+    </div>
+  );
+}

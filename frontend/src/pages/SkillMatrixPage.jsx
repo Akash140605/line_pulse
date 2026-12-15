@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, GraduationCap, History, ListChecks, Pencil, Plus, Save, Trash2, Users, X } from 'lucide-react';
+import { Download, GraduationCap, History, ListChecks, Pencil, Plus, Save, Trash2, Users, X, HelpCircle } from 'lucide-react';
+import SkillQuiz from '../components/SkillQuiz';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { useAuth } from '../components/AuthGate';
@@ -123,7 +124,7 @@ export default function SkillMatrixPage() {
 
       {m && S && (<>
         <div role="tablist" aria-label="Part" className="sticky top-0 z-20 flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
-          {[['matrix', 'Matrix', <Users key="i" size={15} />], ['needs', `Training needs · ${S.gaps}`, <ListChecks key="i" size={15} />], ['history', 'Month record', <History key="i" size={15} />]].map(([k, l, ic]) => (
+          {[['matrix', 'Matrix', <Users key="i" size={15} />], ['needs', `Training needs · ${S.gaps}`, <ListChecks key="i" size={15} />], ['history', 'Month record', <History key="i" size={15} />], ['quiz', 'Quiz', <HelpCircle key="i" size={15} />]].map(([k, l, ic]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`skill-tab-${k}`}
               className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold ${tab === k ? 'bg-[#1F3864] text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{ic}{l}</button>))}
           <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -252,6 +253,8 @@ export default function SkillMatrixPage() {
           </table>
         </div>}
 
+        {tab === 'quiz' && <SkillQuiz doc={doc} m={mats[mid] || m} mid={mid} canEdit={canEdit} setDoc={setDoc}
+          onRaise={(eid, k, lvl) => { const mm = JSON.parse(JSON.stringify(mats[mid])); const e = mm.emps.find((x) => x.id === eid); if (!e) return; e.pres = { ...(e.pres || {}), [k]: Math.max(Number(e.pres?.[k] || 0), lvl) }; save(mm, `quiz passed: ${e.name} · ${mm.skills.find((x) => x.k === k)?.name || k} raised to ${lvl}`); }} />}
         {tab === 'history' && <div className={card}>
           <div className="mb-2 flex flex-wrap items-center gap-2"><b className="text-fs-14 text-[#1F3864]">Month record</b>
             <span className="text-fs-12 text-slate-500">keep this month's compliance, to see the trend month by month</span>

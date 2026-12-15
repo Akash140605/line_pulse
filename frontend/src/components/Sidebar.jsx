@@ -4,7 +4,7 @@ import DixonLogo, { DixonMark } from './DixonLogo';
 import CommandPalette from './CommandPalette';
 import { KPI_INSIDE } from './KpiNav';
 import { FOLDER_DEFAULT, RETIRED_PAGES } from '../utils/uiSettings';
-import { IndianRupee, UserCheck, GraduationCap, History, NotebookPen, Smartphone, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon } from 'lucide-react';
+import { IndianRupee, UserCheck, GraduationCap, History, NotebookPen, Smartphone, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon, UserX } from 'lucide-react';
 import { kpiSubs, KPI_PAGE_IDS } from '../utils/kpiCatalog';
 
 export const PAGES = [
@@ -36,7 +36,8 @@ export const PAGES = [
   { id: 'escsetup', label: 'Escalation matrix', icon: Siren, color: 'text-amber-300' },
   { id: 'mpwsys', label: 'Manpower system', icon: Users, color: 'text-sky-300' },
   { id: 'mphub', label: 'Manpower', icon: Users, color: 'text-orange-300' },
-  { id: 'otpage', label: 'Overtime (OT)', icon: Clock, color: 'text-orange-300' },   // 15-12-2026   // 15-12-2026: 6 manpower sub-tabs
+  { id: 'otpage', label: 'Overtime (OT)', icon: Clock, color: 'text-orange-300' },   // 15-12-2026
+  { id: 'abspage', label: 'Absenteeism', icon: UserX, color: 'text-orange-300' },   // 15-12-2026: 6 manpower sub-tabs
   { id: 'mpkpi', label: 'Manpower KPIs', icon: Users, color: 'text-sky-300' },   // 14-12-2026: all manpower KPIs
   { id: 'mpstation', label: 'Man / Station', icon: UserCheck, color: 'text-sky-300' },   // 14-12-2026: KPI 25
   { id: 'labourcost', label: 'Labour cost / unit', icon: IndianRupee, color: 'text-sky-300' },   // 14-12-2026: KPI 29

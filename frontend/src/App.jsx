@@ -84,7 +84,8 @@ const SkillMatrixPage = lazy(() => import('./pages/SkillMatrixPage'));   // 14-1
 const ManStationPage = lazy(() => import('./pages/ManStationPage'));   // 14-12-2026
 const MpKpiPage = lazy(() => import('./pages/MpKpiPage'));
 const ManpowerHubPage = lazy(() => import('./pages/ManpowerHubPage'));
-const OvertimePage = lazy(() => import('./pages/OvertimePage'));   // 15-12-2026: Overtime in the menu   // 15-12-2026: Manpower, 6 sub-tabs   // 14-12-2026: all manpower KPIs on one page
+const OvertimePage = lazy(() => import('./pages/OvertimePage'));
+const AbsentPage = lazy(() => import('./pages/AbsentPage'));   // 15-12-2026: Absenteeism in the menu   // 15-12-2026: Overtime in the menu   // 15-12-2026: Manpower, 6 sub-tabs   // 14-12-2026: all manpower KPIs on one page
 const LabourCostPage = lazy(() => import('./pages/LabourCostPage'));   // 14-12-2026
 const KpiOverviewPage = lazy(() => import('./pages/KpiOverviewPage'));
 import KpiNav, { KPI_NAV } from './components/KpiNav';   // 14-12-2026: the 7 KPI areas on one page   // 14-12-2026: Takt vs Cycle time, model wise
@@ -171,7 +172,7 @@ function PhoneFold({ summary, lead = null, children }) {
   // dates, company and model open in a sheet from the bottom. The line chips above leave the phone strip (the sheet has them).
   return <FilterShell label="Filters" summary={summary} className="lp-fold-lines">{lead}{children}</FilterShell>;
 }
-const OWN_PERIOD_PAGES = ['otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
+const OWN_PERIOD_PAGES = ['abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
 
 // 02-12-2026: the lines of "Live lines [2]" (the big two-card live view)
 const LIVE2_LINES = ['1', '2'];
@@ -194,7 +195,7 @@ const todayStr = () => serverToday();   // DB server ka din (is PC ki ghadi gala
 
 /* ───────────── Main view: all four lines together ───────────── */
 // pages that work for all lines together; the others (hourly, takt, spread …) need one line, so Main does not list them
-const MAIN_PAGE_IDS = ['otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
+const MAIN_PAGE_IDS = ['abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
 // one-line pages the admin also opens from Main: the line's own page with Line 1–4 buttons above it (like management)
 const MAIN_LINE_PAGES = ['hourly'];
 // Main pages without their own line buttons keep the Line 1–4 / Main switch in the header; the others pick lines on the page
@@ -351,6 +352,7 @@ function MainView({ line, onLineChange, ui }) {
           {page === 'mpkpi' && (<ErrorBoundary key="mpkpi"><Suspense fallback={PAGE_FALLBACK}><MpKpiPage /></Suspense></ErrorBoundary>)}
           {page === 'mphub' && (<ErrorBoundary key="mphub"><Suspense fallback={PAGE_FALLBACK}><ManpowerHubPage /></Suspense></ErrorBoundary>)}
           {page === 'otpage' && (<ErrorBoundary key="otpage"><Suspense fallback={PAGE_FALLBACK}><OvertimePage /></Suspense></ErrorBoundary>)}
+          {page === 'abspage' && (<ErrorBoundary key="abspage"><Suspense fallback={PAGE_FALLBACK}><AbsentPage /></Suspense></ErrorBoundary>)}
           {page === 'labourcost' && (<ErrorBoundary key="labourcost"><Suspense fallback={PAGE_FALLBACK}><LabourCostPage /></Suspense></ErrorBoundary>)}
           {page === 'kpiall' && (<ErrorBoundary key="kpiall"><Suspense fallback={PAGE_FALLBACK}><KpiOverviewPage /></Suspense></ErrorBoundary>)}
           {page === 'olep' && (<ErrorBoundary key="olep"><Suspense fallback={PAGE_FALLBACK}><PerformanceFocusPage /></Suspense></ErrorBoundary>)}
@@ -811,6 +813,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'mpkpi' && <Suspense fallback={PAGE_FALLBACK}><MpKpiPage /></Suspense>}
               {page === 'mphub' && <Suspense fallback={PAGE_FALLBACK}><ManpowerHubPage /></Suspense>}
               {page === 'otpage' && <Suspense fallback={PAGE_FALLBACK}><OvertimePage /></Suspense>}
+              {page === 'abspage' && <Suspense fallback={PAGE_FALLBACK}><AbsentPage /></Suspense>}
               {page === 'labourcost' && <Suspense fallback={PAGE_FALLBACK}><LabourCostPage /></Suspense>}
               {page === 'kpiall' && <Suspense fallback={PAGE_FALLBACK}><KpiOverviewPage /></Suspense>}
               {page === 'firsthour' && <FirstHourPage />}
@@ -1005,7 +1008,7 @@ function ManagementView() {
   // Every page counts only when it is ticked: Loss entry does not bring Quality entry with it (and the other way round).
   const own = Array.isArray(me?.pages) && me.pages.length ? me.pages : null;
   const base = own ? mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }) : mgmtPages(ui);
-  const pages0 = base.filter((p) => !['ole', 'daily', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'ctmodel', 'capamonth', 'fpaaudit', 'skillmx', 'mpstation', 'mpkpi', 'mphub', 'otpage', 'labourcost', 'kpiall', 'schedadh', 'firsthour', 'rwkdash', 'rcadash', 'kpidash', 'kpientry', 'lqentry', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'quality'].includes(p.id) || OLE_LINES.some((l) => LINE_IDS.includes(l)));
+  const pages0 = base.filter((p) => !['ole', 'daily', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'ctmodel', 'capamonth', 'fpaaudit', 'skillmx', 'mpstation', 'mpkpi', 'mphub', 'otpage', 'abspage', 'labourcost', 'kpiall', 'schedadh', 'firsthour', 'rwkdash', 'rcadash', 'kpidash', 'kpientry', 'lqentry', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'quality'].includes(p.id) || OLE_LINES.some((l) => LINE_IDS.includes(l)));
   // Morning entry is the first job of the day: first in the list (and the page a supervisor opens on)
   const pages = [...pages0.filter((p) => p.id === 'daily'), ...pages0.filter((p) => p.id !== 'daily')];
   // FPY / RTY only for a login that has the Quality page (the admin chooses: Setup → Management view or the login's own pages)
@@ -1071,6 +1074,7 @@ function ManagementView() {
               {page === 'mpkpi' && <Suspense fallback={PAGE_FALLBACK}><MpKpiPage /></Suspense>}
               {page === 'mphub' && <Suspense fallback={PAGE_FALLBACK}><ManpowerHubPage /></Suspense>}
               {page === 'otpage' && <Suspense fallback={PAGE_FALLBACK}><OvertimePage /></Suspense>}
+              {page === 'abspage' && <Suspense fallback={PAGE_FALLBACK}><AbsentPage /></Suspense>}
               {page === 'labourcost' && <Suspense fallback={PAGE_FALLBACK}><LabourCostPage /></Suspense>}
               {page === 'kpiall' && <Suspense fallback={PAGE_FALLBACK}><KpiOverviewPage /></Suspense>}
               {page === 'firsthour' && <FirstHourPage />}

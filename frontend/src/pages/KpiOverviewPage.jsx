@@ -115,48 +115,41 @@ const countsOf = (kpis, V, setup) => {
 
 /** level 1 (15-12-2026 redesign, plant: "simple, clean aur fancy, faltu cheezen hatao"): one white card per area */
 function AreaCard({ g, i, kpis, V, setup, onOpen }) {
+  // 15-12-2026 (plant: "ek hi saath saaton dikh jayen"): compact — the 7 areas with every sub-KPI fit one screen
   const A = AREA[g.page] || AREA.kpiprod; const Icon = A.icon;
   const { counts, rc, score } = countsOf(kpis, V, setup);
   return (
-    <button type="button" onClick={onOpen} className="group relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border bg-white p-4 text-left shadow-sm kpia-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500"
+    <button type="button" onClick={onOpen} className="group relative flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-xl border bg-white px-3 pb-2 pt-2.5 text-left shadow-sm kpia-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500"
       style={{ borderColor: '#E2E8F0' }} data-testid={`kpia-${g.page}`} aria-label={`${g.name}: open its ${kpis.length} KPIs`}>
-      <span aria-hidden className="absolute inset-x-0 top-0" style={{ height: 4, background: `linear-gradient(90deg, ${A.c1}, ${A.c2})` }} />
-      <div className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow-sm" style={{ background: `linear-gradient(135deg, ${A.c1}, ${A.c2})` }}><Icon size={22} aria-hidden /></span>
-        <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">KPI {i + 1}</div>
-          <h3 className="text-fs-17 font-extrabold leading-tight text-slate-900" style={{ textTransform: 'none' }}>{g.name}</h3>
-          <div className="text-fs-12 text-slate-500">{kpis.length} {kpis.length === 1 ? 'measure' : 'measures'}</div>
+      <span aria-hidden className="absolute inset-x-0 top-0" style={{ height: 3, background: `linear-gradient(90deg, ${A.c1}, ${A.c2})` }} />
+      <div className="flex items-center gap-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: `linear-gradient(135deg, ${A.c1}, ${A.c2})` }}><Icon size={16} aria-hidden /></span>
+        <div className="min-w-0 flex-1 leading-tight">
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">KPI {i + 1} · {kpis.length}</span>
+          <h3 className="text-fs-14 font-extrabold leading-tight text-slate-900" style={{ textTransform: 'none' }} title={g.name}>{g.name}</h3>
         </div>
-        <Ring pct={score} />
+        <Ring pct={score} size={42} stroke={5} />
       </div>
-      <StatusBar counts={counts} total={kpis.length} />
-      {/* 15-12-2026 (plant: "jo sub KPI hain uski bhi upar se dikhta rahe thoda"): every KPI of the area with its value */}
-      <ul className="flex flex-col divide-y divide-slate-100 rounded-lg border border-slate-100" data-testid={`kpia-sub-${g.page}`}>
+      <StatusBar counts={counts} total={kpis.length} h={4} />
+      <ul className="flex flex-col" data-testid={`kpia-sub-${g.page}`}>
         {kpis.map((k) => {
           const v = V?.[k.id]; const r = readyOf(k, v); const sk = stOf(k, v, setup);
           const has = v?.value != null && Number.isFinite(v.value) && !r.held;
           const col = !has ? '#94A3B8' : sk === 'none' ? '#1F3864' : STATUS[sk].text;
           return (
-            <li key={k.id} className="flex items-center gap-2 px-2 py-1">
-              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: !has ? (r.key === 'hw' ? '#7C3AED' : r.key === 'dev' ? '#EA580C' : r.key === 'pend' ? '#D97706' : '#CBD5E1') : sk === 'none' ? '#2563EB' : STATUS[sk].bar }} />
-              <span className="min-w-0 flex-1 truncate text-fs-12 font-semibold text-slate-700" title={k.name}>{k.name}</span>
-              <span className="shrink-0 font-mono text-fs-12 font-extrabold tabular-nums" style={{ color: col }}>{has ? `${fmtKpi(v.value, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : r.key === 'hw' ? 'HW' : r.key === 'dev' ? 'Dev' : r.key === 'pend' ? 'Pending' : '—'}</span>
+            <li key={k.id} className="flex items-center gap-1.5 border-b border-slate-100 py-1 last:border-b-0">
+              <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: !has ? (r.key === 'hw' ? '#7C3AED' : r.key === 'dev' ? '#EA580C' : r.key === 'pend' ? '#D97706' : '#CBD5E1') : sk === 'none' ? '#2563EB' : STATUS[sk].bar }} />
+              <span className="min-w-0 flex-1 truncate text-fs-12 font-semibold leading-4 text-slate-700" title={k.name}>{k.name}</span>
+              <span className="shrink-0 font-mono text-fs-12 font-extrabold leading-4 tabular-nums" style={{ color: col }}>{has ? `${fmtKpi(v.value, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : r.key === 'hw' ? 'HW' : r.key === 'dev' ? 'Dev' : r.key === 'pend' ? 'Pending' : '—'}</span>
             </li>);
         })}
       </ul>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-fs-12">
-        {counts.good > 0 && <Dot k="good" n={counts.good} l="on target" />}
-        {counts.watch > 0 && <Dot k="watch" n={counts.watch} l="near" />}
+      <div className="mt-auto flex items-center gap-1 pt-0.5 text-fs-11">
+        {counts.good > 0 && <Dot k="good" n={counts.good} l="on" />}
         {counts.bad > 0 && <Dot k="bad" n={counts.bad} l="below" />}
-        {counts.none > 0 && <Dot k="none" n={counts.none} l="no target" />}
-      </div>
-      <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
-        {rc.hw > 0 && <Badge r={{ key: 'hw', why: `${rc.hw} KPI(s) need a tester / scanner connected` }} n={rc.hw} />}
-        {rc.pend > 0 && <Badge r={{ key: 'pend', why: `${rc.pend} KPI(s) pending` }} n={rc.pend} />}
-        {rc.dev > 0 && <Badge r={{ key: 'dev', why: `${rc.dev} KPI(s) under development` }} n={rc.dev} />}
-        {!rc.hw && !rc.dev && !rc.pend && <span className="text-fs-12 font-semibold text-emerald-700">{rc.live} of {kpis.length} live</span>}
-        <span className="ml-auto inline-flex items-center gap-0.5 text-fs-13 font-bold kpia-go" style={{ color: A.c2 }}>View KPIs <ChevronRight size={15} aria-hidden /></span>
+        {rc.hw > 0 && <span className="font-bold" style={{ color: '#5B21B6' }} title={`${rc.hw} KPI(s): hardware pending`}>· {rc.hw} HW</span>}
+        {rc.dev > 0 && <span className="font-bold" style={{ color: '#9A3412' }} title={`${rc.dev} KPI(s) under development`}>· {rc.dev} dev</span>}
+        <span className="ml-auto inline-flex items-center font-bold kpia-go" style={{ color: A.c2 }}>View <ChevronRight size={13} aria-hidden /></span>
       </div>
     </button>
   );
@@ -304,6 +297,7 @@ export default function KpiOverviewPage() {
     }),
   });
   const wide = useWide();
+  const seven = useWide(1380);   // 15-12-2026 (plant: "ek hi saath saaton dikh jayen"): the 7 areas side by side on a wide screen
 
   return (
     <div className="flex flex-col gap-3" role="region" aria-label="KPI overview" data-testid="kpiall">
@@ -318,8 +312,8 @@ export default function KpiOverviewPage() {
       {K.err && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{K.err}</div>}
       {!V ? <PageLoader label="Reading the 7 KPI areas…" /> : (
         <>
-          <section className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border bg-white px-4 py-3 shadow-sm" style={{ borderColor: '#E2E8F0' }} aria-label="All KPIs">
-            <Ring pct={allScore} size={64} label="overall" />
+          <section className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-white px-3 py-1.5 shadow-sm" style={{ borderColor: '#E2E8F0' }} aria-label="All KPIs">
+            <Ring pct={allScore} size={46} stroke={5} label="overall" />
             <div className="min-w-0 leading-tight">
               <h2 className="text-fs-20 font-extrabold text-slate-900">Assembly Lines KPIs</h2>
               <div className="text-fs-12 text-slate-500">{group} · {periodText} · {tot.all} KPIs in 7 areas</div>
@@ -328,8 +322,8 @@ export default function KpiOverviewPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               {['good', 'watch', 'bad', 'none'].map((k) => (
-                <div key={k} className="rounded-xl px-3 py-1.5" style={{ background: STATUS[k].bg, minWidth: 92 }}>
-                  <b className="block font-mono text-fs-20 font-extrabold leading-none tabular-nums" style={{ color: k === 'none' ? '#475569' : STATUS[k].bar }}>{tot[k]}</b>
+                <div key={k} className="flex items-baseline gap-1.5 rounded-lg px-2.5 py-1" style={{ background: STATUS[k].bg }}>
+                  <b className="font-mono text-fs-17 font-extrabold leading-none tabular-nums" style={{ color: k === 'none' ? '#475569' : STATUS[k].bar }}>{tot[k]}</b>
                   <span className="text-[11px] font-semibold" style={{ color: STATUS[k].text }}>{STATUS[k].label}</span>
                 </div>))}
             </div>
@@ -342,7 +336,7 @@ export default function KpiOverviewPage() {
           {(() => {
             const cur = areas.find((a) => a.g.page === area);
             if (!cur) return (
-              <div className="grid items-stretch gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))' }} data-testid="kpia-boxes">
+              <div className="grid items-stretch gap-2" style={{ gridTemplateColumns: seven ? 'repeat(7, minmax(0, 1fr))' : 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))' }} data-testid="kpia-boxes">
                 {areas.map(({ g, kpis }, i) => <AreaCard key={g.page} g={g} i={i} kpis={kpis} V={V} setup={setup} onOpen={() => setArea(g.page)} />)}
               </div>);
             const i = areas.indexOf(cur); const A = AREA[cur.g.page] || AREA.kpiprod; const Icon = A.icon;

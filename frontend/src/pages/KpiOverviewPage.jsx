@@ -1,3 +1,4 @@
+import { hvirFetch } from '../utils/hvirAll';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, ChevronLeft, ArrowUpRight, PencilLine, Settings2, X, Cpu, Hammer, CheckCircle2, Hourglass, AlertTriangle, XCircle, Plus, Wrench } from 'lucide-react';
 import { KPI_SETUPS } from '../components/KpiNav';
@@ -212,8 +213,8 @@ function Gauge({ p, w = 64, zones = [0.5, 0.8], dark = false, text = null, sub =
 function Meter({ f, tgt, label }) {
   return (
     <span className="flex shrink-0 flex-col items-center justify-end" title={`${label}${tgt ? ` · target ${tgt}` : ''} · ${Math.round(f * 100)}% of the way to the target`} data-testid="kpia-meter">
-      <Gauge p={f} w={40} zones={[0.85, 0.97]} />
-      {tgt && <span className="whitespace-nowrap font-semibold leading-none text-slate-500" style={{ fontSize: 10, marginTop: 1 }}>Tgt <b className="text-slate-700">{tgt}</b></span>}
+      <Gauge p={f} w={44} zones={[0.85, 0.97]} />
+      {tgt && <span className="whitespace-nowrap font-semibold leading-none text-slate-600" style={{ fontSize: 11, marginTop: 1 }}>Tgt <b className="text-slate-900">{tgt}</b></span>}
     </span>
   );
 }
@@ -228,8 +229,8 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: 'rgba(255,255,255,.16)' }}><Icon size={16} aria-hidden /></span>
         {/* 15-12-2026 (plant: "KPI 2 upar ghusa"): the name up to 2 lines, the number and counts in one short line — nothing spills */}
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block font-extrabold" style={{ fontSize: 13.5, textTransform: 'none', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={g.name}>{g.name}</span>
-          <span className="mt-0.5 block truncate text-[10.5px] font-semibold" style={{ color: 'rgba(255,255,255,.85)' }}>KPI {i + 1}{counts.good > 0 ? ` · ${counts.good} on` : ''}{counts.watch > 0 ? ` · ${counts.watch} near` : ''}{counts.bad > 0 ? ` · ${counts.bad} below` : ''}</span>
+          <span className="block font-extrabold" style={{ fontSize: 15, letterSpacing: '-0.01em', textTransform: 'none', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={g.name}>{g.name}</span>
+          <span className="mt-0.5 block truncate font-semibold" style={{ fontSize: 11.5, color: 'rgba(255,255,255,.92)' }}>KPI {i + 1}{counts.good > 0 ? ` · ${counts.good} on` : ''}{counts.watch > 0 ? ` · ${counts.watch} near` : ''}{counts.bad > 0 ? ` · ${counts.bad} below` : ''}</span>
         </span>
         <span className="flex shrink-0 flex-col items-center" title={score == null ? 'No KPI with a target and data' : `Health ${score}% — KPIs on target (near counts half)`} data-testid="kpia-gauge">
           <Gauge p={score == null ? null : score / 100} w={52} zones={[0.5, 0.8]} dark text={score == null ? '—' : `${score}%`} />
@@ -256,7 +257,7 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
             {/* 15-12-2026 (plant: "har KPI ka meter lagao"): name and value on the left, a small meter towards the target on the right */}
             {/* 15-12-2026 (plant: "standard karo, clear"): the name on its own full-width line, under it the value and the meter */}
             <span className="flex items-center gap-1">
-              <span className="min-w-0 flex-1 truncate font-semibold leading-tight text-slate-800" style={{ fontSize: 12.5, textTransform: 'none' }} title={k.name}>{k.name.replace(' (Poka-yoke)', '')}</span>
+              <span className="min-w-0 flex-1 truncate font-bold leading-tight" style={{ fontSize: k.name.replace(' (Poka-yoke)', '').length > 21 ? 12.5 : 13.5, color: '#1E293B', textTransform: 'none', letterSpacing: '-0.005em' }} title={k.name}>{k.name.replace(' (Poka-yoke)', '')}</span>
               {SI && <SI size={14} className="shrink-0" style={{ color: S.bar }} aria-label={S.label} />}
             </span>
             <span className="flex min-h-0 flex-1 items-end justify-between gap-1">
@@ -267,9 +268,9 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
                     <b className="ml-2 font-mono font-extrabold tabular-nums" style={{ fontSize: 22, color: '#1E3A8A' }}>{v.models}</b><span className="ml-1 text-[11px] font-semibold text-slate-500">models</span>
                   </span>
                 ) : has ? (
-                  <span className="block whitespace-nowrap leading-none"><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 22, color: sk === 'none' ? '#1E3A8A' : S.text }}>{fmtKpi(v.value, k.unit)}</b>{uTxt && <span className="ml-0.5 text-[11px] font-semibold text-slate-500">{uTxt}</span>}</span>
+                  <span className="block whitespace-nowrap leading-none"><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 25, letterSpacing: '-0.02em', color: sk === 'none' ? '#1E3A8A' : S.text }}>{fmtKpi(v.value, k.unit)}</b>{uTxt && <span className="ml-0.5 font-semibold text-slate-600" style={{ fontSize: 12 }}>{uTxt}</span>}</span>
                 ) : U ? (
-                  <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: U.bg, color: U.fg }}><U.icon size={12} className="shrink-0" aria-hidden />{r.key === 'wait' ? (k.colls?.length ? 'No entry yet' : 'No data yet') : r.key === 'dev' ? 'In development' : r.key === 'hw' ? 'Hardware pending' : U.label}</span>
+                  <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 font-bold" style={{ fontSize: 12, background: U.bg, color: U.fg }}><U.icon size={12} className="shrink-0" aria-hidden />{r.key === 'wait' ? (k.colls?.length ? 'No entry yet' : 'No data yet') : r.key === 'dev' ? 'In development' : r.key === 'hw' ? 'Hardware pending' : U.label}</span>
                 ) : <b className="font-mono text-[20px] font-extrabold leading-none text-slate-300">—</b>}
               </span>
               {f != null && <Meter f={f} tgt={t != null && t !== '' ? fmtKpi(Number(t), k.unit) : ''} label={S.label} />}
@@ -488,7 +489,7 @@ export default function KpiOverviewPage() {
   useEffect(() => { let live = true; api.traceKpi(range.start, endT, IDS.map(Number)).then((j) => live && setTrace(j?.kpi || null)).catch(() => live && setTrace(null)); return () => { live = false; }; }, [IDS.join(), range.start, endT, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   // 14-12-2026: KPI 21 HVIR / safety test from the HVIR tester (read only, api/hvir.php summary)
   const [hv, setHv] = useState(null);
-  useEffect(() => { let live = true; api.hvir({ from: range.start, to: endT, limit: 1 }).then((j) => live && setHv(j?.ok ? j.summary : null)).catch(() => live && setHv(null)); return () => { live = false; }; }, [range.start, range.end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let live = true; hvirFetch(api, { from: range.start, to: endT, limit: 1 }).then((j) => live && setHv(j?.ok ? j.summary : null)).catch(() => live && setHv(null)); return () => { live = false; }; }, [range.start, range.end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   // 15-12-2026 (plant: "skill compliance ka jo page banaya hai woh kar do"): KPI 26 from the skill matrix when there is no deployment entry
   const [smx, setSmx] = useState(null);
   useEffect(() => { let live = true; api.skillMatrix().then((j) => live && setSmx(skillMxOf(j?.doc, matrixSummary))).catch(() => live && setSmx(null)); return () => { live = false; }; }, [tick]);

@@ -1,3 +1,4 @@
+import { hvirFetch } from '../utils/hvirAll';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Zap, RefreshCw, Download, Search, Settings } from 'lucide-react';
 import { api, shiftDate } from '../api';
@@ -52,7 +53,8 @@ export default function HvirPage() {
   const load = useCallback(async () => {
     setBusy(true); setErr('');
     try {
-      const j = await api.hvir({ ...Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '')), limit: 5000 });
+      // 15-12-2026 (plant: "Line 1, Line 2 alag sahi, All lines pe dono line ka data nahi"): All lines = the lines added up
+      const j = await hvirFetch(api, { ...Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '')), limit: 5000 });
       if (!j?.ok) { setErr(j?.error || 'No answer'); setD(j?.setup ? { setup: true } : null); } else setD(j);
     } catch (e) { setErr(String(e.message || e)); }
     setBusy(false);

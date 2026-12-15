@@ -1,3 +1,4 @@
+import { hvirFetch } from '../utils/hvirAll';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FileSpreadsheet, ExternalLink } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
@@ -220,7 +221,7 @@ export default function KpiGroupPage({ page }) {
   }, [page, IDS.join(), range.start, range.end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   // 14-12-2026: KPI 21 HVIR / safety test from the HVIR tester (read only, api/hvir.php summary)
   const [hv, setHv] = useState(null);
-  useEffect(() => { if (page !== 'kpitest') { setHv(null); return undefined; } let live = true; api.hvir({ from: range.start, to: (range.end > today ? today : range.end), limit: 1 }).then((j) => live && setHv(j?.ok ? j.summary : null)).catch(() => live && setHv(null)); return () => { live = false; }; }, [page, range.start, range.end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (page !== 'kpitest') { setHv(null); return undefined; } let live = true; hvirFetch(api, { from: range.start, to: (range.end > today ? today : range.end), limit: 1 }).then((j) => live && setHv(j?.ok ? j.summary : null)).catch(() => live && setHv(null)); return () => { live = false; }; }, [page, range.start, range.end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   // 15-12-2026: KPI 26 Skill compliance from the skill matrix (no deployment entry)
   const [smx, setSmx] = useState(null);
   useEffect(() => { let live = true; api.skillMatrix().then((j) => live && setSmx(skillMxOf(j?.doc, matrixSummary))).catch(() => live && setSmx(null)); return () => { live = false; }; }, [tick]);

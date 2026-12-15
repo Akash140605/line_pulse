@@ -1,3 +1,4 @@
+import { hvirFetch } from '../utils/hvirAll';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { api } from '../api';
@@ -200,7 +201,7 @@ export function HvirLiveScreen() {
   const load = useCallback(async () => {
     try {
       const t = serverToday();
-      const j = await api.hvir({ from: t, to: t, limit: 5000 });
+      const j = await hvirFetch(api, { from: t, to: t, limit: 5000 });
       if (j?.ok) { setD(j); setErr(''); } else setErr(j?.error || 'No answer');
     } catch (e) { setErr(String(e.message || e)); }
   }, []);

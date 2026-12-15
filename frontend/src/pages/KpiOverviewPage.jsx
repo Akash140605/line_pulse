@@ -185,6 +185,21 @@ function AreaCard({ g, i, kpis, V, setup, onOpen, tall = false }) {
  * area (its name, health and counts on the left), its KPIs as tiles across the row: name, the value large in its status
  * colour, the target and a bar towards it. Seven columns, so the tiles line up from row to row like a scoreboard.
  */
+/** a small half-round meter: how far the KPI is towards its target (full = on target), the target written under it */
+function Meter({ f, color, tgt, label }) {
+  const r = 19, cx = 25, cy = 23, L = Math.PI * r; const p = Math.max(0, Math.min(1, f));
+  return (
+    <span className="flex shrink-0 flex-col items-center justify-end" title={`${label}${tgt ? ` · target ${tgt}` : ''} · ${Math.round(p * 100)}% of the way`} data-testid="kpia-meter">
+      <svg width="50" height="27" viewBox="0 0 50 27" aria-hidden>
+        <path d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke="#E2E8F0" strokeWidth="6" strokeLinecap="round" />
+        <path d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${L * p} ${L}`} />
+        <text x={cx} y={cy - 2} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#334155">{Math.round(p * 100)}%</text>
+      </svg>
+      {tgt && <span className="whitespace-nowrap font-semibold text-slate-500" style={{ fontSize: 10 }}>Tgt <b className="text-slate-700">{tgt}</b></span>}
+    </span>
+  );
+}
+
 function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
   const A = AREA[g.page] || AREA.kpiprod; const Icon = A.icon;
   const { counts, score } = countsOf(kpis, V, setup);
@@ -192,13 +207,11 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
     <div className="grid min-h-0 gap-1.5" style={{ gridTemplateColumns: `230px repeat(${cols}, minmax(0, 1fr))`, flex: '1 1 0' }} data-testid={`kpia-row-${g.page}`}>
       <button type="button" onClick={onArea} className="relative flex min-w-0 items-center gap-2.5 overflow-hidden rounded-xl text-left text-white shadow-sm kpia-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500"
         style={{ padding: '6px 8px 6px 12px', background: `linear-gradient(120deg, ${A.c1}, ${A.c2})` }} data-testid={`kpia-${g.page}`} aria-label={`${g.name}: open its ${kpis.length} KPIs`}>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style={{ background: 'rgba(255,255,255,.16)' }}><Icon size={18} aria-hidden /></span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: 'rgba(255,255,255,.16)' }}><Icon size={16} aria-hidden /></span>
+        {/* 15-12-2026 (plant: "KPI 2 upar ghusa"): the name up to 2 lines, the number and counts in one short line — nothing spills */}
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: 'rgba(255,255,255,.7)' }}>KPI {i + 1} · {kpis.length} measures</span>
-          <span className="block text-fs-14 font-extrabold" style={{ textTransform: 'none' }}>{g.name}</span>
-          <span className="mt-0.5 flex gap-2 text-[11px] font-semibold" style={{ color: 'rgba(255,255,255,.85)' }}>
-            {counts.good > 0 && <span>● {counts.good} on</span>}{counts.watch > 0 && <span>● {counts.watch} near</span>}{counts.bad > 0 && <span style={{ color: '#FECACA' }}>● {counts.bad} below</span>}
-          </span>
+          <span className="block font-extrabold" style={{ fontSize: 14, textTransform: 'none', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={g.name}>{g.name}</span>
+          <span className="mt-0.5 block truncate text-[10.5px] font-semibold" style={{ color: 'rgba(255,255,255,.85)' }}>KPI {i + 1}{counts.good > 0 ? ` · ${counts.good} on` : ''}{counts.watch > 0 ? ` · ${counts.watch} near` : ''}{counts.bad > 0 ? ` · ${counts.bad} below` : ''}</span>
         </span>
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white"><Ring pct={score} size={40} stroke={4} /></span>
       </button>
@@ -220,28 +233,26 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
             className="relative flex min-w-0 cursor-pointer flex-col justify-between overflow-hidden rounded-xl border text-left shadow-sm kpia-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500"
             style={{ padding: '7px 10px 7px 14px', gap: 3, borderColor: '#E2E8F0', background: '#fff' }}>
             <span aria-hidden className="absolute inset-y-0 left-0" style={{ width: 5, background: edge }} />
-            <span className="flex items-start gap-1">
-              <span className="min-w-0 flex-1 font-semibold leading-tight text-slate-800" style={{ fontSize: 13, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textTransform: 'none' }}>{k.name}</span>
-              {SI && <SI size={16} className="shrink-0" style={{ color: S.bar }} aria-label={S.label} />}
+            {/* 15-12-2026 (plant: "har KPI ka meter lagao"): name and value on the left, a small meter towards the target on the right */}
+            <span className="flex min-h-0 flex-1 items-stretch gap-1.5">
+              <span className="flex min-w-0 flex-1 flex-col justify-between gap-0.5">
+                <span className="flex items-start gap-1">
+                  <span className="min-w-0 flex-1 font-semibold leading-tight text-slate-800" style={{ fontSize: 13, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textTransform: 'none' }}>{k.name}</span>
+                  {SI && !(f != null) && <SI size={15} className="shrink-0" style={{ color: S.bar }} aria-label={S.label} />}
+                </span>
+                {has && v.companies?.length ? (
+                  <span className="whitespace-nowrap leading-none" data-testid="kpia-mw-cos" title={v.companies.map((c) => `${c.name}: ${c.models} models · ${fmtKpi(c.qty, 'qty')} qty`).join('\n')}>
+                    <b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 22, color: '#1E3A8A' }}>{v.companies.length}</b><span className="ml-1 text-[11px] font-semibold text-slate-500">{v.companies.length > 1 ? 'companies' : 'company'}</span>
+                    <b className="ml-2 font-mono font-extrabold tabular-nums" style={{ fontSize: 22, color: '#1E3A8A' }}>{v.models}</b><span className="ml-1 text-[11px] font-semibold text-slate-500">models</span>
+                  </span>
+                ) : has ? (
+                  <span className="whitespace-nowrap leading-none"><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 22, color: sk === 'none' ? '#1E3A8A' : S.text }}>{fmtKpi(v.value, k.unit)}</b>{uTxt && <span className="ml-0.5 text-[11px] font-semibold text-slate-500">{uTxt}</span>}</span>
+                ) : U ? (
+                  <span className="inline-flex w-fit max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: U.bg, color: U.fg }}><U.icon size={12} className="shrink-0" aria-hidden />{r.key === 'wait' ? (k.colls?.length ? 'No entry yet' : 'No data yet') : r.key === 'dev' ? 'In development' : r.key === 'hw' ? 'Hardware pending' : U.label}</span>
+                ) : <b className="font-mono text-[20px] font-extrabold leading-none text-slate-300">—</b>}
+              </span>
+              {f != null && <Meter f={f} color={S.bar} tgt={t != null && t !== '' ? fmtKpi(Number(t), k.unit) : ''} label={S.label} />}
             </span>
-            {has && v.companies?.length ? (
-              // 15-12-2026 (plant: "itna dikhao — 5 company, 20 model, clutter na ho"): the counts only; the split is in the tooltip
-              <span className="flex items-end justify-between gap-1 whitespace-nowrap leading-none" data-testid="kpia-mw-cos" title={v.companies.map((c) => `${c.name}: ${c.models} models · ${fmtKpi(c.qty, 'qty')} qty`).join('\n')}>
-                <span><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 24, color: '#1E3A8A' }}>{v.companies.length}</b><span className="ml-1 text-[11px] font-semibold text-slate-500">{v.companies.length > 1 ? 'companies' : 'company'}</span>
-                  <b className="ml-2 font-mono font-extrabold tabular-nums" style={{ fontSize: 24, color: '#1E3A8A' }}>{v.models}</b><span className="ml-1 text-[11px] font-semibold text-slate-500">models</span></span>
-              </span>
-            ) : has ? (
-              <span className="flex items-end justify-between gap-1">
-                <span className="whitespace-nowrap leading-none"><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 24, color: sk === 'none' ? '#1E3A8A' : S.text }}>{fmtKpi(v.value, k.unit)}</b>{uTxt && <span className="ml-0.5 text-[11px] font-semibold text-slate-500">{uTxt}</span>}</span>
-                {t != null && t !== '' && <span className="whitespace-nowrap font-semibold text-slate-500" style={{ fontSize: 11 }}>Target <b className="text-slate-700">{fmtKpi(Number(t), k.unit)}</b></span>}
-              </span>
-            ) : (
-              <span className="flex items-center gap-1 overflow-hidden">
-                {U ? <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: U.bg, color: U.fg }}><U.icon size={12} className="shrink-0" aria-hidden />{r.key === 'wait' ? (k.colls?.length ? 'No entry yet' : 'No data yet') : r.key === 'dev' ? 'In development' : r.key === 'hw' ? 'Hardware pending' : U.label}</span>
-                  : <b className="font-mono text-[20px] font-extrabold leading-none text-slate-300">—</b>}
-              </span>
-            )}
-            {f != null && <span aria-hidden className="block overflow-hidden rounded-full" style={{ height: 5, background: '#E2E8F0' }}><span className="block h-full rounded-full" style={{ width: `${Math.max(3, Math.round(f * 100))}%`, background: S.bar }} /></span>}
           </div>);
       })}
     </div>

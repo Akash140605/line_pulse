@@ -317,16 +317,22 @@ const Key = ({ c, t, line = false, dash = false }) => (
     {t}
   </span>);
 const BANDS = <><Key c="#16A34A" t={`≥ ${TGT}% on target`} /><Key c="#F59E0B" t={`${NEAR}–${TGT}% near`} /><Key c="#DC2626" t={`< ${NEAR}% below`} /><Key c="#16A34A" t={`target ${TGT}%`} line dash /></>;
-function ChartBox({ title, sub, children, h = 280, wide = false, keys = null }) {
+function ChartBox({ title, sub, children, h = 280, wide = false, keys = null, stats = null }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3" style={wide ? { gridColumn: '1 / -1' } : undefined}>
       <div className="mb-0.5 flex flex-wrap items-baseline gap-2"><b className="text-fs-14" style={{ color: '#1F3864' }}>{title}</b>{sub && <span className="text-fs-11 text-slate-500">{sub}</span>}</div>
+      {stats && <div className="mb-1 flex flex-wrap gap-x-4 gap-y-0.5 text-fs-13" data-testid="sched-stats">{stats}</div>}
       {keys && <div className="mb-1 flex flex-wrap gap-x-3 gap-y-0.5 rounded-md bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600" data-testid="sched-key">{keys}</div>}
       <div style={{ height: h }}>{children}</div>
     </div>
   );
 }
 /** a dot coloured by its band, with its value above (the main series of the trend) */
+const barPct = (p) => {
+  if (p.value == null || !(p.width > 0)) return null;
+  const txt = `${Math.round(p.value)}%`; const inside = p.height >= 22;
+  return <text x={p.x + p.width / 2} y={inside ? p.y + 14 : p.y - 4} textAnchor="middle" fontSize={Math.min(12, Math.max(9, p.width / 3.2))} fontWeight={800} fill={inside ? '#fff' : '#334155'}>{txt}</text>;
+};
 const BandDot = ({ cx, cy, value }) => (cx == null || cy == null || value == null ? null : <circle cx={cx} cy={cy} r={4.5} fill={band(value)} stroke="#fff" strokeWidth={1.5} />);
 function SchedCharts({ S, many }) {
   const [ln, setLn] = useState('all');
@@ -334,6 +340,14 @@ function SchedCharts({ S, many }) {
   if (!D) return null;
   const lines = (S.lines || []).map((x) => x.line);
   const pctTick = (v) => `${v}%`;
+  // 15-12-2026 (plant: "clutter ho raha hai"): the numbers as one summary line over the graph, no label on every point
+  const dd = D.days.filter((x) => x.qtyPct != null);
+  const best = dd.reduce((m, x) => (m == null || x.qtyPct > m.qtyPct ? x : m), null), worst = dd.reduce((m, x) => (m == null || x.qtyPct < m.qtyPct ? x : m), null);
+  const sum = (k) => D.days.reduce((a, x) => a + (Number(x[k]) || 0), 0);
+  const P = sum('plan'), M = sum('made'), SH = sum('short');
+  const Stat = ({ l, v, c }) => <span className="whitespace-nowrap"><span className="text-slate-500">{l} </span><b style={{ color: c || '#0F172A' }}>{v}</b></span>;
+  const trendStats = dd.length ? <><Stat l="Average" v={`${Math.round(dd.reduce((a, x) => a + x.qtyPct, 0) / dd.length)}%`} /><Stat l="On target" v={`${dd.filter((x) => x.qtyPct >= TGT).length} of ${dd.length} days`} c="#15803D" /><Stat l="Best" v={`${Math.round(best.qtyPct)}% (${best.label})`} c={band(best.qtyPct)} /><Stat l="Worst" v={`${Math.round(worst.qtyPct)}% (${worst.label})`} c={band(worst.qtyPct)} /></> : null;
+  const planStats = P ? <><Stat l="Plan" v={nf(P)} /><Stat l="Actual" v={`${nf(M)} (${Math.round((M / P) * 100)}%)`} c={band((M / P) * 100)} /><Stat l="Short model-wise" v={nf(SH)} c="#B91C1C" /></> : null;
   const fmtPct = (v) => (v == null ? '—' : `${v}%`);
   return (
     <div className="flex flex-col gap-2" data-testid="sched-charts">
@@ -344,40 +358,36 @@ function SchedCharts({ S, many }) {
       </div>
       <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))' }}>
         {many && (
-          <ChartBox title="Adherence trend — day by day" sub="% of the plan made, each day" keys={<>{BANDS}<span className="text-slate-400">· dot colour = By quantity band</span></>}>
+          <ChartBox title="Adherence trend — day by day" sub="% of the plan made, each day · hover a day for its numbers" keys={<>{BANDS}<span className="text-slate-400">· dot colour = By quantity band</span></>} stats={trendStats}>
             <ResponsiveContainer><LineChart data={D.days} margin={{ top: 18, right: 64, left: -8, bottom: 0 }}>
               <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} tickFormatter={pctTick} domain={[0, (max) => Math.max(110, Math.ceil(max / 10) * 10)]} />
               <Tooltip {...tip} formatter={(v) => fmtPct(v)} />
               <ReferenceArea y1={TGT} y2={200} fill="#16A34A" fillOpacity={0.05} ifOverflow="hidden" />
               <ReferenceLine y={TGT} stroke="#16A34A" strokeDasharray="5 4" label={{ value: `Target ${TGT}%`, position: 'right', fontSize: 10, fill: '#15803D', fontWeight: 700 }} />
-              <Line type="monotone" dataKey="qtyPct" name="By quantity" stroke={C.qty} strokeWidth={2.5} dot={<BandDot />} activeDot={{ r: 6 }} connectNulls>
-                <LabelList dataKey="qtyPct" position="top" offset={8} formatter={(v) => (v == null ? '' : `${v}%`)} style={{ fontSize: 10, fontWeight: 700, fill: '#1E3A8A' }} />
-              </Line>
+              <Line type="monotone" dataKey="qtyPct" name="By quantity" stroke={C.qty} strokeWidth={2.5} dot={<BandDot />} activeDot={{ r: 6 }} connectNulls />
               <Line type="monotone" dataKey="mixPct" name="By model mix" stroke={C.mix} strokeWidth={2} dot={{ r: 3, fill: C.mix }} connectNulls />
               {D.hasCt && <Line type="monotone" dataKey="ctPct" name="By CT target" stroke={C.ct} strokeWidth={2} strokeDasharray="4 3" dot={{ r: 3, fill: C.ct }} connectNulls />}
             </LineChart></ResponsiveContainer>
           </ChartBox>)}
         {many && (
-          <ChartBox title="Plan vs actual — day by day" sub="qty · label on Actual = % of plan made" keys={<><Key c={C.plan} t="Plan qty" /><Key c={C.made} t="Actual qty" /><Key c={C.short} t="Short — planned models not made" /></>}>
+          <ChartBox title="Plan vs actual — day by day" sub="qty · hover a day for its numbers" stats={planStats} keys={<><Key c={C.plan} t="Plan qty" /><Key c={C.made} t="Actual qty" /><Key c={C.short} t="Short — planned models not made" /></>}>
             <ResponsiveContainer><BarChart data={D.days} maxBarSize={28} margin={{ top: 18, right: 12, left: 0, bottom: 0 }} barGap={2}>
               <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} tickFormatter={(v) => nf(v)} />
               <Tooltip {...tip} formatter={(v) => nf(v)} />
               <RBar dataKey="plan" name="Plan" fill={C.plan} radius={[3, 3, 0, 0]} />
-              <RBar dataKey="made" name="Actual" fill={C.made} radius={[3, 3, 0, 0]}>
-                <LabelList dataKey="qtyPct" position="top" formatter={(v) => (v == null ? '' : `${v}%`)} style={{ fontSize: 9.5, fontWeight: 700, fill: '#1E3A8A' }} />
-              </RBar>
+              <RBar dataKey="made" name="Actual" fill={C.made} radius={[3, 3, 0, 0]} />
               <RBar dataKey="short" name="Short (model-wise)" fill={C.short} radius={[3, 3, 0, 0]} />
             </BarChart></ResponsiveContainer>
           </ChartBox>)}
         {D.lines.length > 0 && (
-          <ChartBox title="Line by line" sub="the whole period · % of the plan made" keys={<><Key c={C.qty} t="By quantity" /><Key c={C.mix} t="By model mix" />{D.hasCt && <Key c={C.ct} t="By CT target" />}<Key c="#16A34A" t={`target ${TGT}%`} line dash /><span className="text-slate-400">· label colour = band (green / amber / red)</span></>}>
-            <ResponsiveContainer><BarChart data={D.lines} maxBarSize={46} margin={{ top: 18, right: 64, left: -8, bottom: 0 }} barGap={2}>
+          <ChartBox title="Line by line" sub="the whole period · % of the plan made" keys={<><Key c={C.qty} t="By quantity" /><Key c={C.mix} t="By model mix" />{D.hasCt && <Key c={C.ct} t="By CT target" />}<Key c="#16A34A" t={`target ${TGT}%`} line dash /></>}>
+            <ResponsiveContainer><BarChart data={D.lines} maxBarSize={54} margin={{ top: 18, right: 64, left: -8, bottom: 0 }} barGap={4} barCategoryGap="18%">
               <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} tickFormatter={pctTick} />
               <Tooltip {...tip} formatter={(v) => fmtPct(v)} />
               <ReferenceLine y={TGT} stroke="#16A34A" strokeDasharray="5 4" label={{ value: `Target ${TGT}%`, position: 'right', fontSize: 10, fill: '#15803D', fontWeight: 700 }} />
-              <RBar dataKey="qtyPct" name="By quantity" fill={C.qty} radius={[3, 3, 0, 0]}><LabelList dataKey="qtyPct" position="top" content={(p) => (p.value == null ? null : <text x={p.x + p.width / 2} y={p.y - 4} textAnchor="middle" fontSize={11} fontWeight={800} fill={band(p.value)}>{p.value}%</text>)} /></RBar>
-              <RBar dataKey="mixPct" name="By model mix" fill={C.mix} radius={[3, 3, 0, 0]}><LabelList dataKey="mixPct" position="top" content={(p) => (p.value == null ? null : <text x={p.x + p.width / 2} y={p.y - 4} textAnchor="middle" fontSize={11} fontWeight={800} fill={band(p.value)}>{p.value}%</text>)} /></RBar>
-              {D.hasCt && <RBar dataKey="ctPct" name="By CT target" fill={C.ct} radius={[3, 3, 0, 0]}><LabelList dataKey="ctPct" position="top" content={(p) => (p.value == null ? null : <text x={p.x + p.width / 2} y={p.y - 4} textAnchor="middle" fontSize={11} fontWeight={800} fill={band(p.value)}>{p.value}%</text>)} /></RBar>}
+              <RBar dataKey="qtyPct" name="By quantity" fill={C.qty} radius={[3, 3, 0, 0]}><LabelList dataKey="qtyPct" content={barPct} /></RBar>
+              <RBar dataKey="mixPct" name="By model mix" fill={C.mix} radius={[3, 3, 0, 0]}><LabelList dataKey="mixPct" content={barPct} /></RBar>
+              {D.hasCt && <RBar dataKey="ctPct" name="By CT target" fill={C.ct} radius={[3, 3, 0, 0]}><LabelList dataKey="ctPct" content={barPct} /></RBar>}
             </BarChart></ResponsiveContainer>
           </ChartBox>)}
         {D.status.length > 0 && (

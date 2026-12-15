@@ -200,10 +200,10 @@ export function ScheduleTab({ S, loading }) {
         {S.lines.length > 1 && <LineCard r={S.total} label="All lines" c={countOf(S)} total ct={S.hasCt} />}
         {S.lines.map((r) => <LineCard key={r.line} r={r} label={`Line ${r.line}`} c={countOf(S, r.line)} ct={S.hasCt} />)}
       </div>
+      {/* 15-12-2026 (plant: "yeh page clear karke do"): the formulas behind one small "How it is worked out" link */}
       <div className="text-fs-12 text-slate-600">
-        <b>By quantity</b> = actual ÷ plan (all models together) · <b>Backlog / Fresh</b> = of each model the actual goes to its backlog first, the rest to its fresh plan · <b>By model mix</b> = each planned model counted only up to its plan ÷ plan (never above 100 %).{S.hasCt && <> · <b>By cycle-time target</b> = actual ÷ (run time of each model ÷ its cycle time) — the Performance card's Plan Target Qty.</>}{' '}
-        <button type="button" className="font-bold text-blue-700 hover:underline" onClick={() => setWhy((v) => !v)} aria-expanded={why}>{why ? 'Less' : 'Why two?'}</button>
-        {why && <span className="block pt-1">Extra pieces of one model do not make up for a model short of its plan. The gap between the two numbers = pieces of models not in the plan, or made beyond their plan.</span>}
+        <button type="button" className="font-bold text-blue-700 hover:underline" onClick={() => setWhy((v) => !v)} aria-expanded={why} data-testid="sched-how">{why ? 'Hide' : 'How it is worked out ›'}</button>
+        {why && <span className="block pt-1"><b>By quantity</b> = actual ÷ plan (all models together) · <b>By model mix</b> = each planned model counted only up to its plan ÷ plan (never above 100 %) · <b>By CT target</b> = actual ÷ (run time of each model ÷ its cycle time) · <b>Backlog / Fresh</b> = of each model the actual goes to its backlog first, the rest to its fresh plan. Extra pieces of one model do not make up for a model short of its plan.</span>}
       </div>
       <SchedCharts S={S} many={many} />
       {many && (
@@ -292,7 +292,6 @@ function ModelTable({ S, many = false }) {
           </tbody>
         </table>
       </div>
-      <p className="text-fs-11 text-slate-500">"Made on the line as" — the line's own model name when it differs from the plan: matched by the SAP code through the Model master, or by a similar name. Over = more than the plan of that model (counted only up to its plan in the model mix).{S.hasCt && ' CT target = the run time of the model that day ÷ its cycle time (— when it did not run or has no cycle time); vs CT = actual ÷ CT target.'}</p>
     </div>
   );
 }
@@ -329,13 +328,10 @@ function ChartBox({ title, sub, children, h = 280, wide = false, keys = null, st
 }
 /** a dot coloured by its band, with its value above (the main series of the trend) */
 const barPct = (p) => {
-  // 15-12-2026 (plant: "isko theek karo"): the label never wider than its bar — font from the bar width; a short bar: above it
-  const w = Number(p.width), h = Number(p.height), x = Number(p.x), y = Number(p.y);
-  if (p.value == null || !(w > 0)) return null;
-  const txt = `${Math.round(p.value)}%`;
-  const fs = Math.max(7, Math.min(11, (w - 2) / (txt.length * 0.62)));
-  void h;   // 15-12-2026 (plant: "white color dikh nahi raha"): always above the bar, dark — readable on any bar colour
-  return <text x={x + w / 2} y={y - 4} textAnchor="middle" fontSize={fs} fontWeight={800} fill="#0F172A">{txt}</text>;
+  // 15-12-2026 (plant: "page clear karo"): one label per line (By quantity), small and dark above its bar; the rest on hover
+  const w = Number(p.width), x = Number(p.x), y = Number(p.y);
+  if (p.value == null || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return <text x={x + (Number.isFinite(w) ? w / 2 : 0)} y={y - 4} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">{`${Math.round(p.value)}%`}</text>;
 };
 const BandDot = ({ cx, cy, value }) => (cx == null || cy == null || value == null ? null : <circle cx={cx} cy={cy} r={4.5} fill={band(value)} stroke="#fff" strokeWidth={1.5} />);
 function SchedCharts({ S, many }) {
@@ -358,7 +354,6 @@ function SchedCharts({ S, many }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <b className="mr-1 text-fs-15" style={{ color: '#1F3864' }}>Analysis</b>
         {['all', ...lines].map((l) => <button key={l} type="button" aria-pressed={ln === l} onClick={() => setLn(l)} className="h-7 rounded-md px-2.5 text-fs-12 font-bold" style={ln === l ? { background: '#1F3864', color: '#fff' } : { border: '1px solid #CBD5E1', background: '#fff', color: '#334155' }}>{l === 'all' ? 'All lines' : `Line ${l}`}</button>)}
-        <span className="text-fs-11 text-slate-500">· the line buttons change the day-by-day graphs and the short models</span>
       </div>
       <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))' }}>
         {many && (
@@ -390,8 +385,8 @@ function SchedCharts({ S, many }) {
               <Tooltip {...tip} formatter={(v) => fmtPct(v)} />
               <ReferenceLine y={TGT} stroke="#16A34A" strokeDasharray="5 4" label={{ value: `Target ${TGT}%`, position: 'right', fontSize: 10, fill: '#15803D', fontWeight: 700 }} />
               <RBar dataKey="qtyPct" name="By quantity" fill={C.qty} radius={[3, 3, 0, 0]}><LabelList dataKey="qtyPct" content={barPct} /></RBar>
-              <RBar dataKey="mixPct" name="By model mix" fill={C.mix} radius={[3, 3, 0, 0]}><LabelList dataKey="mixPct" content={barPct} /></RBar>
-              {D.hasCt && <RBar dataKey="ctPct" name="By CT target" fill={C.ct} radius={[3, 3, 0, 0]}><LabelList dataKey="ctPct" content={barPct} /></RBar>}
+              <RBar dataKey="mixPct" name="By model mix" fill={C.mix} radius={[3, 3, 0, 0]}></RBar>
+              {D.hasCt && <RBar dataKey="ctPct" name="By CT target" fill={C.ct} radius={[3, 3, 0, 0]}></RBar>}
             </BarChart></ResponsiveContainer>
           </ChartBox>)}
         {D.status.length > 0 && (

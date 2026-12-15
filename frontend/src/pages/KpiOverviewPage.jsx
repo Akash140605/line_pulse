@@ -15,8 +15,9 @@ import { useAuth } from '../components/AuthGate';
 import { api } from '../api';
 import { useSharedState } from '../utils/sharedFilter';
 import { useLastScans } from '../hooks/useLastScans';
-import { KPI_GROUPS, kpisOf, collsOfPage, kpiSetupOf, kpiStatus } from '../utils/kpiCatalog';
-import { buildKpiContext, computeKpis, hvirKpiOf } from '../utils/kpiCalc';
+import { KPI_GROUPS, kpisOf, collsOfPage, kpiSetupOf, kpiStatus, KPI_ONLY_FLAG, KPI_ONLY_PAGES } from '../utils/kpiCatalog';
+import { buildKpiContext, computeKpis, hvirKpiOf, skillMxOf } from '../utils/kpiCalc';
+import { matrixSummary } from '../utils/skillMatrix';
 import { fmtKpi } from './KpiGroupPage';
 import { AREA, openKpi, openKpiInFrame } from '../components/KpiTrail';
 
@@ -82,26 +83,34 @@ const Dot = ({ k, n, l }) => <span className="inline-flex items-center gap-1 whi
  * required (a tester / scanner still to be connected; a value shown comes from the manual entry), under development.
  */
 export const READY = {
-  childpart: ['hw', 'Child-part scanner (poka-yoke) at the station to be connected'],
+  // 15-12-2026 (plant: "serial number traceability aur child part scan me hardware ki wajah se pending dikhao"): the third
+  // field true = pending even with a value (the value so far is shown grey, the KPI is not counted in the health)
+  trace: ['hw', 'Serial ↔ carton scanner link (hardware) pending — the value is from the line data so far', true],
+  childpart: ['hw', 'Child-part scanner (poka-yoke) at the station to be connected — the value is from the line data so far', true],
   functest: ['hw', 'Function tester data link to be connected'],
   leak: ['hw', 'Leak / performance tester data link to be connected'],
+  fpalpa: ['pend', 'Pending — the FPA / LPA Audit page is ready; the KPI starts with the first audit rounds'],
   sapord: ['dev', 'SAP production order link under development'],
   scrappost: ['dev', 'SAP scrap posting link under development'],
   fgxfer: ['dev', 'SAP FG transfer link under development'],
 };
 const READY_UI = {
   live: { label: 'Live', icon: CheckCircle2, bg: '#ECFDF5', fg: '#166534' },
-  hw: { label: 'Hardware required', icon: Cpu, bg: '#F5F3FF', fg: '#5B21B6' },
+  hw: { label: 'Hardware pending', icon: Cpu, bg: '#F5F3FF', fg: '#5B21B6' },
+  pend: { label: 'Pending', icon: Hourglass, bg: '#FFFBEB', fg: '#92400E' },
   dev: { label: 'Under development', icon: Hammer, bg: '#FFF7ED', fg: '#9A3412' },
   wait: { label: 'Waiting for data', icon: Hourglass, bg: '#F1F5F9', fg: '#475569' },
 };
-// a KPI the MES already works out (it has a value) is live; without a value: hardware / development as above, else waiting for data
-const readyOf = (k, v) => { if (v?.value != null && Number.isFinite(v.value)) return { key: 'live', why: '' }; const r = READY[k.id]; return r ? { key: r[0], why: r[1] } : { key: 'wait', why: 'No entry / data for this period yet' }; };
+// a KPI the MES already works out (it has a value) is live — unless it is held pending (hardware); without a value:
+// hardware / pending / development as above, else waiting for data
+const readyOf = (k, v) => { const r = READY[k.id]; if (r?.[2]) return { key: r[0], why: r[1], held: true }; if (v?.value != null && Number.isFinite(v.value)) return { key: 'live', why: '' }; return r ? { key: r[0], why: r[1] } : { key: 'wait', why: 'No entry / data for this period yet' }; };
+/** on / near / below target — 'none' for a KPI held pending (not counted in the health) */
+export const stOf = (k, v, setup) => (READY[k.id]?.[2] ? 'none' : kpiStatus(v?.value, kpiSetupOf(setup, k.id).target, k.better));
 const Badge = ({ r, n }) => { const U = READY_UI[r.key]; const I = U.icon; return <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: U.bg, color: U.fg }} title={r.why || U.label}><I size={11} aria-hidden />{n != null ? `${n} · ` : ''}{U.label}</span>; };
 
 const countsOf = (kpis, V, setup) => {
-  const counts = { good: 0, watch: 0, bad: 0, none: 0 }; const rc = { live: 0, hw: 0, dev: 0, wait: 0 };
-  kpis.forEach((k) => { counts[kpiStatus(V?.[k.id]?.value, kpiSetupOf(setup, k.id).target, k.better)] += 1; rc[readyOf(k, V?.[k.id]).key] += 1; });
+  const counts = { good: 0, watch: 0, bad: 0, none: 0 }; const rc = { live: 0, hw: 0, pend: 0, dev: 0, wait: 0 };
+  kpis.forEach((k) => { counts[stOf(k, V?.[k.id], setup)] += 1; rc[readyOf(k, V?.[k.id]).key] += 1; });
   return { counts, rc, score: scoreOf(counts) };
 };
 
@@ -131,8 +140,9 @@ function AreaCard({ g, i, kpis, V, setup, onOpen }) {
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
         {rc.hw > 0 && <Badge r={{ key: 'hw', why: `${rc.hw} KPI(s) need a tester / scanner connected` }} n={rc.hw} />}
+        {rc.pend > 0 && <Badge r={{ key: 'pend', why: `${rc.pend} KPI(s) pending` }} n={rc.pend} />}
         {rc.dev > 0 && <Badge r={{ key: 'dev', why: `${rc.dev} KPI(s) under development` }} n={rc.dev} />}
-        {!rc.hw && !rc.dev && <span className="text-fs-12 font-semibold text-emerald-700">{rc.live} of {kpis.length} live</span>}
+        {!rc.hw && !rc.dev && !rc.pend && <span className="text-fs-12 font-semibold text-emerald-700">{rc.live} of {kpis.length} live</span>}
         <span className="ml-auto inline-flex items-center gap-0.5 text-fs-13 font-bold kpia-go" style={{ color: A.c2 }}>View KPIs <ChevronRight size={15} aria-hidden /></span>
       </div>
     </button>
@@ -142,13 +152,13 @@ function AreaCard({ g, i, kpis, V, setup, onOpen }) {
 /** level 2: the KPIs of one area as cards — value against target; a click opens the KPI on its page */
 function KpiCard({ k, g, v, setup, canOpen, onOpen }) {
   const sv = kpiSetupOf(setup, k.id);
-  const sk = kpiStatus(v?.value, sv.target, k.better); const S = STATUS[sk];
+  const sk = stOf(k, v, setup); const S = STATUS[sk];
   const has = v?.value != null && Number.isFinite(v.value);
-  const f = towards(v?.value, sv.target, k.better);
   const r = readyOf(k, v);
+  const f = r.held ? null : towards(v?.value, sv.target, k.better);
   const page = k.link && canOpen(k.link) ? k.link : g.page;
   const can = canOpen(page);
-  const muted = r.key === 'hw' || r.key === 'dev';
+  const muted = r.key === 'hw' || r.key === 'dev' || r.key === 'pend';
   return (
     <button type="button" disabled={!can} onClick={() => onOpen(k.id)} data-testid={`kpia-k-${k.id}`}
       className="group flex min-w-0 flex-col gap-2.5 rounded-2xl border bg-white p-4 text-left shadow-sm kpia-lift disabled:cursor-default"
@@ -159,7 +169,7 @@ function KpiCard({ k, g, v, setup, canOpen, onOpen }) {
         {can && <ArrowUpRight size={17} className="kpia-arrow shrink-0 text-slate-300" aria-hidden />}
       </div>
       <div className="flex items-baseline gap-1.5">
-        <b className="font-mono font-extrabold leading-none tabular-nums" style={{ fontSize: 34, color: !has ? '#CBD5E1' : sk === 'none' ? '#1F3864' : S.text }}>{has ? fmtKpi(v.value, k.unit) : '—'}</b>
+        <b className="font-mono font-extrabold leading-none tabular-nums" style={{ fontSize: 34, color: !has ? '#CBD5E1' : r.held ? '#94A3B8' : sk === 'none' ? '#1F3864' : S.text }}>{has ? fmtKpi(v.value, k.unit) : '—'}</b>
         {has && unitText(k.unit) && <span className="text-fs-13 font-bold text-slate-400">{unitText(k.unit)}</span>}
       </div>
       <div>
@@ -168,7 +178,10 @@ function KpiCard({ k, g, v, setup, canOpen, onOpen }) {
       </div>
       <p className="flex-1 text-fs-12 leading-snug text-slate-500" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{muted ? r.why : v?.detail || r.why || k.formula}</p>
       <div className="flex flex-wrap items-center gap-1.5">
-        {has && <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: S.bg, color: S.text }}><span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: S.bar }} />{S.label}</span>}
+        {has && !r.held && (sk === 'none'
+          // 15-12-2026 (plant: "defects to aa rahe hain"): a KPI with its value but no target is live, not "no data"
+          ? <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: '#EFF6FF', color: '#1D4ED8' }}><span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: '#2563EB' }} />Live · no target</span>
+          : <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: S.bg, color: S.text }}><span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: S.bar }} />{S.label}</span>)}
         {r.key !== 'live' && <Badge r={r} />}
       </div>
     </button>
@@ -248,30 +261,33 @@ export default function KpiOverviewPage() {
   // 14-12-2026: KPI 21 HVIR / safety test from the HVIR tester (read only, api/hvir.php summary)
   const [hv, setHv] = useState(null);
   useEffect(() => { let live = true; api.hvir({ from: range.start, to: endT, limit: 1 }).then((j) => live && setHv(j?.ok ? j.summary : null)).catch(() => live && setHv(null)); return () => { live = false; }; }, [range.start, range.end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 15-12-2026 (plant: "skill compliance ka jo page banaya hai woh kar do"): KPI 26 from the skill matrix when there is no deployment entry
+  const [smx, setSmx] = useState(null);
+  useEffect(() => { let live = true; api.skillMatrix().then((j) => live && setSmx(skillMxOf(j?.doc, matrixSummary))).catch(() => live && setSmx(null)); return () => { live = false; }; }, [tick]);
   const { ui } = useUiSettings();
   const [cost, setCost] = useState(null);
   useEffect(() => { let off = false; api.oleCost().then((r) => { if (!off) setCost(r?.cost || {}); }).catch(() => { if (!off) setCost({}); }); return () => { off = true; }; }, []);
   const X = useMemo(() => (R ? buildKpiContext({
     R, lines: D.al?.lines || [], ent: D.ent, ids: IDS, start: range.start, end: range.end, recs, setup, plans,
-    rate: Number(ui?.hpr?.rate ?? 65), otFrom: ui?.hpr?.otFrom || '18:00', reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace, hvir: hvirKpiOf(hv, sel === 'all' ? null : IDS),
-  }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan, trace, hv]); // eslint-disable-line react-hooks/exhaustive-deps
+    rate: Number(ui?.hpr?.rate ?? 65), otFrom: ui?.hpr?.otFrom || '18:00', reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace, hvir: hvirKpiOf(hv, sel === 'all' ? null : IDS), skillMx: smx,
+  }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan, trace, hv, smx]); // eslint-disable-line react-hooks/exhaustive-deps
   const V = useMemo(() => { try { return X ? computeKpis(X) : null; } catch { return null; } }, [X]);
   const pages = new Set((me?.role === 'admin' ? null : me?.pages) || []);
-  const canOpen = (id) => me?.role === 'admin' || !pages.size || pages.has(id);
+  const canOpen = (id) => me?.role === 'admin' || !pages.size || pages.has(id) || (pages.has(KPI_ONLY_FLAG) && KPI_ONLY_PAGES.includes(id));
   const periodText = range.start === range.end ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
   const group = sel === 'all' ? groupNameOf(ALL) : `Line ${sel}`;
   const [edit, setEdit] = useState(false);
   const [area, setArea] = useSharedState('kpiArea', null, (v) => v == null || KPI_GROUPS.some((g) => g.page === v));   // level 2: one area open
   const areas = KPI_GROUPS.map((g) => ({ g, kpis: kpisOf(g.page).filter((k) => kpiSetupOf(setup, k.id).on) }));
   const tot = { good: 0, watch: 0, bad: 0, none: 0, all: 0 };
-  if (V) for (const a of areas) for (const k of a.kpis) { tot[kpiStatus(V[k.id]?.value, kpiSetupOf(setup, k.id).target, k.better)] += 1; tot.all += 1; }
+  if (V) for (const a of areas) for (const k of a.kpis) { tot[stOf(k, V[k.id], setup)] += 1; tot.all += 1; }
   const allScore = scoreOf(tot);
   // the KPI frame a KPI opens in: its area and every KPI of it with the value and status shown here
   const trailOf = (a, i) => ({
     area: a.g.page, areaNo: i + 1, areaName: a.g.name, period: periodText,
     items: a.kpis.map((k) => {
       const sv = kpiSetupOf(setup, k.id); const v = V?.[k.id]?.value; const has = v != null && Number.isFinite(v);
-      return { id: k.id, no: k.no, name: k.name, page: k.link && canOpen(k.link) ? k.link : a.g.page, v: has ? `${fmtKpi(v, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : '', t: sv.target != null ? fmtKpi(sv.target, k.unit) : '', sk: kpiStatus(v, sv.target, k.better) };
+      return { id: k.id, no: k.no, name: k.name, page: k.link && canOpen(k.link) ? k.link : a.g.page, v: has ? `${fmtKpi(v, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : '', t: sv.target != null ? fmtKpi(sv.target, k.unit) : '', sk: stOf(k, V?.[k.id], setup) };
     }),
   });
   const wide = useWide();
@@ -292,7 +308,7 @@ export default function KpiOverviewPage() {
           <section className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border bg-white px-4 py-3 shadow-sm" style={{ borderColor: '#E2E8F0' }} aria-label="All KPIs">
             <Ring pct={allScore} size={64} label="overall" />
             <div className="min-w-0 leading-tight">
-              <h2 className="text-fs-20 font-extrabold text-slate-900">MES KPIs</h2>
+              <h2 className="text-fs-20 font-extrabold text-slate-900">Assembly Lines KPIs</h2>
               <div className="text-fs-12 text-slate-500">{group} · {periodText} · {tot.all} KPIs in 7 areas</div>
             </div>
             <div className="flex flex-wrap gap-2">

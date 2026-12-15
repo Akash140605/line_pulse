@@ -61,8 +61,9 @@ function PagePick({ value, onChange }) {
         {/* 15-12-2026: KPI only — the KPI page full screen without the side menu, with the pages its KPIs open */}
         <button type="button" role="radio" aria-checked={value.includes(KPI_ONLY_FLAG)} onClick={() => onChange(KPI_ONLY_PAGES)} data-testid="pages-kpionly" className={`h-8 rounded-lg border px-2.5 text-fs-13 font-bold ${value.includes(KPI_ONLY_FLAG) ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>KPI only — full screen</button>
       </div>
-      {value.includes(KPI_ONLY_FLAG) && <p className="text-fs-12 text-slate-600">This login opens on the KPI page, full screen, without the side menu. A KPI opens its own page inside the KPI frame. The pages below are ticked for it — untick any you do not want.</p>}
-      {own && (
+      {value.includes(KPI_ONLY_FLAG) && <p className="text-fs-12 text-slate-600">This login opens on the KPI page, full screen, without the side menu. A KPI opens its own page inside the KPI frame. It gets the KPI page, the 7 area pages and the pages its KPIs open, and a Live lines button — nothing to choose.</p>}
+      {/* 15-12-2026 (plant: "KPI only karen to page choose karne ka option hi na aaye") */}
+      {own && !value.includes(KPI_ONLY_FLAG) && (
         <div className="grid gap-2" role="group" aria-label="Pages">
           {/* 28-11-2026: the pages in their menu folders, with a search and All / None per folder */}
           <div className="flex flex-wrap items-center gap-2">

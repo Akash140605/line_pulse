@@ -102,6 +102,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   // the entries of the lines: losses, defects, RCA, morning manpower, KPI entry OT
   const lossBy = new Map(), defBy = new Map(), stBy = new Map(), mdBy = new Map(), rejBy = new Map();
   const mntLoss = [];
+  let disRw = 0;   // 15-12-2026: pieces of the rework rows dismantled (the rest passed after rework)
   for (const [k, e] of Object.entries(ent?.entries || {})) {
     const [d, ln] = k.split('|');
     if (!inRange(d, start, end) || !want.has(ln)) continue;
@@ -115,12 +116,18 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
       const add = (m, key) => { const o = m.get(key) || { qty: 0 }; o.qty += q; m.set(key, o); };
       add(defBy, r.reason || 'Not written'); add(stBy, r.station || 'No station'); add(mdBy, r.model || 'No model');
       if (kind === 'rejects') add(rejBy, normModel(r.model || ''));
+      if (kind === 'rework') disRw += Math.min(q, num(r.dismantle));
     }
   }
+  // 15-12-2026 (plant: "RCA to hum fill kara rahe, daily CAPA bhi hai"): the RCA register and the Daily CAPA sheet write
+  // the same records, keyed date|line|kind|reason — the date and line come from the key when the record has none
   let rcaN = 0, rcaClosed = 0;
-  for (const r of Object.values(ent?.rca || {})) {
-    if (!inRange(String(r.date || ''), start, end) || !want.has(String(r.line))) continue;
-    rcaN += 1; if (/close/i.test(String(r.status || ''))) rcaClosed += 1;
+  for (const [key, r] of Object.entries(ent?.rca || {})) {
+    if (!r) continue;
+    const [kd, kl] = String(key).split('|');
+    const d = String(r.date || kd || ''), l = String(r.line ?? kl ?? '');
+    if (!inRange(d, start, end) || !want.has(l)) continue;
+    rcaN += 1; if (r.status === 'closed' || /close/i.test(String(r.status || ''))) rcaClosed += 1;
   }
   // manpower of the Morning entry (fallback for the man-hours): manpower × planned hours of that line-day
   // man-hours line-day by line-day: the manpower entry of that line-day, else the Morning entry manpower × planned hours
@@ -173,7 +180,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     hours, byModel, byShift, planSum, planMet, planDays, perLine,
     // 12-12-2026: takt = the Model master's standard cycle; actual = scan-to-scan cycle, line × model
     takt: taktRows({ lines, ids: [...want], start, end, stdOf: (m, d) => { try { return masterFor(m, d)?.cycle ?? null; } catch { return null; } } }),
-    lossBy, defBy, stBy, mdBy, rejBy, rcaN, rcaClosed, lossRs,
+    lossBy, defBy, stBy, mdBy, rejBy, rcaN, rcaClosed, lossRs, disRw,
     reworkRs, mhMorning, mhMixed, mhEntryDays: mhEntry.size, otEntry, morning, mntLoss,
     rec: Object.fromEntries(['manpower', 'deploy', 'stationct', 'trace', 'childpart', 'tests', 'fpa', 'breakdown', 'pm', 'spares', 'sapord', 'scrap', 'fg'].map((c) => [c, rows(c)])),
     allSpares: (recs.spares || []).filter((r) => String(r.date || '') <= end),
@@ -289,17 +296,22 @@ export function computeKpis(X) {
   if (trT.n > 0) o.fpy = { value: pct(trT.ok, trT.n), detail: `${fmtN(trT.ok)} of ${fmtN(trT.n)} first tests OK at the MES stations (QC, HVIR, LQC, FT, visual, final inspection)` };
   else o.fpy = fp.n ? { value: fp.value, detail: `${fmtN(fp.ok)} of ${fmtN(fp.n)} first tests passed (test results)` }
     : { value: X.qty > 0 ? pct(Math.max(0, X.qty - X.rejects - X.rework), X.qty) : null, detail: X.qty > 0 ? `${fmtN(X.qty)} qty − ${fmtN(X.rework)} rework − ${fmtN(X.rejects)} rejected (no test results yet)` : 'No qty' };
-  o.rejpct = { value: X.qty > 0 ? pct(X.rejects, X.qty) : null, detail: `${fmtN(X.rejects)} rejected of ${fmtN(X.qty)}` };
-  o.rwkpct = { value: X.qty > 0 ? pct(X.rework, X.qty) : null, detail: `${fmtN(X.rework)} reworked of ${fmtN(X.qty)}` };
+  // 15-12-2026 (plant: "rejection ki jagah dismantle daal do, rework me pass aur dismantle dono dikhenge"): KPI 13 = pieces
+  // dismantled (dismantle of the rework rows + old rejection rows) ÷ qty; Rework shows passed after rework and dismantled
+  const dis = (X.disRw || 0) + X.rejects;
+  o.rejpct = { value: X.qty > 0 ? pct(dis, X.qty) : null, detail: `${fmtN(dis)} dismantled of ${fmtN(X.qty)}`, dismantled: dis };
+  o.rwkpct = { value: X.qty > 0 ? pct(X.rework, X.qty) : null, detail: `${fmtN(X.rework)} reworked of ${fmtN(X.qty)} → ${fmtN(Math.max(0, X.rework - (X.disRw || 0)))} passed · ${fmtN(X.disRw || 0)} dismantled`, passed: Math.max(0, X.rework - (X.disRw || 0)), dismantled: X.disRw || 0 };
   const defs = top(X.defBy, 8);
   o.defects = { value: X.qty || defs.length ? X.rejects + X.rework : null, detail: defs.length ? `${X.defBy.size} defects · top ${defs[0].name} ${fmtN(defs[0].qty)}` : 'No defect written', top: defs, stations: top(X.stBy, 5), models: top(X.mdBy, 5) };
-  o.rca = { value: pct(X.rcaClosed, X.rcaN), detail: X.rcaN ? `${X.rcaClosed} of ${X.rcaN} RCAs closed` : 'No RCA in this period' };
+  o.rca = { value: pct(X.rcaClosed, X.rcaN), detail: X.rcaN ? `${X.rcaClosed} of ${X.rcaN} RCAs closed (RCA entry + Daily CAPA)` : 'No RCA in this period' };
   const scrapV = sum(R.scrap, 'value');
   const cost = Object.fromEntries((X.masters.costs || []).map((c) => [normModel(c.model), num(c.material)]));
   const rejV = [...X.rejBy.entries()].reduce((s, [m, v]) => s + v.qty * (cost[m] || 0), 0);
   const rwV = X.rework * X.reworkRs;
   const scrapUsed = scrapV > 0 ? scrapV : rejV;
-  o.copq = { value: X.qty || scrapUsed || rwV ? scrapUsed + rwV : null, detail: `scrap ₹ ${fmtN(scrapUsed)} (${scrapV > 0 ? 'scrap entries' : 'rejected qty × material cost'}) + rework ₹ ${fmtN(rwV)}` };
+  // 15-12-2026 (plant: "COPQ me rework × 55 conversion cost itna hi show karna hai"): COPQ = rework qty × ₹ conversion cost
+  void scrapUsed;
+  o.copq = { value: X.qty || rwV ? rwV : null, detail: `${fmtN(X.rework)} rework × ₹ ${fmtN(X.reworkRs)} conversion cost` };
   // Testing & traceability
   const traced = new Set([...R.trace, ...R.tests].map((r) => String(r.serial || '')).filter(Boolean));
   const SC = X.sc;

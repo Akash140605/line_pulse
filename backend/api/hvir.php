@@ -16,7 +16,10 @@ ini_set('display_errors', '0');
 @set_time_limit(90);
 @ini_set('memory_limit', '1024M');   // 12-12-2026: the tester's history (1.8 million tests) on All dates
 require_once __DIR__ . '/../lib/auth.php';
-$me = auth_guard('admin');
+// 15-12-2026 (plant: "HVIR test jo hum le rahe hain woh dikha do" — KPI 21 for every login): GET for any login, but a
+// login that is not the admin gets the summary only (no test rows); POST (settings) stays admin only
+$me = auth_guard('view');
+$hvAdmin = (($me['role'] ?? 'admin') === 'admin');
 require_once __DIR__ . '/../lib/store.php';
 require_once __DIR__ . '/../lib/clock.php';
 $body = store_begin();
@@ -221,6 +224,7 @@ try {
         } catch (Throwable $e) { $out = null; }   // our copy not readable: the tester's table, as before
     }
     if ($out === null) { $testerPdo = $testerPdo ?: $connectTester(); $out = $runQ($testerPdo, $tq); $out['source'] = 'tester'; }
+    if (!$hvAdmin) $out = ['ok' => $out['ok'] ?? true, 'summary' => $out['summary'] ?? null, 'total' => $out['total'] ?? null, 'source' => $out['source'] ?? '', 'at' => $out['at'] ?? null];
     echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 } catch (Throwable $e) {
     echo json_encode(['ok' => false, 'error' => 'HVIR query failed: ' . preg_replace('/(PWD|Password)=[^;]*/i', '$1=***', $e->getMessage())], JSON_UNESCAPED_UNICODE);

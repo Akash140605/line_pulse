@@ -122,7 +122,7 @@ describe('KPI values', () => {
     expect(K.rwkpct.value).toBeCloseTo(2);
     expect(K.defects.top.map((d) => d.name)).toEqual(['Scratch', 'Dent']);
     expect(K.rca.value).toBe(50);
-    expect(K.copq.value).toBe(5 * 4000 + 20 * 55);                           // no scrap value written → rejected pcs × material cost
+    expect(K.copq.value).toBe(20 * 55);                                      // 15-12-2026: COPQ = rework × ₹ 55 conversion cost only
   });
   it('testing, manpower, maintenance, SAP', () => {
     expect(K.hvir.value).toBe(50);

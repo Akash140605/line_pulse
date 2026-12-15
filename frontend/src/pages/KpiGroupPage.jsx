@@ -20,7 +20,8 @@ import { useLastScans } from '../hooks/useLastScans';
 import { prodBoard } from '../utils/prodBoard';
 import { exportPanel } from '../utils/domExcel';
 import { kpisOf, groupOfPage, collsOfPage, kpiSetupOf, kpiStatus } from '../utils/kpiCatalog';
-import { buildKpiContext, computeKpis, hvirKpiOf } from '../utils/kpiCalc';
+import { buildKpiContext, computeKpis, hvirKpiOf, skillMxOf } from '../utils/kpiCalc';
+import { matrixSummary } from '../utils/skillMatrix';
 import { modelsRan } from '../utils/modelAlias';
 import KpiRecords from '../components/KpiRecords';
 
@@ -220,6 +221,9 @@ export default function KpiGroupPage({ page }) {
   // 14-12-2026: KPI 21 HVIR / safety test from the HVIR tester (read only, api/hvir.php summary)
   const [hv, setHv] = useState(null);
   useEffect(() => { if (page !== 'kpitest') { setHv(null); return undefined; } let live = true; api.hvir({ from: range.start, to: (range.end > today ? today : range.end), limit: 1 }).then((j) => live && setHv(j?.ok ? j.summary : null)).catch(() => live && setHv(null)); return () => { live = false; }; }, [page, range.start, range.end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 15-12-2026: KPI 26 Skill compliance from the skill matrix (no deployment entry)
+  const [smx, setSmx] = useState(null);
+  useEffect(() => { let live = true; api.skillMatrix().then((j) => live && setSmx(skillMxOf(j?.doc, matrixSummary))).catch(() => live && setSmx(null)); return () => { live = false; }; }, [tick]);
   const { ui } = useUiSettings();
   const [cost, setCost] = useState(null);
   useEffect(() => { let off = false; api.oleCost().then((r) => { if (!off) setCost(r?.cost || {}); }).catch(() => { if (!off) setCost({}); }); return () => { off = true; }; }, []);
@@ -227,8 +231,8 @@ export default function KpiGroupPage({ page }) {
   const masters = setup.masters || {};
   const X = useMemo(() => (R ? buildKpiContext({
     R, lines: D.al?.lines || [], ent: D.ent, ids: IDS, start: range.start, end: range.end, recs, setup, plans,
-    rate: Number(ui?.hpr?.rate ?? 65), otFrom: ui?.hpr?.otFrom || '18:00', reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace, hvir: hvirKpiOf(hv, sel === 'all' ? null : IDS),
-  }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan, trace, hv]); // eslint-disable-line react-hooks/exhaustive-deps
+    rate: Number(ui?.hpr?.rate ?? 65), otFrom: ui?.hpr?.otFrom || '18:00', reworkRs: reworkRate(cost), stdMp: Object.fromEntries(IDS.map((l) => [l, stdMpOf(cost, l)])), scan, trace, hvir: hvirKpiOf(hv, sel === 'all' ? null : IDS), skillMx: smx,
+  }) : null), [R, D.al, D.ent, IDS, range.start, range.end, recs, setup, plans, ui?.hpr?.rate, cost, scan, trace, hv, smx]); // eslint-disable-line react-hooks/exhaustive-deps
   const V = useMemo(() => (X ? computeKpis(X) : null), [X]);
   // 08-12-2026: the Production page's breakdown (by day, line, hour, shift, model; schedule) behind its KPIs
   const PB = useMemo(() => (page === 'kpiprod' && R ? prodBoard({ R, lines: D.al?.lines || [], plans, ids: IDS, start: range.start, end: range.end, shifts: setup?.masters?.shifts || [] }) : null),

@@ -28,7 +28,7 @@ installDownloadLog();
 import Header from './components/Header';
 import Sidebar, { PAGES, SETUP_PAGE } from './components/Sidebar';
 import useUiSettings from './hooks/useUiSettings';
-import { mgmtPages, adminPages, MGMT_CATALOG } from './utils/uiSettings';
+import { mgmtPages, adminPages, MGMT_CATALOG, RETIRED_PAGES } from './utils/uiSettings';
 import FilterBar from './components/FilterBar';
 import DailyTrendChart from './components/DailyTrendChart';
 import HourlyChart from './components/HourlyChart';
@@ -90,7 +90,8 @@ const LabourCostPage = lazy(() => import('./pages/LabourCostPage'));   // 14-12-
 const KpiOverviewPage = lazy(() => import('./pages/KpiOverviewPage'));
 import KpiNav, { KPI_NAV } from './components/KpiNav';
 import KpiTrail, { useKpiFrame, SIDE_W } from './components/KpiTrail';
-import { KPI_ONLY_FLAG } from './utils/kpiCatalog';   // 15-12-2026: a KPI opened from the KPI page keeps the KPI frame   // 14-12-2026: the 7 KPI areas on one page   // 14-12-2026: Takt vs Cycle time, model wise
+import { sharedSet } from './utils/sharedFilter';
+import { KPI_ONLY_FLAG, KPI_ONLY_PAGES, KPI_PAGE_IDS as KPI_AREA_IDS } from './utils/kpiCatalog';   // 15-12-2026: a KPI opened from the KPI page keeps the KPI frame   // 14-12-2026: the 7 KPI areas on one page   // 14-12-2026: Takt vs Cycle time, model wise
 const AIAnalysisPage = lazy(() => import('./pages/AIAnalysisPage'));
 const MainAIPage = lazy(() => import('./pages/MainAIPage'));
 const TargetMethodsPage = lazy(() => import('./pages/TargetMethodsPage'));
@@ -1017,8 +1018,11 @@ function ManagementView() {
   // 15-12-2026 (plant: "ek login us type ka banao, bas KPI dikhe, sidebar hata kar full screen"): a KPI-only login — no side
   // menu, the KPI page full screen; its KPIs open their pages in the KPI frame (KpiTrail)
   const kpiOnly = !!own?.includes(KPI_ONLY_FLAG);
-  const base = own ? mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }) : mgmtPages(ui);
-  const pages0 = base.filter((p) => !['ole', 'daily', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'ctmodel', 'capamonth', 'fpaaudit', 'skillmx', 'mpstation', 'mpkpi', 'mphub', 'otpage', 'abspage', 'labourcost', 'kpiall', 'schedadh', 'firsthour', 'rwkdash', 'rcadash', 'kpidash', 'kpientry', 'lqentry', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'quality'].includes(p.id) || OLE_LINES.some((l) => LINE_IDS.includes(l)));
+  // a KPI-only login always gets the KPI page, the 7 area pages and the pages its KPIs open (whatever its own list holds) —
+  // straight from the page catalogue, not the Management view list
+  const kpiPages = kpiOnly ? MGMT_CATALOG.filter((c) => !RETIRED_PAGES.has(c.id) && (c.id === 'kpiall' || KPI_AREA_IDS.includes(c.id) || KPI_ONLY_PAGES.includes(c.id))) : null;
+  const base = kpiPages || (own ? mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }) : mgmtPages(ui));
+  const pages0 = kpiOnly ? base : base.filter((p) => !['ole', 'daily', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'ctmodel', 'capamonth', 'fpaaudit', 'skillmx', 'mpstation', 'mpkpi', 'mphub', 'otpage', 'abspage', 'labourcost', 'kpiall', 'schedadh', 'firsthour', 'rwkdash', 'rcadash', 'kpidash', 'kpientry', 'lqentry', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'quality'].includes(p.id) || OLE_LINES.some((l) => LINE_IDS.includes(l)));
   // Morning entry is the first job of the day: first in the list (and the page a supervisor opens on)
   const pages = [...pages0.filter((p) => p.id === 'daily'), ...pages0.filter((p) => p.id !== 'daily')];
   // FPY / RTY only for a login that has the Quality page (the admin chooses: Setup → Management view or the login's own pages)
@@ -1049,8 +1053,12 @@ function ManagementView() {
       {tv && <TvStage base={1440} fill title={`Main — ${scopeLabel().toLowerCase() === 'all lines' ? 'all lines' : scopeLabel()}`} onClose={() => setTv(false)}><MainLive tv /></TvStage>}
       {!kpiOnly && <Sidebar page={page} onChange={setPage} focusDate={today} loading={!loaded} pages={pages} brand={ui.brand} folders={ui.folders} />}
       <div className={`flex-1 min-w-0 flex flex-col ${kpiOnly ? '' : 'pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0'}`}>
-        <Header title={kpiOnly && page !== 'kpiall' ? `KPI · ${title}` : title} onRefresh={() => window.location.reload()} loading={false}
-          extra={kpiOnly ? (page !== 'kpiall' ? <button type="button" onClick={() => setPage('kpiall')} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-50" data-testid="kpionly-home">All KPIs</button> : null) : <TvButton onClick={() => setTv(true)} />} />   {/* no Line 1–4 / Main switch for management: its pages are in the sidebar, line pages have their own line buttons */}
+        <Header title={kpiOnly ? (page === 'kpiall' ? 'Assembly Lines KPI' : `Assembly Lines KPI · ${title}`) : title} onRefresh={() => window.location.reload()} loading={false}
+          extra={kpiOnly ? (
+            // 15-12-2026 (plant: "isme sabse upar ek Live lines wala add kar do"): KPI and Live lines at the top
+            <span className="inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="View">
+              {[['kpiall', 'All KPIs', 'kpionly-home'], ['live', 'Live lines', 'kpionly-live']].map(([id, l, t]) => <button key={id} type="button" aria-pressed={page === id} onClick={() => { sharedSet('kpiTrail', null); setPage(id); }} className="h-9 px-3 text-fs-13 font-bold" style={page === id ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={t}>{l}</button>)}
+            </span>) : <TvButton onClick={() => setTv(true)} />} />   {/* no Line 1–4 / Main switch for management: its pages are in the sidebar, line pages have their own line buttons */}
         {/* Pages open with a short rise / fade (lp-anim); the live lines keep their own steady look */}
         <main className={`lp-main relative flex-1 w-full px-3 lg:px-5 py-3 flex flex-col gap-3${page === 'overview' || MAIN_LINE_PAGES.includes(page) ? '' : ' lp-anim'}`} data-page={page} style={kpiFrame.side ? { paddingLeft: SIDE_W } : undefined}>
           <BackupBanner line="all" />

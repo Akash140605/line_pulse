@@ -97,7 +97,9 @@ export const MGMT_CATALOG = [
   { id: 'mpkpi', label: 'Manpower KPIs', icon: UsersIcon, color: 'text-sky-300', kind: 'main', about: 'Every manpower KPI on one page: units per man-hour, man / station, skill compliance, absenteeism, OT % and labour cost per unit — against their targets, line by line and day by day.' },
   { id: 'mpstation', label: 'Man / Station', icon: UserCheck, color: 'text-sky-300', kind: 'main', about: 'KPI 25: people at every station against its standard manpower — today\'s entry with − / +, the report line-day by line-day (Morning entry when no per-station entry), the station list for the admin.' },
   { id: 'labourcost', label: 'Labour cost / unit', icon: IndianRupee, color: 'text-sky-300', kind: 'main', about: 'KPI 29: man-hours (manpower entry, Morning entry or std manpower) × wage rates ÷ pieces — by line, by day, OT share, the wage rates, Excel.' },
-  { id: 'budget', label: 'Budget & Expenses', icon: IndianRupee, color: 'text-sky-300', kind: 'main', about: 'The plant\'s monthly manpower budget (Budget Sheet Nov-26 and on): every department in one table — head count by category, man-hours, OT, wages, OT ₹, extras, month total; change people and rates, add departments, new month as a copy, loading plan, salary rate card, Excel. Admin only.' },
+  { id: 'budget', label: 'Budget plan', icon: IndianRupee, color: 'text-sky-300', kind: 'main', about: 'The plant\'s monthly manpower budget (Budget Sheet Nov-26 and on): every department in one table — head count by category, man-hours, OT, wages, OT ₹, extras, month total; change people and rates, add departments, new month as a copy, loading plan, salary rate card, Excel. Admin only.' },
+  { id: 'bdlive', label: 'Budget vs actual', icon: IndianRupee, color: 'text-sky-300', kind: 'main', about: 'Live: every department\'s budget of the month against the manpower its supervisor wrote day by day — head count, man-hours, OT hours, ₹, which departments have not written today.' },
+  { id: 'bdentry', label: 'Manpower entry', icon: IndianRupee, color: 'text-sky-300', kind: 'main', about: 'The supervisor of each department writes the day\'s manpower: people of each category with their start and end time (normal hours and OT worked out).' },
   { id: 'kpiman', label: 'KPI · Manpower', icon: ClipboardList, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 24–29: units per man-hour, man per station, skill compliance, absenteeism, OT % and labour cost per unit — with the manpower entries.' },
   { id: 'kpimnt', label: 'KPI · Maintenance', icon: Wrench, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 30–35: breakdown %, breakdown reasons, MTBF, MTTR, PM % / overdue and critical spares — with the breakdown ticket, PM and spare count entries.' },
   { id: 'kpisap', label: 'KPI · SAP / compliance', icon: Database, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 36–38: production order link, scrap posting and FG transfer to SAP — with their entries.' },
@@ -116,7 +118,7 @@ export const RETIRED_PAGES = new Set(['rejan', 'rejection', 'mpkpi', 'capatrack'
 export const MGMT_DEFAULT_ON = ['abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live2'];
 /** 24-11-2026: the review pages of management, switched on once for a Setup saved before (mgmtV < 2) — mirrors UI_MGMT_REVIEW in ui.php */
 export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour'];
-export const ADMIN_IDS = ['budget', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
+export const ADMIN_IDS = ['budget', 'bdlive', 'bdentry', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
 export const KPI_LIST = [
   ['produced', 'Produced'], ['plan', 'Plan so far'], ['achievement', 'Achievement %'], ['short', 'Short qty'], ['lost', 'Lost time'], ['running', 'Lines running / ₹ loss'],
 ];
@@ -245,14 +247,17 @@ export const FOLDER_DEFAULT = [
   { name: 'Quality', ids: ['qdash', 'oleq', 'rca', 'capaday', 'capatrack', 'capamonth', 'fpaaudit', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection'] },
   { name: 'KPI', ids: ['kpiall', 'maint', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'escdash', 'kpisetup', 'escsetup'] },
   // 15-12-2026 (plant: "manpower ka ek main bana kar usme manpower se related daal do"): the manpower pages in their own folder
-  { name: 'Manpower', ids: ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'budget', 'skillmx', 'mpwsys', 'mpdiff'] },   // 05-12-2026: the 38 KPIs of the plant's list, by area
+  { name: 'Manpower', ids: ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff'] },
+  // 16-12-2026 (plant: "budget ka ek main tab bnao or uske sub tab"): Budget & Expenses in its own folder
+  { name: 'Budget', ids: ['bdlive', 'bdentry', 'budget'] },   // 05-12-2026: the 38 KPIs of the plant's list, by area
   { name: 'Traceability', ids: ['trsup', 'trlive', 'station', 'scanst', 'trace', 'trsetup'] },   // 08-12-2026: unit traceability
   { name: 'Analysis', ids: ['ai', 'pareto', 'models', 'explorer', 'universe'] },
   { name: 'Targets', ids: ['master', 'linetargets', 'targetcheck', 'targets', 'methodplan'] },
   { name: 'Reports', ids: ['kpidash', 'reports', 'custprod', 'serials', 'repcmp', 'formulas', 'setup', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'versions', 'mesroad', 'adminnotes', 'worklog', 'appleads'] },
 ];
 export const FOLDER_IDS = [...new Set(FOLDER_DEFAULT.flatMap((f) => f.ids))];
-const MP_FOLDER = ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'budget', 'skillmx', 'mpwsys', 'mpdiff'];
+const MP_FOLDER = ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff'];
+const BD_FOLDER = ['bdlive', 'bdentry', 'budget'];
 const ENTRY_IDS = ['daily', 'lqentry', 'oleentry', 'qentry', 'qverify', 'kpientry', 'entrydash'];
 export function normalizeFolders(list, v = 2) {
   let src = Array.isArray(list) && list.length ? list : FOLDER_DEFAULT;
@@ -266,6 +271,12 @@ export function normalizeFolders(list, v = 2) {
     const rest = src.map((f) => ({ ...f, ids: (Array.isArray(f?.ids) ? f.ids : []).filter((id) => !MP_FOLDER.includes(id)) }));
     const k = rest.findIndex((f) => String(f?.name || '').trim().toLowerCase() === 'kpi');
     src = k >= 0 ? [...rest.slice(0, k + 1), { name: 'Manpower', ids: [...MP_FOLDER] }, ...rest.slice(k + 1)] : [...rest, { name: 'Manpower', ids: [...MP_FOLDER] }];
+  }
+  // 16-12-2026 (once, folders saved before): the budget pages move into a new folder "Budget" after the Manpower folder
+  if (src !== FOLDER_DEFAULT && !src.some((f) => String(f?.name || '').trim().toLowerCase() === 'budget') && src.length < 12) {
+    const rest = src.map((f) => ({ ...f, ids: (Array.isArray(f?.ids) ? f.ids : []).filter((id) => !BD_FOLDER.includes(id)) }));
+    const k = rest.findIndex((f) => String(f?.name || '').trim().toLowerCase() === 'manpower');
+    src = k >= 0 ? [...rest.slice(0, k + 1), { name: 'Budget', ids: [...BD_FOLDER] }, ...rest.slice(k + 1)] : [...rest, { name: 'Budget', ids: [...BD_FOLDER] }];
   }
   const seen = new Set(), names = new Set(), out = [];
   for (const [i, f] of src.slice(0, 12).entries()) {
@@ -282,7 +293,7 @@ export function normalizeFolders(list, v = 2) {
     const std = FOLDER_DEFAULT.find((f) => f.ids.includes(id))?.name;
     let f = out.find((x) => x.name === std);
     // 05-12-2026: the KPI pages get their own folder "KPI" in folders saved before it existed (when there is room)
-    if (!f && (std === 'KPI' || std === 'Traceability' || std === 'Manpower') && out.length < 12) { f = { name: std, ids: [] }; out.push(f); }   // 08-12-2026: Traceability too
+    if (!f && (std === 'KPI' || std === 'Traceability' || std === 'Manpower' || std === 'Budget') && out.length < 12) { f = { name: std, ids: [] }; out.push(f); }   // 08-12-2026: Traceability too
     (f || last).ids.push(id);
   }
   return out;

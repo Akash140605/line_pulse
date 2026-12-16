@@ -3,16 +3,19 @@
  * budget.php (16-12-2026, plant: "Budget Expenses Nov26 Revised.xlsx yeh dal do … sb department ka ek tab bna kr sb manage kro").
  * The plant's monthly manpower budget (store 'budget'): per month the departments (head count per category, wage and OT
  * rates, OT hours), working days, extras, the "till date" actual amounts, the loading plan and the salary rate card.
- * The figures are worked out on the page (frontend/src/utils/budget.js); this file only keeps them. Admin only (wages).
+ * The figures are worked out on the page (frontend/src/utils/budget.js); this file only keeps them. The plan: admin only (wages).
  *
- * GET                                   → { ok, doc: { months: { 'YYYY-MM': {...} }, log: [...] } }
+ * GET                                   → { ok, doc: { months: { 'YYYY-MM': {...} }, log: [...] } }   (admin / page bdlive)
+ * GET ?depts=YYYY-MM                    → { ok, month, depts: [{ id, name, plant, cats }] }   (no money; page bdentry)
+ * GET ?entries=1&from&to                → { ok, entries: { 'date|dept': { date, dept, deptName, rows: [{ cat, qty, start, end }], note, by, at } } }
+ * POST { action: 'entry', date, dept, deptName, rows, note }  → a department's manpower of a day (supervisor; store 'budget_daily')
  * POST { action: 'save', month, data }   → keep one month (whole month replaced)
  * POST { action: 'delete', month }       → remove one month
  */
 declare(strict_types=1);
 ini_set('display_errors', '0');
 require_once __DIR__ . '/../lib/auth.php';
-$me = auth_guard('admin');
+$me = auth_guard('view', true);
 require_once __DIR__ . '/../lib/store.php';
 require_once __DIR__ . '/../lib/clock.php';
 
@@ -20,10 +23,69 @@ $body = store_begin();
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 $send = function (array $doc) { echo json_encode(['ok' => true, 'doc' => $doc + ['months' => [], 'log' => []]], JSON_UNESCAPED_UNICODE); exit; };
-if ($body === null) $send(store_read('budget'));
+// 16-12-2026 (plant: "har department se har manpower, start / ending time dalwana hai supervisor se"): who may do what
+//   admin: everything · a management login with the page "Budget vs actual" (bdlive): reads the plan (rates) and the entries
+//   · with the page "Manpower entry" (bdentry): reads the departments (no rates) and writes the day's entry of a department
+$role = (string)($me['role'] ?? '');
+$pages = (array)($me['pages'] ?? []);
+$isAdmin = $role === 'admin' || PHP_SAPI === 'cli';
+$canLive = $isAdmin || ($role === 'management' && in_array('bdlive', $pages, true));
+$canEntry = $isAdmin || ($role === 'management' && (in_array('bdentry', $pages, true) || in_array('bdlive', $pages, true)));
+$ymd = '/^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/';
+if ($body === null) {
+    if (isset($_GET['entries'])) {   // the daily manpower entries of a period
+        if (!$canEntry) store_fail(403, 'This login cannot see the manpower entries.');
+        $from = (string)($_GET['from'] ?? ''); $to = (string)($_GET['to'] ?? '');
+        if (!preg_match($ymd, $from) || !preg_match($ymd, $to) || $from > $to) store_fail(400, 'from / to needed');
+        $all = (array)(store_read('budget_daily')['entries'] ?? []);
+        $out = array_filter($all, fn($e) => is_array($e) && ($e['date'] ?? '') >= $from && ($e['date'] ?? '') <= $to);
+        echo json_encode(['ok' => true, 'entries' => (object)$out], JSON_UNESCAPED_UNICODE); exit;
+    }
+    if (isset($_GET['depts'])) {   // the departments of the month in force (names and categories, no money) — for the entry page
+        if (!$canEntry) store_fail(403, 'This login cannot see the departments.');
+        $m = (string)$_GET['depts'];
+        $months = (array)(store_read('budget')['months'] ?? []);
+        ksort($months);
+        $pick = null; foreach ($months as $k => $v) if ($k <= $m) $pick = $v;
+        if ($pick === null && $months) $pick = reset($months);
+        $d = $pick ? array_map(fn($x) => ['id' => $x['id'], 'name' => $x['name'], 'plant' => $x['plant'] ?? '', 'cats' => array_values(array_map(fn($c) => (string)($c['label'] ?? ''), (array)($x['cols'] ?? [])))], (array)($pick['depts'] ?? [])) : null;
+        echo json_encode(['ok' => true, 'month' => $pick['month'] ?? null, 'depts' => $d], JSON_UNESCAPED_UNICODE); exit;
+    }
+    if (!$canLive) store_fail(403, 'Only the admin (or a login with the page Budget vs actual) can see the budget.');
+    $send(store_read('budget'));
+}
 
 $who = (string)($me['user'] ?? 'admin');
 $now = ems_now();
+$act0 = (string)($body['action'] ?? '');
+if ($act0 === 'entry') {   // one department's manpower of one day (supervisor) — replaces that day's entry of the department
+    if (!$canEntry || $role === 'tv' || $role === 'view') store_fail(403, 'This login cannot write the manpower entry.');
+    $date = (string)($body['date'] ?? '');
+    if (!preg_match($ymd, $date)) store_fail(400, 'Date needed');
+    if ($date > substr($now, 0, 10)) store_fail(400, 'A day to come cannot be written.');
+    $dept = (string)($body['dept'] ?? '');
+    if (!preg_match('/^[A-Za-z0-9_-]{1,30}$/', $dept)) store_fail(400, 'Department needed');
+    $tm = fn($v) => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string)$v) ? (string)$v : '';
+    $rows = [];
+    foreach (array_slice((array)($body['rows'] ?? []), 0, 40) as $r) {
+        if (!is_array($r)) continue;
+        $q = is_numeric($r['qty'] ?? null) ? max(0, min(2000, (int)$r['qty'])) : 0;
+        $cat = mb_substr(trim((string)($r['cat'] ?? '')), 0, 40);
+        $st = $tm($r['start'] ?? ''); $en = $tm($r['end'] ?? '');
+        if ($q > 0 && ($st === '' || $en === '')) store_fail(400, "Start and end time needed for $cat");
+        if ($q > 0 || $cat !== '') $rows[] = ['cat' => $cat, 'qty' => $q, 'start' => $st, 'end' => $en];
+    }
+    $rec = ['date' => $date, 'dept' => $dept, 'deptName' => mb_substr(trim((string)($body['deptName'] ?? '')), 0, 120), 'rows' => $rows,
+        'note' => mb_substr(trim(str_replace(["\r", "\n"], ' ', (string)($body['note'] ?? ''))), 0, 300), 'by' => (string)($me['display'] ?? $who), 'user' => $who, 'at' => $now];
+    $key = "$date|$dept";
+    $d = store_update('budget_daily', function (array $d) use ($key, $rec, $rows) {
+        $d['entries'] = is_array($d['entries'] ?? null) ? $d['entries'] : [];
+        if ($rows) $d['entries'][$key] = $rec; else unset($d['entries'][$key]);
+        return $d;
+    });
+    echo json_encode(['ok' => true, 'entry' => $d['entries'][$key] ?? null], JSON_UNESCAPED_UNICODE); exit;
+}
+if (!$isAdmin) store_fail(403, 'Only the admin can change the budget.');
 $month = (string)($body['month'] ?? '');
 if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $month)) store_fail(400, 'Month missing');
 $act = (string)($body['action'] ?? '');

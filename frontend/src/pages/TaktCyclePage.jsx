@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSharedState } from '../utils/sharedFilter';
 import { ChevronDown, ChevronRight, FileSpreadsheet, History, RefreshCw, Search, Timer } from 'lucide-react';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
@@ -72,7 +73,10 @@ export default function TaktCyclePage() {
   const today = serverToday();
   const ids = useOleLines();
   const [per, setPer] = useState('month');
-  const [range, setRange] = useState(() => periodOf('month', today));
+  const [range0, setShared] = useSharedState('range', null);   // 16-12-2026: one period on every page
+  const setRange = (a) => setShared({ start: a[0], end: a[1] });
+  const [rangeDef] = useState(() => ((() => periodOf('month', today))()));   // the page's own default until a period is picked anywhere
+  const range = range0 ? [range0.start, range0.end] : rangeDef;
   const [start, end] = range;
   const [line, setLine] = useState('all');
   const [company, setCompany] = useState('');

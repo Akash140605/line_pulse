@@ -3,6 +3,7 @@ import { api, isAbort, shiftDate } from '../api';
 import { serverNow, syncServerTime } from '../utils/serverTime';
 
 import { refreshSec } from '../utils/refreshConfig';
+import { useSharedState, sharedGet, sharedSet } from '../utils/sharedFilter';   // 16-12-2026: one period on every page
 // live refresh interval (seconds, Setup → Screen refresh, 10 s by default); the range totals refresh every 3rd tick
 export const LIVE_SEC = 10;
 const LIVE_MS = () => refreshSec('dash') * 1000;
@@ -97,7 +98,7 @@ export default function useDashboard({ idle = false } = {}) {
         const latest = dates[0]?.date ?? null;
         setLatestDate(latest);
         if (latest) {
-          setRange((r) => r ?? { start: shiftDate(latest, -9), end: latest });
+          setRange((r) => r ?? (() => { const g = sharedGet('range'); return g && g.start && g.end && g.start <= g.end ? g : { start: shiftDate(latest, -9), end: latest }; })());
           setFocusDate((f) => f ?? latest);
         }
       })
@@ -155,7 +156,16 @@ export default function useDashboard({ idle = false } = {}) {
   const changeRange = useCallback((r) => {
     setRange(r);
     setFocusDate((f) => (f && f >= r.start && f <= r.end ? f : r.end));
+    // 16-12-2026 (plant: "jitne time period ka filter ek bar select kren sb me wahi rehna chahiye, hourly analysis me bhi")
+    const g = sharedGet('range'); if (!g || g.start !== r.start || g.end !== r.end) sharedSet('range', { start: r.start, end: r.end });
   }, []);
+  // a period picked on another page (Plant Efficiency, dashboards …) comes here too
+  const [sharedRange] = useSharedState('range', null);
+  useEffect(() => {
+    if (!sharedRange) return;
+    setRange((r) => (r && r.start === sharedRange.start && r.end === sharedRange.end ? r : { start: sharedRange.start, end: sharedRange.end }));
+    setFocusDate((f) => (f && f >= sharedRange.start && f <= sharedRange.end ? f : sharedRange.end));
+  }, [sharedRange?.start, sharedRange?.end]); // eslint-disable-line react-hooks/exhaustive-deps
   const setOutlier = useCallback((patch) => setOutlierState((o) => {
     const next = { ...o, ...patch };
     try { localStorage.setItem('ems.outlier.v1', JSON.stringify(next)); } catch { /* ignore */ }

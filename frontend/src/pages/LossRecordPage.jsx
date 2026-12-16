@@ -1,4 +1,5 @@
 import { LINE_COLOR, fs } from '../theme';
+import { useSharedState } from '../utils/sharedFilter';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LabelList, Cell } from 'recharts';
 import { Download, RefreshCw } from 'lucide-react';
@@ -75,7 +76,9 @@ function HBars({ rows, color, money }) {
 /** Loss register of every line, read only: what stopped the lines, for how long, and what it cost. */
 export default function LossRecordPage({ latestDate }) {
   const periods = useMemo(() => quickPeriods(latestDate).filter((p) => ['today', 'yesterday', '7d', '30d', 'month', 'lastMonth'].includes(p.key)), [latestDate]);
-  const [range, setRange] = useState(() => { const p = periods.find((x) => x.key === '7d'); return { start: p.start, end: p.end }; });
+  const [range0, setRange] = useSharedState('range', null);   // 16-12-2026: one period on every page
+  const [rangeDef] = useState(() => ((() => { const p = periods.find((x) => x.key === '7d'); return { start: p.start, end: p.end }; })()));   // the page's own default until a period is picked anywhere
+  const range = range0 || rangeDef;
   const [lineSel, setLineSel] = useState('all');
   const [q, setQ] = useState('');
   const [coSel, setCoSel] = useState([]);

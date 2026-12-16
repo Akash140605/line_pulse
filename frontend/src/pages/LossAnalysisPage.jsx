@@ -93,12 +93,14 @@ export default function LossAnalysisPage({ onOpen = null, canOpen = [] }) {
   const [trail] = useSharedState('kpiTrail', null, (v) => v == null || (v && Array.isArray(v.items)));
   const [kRange] = useSharedState('range', null, () => true);
   const fromKpi = !boot && trail?.page === 'lossan' && kRange?.start && kRange?.end ? kRange : null;
-  const [range, setRange] = useState(() => {
+  const [range0, setRange] = useSharedState('range', null);   // 16-12-2026: one period on every page
+  const [rangeDef] = useState(() => ((() => {
     if (boot) return { start: boot.start, end: boot.end > today ? today : boot.end };
     if (fromKpi) return { start: fromKpi.start, end: fromKpi.end > today ? today : fromKpi.end };
     const p = quickPeriods(today).find((x) => x.key === (saved.period || 'month'));
     return p ? { start: p.start, end: p.end } : { start: `${today.slice(0, 8)}01`, end: today };
-  });
+  })()));   // the page's own default until a period is picked anywhere
+  const range = range0 || rangeDef;
   const [type, setTypeS] = useState(() => (fromKpi ? 'loss' : TYPES.some((t) => t.id === boot?.type) ? boot.type : TYPES.some((t) => t.id === saved.type) ? saved.type : 'loss'));
   const [measure, setMeasureS] = useState(fromKpi ? 'value' : saved.measure || 'value');
   const [split, setSplit] = useState(saved.split || 'dept');

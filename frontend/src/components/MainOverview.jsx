@@ -1,4 +1,5 @@
 import { LINE_COLOR, fs } from '../theme';
+import { useSharedState } from '../utils/sharedFilter';
 import { describeLoadError } from '../utils/offline';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ComposedChart, BarChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LabelList, ReferenceArea } from 'recharts';
@@ -39,7 +40,9 @@ const wmean = (rows) => { let n = 0, s = 0; for (const r of rows) if (r.avgCycle
 export default function MainOverview({ latestDate, simple = false }) {
   // Last 30 days by default (opens fast); Today, Yesterday, 7 days, months … are one click away, or any dates.
   const periods = useMemo(() => quickPeriods(latestDate), [latestDate]);
-  const [range, setRange] = useState(() => { const p = periods.find((x) => x.key === '30d'); return { start: p.start, end: p.end }; });
+  const [range0, setRange] = useSharedState('range', null);   // 16-12-2026: one period on every page
+  const [rangeDef] = useState(() => ((() => { const p = periods.find((x) => x.key === '30d'); return { start: p.start, end: p.end }; })()));   // the page's own default until a period is picked anywhere
+  const range = range0 || rangeDef;
   const [companies, setCompanies] = useState([]);
   const [modelSel, setModelSel] = useState([]);       // model names; empty = all models      // empty = all companies
   const [win, setWin] = useState({ min: 1, max: 22 });

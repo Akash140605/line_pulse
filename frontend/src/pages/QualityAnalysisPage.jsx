@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useSharedState } from '../utils/sharedFilter';
 import { Download, RefreshCw, X, ChevronLeft, ChevronDown, ChevronRight, Search, Table2, BarChart3, Factory, ArrowUpDown, ShieldCheck, ClipboardList } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn, fieldCls } from '../components/HeaderBar';
 import { api } from '../api';
@@ -125,10 +126,12 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
   const today = serverToday();
   const ids = useOleLines();
   const saved = read(SAVE) || {};
-  const [range, setRange] = useState(() => {
+  const [range0, setRange] = useSharedState('range', null);   // 16-12-2026: one period on every page
+  const [rangeDef] = useState(() => ((() => {
     const p = quickPeriods(today).find((x) => x.key === (saved.period || 'month'));
     return p ? { start: p.start, end: p.end } : { start: `${today.slice(0, 8)}01`, end: today };
-  });
+  })()));   // the page's own default until a period is picked anywhere
+  const range = range0 || rangeDef;
   const [measure, setMeasure] = useState(saved.measure === 'count' ? 'count' : 'value');
   const [split, setSplit] = useState(['station', 'line', 'none'].includes(saved.split) ? saved.split : 'station');
   const [trendBy, setTrendBy] = useState(saved.trendBy === 'rate' ? 'rate' : 'pcs');

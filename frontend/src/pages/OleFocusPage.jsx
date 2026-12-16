@@ -1,5 +1,6 @@
 import { FilterShell } from '../components/HeaderBar';
-import React, { useMemo, useState } from 'react';
+import { useSharedState } from '../utils/sharedFilter';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLastScans } from '../hooks/useLastScans';
 import { createPortal } from 'react-dom';
 import { Clock, Timer, AlertTriangle, Gauge as GaugeIcon, Target, Package, PackageX, CheckCircle2, RotateCcw, TrendingDown, Activity } from 'lucide-react';
@@ -408,7 +409,11 @@ export default function OleFocusPage({ factor = 'A' }) {
   const [only, setOnly] = useState(() => (hand?.line ? String(hand.line) : 'all'));
   const [deptOpen, setDeptOpen] = useState(null);   // 27-11-2026: a department clicked → its reasons
   const IDS = useMemo(() => (only !== 'all' && ALL.includes(only) ? [only] : ALL), [only, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [range, setRange] = useState(() => (hand ? { start: hand.start, end: hand.end } : { start: `${today.slice(0, 8)}01`, end: today }));   // from the sidebar: this month, as the MES
+  const [range0, setRange] = useSharedState('range', null);   // 16-12-2026: one period on every page
+  const [rangeDef] = useState(() => ((() => (hand ? { start: hand.start, end: hand.end } : { start: `${today.slice(0, 8)}01`, end: today }))()));   // the page's own default until a period is picked anywhere
+  const range = range0 || rangeDef;
+  // a hand-over (opened from another page with its period) sets the shared period once
+  useEffect(() => { if (rangeDef && (hand)) setRange(rangeDef); }, []); // eslint-disable-line react-hooks/exhaustive-deps;   // from the sidebar: this month, as the MES
   const settings = useAllLineSettings(IDS);
   const D = useOleData({ start: range.start, end: range.end, ids: IDS, pollEntries: true });
   const R0 = useMemo(() => (D.al ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: IDS }) : null),

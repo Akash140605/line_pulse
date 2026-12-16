@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSharedState } from '../utils/sharedFilter';
 import { ChevronRight } from 'lucide-react';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
@@ -69,7 +70,11 @@ export default function OleDrillPage() {
   const slot = useHeaderSlot();
   // opened from Overall OLE (a factor or a line clicked there): its factor, line and period
   const [open0] = useState(() => takeOleDrill());
-  const [range, setRange] = useState(open0 ? { start: open0.start, end: open0.end } : { start: today, end: today });
+  const [range0, setRange] = useSharedState('range', null);   // 16-12-2026: one period on every page
+  const [rangeDef] = useState(() => (open0 ? { start: open0.start, end: open0.end } : { start: today, end: today }));   // the page's own default until a period is picked anywhere
+  const range = range0 || rangeDef;
+  // a hand-over (opened from another page with its period) sets the shared period once
+  useEffect(() => { if (rangeDef && (open0)) setRange(rangeDef); }, []); // eslint-disable-line react-hooks/exhaustive-deps;
   const [path, setPath] = useState({ f: open0?.f || 'P', line: open0?.line && ALL.includes(String(open0.line)) ? String(open0.line) : null, date: null, hour: null, model: null });
   const settings = useAllLineSettings(ALL);
   const D = useOleData({ start: range.start, end: range.end, ids: ALL, pollEntries: true });

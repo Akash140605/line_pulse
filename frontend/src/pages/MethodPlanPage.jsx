@@ -232,7 +232,6 @@ export default function MethodPlanPage({ canEdit = false }) {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-fs-13 text-slate-500">A target locked for a model (Target rule &amp; check page) still wins on every day. The data window of methods A, B and C stays the one of the target rule ({dmy(rule.from)} → {rule.to ? dmy(rule.to) : 'today'}).</p>
       </section>
     </div>
   );

@@ -70,7 +70,6 @@ export default function TaktBoard({ rows = [] }) {
           </tbody>
         </table>
       </div>
-      <p className="text-fs-11 text-slate-500">Std CT = standard cycle of the Model master (the takt). Actual CT = scan-to-scan cycle (a gap longer than the stop limit is a stop, not a cycle). 100 % = on standard; green ≤ 100 %, amber ≤ 110 %, red above. Extra time = (actual − std) × qty. Totals are qty-weighted.</p>
     </div>
   );
 }

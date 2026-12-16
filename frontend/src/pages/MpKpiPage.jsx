@@ -214,7 +214,6 @@ export default function MpKpiPage() {
           <DayBars title="Labour cost per unit (₹)" rows={byDay} val={(r) => r.perUnit} fmt={(x) => x.toFixed(1)} color="#C2410C" testid="mpk-day-cost" />
           <DayBars title="OT share of man-hours (%)" rows={byDay} val={(r) => (r.otShare == null ? null : r.otShare * 100)} fmt={(x) => x.toFixed(1)} color="#7C3AED" testid="mpk-day-ot" />
         </div>
-        <p className="flex items-start gap-1.5 text-fs-11 text-slate-500"><Info size={13} className="mt-0.5 shrink-0" aria-hidden />Same numbers as the KPI pages. Man-hours: manpower entry, else the Morning entry manpower (lunch and breaks out), else the line's std manpower. Labour cost: the wages entered, else man-hours × the wage rates of KPI setup. Skill compliance: the deployment entry, else the skill matrix. Point at a value in the table to see how it is worked out.</p>
       </>)}
     </div>
   );

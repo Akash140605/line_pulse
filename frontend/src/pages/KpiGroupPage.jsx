@@ -350,7 +350,6 @@ export default function KpiGroupPage({ page }) {
             </section>
           )}
           {!kpis.length && <p className="rounded-lg border border-slate-200 bg-white p-4 text-fs-14 text-slate-600">Every KPI of this area is switched off (KPI setup).</p>}
-          <p className="text-fs-12 text-slate-500">Targets, masters and who owns each KPI: Setup → KPI setup (admin).</p>
         </div>
       )}
     </div>

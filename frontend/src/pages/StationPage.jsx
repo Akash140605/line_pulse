@@ -340,7 +340,6 @@ export default function StationPage({ fixed = null }) {
                 {!(info?.last || []).length && <li className="text-slate-500">Nothing yet.</li>}
               </ul>
             </div>
-            {me?.role === 'admin' && <p className="text-fs-12 text-slate-500">Admin: stations, part rules and the escalation matrix are in Traceability setup.</p>}
           </aside>
         </div>
       )}

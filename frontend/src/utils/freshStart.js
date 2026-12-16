@@ -4,9 +4,10 @@
  * that visit, so a new version must not show them: the first start of a new version drops them and reads everything
  * from the server again. Login, chosen line / TV line, TV look and the user's own settings and entries are kept.
  */
-export const CACHE_EPOCH = '2026-11-16d';   // raise it when a change must drop what browsers keep
+export const CACHE_EPOCH = '2026-12-16a';   // 16-12-2026: run-time target, Morning-entry shift, 08–09 extra — every browser reads fresh   // raise it when a change must drop what browsers keep
 const MARK = 'ems.cacheEpoch';
-const CACHES = ['ems.autoTargets', 'ems.linesettings.', 'ems.olePageCache', 'ems.liveLast.'];
+// 16-12-2026: + the Takt page's browser settings — every PC works out the same numbers from the server's setup
+const CACHES = ['ems.autoTargets', 'ems.linesettings.', 'ems.olePageCache', 'ems.liveLast.', 'ems.takt.v1'];
 
 /** Drops the kept numbers (not the login or the user's settings). → number of entries removed. */
 export function clearCaches() {

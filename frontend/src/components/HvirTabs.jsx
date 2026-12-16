@@ -184,7 +184,6 @@ export function HvirFailTab({ rows, ci, total }) {
               </div>))}
             {!F.days.length && <span className="text-fs-12 text-slate-500">No test.</span>}
           </div>
-          <p className="mt-1 text-fs-11 text-slate-500">Pick Last 7 days or This month above for a trend.</p>
         </div>
       </div>
     </div>

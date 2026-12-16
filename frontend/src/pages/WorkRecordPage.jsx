@@ -49,7 +49,6 @@ export default function WorkRecordPage() {
         <History size={22} className="text-[#1F3864]" />
         <div className="min-w-0">
           <h2 className="text-fs-18 font-extrabold text-[#1F3864]">Work record — what was built and fixed</h2>
-          <p className="text-fs-12 text-slate-600">Every release of Dixon MES from {fmtDay(tot.first)} to {fmtDay(tot.last)}: each bug fix, new feature and improvement, day by day. Only the admin sees this page.</p>
         </div>
         <button type="button" className="wr-noprint ml-auto inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-50" onClick={() => window.print()} title="Print or save as PDF"><Printer size={15} />Print / PDF</button>
       </div>
@@ -101,7 +100,6 @@ export default function WorkRecordPage() {
           </ul>
         </section>
       ))}
-      <p className="text-fs-11 text-slate-500">The record starts on {fmtDay(tot.first)} (release r130), when the project's change history began; work before that day is not listed. Times are plant time (IST).</p>
     </div>
   );
 }

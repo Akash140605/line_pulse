@@ -156,7 +156,6 @@ export default function MaintKpiPage() {
                 {!list.length && <tr><td colSpan={7} className={`${td} text-slate-500`}>No breakdown in this period.</td></tr>}</tbody>
             </table>
           </div>
-          <p className="mt-2 flex items-start gap-1.5 text-fs-11 text-slate-500"><Info size={13} className="mt-0.5 shrink-0" aria-hidden />A loss the line writes in the Loss entry with the department Maintenance (or a reason like machine / jig / fixture / conveyor / tester / power breakdown) is a breakdown here. When Maintenance raises a ticket for that line-day, the ticket is used instead.</p>
         </section>
       </>)}
     </div>

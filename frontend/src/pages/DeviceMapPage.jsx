@@ -136,7 +136,6 @@ export default function DeviceMapPage() {
             <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#7C3AED', transform: 'rotate(45deg)' }} />Place the PC's browser sent (dashed ring = its accuracy)</span>
             <span className="ml-auto">Updated every 20 s · {data.now}</span>
           </div>
-          <p className="text-fs-11 text-slate-500">A browser gives its location only on the https link or on the server PC (localhost), after the user allows it ("This PC's location", or the pin button beside the login name at the top). Plant PCs on http://192.168… cannot send it: place them by hand (Edit map → Place). An office PC without GPS is located from Wi-Fi / network — often 50 m to a few km off.</p>
         </section>
         ) : (
         <section className={`${card} p-3`}>

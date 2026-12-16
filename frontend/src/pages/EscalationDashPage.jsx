@@ -130,7 +130,6 @@ export default function EscalationDashPage() {
 
         <section className={`${card} flex flex-col gap-2 p-3`} aria-label="Escalation path">
           <h3 className="text-fs-15 font-extrabold text-slate-800">{selT ? `Path of Line ${selT.line}${selT.machine ? ` · ${selT.machine}` : ''} · ${selT.esc.type}` : `Escalation matrix · ${chartLine === '0' ? 'every line' : `Line ${chartLine}`}`}</h3>
-          <p className="text-fs-12 text-slate-500">{selT ? `Levels lit = told by now (${fmtMin(selT.esc.mins)} ${selT.end ? 'down' : 'so far'}).` : 'Click a breakdown to trace its path. Times = when the level is told if the line is not running again.'}</p>
           <EscChart levels={matrixFor(cfg, chartLine)} types={types} compact whoFor={(role) => peopleFor(cfg, role, chartLine)} told={selT ? selT.esc.told : null} current={selT ? selT.esc.level : 0} typeOn={selT ? selT.esc.type : null} />
         </section>
       </div>

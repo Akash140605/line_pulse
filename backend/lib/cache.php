@@ -14,7 +14,8 @@ require_once __DIR__ . '/clock.php';
 require_once __DIR__ . '/snapshot.php';
 
 /** Bump when a calculation changes, so results cached by the old code are never served again. */
-const EMS_CACHE_VERSION = '2026-11-29-late-scans';   // 29-11-2026: answers cut by the old id limit are not used again   // change when an answer's shape changes: old cached answers are then not used
+const EMS_CACHE_VERSION = '2026-12-16-run-target';   // 16-12-2026 (plant: "jahan jahan cache ho sb clear kr do"): run-time target, shift from the Morning entry, 08–09 extra
+// was '2026-11-29-late-scans';   // 29-11-2026: answers cut by the old id limit are not used again   // change when an answer's shape changes: old cached answers are then not used
 
 function cache_file(): string
 {

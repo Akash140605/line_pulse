@@ -384,7 +384,6 @@ function PendingPanel({ onClose, areas, V, setup, schema, canOpen, onKpi }) {
           <button type="button" onClick={onClose} className="ml-auto rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Close"><X size={18} /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-3">
-          <p className="mb-3 text-fs-12 text-slate-500">Each KPI below is not live yet or has no target. <b>Open its page</b> opens the KPI's own page (FPA / LPA Audit, Skill matrix …) inside the KPI view, where its data is entered; <b>Target</b> opens KPI setup. Once the first entry is saved the tile turns live on its own.</p>
           {rows.map(({ g, i, list }) => { const A = AREA[g.page] || AREA.kpiprod; const Icon = A.icon; return (
             <div key={g.page} className="mb-4">
               <div className="mb-1.5 flex items-center gap-1.5 text-fs-12 font-extrabold uppercase tracking-wide" style={{ color: A.c1 }}><Icon size={13} aria-hidden />KPI {i + 1} · {g.name}</div>
@@ -448,7 +447,6 @@ function EditPanel({ onClose, schema, canOpen }) {
           <button type="button" onClick={onClose} className="ml-auto rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Close"><X size={18} /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-3">
-          <p className="mb-2 text-fs-12 text-slate-500">What the scans cannot know is entered here — pick a list, it opens on its area page ready to fill.</p>
           {KPI_GROUPS.map((g) => {
             const cs = collsOfPage(g.page);
             if (!cs.length || !canOpen(g.page)) return null;

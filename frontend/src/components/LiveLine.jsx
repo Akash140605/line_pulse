@@ -1400,7 +1400,6 @@ function ModelDetailsBody({ model, company, mRow, target, cycle, run }) {
           <dl className="mt-3 divide-y divide-slate-100 text-fs-14">
             {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1.5"><dt className="text-slate-600">{k}</dt><dd className="text-right font-semibold break-all">{v}</dd></div>)}
           </dl>
-          <p className="mt-3 text-fs-12 text-slate-500">Actual cycle = (last scan − first scan of this run − lunch / breaks) ÷ (qty − 1), every gap counted.</p>
         </div>
   );
 }

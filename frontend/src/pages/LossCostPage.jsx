@@ -178,7 +178,6 @@ function CopqView({ X, group, periodText }) {
             {L.length > 1 && <tr className="bg-slate-50 font-extrabold"><td className={td}>Total</td><td className={`${td} text-right font-mono`}>{nf(tot.made)}</td><td className={`${td} text-right font-mono`}>{nf(tot.rework)}</td><td className={`${td} text-right font-mono`}>{tot.made ? ((tot.rework / tot.made) * 100).toFixed(2) : '0.00'} %</td><td className={td} /><td className={`${td} text-right font-mono`} style={{ color: '#B91C1C' }}>{rs(tot.rs)}</td></tr>}
           </tbody>
         </table>
-        <p className="mt-2 text-fs-12 text-slate-500">COPQ = reworked qty × ₹ {nf(rate)} conversion cost per piece (the rework of the Quality entries). Availability and Performance ₹ are on the Loss Minutes in ₹ KPI.</p>
       </section>
     </div>
   );
@@ -372,7 +371,6 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
           <section className={card} aria-label="Profit and loss" data-testid="lc-tree">
             <div className="mb-1.5 flex flex-wrap items-baseline gap-x-3">
               <h3 className="text-fs-15 font-extrabold text-dixon-navy">Profit &amp; Loss</h3>
-              <span className="text-fs-12 font-semibold text-slate-500">kind of profit / loss → department / model / stage → reason / defect · every level adds up to the one above · click a row with ▸ for its reasons</span>
               <button type="button" data-testid="lc-tree-all" onClick={() => setTreeOpen((o) => (o === 'all' ? new Set() : 'all'))} className="ml-auto text-fs-13 font-bold text-blue-800 hover:underline">{treeOpen === 'all' ? 'Close all' : 'Open all'}</button>
             </div>
             {/* 02-12-2026 (plant: "take the gap out, the three side by side"): Availability · Performance · Quality in three columns */}
@@ -431,7 +429,6 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
                   </tr>); })}</tbody>
               </table>
             </div>
-            <p className="mt-1.5 text-fs-12 font-semibold text-slate-500">Worked out day by day and added up (the line's figure above is "≈" for that reason — every day has its own P). A day that made more than its target counts as a gain (minus, green), so the days add up to the period. Availability ₹ is the man-hours the line stood (the same idle time costs the same on every day); Performance ₹ = run time × (1 − P) — P below 100 % lost while running, above 100 % (minus, green) idle time made up by running faster — so the ₹ follow A % and P % of the OLE. Man-hours = manpower of the Morning entry × the hours the line was planned to work; a day without a Morning entry takes the standard manpower of the line (Rates). Target UPPH = target qty ÷ man-hours, Actual UPPH = qty made ÷ man-hours. Click a line in the matrix for every day's own figures. Total loss = Availability + Performance + Quality. Idle time is the same as on the Availability dashboard; rework as entered on the Quality entry.</p>
           </section>
           </>}
         </div>

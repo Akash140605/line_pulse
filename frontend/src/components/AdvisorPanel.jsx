@@ -58,7 +58,6 @@ export default function AdvisorPanel({ advice, lines = [] }) {
     <section aria-label="Action plan" data-testid="advisor" className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h2 className="border-l-4 border-[#1F3864] pl-2.5 text-fs-15 font-extrabold uppercase tracking-wide text-[#1F3864]" style={{ margin: 0 }}>Action plan — what to do</h2>
-        <span className="text-fs-12 text-slate-600">root cause from your own entries, scans and the plant's quality history · owner and by when</span>
         {lines.length > 1 && <div className="ml-auto flex flex-wrap gap-1" role="group" aria-label="Line">
           {['all', ...lines.map(String)].map((l) => <button key={l} type="button" aria-pressed={line === l} onClick={() => setLine(l)} className={`rounded-md border px-2 py-0.5 text-fs-12 font-bold ${line === l ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l === 'all' ? 'All lines' : `Line ${l}`}</button>)}
         </div>}

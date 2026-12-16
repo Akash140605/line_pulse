@@ -497,7 +497,6 @@ function PeriodDrawer({ title, ids, R, reasons, onClose, onPickDay, onOpenLine =
                       ); })}
                     </tbody>
                   </table>
-                  {onLine && <p className="mt-1.5 text-fs-13 text-slate-500">A line opens its models and hours — an hour shows its losses.</p>}
                 </div>
               )}
               {tab === 'loss' && (!lossRows.length ? <p className="text-fs-14 text-slate-600">No loss entered for this period.</p> : (
@@ -702,7 +701,6 @@ function FormulaTab({ t, lines, settings, group = '', period = '', rtyTarget = 9
           </tbody>
         </table>
       </div>
-      <p className="px-3 py-2 text-fs-12 text-slate-500">Methods A, B and C (most common cycle, % of qty, average cycle) on the Target pages are for analysis only — they are not used in these numbers while the lines are on Model master.</p>
     </section>
   );
 }

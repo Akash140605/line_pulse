@@ -123,7 +123,6 @@ export default function RcaEffect({ ids, dept = null, today }) {
                   })}
                 </tbody>
               </table>
-              <p className="mt-1 text-fs-12 text-slate-500">Bars: loss per day (orange); blue lines: action days. Click a reason for its actions.</p>
             </div>
           )}
         </>

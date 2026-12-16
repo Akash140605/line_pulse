@@ -371,7 +371,6 @@ function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
     <section className={card} aria-label="Assembly stages">
       <div className="lp-vh mb-2">
         <h3 style={{ margin: 0 }} className="lp-vh-t text-fs-15 font-extrabold uppercase text-[#1F3864]">Assembly stages · FPY and RTY</h3>
-        <span className="lp-vh-s text-fs-12 font-semibold text-slate-500">stage FPY = 1 − defects at the stage ÷ qty made · <b>stage target {qs.fpyTarget}%</b> · RTY = product of the 6 stages{worst ? <> · weakest: <b className="text-red-700">{KPI_STAGES[worst[1]]}</b></> : ''}</span>
       </div>
       {/* 30-11-2026: the stages as a flow of cards — status bar on top, share of all the defects, the weakest marked; RTY as the result card */}
       <div className="lp-stflow flex items-stretch gap-1 overflow-x-auto pb-1" role="list" aria-label="Stages in line order">

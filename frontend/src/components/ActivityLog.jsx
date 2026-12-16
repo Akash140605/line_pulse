@@ -216,7 +216,6 @@ export default function ActivityLog({ user: userIn = '', onUser = null }) {
           </table>
           {shown.length > limit && <button type="button" onClick={() => setLimit((x) => x + 300)} className="mt-2 h-9 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-800">Show 300 more ({nf(shown.length - limit)} left)</button>}
         </div>
-        <p className="mt-2 text-fs-12 text-slate-500">Kept on the server (backend/data/activity, one file a month) — never in a database. Passwords are never written. TV screens are not logged. A change shows what it was before (“was: …”).</p>
       </section>
     </div>
   );

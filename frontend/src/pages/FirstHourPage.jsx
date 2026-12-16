@@ -159,7 +159,6 @@ export default function FirstHourPage() {
           </section>
         </div>
       )}
-      <p className="flex items-center gap-1.5 text-fs-12 font-semibold text-slate-500"><Sunrise size={14} aria-hidden="true" /> Qty scanned before 09:00 (extra production) and 09:00–10:00 each day (all models). {showTgt ? 'Target 09–10 = the hour target of Live lines (the models of the hour at their target cycle); Ach. % = qty ÷ target.' : ''}</p>
     </div>
   );
 }

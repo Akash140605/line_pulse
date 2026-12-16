@@ -211,7 +211,6 @@ export default function AttendOtPage({ mode = 'absent' }) {
                 </tr>); })}</tbody>
           </table>
         </div>
-        <p className="mt-1 text-fs-11 text-slate-500">{isOt ? 'From the scans: OT hours each = the OT time to the line\'s last scan (breaks out); people = Morning entry manpower at open (else std manpower); normal man-hours = people × the hours from the shift start to the OT time (or the last scan), lunch and breaks out. Change any box and Save.' : 'Planned headcount starts from the line\'s std manpower, present from the Morning entry (manpower at open) — change them and Save.'}</p>
       </div>
 
       <div className={card}>

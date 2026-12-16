@@ -45,7 +45,7 @@ export default function AppLeadsPage() {
       <div className={`${card} flex flex-wrap items-center gap-3 p-3`}>
         <Smartphone size={22} className="text-[#1F3864]" aria-hidden />
         <div className="min-w-0 flex-1"><h2 className="text-fs-17 font-extrabold text-[#1F3864]">App downloads</h2>
-          <p className="text-fs-12 text-slate-500">Who installed the Line Pulse app — name, e-mail and mobile given before the download.</p></div>
+          </div>
         <div className="flex gap-2">
           <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-fs-13"><b className="font-mono text-fs-16 text-[#1F3864]">{items ? items.length : '…'}</b> people</span>
           <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-fs-13"><b className="font-mono text-fs-16 text-emerald-700">{items ? nToday : '…'}</b> today</span>

@@ -203,7 +203,6 @@ function Plans({ line }) {
       <section className="rounded-xl border border-slate-200 bg-white p-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-fs-16 font-extrabold text-dixon-navy">Assembly plan (all lines)</h2>
-          <span className="text-fs-12 text-slate-500">the main line works to it; a sub-assembly without its own plan too</span>
           <button type="button" onClick={() => setAsm((v) => !v)} className={`${btn} ml-auto border border-slate-300 bg-white text-slate-700`}>{asm ? 'Close' : 'Open the Assembly plan'}</button>
         </div>
         {asm && <div className="mt-3"><Suspense fallback={<p className="text-slate-600">Opening…</p>}><AssemblyPlanPage /></Suspense></div>}

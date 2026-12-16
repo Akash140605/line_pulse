@@ -586,7 +586,6 @@ export default function ReportComparePage() {
                   </tr>
                 ))}</tbody>
               </table>
-              <p className="mt-1 text-fs-12 text-slate-500">Numbers different or missing / compared, per day and line. Click a cell for its rows.</p>
             </div>
           )}
 

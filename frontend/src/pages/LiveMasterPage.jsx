@@ -242,7 +242,6 @@ function LinkDialog({ row, master, onClose, onPick }) {
             </tbody>
           </table>
         </div>
-        <p className="text-fs-11 text-slate-500">The link is kept on the master row (the line&apos;s name for it). A name is linked to one master row only; linking it again moves it.</p>
       </div>
     </div>
   );

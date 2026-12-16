@@ -137,7 +137,6 @@ export default function MaintLineIdle() {
             </tbody>
           </table>
         </div>
-        <p className="mt-1 text-fs-11 text-slate-500">From the lines' Loss entry: a stop counts here when its department is Maintenance (written by the line, or worked out from its reason). {can ? 'Solve = what maintenance did; the line\'s entry is not changed.' : 'Only the admin or the maintenance login marks them solved.'}</p>
       </>)}
     </section>
   );

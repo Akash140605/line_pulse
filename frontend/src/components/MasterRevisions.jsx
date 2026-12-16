@@ -80,7 +80,6 @@ function Changes({ rev }) {
         </table>
         {list.length > n && <button type="button" className="w-full bg-slate-50 py-1.5 text-fs-12 font-bold text-blue-700" onClick={() => setN((x) => x + 300)}>Showing {n} of {list.length} — show more</button>}
       </div>
-      <p className="text-fs-12 text-slate-500">Variance + = slower cycle (fewer pieces an hour), − = faster. {rev.from === '' ? 'The new cycle counts on every day — the past days too.' : <>The new cycle counts from {dmy(rev.from)}; every day before keeps the old one.</>}</p>
     </div>
   );
 }
@@ -141,7 +140,6 @@ export default function MasterRevisions({ revs = [], today, readOnly = false, on
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Model master revisions" data-testid="mm-revs">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="flex items-center gap-2 text-fs-16 font-extrabold text-slate-900"><History size={17} aria-hidden /> Revisions</h3>
-        <span className="text-fs-12 font-semibold text-slate-500">You choose for each revision: from today (the past keeps the old cycle), from a date, or every day (the past too). CT 0 = inactive.</span>
         {!readOnly && <>
           <input ref={fileRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={onFile} aria-label="Revision file" />
           <button type="button" className={`${btnW} ml-auto`} onClick={template} title="The plant's master columns, filled with the master as it is now — change CT (0 = inactive) and upload"><Download size={15} />Revision template</button>

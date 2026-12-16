@@ -96,7 +96,6 @@ export default function AdminNotesPage() {
         <NotebookPen size={22} className="text-[#1F3864]" />
         <div className="min-w-0">
           <h2 className="text-fs-18 font-extrabold text-[#1F3864]">Admin notes</h2>
-          <p className="text-fs-12 text-slate-600">How Dixon MES is set up and what to know — only the admin sees and changes these. No passwords or keys here.</p>
         </div>
         <div className="an-noprint ml-auto flex flex-wrap items-center gap-2">
           <label className="relative"><Search size={14} className="absolute left-2 top-2.5 text-slate-400" />

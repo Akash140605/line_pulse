@@ -130,7 +130,6 @@ export default function QualityPage({ onOpen = null, isAdmin = false }) {
           <section className={card} aria-label="FTY and RTY">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-fs-16 font-bold text-slate-900">FTY &amp; RTY — stage wise · {group}</h3>
-              <span className="text-fs-12 font-semibold text-slate-500">stage FPY = 1 − defects at the stage ÷ production · RTY = Π stage FPY · target {qs.rtyTarget}%</span>
             </div>
             {!fty.length ? <p className="mt-2 text-fs-14 text-slate-600">No production in this period.</p> : (
               <div className="mt-2 overflow-x-auto">

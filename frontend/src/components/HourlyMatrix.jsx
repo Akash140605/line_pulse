@@ -642,7 +642,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                     ].filter(Boolean).join('\n');
                     return (
                       <td key={date} className="hm2-td" onMouseEnter={() => setHoverCell({ date, hour })} onMouseLeave={() => setHoverCell(null)}>
-                        <button type="button" disabled={qty === 0 && !lossM} onClick={() => { if (lossM > 0 || o?.reasons?.length) setLossCell({ date, hour, label: isWork ? spec.label : hourRangeLabel(hour) }); if (qty > 0 && onSelectCell) onSelectCell(date, hour); }} title={tip}
+                        <button type="button" disabled={qty === 0 && !lossM} onClick={() => { if (lossM > 0 || o?.reasons?.length) { setLossCell({ date, hour, qty, label: isWork ? spec.label : hourRangeLabel(hour) }); return; } if (qty > 0 && onSelectCell) onSelectCell(date, hour); }} title={tip}
                           aria-label={`${date} ${isWork ? spec.label : hourRangeLabel(hour)}: ${qty || 0} pcs${pc != null ? `, ${pc}% of plan` : ''}`}
                           className={`lp-hm-cell hm2-cell ${qty > 0 ? 'hm2-click' : ''} ${isSelected ? 'hm2-sel' : ''} ${state === 'running' && qty > 0 ? 'hm2-run' : ''} ${below ? 'hm2-below' : ''}`}
                           style={{ background: state === 'future' ? 'transparent' : tone.bg, color: tone.fg, '--edge': tone.edge && state !== 'future' ? tone.edge : 'transparent', borderColor: tone.edge && state !== 'future' ? `${tone.edge}40` : 'transparent' }}>
@@ -704,7 +704,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
         const tot = o.reasons.reduce((a, x) => a + x.min, 0);
         const rowKV = (k, v, cls = '') => <div className="flex items-baseline justify-between border-b border-slate-100 py-1"><span className="text-fs-13 text-slate-600">{k}</span><span className={`font-mono text-fs-14 font-bold ${cls}`}>{v}</span></div>;
         return (
-          <div className="fixed inset-0 z-[80]" role="dialog" aria-label="Loss reasons of the hour" data-testid="hm-loss-panel">
+          <div className="fixed inset-0" style={{ zIndex: 400 }} role="dialog" aria-label="Loss reasons of the hour" data-testid="hm-loss-panel">
             <button type="button" aria-label="Close" className="absolute inset-0 h-full w-full cursor-default bg-slate-900/20" onClick={() => setLossCell(null)} />
             <aside className="absolute bottom-0 right-0 top-0 flex w-[380px] max-w-[92vw] flex-col overflow-y-auto bg-white shadow-2xl" style={{ borderLeft: '4px solid #DC2626' }}>
               <div className="flex items-start gap-2 border-b border-slate-200 px-4 py-3" style={{ background: '#1F3864', color: '#fff' }}>
@@ -736,6 +736,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                   </table>
                 ) : <p className="mt-1 rounded-md bg-amber-50 px-2 py-1.5 text-fs-13 font-semibold text-amber-800">No reason written for this hour yet{o.idleMin > 0 ? ' — the idle minutes come from the scans (no piece made).' : '.'}</p>}
                 {o.note && <p className="mt-2 text-fs-12 text-slate-600">Note: {o.note}</p>}
+                {lossCell.qty > 0 && onSelectCell && <button type="button" onClick={() => { const c = lossCell; setLossCell(null); onSelectCell(c.date, c.hour); }} className="mt-3 inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-50" data-testid="hm-loss-scans">Open the scans of this hour ›</button>}
               </div>
             </aside>
           </div>

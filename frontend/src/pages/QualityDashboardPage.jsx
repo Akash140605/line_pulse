@@ -17,7 +17,6 @@ import { ChevronRight, Layers } from 'lucide-react';
 import { exportPanel } from '../utils/domExcel';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { fs } from '../theme';
-import RateVal from '../components/RateVal';
 
 import { useSharedState } from '../utils/sharedFilter';
 /**
@@ -207,7 +206,7 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
             <Tile testid="qd-bad" name="Reject" value={nf(t.bad)} sub={`${nf(t.defects)} reasons`} tone={t.bad ? 'text-red-700' : 'text-slate-900'} status={t.bad ? 'bad' : 'good'} spark={<Sparkline label="Rejects by day" values={dayQ.map((d) => d.bad)} good="down" color="#DC2626" />} />
             <Tile testid="qd-pass" name="Rework Passed" value={nf(Math.max(0, (t.rwk || 0) - (t.dismantle || 0)))} sub={`passed after rework${t.rej ? ` · ${nf(t.rej)} rejected` : ''}`} tone="text-slate-900" />
             <Tile testid="qd-dis" name="Dismantle" value={nf(t.dismantle)} sub={t.bad ? `${Math.round((t.dismantle / t.bad) * 100)}% of the rejects` : '—'} tone={t.dismantle ? 'text-red-700' : 'text-slate-900'} />
-            <Tile testid="qd-pct" name="Reject %" value={<RateVal target={limit} actual={t.pct} fmt={pc} of={`${nf(t.bad)} of ${nf(t.made)} total qty`} />} sub={`${nf(t.bad)} of ${nf(t.made)} total qty`} tone={rateTone(t.pct)} status={t.pct == null ? null : t.pct <= limit ? 'good' : 'bad'} spark={<Sparkline label="Reject % by day" values={dayQ.map((d) => d.pct)} target={limit} good="down" color="#DC2626" />} />
+            <Tile testid="qd-pct" name="Reject %" value={pc(t.pct)} sub={`target ≤ ${pc(limit)}`} tone={rateTone(t.pct)} status={t.pct == null ? null : t.pct <= limit ? 'good' : 'bad'} spark={<Sparkline label="Reject % by day" values={dayQ.map((d) => d.pct)} target={limit} good="down" color="#DC2626" />} />
             <Tile testid="qd-rty" name="RTY (%)" value={yp(S?.all.rty ?? t.rty)} sub={`Π of the 6 stages · target ${qs.rtyTarget}%`} tone={yTone(S?.all.rty ?? t.rty, rtyT)} status={(S?.all.rty ?? t.rty) == null ? null : (S?.all.rty ?? t.rty) >= rtyT ? 'good' : 'bad'} spark={<Sparkline label="RTY by day" values={dayQ.map((d) => d.rty)} target={rtyT} color="#16A34A" />} />
           </section>
 

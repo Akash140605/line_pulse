@@ -169,13 +169,11 @@ export default function FactorDashboardPage({ factor = 'A' }) {
               <Tile name="Top reason" value={X.reasons[0]?.name || '—'} sub={X.reasons[0] ? `${hh(X.reasons[0].min)}${X.reasons[0].dept !== 'Not set' ? ` · ${X.reasons[0].dept}` : ''}` : 'no idle time written'} tone={X.reasons[0] ? 'text-red-700' : 'text-slate-900'} />
             </section>
           ) : (
-            <section className="lp-kpis grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5" aria-label="Performance of the period">
+            <section className="lp-kpis grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="Performance of the period">{/* 16-12-2026 (plant): no Cycle time / Speed loss tiles */}
               <Tile testid="fd-main" name="Performance" value={pct(t.P)} sub={`Target ${(ok * 100).toFixed(0)}% · ${group}`} tone={tone(t.P)} status={stOf(t.P)} spark={<Sparkline label="Performance by day" values={X.days.map((d) => d.P)} target={ok} color={fill(t.P)} />} />
-              <Tile name="Plan target" value={nf(t.target)} sub="HPR / SAWM plan" spark={<Sparkline label="Plan target by day" values={X.days.map((d) => d.target)} />} />
+              <Tile name="Plan target" value={nf(t.target)} sub="for the run time" spark={<Sparkline label="Plan target by day" values={X.days.map((d) => d.target)} />} />
               <Tile name="Actual qty" value={nf(t.qty)} sub={t.ach == null ? '—' : `${pct(t.ach)} of the plan`} tone={t.ach == null ? 'text-slate-900' : t.ach >= 1 ? 'text-emerald-700' : 'text-red-700'} status={t.ach == null ? null : t.ach >= 1 ? 'good' : 'bad'} spark={<Sparkline label="Actual qty by day" values={X.days.map((d) => d.qty)} />} />
               <Tile name="Short / Excess" value={signed(t.short)} sub={t.short == null ? '—' : t.short < 0 ? 'qty short of the plan' : 'qty over the plan'} tone={t.short == null ? 'text-slate-900' : t.short < 0 ? 'text-red-700' : 'text-emerald-700'} status={t.short == null ? null : t.short < 0 ? 'bad' : 'good'} spark={<Sparkline label="Short / excess by day" values={X.days.map((d) => (d.target ? d.short : null))} target={0} color={t.short < 0 ? '#DC2626' : '#16A34A'} />} />
-              <Tile name="Cycle time" value={sec(t.act)} sub={`actual · std ${sec(t.std)}`} tone={t.act != null && t.std != null && t.act > t.std * 1.005 ? 'text-red-700' : 'text-emerald-700'} status={t.act != null && t.std != null ? (t.act > t.std * 1.005 ? 'bad' : 'good') : null} spark={<Sparkline label="Actual cycle by day" values={X.days.map((d) => d.act)} target={t.std} good="down" />} />
-              <Tile name="Speed loss" value={hh(t.speed)} sub="run time beyond the std cycle" tone={t.speed >= 3 ? 'text-red-700' : 'text-slate-900'} status={t.speed >= 3 ? 'bad' : null} spark={<Sparkline label="Speed loss by day" values={X.days.map((d) => d.speed)} good="down" color="#DC2626" />} />
             </section>
           )}
 

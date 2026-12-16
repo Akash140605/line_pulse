@@ -529,7 +529,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
           {legend('#F8FAFC', 'Outside shift — no plan', { border: '1px solid #CBD5E1' })}
           {legend('transparent', 'Running hour (plan so far)', { border: '2px dashed #1E3A8A' })}
           {ole && <span className="inline-flex items-center gap-1.5 text-fs-12 font-semibold text-slate-700"><span className="rounded px-1 text-fs-11 font-extrabold text-white" style={{ background: '#DC2626' }}>⏱ 15m</span>Loss / idle in the hour — click for the reasons</span>}
-          {legend('transparent', `Below ${minQty} qty — out of the CT averages`, { border: '1.5px dashed #64748B' })}
+          {legend('transparent', `Below ${minQty} qty`, { border: '1.5px dashed #64748B' })}
         </div>
         {/* 11-12-2026 (plant: "last scan ka time kahin dikha do") */}
         {lastScan && <span className="ml-auto inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-fs-12 font-bold text-blue-900" data-testid="hm-last-scan" title={`Last scan of the line: ${lastScan}`}>Last scan {String(lastScan).slice(11, 19)}{String(lastScan).slice(0, 10) !== serverToday() ? ` · ${String(lastScan).slice(8, 10)}-${String(lastScan).slice(5, 7)}` : ''}</span>}
@@ -663,7 +663,6 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                     {(isWork ? specAvg(spec) : rowStats[hour]?.avgQty) != null ? (
                       <span className={tight ? 'flex items-baseline justify-center gap-1.5 leading-none' : 'flex flex-col items-center leading-tight'}>
                         <span className="font-mono text-fs-14 font-bold text-slate-900">{Math.round(isWork ? specAvg(spec) : rowStats[hour].avgQty)}</span>
-                        <span className="font-mono text-fs-11 font-bold" style={{ color: '#0E7490' }}>{fmtSeconds(rowStats[hour]?.avgCycle)}</span>
                       </span>
                     ) : <span className="text-slate-300">·</span>}
                   </td>
@@ -678,7 +677,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                 ['Target', 'Plan of the same hours for their run time (idle minutes out, as the Plant Efficiency card): each hour\'s model mix × its target cycle (the running hour: the minutes gone so far)', (d) => nf0(dayPA(d).pl), nf0(allPA.pl), () => '#0F172A'],
                 ['Achieved', 'Total qty ÷ target of the counted hours', (d) => { const x = dayPA(d); return pctTxt(x.q, x.pl); }, pctTxt(allPA.q, allPA.pl), (d) => (d ? achColor(dayPA(d).q, dayPA(d).pl) : achColor(allPA.q, allPA.pl))],
               ] : []),
-              ['Avg cycle', 'Average of the counted hours\' average cycle', (d) => (dateStats[d]?.avgCycle != null ? fmtSeconds(dateStats[d].avgCycle) : '—'), grandStats.avgCycle != null ? fmtSeconds(grandStats.avgCycle) : '—', () => '#0E7490'],
+              // 16-12-2026 (plant: "cycle time hta do dono jgh se"): no Avg cycle row, no cycle under the hour's average
               // 12-12-2026 (plant: "har day ka last scan chahiye"): the time of each day's last scan; the last column: the latest of all
               ...(lastScanByDay ? [['Last scan', 'Time of the day\'s last scan (the models in the filter)', (d) => { const v = dayLastScan(d); return v ? v.slice(11, 19) : '—'; },
                 (() => { const v = days.map(dayLastScan).filter(Boolean).sort().pop(); return v ? `${v.slice(8, 10)}-${v.slice(5, 7)} ${v.slice(11, 16)}` : '—'; })(), () => '#1E3A8A']] : []),

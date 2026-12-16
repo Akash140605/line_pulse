@@ -30,6 +30,8 @@ function auth_tv_name(string $u): ?string
     return preg_match('/^[a-z0-9_-]{2,20}$/', $u) ? $u : null;
 }
 const AUTH_TTL = 7 * 24 * 3600;          // a login lasts 7 days on that browser
+const AUTH_TTL_TV = 365 * 24 * 3600;     // 16-12-2026 (plant: "TV me ek bar login ho jaye to chalta rhy"): a TV login lasts a year (renewed every day it is on)
+function auth_ttl_for(string $role): int { return $role === 'tv' ? AUTH_TTL_TV : AUTH_TTL; }
 const AUTH_TV_TTL = 5 * 365 * 24 * 3600; // old TV links (key in the address) were made for 5 years — refused since 16-11-2026 (every screen logs in)
 const AUTH_MAX_FAILS = 8;                // wrong passwords per IP …
 const AUTH_FAIL_WINDOW = 600;            // … within 10 minutes → wait
@@ -57,8 +59,9 @@ function auth_data(): array
     return $d;
 }
 
-function auth_token_make(string $user, array $u, ?int $now = null, int $ttl = AUTH_TTL): array
+function auth_token_make(string $user, array $u, ?int $now = null, ?int $ttl = null): array
 {
+    $ttl = $ttl ?? auth_ttl_for((string)($u['role'] ?? ''));
     $now = $now ?? time();
     $claims = ['u' => $user, 'r' => $u['role'], 'v' => (int)($u['v'] ?? 1), 'exp' => $now + $ttl];
     // 25-11-2026: an office login is bound to the PC it logged in on (a TV login is not: a TV may get a new address)
@@ -77,7 +80,7 @@ function auth_token_check(string $token, ?int $now = null): ?array
     $c = json_decode(auth_unb64($p), true);
     if (!is_array($c) || ($c['exp'] ?? 0) < ($now ?? time())) return null;
     // no login without typing (16-11-2026): a key that lives longer than a normal login (the old TV links) is refused
-    if (($c['exp'] ?? 0) - ($now ?? time()) > AUTH_TTL + 86400) return null;
+    if (($c['exp'] ?? 0) - ($now ?? time()) > auth_ttl_for((string)($c['r'] ?? '')) + 86400) return null;
     $u = auth_data()['users'][$c['u'] ?? ''] ?? null;
     if (!$u || (int)($u['v'] ?? 1) !== (int)($c['v'] ?? 0) || $u['role'] !== ($c['r'] ?? '')) return null;
     if (!auth_user_active($u)) return null;                                     // switched off by the admin

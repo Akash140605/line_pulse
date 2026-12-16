@@ -1,5 +1,5 @@
 import { recordBackup, steadyLiveRows, resetBackupState } from './utils/backup';
-import { authHeader, clearAuth, getAuth, AUTH_EVENT } from './auth';
+import { authHeader, clearAuth, getAuth, AUTH_EVENT, authLost, authOk } from './auth';
 
 import { ct1 } from './utils/ct';
 // All backend endpoints live under /api on the PHP server. Override per machine with VITE_API_BASE in `.env`.
@@ -242,7 +242,7 @@ async function fetchJson(url, signal, noAuth = false) {
     // server :5173, another PC) that header needs a CORS preflight which server_time.php does not answer
     const res = await fetch(url, { signal: ctl.signal, headers: noAuth ? {} : authHeader() });
     const body = await res.json().catch(() => ({}));
-    if (res.status === 401) clearAuth();   // login ended → back to the login page
+    if (res.status === 401) authLost(); else if (res.ok) authOk();   // login ended → back to the login page (a TV: only when it lasts)
     if (!res.ok) throw new Error(body.detail ? `${body.error}: ${body.detail}` : body.error || `Request failed: ${res.status}`);
     // line offline → answered from the local backup copy (never let this break a response)
     try { recordBackup(url, res.headers && res.headers.get ? res.headers.get('X-EMS-Backup') : null); } catch { /* ignore */ }
@@ -265,7 +265,7 @@ async function post(path, params, body) {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'X-EMS-Write': '1', ...authHeader() }, body: JSON.stringify(body),
   });
   const j = await res.json().catch(() => ({}));
-  if (res.status === 401 && path !== 'auth.php') clearAuth();
+  if (res.status === 401 && path !== 'auth.php') authLost();
   if (!res.ok || j.error) throw new Error(j.error || `Saving failed (${res.status})`);
   // settings changed: drop cached GETs of the same endpoint
   for (const k of [...cache.keys()]) if (k.includes(`/${path}`)) cache.delete(k);
@@ -289,7 +289,7 @@ const fileUrls = new Map();
 function fileUrl(id) {
   if (!fileUrls.has(id)) {
     const p = fetch(`${BASE}/files.php?id=${encodeURIComponent(id)}`, { headers: authHeader() })
-      .then((res) => { if (res.status === 401) clearAuth(); if (!res.ok) throw new Error(`File not found (${res.status})`); return res.blob(); })
+      .then((res) => { if (res.status === 401) authLost(); if (!res.ok) throw new Error(`File not found (${res.status})`); return res.blob(); })
       .then((b) => URL.createObjectURL(b));
     p.catch(() => fileUrls.delete(id));
     fileUrls.set(id, p);
@@ -360,7 +360,7 @@ export const api = {
   saveTraceSubplan: (line, day, kinds) => post('trace.php', {}, { action: 'subplan', line, day, kinds }),
   traceXml: async (code) => {
     const res = await fetch(`${BASE}/trace.php?xml=${encodeURIComponent(code)}`, { headers: authHeader() });
-    if (res.status === 401) clearAuth();
+    if (res.status === 401) authLost();
     if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || `Not found (${res.status})`); }
     return res.text();
   },

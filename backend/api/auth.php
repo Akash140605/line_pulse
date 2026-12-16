@@ -65,7 +65,7 @@ if ($body === null) {
     // 24-11-2026: a screen that stays open (the TVs) keeps its login — a login older than a day gets a fresh 7-day token
     // here (the screen asks every few hours); a screen switched off for more than 7 days still logs in again
     $out = $me + ['enforce' => auth_data()['enforce']];
-    if ((int)($me['exp'] ?? 0) - time() < AUTH_TTL - 86400) {
+    if ((int)($me['exp'] ?? 0) - time() < auth_ttl_for((string)($me['role'] ?? '')) - 86400) {
         $u = auth_data()['users'][$me['user']] ?? null;
         if ($u && auth_user_active($u)) $out['renew'] = auth_token_make((string)$me['user'], $u);
     }

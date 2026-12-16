@@ -102,7 +102,7 @@ export function Pareto({ rows, fmt = nf, unit = '', color = STEEL, empty, time =
     const hi = Math.max(...u.map((r) => r.value));
     return (
       <div>
-        <div className="mb-1 grid items-center gap-2 px-1 text-[11.5px] font-bold uppercase tracking-wide text-[#777]" style={{ gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,1.6fr) 5.5rem 3.5rem' }}><span>Name</span><span>Time / qty</span><span className="text-right">Value</span><span className="text-right">Cum. %</span></div>
+        <div className="mb-1 grid items-center gap-2 px-1 text-[11.5px] font-bold uppercase tracking-wide text-[#777]" style={{ gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,1.6fr) 5.5rem 3.5rem' }}><span>Name</span><span />{/* 16-12-2026 (plant: "value ki jgh time kr do") */}<span className="text-right">{time ? 'Time' : 'Qty'}</span><span className="text-right">Cum. %</span></div>
         <div className="flex flex-col gap-1" role="list" aria-label="Pareto list">
           {u.map((r, i) => (
             <div key={r.label} role="listitem" className={`grid items-center gap-2 rounded px-1 py-0.5 text-[13px] ${onPick ? 'cursor-pointer hover:bg-[#EAF2FB]' : ''}`} style={{ gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,1.6fr) 5.5rem 3.5rem', ...(i === vitalH - 1 ? { borderBottom: '2px dashed #C00000', paddingBottom: 4 } : {}) }} title={`${r.label}: ${fmt(r.value)}${unit} · ${Math.round(r.cum)}% so far${onPick ? ' — click for details' : ''}`}

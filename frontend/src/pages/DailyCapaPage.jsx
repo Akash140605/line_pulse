@@ -134,8 +134,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
     <section className="flex flex-col gap-2" aria-label="CAPA rows of the range" data-testid="capa-range">
       <div className={card}>
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-          <div className="text-fs-18 font-extrabold text-[#1F3864]">{kind === 'rework' ? 'Daily CAPA — Rework / Rejection' : 'Daily CAPA — Idle time'} · {isDay ? 'day by day' : `${(VIEW_HEAD[view] || '').toLowerCase()} wise`}</div>
-          <div className="text-fs-13 text-slate-600">Line {line} · {dmy(from)} – {dmy(to)} · {top5 ? `top ${TOP}` : 'all'} of every {isDay ? 'day' : (VIEW_HEAD[view] || '').toLowerCase()} · {blocks.length} {isDay ? `day${blocks.length === 1 ? '' : 's'}` : `group${blocks.length === 1 ? '' : 's'}`} with {kind === 'rework' ? 'defects' : 'idle time'}</div>
+          <div className="text-fs-18 font-extrabold text-[#1F3864]">Daily CAPA</div>{/* 16-12-2026 (plant: "yahan sirf daily capa likho") */}
         </div>
       </div>
       {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}

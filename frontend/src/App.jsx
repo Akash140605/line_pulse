@@ -609,7 +609,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
         const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(liveRun?.lastScan || ''));
         const last = m && m[1] === d.focusDate ? Number(m[2]) * 60 + Number(m[3]) + 1 : null;
         const closeM = ls.shift ? normShift(ls.shift).end : null;   // stopped within 10 min of the closing time: closed at once
-        return last != null && (n - last >= 20 || (closeM != null && Math.abs(last - closeM) <= 10 && n - last >= 2)) ? last : n;
+        return last != null && (n - last >= 20 || (closeM != null && last >= closeM - 10 && n - last >= 2)) ? last : n;   // 16-12-2026: Shift close (Morning entry) — from 10 min before it, or after it
       })())
       : null;
     return hourPlanOf({ hours: d.summary.hours, shift: ls.shift, targets: ls.targets, nowMin, fallbackCycle: runTarget, lunchByHour: lunchDay });

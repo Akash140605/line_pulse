@@ -292,10 +292,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
           {/* reasons / models */}
           {isA ? (
             <div className="lp-ad-wrap grid grid-cols-1 gap-3">
-              <section className={`${card} lp-ad-models`} aria-label="Idle time by model">
-                <Title right="idle written against a model · click a model for its entries">Models</Title>
-                <Ranked label="Idle time by model" empty="No idle time written against a model." onPick={(k) => setIdleModel(k)} rows={X.models.map((m) => ({ key: m.name, label: <span><span className="mr-1 text-fs-11 font-bold uppercase text-slate-500">{co(m.name)}</span><span className="font-mono">{m.name}</span></span>, value: m.min, right: `${dur(m.min)} · ${m.n === 1 ? '1 time' : `${m.n} times`}`, title: `${m.name}: mostly ${m.top}` }))} />
-              </section>
+              {/* 16-12-2026 (plant: "availability ke dashboard se yeh hta do"): no Models list on the Availability dashboard */}
               {idleReason && (() => {
                 const r = X.reasons.find((x) => x.name === idleReason); if (!r) return null;
                 const items = [...(r.items || [])].sort((p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : 0) || Number(p.line) - Number(q.line) || p.hour - q.hour);

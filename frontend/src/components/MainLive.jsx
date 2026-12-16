@@ -445,7 +445,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           // 15-12-2026 (plant: "Line 4 ki closing 5:30, uske 10 minute aas-paas line ruki matlab close ho gayi"): stopped within
           // 10 min of the line's closing time (its shift end) = closed at its last scan, at once (no 20-min wait)
           const closeM = ls.shift ? normShift(ls.shift).end : null;
-          const nearClose = closeM != null && lastM != null && Math.abs(lastM - closeM) <= 10 && nowMinT - lastM >= 2;
+          const nearClose = closeM != null && lastM != null && lastM >= closeM - 10 && nowMinT - lastM >= 2;   // 16-12-2026: Shift close of the Morning entry; stopped from 10 min before it (or after it, overtime) = closed
           const stopped = day === data.today && !l.backup && lastM != null && (nowMinT - lastM >= 20 || nearClose);
           const tMin = day !== data.today ? (l.backup ? null : lastM) : l.backup ? (up.slice(0, 10) === day ? Number(up.slice(11, 13)) * 60 + Number(up.slice(14, 16)) : null) : stopped ? lastM : nowMinT;
           const wsec = h != null && ls.shift ? workSecInHour(ls.shift, h, (!isToday || stopped) && tMin != null && h === Math.floor(tMin / 60) ? tMin : isToday && h === now.getHours() ? nowMinT : null) : null;

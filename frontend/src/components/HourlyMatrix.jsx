@@ -528,7 +528,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
           {hasPlan ? <>{legend(SOFT.ok.bg, 'Plan reached (100%+)', { border: `1px solid ${SOFT.ok.edge}66` })}{legend(SOFT.close.bg, `${ACH_ORANGE_FROM}–99%`, { border: `1px solid ${SOFT.close.edge}66` })}{legend(SOFT.bad.bg, `Below ${ACH_ORANGE_FROM}%`, { border: `1px solid ${SOFT.bad.edge}66` })}</> : legend(NO_TONE.bg, 'No target', { border: '1px solid #CBD5E1' })}
           {legend('#F8FAFC', 'Outside shift — no plan', { border: '1px solid #CBD5E1' })}
           {legend('transparent', 'Running hour (plan so far)', { border: '2px dashed #1E3A8A' })}
-          {ole && <span className="inline-flex items-center gap-1.5 text-fs-12 font-semibold text-slate-700"><span className="rounded px-1 text-fs-11 font-extrabold text-white" style={{ background: '#DC2626' }}>⏱ 15m</span>Loss / idle in the hour — click for the reasons</span>}
+          {ole && <span className="inline-flex items-center gap-1.5 text-fs-12 font-semibold text-slate-700"><span className="relative inline-block h-3.5 w-5 rounded-sm border border-slate-300 bg-white"><span className="absolute right-0 top-0" style={{ width: 0, height: 0, borderTop: '8px solid #DC2626', borderLeft: '8px solid transparent' }} /></span>Loss in the hour — click for the reasons</span>}
           {legend('transparent', `Below ${minQty} qty`, { border: '1.5px dashed #64748B' })}
         </div>
         {/* 11-12-2026 (plant: "last scan ka time kahin dikha do") */}
@@ -653,7 +653,8 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                               {pc != null && !rowOff && <span className="hm2-pc font-mono text-fs-12 font-extrabold" style={{ color: CHIP[tone.edge] || '#475569', marginTop: stacked ? 2 : 0 }}>{pc}<small>%</small></span>}
                             </span>
                           ) : <span style={{ opacity: 0.35 }}>{state === 'future' ? '' : '·'}</span>}
-                          {lossM > 0 && <span aria-label={`${lossM} min loss`} className="pointer-events-none absolute right-0.5 top-0.5 rounded px-1 font-mono text-[10px] font-extrabold leading-tight text-white" style={{ background: '#DC2626' }}>⏱{lossM}m</span>}
+                          {/* 16-12-2026 (plant: "time qty ke upr override ho ja rha"): the loss mark is a red corner, not text over the qty — minutes on hover / click */}
+                          {lossM > 0 && <span aria-label={`${lossM} min loss`} className="pointer-events-none absolute right-0 top-0" style={{ width: 0, height: 0, borderTop: '11px solid #DC2626', borderLeft: '11px solid transparent', borderTopRightRadius: 6 }} />}
                           {/* 26-11-2026: no bar along the bottom any more — in a short row it ran through the number; the % chip and the cell colour say it */}
                         </button>
                       </td>

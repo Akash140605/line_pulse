@@ -12,6 +12,12 @@ export const FPA_SLOTS = [
   { k: 's5', label: '5 pm to 9 pm', from: 17, to: 21 },
 ];
 
+/** 16-12-2026 (plant: "jo red hai woh mandatory full hona chahiye"): the red rows of the plant's sheet (Process audit Common May-26) —
+ * mandatory: OK / NG / NA and, for OK / NG, the value written. The server (api/fpa_audit.php FPA_MUST) refuses a round without them. */
+export const FPA_MUST = new Set(['p13', 'p21', 'p22', 'p23', 'p25', 'p28', 'p29', 'p30', 'p33', 'p34', 'p35', 'p41', 'p43', 'p49', 'p50', 'p51', 'p57', 'p64', 'p66']);
+/** the mandatory points of a round's marks not filled yet */
+export const mustMissing = (marks) => [...FPA_MUST].filter((id) => { const m = marks?.[id] || {}; return !m.r || (m.r !== 'NA' && !String(m.v || '').trim()); });
+
 export const FPA_POINTS = [
   {id:  "p6", sno:  1, resp:  "Opr.", stage:  "TUB ASSEMBLY", param:  "INSPECTION OF Outer TUB & Inner TUB", spec:  "NO DENT ,SCRATCH,SHORT MOLDING & ANY MOLDING DEFECT", method:  "Visual", extra:  false},
   {id:  "p7", sno:  1, resp:  "Opr.", stage:  "TUB ASSEMBLY", param:  "INSPECTION OF Outer TUB & Inner TUB", spec:  "CHECK INNER OVERFLOW PIPE ,NO MISSING ALLOWED", method:  "Visual", extra:  false},

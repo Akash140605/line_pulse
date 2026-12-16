@@ -20,6 +20,8 @@ require_once __DIR__ . '/../lib/store.php';
 require_once __DIR__ . '/../lib/clock.php';
 require_once __DIR__ . '/../lib/kpi.php';
 
+// red rows of the plant's sheet: mandatory (mark + value) — same ids as FPA_MUST in frontend/src/utils/fpaTemplate.js
+const FPA_MUST = ['p13', 'p21', 'p22', 'p23', 'p25', 'p28', 'p29', 'p30', 'p33', 'p34', 'p35', 'p41', 'p43', 'p49', 'p50', 'p51', 'p57', 'p64', 'p66'];
 const FPA_SLOTS = ['s1' => '9 am to 11 am', 's2' => '11 am to 1 pm', 's3' => '1 pm to 3 pm', 's4' => '3 pm to 5 pm', 's5' => '5 pm to 9 pm'];
 const FPA_KEEP_DAYS = 400;
 
@@ -88,6 +90,14 @@ if ($act === 'save') {
         $marks[(string)$pid] = array_filter(['r' => $r, 'v' => $v, 'n' => $n], fn($x) => $x !== '');
     }
     if (count($marks) > 300) store_fail(400, 'Too many check points');
+    // 16-12-2026 (plant: "jo red hai woh mandatory full hona chahiye"): the red rows of the plant's sheet (Process audit Common
+    // May-26) are mandatory — each needs OK / NG / NA, and OK / NG its value written. A round with marks is not saved without them
+    // (emptying a round — no marks — is still allowed).
+    if ($marks) {
+        $miss = [];
+        foreach (FPA_MUST as $pid) { $m = $marks[$pid] ?? []; $r = $m['r'] ?? ''; if ($r === '' || ($r !== 'NA' && ($m['v'] ?? '') === '')) $miss[] = $pid; }
+        if ($miss) store_fail(400, count($miss) . ' red (mandatory) check point(s) not filled — mark each and write its value');
+    }
     $hasNg = (bool)array_filter($marks, fn($m) => ($m['r'] ?? '') === 'NG');
     $res = $hasNg ? 'NG' : ((string)($in['result'] ?? '') === 'OK' ? 'OK' : ($marks ? 'Open' : ''));
     $key = $keyOf($date, $line, $model);

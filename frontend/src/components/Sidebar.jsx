@@ -41,6 +41,7 @@ export const PAGES = [
   { id: 'mpkpi', label: 'Manpower KPIs', icon: Users, color: 'text-sky-300' },   // 14-12-2026: all manpower KPIs
   { id: 'mpstation', label: 'Man / Station', icon: UserCheck, color: 'text-sky-300' },   // 14-12-2026: KPI 25
   { id: 'labourcost', label: 'Labour cost / unit', icon: IndianRupee, color: 'text-sky-300' },   // 14-12-2026: KPI 29
+  { id: 'budget', label: 'Budget & Expenses', icon: IndianRupee, color: 'text-sky-300' },   // 16-12-2026: monthly manpower budget
   // 08-12-2026: unit traceability
   { id: 'trsup', label: 'Supervisor desk', icon: UserCog, color: 'text-sky-300' },   // 08-12-2026
   { id: 'trlive', label: 'Live line (traceability)', icon: Activity, color: 'text-sky-300' },

@@ -5,7 +5,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { serverToday, serverNow } from '../utils/serverTime';
 import { nf, useOleData, useOleLines } from '../components/OleParts';
 import { useAuth } from '../components/AuthGate';
-import { FPA_POINTS, FPA_SLOTS, FPA_DOC } from '../utils/fpaTemplate';
+import { FPA_POINTS, FPA_SLOTS, FPA_DOC, FPA_MUST, mustMissing } from '../utils/fpaTemplate';
 import { MARKS, ROUND_TYPES, needsReading, slotOfHour, modelsBySlot, defaultType, roundResult, sheetSummary, ngRegister, docKey, fpaSheet } from '../utils/fpaAudit';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { sheetTable, printPages, pageOf, tableHtml } from '../utils/fpaPdf';
@@ -169,10 +169,13 @@ export default function FpaAuditPage() {
   }, [doc?.key, doc?.updatedAt, slot, sheetModel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const res = roundResult(draft);
+  const [mustOpen, setMustOpen] = useState(false);   // after a refused save: the empty red points get a red border
   const setMark = (pid, patch) => setDraft((d) => { const m = { ...(d.marks[pid] || {}), ...patch }; const marks = { ...d.marks }; if (!m.r && !m.v && !m.n) delete marks[pid]; else marks[pid] = m; return { ...d, marks }; });
   const restOk = (ids) => setDraft((d) => ({ ...d, marks: { ...d.marks, ...Object.fromEntries(ids.filter((id) => !d.marks[id]?.r).map((id) => [id, { ...(d.marks[id] || {}), r: 'OK' }])) } }));
   const save = async () => {
     if (!sheetModel) { setMsg('Choose the model first'); return; }
+    const must = Object.keys(draft.marks || {}).length ? mustMissing(draft.marks) : [];
+    if (must.length) { setMustOpen(true); setMsg(`Not saved: ${must.length} red (mandatory) point(s) not filled — ${must.map((id) => FPA_POINTS.findIndex((p) => p.id === id) + 1).join(', ')}. Mark each and write its value.`); return; }
     const miss = FPA_POINTS.filter((p) => needsReading(p) && draft.marks[p.id]?.r === 'OK' && !draft.marks[p.id]?.v).length;
     setMsg('Saving…');
     try {
@@ -278,12 +281,14 @@ export default function FpaAuditPage() {
                       </tr>
                       {pts.map((p, i) => {
                         const m = draft.marks[p.id] || {};
+                        const must = FPA_MUST.has(p.id);
+                        const mustBad = must && mustOpen && (!m.r || (m.r !== 'NA' && !String(m.v || '').trim()));
                         const same = i > 0 && pts[i - 1].param === p.param;   // like a merged cell in Excel
                         const rowBg = m.r === 'NG' ? '#FEF2F2' : m.r === 'OK' ? '#F0FDF4' : i % 2 ? '#FAFBFC' : '#fff';
                         return (
-                          <tr key={p.id} style={{ background: rowBg }} data-testid={`fpa-row-${p.id}`}>
-                            <td className={`${td} text-center font-mono text-slate-500`}>{FPA_POINTS.indexOf(p) + 1}</td>
-                            <td className={`${td} font-semibold text-slate-800`} style={same ? { borderTopColor: 'transparent', color: 'transparent' } : undefined}>{p.param}</td>
+                          <tr key={p.id} style={{ background: rowBg, ...(must ? { boxShadow: 'inset 4px 0 0 #DC2626' } : {}) }} data-testid={`fpa-row-${p.id}`} data-must={must ? '1' : undefined}>
+                            <td className={`${td} text-center font-mono ${must ? 'font-bold text-red-700' : 'text-slate-500'}`} title={must ? 'Mandatory (red on the plant sheet)' : undefined}>{FPA_POINTS.indexOf(p) + 1}{must && <span className="block text-fs-11 font-extrabold" style={{ color: '#DC2626' }}>*</span>}</td>
+                            <td className={`${td} font-semibold`} style={{ color: must ? '#B91C1C' : '#1E293B', ...(same && !must ? { borderTopColor: 'transparent', color: 'transparent' } : {}) }}>{p.param}{must && <span className="ml-1 rounded px-1 text-fs-11 font-bold" style={{ background: '#FEE2E2', color: '#B91C1C' }}>Mandatory</span>}</td>
                             <td className={`${td} text-slate-700`}>{p.spec}</td>
                             <td className={td}>{p.method && <span className="rounded bg-slate-100 px-1 text-fs-11 font-bold text-slate-700">{p.method}</span>}</td>
                             <td className={td}>{FPA_SLOTS.filter((s) => s.k !== slot && slotsOf(doc)[s.k]?.marks?.[p.id]?.r).map((s) => { const o = slotsOf(doc)[s.k].marks[p.id]; return <span key={s.k} className="mr-0.5 inline-block rounded px-1 text-fs-11" style={SOFT[o.r]} title={`${s.label}: ${o.r}${o.v ? ` · ${o.v}` : ''}`}>{s.label.split(' ').slice(0, 2).join('')} {o.r}</span>; })}</td>
@@ -295,7 +300,8 @@ export default function FpaAuditPage() {
                             <td className="border border-slate-200 p-0.5">
                               {/* 15-12-2026 (plant: "value likhne ka option sab me do, OK ke saath"): a gauge check needs its reading; every
                                   other check takes an optional value — the make / spec seen (motors, timers, gear box, V-belt …) or any value */}
-                              {needsReading(p) ? <input value={m.v || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { v: e.target.value })} placeholder={`Reading (${p.method})`} inputMode="decimal" className="h-7 w-full rounded border border-slate-300 px-1.5 text-fs-12" aria-label={`Reading of ${p.param}`} />
+                              {must ? <input value={m.v || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { v: e.target.value })} placeholder={needsReading(p) ? `Reading (${p.method}) — required` : 'Make / spec / value — required'} required aria-required="true" className="h-7 w-full rounded border-2 px-1.5 text-fs-12" style={{ borderColor: mustBad || (m.r && m.r !== 'NA' && !String(m.v || '').trim()) ? '#DC2626' : '#FCA5A5', background: mustBad ? '#FEF2F2' : '#fff' }} aria-label={`Value of ${p.param} (mandatory)`} data-testid={`fpa-val-${p.id}`} />
+                                : needsReading(p) ? <input value={m.v || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { v: e.target.value })} placeholder={`Reading (${p.method})`} inputMode="decimal" className="h-7 w-full rounded border border-slate-300 px-1.5 text-fs-12" aria-label={`Reading of ${p.param}`} />
                                 : <input value={m.v || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { v: e.target.value })} placeholder={/\b(MAKE|TIMER|MOTOR|GEAR ?BOX|V-?BELT|CAPACITOR|PUMP|SWITCH|SENSOR)\b/i.test(p.param) ? 'Make / spec / value (optional)' : 'Value (optional)'} className="h-7 w-full rounded border border-slate-200 bg-slate-50 px-1.5 text-fs-12 focus:bg-white" aria-label={`Value of ${p.param} (optional)`} data-testid={`fpa-val-${p.id}`} />}
                               {m.r === 'NG' && <input value={m.n || ''} disabled={!canFill} onChange={(e) => setMark(p.id, { n: e.target.value })} placeholder="What was wrong / action" className="mt-0.5 h-7 w-full rounded border px-1.5 text-fs-12" style={{ borderColor: '#FCA5A5' }} aria-label={`Note of ${p.param}`} />}
                             </td>

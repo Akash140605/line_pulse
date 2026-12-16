@@ -33,6 +33,7 @@ import FilterBar from './components/FilterBar';
 import DailyTrendChart from './components/DailyTrendChart';
 import HourlyChart from './components/HourlyChart';
 import HourlyMatrix from './components/HourlyMatrix';
+import HourlyMatrixOle from './components/HourlyMatrixOle';   // 16-12-2026
 import ModelAnalysisTable from './components/ModelAnalysisTable';
 import HourDrawer from './components/HourDrawer';
 import RejectionAnalysis from './components/RejectionAnalysis';
@@ -671,7 +672,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
       <RejectionAnalysis data={d.rejection} loading={d.dayLoading} selectedHour={chartHour} onSelectHour={pickHour} />
     ),
     matrix: d.daily && (
-      <HourlyMatrix days={d.daily.days.map((x) => x.date)} matrix={d.matrix} loading={d.rangeLoading}
+      <HourlyMatrixOle line={String(line)} start={d.range?.start} end={d.range?.end} filtered={!!(d.filters?.companyId || d.filters?.mmId)} days={d.daily.days.map((x) => x.date)} matrix={d.matrix} loading={d.rangeLoading}
         selected={d.selected} onSelectCell={d.selectHour} shift={ls.shift} lunchCounts={lunchCounts}
         targets={ls.targets} models={d.modelData?.models} targetsOn={hourTargetsOn} shiftOn={hourShiftOn} lastScan={liveRun?.lastScan || null} lastScanByDay={d.lastScanByDay} />
     ),

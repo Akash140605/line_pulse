@@ -234,7 +234,7 @@ function CycleTimePanel({ cell, row, isLunch, lunch, isExcluded, minQty }) {
   );
 }
 
-export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadingProp, onSelectCell, selected, shift, lunchCounts, targets = null, models = null, targetsOn = null, shiftOn = null, lastScan = null, lastScanByDay = null }) {
+export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadingProp, onSelectCell, selected, shift, lunchCounts, targets = null, models = null, targetsOn = null, shiftOn = null, lastScan = null, lastScanByDay = null, ole = null }) {
   // 12-12-2026: a day's last scan — from the range data; today: the live last scan when it is later
   const dayLastScan = (d) => { const a = String(lastScanByDay?.[d] || ''); const b = lastScan && String(lastScan).slice(0, 10) === d ? String(lastScan) : ''; return b > a ? b : a; };
   const lunch = lunchInfo(shift);
@@ -243,6 +243,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
   const loading = !!loadingProp;
   const error = null;
   const [hoverCell, setHoverCell] = useState(null); // {date, hour}
+  const [lossCell, setLossCell] = useState(null);   // 16-12-2026: the hour whose loss reasons are open in the side panel {date, hour}
   const [minQty, setMinQty] = useState(DEFAULT_MIN_QTY);
   const [disabledRows, setDisabledRows] = useState(() => new Set()); // hours manually deselected
   const [showHelp, setShowHelp] = useState(false);
@@ -458,7 +459,16 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
     const share = mt.total > 0 ? mt.covered / mt.total : 1;
     return { plan: Math.round((min * 60 * share) / mt.cycle), share };
   };
+  // 16-12-2026 (plant: "yahan bhi target wahi dikhe"): an hour Plant Efficiency has worked out (ole = 'date|hour' → its row) takes
+  // ITS target — the hour's plan × run time ÷ planned time (idle minutes out) — so Target / Achieved here = the Performance card
+  const oleOf = (date, hour) => ole?.[`${date}|${hour}`] || null;
   const cellPlan = (spec, date) => {
+    const r0 = cellPlan0(spec, date);
+    const o = oleOf(date, spec.hour);
+    if (!o || !(o.shiftPlan > 0) || !['ok', 'noplan'].includes(r0.state)) return r0;
+    return { ...r0, plan: Math.max(0, Math.round(o.runPlan)), state: 'ok', full: r0.full ?? r0.plan, runAdj: Math.round(o.runPlan) !== r0.plan };
+  };
+  const cellPlan0 = (spec, date) => {
     const own = cellMix(spec, date);
     const wm = workMinOf(spec, date);
     if (shiftOn && !(wm > 0)) return { plan: null, state: 'outside' };   // outside that day's shift
@@ -518,6 +528,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
           {hasPlan ? <>{legend(SOFT.ok.bg, 'Plan reached (100%+)', { border: `1px solid ${SOFT.ok.edge}66` })}{legend(SOFT.close.bg, `${ACH_ORANGE_FROM}–99%`, { border: `1px solid ${SOFT.close.edge}66` })}{legend(SOFT.bad.bg, `Below ${ACH_ORANGE_FROM}%`, { border: `1px solid ${SOFT.bad.edge}66` })}</> : legend(NO_TONE.bg, 'No target', { border: '1px solid #CBD5E1' })}
           {legend('#F8FAFC', 'Outside shift — no plan', { border: '1px solid #CBD5E1' })}
           {legend('transparent', 'Running hour (plan so far)', { border: '2px dashed #1E3A8A' })}
+          {ole && <span className="inline-flex items-center gap-1.5 text-fs-12 font-semibold text-slate-700"><span className="rounded px-1 text-fs-11 font-extrabold text-white" style={{ background: '#DC2626' }}>⏱ 15m</span>Loss / idle in the hour — click for the reasons</span>}
           {legend('transparent', `Below ${minQty} qty — out of the CT averages`, { border: '1.5px dashed #64748B' })}
         </div>
         {/* 11-12-2026 (plant: "last scan ka time kahin dikha do") */}
@@ -620,15 +631,18 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                     const below = qty > 0 && qty < minQty;
                     const tone = state === 'outside' ? { bg: '#F8FAFC', fg: '#475569' } : rowOff || !plan || !qty ? NO_TONE : planTone(ratio, close);
                     const pc = plan && qty > 0 ? pctOf(ratio) : null;
+                    const o = oleOf(date, hour);
+                    const lossM = o ? Math.round(o.idleMin) : 0;
                     const tip = [
                       `${fmtDate(date)} · ${isWork ? spec.label : hourRangeLabel(hour)}`,
+                      lossM > 0 ? `Loss ${lossM} min${o.reasons.length ? ` — ${o.reasons.slice(0, 3).map((x) => `${x.reason} ${x.min}m`).join(', ')}` : ' (no reason written)'} · click for details` : '',
                       `${qty} qty${qtyKnown == null && isWork ? ' (whole hour — lunch split still loading)' : ''}`,
                       state === 'outside' ? 'Outside the shift: no plan' : state === 'future' ? 'Not started yet' : plan ? `Plan ${plan}${state === 'running' ? ` so far (of ${full} for the whole hour)` : ''} → ${pc ?? 0}%${pc >= 100 ? ' · reached' : ` · ${Math.max(0, plan - qty)} short`}` : 'No plan (no target cycle for these models)',
                       below ? `Below ${minQty} qty: left out of the cycle-time averages` : '', rowOff ? 'Hour left out of the totals' : '',
                     ].filter(Boolean).join('\n');
                     return (
                       <td key={date} className="hm2-td" onMouseEnter={() => setHoverCell({ date, hour })} onMouseLeave={() => setHoverCell(null)}>
-                        <button type="button" disabled={qty === 0} onClick={() => qty > 0 && onSelectCell && onSelectCell(date, hour)} title={tip}
+                        <button type="button" disabled={qty === 0 && !lossM} onClick={() => { if (lossM > 0 || o?.reasons?.length) setLossCell({ date, hour, label: isWork ? spec.label : hourRangeLabel(hour) }); if (qty > 0 && onSelectCell) onSelectCell(date, hour); }} title={tip}
                           aria-label={`${date} ${isWork ? spec.label : hourRangeLabel(hour)}: ${qty || 0} pcs${pc != null ? `, ${pc}% of plan` : ''}`}
                           className={`lp-hm-cell hm2-cell ${qty > 0 ? 'hm2-click' : ''} ${isSelected ? 'hm2-sel' : ''} ${state === 'running' && qty > 0 ? 'hm2-run' : ''} ${below ? 'hm2-below' : ''}`}
                           style={{ background: state === 'future' ? 'transparent' : tone.bg, color: tone.fg, '--edge': tone.edge && state !== 'future' ? tone.edge : 'transparent', borderColor: tone.edge && state !== 'future' ? `${tone.edge}40` : 'transparent' }}>
@@ -639,6 +653,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                               {pc != null && !rowOff && <span className="hm2-pc font-mono text-fs-12 font-extrabold" style={{ color: CHIP[tone.edge] || '#475569', marginTop: stacked ? 2 : 0 }}>{pc}<small>%</small></span>}
                             </span>
                           ) : <span style={{ opacity: 0.35 }}>{state === 'future' ? '' : '·'}</span>}
+                          {lossM > 0 && <span aria-label={`${lossM} min loss`} className="pointer-events-none absolute right-0.5 top-0.5 rounded px-1 font-mono text-[10px] font-extrabold leading-tight text-white" style={{ background: '#DC2626' }}>⏱{lossM}m</span>}
                           {/* 26-11-2026: no bar along the bottom any more — in a short row it ran through the number; the % chip and the cell colour say it */}
                         </button>
                       </td>
@@ -660,7 +675,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
             {[
               ['Total qty', 'Qty of the counted hours (hour ticked, not below the min qty)', (d) => nf0(dateStats[d]?.totalQty), nf0(grandStats.totalQty), () => '#0F172A'],
               ...(hasPlan ? [
-                ['Target', 'Plan of the same hours: each hour\'s model mix × its target cycle (the running hour: the minutes gone so far)', (d) => nf0(dayPA(d).pl), nf0(allPA.pl), () => '#0F172A'],
+                ['Target', 'Plan of the same hours for their run time (idle minutes out, as the Plant Efficiency card): each hour\'s model mix × its target cycle (the running hour: the minutes gone so far)', (d) => nf0(dayPA(d).pl), nf0(allPA.pl), () => '#0F172A'],
                 ['Achieved', 'Total qty ÷ target of the counted hours', (d) => { const x = dayPA(d); return pctTxt(x.q, x.pl); }, pctTxt(allPA.q, allPA.pl), (d) => (d ? achColor(dayPA(d).q, dayPA(d).pl) : achColor(allPA.q, allPA.pl))],
               ] : []),
               ['Avg cycle', 'Average of the counted hours\' average cycle', (d) => (dateStats[d]?.avgCycle != null ? fmtSeconds(dateStats[d].avgCycle) : '—'), grandStats.avgCycle != null ? fmtSeconds(grandStats.avgCycle) : '—', () => '#0E7490'],
@@ -682,6 +697,50 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
         </table>
       </div>
       {loading && <div className="mt-1 animate-pulse text-fs-12 text-slate-500">loading…</div>}
+      {/* 16-12-2026 (plant: "loss ka indicate ho jis hour me aaye, click krne pr reason aside bar me dikh jaye"): the hour's
+          loss reasons (Loss entry) and how its target was worked out, in a panel at the side */}
+      {lossCell && (() => {
+        const o = oleOf(lossCell.date, lossCell.hour) || { reasons: [], idleMin: 0 };
+        const tot = o.reasons.reduce((a, x) => a + x.min, 0);
+        const rowKV = (k, v, cls = '') => <div className="flex items-baseline justify-between border-b border-slate-100 py-1"><span className="text-fs-13 text-slate-600">{k}</span><span className={`font-mono text-fs-14 font-bold ${cls}`}>{v}</span></div>;
+        return (
+          <div className="fixed inset-0 z-[80]" role="dialog" aria-label="Loss reasons of the hour" data-testid="hm-loss-panel">
+            <button type="button" aria-label="Close" className="absolute inset-0 h-full w-full cursor-default bg-slate-900/20" onClick={() => setLossCell(null)} />
+            <aside className="absolute bottom-0 right-0 top-0 flex w-[380px] max-w-[92vw] flex-col overflow-y-auto bg-white shadow-2xl" style={{ borderLeft: '4px solid #DC2626' }}>
+              <div className="flex items-start gap-2 border-b border-slate-200 px-4 py-3" style={{ background: '#1F3864', color: '#fff' }}>
+                <div className="min-w-0 flex-1">
+                  <div className="text-fs-16 font-extrabold">Loss · {lossCell.label}</div>
+                  <div className="text-fs-12 opacity-80">{fmtDate(lossCell.date)}</div>
+                </div>
+                <button type="button" onClick={() => setLossCell(null)} className="rounded px-2 text-fs-18 font-bold" aria-label="Close panel">×</button>
+              </div>
+              <div className="px-4 py-3">
+                {rowKV('Planned time', `${Math.round(o.plannedMin || 0)} min`)}
+                {rowKV('Idle / loss time', `${Math.round(o.idleMin || 0)} min`, o.idleMin > 0 ? 'text-red-700' : '')}
+                {rowKV('Run time', `${Math.round(o.runMin || 0)} min`)}
+                {o.shiftPlan > 0 && rowKV('Hour plan (shift)', Math.round(o.shiftPlan))}
+                {o.shiftPlan > 0 && rowKV('Target (run time)', Math.round(o.runPlan), 'text-[#1F3864]')}
+                {rowKV('Actual qty', o.qty ?? '—')}
+                <div className="mt-3 text-fs-12 font-extrabold uppercase text-slate-500" style={{ textTransform: 'none' }}>Reasons (Loss entry)</div>
+                {o.reasons.length ? (
+                  <table className="mt-1 w-full border-collapse text-fs-13">
+                    <thead><tr className="bg-slate-100 text-left"><th className="px-1.5 py-1">Reason</th><th className="px-1.5 py-1">Dept.</th><th className="px-1.5 py-1 text-right">Min</th></tr></thead>
+                    <tbody>{o.reasons.map((x, i) => (
+                      <tr key={i} className="border-b border-slate-100 align-top">
+                        <td className="px-1.5 py-1"><b>{x.reason || 'Not given'}</b>{x.model && <span className="block text-fs-11 text-slate-500">{x.model}</span>}{x.kind && <span className="block text-fs-11 text-slate-500">{x.kind}</span>}</td>
+                        <td className="px-1.5 py-1">{x.dept || '—'}</td>
+                        <td className="px-1.5 py-1 text-right font-mono font-bold text-red-700">{x.min}</td>
+                      </tr>))}
+                      <tr className="bg-slate-50"><td className="px-1.5 py-1 font-bold" colSpan={2}>Total</td><td className="px-1.5 py-1 text-right font-mono font-extrabold">{tot}</td></tr>
+                    </tbody>
+                  </table>
+                ) : <p className="mt-1 rounded-md bg-amber-50 px-2 py-1.5 text-fs-13 font-semibold text-amber-800">No reason written for this hour yet{o.idleMin > 0 ? ' — the idle minutes come from the scans (no piece made).' : '.'}</p>}
+                {o.note && <p className="mt-2 text-fs-12 text-slate-600">Note: {o.note}</p>}
+              </div>
+            </aside>
+          </div>
+        );
+      })()}
     </div>
   );
 }

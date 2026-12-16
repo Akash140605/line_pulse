@@ -37,36 +37,35 @@ export const ST = {
   fast: ['#2563EB', '#EFF6FF', 'Faster than master'], nomaster: ['#64748B', '#F1F5F9', 'No master CT'], nodata: ['#94A3B8', '#F8FAFC', 'No cycle data'],
 };
 
-/** actual cycle bar against the master (black mark) and the takt (red dashed mark) */
+/** actual cycle bar against the master (black mark) */
 function Bullet({ r, max }) {
   const W = 150; const x = (v) => Math.min(W, (v / max) * W);
   const c = ST[r.status.key]?.[0] || '#64748B';
   return (
-    <svg width={W} height={18} role="img" aria-label={`actual ${s1(r.actual)} s, master ${s1(r.masterUsed)} s, takt ${s1(r.takt)} s`} style={{ display: 'block' }}>
+    <svg width={W} height={18} role="img" aria-label={`actual ${s1(r.actual)} s, master ${s1(r.masterUsed)} s`} style={{ display: 'block' }}>
       <rect x={0} y={5} width={W} height={8} rx={4} fill="#F1F5F9" />
       {r.actual > 0 && <rect x={0} y={5} width={x(r.actual)} height={8} rx={4} fill={c} />}
       {r.masterUsed > 0 && <rect x={x(r.masterUsed) - 1} y={1} width={2.5} height={16} fill="#0F172A" />}
-      {r.takt > 0 && <line x1={x(r.takt)} x2={x(r.takt)} y1={0} y2={18} stroke="#DC2626" strokeWidth={2} strokeDasharray="3 2" />}
     </svg>
   );
 }
 
 function exportXlsx(rows, changes, start, end) {
-  const H = ['Line', 'Company', 'Model', 'Model code', 'Days', 'Qty', 'Plan qty', 'Takt (s)', 'Master CT used (s)', 'Master CT now (s)', 'Actual CT (s)', 'Gap (s)', 'Gap %', 'UPH master', 'UPH actual', 'Status', 'Master CT periods'];
+  const H = ['Line', 'Company', 'Model', 'Model code', 'Days', 'Qty', 'Plan qty', 'Master CT used (s)', 'Master CT now (s)', 'Actual CT (s)', 'Gap (s)', 'Gap %', 'UPH master', 'UPH actual', 'Status', 'Master CT periods'];
   const body = rows.map((r) => [
     { v: `Line ${r.line}`, s: 'text' }, { v: r.company, s: 'text' }, { v: r.model, s: 'textBold' }, { v: r.modelCode, s: 'text' }, { v: r.days, s: 'int' }, { v: r.qty, s: 'int' },
-    { v: r.plan || '', s: 'int' }, { v: r.takt ?? '', s: 'dec1' }, { v: r.masterUsed ?? '', s: 'dec1' }, { v: r.masterNow ?? '', s: 'dec1' }, { v: r.actual ?? '', s: 'dec1' },
+    { v: r.plan || '', s: 'int' }, { v: r.masterUsed ?? '', s: 'dec1' }, { v: r.masterNow ?? '', s: 'dec1' }, { v: r.actual ?? '', s: 'dec1' },
     { v: r.actual && r.masterUsed ? Math.round((r.actual - r.masterUsed) * 10) / 10 : '', s: 'signed1' }, { v: r.status.gap != null ? Math.round(r.status.gap * 1000) / 10 : '', s: 'signed1' },
     { v: uph(r.masterUsed) ?? '', s: 'int' }, { v: uph(r.actual) ?? '', s: 'int' }, { v: r.status.label, s: 'center' },
     { v: r.segments.map((g) => `${g.cycle ? `${g.cycle}s` : 'no CT'}${g.rev ? ` (R${g.rev})` : ''} ${dm(g.from)}–${dm(g.to)}: ${nf(g.qty)} pcs, actual ${s1(g.actual)}s`).join(' | '), s: 'wrap' },
   ]);
-  const sheet1 = { name: 'Takt vs CT', cols: H.map((h, i) => ({ width: [8, 16, 26, 14, 6, 9, 9, 9, 11, 11, 10, 8, 8, 9, 9, 16, 60][i] })), freezeRow: 4, headerRow: 4, autoFilter: `A4:Q${rows.length + 4}`,
+  const sheet1 = { name: 'Master CT vs Actual', cols: H.map((h, i) => ({ width: [8, 16, 26, 14, 6, 9, 9, 11, 11, 10, 8, 8, 9, 9, 16, 60][i] })), freezeRow: 4, headerRow: 4, autoFilter: `A4:P${rows.length + 4}`,
     rows: [[{ v: 'Model master CT vs Actual CT — model wise', s: 'title' }], [{ v: `${dm(start)} to ${dm(end)} · master CT as in force on each day (revisions) · actual CT from the scans (gaps 1–180 s)`, s: 'subtitle' }], [], H.map((h) => ({ v: h, s: 'head' })), ...body] };
   const C = ['From', 'Revision', 'Company', 'Model', 'Code', 'Old CT (s)', 'New CT (s)', 'Change (s)'];
   const sheet2 = { name: 'Master changes', cols: C.map((_, i) => ({ width: [10, 9, 16, 28, 14, 10, 10, 10][i] })), freezeRow: 3, headerRow: 3,
     rows: [[{ v: 'Model master cycle time changes in the period', s: 'title' }], [], C.map((h) => ({ v: h, s: 'head' })), ...changes.map((c) => [{ v: dm(c.from), s: 'center' }, { v: c.rev ? `R${c.rev}` : '', s: 'center' }, { v: c.company, s: 'text' }, { v: c.model, s: 'text' }, { v: c.code, s: 'text' },
       { v: c.old ?? '', s: 'dec1' }, { v: c.inactive ? 'inactive' : c.new ?? '', s: c.inactive ? 'center' : 'dec1' }, { v: c.old != null && c.new != null ? Math.round((c.new - c.old) * 10) / 10 : '', s: 'signed1' }])] };
-  downloadXlsx(buildXlsx([sheet1, sheet2]), `Takt_vs_CT_${start}_${end}.xlsx`);
+  downloadXlsx(buildXlsx([sheet1, sheet2]), `Master_CT_vs_Actual_${start}_${end}.xlsx`);
 }
 
 export default function TaktCyclePage() {
@@ -119,7 +118,7 @@ export default function TaktCyclePage() {
   }, [all, line, company, q, only]);
   const T = useMemo(() => ctTotals(all.filter((r) => (line === 'all' || r.line === line) && (!company || r.company === company))), [all, line, company]);
   const changes = useMemo(() => masterChangesIn(master.rows, start, end), [master.rows, start, end]);
-  const max = useMemo(() => Math.max(10, ...rows.map((r) => Math.max(r.actual || 0, r.masterUsed || 0, r.takt || 0))) * 1.08, [rows]);
+  const max = useMemo(() => Math.max(10, ...rows.map((r) => Math.max(r.actual || 0, r.masterUsed || 0))) * 1.08, [rows]);
   const down = (al?.lines || []).filter((r) => r && !r.ok);
   const planDays = Object.values(plans).filter((p) => p.length).length;
 
@@ -143,7 +142,7 @@ export default function TaktCyclePage() {
         <Timer size={20} className="text-[#1F3864]" aria-hidden />
         <div className="mr-2">
           <b className="block text-fs-17 text-[#16324F]">Model master CT vs Actual CT — model wise</b>
-          <span className="text-fs-12 text-slate-500">master CT as on each day (revisions) · actual CT from the scans · takt = available time ÷ plan</span>
+          <span className="text-fs-12 text-slate-500">master CT as on each day (revisions) · actual CT from the scans</span>
         </div>
         <div role="group" aria-label="Period" className="flex flex-wrap overflow-hidden rounded-lg border border-slate-300">
           {PERIODS.map(([k, l]) => <button key={k} type="button" aria-pressed={per === k} onClick={() => { setPer(k); setRange(periodOf(k, today)); }}
@@ -185,7 +184,6 @@ export default function TaktCyclePage() {
         {chip('veryslow', 'Very slow', T.veryslow, ST.veryslow[0])}
         {chip('fast', 'Faster', T.fast, ST.fast[0])}
         {chip('nomaster', 'No master CT', T.nomaster, ST.nomaster[0])}
-        {chip('takt', 'Above takt', T.aboveTakt, '#DC2626')}
         {chip('rev', 'CT revised in period', T.revised, '#7C3AED')}
         <div className="flex min-w-[150px] flex-col justify-center rounded-xl border border-slate-200 bg-white px-3 py-2">
           <span className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">Actual vs master (pcs-weighted)</span>
@@ -194,9 +192,9 @@ export default function TaktCyclePage() {
       </div>
 
       <div className="overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm" style={{ maxHeight: 720 }}>
-        <table className="w-full min-w-[1180px] border-collapse text-fs-12" aria-label="Takt vs cycle time by model">
+        <table className="w-full min-w-[1180px] border-collapse text-fs-12" aria-label="Master CT vs actual CT by model">
           <thead className="sticky top-0 z-10" style={{ background: '#0F1B2D' }}>
-            <tr>{['', 'Model', 'Code', 'Days', 'Qty', 'Takt s', 'Master CT s', 'Actual CT s', 'Gap', 'UPH std / act', 'Actual · master │ takt ┆', 'Status'].map((h, i) => (
+            <tr>{['', 'Model', 'Code', 'Days', 'Qty', 'Master CT s', 'Actual CT s', 'Gap', 'UPH std / act', 'Actual · master │', 'Status'].map((h, i) => (
               <th key={i} className={`border-b border-slate-600 px-2 py-2 text-fs-11 font-extrabold uppercase tracking-wide ${i >= 3 && i <= 9 ? 'text-right' : 'text-left'}`} style={{ color: '#fff', background: '#0F1B2D' }}>{h}</th>))}</tr>
           </thead>
           <tbody>
@@ -205,7 +203,7 @@ export default function TaktCyclePage() {
               return (
                 <React.Fragment key={k}>
                   <tr style={{ background: '#ECE8E1' }}>
-                    <td colSpan={12} className="px-2 py-1.5">
+                    <td colSpan={11} className="px-2 py-1.5">
                       <span className="inline-flex items-center gap-2 font-extrabold text-slate-800">
                         <i style={{ width: 10, height: 10, borderRadius: 10, background: LINE_COLOR[ln] || '#64748B', display: 'inline-block' }} />Line {ln} · {co}
                         <span className="font-mono text-fs-11 font-bold text-slate-500">{list.length} models · {nf(G.qty)} pcs · gap {pc(G.gap)}</span>
@@ -224,19 +222,17 @@ export default function TaktCyclePage() {
                           <td className="px-2 font-mono text-slate-500">{r.modelCode || '—'}</td>
                           <td className="px-2 text-right font-mono">{r.days}</td>
                           <td className="px-2 text-right font-mono font-bold">{nf(r.qty)}</td>
-                          <td className={`px-2 text-right font-mono ${above ? 'font-bold text-red-700' : ''}`} title={r.takt ? `available ${Math.round(availSec / 60)} min ÷ line plan` : 'no Assembly plan on these days'}>{s1(r.takt)}</td>
                           <td className="px-2 text-right font-mono font-bold" title={r.masterNow != null && r.masterNow !== r.masterUsed ? `master now ${r.masterNow} s` : undefined}>
                             {s1(r.masterUsed)}{r.masterNow != null && r.masterUsed != null && Math.abs(r.masterNow - r.masterUsed) >= 0.05 && <div className="text-fs-11 font-normal text-violet-700">now {s1(r.masterNow)}</div>}</td>
                           <td className="px-2 text-right font-mono font-bold" style={{ color: c }}>{s1(r.actual)}</td>
                           <td className="px-2 text-right font-mono" style={{ color: c }}>{r.actual && r.masterUsed ? <>{(r.actual - r.masterUsed > 0 ? '+' : '') + (r.actual - r.masterUsed).toFixed(1)}s<div className="text-fs-11">{pc(r.status.gap)}</div></> : '—'}</td>
                           <td className="px-2 text-right font-mono">{uph(r.masterUsed) ?? '—'} / <b>{uph(r.actual) ?? '—'}</b></td>
                           <td className="px-2"><Bullet r={r} max={max} /></td>
-                          <td className="px-2"><span className="whitespace-nowrap rounded px-1.5 py-0.5 text-fs-11 font-extrabold" style={{ color: c, background: bg, border: `1px solid ${c}55` }}>{r.status.label}</span>
-                            {above && <div className="mt-0.5 text-fs-11 font-bold text-red-700">above takt</div>}</td>
+                          <td className="px-2"><span className="whitespace-nowrap rounded px-1.5 py-0.5 text-fs-11 font-extrabold" style={{ color: c, background: bg, border: `1px solid ${c}55` }}>{r.status.label}</span></td>
                         </tr>
                         {isOpen && (
                           <tr className="bg-slate-50"><td />
-                            <td colSpan={11} className="px-2 py-2">
+                            <td colSpan={10} className="px-2 py-2">
                               <div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">Master CT periods (as the master had it on each day)</div>
                               <table className="mt-1 text-fs-12"><thead><tr className="text-left text-slate-500">{['Days', 'Master CT', 'Revision', 'Pieces', 'Actual CT', 'Gap'].map((h) => <th key={h} className="px-2 py-0.5">{h}</th>)}</tr></thead>
                                 <tbody>{r.segments.map((g, i) => (
@@ -255,7 +251,7 @@ export default function TaktCyclePage() {
                   })}
                 </React.Fragment>);
             })}
-            {!rows.length && <tr><td colSpan={12} className="px-3 py-6 text-center text-slate-500">{loading ? 'Reading the lines…' : 'No model ran in this period (or none matches the filter).'}</td></tr>}
+            {!rows.length && <tr><td colSpan={11} className="px-3 py-6 text-center text-slate-500">{loading ? 'Reading the lines…' : 'No model ran in this period (or none matches the filter).'}</td></tr>}
           </tbody>
         </table>
       </div>

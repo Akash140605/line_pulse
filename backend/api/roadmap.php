@@ -27,7 +27,7 @@ function rm_seed(): array
 {
     $S = [
         ['1. Production', 'Target vs Actual', 'cons', 'done'], ['1. Production', 'Hourly Production', 'cons', 'done'], ['1. Production', 'Shift-wise Production', 'cons', 'done'],
-        ['1. Production', 'Model-wise Production', 'cons', 'done'], ['1. Production', 'Line Efficiency %', 'cons', 'done'], ['1. Production', 'UPH / Throughput', 'cons', 'done'],
+        ['1. Production', 'Model-wise Production', 'cons', 'done'], ['1. Production', 'Line Efficiency %', 'cons', 'done'], ['1. Production', 'UPH', 'cons', 'done'],
         ['1. Production', 'Schedule Adherence', 'not', 'done'],
         ['2. Line Performance', 'Takt vs Cycle Time', 'cons', 'cons'], ['2. Line Performance', 'Loss Minutes', 'cons', 'done'], ['2. Line Performance', 'Loss Minutes in RS', 'not', 'cons'], ['2. Line Performance', 'OLE', 'cons', 'done'],
         ['3. Quality', 'First Pass Yield (FPY) %', 'cons', 'done'], ['3. Quality', 'Rejection %', 'cons', 'done'], ['3. Quality', 'Rework %', 'cons', 'done'],

@@ -127,7 +127,7 @@ export default function HourlyChart({ hours, cycleMode, onCycleModeChange, onSel
     <div className="bg-white border border-slate-200 rounded-xl p-2.5 sm:p-2.5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2.5">
         <div className="min-w-0">
-          <h2 className="text-slate-950 text-fs-13 sm:text-fs-18 font-extrabold">Hourly throughput &amp; cycle time</h2>
+          <h2 className="text-slate-950 text-fs-13 sm:text-fs-18 font-extrabold">Hourly UPH &amp; cycle time</h2>
           <p className="text-slate-700 text-fs-13 sm:text-fs-13 mt-0.5 font-medium">
             {fmtMin(sh.start)} – {fmtMin(sh.end)}{sh.lunchStart != null ? ` · lunch ${fmtMin(sh.lunchStart)}–${fmtMin(sh.lunchEnd)} is its own grey bar` : ''} · bars = units scanned · lines = actual vs theoretical cycle · click a bar to drill in
           </p>

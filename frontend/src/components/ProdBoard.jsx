@@ -215,7 +215,7 @@ export default function ProdBoard({ B, only = null, targets = {}, bare = false }
         </Panel>
       )}
       {show('uph') && (
-        <Panel bare={bare} id="uph" sr={6} title="UPH / Throughput" value={d1(T.uph)} sub={`${nf(T.qty)} qty in ${d1(T.actualMin / 60)} running h${uphT != null ? ` · ${uphLbl.toLowerCase()}` : ''}`}>
+        <Panel bare={bare} id="uph" sr={6} title="UPH" value={d1(T.uph)} sub={`${nf(T.qty)} qty in ${d1(T.actualMin / 60)} running h${uphT != null ? ` · ${uphLbl.toLowerCase()}` : ''}`}>
           {B.hours.length > 1 ? (
             <>
             <Key items={[['UPH by hour of the day', BLUE, 'dot'], ...(uphT != null ? [[uphLbl, '#64748B', 'line']] : [])]} />

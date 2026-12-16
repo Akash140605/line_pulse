@@ -28,7 +28,7 @@ export const KPIS = [
   K(3, 'shift', 'kpiprod', 'Shift-wise Production', 1, 'Qty made in each shift (shift times from KPI setup → Shifts)', 'qty', null, 'auto', { link: 'summary' }),
   K(4, 'modelwise', 'kpiprod', 'Model-wise Production', 1, 'Qty made per model', 'qty', null, 'auto', { link: 'models' }),
   K(5, 'lineeff', 'kpiprod', 'Line Efficiency %', 1, 'Std time of the qty made ÷ available (planned) time × 100', '%', 'up', 'auto', { link: 'pdash', target: 85 }),
-  K(6, 'uph', 'kpiprod', 'UPH / Throughput', 1, 'Qty ÷ running hours', 'qty/h', 'up', 'auto', { link: 'uphcov' }),   // 15-12-2026 (plant: "UPH me jo UPH wala page hai woh dikha do")
+  K(6, 'uph', 'kpiprod', 'UPH', 1, 'Qty ÷ running hours', 'qty/h', 'up', 'auto', { link: 'uphcov' }),   // 15-12-2026 (plant: "UPH me jo UPH wala page hai woh dikha do")
   K(7, 'schedule', 'kpiprod', 'Schedule Adherence', 1, 'Σ min(actual, plan) per model ÷ Σ plan per model × 100 (Assembly Plan, model-wise)', '%', 'up', 'auto', { link: 'schedadh', target: 95 }),   // 15-12-2026: the Schedule adherence page
   K(8, 'takt', 'kpiline', 'CT: Master vs Actual', 1, 'Takt = the standard cycle of the Model master. Actual cycle (scan to scan) ÷ standard cycle × 100, qty-weighted — company, model and line wise (100 % = on standard, more = slower)', '%', 'down', 'auto', { colls: ['stationct'], link: 'ctmodel', target: 100 }),   // 15-12-2026: model master cycle vs actual (Takt vs Cycle page)
   K(9, 'lossmin', 'kpiline', 'Loss Minutes', 1, 'Line stop minutes (idle time), reason wise', 'min', 'down', 'auto', { link: 'lossan' }),

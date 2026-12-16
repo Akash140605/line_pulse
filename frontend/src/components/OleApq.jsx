@@ -207,6 +207,9 @@ export function factorsOf(t, zero = false) {
       // 09-12-2026 (plant: "card 1,689 vs hour table 1,608 — match nahi"): the run-time target shown too when it differs —
       // Performance % = Actual ÷ it; Short / Excess stays against the Plan Target (as the HPR)
       rows: [['Plan Target Qty', planT == null ? '—' : nf(planT)],
+        // 16-12-2026 (plant: "plan target qty run time ka bhi show kro"): the target of the run time (first scan → last scan / now,
+        // breaks and idle minutes out) — the one Performance % is worked on — with that run time
+        ['Run Time Target', target == null ? '—' : <span key="rt" className="whitespace-nowrap" title={`Target for the run time ${hrs(t.actualMin)} (planned ${hrs(t.plannedMin)} − idle ${hm2(Math.max(0, Number(t.lossMin) || 0))}) — Performance % = Actual ÷ this`}>{nf(target)}</span>],
         ['Actual Qty', nf(t.qty)],
         // 09-12-2026 (plant: "of which 08–09 hata do"): the 08–09 pieces stay in Actual Qty, no row of their own
         ['Short / Excess', planT == null ? '—' : signed(inQtyOf(t) - planT), planT != null && inQtyOf(t) < planT ? 'text-[#C00000]' : 'text-[#138A36]'],

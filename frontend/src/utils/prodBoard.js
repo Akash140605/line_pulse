@@ -33,7 +33,7 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
       for (const r of L.rows || []) {
         if (r.future || r.closed) continue;
         const h = Number(r.hour);
-        const hp = r.extra ? 0 : num(r.shiftPlanQty) || num(r.planQty);
+        const hp = r.extra ? 0 : num(r.planQty);   // 16-12-2026: run-time target
         const x = byHour.get(h) || { hour: h, target: 0, qty: 0, hit: 0, n: 0, actualMin: 0 };
         x.qty += num(r.qty); x.actualMin += num(r.actualMin);
         if (hp > 0 && !(num(r.freeQty) > 0)) {

@@ -60,7 +60,7 @@ export function dayCells({ X, V, rows = [], targets = {} }) {
   const qty = X.qty || 0;
   const r = (v, d = 2) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10 ** d) / 10 ** d);
   const upph = V?.upmh?.value, uph = V?.uph?.value;
-  const first = rows.filter((x) => !x.extra && !x.future && (num(x.shiftPlanQty) || num(x.planQty)) > 0).sort((a, b) => a.hour - b.hour)[0];
+  const first = rows.filter((x) => !x.extra && !x.future && num(x.planQty) > 0).sort((a, b) => a.hour - b.hour)[0];
   const defects = (num(X.rejects) || 0) + (num(X.rework) || 0);
   return {
     qty: [plan, qty],
@@ -69,7 +69,7 @@ export function dayCells({ X, V, rows = [], targets = {} }) {
     defect: [targets.defect ?? 0.033, qty > 0 ? r(defects / qty, 4) : null],
     uph: [uph != null && qty > 0 && plan ? Math.round((plan * uph) / qty) : null, uph != null ? Math.round(uph) : null],
     oee: [targets.oee ?? 0.85, V?.ole?.value != null ? r(V.ole.value / 100, 4) : null],
-    first: first ? [num(first.shiftPlanQty) || num(first.planQty), num(first.qty) || 0] : [null, null],
+    first: first ? [num(first.planQty), num(first.qty) || 0] : [null, null],
     trcIn: [qty > 0 ? r(qty * (targets.trc ?? 0.035), 2) : null, num(X.rework) || 0],
     trcOut: [num(X.rework) || 0, num(X.rework) || 0],
     scrap: [targets.scrap ?? 0.5, V?.rejpct?.value != null ? r(V.rejpct.value, 4) : null],

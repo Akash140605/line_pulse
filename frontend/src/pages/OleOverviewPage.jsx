@@ -354,7 +354,7 @@ function hourPerf(R, line) {
     const models = [...mm.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
     // 09-12-2026 (plant: "card 1,689, table 1,608 — match nahi"): the hour's plan as the HPR shows it (idle minutes in) beside
     // its run-time target (idle minutes out — what Performance is worked out on); Short / Excess against the plan, as the card
-    const plan = rs.reduce((a, r) => a + (Number(r.shiftPlanQty) || 0) + (Number(r.extraPlanQty) || 0), 0);
+    const plan = target;   // 16-12-2026 (plant: "sb jgh run time ke according"): the hour's run-time target
     return { key: h, hour: h, extra: rs.some((r) => r.extra), days: rs.length, t, target: plan > 0 ? Math.round(plan) : target > 0 ? Math.round(target) : null, runTarget: target > 0 ? Math.round(target) : null, plan: plan > 0 ? Math.round(plan) : null, qty: t.qty, models, rows: rs };
   });
 }

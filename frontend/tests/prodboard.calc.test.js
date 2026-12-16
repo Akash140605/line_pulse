@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { prodBoard } from '../src/utils/prodBoard.js';
 
 const row = (hour, qty, plan, extra = {}) => ({ hour, qty, planQty: plan, shiftPlanQty: plan, actualMin: 60, ...extra });
-const total = (rows, extra = {}) => ({ qty: rows.reduce((a, r) => a + r.qty, 0), freeQty: rows.reduce((a, r) => a + (r.freeQty || 0), 0), shiftPlanQty: rows.reduce((a, r) => a + (r.freeQty ? 0 : r.shiftPlanQty), 0), planQty: 0, stdSec: 0, plannedMin: 600, actualMin: 600, ...extra });
+const total = (rows, extra = {}) => ({ qty: rows.reduce((a, r) => a + r.qty, 0), freeQty: rows.reduce((a, r) => a + (r.freeQty || 0), 0), shiftPlanQty: rows.reduce((a, r) => a + (r.freeQty ? 0 : r.shiftPlanQty), 0), planQty: rows.reduce((a, r) => a + (r.freeQty ? 0 : r.planQty), 0),   /* 16-12-2026: the target is the run-time plan (planQty) */ stdSec: 0, plannedMin: 600, actualMin: 600, ...extra });
 describe('production board', () => {
   const r1 = [row(8, 20, 0, { freeQty: 20 }), row(9, 100, 90), row(10, 80, 90)];
   const r2 = [row(9, 50, 60)];

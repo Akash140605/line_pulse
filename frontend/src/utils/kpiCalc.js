@@ -78,14 +78,14 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   const hours = [];
   for (const day of R?.days || []) for (const l of Object.keys(day.byLine || {})) {
     if (!want.has(String(l))) continue;
-    for (const r of day.byLine[l]?.rows || []) { const hp = num(r.shiftPlanQty) || num(r.planQty); if (!r.extra && !r.future && !r.closed && !(num(r.freeQty) > 0) && hp > 0) hours.push({ qty: num(r.qty), plan: hp, line: String(l), date: day.date }); }   // 08-12-2026: the hour's shift plan (as the HPR)
+    for (const r of day.byLine[l]?.rows || []) { const hp = num(r.planQty);   /* 16-12-2026: run-time target */ if (!r.extra && !r.future && !r.closed && !(num(r.freeQty) > 0) && hp > 0) hours.push({ qty: num(r.qty), plan: hp, line: String(l), date: day.date }); }   // 08-12-2026: the hour's shift plan (as the HPR)
   }
   // 09-12-2026: available minutes, qty and shift plan per line (takt of a line from its station master)
   const perLine = {};
   for (const day of R?.days || []) for (const [l, L] of Object.entries(day.byLine || {})) {
     if (!want.has(String(l)) || !L?.total) continue;
     const t = L.total, o = perLine[l] || (perLine[l] = { plannedMin: 0, qty: 0, plan: 0 });
-    o.plannedMin += num(t.plannedMin); o.qty += num(t.qty); o.plan += num(t.shiftPlanQty) + num(t.extraPlanQty);
+    o.plannedMin += num(t.plannedMin); o.qty += num(t.qty); o.plan += num(t.planQty);   // 16-12-2026: run-time target
   }
   // Assembly Plan model-wise against the scans
   let planSum = 0, planMet = 0, planDays = 0;
@@ -176,7 +176,8 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     start, end, ids: [...want], masters,
     qty: num(T.qty), freeQty: num(T.freeQty), planQty: num(T.planQty),
     // 08-12-2026: the HPR's target (shift plan; idle minutes not taken out) — Target vs Actual without an Assembly plan
-    shiftPlan: (num(T.shiftPlanQty) + num(T.extraPlanQty)) || num(T.planQty), plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
+    shiftPlan: num(T.planQty),   // 16-12-2026: run-time target
+    plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
     stdSec: num(T.stdSec), rejects: num(T.rejects), rework: num(T.rework), ole: T.ole ?? null, A: T.A ?? null, P: T.P ?? null, Q: T.Q ?? null,
     hours, byModel, byShift, planSum, planMet, planDays, perLine,
     // 12-12-2026: takt = the Model master's standard cycle; actual = scan-to-scan cycle, line × model

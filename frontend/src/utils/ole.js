@@ -210,13 +210,15 @@ const ZERO = () => ({ totalMin: 0, stopMin: 0, plannedMin: 0, lossMin: 0, perfLo
 /** 08-12-2026 (plant testing: "the Performance card's target must be the hourly report's target"): the shift plan of a
  *  total as the HPR shows it (idle minutes NOT taken out; extra hours after the shift: their pieces) — the run-time target
  *  (planTargetOf) stays what Performance is worked out on */
-export const shiftTargetOf = (t) => { const v = (Number(t?.shiftPlanQty) || 0) + (Number(t?.extraPlanQty) || 0); return v > 0 ? Math.round(v) : planTargetOf(t); };
+export const shiftTargetOf = (t) => runTargetOf(t);   // 16-12-2026: the run-time target too (was the shift plan, idle minutes in)
 /** the run-time plan (idle minutes out) — what Performance % is worked out on and what the models' Target Qty add up to */
 export const runTargetOf = (t) => (!t ? null : t.planQty > 0 ? Math.round(t.planQty) : (t.Praw ?? t.P) > 0 ? Math.round(t.qty / (t.Praw ?? t.P)) : null);
 export const inQtyOf = (t) => Math.max(0, Number(t?.qty) || 0);   // 08-12-2026 (plant, later): every piece, 08–09 too — they count in Performance
 // 14-12-2026 (plant: "target report se match karo"): the Target shown everywhere = the report's plan (Hourly Analysis / HPR:
 // shift hours with production, lunch and tea out, idle minutes in); Performance % keeps its run-time plan (planQty) in oleOf
-export const planTargetOf = (t) => (!t ? null : (Number(t.shiftPlanQty) || 0) + (Number(t.extraPlanQty) || 0) > 0 ? Math.round((Number(t.shiftPlanQty) || 0) + (Number(t.extraPlanQty) || 0)) : t.planQty > 0 ? Math.round(t.planQty) : (t.Praw ?? t.P) > 0 ? Math.round(t.qty / (t.Praw ?? t.P)) : null);
+// 16-12-2026 (plant: "plan target qty sb jgh pure software me run time ke according"): the Plan Target Qty on every screen is the
+// run-time target — the hour plans × run time ÷ planned time (idle minutes out), the target Performance % is worked out on
+export const planTargetOf = (t) => runTargetOf(t);
 export function oleSum(list) {
   const t = ZERO();
   for (const x of list || []) if (x) for (const k of Object.keys(t)) t[k] += x[k] || 0;
@@ -782,7 +784,7 @@ export function modelPerf(R, ids) {
     const tg = B.plan?.targets || {};
     for (const r of B.rows || []) {
       if (r.future || r.closed) continue;
-      linePlan.set(String(l), (linePlan.get(String(l)) || 0) + (Number(r.shiftPlanQty) || 0) + (Number(r.extraPlanQty) || 0));
+      linePlan.set(String(l), (linePlan.get(String(l)) || 0) + (Number(r.planQty) || 0));   // 16-12-2026: run-time target
       // 01-12-2026: an extra hour's target = its pieces, model by model (as the line's Plan Target Qty)
       if (r.extraPlanQty > 0) {
         for (const x of r.models || []) {
@@ -798,7 +800,7 @@ export function modelPerf(R, ids) {
       for (const { x, q, cyc, t } of hourPlanShares(r, tg)) {
         const k = keyOf(l, x);
         if (!tgCyc.has(k)) tgCyc.set(k, targetOf(tg, x.mmId));
-        add(k, t); addS(k, (t * r.shiftPlanQty) / r.planQty);
+        add(k, t); addS(k, t);   // 16-12-2026: the model's run-time target (was its share of the shift plan)
         // its actual time in the hour = its share × its cycle (Achieved and Var. agree, see hourPlanShares)
         const c = cyc0.get(k) || { sec: 0, qty: 0 }; c.sec += t * cyc; c.qty += q; cyc0.set(k, c);
         planned.add(`${d.date}|${l}|${r.hour}|${x.mmId}`);

@@ -2,8 +2,10 @@ import { groupDhm } from './money';
 import { hourPlanOf } from './targets';
 /** 02-12-2026: First hour production (pages/FirstHourPage.jsx) — the pure parts */
 // 11-12-2026 (plant: "08-09 ko 08:45 se 09 kr do"): the first column is the last quarter of the 8 o'clock hour
-export const HOURS = [[8, '08:45 – 09:00', 'firstH8'], [9, '09:00 – 10:00', 'firstH9']];
-export const FROM45 = [8];   // hours counted only from minute 45 (dhm q45)
+// 16-12-2026 (plant: "08 se 09 wala extra production dikhana to hai — 08:45 se 9 me yeh bhi dikhao"): the first column is every
+// piece made before 09:00 (the extra production, no target) — the lines start 08:30–08:50, a 08:45 cut missed part of it
+export const HOURS = [[8, 'Before 09:00 (extra)', 'firstH8'], [9, '09:00 – 10:00', 'firstH9']];
+export const FROM45 = [];   // 11-12-2026's 08:45 cut (dhm q45) no more
 
 /** pieces of each line, day and hour from all_lines dhm [[date, hour, mmId, qty, …, q45]] — hour 8 = 08:45–09:00 — pure (tests) */
 export function firstHours(lines, hours = [8, 9]) {

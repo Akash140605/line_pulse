@@ -10,13 +10,13 @@ describe('first hour production', () => {
   ];
   it('adds every model of the hour, only 08 and 09, lines that answered', () => {
     const F = firstHours(lines);
-    expect(F['2026-12-02']['1']).toEqual({ 8: 15, 9: 170 });   // 11-12-2026: hour 8 = 08:45–09:00 (dhm q45)
+    expect(F['2026-12-02']['1']).toEqual({ 8: 45, 9: 170 });   // 16-12-2026: hour 8 = every piece before 09:00 (extra)
     expect(F['2026-12-02']['2']).toEqual({ 9: 150 });
     expect(F['2026-12-01']['1']).toEqual({ 9: 160 });
     expect(F['2026-12-02']['3']).toBeUndefined();
   });
-  it('an answer without q45 (old server cache) gives no 08:45 qty', () => {
-    expect(firstHours([{ line: '1', ok: true, dhm: [['2026-12-02', 8, 11, 40, 0, 0, 0, 0]] }])['2026-12-02']['1']).toEqual({ 8: null });
+  it('before 09:00: the whole 8 o\'clock hour, also from an answer without q45', () => {
+    expect(firstHours([{ line: '1', ok: true, dhm: [['2026-12-02', 8, 11, 40, 0, 0, 0, 0]] }])['2026-12-02']['1']).toEqual({ 8: 40 });
   });
   it('the admin sees both hours; the others what is switched on', () => {
     expect(firstHoursShown('admin', { firstH8: false, firstH9: false })).toEqual([8, 9]);

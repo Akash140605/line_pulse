@@ -73,7 +73,7 @@ export const MGMT_CATALOG = [
   { id: 'uphcov', label: 'UPH', icon: Gauge, color: 'text-sky-300', kind: 'main', about: 'Target and actual units per hour of every line-day, and the line-days with production that have no UPH (and why).' },
   { id: 'ctmodel', label: 'Master CT vs Actual CT', icon: Timer, color: 'text-sky-300', kind: 'main', about: 'Every model of every line, company wise: the Model master cycle time in force on each day (revisions), the actual cycle time from the scans, the gap and the takt of the plan.' },
   { id: 'schedadh', label: 'Schedule adherence', icon: CalendarCheck, color: 'text-sky-300', kind: 'main', about: 'The Assembly plan against what was made, two ways: by quantity and by model mix.' },
-  { id: 'firsthour', label: 'First hour production', icon: Clock, color: 'text-sky-300', kind: 'main', about: 'The qty of every line in the first hours of the day, 08:45–09:00 and 09:00–10:00, day by day — the admin chooses which hours the other logins see (Setup → Access & entry)' },
+  { id: 'firsthour', label: 'First hour production', icon: Clock, color: 'text-sky-300', kind: 'main', about: 'The qty of every line in the first hours of the day, before 09:00 (extra) and 09:00–10:00, day by day — the admin chooses which hours the other logins see (Setup → Access & entry)' },
   // 05-12-2026: the KPI menu — the 38 KPIs of the plant's KPI list, one page per area (KPI setup: admin only)
   { id: 'hvir', label: 'HVIR tests', icon: Gauge, color: 'text-amber-300', kind: 'main', about: '15-12-2026: the electrical safety tests of the HVIR tester (read only) — opened from KPI 21 by a KPI login or a login given this page.' },
   { id: 'kpiall', label: 'KPI', icon: LayoutGrid, color: 'text-sky-300', kind: 'main', about: 'The 7 KPI areas on one page: each area a box with its health and every KPI inside (value, target, on / near / below target); a click opens it on its area page.' },
@@ -358,7 +358,7 @@ export function normalizeUi(s = {}) {
 /** 01-12-2026: Live lines — the click on "Model cycle time" that opens the scan-by-scan drill: off unless the admin switches it on */
 export const LIVE_SWITCHES = [['cycleDrill', 'Model cycle time opens its scans', 'Live lines: a click on the actual Model cycle time opens the scan-by-scan drill-down (runs, gaps, slow qty)'],
   // 02-12-2026: First hour production — which hours the other logins see (the admin always sees both)
-  ['firstH8', 'First hour page: 08:45–09:00', 'First hour production: the other logins see 08:45–09:00'],
+  ['firstH8', 'First hour page: before 09:00', 'First hour production: the other logins see the extra production before 09:00'],
   ['firstH9', 'First hour page: 09:00–10:00', 'First hour production: the other logins see the hour 09:00–10:00'],
   ['firstHTgt', 'First hour page: the 09–10 target for every login', 'First hour production: the other logins also see the 09:00–10:00 target and Ach. % (the admin always does)'],
   ['allLines', 'Live lines: all four lines for every login', 'Live lines shows all four lines also to a login limited to some lines (only the live screen)'],

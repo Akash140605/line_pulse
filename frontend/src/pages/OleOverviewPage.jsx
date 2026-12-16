@@ -6,7 +6,7 @@ import { TARGET_GREY, ACH_GREEN, achColor } from '../utils/achieve';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
 import { modelHours } from '../utils/factorDash';
-import { oleRange, oleSum, lossSummary, qualityOf, hm, hm2, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, normEntry, goodOf, inQtyOf, fitHours } from '../utils/ole';
+import { oleRange, oleSum, lossSummary, qualityOf, hm, hm2, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, runTargetOf, normEntry, goodOf, inQtyOf, fitHours } from '../utils/ole';
 import { deptOfRow } from '../utils/deptRules';
 import { openOleDrill, openOleFocus } from '../utils/drillLink';
 import { LINE_COLOR, DEFAULT_QUALITY, nf, dmy, p2, useOleLines, groupNameOf, useOleData, Gauge, band, plantOf, plantsText, companyOf, CompanyCell } from '../components/OleParts';
@@ -654,7 +654,7 @@ const nice = (t) => cap1(String(t || '').replace(/[A-Za-z][A-Za-z']*/g, (w) => (
 function FormulaTab({ t, lines, settings, group = '', period = '', rtyTarget = 97 }) {
   const C = oleConfig();
   const good = Math.max(0, (t.qty || 0) - (t.rejects || 0) - (C.qMode === 'rejRework' ? (t.rework || 0) : 0));
-  const plan = planTargetOf(t);
+  const plan = runTargetOf(t);   // 16-12-2026: the run-time target (as the Performance card)
   const passed = Math.max(0, (t.rework || 0) - (t.dismantle || 0));
   const notD = (lines || []).filter((l) => Object.values(settings?.[l]?.targets || {}).some((x) => x?.method && x.method !== 'D'));
   const rows = [
@@ -789,7 +789,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
   }), [R, IDS, D.ent.reasons]); // eslint-disable-line react-hooks/exhaustive-deps
   const lineLossTotal = lineLoss.reduce((a, x) => a + x.min, 0);
   const perf = useMemo(() => modelPerf(R, IDS), [R, IDS]);
-  const cardPlanOf = (l) => planTargetOf(l ? lineT[l] : T);   // the Performance card's Plan Target Qty (the plant or one line)
+  const cardPlanOf = (l) => runTargetOf(l ? lineT[l] : T);   // the Performance card's Plan Target Qty (the plant or one line)
   const Q = useMemo(() => qualityOf(rows, D.ent.reasons.station || []), [rows, D.ent.reasons]);
   // 26-11-2026: FPY / RTY on the Quality card of the plant and of every line (in place of Good Qty)
   const TQ = useMemo(() => ({ ...T, fpy: Q.fpy, rty: Q.rty, rtyN: Q.rtyCount, fpyBad: Q.rej + Q.rwk, stages: Q.stations, title: group }), [T, Q]);

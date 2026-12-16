@@ -1,5 +1,5 @@
 import React from 'react';
-import { hm, hm2, okFrom, watchFrom, planTargetOf, goodOf, oleConfig, inQtyOf } from '../utils/ole';
+import { hm, hm2, okFrom, watchFrom, planTargetOf, runTargetOf, goodOf, oleConfig, inQtyOf } from '../utils/ole';
 import MesDrawer from './MesDrawer';
 import { nf, Gauge, band } from './OleParts';
 
@@ -197,7 +197,10 @@ export function factorsOf(t, zero = false) {
   // 14-12-2026 (plant: "yahan wala target Hourly Analysis se match hona chahiye"): Plan Target Qty = the shift plan of the
   // hours (the Target row of Hourly Analysis / HPR); Performance % stays Actual ÷ the run-time target, shown as its own row
   // when it differs (idle minutes take it below the shift plan)
-  const planT = Number(t?.shiftPlanQty) > 0 ? Math.round(t.shiftPlanQty) : target;   // an hour outside the shift has no target here either (as Hourly Analysis)
+  // 16-12-2026 (plant: "plan target run time ke according kr ke do"): Plan Target Qty = the target of the run time — the hour plans
+  // × run time ÷ planned time (idle minutes out), the same target Performance % is worked on; the shift plan only as a tooltip
+  const shiftT = Number(t?.shiftPlanQty) > 0 ? Math.round(t.shiftPlanQty) : null;
+  const planT = runTargetOf(t) ?? shiftT ?? target;
   return [
     { k: 'A', name: 'Availability', value: t.A, formula: 'Run Time ÷ Planned Time', lossName: 'Availability Loss', loss: t.A == null ? null : 1 - t.A,
       rows: [['Planned Time', hrs(t.plannedMin)], ['Run Time', hrs(t.actualMin)], ['Idle Time', hm2(Math.max(0, Number(t.lossMin) || 0)), t.lossMin ? 'text-[#C00000]' : '']] },
@@ -206,10 +209,7 @@ export function factorsOf(t, zero = false) {
       // Actual Qty = every piece (08–09 too), Short / Excess = Actual − Plan
       // 09-12-2026 (plant: "card 1,689 vs hour table 1,608 — match nahi"): the run-time target shown too when it differs —
       // Performance % = Actual ÷ it; Short / Excess stays against the Plan Target (as the HPR)
-      rows: [['Plan Target Qty', planT == null ? '—' : nf(planT)],
-        // 16-12-2026 (plant: "plan target qty run time ka bhi show kro"): the target of the run time (first scan → last scan / now,
-        // breaks and idle minutes out) — the one Performance % is worked on — with that run time
-        ['Run Time Target', target == null ? '—' : <span key="rt" className="whitespace-nowrap" title={`Target for the run time ${hrs(t.actualMin)} (planned ${hrs(t.plannedMin)} − idle ${hm2(Math.max(0, Number(t.lossMin) || 0))}) — Performance % = Actual ÷ this`}>{nf(target)}</span>],
+      rows: [['Plan Target Qty', planT == null ? '—' : <span key="pt" className="whitespace-nowrap" title={`Target for the run time ${hrs(t.actualMin)} (planned ${hrs(t.plannedMin)} − idle ${hm2(Math.max(0, Number(t.lossMin) || 0))})${shiftT != null ? ` · shift plan ${nf(shiftT)}` : ''}`}>{nf(planT)}</span>],
         ['Actual Qty', nf(t.qty)],
         // 09-12-2026 (plant: "of which 08–09 hata do"): the 08–09 pieces stay in Actual Qty, no row of their own
         ['Short / Excess', planT == null ? '—' : signed(inQtyOf(t) - planT), planT != null && inQtyOf(t) < planT ? 'text-[#C00000]' : 'text-[#138A36]'],

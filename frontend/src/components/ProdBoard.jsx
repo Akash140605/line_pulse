@@ -19,13 +19,12 @@ const pctTone = (p, t = 100) => (p == null ? 'text-slate-500' : p >= t ? 'text-e
 const gapTone = (g) => (g == null ? '' : g >= 0 ? 'text-emerald-700' : 'text-red-700');
 
 function Panel({ id, sr, title, value, sub, children, wide = false, bare = false }) {
-  if (bare) return <div data-testid={`prod-${id}`} className="flex min-w-0 flex-col gap-2">{sub && <p className="text-fs-13 font-semibold text-slate-600">{sub}</p>}{children}</div>;
+  if (bare) return <div data-testid={`prod-${id}`} className="flex min-w-0 flex-col gap-2">{children}</div>;
   return (
     <section aria-label={title} data-testid={`prod-${id}`} className={`flex min-w-0 flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-sm ${wide ? 'xl:col-span-2' : ''}`}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="border-l-4 border-[#1F3864] pl-2 text-fs-15 font-extrabold text-[#1F3864]"><span className="mr-1 font-mono text-slate-400">{sr}</span>{title}</h3>
         {value != null && <span className="font-mono text-fs-20 font-extrabold tabular-nums text-slate-900">{value}</span>}
-        {sub && <span className="text-fs-12 font-semibold text-slate-500">{sub}</span>}
       </div>
       {children}
     </section>

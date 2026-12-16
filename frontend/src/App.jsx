@@ -629,7 +629,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
     if (!asmPlan1) return null;
     const now = serverNow();
     const nowMin = d.focusDate === todayStr() ? now.getHours() * 60 + now.getMinutes() : null;
-    return dayPlanOf({ rows: asmPlan1.rows, line: Number(line), made: dayTotal || 0, shift: ls.shift, nowMin, totals: asmPlan1.totals });
+    return dayPlanOf({ rows: asmPlan1.rows, line: Number(line), made: dayTotal || 0, shift: ls.shift, nowMin });   // 16-12-2026: no safety qty — the line total is the sum of its rows
   }, [asmPlan1, line, dayTotal, ls.shift, d.focusDate, d.lastUpdated]); // eslint-disable-line react-hooks/exhaustive-deps
   // the line's live card (animation, tiles, hourly bars): Overview page and TV mode
   const modelCompany = useMemo(() => Object.fromEntries((d.models || []).map((m) => [String(m.mmId), m.companyTitle || ''])), [d.models]);
@@ -889,7 +889,6 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'targetcheck' && <TargetCheckPage fixedLine={String(line)} canEdit={!readOnly} />}
               {page === 'linetargets' && <LineTargetsPage canEdit={!readOnly} />}
               {page === 'methodplan' && !readOnly && <MethodPlanPage canEdit />}
-              {page === 'asmplan' && !readOnly && <AssemblyPlanPage />}
               {page === 'tunnel' && !readOnly && <TunnelPage />}
               {page === 'ipmap' && !readOnly && <DeviceMapPage />}
               {page === 'livemaster' && !readOnly && <LiveMasterPage />}

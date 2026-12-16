@@ -522,7 +522,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
       {/* head: title, what the colours mean, min qty, help — one short row */}
       <div className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 pr-10">
         <div className="min-w-0" title="Qty of every hour and % of its plan · click a cell for its scans">
-          <h2 className="text-fs-15 font-extrabold text-slate-900">Hourly matrix <span className="text-fs-12 font-semibold normal-case text-slate-500">· qty and % of plan · click a cell for its scans</span></h2>
+          <h2 className="text-fs-15 font-extrabold text-slate-900">Hourly matrix</h2>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-fs-12 font-semibold text-slate-600" aria-label="Legend">
           {hasPlan ? <>{legend(SOFT.ok.bg, 'Plan reached (100%+)', { border: `1px solid ${SOFT.ok.edge}66` })}{legend(SOFT.close.bg, `${ACH_ORANGE_FROM}–99%`, { border: `1px solid ${SOFT.close.edge}66` })}{legend(SOFT.bad.bg, `Below ${ACH_ORANGE_FROM}%`, { border: `1px solid ${SOFT.bad.edge}66` })}</> : legend(NO_TONE.bg, 'No target', { border: '1px solid #CBD5E1' })}

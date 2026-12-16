@@ -413,13 +413,13 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           if (!l.ok) {
             phoneRows.push({ line: l.line, name: l.name, color: COLORS[l.line], offline: true });
             return (
-              <div key={l.line} className={`min-h-0 h-full ${span}`}><OfflineToday l={l} tv={tv} accent={COLORS[l.line]} noPlan={!!(showNoPlan && planDay && asmRead === planDay && !(asmPlan && dayPlanOf({ rows: asmPlan.rows, line: l.line, made: 0, shift: SHIFT_PLANT, nowMin: null, totals: asmPlan.totals })))} /></div>
+              <div key={l.line} className={`min-h-0 h-full ${span}`}><OfflineToday l={l} tv={tv} accent={COLORS[l.line]} noPlan={!!(showNoPlan && planDay && asmRead === planDay && !(asmPlan && dayPlanOf({ rows: asmPlan.rows, line: l.line, made: 0, shift: SHIFT_PLANT, nowMin: null })))} /></div>
             );
           }
           // offline and nothing from today: no old numbers on the live screen, just OFFLINE with the time of its last data
           if (l.backup && (l.day || String(l.backup.upTo || '').slice(0, 10)) !== data.today) {
             phoneRows.push({ line: l.line, name: l.name, color: COLORS[l.line], offline: true });
-            return <div key={l.line} className={`min-h-0 h-full ${span}`}><OfflineToday l={l} tv={tv} accent={COLORS[l.line]} noPlan={!!(showNoPlan && planDay && asmRead === planDay && !(asmPlan && dayPlanOf({ rows: asmPlan.rows, line: l.line, made: 0, shift: SHIFT_PLANT, nowMin: null, totals: asmPlan.totals })))} /></div>;
+            return <div key={l.line} className={`min-h-0 h-full ${span}`}><OfflineToday l={l} tv={tv} accent={COLORS[l.line]} noPlan={!!(showNoPlan && planDay && asmRead === planDay && !(asmPlan && dayPlanOf({ rows: asmPlan.rows, line: l.line, made: 0, shift: SHIFT_PLANT, nowMin: null })))} /></div>;
           }
           const h = l.lastHour;
           // 01-12-2026 (plant): a line that made nothing yet today — "now" for its hour chart is the plant's hour (the other
@@ -491,7 +491,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
               targetPph={tc ? pphOf(tc) : null} targetCycle={tc} hourTarget={hourTarget} currentCycle={null} modelCycle={l.backup ? null : runCycleOf(ls.shift, l.running)} run={l.backup ? null : l.running}
               upph={upph} lineId={l.line} offTimes={[ls.shift?.lunchStart && ls.shift?.lunchEnd ? { start: ls.shift.lunchStart, end: ls.shift.lunchEnd } : null, ...(ls.shift?.breaks || [])].filter((b) => b && b.start && b.end)}
               lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchTotal } : null}
-              dayPlan={(() => { const dp = (asmPlan ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift || SHIFT_PLANT, nowMin: tMin, totals: asmPlan.totals }) : null) || (showNoPlan && planDay && asmRead === planDay ? { none: true, line: l.line } : null); return dp && onlyLines ? { ...dp, bars: true } : dp; })()}
+              dayPlan={(() => { const dp = (asmPlan ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift || SHIFT_PLANT, nowMin: tMin }) : null) || (showNoPlan && planDay && asmRead === planDay ? { none: true, line: l.line } : null); return dp && onlyLines ? { ...dp, bars: true } : dp; })()}
               hourTargets={hourTargets} hourNoTarget={plan?.noTarget || null} active={live && !l.backup && !oldDay} oldDay={oldDay && !l.backup ? data.focus : null} pickedDay={!!pickDay} lastScanAt={l.lastScan ? String(l.lastScan).slice(11, 16) : null} refreshing={loading} updated={updated} focusDate={l.backup ? (l.day || data.focus) : data.focus} intervalSec={LIVE_MS / 1000} />
             </div>
           );

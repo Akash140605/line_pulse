@@ -48,7 +48,7 @@ function Tile({ name, value, sub, tone = 'text-slate-900', onClick, testid, spar
 }
 // 30-11-2026: Power BI–style visual header (title, grey subtitle under it)
 function Title({ children, right }) {
-  return <div className="lp-vh mb-2"><h3 className="lp-vh-t text-fs-15 font-extrabold text-dixon-navy">{children}</h3>{right && <div className="lp-vh-s text-fs-12 font-semibold text-slate-500">{right}</div>}</div>;
+  return <div className="lp-vh mb-2"><h3 className="lp-vh-t text-fs-15 font-extrabold text-dixon-navy">{children}</h3>{right && typeof right !== 'string' && <div className="lp-vh-s text-fs-12 font-semibold text-slate-500">{right}</div>}</div>;
 }
 const Empty = () => <p className="py-4 text-center text-fs-13 font-semibold text-slate-500">No defect in this period.</p>;
 

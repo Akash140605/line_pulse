@@ -40,7 +40,7 @@ function Tile({ name, value, sub, tone = 'text-slate-900', testid }) {
   );
 }
 function Title({ children, right }) {
-  return <div className="mb-2 flex flex-wrap items-baseline gap-2"><h3 className="lp-caps border-l-4 border-dixon-navy pl-2 text-fs-15 font-extrabold tracking-wide text-dixon-navy">{children}</h3>{right && <span className="ml-auto text-fs-12 font-semibold text-slate-500">{right}</span>}</div>;
+  return <div className="mb-2 flex flex-wrap items-baseline gap-2"><h3 className="lp-caps border-l-4 border-dixon-navy pl-2 text-fs-15 font-extrabold tracking-wide text-dixon-navy">{children}</h3>{right && typeof right !== 'string' && <span className="ml-auto text-fs-12 font-semibold text-slate-500">{right}</span>}</div>;
 }
 /** ranked bars of one hue, the share beside each name; a click filters */
 function Ranked({ rows, total, onPick, active, label, max = 10 }) {

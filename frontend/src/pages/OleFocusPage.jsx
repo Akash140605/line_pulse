@@ -33,7 +33,7 @@ const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'Jul
 function Band({ title, sub, chip }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 bg-[#1F3864] px-4 py-2 text-white">
-      <h2 className="lp-caps font-extrabold leading-tight tracking-[0.03em]" style={{ fontSize: 'calc(20px * var(--fs, 1))' }}>{title}{sub && <span className="ml-2 font-semibold normal-case tracking-normal text-[#BDD7EE]" style={{ fontSize: 'calc(14px * var(--fs, 1))' }}>{sub}</span>}</h2>
+      <h2 className="lp-caps font-extrabold leading-tight tracking-[0.03em]" style={{ fontSize: 'calc(20px * var(--fs, 1))' }}>{title}</h2>
       {chip && <span className="rounded-[3px] border border-white/40 px-3 py-1 font-bold" style={{ fontSize: 'calc(15px * var(--fs, 1))' }}>{chip}</span>}
     </div>
   );
@@ -58,7 +58,7 @@ function Card({ title, sub, children, className = '', right = null }) {
     <section className={`${card} flex min-w-0 flex-col ${className}`} aria-label={title}>
       <div className="flex flex-wrap items-baseline gap-x-2 border-b border-[#D4D4D4] px-3.5 py-2">
         <h3 className="border-l-4 border-[#1F3864] pl-2 font-bold text-[#1F3864]" style={{ fontSize: 'calc(17px * var(--fs, 1))' }}>{title}</h3>
-        {sub && <span className="text-[13px] text-[#666]">· {sub}</span>}
+        {/* 16-12-2026 (plant: "jahan jahan yeh sub headings aa rhy hain sb jgh se hta do"): no sub heading under / beside a title */}
         {right && <span className="ml-auto">{right}</span>}
       </div>
       <div className="min-w-0 flex-1 p-3">{children}</div>

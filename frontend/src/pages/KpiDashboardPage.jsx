@@ -42,7 +42,7 @@ function Title({ children, right = null }) {
   return (
     <div className="mb-2 flex flex-wrap items-baseline gap-2">
       <h3 className="lp-caps border-l-4 border-dixon-navy pl-2 text-fs-15 font-extrabold tracking-wide text-dixon-navy">{children}</h3>
-      {right && <div className="ml-auto text-fs-12 font-semibold text-slate-500">{right}</div>}
+      {right && typeof right !== 'string' && <div className="ml-auto text-fs-12 font-semibold text-slate-500">{right}</div>}
     </div>
   );
 }

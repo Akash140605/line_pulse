@@ -319,7 +319,7 @@ const BANDS = <><Key c="#16A34A" t={`≥ ${TGT}% on target`} /><Key c="#F59E0B" 
 function ChartBox({ title, sub, children, h = 280, wide = false, keys = null, stats = null }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3" style={wide ? { gridColumn: '1 / -1' } : undefined}>
-      <div className="mb-0.5 flex flex-wrap items-baseline gap-2"><b className="text-fs-14" style={{ color: '#1F3864' }}>{title}</b>{sub && <span className="text-fs-11 text-slate-500">{sub}</span>}</div>
+      <div className="mb-0.5 flex flex-wrap items-baseline gap-2"><b className="text-fs-14" style={{ color: '#1F3864' }}>{title}</b></div>
       {stats && <div className="mb-1 flex flex-wrap gap-x-4 gap-y-0.5 text-fs-13" data-testid="sched-stats">{stats}</div>}
       {keys && <div className="mb-1 flex flex-wrap gap-x-3 gap-y-0.5 rounded-md bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600" data-testid="sched-key">{keys}</div>}
       <div style={{ height: h }}>{children}</div>

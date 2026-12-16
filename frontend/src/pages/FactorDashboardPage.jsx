@@ -75,7 +75,7 @@ function ModelFilter({ models, co, f, setF, shown, onExport }) {
 }
 // 30-11-2026: Power BI–style visual header — the title, and what it shows in grey under it
 function Title({ children, right }) {
-  return <div className="lp-vh mb-2"><h3 className="lp-vh-t text-fs-15 font-extrabold text-dixon-navy">{children}</h3>{right && <div className="lp-vh-s text-fs-12 font-semibold text-slate-500">{right}</div>}</div>;
+  return <div className="lp-vh mb-2"><h3 className="lp-vh-t text-fs-15 font-extrabold text-dixon-navy">{children}</h3>{right && typeof right !== 'string' && <div className="lp-vh-s text-fs-12 font-semibold text-slate-500">{right}</div>}</div>;
 }
 const Empty = ({ text }) => <p className="py-4 text-center text-fs-13 font-semibold text-slate-500">{text}</p>;
 
@@ -245,7 +245,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
 
             {/* line by line */}
             <section className={`${card} lp-ad-lines`} aria-label={`${name} line by line`}>
-              <Title right={isA ? 'time, main reason' : 'plan, qty, cycle, slowest model'}>Line by line</Title>
+              <Title>Line by line</Title>
               <div className="overflow-x-auto">
                 {isA ? (
                   <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label="Availability line by line table">
@@ -342,7 +342,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
           ) : (
             <div className="lp-ad-wrap grid grid-cols-1 gap-3">
               <section className={`${card} lp-pd-models`} aria-label="Models against their std cycle">
-                <Title right={`${nf(X.models.length)} models · slowest first · click a model for its hours`}>Models · cycle time vs std</Title>
+                <Title>Models · cycle time vs std</Title>
                 {!X.models.length ? <Empty text="No production in this period." /> : (<>
                   <ModelFilter models={X.models} co={co} f={mf} setF={setMf} shown={mList.length} onExport={() => exportPanel(document.querySelector('.lp-pd-models .lp-pd-modtable'), `Models cycle time vs std ${group}`, `${periodText} · ${mList.length} of ${X.models.length} models`)} />
                   {!mList.length ? <Empty text="No model matches the filters." /> : (

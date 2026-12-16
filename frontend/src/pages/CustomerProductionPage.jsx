@@ -34,7 +34,7 @@ function Tile({ name, value, sub, testid }) {
     </div>
   );
 }
-const Title = ({ children, right }) => <div className="mb-2 flex flex-wrap items-baseline gap-2"><h3 className="lp-caps border-l-4 border-dixon-navy pl-2 text-fs-15 font-extrabold tracking-wide text-dixon-navy">{children}</h3>{right && <span className="ml-auto text-fs-12 text-slate-600">{right}</span>}</div>;
+const Title = ({ children, right }) => <div className="mb-2 flex flex-wrap items-baseline gap-2"><h3 className="lp-caps border-l-4 border-dixon-navy pl-2 text-fs-15 font-extrabold tracking-wide text-dixon-navy">{children}</h3>{right && typeof right !== 'string' && <span className="ml-auto text-fs-12 text-slate-600">{right}</span>}</div>;   // 16-12-2026: no text sub heading
 
 export default function CustomerProductionPage() {
   const ALL = useOleLines();

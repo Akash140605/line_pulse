@@ -20,7 +20,7 @@ export function Card({ title, sub, formula, right, children, className = '' }) {
             <h3 className="lp-card-title text-fs-16 font-bold text-dixon-ink leading-snug tracking-[-0.005em]">{title}</h3>
             {formula && <FormulaTip text={formula} />}
           </div>
-          {sub && <p className="lp-card-sub text-fs-13 text-slate-600 mt-0.5 leading-snug">{sub}</p>}
+          {/* 16-12-2026 (plant: "jahan jahan yeh sub headings aa rhy hain sb jgh se hta do"): no sub heading under / beside a title */}
         </div>
         {right}
       </div>

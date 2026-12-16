@@ -491,14 +491,14 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
         {mode === 'day' && (<>
         <section className={card} aria-label="Sheet head">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <div><div className="text-fs-18 font-extrabold text-[#1F3864]">{title}</div><div className="text-fs-13 text-slate-600">Line {line} · {dmy(date)} · {all ? `all ${top.length}` : `top ${TOP}`} {kind === 'rework' ? 'defects' : 'idle reasons'} of the day{dept ? ` · ${dept} only` : ''}</div></div>
+            <div className="text-fs-18 font-extrabold text-[#1F3864]">Daily CAPA</div>{/* 16-12-2026 (plant: "yeh sb faltu text hta do bs daily capa likho") */}
             {kind === 'rework' ? (<>
               <div className="text-fs-13"><span className="text-slate-500">Made</span> <b className="font-mono">{nf(made)}</b></div>
               <div className="text-fs-13"><span className="text-slate-500">Rework + rejection</span> <b className="font-mono text-red-700">{nf(Q ? Q.rej + Q.rwk : 0)}</b></div>
               <div className="text-fs-13"><span className="text-slate-500">Passed</span> <b className="font-mono text-emerald-700" data-testid="capa-head-pass">{nf(Math.max(0, allQty - disAll))}</b></div>
               <div className="text-fs-13"><span className="text-slate-500">Dismantle</span> <b className="font-mono text-amber-700" data-testid="capa-head-dis">{nf(disAll)}</b></div>
               <div className="text-fs-13"><span className="text-slate-500">RTY</span> <b className={`font-mono ${lowRty ? 'text-red-700' : 'text-emerald-700'}`}>{pc(Q?.rty)}</b> <span className="text-slate-500">(min {RTY_MIN * 100}%)</span></div>
-            </>) : <div className="text-fs-13"><span className="text-slate-500">Idle time{all ? '' : ` (top ${TOP})`}</span> <b className="font-mono text-red-700">{hm(total)}</b></div>}
+            </>) : <div className="text-fs-13"><span className="text-slate-500">Idle time</span> <b className="font-mono text-red-700">{hm(total)}</b></div>}
             {kind === 'rework' && Q?.rty != null && (lowRty
               ? <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-fs-13 font-bold text-white" data-testid="rty-low"><AlertTriangle size={15} />RTY under 97% — CAPA needed</span>
               : <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-fs-13 font-bold text-white"><CheckCircle2 size={15} />RTY 97% or more</span>)}

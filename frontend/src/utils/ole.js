@@ -145,7 +145,7 @@ export const shiftHours = (s = OLE_SHIFT) => { s = oleShift(s); const out = []; 
  * The admin's OLE setup (Setup → Masters → OLE formulas); the standard is the first choice of each.
  * Manpower sync: the std cycle of a line-day × std manpower ÷ its manpower (morning entry) — fewer people, longer std cycle.
  */
-export const OLE_CFG_DEFAULT = { pMode: 'run', aEnd: 'lastScan', aStart: 'firstScan', aLoss: 'all', lossIn: 'avail', aIdle: 'run', pBase: 'run', pCap: false, pNoStd: 'skip', qMode: 'rejRework', qStations: 'all', mpSync: false, mpUse: 'open', mpUp: false, stdMp: {}, good: 85, watch: 60, fewPcs: 5, timeFmt: 'h1' };
+export const OLE_CFG_DEFAULT = { pMode: 'run', aEnd: 'lastScan', aStart: 'shiftStart', aLoss: 'all', lossIn: 'avail', aIdle: 'run', pBase: 'run', pCap: false, pNoStd: 'skip', qMode: 'rejRework', qStations: 'all', mpSync: false, mpUse: 'open', mpUp: false, stdMp: {}, good: 85, watch: 60, fewPcs: 5, timeFmt: 'h1' };
 let CFG = { ...OLE_CFG_DEFAULT };
 // the quality stations of the setup (Quality "Final check only" counts the rejections / rework of 'final' stations)
 let STATIONS = [];
@@ -279,7 +279,10 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
   // 10-12-2026 (plant: "Availability mein planned time = scan difference − lunch − 15 min break"): the day's time runs
   // from the line's first scan to its last scan (to the minute), lunch and tea breaks taken out — the minutes before the
   // first unit and after the last one are no planned time (admin options "Day starts at" / "Day ends at")
-  const t0Min = CFG.aStart !== 'shiftStart' && startMin != null ? startMin : null;
+  // 16-12-2026 (plant: "jo pehla model aaye uske khate me dal do, shift open close har jgh morning entry se"): the day starts
+  // at the shift open of the Morning entry — the minutes before the first scan are run time of the first model (its
+  // Performance), not left out; the "Day starts at: First scan" option is no more
+  const t0Min = null;
   const t1Min = nowMin == null && CFG.aEnd === 'lastScan' && endMin != null ? endMin : null;
   const winMin = (h) => {
     const from = Math.max(h * 60, sh.start, t0Min ?? -1);

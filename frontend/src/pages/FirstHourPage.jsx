@@ -12,7 +12,7 @@ import { LINE_IDS } from '../api';
 import { useSharedState } from '../utils/sharedFilter';
 import { HOURS, firstHours, firstHoursShown, hourTargetOf } from '../utils/firstHour';
 import { useAllLineSettings } from '../hooks/useLineSettings';
-import { SHIFT_PLANT } from '../utils/shift';
+import { SHIFT_PLANT, shiftOfDay } from '../utils/shift';
 import { serverNow } from '../utils/serverTime';
 
 /**
@@ -45,11 +45,11 @@ export default function FirstHourPage() {
     const out = {};
     for (const d of Object.keys(F)) for (const l of ALL) {
       const line = D.al.lines.find((x) => String(x.line) === String(l));
-      const t = hourTargetOf(line, d, 9, { shift: settings[l]?.shift || SHIFT_PLANT, targets: settings[l]?.targets, nowMin: d === today ? nowMin : null });
+      const t = hourTargetOf(line, d, 9, { shift: shiftOfDay(D.ent.setup, d, String(l), settings[l]?.shift) || SHIFT_PLANT,   /* 16-12-2026: the Morning entry's shift */ targets: settings[l]?.targets, nowMin: d === today ? nowMin : null });
       if (t) (out[d] = out[d] || {})[l] = t;
     }
     return out;
-  }, [D.al, F, settings, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [D.al, F, settings, today, D.ent.setup]); // eslint-disable-line react-hooks/exhaustive-deps
   // 02-12-2026 (plant: "take the target out of this" — on a management login): the 09–10 target only for the admin, unless
   // the admin shows it to the others too (Setup → Access & entry → First hour page: the 09–10 target)
   const showTgt = role === 'admin' || savedUi().live.firstHTgt === true;

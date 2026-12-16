@@ -13,8 +13,9 @@ const day = (rows, cfg = {}) => {
 // first scan 09:20:00, last scan 19:40:30 → 09:20–19:41 = 621 min − lunch 30 − tea 15 = 576 min
 const rows = [['2026-12-08', 9, 1, 100, 0, 0, 9 * 3600 + 20 * 60, 9 * 3600 + 59 * 60], ['2026-12-08', 13, 1, 50, 0, 0, 13 * 3600 + 40 * 60, 13 * 3600 + 59 * 60], ['2026-12-08', 19, 1, 60, 0, 0, 19 * 3600, 19 * 3600 + 40 * 60 + 30]];
 describe('Availability: planned time = first scan → last scan, lunch and tea break out', () => {
-  it('runs from the first scan to the last scan to the minute', () => {
-    expect(day(rows).total.plannedMin).toBe(576);
+  it('runs from the shift open (Morning entry) to the last scan to the minute — 16-12-2026: the minutes before the first scan are run time of the first model', () => {
+    // 09:00–19:41 = 641 − lunch 30 − tea 15 = 596
+    expect(day(rows).total.plannedMin).toBe(596);
   });
   it('the shift start and the whole last hour with the older options', () => {
     // 09:00–20:00 = 660 − 45 = 615

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Download, FileCheck2, ListChecks, Save, ShieldCheck, Trash2, LayoutDashboard } from 'lucide-react';
+import { FileText, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Download, FileCheck2, ListChecks, Save, ShieldCheck, Trash2, LayoutDashboard } from 'lucide-react';
 import { api } from '../api';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList } from 'recharts';
 import { serverToday, serverNow } from '../utils/serverTime';
@@ -8,6 +8,7 @@ import { useAuth } from '../components/AuthGate';
 import { FPA_POINTS, FPA_SLOTS, FPA_DOC } from '../utils/fpaTemplate';
 import { MARKS, ROUND_TYPES, needsReading, slotOfHour, modelsBySlot, defaultType, roundResult, sheetSummary, ngRegister, docKey, fpaSheet } from '../utils/fpaAudit';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
+import { sheetTable, printPages, pageOf, tableHtml } from '../utils/fpaPdf';
 
 /**
  * FPA / LPA audit (14-12-2026, plant: "FPA LPA audit ka tab bnao iske base pe"; then: "easy UI, full responsive, checked by
@@ -87,6 +88,17 @@ function downloadSheets(list, name) {
   sheets.unshift({ name: 'NG register', cols: [11, 6, 24, 14, 9, 6, 20, 30, 30, 14, 12, 26, 14].map((width) => ({ width })), freezeRow: 1,
     rows: [['Date', 'Line', 'Model', 'Round', 'Type', 'S.No', 'Stage', 'Parameter', 'Specification', 'Method', 'Reading', 'Note', 'By'].map(H), ...ng.map((r) => [dmy(r.date), r.line, r.model, r.slot, r.type, r.sno, r.stage, r.param, r.spec, r.method, r.reading, r.note, r.by].map(C))] });
   downloadXlsx(buildXlsx(sheets), name);
+}
+/** PDF (16-12-2026): the same plant-format sheets / register as print pages — "Save as PDF" in the print window */
+function pdfSheets(list, title) {
+  const pages = list.map((d) => pageOf(sheetTable(fpaSheet({ ...d, slots: slotsOf(d), inspectedBy: inspectors(d) }), 5)));
+  const ng = ngRegister(list.map((d) => ({ ...d, slots: slotsOf(d) })));
+  if (list.length > 1 || ng.length) pages.push(pageOf(`<h1>NG register</h1><p class="sub">${list.length} sheet(s) · ${ng.length} NG point(s)</p>${ng.length ? tableHtml(['Date', 'Line', 'Model', 'Round', 'Type', 'Stage', 'Parameter', 'Specification', 'Reading', 'Note', 'By'], ng.map((r) => [dmy(r.date), r.line, r.model, r.slot, r.type, r.stage, r.param, r.spec, r.reading, r.note, r.by])) : '<p class="sub">No NG point.</p>'}`));
+  printPages(title, pages.join(''));
+}
+function pdfRegister(list, title, rng) {
+  const rows = registerRows(list).map(({ d, x, rounds }) => [dmy(d.date), `Line ${d.line}`, d.model, ...rounds.map((r) => (r ? `${r.type} ${r.result} (${r.ok} OK / ${r.ng} NG)` : '')), x.compliance == null ? '' : `${(x.compliance * 100).toFixed(1)}%`, x.ng, inspectors(d), d.checkedBy || '', d.checkedBy ? 'Checked' : 'Pending']);
+  printPages(title, pageOf(`<h1>Process audit register (FPA / LPA)</h1><p class="sub">${dmy(rng.from)} to ${dmy(rng.to)} · ${list.length} sheet(s) · ${FPA_DOC.doc}</p>${tableHtml(['Date', 'Line', 'Model', ...FPA_SLOTS.map((s) => s.label), 'Compliance', 'NG', 'Inspected by', 'Checked by', 'Status'], rows)}`));
 }
 function registerRows(list) {
   return list.map((d) => { const x = sheetSummary({ ...d, slots: slotsOf(d) }); return { d, x, rounds: FPA_SLOTS.map((s) => { const rd = slotsOf(d)[s.k]; return rd ? { type: rd.type, ...roundResult(rd) } : null; }) }; });
@@ -324,6 +336,7 @@ export default function FpaAuditPage() {
               <FileCheck2 size={18} className="text-[#1F3864]" aria-hidden /><b className="text-fs-15 text-[#1F3864]">{openDoc.model} · Line {openDoc.line} · {dmy(openDoc.date)}</b>
               {(() => { const x = sheetSummary({ ...openDoc, slots: slotsOf(openDoc) }); return <span className="text-fs-12 text-slate-600">compliance {x.compliance == null ? '—' : `${(x.compliance * 100).toFixed(1)}%`} · {x.ng} NG</span>; })()}
               <button type="button" onClick={() => downloadSheets([openDoc], `Process audit L${openDoc.line} ${openDoc.date} ${String(openDoc.model).replace(/[\\/:*?"<>|]/g, ' ')}.xlsx`)} data-lp-xl="keep" className="ml-auto inline-flex h-8 items-center gap-1 rounded-md bg-emerald-700 px-2.5 text-fs-12 font-bold text-white"><Download size={14} /> Excel</button>
+              <button type="button" onClick={() => pdfSheets([openDoc], `Process audit L${openDoc.line} ${openDoc.date} ${String(openDoc.model).replace(/[\\/:*?"<>|]/g, ' ')}`)} className="inline-flex h-8 items-center gap-1 rounded-md bg-red-700 px-2.5 text-fs-12 font-bold text-white" style={{ background: '#B91C1C' }} data-testid="fpa-pdf-one"><FileText size={14} /> PDF</button>
             </div>
             <SheetView doc={openDoc} />
             {canCheck ? <div className="mt-2 flex flex-wrap items-end gap-2">
@@ -355,6 +368,8 @@ export default function FpaAuditPage() {
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" disabled={!listDocs.length} onClick={() => downloadRegister(listDocs, `Audit register ${rng.from} to ${rng.to}.xlsx`)} data-lp-xl="keep" className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-700 px-3 text-fs-13 font-bold text-white disabled:opacity-40" data-testid="fpa-dl-register"><Download size={15} /> Register (Excel)</button>
             <button type="button" disabled={!listDocs.length} onClick={() => downloadSheets(listDocs, `Process audit sheets ${rng.from} to ${rng.to}.xlsx`)} data-lp-xl="keep" className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#1F3864] px-3 text-fs-13 font-bold text-white disabled:opacity-40" data-testid="fpa-dl-sheets"><Download size={15} /> All sheets + NG register (plant format)</button>
+            <button type="button" disabled={!listDocs.length} onClick={() => pdfRegister(listDocs, `Audit register ${rng.from} to ${rng.to}`, rng)} className="inline-flex h-9 items-center gap-1 rounded-lg px-3 text-fs-13 font-bold text-white disabled:opacity-40" style={{ background: '#B91C1C' }} data-testid="fpa-pdf-register"><FileText size={15} /> Register (PDF)</button>
+            <button type="button" disabled={!listDocs.length} onClick={() => pdfSheets(listDocs, `Process audit sheets ${rng.from} to ${rng.to}`)} className="inline-flex h-9 items-center gap-1 rounded-lg px-3 text-fs-13 font-bold text-white disabled:opacity-40" style={{ background: '#B91C1C' }} data-testid="fpa-pdf-sheets"><FileText size={15} /> All sheets (PDF)</button>
           </div>
         </div>
         <div className={`${card} overflow-x-auto`}>

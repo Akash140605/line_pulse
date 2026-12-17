@@ -96,16 +96,18 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
     // 17-12-2026 (plant: "filter jo plant efficiency pr lga rhy in pr bhi lge"): All lines — every line's rows of the day
     return (line === 'all' ? IDS : [line]).map((ln) => {
       const rows = d.byLine?.[ln]?.rows || [];
-      const every = topOf(rows, kind, 0).filter((t) => !dept || sameDeptAs(D.ent.rca?.[`${d.date}|${ln}|${t.kind}|${t.reason}`]?.dept || t.dept, dept));   // 10-12-2026: one department only
+      // 17-12-2026 (plant: "yahan total 28, dashboard pe 39 — sab theek karo"): the CAPA points are the top 5 of each day and line
+      // (as the dashboard counts them); the views group these, never the reasons outside a day's top 5
+      const every = topOf(rows, kind, top5 ? TOP : 0).filter((t) => !dept || sameDeptAs(D.ent.rca?.[`${d.date}|${ln}|${t.kind}|${t.reason}`]?.dept || t.dept, dept));   // 10-12-2026: one department only
       return { date: d.date, line: String(ln), made: rows.reduce((a, r) => a + (Number(r.qty) || 0), 0), every };
     });
-  }).flat().filter((d) => d.every.length), [days, line, kind, dept, D.ent.rca, IDS.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }).flat().filter((d) => d.every.length), [days, line, kind, dept, D.ent.rca, IDS.join(), top5]); // eslint-disable-line react-hooks/exhaustive-deps
   const blocksAll = useMemo(() => capaGroups(perDay, view, top5, (date, t, ln) => D.ent.rca?.[`${date}|${ln}|${t.kind}|${t.reason}`]), [perDay, view, top5, D.ent.rca]);
   // 17-12-2026 (plant: "yahan se navigate bhi kar payen, us type se bhi"): a click on the summary shows only those rows
   // (Pending · RCA filled · Closed · Not needed) and / or one type (Rework / Rejection · Loss / Stop); a second click: all
   const [stF, setStF] = useState('');
   const [kindF, setKindF] = useState('');
-  const stOf = (it) => (it.t.free && !it.x ? 'free' : !it.x ? 'pending' : 'closed');
+  const stOf = (it) => (it.t.free ? 'free' : !it.x ? 'pending' : 'closed');
   const blocks = useMemo(() => (!stF && !kindF ? blocksAll : blocksAll.map((b) => {
     const list = b.list.filter((it) => (!kindF || it.t.kind === kindF) && (!stF || (stF === 'filled' ? ['filled', 'closed'].includes(stOf(it)) : stOf(it) === stF)));
     return { ...b, list, total: list.reduce((a, it) => a + it.value, 0) };
@@ -114,16 +116,17 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
   // 17-12-2026 (plant: "yahan summary dikha do kitne RCA bhare hain, kitne nahi, uske types se total kitne"): the rows listed
   const S = useMemo(() => {
     const seen = new Map();
-    for (const b of blocksAll) for (const it of b.list) { const k = `${it.date}|${it.line}|${it.t.kind}|${it.t.reason}`; if (!seen.has(k)) seen.set(k, it); }
+    // every CAPA point of the period (not only the rows a view shows) — the same count as the dashboard
+    for (const b of capaGroups(perDay, view, false, (date, t, ln) => D.ent.rca?.[`${date}|${ln}|${t.kind}|${t.reason}`])) for (const it of b.list) { const k = `${it.date}|${it.line}|${it.t.kind}|${it.t.reason}`; if (!seen.has(k)) seen.set(k, it); }
     const o = { n: 0, filled: 0, pending: 0, closed: 0, free: 0, value: 0, kinds: {} };
     for (const it of seen.values()) {
-      const st = it.t.free && !it.x ? 'free' : !it.x ? 'pending' : 'closed';
-      o.n += 1; o.value += it.t.value; o[st] += 1;
+      const st = it.t.free ? 'free' : !it.x ? 'pending' : 'closed';   // a model change of 10 min or less is no CAPA point (as the dashboard)
+      if (st !== 'free') { o.n += 1; o.value += it.t.value; } o[st] += 1;
       const K = o.kinds[it.t.kind] || (o.kinds[it.t.kind] = { n: 0, filled: 0, pending: 0, closed: 0, free: 0, value: 0 });
-      K.n += 1; K.value += it.t.value; K[st] += 1;
+      if (st !== 'free') { K.n += 1; K.value += it.t.value; } K[st] += 1;
     }
     return o;
-  }, [blocksAll]);
+  }, [perDay, view, D.ent.rca]); // eslint-disable-line react-hooks/exhaustive-deps
   const KIND_NAME = { rework: 'Rework', reject: 'Rejection', loss: 'Loss', stop: 'Stop' };
   const c = 'border-b border-slate-100 px-1.5 py-1.5 align-top';
   const heads = [VIEW_HEAD[view] || 'Date', '#', ...(isDay ? [] : ['Date']), kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'RCA'];   // 17-12-2026 (plant: "Owner name remove"): no Responsible column

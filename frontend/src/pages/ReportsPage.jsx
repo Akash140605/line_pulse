@@ -3,6 +3,7 @@ import { Download, FileSpreadsheet, FileText, CheckSquare, Square, RotateCcw, Pr
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
 import { PeriodBar } from '../components/PeriodBar';
 import { PageLoader } from '../components/Loader';
+import XlsxPreview from '../components/XlsxPreview';
 import { serverToday } from '../utils/serverTime';
 import { useOleLines, groupNameOf } from '../components/OleParts';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
@@ -206,17 +207,22 @@ export default function ReportsPage() {
     const doc = f.contentWindow.document; doc.open(); doc.write(dprPrintHtml(dprD || [])); doc.close();
     setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } finally { setTimeout(() => f.remove(), 60000); } }, 300);
   };
-  const excel = () => {
-    if (rep.hpr) { downloadXlsx(buildXlsx(buildHprSheets(hprData || [], hprSet)), `HPR ${made?.from} to ${made?.to}.xlsx`); return; }
-    if (rep.kpi) { downloadXlsx(buildKpiXlsx(kpiData || []), kpiFileName(made?.to || today)); return; }
-    if (rep.dpr) { downloadXlsx(buildXlsx(dprSheets(dprD || [])), `Daily production report ${made?.from} to ${made?.to}.xlsx`); return; }
-    if (rep.srl) { downloadXlsx(buildXlsx(serialSheets(srlD || { lines: [], total: 0 })), `Daily_Production_Lines${(made?.lines || []).join('')}_${made?.from}${made?.to !== made?.from ? `_${made?.to}` : ''}${srlBrand ? `_${srlD?.brand}` : ''}.xlsx`); return; }
-    if (rep.kra) { if (kraD) downloadXlsx(buildKpiReport({ lines: kraD.lines, days: kraD.days }), kraFileName(made.from, made.to > today ? today : made.to)); return; }
-    if (rep.cust) { downloadXlsx(buildXlsx(custSheets(custD || {})), `Customer_wise_production_${monthLabel(made?.from || today)}${made?.from?.slice(0, 7) !== made?.to?.slice(0, 7) ? ` to ${monthLabel(made?.to)}` : ''}.xlsx`); return; }
-    if (rep.mis) { if (misD) downloadXlsx(buildXlsx(misSheets(misD, rwkData)), misFileName(made.to)); return; }
-    if (rep.rwk) { downloadXlsx(buildXlsx([reworkXlsxSheet(rwkData || { rows: [], hours: [], totals: { total: 0, rs: 0, hours: {} } })]), `Hourly rework data ${made?.from} to ${made?.to}.xlsx`); return; }
-    downloadXlsx(buildXlsx([tableSheet(rep, rows, cols, title, `Dixon MES · made ${dmy(today)} · ${rows.length} rows`)]), `${fileBase}.xlsx`);
+  // 17-12-2026 (plant: "view karne par bhi waise hi dikhao jaise download hoti hai"): the report's file, made once —
+  // the download saves it and View draws the very same file
+  const fileOf = () => {
+    if (rep.hpr) { return [buildXlsx(buildHprSheets(hprData || [], hprSet)), `HPR ${made?.from} to ${made?.to}.xlsx`]; }
+    if (rep.kpi) { return [buildKpiXlsx(kpiData || []), kpiFileName(made?.to || today)]; }
+    if (rep.dpr) { return [buildXlsx(dprSheets(dprD || [])), `Daily production report ${made?.from} to ${made?.to}.xlsx`]; }
+    if (rep.srl) { return [buildXlsx(serialSheets(srlD || { lines: [], total: 0 })), `Daily_Production_Lines${(made?.lines || []).join('')}_${made?.from}${made?.to !== made?.from ? `_${made?.to}` : ''}${srlBrand ? `_${srlD?.brand}` : ''}.xlsx`]; }
+    if (rep.kra) { if (kraD) return [buildKpiReport({ lines: kraD.lines, days: kraD.days }), kraFileName(made.from, made.to > today ? today : made.to)]; return null; }
+    if (rep.cust) { return [buildXlsx(custSheets(custD || {})), `Customer_wise_production_${monthLabel(made?.from || today)}${made?.from?.slice(0, 7) !== made?.to?.slice(0, 7) ? ` to ${monthLabel(made?.to)}` : ''}.xlsx`]; }
+    if (rep.mis) { if (misD) return [buildXlsx(misSheets(misD, rwkData)), misFileName(made.to)]; return null; }
+    if (rep.rwk) { return [buildXlsx([reworkXlsxSheet(rwkData || { rows: [], hours: [], totals: { total: 0, rs: 0, hours: {} } })]), `Hourly rework data ${made?.from} to ${made?.to}.xlsx`]; }
+    return [buildXlsx([tableSheet(rep, rows, cols, title, `Dixon MES · made ${dmy(today)} · ${rows.length} rows`)]), `${fileBase}.xlsx`];
   };
+  const excel = () => { const f = fileOf(); if (f) downloadXlsx(f[0], f[1]); };
+  // the file on the screen (made again when the report or its columns change)
+  const viewFile = useMemo(() => { try { return rows && rows.length ? fileOf() : null; } catch { return null; } }, [rows, cols.map((c) => c[0]).join(), srlBrand]); // eslint-disable-line react-hooks/exhaustive-deps
   const csv = () => {
     const q = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     const text = [cols.map((c) => q(c[1])).join(','), ...rows.map((r) => cols.map((c) => q(val(c, r))).join(','))].join('\r\n');
@@ -335,13 +341,8 @@ export default function ReportsPage() {
           </div>
           {rep.dpr && dprCheck.length > 0 && <p className="mt-2 text-fs-12 font-semibold text-amber-800" data-testid="dpr-check">Qty differ from the line screens (one without a serial, or a serial scanned twice): {dprCheck.join(' · ')}</p>}
           {!rows.length ? <p className="mt-3 text-fs-14 text-slate-500">Nothing in this period for these lines.</p> : (
-            <div className="mt-3 max-h-[60vh] overflow-auto rounded-lg border border-slate-200">
-              <table className="w-full text-fs-13">
-                <thead className="sticky top-0 bg-slate-100"><tr>{cols.map((c) => <th key={c[0]} className="whitespace-nowrap px-2 py-1.5 text-left font-bold text-slate-600">{c[1]}</th>)}</tr></thead>
-                <tbody>{rows.slice(0, 200).map((r, i) => <tr key={i} className="border-t border-slate-100">{cols.map((c) => { const v = val(c, r); return <td key={c[0]} className={`whitespace-nowrap px-2 py-1 ${['int', 'dec1'].includes(c[3]) ? 'text-right font-mono' : ''} ${c[3] === 'textBold' ? 'font-bold' : ''}`}>{v ?? '—'}</td>; })}</tr>)}</tbody>
-              </table>
-              {rows.length > 200 && <div className="bg-slate-50 px-3 py-1.5 text-fs-12 font-semibold text-slate-500">First 200 rows shown — the download has all {rows.length}.</div>}
-            </div>
+            // 17-12-2026: the very file the download saves, drawn as Excel shows it (every sheet, colours, merges)
+            <div className="mt-3"><XlsxPreview bytes={viewFile?.[0]} /></div>
           )}
         </section>
       )}

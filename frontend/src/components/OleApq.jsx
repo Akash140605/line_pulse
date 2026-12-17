@@ -212,7 +212,6 @@ export function factorsOf(t, zero = false) {
       rows: [['Plan Target Qty', planT == null ? '—' : <span key="pt" className="whitespace-nowrap" title={`Target for the run time ${hrs(t.actualMin)} (planned ${hrs(t.plannedMin)} − idle ${hm2(Math.max(0, Number(t.lossMin) || 0))})${shiftT != null ? ` · shift plan ${nf(shiftT)}` : ''}`}>{nf(planT)}</span>],
         ['Actual Qty', nf(t.qty)],
         // 16-12-2026 (plant: "08 se 09 wala extra production dikhana to hai, sb jgh"): the 08–09 pieces (no target) shown in Actual Qty
-        ...(Number(t.freeQty) > 0 ? [['Extra (08–09)', nf(t.freeQty), 'text-[#1F4E79]', true, '08–09']] : []),
         ['Short / Excess', planT == null ? '—' : signed(inQtyOf(t) - planT), planT != null && inQtyOf(t) < planT ? 'text-[#C00000]' : 'text-[#138A36]'],
         // 14-12-2026 (plant: "yeh hatao"): no extra run-time row — three rows as before
       ] },

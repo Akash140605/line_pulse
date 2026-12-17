@@ -17,20 +17,21 @@ describe('daily capa dashboard', () => {
   it('one point per top reason of a line and day, with its RCA state', () => {
     expect(points.length).toBe(4);
     const T = capaTotals(points);
-    expect(T).toMatchObject({ n: 4, pending: 2, saved: 1, closed: 1, overdue: 1, value: 7 });
-    expect(T.closure).toBe(0.25);
-    expect(perDay.map((d) => [d.date, d.points, d.pending, d.saved, d.closed])).toEqual([['2026-12-15', 2, 0, 1, 1], ['2026-12-16', 2, 2, 0, 0]]);
+    // 17-12-2026: an RCA written = closed (no 'saved' step)
+    expect(T).toMatchObject({ n: 4, pending: 2, saved: 0, closed: 2, overdue: 0, value: 7 });
+    expect(T.closure).toBe(0.5);
+    expect(perDay.map((d) => [d.date, d.points, d.pending, d.closed])).toEqual([['2026-12-15', 2, 0, 2], ['2026-12-16', 2, 2, 0]]);
   });
   it('idle: loss minutes', () => {
     const I = capaPoints({ days, kind: 'idle', ids: ['1'], rca, today: '2026-12-17' });
     expect(I.points.map((p) => [p.reason, p.value, p.st])).toEqual([['Material short', 20, 'pending']]);
   });
   it('by department, owner and the reasons that come back', () => {
-    expect(capaByDept(points)[0]).toMatchObject({ dept: 'Moulding', n: 2, closed: 1 });
-    expect(capaByOwner(points)[0]).toMatchObject({ owner: 'Avika', open: 1, overdue: 1 });
+    expect(capaByDept(points)[0]).toMatchObject({ dept: 'Moulding', n: 2, closed: 2 });
+    expect(capaByOwner(points)[0]).toMatchObject({ owner: 'Not given', open: 2 });
     const R = capaRepeats(points);
     expect(R.length).toBe(1);
-    expect(R[0]).toMatchObject({ reason: 'Drain cap leak', days: 2, value: 5, open: 2 });
+    expect(R[0]).toMatchObject({ reason: 'Drain cap leak', days: 2, value: 5, open: 1 });
   });
 });
 

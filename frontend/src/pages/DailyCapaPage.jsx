@@ -104,7 +104,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
   // (Pending · RCA filled · Closed · Not needed) and / or one type (Rework / Rejection · Loss / Stop); a second click: all
   const [stF, setStF] = useState('');
   const [kindF, setKindF] = useState('');
-  const stOf = (it) => (it.t.free && !it.x ? 'free' : !it.x ? 'pending' : rcaStatus(it.x) === 'closed' ? 'closed' : 'filled');
+  const stOf = (it) => (it.t.free && !it.x ? 'free' : !it.x ? 'pending' : 'closed');
   const blocks = useMemo(() => (!stF && !kindF ? blocksAll : blocksAll.map((b) => {
     const list = b.list.filter((it) => (!kindF || it.t.kind === kindF) && (!stF || (stF === 'filled' ? ['filled', 'closed'].includes(stOf(it)) : stOf(it) === stF)));
     return { ...b, list, total: list.reduce((a, it) => a + it.value, 0) };
@@ -116,7 +116,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
     for (const b of blocksAll) for (const it of b.list) { const k = `${it.date}|${it.line}|${it.t.kind}|${it.t.reason}`; if (!seen.has(k)) seen.set(k, it); }
     const o = { n: 0, filled: 0, pending: 0, closed: 0, free: 0, value: 0, kinds: {} };
     for (const it of seen.values()) {
-      const st = it.t.free && !it.x ? 'free' : !it.x ? 'pending' : rcaStatus(it.x) === 'closed' ? 'closed' : 'filled';
+      const st = it.t.free && !it.x ? 'free' : !it.x ? 'pending' : 'closed';
       o.n += 1; o.value += it.t.value; o[st] += 1;
       const K = o.kinds[it.t.kind] || (o.kinds[it.t.kind] = { n: 0, filled: 0, pending: 0, closed: 0, free: 0, value: 0 });
       K.n += 1; K.value += it.t.value; K[st] += 1;
@@ -135,13 +135,13 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
           <div className="text-fs-18 font-extrabold text-[#1F3864]">Daily CAPA</div>{/* 16-12-2026 (plant: "yahan sirf daily capa likho") */}
           {S.n > 0 && (
             <div className="flex flex-wrap items-center gap-2 text-fs-13" data-testid="capa-range-summary">
-              {[['', 'Total', S.n, 'border border-slate-200 bg-slate-50 text-slate-700'], ['filled', 'RCA filled', S.filled + S.closed, 'bg-emerald-100 text-emerald-800'], ['closed', 'Closed', S.closed, 'bg-emerald-50 text-emerald-800'], ['pending', 'Pending', S.pending, S.pending ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'], ...(S.free ? [['free', 'RCA not needed', S.free, 'bg-sky-100 text-sky-800']] : [])].map(([k, l, v, cl]) => (
+              {[['', 'Total', S.n, 'border border-slate-200 bg-slate-50 text-slate-700'], ['closed', 'Closed', S.closed, 'bg-emerald-100 text-emerald-800'], ['pending', 'Pending', S.pending, S.pending ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'], ...(S.free ? [['free', 'RCA not needed', S.free, 'bg-sky-100 text-sky-800']] : [])].map(([k, l, v, cl]) => (
                 <button key={l} type="button" aria-pressed={stF === k} data-testid={`capa-st-${k || 'all'}`} onClick={() => { setStF(k === '' || stF === k ? '' : k); if (k === '') setKindF(''); }}
                   className={`rounded-md px-2 py-1 font-bold hover:brightness-95 ${cl} ${stF === k && (k || !kindF) ? 'ring-2 ring-[#1F3864] ring-offset-1' : ''}`}>{l} <b className="font-mono">{v}</b></button>))}
               <span className="text-slate-400">|</span>
               {Object.entries(S.kinds).map(([k, K]) => (
                 <button key={k} type="button" aria-pressed={kindF === k} onClick={() => setKindF(kindF === k ? '' : k)} className={`rounded-md border bg-white px-2 py-1 text-left font-semibold text-slate-700 hover:bg-slate-50 ${kindF === k ? 'border-[#1F3864] ring-2 ring-[#1F3864] ring-offset-1' : 'border-slate-200'}`} data-testid={`capa-sum-${k}`}>
-                  <b className="text-[#1F3864]">{KIND_NAME[k] || k}</b> {K.n} · {unit === 'min' ? hm(K.value) : `${nf(K.value)} qty`} · <span className="text-emerald-700">{K.filled + K.closed} filled</span> · <span className={K.pending ? 'text-red-700' : ''}>{K.pending} pending</span>{K.free ? <span className="text-sky-700"> · {K.free} not needed</span> : null}
+                  <b className="text-[#1F3864]">{KIND_NAME[k] || k}</b> {K.n} · {unit === 'min' ? hm(K.value) : `${nf(K.value)} qty`} · <span className="text-emerald-700">{K.closed} closed</span> · <span className={K.pending ? 'text-red-700' : ''}>{K.pending} pending</span>{K.free ? <span className="text-sky-700"> · {K.free} not needed</span> : null}
                 </button>))}
             </div>
           )}
@@ -159,7 +159,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
             <tbody>{blocks.map((b) => b.list.map((it, i) => {
               const t = it.t;
               const k = `${it.date}|${it.line}|${t.kind}|${t.reason}`, x = it.x;
-              const state = x ? [rcaStatus(x) === 'closed' ? 'closed' : 'saved', 'bg-emerald-100 text-emerald-800'] : ['pending', 'bg-slate-100 text-slate-700'];
+              const state = x ? ['closed', 'bg-emerald-100 text-emerald-800'] : ['pending', 'bg-slate-100 text-slate-700'];   // 17-12-2026: written = closed
               return (
                 <tr key={`${b.key}|${k}|${it.part || ''}`} data-testid="capa-range-row" style={i === 0 ? { borderTop: '2px solid #94A3B8' } : undefined}>
                   {i === 0 && <td rowSpan={b.list.length} className={`${c} bg-slate-50`} data-testid="capa-range-day"><div className={`font-extrabold text-[#1F3864] ${isDay ? 'font-mono' : ''}`}>{isDay ? dmy(b.date) : b.key}</div>{isDay && b.line && <div className="text-fs-12 font-extrabold text-[#1F3864]">Line {b.line}</div>}
@@ -517,7 +517,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
       items.push({ date, line: Number(line), kind: t.kind, reason: t.reason, cat: r.cat, rootCause: rc, whys: ws, action: tidy(r.action), preventive: tidy(r.preventive),
         // 17-12-2026 (plant: "bas abhi jab yeh bhar jaye tabhi close maan liya jaye"): an Idle time RCA with every box filled
         // (6M, department, responsibility, target date, 3 whys, root cause, corrective and preventive action) is closed when saved
-        owner: tidy(r.owner), targetDate: r.targetDate, status: r.status === 'closed' || (kind === 'idle' && tidy(r.preventive) && r.targetDate && (tidy(r.dept) || t.dept)) ? 'closed' : 'submitted',
+        owner: tidy(r.owner), targetDate: r.targetDate, status: 'closed',   // 17-12-2026 (plant: "saved hata kar close kar do"): a complete RCA saved on the sheet is closed (Rework too)
         evidence: (r.evidence || []).map((e) => ({ id: e.id, tag: e.tag })), dept: tidy(r.dept) || undefined,
         ...(tidy(r.containment) || r.capa0 ? { capa: { ...(r.capa0 || {}), correction: tidy(r.containment) } } : {}) });   // 01-12-2026: the before / after photos
     }
@@ -613,7 +613,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
                 <tbody>{top.map((t, i) => {
                   const k = rcaKey(t), r = f[k] || {}, isOpen = openK.has(k);
                   const c = 'border-b border-slate-100 px-1.5 py-1.5 align-top';
-                  const state = r.dirty ? ['not saved', 'bg-amber-100 text-amber-800'] : r.saved ? [r.status === 'closed' ? 'closed' : 'saved', 'bg-emerald-100 text-emerald-800'] : ['pending', 'bg-slate-100 text-slate-700'];
+                  const state = r.dirty ? ['not saved', 'bg-amber-100 text-amber-800'] : r.saved ? ['closed', 'bg-emerald-100 text-emerald-800'] : ['pending', 'bg-slate-100 text-slate-700'];
                   return (
                     <tr key={k} data-testid="capa-list-row" className="hover:bg-slate-50" style={isOpen ? { background: '#EFF6FF' } : i % 2 ? { background: '#FBFCFE' } : undefined}>
                       <td className={`${c} font-mono font-bold text-slate-500`}>{i + 1}</td>
@@ -665,7 +665,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
                     <div className="lp-capa-fact" style={{ minWidth: 170 }}><div className={facts}>Model</div><div className="text-fs-13">{[...t.models.entries()].sort((a, b) => b[1] - a[1]).map(([m, v]) => <div key={m} className="flex justify-between gap-2"><span className="font-mono" title={t.guessed.has(m) ? 'Not written on the loss entry — the model running in that hour' : ''}>{m}{t.guessed.has(m) && <span className="ml-1 text-fs-10 font-sans font-semibold text-slate-500">(running)</span>}</span><b className="font-mono">{unit === 'min' ? hm(v) : nf(v)}</b></div>)}{!t.models.size && '—'}</div></div>
                     <div className="lp-capa-fact" data-testid="capa-hours"><div className={facts}>Hour</div><div className="text-fs-13">{[...t.hours.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => <div key={h} className="flex justify-between gap-2"><span className="font-mono">{hh(h)}</span><b className="font-mono">{unit === 'min' ? hm(v) : nf(v)}</b></div>)}</div></div>
                     <div className="ml-auto self-start text-right">
-                      {r.dirty ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-fs-12 font-bold text-amber-800">not saved</span> : r.auto && !r.saved ? <span className="rounded bg-sky-100 px-1.5 py-0.5 text-fs-12 font-bold text-sky-800" title="Suggestions from the loss entry / last time — complete it, then save">suggested · complete it</span> : <StatusChip st={r.status || 'pending'} />}
+                      {r.dirty ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-fs-12 font-bold text-amber-800">not saved</span> : r.auto && !r.saved ? <span className="rounded bg-sky-100 px-1.5 py-0.5 text-fs-12 font-bold text-sky-800" title="Suggestions from the loss entry / last time — complete it, then save">suggested · complete it</span> : <StatusChip st={r.saved ? 'closed' : (r.status || 'pending')} />}
                       {miss.length > 0 && <div className="mt-1 text-fs-12 font-semibold text-red-700" data-testid="capa-missing">Fill: {miss.join(', ')}</div>}
                     </div>
                   </header>

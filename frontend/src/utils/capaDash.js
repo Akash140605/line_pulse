@@ -30,7 +30,8 @@ export function capaPoints({ days = [], kind = 'rework', ids = [], rca = {}, sta
         const key = `${d.date}|${line}|${t.kind}|${t.reason}`;
         const x = rca?.[key] || null;
         const s = rcaStatus(x);
-        const st = s === 'closed' ? 'closed' : s === 'pending' ? 'pending' : 'saved';
+        // 17-12-2026 (plant: "saved aur closed alag mat karo, saved hata kar close kar do"): an RCA written = closed
+        const st = s === 'pending' ? 'pending' : 'closed';
         const p = {
           key, date: d.date, line: String(line), kind: t.kind, reason: t.reason, value: t.value, dis: t.dis || 0,
           dept: deptName(x?.dept || t.dept) || 'No department', owner: tidy(x?.owner) || '',   // 17-12-2026: only the owner written on the RCA (no default)

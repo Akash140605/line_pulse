@@ -108,10 +108,9 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
               Department: <b>{dept}</b><button type="button" onClick={() => setDept(null)} className="ml-auto rounded-md border border-blue-300 bg-white px-2 py-0.5 font-bold hover:bg-blue-100">All departments ✕</button>
             </div>
           )}
-          <section className="lp-kpis grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7" aria-label="Daily CAPA totals">
+          <section className="lp-kpis grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6" aria-label="Daily CAPA totals">
             <Tile testid="cd-points" name="CAPA points" value={nf(T.n)} />
             <Tile testid="cd-pending" name="Pending" value={nf(T.pending)} tone={T.pending ? 'text-red-700' : 'text-slate-900'} />
-            <Tile testid="cd-saved" name="Saved" value={nf(T.saved)} tone={T.saved ? 'text-amber-700' : 'text-slate-900'} />
             <Tile testid="cd-closed" name="Closed" value={nf(T.closed)} tone="text-emerald-700" />
             <Tile testid="cd-overdue" name="Overdue" value={nf(T.overdue)} tone={T.overdue ? 'text-red-700' : 'text-slate-900'} />
             <Tile testid="cd-closure" name="Closure" value={pc(T.closure)} tone={T.closure == null ? 'text-slate-500' : T.closure >= 0.9 ? 'text-emerald-700' : T.closure >= 0.6 ? 'text-amber-700' : 'text-red-700'} />
@@ -133,7 +132,6 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
                       <Tooltip />
                       <Legend wrapperStyle={{ fontSize: 12 }} />
                       <Bar dataKey="closed" name="Closed" stackId="s" fill={COL.closed} isAnimationActive={false} />
-                      <Bar dataKey="saved" name="Saved" stackId="s" fill={COL.saved} isAnimationActive={false} />
                       <Bar dataKey="pending" name="Pending" stackId="s" fill={COL.pending} radius={[4, 4, 0, 0]} isAnimationActive={false} />
                     </BarChart>
                   </ResponsiveContainer>
@@ -142,14 +140,13 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
               <section className={card} aria-label="Daily CAPA by line">
                 <H3>Line</H3>
                 <table className="w-full border-collapse text-fs-13 tabular-nums" data-testid="cd-line">
-                  <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Line', 'Points', kind === 'idle' ? 'Idle time' : 'Rework', 'Pending', 'Saved', 'Closed', 'Overdue', 'Closure', ...(kind === 'rework' ? ['RTY < 97%'] : [])].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                  <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Line', 'Points', kind === 'idle' ? 'Idle time' : 'Rework', 'Pending', 'Closed', 'Overdue', 'Closure', ...(kind === 'rework' ? ['RTY < 97%'] : [])].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                   <tbody>{byLine.map((l) => (
                     <tr key={l.line} onClick={() => setSel(sel === l.line ? 'all' : l.line)} className={`cursor-pointer text-center hover:bg-[#DDEBF7]/60 ${sel === l.line ? 'bg-[#DDEBF7]' : ''}`}>
                       <td className={`${td} text-left font-bold`}>Line {l.line}</td>
                       <td className={`${td} font-mono`}>{l.n}</td>
                       <td className={`${td} font-mono`}>{val(l.value)}</td>
                       <td className={`${td} font-mono ${l.pending ? 'font-bold text-red-700' : ''}`}>{l.pending}</td>
-                      <td className={`${td} font-mono ${l.saved ? 'text-amber-700' : ''}`}>{l.saved}</td>
                       <td className={`${td} font-mono text-emerald-700`}>{l.closed}</td>
                       <td className={`${td} font-mono ${l.overdue ? 'font-bold text-red-700' : ''}`}>{l.overdue}</td>
                       <td className={`${td} font-mono font-bold`}>{pc(l.closure)}</td>
@@ -165,14 +162,13 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
                 <H3>Department</H3>
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-fs-13 tabular-nums" data-testid="cd-dept">
-                    <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Department', 'Points', kind === 'idle' ? 'Idle time' : 'Rework', 'Pending', 'Saved', 'Closed', 'Overdue', 'Closure'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                    <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Department', 'Points', kind === 'idle' ? 'Idle time' : 'Rework', 'Pending', 'Closed', 'Overdue', 'Closure'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                     <tbody>{byDept.map((d) => (
                       <tr key={d.dept} onClick={() => setDept(dept === d.dept ? null : d.dept)} className={`cursor-pointer text-center hover:bg-[#DDEBF7]/60 ${dept === d.dept ? 'bg-[#DDEBF7]' : ''}`}>
                         <td className={`${td} text-left font-bold`}>{d.dept}</td>
                         <td className={`${td} font-mono`}>{d.n}</td>
                         <td className={`${td} font-mono`}>{val(d.value)}</td>
                         <td className={`${td} font-mono ${d.pending ? 'font-bold text-red-700' : ''}`}>{d.pending}</td>
-                        <td className={`${td} font-mono ${d.saved ? 'text-amber-700' : ''}`}>{d.saved}</td>
                         <td className={`${td} font-mono text-emerald-700`}>{d.closed}</td>
                         <td className={`${td} font-mono ${d.overdue ? 'font-bold text-red-700' : ''}`}>{d.overdue}</td>
                         <td className={`${td} font-mono font-bold`}>{pc(d.closure)}</td>

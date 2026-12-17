@@ -68,6 +68,11 @@ export default function FilterBar({ hideMinQty = false, compact = false,   // 11
 
   return (
     <div className={inline ? 'contents' : `${bare ? '' : 'rounded-xl border border-slate-200 bg-white shadow-sm'} px-2.5 py-1.5 flex flex-wrap items-center gap-1.5`}>
+
+      {/* 17-12-2026 (plant: "yeh filter ek jaisa sab mein dikhe"): the same period bar as the dashboards —
+          Yesterday · Day · Week · Month · Range, ‹ › and the month / year pickers */}
+      <PeriodBar header today={serverToday()} range={range} setRange={onRangeChange} text={range.start === range.end ? dmyOf(range.start) : `${dmyOf(range.start)} – ${dmyOf(range.end)}`} />
+      {/* 17-12-2026 (plant: "jo jis sequence mein hai usko standard kar do"): Lines · Period first, then company and model */}
       <Select
         value={companyId}
         onChange={onCompanyChange}
@@ -83,11 +88,6 @@ export default function FilterBar({ hideMinQty = false, compact = false,   // 11
         options={models.map((m) => ({ value: m.mmId, label: `${m.model}${m.modelCode ? ` (${m.modelCode})` : ''}` }))}
       />
 
-      <div className="hidden h-6 w-px bg-slate-200 sm:block" />
-
-      {/* 17-12-2026 (plant: "yeh filter ek jaisa sab mein dikhe"): the same period bar as the dashboards —
-          Yesterday · Day · Week · Month · Range, ‹ › and the month / year pickers */}
-      <PeriodBar header today={serverToday()} range={range} setRange={onRangeChange} text={range.start === range.end ? dmyOf(range.start) : `${dmyOf(range.start)} – ${dmyOf(range.end)}`} />
 
       {!hideMinQty && (<>
       <div className="hidden h-6 w-px bg-slate-200 sm:block" />

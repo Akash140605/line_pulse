@@ -602,7 +602,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                 return (
                   <tr key={spec.key}>
                     <th className="hm2-rowh hm2-lunch" style={{ position: 'sticky', left: 0, zIndex: 10 }}>
-                      <div className="flex items-center gap-1.5"><span aria-hidden>🍽</span><div><div className="text-fs-13 font-bold">{spec.label}</div><div className={`text-fs-11 text-slate-600 ${tight ? 'hidden' : ''}`}>{spec.min} min · no plan</div></div></div>
+                      <div className="flex items-center gap-1.5"><span aria-hidden>🍽</span><div className="min-w-0">{/* 17-12-2026 (plant: "lunch ka text cut ho raha hai"): Lunch on one line, its time under it */}<div className="text-fs-13 font-bold leading-tight">Lunch</div><div className="whitespace-nowrap font-mono text-fs-12 font-semibold leading-tight">{String(spec.label).replace(/^Lunch\s*/, '')}</div></div></div>
                     </th>
                     {days.map((date) => { const q = qtyOf(spec, date); return (
                       <td key={date} className="hm2-td"><div className="hm2-cell hm2-cell-lunch" title={q == null ? 'Reading the scans of the lunch time…' : `${q} scans during lunch`}>{q == null ? '…' : q > 0 ? q : ''}</div></td>

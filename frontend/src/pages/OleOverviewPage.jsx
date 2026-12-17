@@ -120,7 +120,7 @@ function ModelBreakdown({ r, unit, co }) {
     <div className="flex flex-wrap items-start gap-3 py-1" data-testid="models-breakdown">
       <div className="max-h-72 overflow-auto">
         <table className="border-collapse text-fs-13 tabular-nums" aria-label={`Models of ${r.name}`}>
-          <thead className="sticky top-0"><tr><th className={`${th} w-8 text-center`}>#</th><th className={th}>Company</th><th className={th}>Model</th><th className={`${th} text-right`}>{unit === 'min' ? (r.kind === 'Performance loss' ? 'Time Lost' : 'Idle Time') : 'Qty'}</th><th className={`${th} text-right`}>Contribution</th></tr></thead>
+          <thead className="sticky top-0 z-10"><tr><th className={`${th} w-8 text-center`}>#</th><th className={th}>Company</th><th className={th}>Model</th><th className={`${th} text-right`}>{unit === 'min' ? (r.kind === 'Performance loss' ? 'Time Lost' : 'Idle Time') : 'Qty'}</th><th className={`${th} text-right`}>Contribution</th></tr></thead>
           <tbody>{ms.map((m, i) => (
             <tr key={m.name} className={i % 2 ? 'bg-[#F7F9FC]' : 'bg-white'}>
               <td className={`${td} text-center text-[#777]`}>{i + 1}</td>

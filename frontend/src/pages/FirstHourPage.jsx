@@ -112,7 +112,7 @@ export default function FirstHourPage() {
             </section>
           )}
           <section className={card} aria-label="First hour production day by day">
-            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">First hour production · day by day <span className="ml-2 text-fs-12 font-semibold text-slate-500">qty scanned in each hour, line by line</span></h3>
+            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">First hour production · day by day</h3>
             {!dates.length ? <p className="text-fs-13 font-semibold text-slate-500">No qty in these hours in the period.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-15" data-testid="fh-table">

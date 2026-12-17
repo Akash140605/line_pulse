@@ -70,7 +70,7 @@ export default function ReworkImport({ onClose, onDone }) {
             </div>
             <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: "42vh" }}>
               <table className="w-full border-collapse text-fs-13">
-                <thead className="sticky top-0"><tr>{['Date', 'Line', 'Rows', 'Qty', 'Dismantled', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                <thead className="sticky top-0 z-10"><tr>{['Date', 'Line', 'Rows', 'Qty', 'Dismantled', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                 <tbody>{plan.days.map((d) => (
                   <tr key={`${d.date}|${d.line}`} className={`border-b border-slate-100 ${d.skip ? 'text-slate-400' : ''}`} data-testid="ri-day">
                     <td className="px-2 py-1 font-mono">{dmy(d.date)}</td><td className="px-2 py-1">Line {d.line}</td>

@@ -156,7 +156,7 @@ export default function RcaDashboardPage({ onOpen = null, canOpen = [] }) {
             {!open.length ? <p className="text-fs-14 font-semibold text-emerald-700">No open RCA. 👍</p> : (
               <div className="max-h-[480px] overflow-auto">
                 <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label="Open RCAs table">
-                  <thead className="sticky top-0"><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Date', 'Line', 'Type', 'Reason', 'Department', 'Qty / min', 'Status', 'Target date', 'Age (days)', 'Root cause'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                  <thead className="sticky top-0 z-10"><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Date', 'Line', 'Type', 'Reason', 'Department', 'Qty / min', 'Status', 'Target date', 'Age (days)', 'Root cause'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                   <tbody>
                     {open.slice(0, 200).map((r) => (
                       <tr key={r.key} className={`text-center ${r.overdue ? 'bg-red-50' : ''}`}>

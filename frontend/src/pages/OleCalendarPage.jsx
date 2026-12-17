@@ -446,7 +446,7 @@ export default function OleCalendarPage() {
               <div className="px-3 py-1.5 text-[11px] text-[#777]">Days at {okPc}% +: <b className="text-[#1F3864]">{good} of {ran.length}</b></div>
             </section>
             <section className="min-h-0 flex-1 rounded-[2px] border border-[#BFBFBF] bg-white shadow-[0_1px_3px_rgba(15,29,36,0.10)]" aria-label="Lines this month">
-              <h3 className="border-b border-[#D4D4D4] px-3 py-2"><span className="border-l-4 border-[#1F3864] pl-2 text-fs-14 font-bold text-[#1F3864]">Lines</span><span className="ml-1.5 text-[11px] text-[#777]">· this month</span></h3>
+              <h3 className="border-b border-[#D4D4D4] px-3 py-2"><span className="border-l-4 border-[#1F3864] pl-2 text-fs-14 font-bold text-[#1F3864]">Lines</span></h3>
               <div className="divide-y divide-[#E3E6EA]">
                 {lineTs.map(([l, t]) => (
                   <div key={l} className="flex items-center gap-2.5 px-3 py-1.5">

@@ -99,12 +99,21 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
       return { date: d.date, line: String(ln), made: rows.reduce((a, r) => a + (Number(r.qty) || 0), 0), every };
     });
   }).flat().filter((d) => d.every.length), [days, line, kind, dept, D.ent.rca, IDS.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const blocks = useMemo(() => capaGroups(perDay, view, top5, (date, t, ln) => D.ent.rca?.[`${date}|${ln}|${t.kind}|${t.reason}`]), [perDay, view, top5, D.ent.rca]);
+  const blocksAll = useMemo(() => capaGroups(perDay, view, top5, (date, t, ln) => D.ent.rca?.[`${date}|${ln}|${t.kind}|${t.reason}`]), [perDay, view, top5, D.ent.rca]);
+  // 17-12-2026 (plant: "yahan se navigate bhi kar payen, us type se bhi"): a click on the summary shows only those rows
+  // (Pending · RCA filled · Closed · Not needed) and / or one type (Rework / Rejection · Loss / Stop); a second click: all
+  const [stF, setStF] = useState('');
+  const [kindF, setKindF] = useState('');
+  const stOf = (it) => (it.t.free && !it.x ? 'free' : !it.x ? 'pending' : rcaStatus(it.x) === 'closed' ? 'closed' : 'filled');
+  const blocks = useMemo(() => (!stF && !kindF ? blocksAll : blocksAll.map((b) => {
+    const list = b.list.filter((it) => (!kindF || it.t.kind === kindF) && (!stF || (stF === 'filled' ? ['filled', 'closed'].includes(stOf(it)) : stOf(it) === stF)));
+    return { ...b, list, total: list.reduce((a, it) => a + it.value, 0) };
+  }).filter((b) => b.list.length)), [blocksAll, stF, kindF]); // eslint-disable-line react-hooks/exhaustive-deps
   const isDay = view === 'day';
   // 17-12-2026 (plant: "yahan summary dikha do kitne RCA bhare hain, kitne nahi, uske types se total kitne"): the rows listed
   const S = useMemo(() => {
     const seen = new Map();
-    for (const b of blocks) for (const it of b.list) { const k = `${it.date}|${it.line}|${it.t.kind}|${it.t.reason}`; if (!seen.has(k)) seen.set(k, it); }
+    for (const b of blocksAll) for (const it of b.list) { const k = `${it.date}|${it.line}|${it.t.kind}|${it.t.reason}`; if (!seen.has(k)) seen.set(k, it); }
     const o = { n: 0, filled: 0, pending: 0, closed: 0, free: 0, value: 0, kinds: {} };
     for (const it of seen.values()) {
       const st = it.t.free && !it.x ? 'free' : !it.x ? 'pending' : rcaStatus(it.x) === 'closed' ? 'closed' : 'filled';
@@ -113,7 +122,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
       K.n += 1; K.value += it.t.value; K[st] += 1;
     }
     return o;
-  }, [blocks]);
+  }, [blocksAll]);
   const KIND_NAME = { rework: 'Rework', reject: 'Rejection', loss: 'Loss', stop: 'Stop' };
   const c = 'border-b border-slate-100 px-1.5 py-1.5 align-top';
   const heads = [VIEW_HEAD[view] || 'Date', '#', ...(isDay ? [] : ['Date']), kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'RCA'];   // 17-12-2026 (plant: "Owner name remove"): no Responsible column
@@ -126,22 +135,22 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
           <div className="text-fs-18 font-extrabold text-[#1F3864]">Daily CAPA</div>{/* 16-12-2026 (plant: "yahan sirf daily capa likho") */}
           {S.n > 0 && (
             <div className="flex flex-wrap items-center gap-2 text-fs-13" data-testid="capa-range-summary">
-              <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-bold text-slate-700">Total <b className="font-mono text-slate-900">{S.n}</b></span>
-              <span className="rounded-md bg-emerald-100 px-2 py-1 font-bold text-emerald-800">RCA filled <b className="font-mono">{S.filled + S.closed}</b>{S.closed ? <span className="font-semibold"> ({S.closed} closed)</span> : null}</span>
-              <span className={`rounded-md px-2 py-1 font-bold ${S.pending ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>Pending <b className="font-mono">{S.pending}</b></span>
-              {S.free > 0 && <span className="rounded-md bg-sky-100 px-2 py-1 font-bold text-sky-800">RCA not needed <b className="font-mono">{S.free}</b></span>}
+              {[['', 'Total', S.n, 'border border-slate-200 bg-slate-50 text-slate-700'], ['filled', 'RCA filled', S.filled + S.closed, 'bg-emerald-100 text-emerald-800'], ['closed', 'Closed', S.closed, 'bg-emerald-50 text-emerald-800'], ['pending', 'Pending', S.pending, S.pending ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'], ...(S.free ? [['free', 'RCA not needed', S.free, 'bg-sky-100 text-sky-800']] : [])].map(([k, l, v, cl]) => (
+                <button key={l} type="button" aria-pressed={stF === k} data-testid={`capa-st-${k || 'all'}`} onClick={() => { setStF(k === '' || stF === k ? '' : k); if (k === '') setKindF(''); }}
+                  className={`rounded-md px-2 py-1 font-bold hover:brightness-95 ${cl} ${stF === k && (k || !kindF) ? 'ring-2 ring-[#1F3864] ring-offset-1' : ''}`}>{l} <b className="font-mono">{v}</b></button>))}
               <span className="text-slate-400">|</span>
               {Object.entries(S.kinds).map(([k, K]) => (
-                <span key={k} className="rounded-md border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-700" data-testid={`capa-sum-${k}`}>
+                <button key={k} type="button" aria-pressed={kindF === k} onClick={() => setKindF(kindF === k ? '' : k)} className={`rounded-md border bg-white px-2 py-1 text-left font-semibold text-slate-700 hover:bg-slate-50 ${kindF === k ? 'border-[#1F3864] ring-2 ring-[#1F3864] ring-offset-1' : 'border-slate-200'}`} data-testid={`capa-sum-${k}`}>
                   <b className="text-[#1F3864]">{KIND_NAME[k] || k}</b> {K.n} · {unit === 'min' ? hm(K.value) : `${nf(K.value)} qty`} · <span className="text-emerald-700">{K.filled + K.closed} filled</span> · <span className={K.pending ? 'text-red-700' : ''}>{K.pending} pending</span>{K.free ? <span className="text-sky-700"> · {K.free} not needed</span> : null}
-                </span>))}
+                </button>))}
             </div>
           )}
         </div>
       </div>
       {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}
       {!D.al && !D.err && <div className={`${card} text-fs-14 font-semibold text-slate-500`}>Reading the days …</div>}
-      {D.al && !blocks.length && <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : 'idle time'}{dept ? ` of ${dept}` : ''} written for {line === 'all' ? 'these lines' : `Line ${line}`} {from === to ? `on ${dmy(from)}` : `from ${dmy(from)} to ${dmy(to)}`}.</div>}
+      {D.al && !blocks.length && blocksAll.length > 0 && <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No row for this choice — click it again (or Total) for all.</div>}
+      {D.al && !blocksAll.length && <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : 'idle time'}{dept ? ` of ${dept}` : ''} written for {line === 'all' ? 'these lines' : `Line ${line}`} {from === to ? `on ${dmy(from)}` : `from ${dmy(from)} to ${dmy(to)}`}.</div>}
       {blocks.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full border-collapse text-fs-13" data-testid="capa-range-list" style={{ tableLayout: 'fixed', minWidth: 1040, overflowWrap: 'anywhere' }}>

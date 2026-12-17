@@ -325,7 +325,7 @@ export default function FpaAuditPage() {
         <div className="flex flex-wrap items-start gap-3">
           <div className={card} style={{ flex: '1 1 300px', maxWidth: openDoc ? 400 : undefined }}>
             <b className="block text-fs-14 text-[#1F3864]">Waiting for "Checked by" · {pending.length}</b>
-            <span className="text-fs-12 text-slate-500">last 30 days · newest first · click a sheet to see it whole</span>
+
             <div className="mt-2 flex flex-col gap-1.5">
               {pending.map((d) => { const x = sheetSummary({ ...d, slots: slotsOf(d) }); return (
                 <button key={d.key} type="button" onClick={() => setOpenKey(d.key)} data-testid="fpa-pending"

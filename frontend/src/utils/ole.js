@@ -378,7 +378,9 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
   // no time; its pieces in Actual Qty only — so the card, the hour-by-hour table and the model list all add up to the report
   // 16-12-2026 (plant: "08 se 09 wala extra production dikhana to hai"): 08–09 is extra production even when the Morning entry
   // opens the shift before 09:00 — no target, its pieces shown as extra (freeQty)
-  if (!closed) out = out.map((r) => (((r.hour < FIRST_TARGET_HOUR && r.qty > 0) || (r.extra && r.qty > 0 && !(r.planQty > 0))) ? oleOf({ ...r, planQty: 0, shiftPlanQty: 0, freeQty: r.qty }) : r));
+  // 17-12-2026: only pieces made outside the shift time (before its open / no planned minutes) are extra — an hour of the shift
+  // before 09:00 has its run-time target like any other
+  if (!closed) out = out.map((r) => ((((r.hour < FIRST_TARGET_HOUR && !(r.plannedMin > 0)) || r.extra) && r.qty > 0 && !(r.planQty > 0)) ? oleOf({ ...r, planQty: 0, shiftPlanQty: 0, freeQty: r.qty }) : r));
   return {
     rows: out, total: oleSum(out), closed, shift: sh, dayOff: dayOff || null, dayOffIgnored: !!dayOff && !closed, plan,
     outsideQty: 0, extraHours: extraRows.map((r) => r.hour), extraQty: extraRows.reduce((a, r) => a + r.qty, 0),

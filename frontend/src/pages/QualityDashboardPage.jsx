@@ -226,7 +226,7 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
               <Title right={worstText(Q.worstLine, lineName)}>Line by line</Title>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-13">
-                  <thead><tr><th className={th}>Line</th><th className={`${th} text-right`}>Production</th><th className={`${th} text-right`}>Defect</th><th className={`${th} text-right`} title="Rework % allowed (100 − FPY target)">Target %</th><th className={`${th} text-right`}>Actual %</th><th className={`${th} text-right`}>Dismantle</th><th className={`${th} text-right`}>FPY</th><th className={th}>Top defect</th><th className={`${th} text-right`}>RCA</th></tr></thead>
+                  <thead><tr><th className={th}>Line</th><th className={`${th} text-right`}>Production</th><th className={`${th} text-right`}>Defect</th><th className={`${th} text-right`} title="Rework % allowed (100 − FPY target)">Target %</th><th className={`${th} text-right`}>Actual %</th><th className={`${th} text-right`}>Dismantle</th><th className={`${th} text-right`}>FPY</th><th className={th}>Top defect</th></tr></thead>
                   <tbody>
                     {Q.lines.map((r) => (
                       <tr key={r.line} className="cursor-pointer hover:bg-slate-50" title={`Only ${lineName(r.line)}`} onClick={() => setSel(sel === r.line ? 'all' : r.line)}>
@@ -238,7 +238,6 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
                         <td className={`${td} text-right font-mono`}>{nf(r.dismantle)}</td>
                         <td className={`${td} text-right font-mono font-bold ${yTone(r.fpy, fpyT)}`}>{yp(r.fpy)}</td>
                         <td className={`${td} break-words text-slate-700`} title={r.top}>{r.top || '—'}</td>
-                        <td className={`${td} text-right font-mono ${r.rcaOpen ? 'font-bold text-amber-700' : 'text-slate-500'}`}>{r.rcaOpen}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -155,7 +155,7 @@ export default function ManpowerSysPage() {
             </table>
           </div>
           {isAdmin && matrix && <button type="button" disabled={busy} className="inline-flex h-10 w-fit items-center gap-1.5 rounded-lg bg-dixon-navy px-4 font-bold text-white" onClick={async () => { setBusy(true); try { await api.saveKpiMaster('operators', matrix); await loadKpiSetup(); setMatrix(null); setMsg('Skill matrix saved.'); } catch (x) { setMsg(`Not saved: ${x.message}`); } finally { setBusy(false); } }}><Save size={16} aria-hidden /> Save skill matrix</button>}
-          <p className="text-fs-12 text-slate-500">{isAdmin ? 'Click a cell to mark who is trained for a station, then save.' : 'The admin keeps the skill matrix.'} Operators and stations: KPI setup.</p>
+
         </div>
       )}
     </div>

@@ -343,7 +343,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                   {!mList.length ? <Empty text="No model matches the filters." /> : (
                   <div className="lp-pd-modtable max-h-[420px] overflow-auto">
                     <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label="Performance models table">
-                      <thead className="sticky top-0"><tr>{['Line', 'Company', 'Model', 'Std', 'Actual', 'Var.', 'Target', 'Actual Qty', 'Achieved', 'Time lost'].map((h, i) => <th key={h} className={`${th} ${i > 2 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+                      <thead className="sticky top-0 z-10"><tr>{['Line', 'Company', 'Model', 'Std', 'Actual', 'Var.', 'Target', 'Actual Qty', 'Achieved', 'Time lost'].map((h, i) => <th key={h} className={`${th} ${i > 2 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
                       <tbody>
                         {mList.map((m) => (
                           <tr key={m.key} className={`cursor-pointer hover:bg-blue-50 ${m.few ? 'text-slate-500' : ''}`} title="Open the model hour by hour" onClick={() => setMdl(m)}>

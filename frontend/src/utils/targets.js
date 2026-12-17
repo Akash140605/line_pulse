@@ -83,7 +83,9 @@ export function buildTargetDay({ hours, shift, targets, nowMin = null, fallbackC
     const share = own[i].total > 0 ? own[i].covered / own[i].total : 1;
     // 08-12-2026 (plant): 08:00–09:00 never has a target (even when a morning entry starts the shift earlier) — no plan
     // shown ("—"), its pieces are counted but not compared (as the pieces of a model without a target)
-    const noTgtHour = h < FIRST_TARGET_HOUR;
+    // 17-12-2026 (plant: "plan target qty mein run time se jo qty aa rahi hai woh dikhao, sab sahi rahe"): an hour before 09:00
+    // that is inside the shift of the Morning entry (opened before 09:00) is run time, so it has its target; before the shift: none
+    const noTgtHour = h < FIRST_TARGET_HOUR && !(fullSec > 0);
     const noTgtQty = noTgtHour ? qty : own[i].total > 0 ? Math.min(qty, Math.round(qty * (1 - share))) : 0;
     const tgtQty = qty - noTgtQty;
     const noTgtModels = (r.models || []).filter((m) => (Number(m.quantity ?? m.qty) || 0) > 0 && !targetOf(targets, m.mmId)).map((m) => m.model).filter(Boolean);

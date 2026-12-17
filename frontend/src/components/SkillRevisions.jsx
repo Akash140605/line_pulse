@@ -75,7 +75,7 @@ export default function SkillRevisions({ doc, m, mid }) {
       <div className="grid gap-2" style={{ gridTemplateColumns: 'minmax(0, 2.2fr) minmax(0, 1fr)' }}>
         <div className="overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm" style={{ maxHeight: 560 }}>
           <table className="w-full border-collapse" data-testid="skill-rev-table">
-            <thead className="sticky top-0"><tr>{['When', 'Person', 'Change', 'What', 'From', 'To', 'By'].map((h) => <th key={h} className={th} style={{ textTransform: 'none' }}>{h}</th>)}</tr></thead>
+            <thead className="sticky top-0 z-10"><tr>{['When', 'Person', 'Change', 'What', 'From', 'To', 'By'].map((h) => <th key={h} className={th} style={{ textTransform: 'none' }}>{h}</th>)}</tr></thead>
             <tbody>
               {shown.slice(0, 1500).map((c, i) => {
                 const K = KIND[c.kind] || KIND.field; const I = K.icon;

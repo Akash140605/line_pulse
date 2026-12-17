@@ -83,3 +83,20 @@ describe('closed day: hours after the Morning entry close up to the last scan ar
     expect(run(late, 20 * 60 + 20).shiftUsed.end).toBe('18:00');
   });
 });
+
+// 17-12-2026 (plant: "plan target qty mein run time se jo qty aa rahi hai woh dikhao"): an hour before 09:00 inside the shift
+describe('shift opened before 09:00: that hour is run time with its target', () => {
+  const run = (open) => oleDayLines({ lines: [line([['2026-12-08', 8, 1, 90, 0, 0, 8 * 3600 + 30 * 60, 8 * 3600 + 59 * 60], ['2026-12-08', 9, 1, 180, 0, 0, 9 * 3600, 9 * 3600 + 59 * 60 + 50]])], settings: { 1: { shift, targets: { 1: { cycle: 20 } } } }, setups: { '2026-12-08|1': { start: open, end: '10:00' } }, date: '2026-12-08', ids: ['1'] })['1'];
+  it('08:30 open: 08:30–09:00 has a target (90 at 20 s) and no extra qty', () => {
+    const L = run('08:30');
+    const h8 = L.rows.find((r) => r.hour === 8);
+    expect(Math.round(h8.planQty)).toBe(90);
+    expect(L.total.freeQty || 0).toBe(0);
+    expect(Math.round(L.total.planQty)).toBe(270);
+  });
+  it('09:00 open: the 08 o\'clock pieces stay extra (no target)', () => {
+    const L = run('09:00');
+    expect(L.rows.find((r) => r.hour === 8).planQty || 0).toBe(0);
+    expect(L.total.freeQty).toBe(90);
+  });
+});

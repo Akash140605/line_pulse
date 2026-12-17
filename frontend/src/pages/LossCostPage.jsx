@@ -152,7 +152,7 @@ function CopqView({ X, group, periodText }) {
         {big('Cost per piece made', tot.made ? `₹ ${(tot.rs / tot.made).toFixed(2)}` : '—', 'COPQ ÷ qty made', '#7C3AED')}
       </section>
       <section className={card} aria-label="COPQ line by line">
-        <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">COPQ · line by line <span className="ml-2 text-fs-12 font-semibold text-slate-500" style={{ textTransform: 'none' }}>click a line for its days</span></h3>
+        <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">COPQ · line by line</h3>
         <table className="w-full border-collapse text-fs-13" data-testid="lc-copq-table">
           <thead><tr>{['Line', 'Made', 'Reworked', 'Rework %', 'Q %', 'COPQ ₹'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : 'text-left'}`} style={{ textTransform: 'none' }}>{h}</th>)}</tr></thead>
           <tbody>
@@ -259,7 +259,7 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
       {isAdmin && showRates && <Rates cost={rates} rate={hpr.rate ?? 65} ids={IDS} onSaved={(c) => setRates(c)} />}
       {!X ? <PageLoader label="Reading the period" /> : copq ? <CopqView X={X} group={group} periodText={periodText} /> : (
         <div ref={bodyRef} className="flex flex-col gap-2">
-          {X.frozen && <div role="status" data-testid="lc-frozen" className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-1.5 text-fs-13 font-semibold text-sky-900">Standard manpower — {IDS.filter((l) => X.frozen[l] > 0).map((l) => `Line ${l}: ${X.frozen[l]}`).join(' · ')}. Every loss and UPPH figure uses these head counts (not the Morning entry){isAdmin ? ' — change or switch off in Rates.' : '.'}</div>}
+          {/* 17-12-2026 (plant: "yeh jo extra text, sb remove karo"): no standard-manpower note */}
           {(t.noMpMin > 0 || t.estMin > 0) && (
             <div role="status" data-testid="lc-nomp" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-fs-13 font-semibold text-amber-900">
               {t.estMin > 0 && <span>{hrs(t.estMin)} of lost time is on days without a Morning entry — costed with the standard manpower ({IDS.filter((l) => X.stdMp?.[l]).map((l) => `L${l} ${X.stdMp[l]}`).join(' · ')}; marked "std."). </span>}
@@ -283,7 +283,7 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
           {mtab === 'sched' && <section className={card} aria-label="Schedule adherence"><ScheduleTab S={S} loading={!plans || !mAt} /></section>}
           {mtab === 'pl' && <>
           <section className={card} aria-label="Profit and loss matrix line by line">
-              <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">Profit &amp; loss matrix · line × kind <span className="ml-2 text-fs-12 font-bold"><span style={{ color: '#047857' }}>Profit</span> · <span style={{ color: '#B91C1C' }}>Loss</span></span> <span className="ml-2 text-fs-12 font-semibold text-slate-500">click a line for its day-by-day calculation</span></h3>
+              <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">Profit &amp; loss matrix · line × kind</h3>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-13" data-testid="lc-matrix">
                   <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-right`}>OLE</th><th className={`${th} text-right`}>A %</th><th className={`${th} text-right`}>P %</th><th className={`${th} text-right`}>Q %</th><th className={`${th} text-right`} title="Target qty ÷ man-hours (manpower × hours planned)">Tgt UPPH</th><th className={`${th} text-right`} title="Qty made ÷ man-hours">Ach UPPH</th><th className={`${th} text-right`}>Availability Profit/Loss ₹</th><th className={`${th} text-right`}>Performance Profit/Loss ₹</th><th className={`${th} text-right`}>Quality Profit/Loss ₹</th><th className={`${th} text-right`}>Profit / Loss</th><th className={`${th} text-right`} title="The standard manpower of the line (Rates) — the ₹ of this page use it; the actual punched is on the Manpower tab">Std manpower</th></tr></thead>
@@ -413,7 +413,7 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
             </div>
           </section>
           <section className={card} aria-label="How the loss is calculated" data-testid="lc-calc">
-            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">How it is calculated <span className="ml-2 text-fs-12 font-semibold text-slate-500">₹ {nf(X.rate)} per man-hour · rework ₹ {nf(X.reworkRs)} one · day by day, added up</span></h3>
+            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">How it is calculated</h3>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-fs-13">
                 <thead><tr><th className={`${th} text-left`}>Line</th><th className={`${th} text-left`}>Availability = idle min ÷ 60 × manpower × ₹</th><th className={`${th} text-left`}>Performance = run hours × (1 − P) × manpower × ₹</th><th className={`${th} text-left`}>Quality = rework × ₹/qty</th><th className={`${th} text-left`}>Time loss = Availability + Performance</th></tr></thead>

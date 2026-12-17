@@ -246,7 +246,7 @@ export default function CapaTrackerPage({ isAdmin = false, myDept = '' }) {
               {!days.length ? <p className="text-fs-13 text-slate-600">Nothing in this month.</p> : (
                 <div className="overflow-auto" style={{ maxHeight: 420 }}>
                   <table className="w-full border-collapse text-fs-13 tabular-nums" data-testid="ct-days">
-                    <thead className="sticky top-0"><tr><th className={th}>Day</th>{lines.map((l) => <th key={l} className={`${th} text-center`}>Line {l}</th>)}</tr></thead>
+                    <thead className="sticky top-0 z-10"><tr><th className={th}>Day</th>{lines.map((l) => <th key={l} className={`${th} text-center`}>Line {l}</th>)}</tr></thead>
                     <tbody>
                       {days.map((d) => (
                         <tr key={d}>

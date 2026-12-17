@@ -124,7 +124,7 @@ export default function BudgetPage() {
             <select value={sort} onChange={(e) => setSort(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Order">
               <option value="sheet">Sheet order</option><option value="total">Highest ₹ first</option><option value="hc">Most people first</option>
             </select>
-            <span className="text-fs-12 text-slate-500">Click a department to change its people and rates.</span>
+
             <button type="button" onClick={() => { const d = newDept(B); edit((x) => { x.depts.push(d); }); setOpen(d.id); setQ(''); }} className="ml-auto inline-flex h-9 items-center gap-1 rounded-md px-3 text-fs-13 font-bold text-white" style={{ background: '#16A34A' }} data-testid="budget-add"><Plus size={14} /> Add department</button>
           </div>
           <div className="overflow-x-auto">

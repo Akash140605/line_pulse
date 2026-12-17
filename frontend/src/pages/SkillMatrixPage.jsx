@@ -156,7 +156,7 @@ export default function SkillMatrixPage() {
               {['all', ...LINES.map(String), ...(lineCount('none') ? ['none'] : [])].map((l) => <button key={l} type="button" aria-pressed={lnF === l} onClick={() => setLnF(l)} data-testid={`skill-line-${l}`}
                 className="h-8 rounded-lg border px-3 text-fs-12 font-bold" style={lnF === l ? { background: '#1F3864', color: '#fff', borderColor: '#1F3864' } : { background: '#fff', color: '#334155', borderColor: '#CBD5E1' }}>
                 {l === 'all' ? `All lines · ${(m?.emps || []).length}` : l === 'none' ? `Line not set · ${lineCount('none')}` : `Line ${l} · ${lineCount(l)}`}</button>)}
-              {lineCount('none') > 0 && canEdit && <span className="text-fs-11 text-slate-500">· set the line of a person: click the name → Line</span>}
+
             </div>
             <label style={{ minWidth: 170 }}><span className={lbl}>Search person / stage</span><input value={q} onChange={(e) => setQ(e.target.value)} className={inp} aria-label="Search" /></label>
             <div className="flex flex-wrap gap-1" role="group" aria-label="Level filter">{[['all', 'All'], ...LEVELS.map((l) => [l, l]), ['gap', 'With a gap']].map(([k, l]) => <button key={k} type="button" aria-pressed={lvF === k} onClick={() => setLvF(k)} data-testid={`skill-f-${k}`}

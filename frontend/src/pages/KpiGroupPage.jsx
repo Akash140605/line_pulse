@@ -340,7 +340,7 @@ export default function KpiGroupPage({ page }) {
           </div>
           {allColls.length > 0 && (
             <section id="kpi-entries" aria-label="Entries" className="scroll-mt-28 flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-              <h3 className="text-fs-16 font-extrabold uppercase tracking-wide text-[#1F3864]">Entries <span className="ml-1 text-fs-12 font-semibold normal-case tracking-normal text-slate-500">every entry list of {G.name} in one place · each feeds the KPIs named on it</span></h3>
+              <h3 className="text-fs-16 font-extrabold uppercase tracking-wide text-[#1F3864]">Entries</h3>
               {allColls.map((c) => (
                 <div key={c} id={`kpi-entry-${c}`} className="scroll-mt-28 flex flex-col gap-1">
                   <div className="flex flex-wrap gap-1.5 text-fs-12 font-bold text-slate-500">Feeds: {kpis.filter((k) => k.colls.includes(c)).map((k) => <button key={k.id} type="button" onClick={() => go(`kpi-${k.id}`)} className="rounded-full bg-white px-2 py-0.5 text-[#1F4E79] ring-1 ring-slate-200 hover:bg-blue-50">{k.no}. {k.name}</button>)}</div>

@@ -157,7 +157,7 @@ export default function ActivityLog({ user: userIn = '', onUser = null }) {
       </section>
 
       <section className={`${card} p-3 sm:p-4`} aria-label="Activity by login">
-        <h4 className="text-fs-15 font-extrabold text-slate-900">By login <span className="text-fs-12 font-semibold normal-case text-slate-500">— {dmy(from)} to {dmy(to)}; click a login to see only its activity</span></h4>
+        <h4 className="text-fs-15 font-extrabold text-slate-900">By login</h4>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label="Logins and their activity">
             <thead><tr className="bg-[#1F3864] text-fs-12 text-white">{['Login', 'Role', 'Logins', 'Last login', 'Changes', 'Refused', 'Failed logins', 'Pages opened', 'Last seen', 'PCs (IP)'].map((x) => <th key={x} className={th}>{x}</th>)}</tr></thead>

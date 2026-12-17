@@ -212,7 +212,7 @@ export default function RoadmapTracker({ items, today, meta, onSave, onActions, 
         <div className="flex flex-wrap items-center gap-3 text-fs-11 text-slate-600">
           {[['Phase', BAR.phase], ['Plan', BAR.plan], ['Actual (on time)', BAR.done], ['Actual (late)', BAR.late], ['Today', BAR.today], ['Sunday / holiday', BAR.off]].map(([l, c]) => (
             <span key={l} className="inline-flex items-center gap-1"><i style={{ width: 18, height: 10, background: c, border: '1px solid #9AA5B4', display: 'inline-block' }} />{l}</span>))}
-          <span className="text-slate-400">· click a date or % to change it · a remark saves when you leave its box</span>
+
         </div>
         <ActionItems actions={meta?.actions} onSave={onActions} busy={busy} today={today} />
       </div>

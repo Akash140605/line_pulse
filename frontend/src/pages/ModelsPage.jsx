@@ -92,7 +92,7 @@ function AllLinesModels({ rows, loading, range, q, setQ, children }) {
       </div>
       <div className="overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm" style={{ maxHeight: 'calc(100vh - 260px)' }} data-testid="models-all-table">
         <table className="w-full border-collapse text-fs-13">
-          <thead className="sticky top-0"><tr>{[['#', 'r'], ['Line', 'l'], ['Company', 'l'], ['Model', 'l'], ['Qty', 'r'], ['Contribution', 'r'], ['Avg cycle', 'r']].map(([h, al]) => <th key={h} className={`px-2 py-1.5 text-fs-12 font-bold ${al === 'r' ? 'text-right' : 'text-left'}`} style={{ background: '#1F3864', color: '#fff', textTransform: 'none' }}>{h}</th>)}</tr></thead>
+          <thead className="sticky top-0 z-10"><tr>{[['#', 'r'], ['Line', 'l'], ['Company', 'l'], ['Model', 'l'], ['Qty', 'r'], ['Contribution', 'r'], ['Avg cycle', 'r']].map(([h, al]) => <th key={h} className={`px-2 py-1.5 text-fs-12 font-bold ${al === 'r' ? 'text-right' : 'text-left'}`} style={{ background: '#1F3864', color: '#fff', textTransform: 'none' }}>{h}</th>)}</tr></thead>
           <tbody>
             {loading && !rows.length && <tr><td colSpan={7} className="px-2 py-3 text-slate-500">Reading every line…</td></tr>}
             {shown.map((r, i) => (
@@ -323,7 +323,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
       <Card title={`Model-wise qty · ${lineLabel}`} sub={`${rows.length} models · ${n0(totals.qty ?? rows.reduce((x, r) => x + (r.qty || 0), 0))} qty · ${dmy(a.startDate)}${a.endDate !== a.startDate ? ` to ${dmy(a.endDate)}` : ''}`}>
         <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 320 }} data-testid="models-qty-table">
           <table className="w-full border-collapse text-fs-13">
-            <thead className="sticky top-0"><tr>{[['#', 'r'], ['Line', 'l'], ['Company', 'l'], ['Model', 'l'], ['Qty', 'r'], ['Contribution', 'r'], ['Avg cycle', 'r']].map(([h, al]) => <th key={h} className={`border-b border-slate-300 px-2 py-1.5 text-fs-12 font-bold ${al === 'r' ? 'text-right' : 'text-left'}`} style={{ background: '#1F3864', color: '#fff', textTransform: 'none' }}>{h}</th>)}</tr></thead>
+            <thead className="sticky top-0 z-10"><tr>{[['#', 'r'], ['Line', 'l'], ['Company', 'l'], ['Model', 'l'], ['Qty', 'r'], ['Contribution', 'r'], ['Avg cycle', 'r']].map(([h, al]) => <th key={h} className={`border-b border-slate-300 px-2 py-1.5 text-fs-12 font-bold ${al === 'r' ? 'text-right' : 'text-left'}`} style={{ background: '#1F3864', color: '#fff', textTransform: 'none' }}>{h}</th>)}</tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.mmId} className={i % 2 ? 'bg-slate-50' : 'bg-white'}>

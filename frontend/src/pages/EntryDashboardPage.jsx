@@ -253,7 +253,7 @@ function EntryStatus({ IDS, range, today, D, settings, onOpen, canOpen }) {
           </table>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-fs-12 font-semibold text-slate-600" aria-label="Legend">
             {Object.entries(ST).map(([k, v]) => <span key={k} className="inline-flex items-center gap-1"><i aria-hidden className="inline-block h-3 w-3 rounded-sm border border-slate-300" style={{ background: v.bg }} />{v.t}</span>)}
-            <span>· L = Loss entry, Q = Quality entry{can ? ' · click an hour to open it' : ''}</span>
+            <span>· L = Loss entry, Q = Quality entry</span>
           </div>
         </div>
       ) : (

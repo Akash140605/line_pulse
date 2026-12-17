@@ -253,7 +253,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
             )}
 
             {/* line by line */}
-            <section className={`${card} lp-ad-lines`} aria-label={`${name} line by line`}>
+            <section className={`${card} lp-ad-lines`} aria-label={`${name} line by line`} style={isA ? { gridArea: 'lines-start / lines-start / models-end / lines-end', maxHeight: 'none' } : undefined}>{/* 17-12-2026 (plant: "isko pure par achhe se kar do"): on Availability the line table fills the right column (no models card under it) */}
               <Title>Line by line</Title>
               <div className="overflow-x-auto">
                 {isA ? (

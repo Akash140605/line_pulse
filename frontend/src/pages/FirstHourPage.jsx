@@ -58,12 +58,12 @@ export default function FirstHourPage() {
   const achCls = (a) => (a == null ? 'text-slate-400' : a >= 100 ? 'text-emerald-700' : a >= 85 ? 'text-amber-700' : 'text-red-700');
   const bodyRef = useRef(null);
   const periodText = range.start === range.end ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
-  const dates = F ? Object.keys(F).filter((d) => d >= range.start && d <= range.end).sort((a, b) => (a < b ? 1 : -1)) : [];
+  const dates = F ? Object.keys(F).filter((d) => d >= range.start && d <= range.end).sort() : [];   // 17-12-2026 (plant: "starting date ke according, upar start date"): oldest day first
   const H = HOURS.filter(([h]) => shownH.includes(h));
   const val = (d, l, h) => F?.[d]?.[l]?.[h] ?? 0;
   const sumL = (l, h) => dates.reduce((a, d) => a + val(d, l, h), 0);
   const days = (l) => dates.filter((d) => H.some(([h]) => val(d, l, h) > 0)).length;
-  const latest = dates[0] || null;
+  const latest = dates[dates.length - 1] || null;
   const has9 = showTgt && H.some(([h]) => h === 9);
   const sumT = (l) => dates.reduce((a, d) => a + (tg(d, l) || 0), 0);
   const sumQT = (l) => dates.reduce((a, d) => a + (tg(d, l) ? val(d, l, 9) : 0), 0);   // pieces of the days with a target
@@ -112,28 +112,7 @@ export default function FirstHourPage() {
             </section>
           )}
           {/* 17-12-2026 (plant: "day by day hata do, bhara bhara lage, achhe se view"): each line's period at a glance + a chart */}
-          {dates.length > 0 && (
-            <section className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }} aria-label="First hours in the period" data-testid="fh-sum">
-              {IDS.map((l) => (
-                <div key={l} className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm" style={{ borderTop: `4px solid ${LINE_COLOR[l] || '#1F3864'}` }}>
-                  <div className="flex items-baseline justify-between"><span className="text-fs-16 font-extrabold text-dixon-navy">Line {l}</span><span className="text-fs-12 font-semibold text-slate-500">{days(l)} {days(l) === 1 ? 'day' : 'days'}</span></div>
-                  <div className="mt-1 grid gap-2" style={{ gridTemplateColumns: `repeat(${H.length}, minmax(0, 1fr))` }}>
-                    {H.map(([h, label]) => { const v = dates.map((d) => val(d, l, h)).filter((x) => x > 0); return (
-                      <div key={h} className="rounded-lg bg-slate-50 px-2 py-1.5 text-center">
-                        <div className="text-fs-12 font-bold text-slate-500">{label}</div>
-                        <div className="font-mono font-extrabold tabular-nums text-slate-900" style={{ fontSize: 30, lineHeight: 1.15 }}>{days(l) ? nf(Math.round(sumL(l, h) / days(l))) : '—'}</div>
-                        <div className="text-fs-11 font-semibold text-slate-500">average a day</div>
-                        <div className="mt-1 flex justify-center gap-3 text-fs-12 font-semibold text-slate-600">
-                          <span>Best <b className="font-mono text-emerald-700">{v.length ? nf(Math.max(...v)) : '—'}</b></span>
-                          <span>Lowest <b className="font-mono text-red-700">{v.length ? nf(Math.min(...v)) : '—'}</b></span>
-                          <span>Total <b className="font-mono text-slate-800">{nf(sumL(l, h))}</b></span>
-                        </div>
-                      </div>); })}
-                  </div>
-                </div>
-              ))}
-            </section>
-          )}
+          {/* 17-12-2026 (plant: "isko hata do"): no line summary cards — the calendar and the table */}
           {/* 17-12-2026 (plant: "isko calendar ke form mein do"): the period as a calendar — each day, each line: 09–10 and the extra before 09 */}
           {dates.length > 0 && (() => {
             const wdOf = (d) => (new Date(`${d}T00:00:00`).getDay() + 6) % 7;

@@ -1282,13 +1282,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     { k: 'var', label: 'Var.', right: true, render: (r) => varCell(r.var) },
                     { k: 'lost', label: 'Time Lost', right: true, render: (r) => lostCell(r.lostMin) },
                     { k: 'others', label: 'Other Models In The Hour', render: (r) => modelsCell(r.others, 'qty', 2, co) }]}
-                    total={{ date: 'Total', qty: nf(q), target: m.target == null ? '—' : nf(m.target), ach: m.target ? achChip(q / m.target) : '—',   /* 08–09 pieces counted */ std: secText(sQ ? sS / sQ : null), act: (() => {
-                      // 15-12-2026 (plant testing #15): the Total row shows the average of the hours' Actual CT (as the plant adds it up);
-                      // the overall cycle (all the time ÷ all the pieces) under it
-                      const hv = hs.map((h) => h.act).filter((v) => v != null && Number.isFinite(v));
-                      const avg = hv.length ? hv.reduce((a, v) => a + v, 0) / hv.length : null;
-                      return <span title={`Average of the ${hv.length} hours: ${secText(avg)} · overall (time ÷ qty): ${secText(aQ ? aS / aQ : null)}`}>{secText(avg)}<span className="block text-fs-11 font-normal text-slate-500">overall {secText(aQ ? aS / aQ : null)}</span></span>;
-                    })(), lost: lostCell(lost) }} />}
+                    total={{ date: 'Total', qty: nf(q), target: m.target == null ? '—' : nf(m.target), ach: m.target ? achChip(q / m.target) : '—',   /* 08–09 pieces counted */ std: secText(sQ ? sS / sQ : null), act: secText(aQ ? aS / aQ : null), /* 17-12-2026 (plant: "actual mein do kyun, CT ek hi rakho"): one Actual CT — all the time ÷ all the pieces, as the row above */ lost: lostCell(lost) }} />}
               </Window>
             );
           })()}

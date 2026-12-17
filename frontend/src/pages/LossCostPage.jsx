@@ -405,12 +405,7 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
                   </div>);
               })}
             </div>
-            {/* 02-12-2026 (plant): the total at the bottom */}
-            <div className="mt-2 flex items-center justify-between gap-3 rounded-lg px-3 py-2 font-extrabold" style={{ background: '#EAF2FB', color: '#1F3864', border: '1px solid #BFD3EA' }} data-testid="lc-tree-total">
-              <span>Total</span>
-              <span className="ml-auto font-mono" title="Lost time: idle time + the time lost while running (minus: made up). The reworked qty are counted under Quality.">{hrs(t.idleMin + (t.perfMin || 0))}</span>
-              <span className="font-mono" style={{ minWidth: 110, textAlign: 'right' }}>{pl(t.lossRs)}</span>
-            </div>
+            {/* 17-12-2026 (plant: "remove Total line on this area"): no total row under the three boxes */}
           </section>
           <section className={card} aria-label="How the loss is calculated" data-testid="lc-calc">
             <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">How it is calculated</h3>

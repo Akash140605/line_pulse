@@ -370,6 +370,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
   const [to, setTo] = useState(sRange ? (sR.end > today ? today : sR.end) : today);
   const putRange = (a, b) => { let x = a > today ? today : a, y = b > today ? today : b; if (x > y) [x, y] = [y, x]; if (addDaysYmd(y, -(MAX_RANGE - 1)) > x) x = addDaysYmd(y, -(MAX_RANGE - 1)); setFrom(x); setTo(y); };
   const wantOpen = useRef(null);   // a row chosen in the Range view: its RCA form opens when that day is on the sheet
+  const backTo = useRef(null);     // 17-12-2026: the list it was opened from (back to it when the form closes)
   // 17-12-2026: All lines too (as Plant Efficiency) — the days' rows of every line, a row opens its line's sheet
   // 17-12-2026 (plant: "by default Line 1 & 2 khule, par top 5"): opens on all lines (a row opened from elsewhere: its line)
   const [line, setLine] = useState(hand?.line && IDS.includes(String(hand.line)) ? String(hand.line) : IDS.length > 1 ? 'all' : IDS[0] || '1');
@@ -454,6 +455,15 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
   const [openK, setOpenK] = useState(() => new Set());   // 30-11-2026: the rows whose RCA form is open (the table above stays as the summary)
   useEffect(() => { setOpenK(new Set()); }, [date, line, kind]);
   useEffect(() => { const k = wantOpen.current; if (k && mode === 'day' && f[k]) { wantOpen.current = null; setOpenK(new Set([k])); } }, [f, mode]);
+  // 17-12-2026 (plant: "jab hum open karte hain to yeh switch hokar aisa ho jata hai"): a row opened from the list (Month /
+  // Range / all lines) goes back to that list when its RCA form is closed — same lines, same period
+  const closeForm = () => {
+    setOpenK(new Set());
+    const b = backTo.current; backTo.current = null;
+    if (!b) return;
+    setLine(b.line); setAll(b.all);
+    if (b.mode === 'range') { setFrom(b.from); setTo(b.to); setMode('range'); } else setMode(b.mode);
+  };
   const toggleOpen = (k) => setOpenK((o) => (o.has(k) ? new Set() : new Set([k])));   // one form at a time, in a pop-up over the table
   // 30-11-2026: the CAPA form as PDF (the register's form) — one saved RCA, or all saved ones of the day
   const { ui: uiSet } = useUiSettings();
@@ -567,7 +577,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
 
       <div ref={bodyRef} className="flex flex-col gap-3">
         {many && <RangeView kind={kind} line={line} IDS={IDS} settings={settings} today={today} from={mode === 'range' ? from : date} to={mode === 'range' ? to : date} top5={!all} dept={dept} view={kind === 'idle' && view === 'stage' ? 'day' : view}
-          onOpen={(d, k, ln) => { wantOpen.current = k; setAll(true); setDate(d); if (ln) setLine(String(ln)); setMode('day'); }} />}
+          onOpen={(d, k, ln) => { backTo.current = { mode, from, to, line, all }; wantOpen.current = k; setAll(true); setDate(d); if (ln) setLine(String(ln)); setMode('day'); }} />}
         {!many && (<>
         <section className={card} aria-label="Sheet head">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -628,7 +638,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
             {/* 30-11-2026: the form of the row opens as a pop-up over the table (the summary stays where it is) */}
             {/* 01-12-2026: drawn on the page body — inside the page a moving / clipped parent cut the pop-up to the table's height */}
             {openK.size > 0 && createPortal(
-            <div className="no-print" role="dialog" aria-modal="true" aria-label="RCA form" data-testid="capa-popup" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpenK(new Set()); }}
+            <div className="no-print" role="dialog" aria-modal="true" aria-label="RCA form" data-testid="capa-popup" onMouseDown={(e) => { if (e.target === e.currentTarget) closeForm(); }}
               style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(15,23,42,.5)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '6vh 16px 16px', overflowY: 'auto' }}>
               <div style={{ width: 'min(1180px, 100%)' }}>
             {top.map((t, i) => {
@@ -725,7 +735,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
                   </div>}
                   <button type="button" disabled={busy || !dirty.length} onClick={save} data-testid="capa-popup-save" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-800 px-4 text-fs-14 font-bold text-white hover:bg-blue-900 disabled:opacity-50"><Save size={16} /> Save</button>
                   {msg && <span role="status" className={`text-fs-13 font-semibold ${msg.bad ? 'text-red-700' : 'text-emerald-700'}`}>{msg.text}</span>}
-                  <button type="button" onClick={() => setOpenK(new Set())} data-testid="capa-popup-close" className="ml-auto h-9 rounded-lg border border-slate-300 bg-white px-4 text-fs-14 font-bold text-slate-700 hover:bg-slate-100">Close</button>
+                  <button type="button" onClick={closeForm} data-testid="capa-popup-close" className="ml-auto h-9 rounded-lg border border-slate-300 bg-white px-4 text-fs-14 font-bold text-slate-700 hover:bg-slate-100">Close</button>
                 </div>
               </div>
             </div>, document.body)}

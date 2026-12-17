@@ -33,3 +33,28 @@ describe('daily capa dashboard', () => {
     expect(R[0]).toMatchObject({ reason: 'Drain cap leak', days: 2, value: 5, open: 2 });
   });
 });
+
+describe('daily capa dashboard — RCA', () => {
+  const rca2 = { '2026-12-15|1|rework|Drain cap leak': { dept: 'Moulding', cat: 'Material', whys: ['a', 'b', 'c'], rootCause: 'supplier', action: 'NCR', status: 'closed' } };
+  const { points } = capaPoints({ days, kind: 'rework', ids: ['1', '2'], rca: rca2, today: '2026-12-17' });
+  it('by line, 6M and how complete the RCAs are', async () => {
+    const { capaByLine, capaByCat, capaRcaQuality } = await import('../src/utils/capaDash');
+    expect(capaByLine(points).map((l) => [l.line, l.n, l.closed])).toEqual([['1', 3, 1], ['2', 1, 0]]);
+    const C = capaByCat(points);
+    expect(C.find((c) => c.cat === 'Material')).toMatchObject({ written: 1, closed: 1 });
+    expect(C.reduce((a, c) => a + c.n, 0)).toBe(4);
+    expect(capaRcaQuality(points)).toEqual({ n: 4, whys: 1, rootCause: 1, action: 1 });
+  });
+});
+
+describe('model change of 10 min or less: no RCA', () => {
+  it('no Daily CAPA point and no RCA needed; more than 10 min still needs one', async () => {
+    const { needsRca } = await import('../src/utils/ole');
+    const mc = [{ date: '2026-12-17', byLine: { 1: { rows: [row(9, 10, [], [{ reason: 'Model Change', min: 8 }, { reason: 'Material short', min: 5 }])] } } }];
+    expect(capaPoints({ days: mc, kind: 'idle', ids: ['1'] }).points.map((p) => p.reason)).toEqual(['Material short']);
+    const mc2 = [{ date: '2026-12-17', byLine: { 1: { rows: [row(9, 10, [], [{ reason: 'Model change', min: 7 }]), row(10, 10, [], [{ reason: 'Model change', min: 6 }])] } } }];
+    expect(capaPoints({ days: mc2, kind: 'idle', ids: ['1'] }).points.map((p) => [p.reason, p.value])).toEqual([['Model change', 13]]);
+    expect(needsRca({ date: '2026-12-17', kind: 'loss', reason: 'Model Change', value: 10 })).toBe(false);
+    expect(needsRca({ date: '2026-12-17', kind: 'loss', reason: 'Model Change', value: 11 })).toBe(true);
+  });
+});

@@ -2,7 +2,7 @@
  * Daily CAPA — the top reasons of one line and day (moved from pages/DailyCapaPage.jsx, 17-12-2026, so the sheet and the
  * Daily CAPA dashboard count the same points). kind 'rework': rework + rejection (pcs) · 'idle': loss + stop minutes.
  */
-import { normEntry } from './ole';
+import { normEntry, freeModelChange } from './ole';
 import { deptName } from './lossan';
 import { deptOfRow } from './deptRules';
 
@@ -38,6 +38,7 @@ export function topOf(rows, kind, limit = TOP) {
       }
     }
   }
-  return [...m.values()].sort((a, b) => b.value - a.value).slice(0, limit || undefined);
+  // 17-12-2026: a model change of 10 min or less in the day is no Daily CAPA point
+  return [...m.values()].filter((o) => !freeModelChange(o)).sort((a, b) => b.value - a.value).slice(0, limit || undefined);
 }
 

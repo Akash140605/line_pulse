@@ -17,7 +17,7 @@
  *   L1 the owner (1–2 days late) · L2 the department head (3–6) · L3 the plant head (7 or more).
  * Nothing here writes anything: the steps are read from the RCA record and the hourly loss entries.
  */
-import { normEntry, rcaKey, needsRca } from './ole';
+import { normEntry, rcaKey, needsRca, freeModelChange } from './ole';
 import { addDaysYmd } from './rcaEffect';
 
 export const VERIFY_AFTER = 7;    // days after the action
@@ -62,7 +62,7 @@ export function issuesFromEntries(entries, ids = null) {
       }
     }
   }
-  return [...m.values()];
+  return [...m.values()].filter((o) => !freeModelChange(o));   // 17-12-2026: model change ≤ 10 min of the day: no CAPA
 }
 
 /** the same reason on the same line, amount per day (for the verification and the watch) */

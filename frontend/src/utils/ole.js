@@ -458,7 +458,12 @@ export const rcaKey = (i) => `${i.date}|${i.line}|${i.kind}|${i.reason}`;
 // 23-11-2026: RCAs start from this day — older losses are no longer listed or counted as pending (their records stay saved)
 export let RCA_FROM = '2026-11-23';
 export const setRcaFrom = (d) => { RCA_FROM = d || ''; };   // tests
-export const needsRca = (i) => i.kind !== 'stop' && !(i.date && i.date < RCA_FROM);
+// 17-12-2026 (plant: "Model change ka rca na aaye bharna pade agar 10 minute ke andar hai"): a model change of a line and day
+// of 10 min or less is normal work — no RCA, no Daily CAPA point (more than 10 min: RCA as any loss)
+export const MODEL_CHANGE_FREE_MIN = 10;
+export const isModelChange = (reason) => /model\s*[-_]?\s*chang/i.test(String(reason || ''));
+export const freeModelChange = (i) => (i.kind === 'loss' || i.kind === 'stop') && isModelChange(i.reason) && i.value != null && Number(i.value) <= MODEL_CHANGE_FREE_MIN;
+export const needsRca = (i) => i.kind !== 'stop' && !(i.date && i.date < RCA_FROM) && !freeModelChange(i);
 
 /**
  * All issues of some line-days. days = [{ date, byLine: { line: { rows } } }] (oleRange) .

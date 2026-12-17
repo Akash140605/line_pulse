@@ -10,6 +10,7 @@
 import { topOf, TOP } from './capaTop';
 import { rcaStatus, qualityOf } from './ole';
 import { deptName } from './lossan';
+import { RCA_CATS, guessRcaCat } from './deptRules';
 
 const tidy = (s) => String(s ?? '').trim();
 export const RTY_MIN = 0.97;
@@ -18,12 +19,12 @@ export const RTY_MIN = 0.97;
 export function capaPoints({ days = [], kind = 'rework', ids = [], rca = {}, stations = [], today = '', top = TOP }) {
   const points = [], perDay = [];
   for (const d of days) {
-    const day = { date: d.date, points: 0, pending: 0, saved: 0, closed: 0, value: 0, made: 0, lowRty: 0 };
+    const day = { date: d.date, points: 0, pending: 0, saved: 0, closed: 0, value: 0, made: 0, lowRty: 0, lowLines: [] };
     for (const line of ids) {
       const rows = d.byLine?.[line]?.rows || [];
       if (!rows.length) continue;
       day.made += rows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
-      if (kind === 'rework') { const q = qualityOf(rows, stations); if (q?.rty != null && q.rty < RTY_MIN) day.lowRty += 1; }
+      if (kind === 'rework') { const q = qualityOf(rows, stations); if (q?.rty != null && q.rty < RTY_MIN) { day.lowRty += 1; day.lowLines.push(String(line)); } }
       for (const t of topOf(rows, kind, top)) {
         const key = `${d.date}|${line}|${t.kind}|${t.reason}`;
         const x = rca?.[key] || null;
@@ -33,6 +34,10 @@ export function capaPoints({ days = [], kind = 'rework', ids = [], rca = {}, sta
           key, date: d.date, line: String(line), kind: t.kind, reason: t.reason, value: t.value, dis: t.dis || 0,
           dept: deptName(x?.dept || t.dept) || 'No department', owner: tidy(x?.owner) || tidy(t.owner) || '',
           targetDate: x?.targetDate || '', st, overdue: st !== 'closed' && !!x?.targetDate && x.targetDate < today,
+          // 17-12-2026 (plant: "Daily CAPA dashboard mein RCA"): what the RCA says — 6M (written, else guessed), why-why, root cause, action
+          cat: tidy(x?.cat) || '', catGuess: tidy(x?.cat) || guessRcaCat(t.reason, x?.dept || t.dept) || 'Not set',
+          whys: (Array.isArray(x?.whys) ? x.whys : []).filter((w) => tidy(w)).length,
+          rootCause: tidy(x?.rootCause), action: tidy(x?.action),
         };
         points.push(p);
         day.points += 1; day[st] += 1; day.value += t.value;
@@ -75,7 +80,7 @@ export function capaByOwner(points) {
 }
 
 /** the reasons that come back: days seen, lines, total, open points */
-export function capaRepeats(points, min = 2) {
+export function capaRepeats(points, min = 2, byValue = false) {
   const m = new Map();
   for (const p of points) {
     const k = `${p.kind}|${p.reason.toLowerCase()}`;
@@ -85,5 +90,28 @@ export function capaRepeats(points, min = 2) {
     m.set(k, o);
   }
   return [...m.values()].map((o) => ({ ...o, days: o.dates.size, lines: [...o.lines].sort() }))
-    .filter((o) => o.days >= min).sort((a, b) => b.days - a.days || b.value - a.value);
+    .filter((o) => o.days >= min).sort((a, b) => (byValue ? b.value - a.value || b.days - a.days : b.days - a.days || b.value - a.value));
+}
+
+/** one row per line: totals + the days of the line with RTY under 97 % */
+export function capaByLine(points, perLineLowRty = {}) {
+  const m = new Map();
+  for (const p of points) { const a = m.get(p.line) || []; a.push(p); m.set(p.line, a); }
+  return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
+    .map(([line, ps]) => ({ line, ...capaTotals(ps), lowRty: perLineLowRty[line] || 0 }));
+}
+
+/** the 6M of the points (written on the RCA; a point without RCA counts under its guessed 6M, marked as not written) */
+export function capaByCat(points) {
+  return [...RCA_CATS, 'Not set'].map((c) => {
+    const ps = points.filter((p) => p.catGuess === c);
+    return { cat: c, n: ps.length, written: ps.filter((p) => p.cat === c).length, closed: ps.filter((p) => p.st === 'closed').length, value: ps.reduce((a, p) => a + p.value, 0) };
+  }).filter((x) => x.n);
+}
+
+/** how complete the RCAs are: why-why (3 at least), root cause, action written */
+export function capaRcaQuality(points, minWhy = 3) {
+  const n = points.length;
+  const c = (f) => points.filter(f).length;
+  return { n, whys: c((p) => p.whys >= minWhy), rootCause: c((p) => !!p.rootCause), action: c((p) => !!p.action) };
 }

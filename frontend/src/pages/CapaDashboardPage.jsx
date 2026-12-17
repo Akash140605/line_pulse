@@ -10,7 +10,7 @@ import { oleRange } from '../utils/ole';
 import { nf, dmy, useOleData, useOleLines, groupNameOf } from '../components/OleParts';
 import { exportPanel } from '../utils/domExcel';
 import { useSharedState } from '../utils/sharedFilter';
-import { capaPoints, capaTotals, capaByDept, capaByOwner, capaRepeats } from '../utils/capaDash';
+import { capaPoints, capaTotals, capaByDept, capaByOwner, capaRepeats, capaByLine, capaByCat, capaRcaQuality } from '../utils/capaDash';
 import { openPage } from '../components/NotificationBell';
 
 /**
@@ -63,7 +63,11 @@ export default function CapaDashboardPage() {
   const T = capaTotals(pts);
   const byDept = useMemo(() => capaByDept(all), [all]);
   const byOwner = capaByOwner(pts);
-  const repeats = capaRepeats(pts);
+  const repeats = capaRepeats(pts, 1, true);   // 17-12-2026: top reasons (most first), the days they came
+  const byLine = useMemo(() => { const low = {}; for (const d of P?.perDay || []) for (const l of d.lowLines || []) low[l] = (low[l] || 0) + 1; return capaByLine(pts, low); }, [pts, P]);
+  const byCat = capaByCat(pts);
+  const RQ = capaRcaQuality(pts);
+  const maxCat = Math.max(1, ...byCat.map((c) => c.n));
   const open = pts.filter((p) => p.st !== 'closed').sort((a, b) => (b.overdue - a.overdue) || String(a.date).localeCompare(String(b.date)));
   const chart = useMemo(() => {
     const m = new Map();
@@ -115,7 +119,7 @@ export default function CapaDashboardPage() {
           </section>
 
           {!all.length ? <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : 'idle time'} in {periodText}.</div> : (<>
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 560px), 1fr))' }}>
               <section className={card} aria-label="Daily CAPA day by day">
                 <H3>Day by day</H3>
                 <div className="h-[260px]">
@@ -133,6 +137,28 @@ export default function CapaDashboardPage() {
                   </ResponsiveContainer>
                 </div>
               </section>
+              <section className={card} aria-label="Daily CAPA by line">
+                <H3>Line</H3>
+                <table className="w-full border-collapse text-fs-13 tabular-nums" data-testid="cd-line">
+                  <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Line', 'Points', kind === 'idle' ? 'Idle time' : 'Rework', 'Pending', 'Saved', 'Closed', 'Overdue', 'Closure', ...(kind === 'rework' ? ['RTY < 97%'] : [])].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                  <tbody>{byLine.map((l) => (
+                    <tr key={l.line} onClick={() => setSel(sel === l.line ? 'all' : l.line)} className={`cursor-pointer text-center hover:bg-[#DDEBF7]/60 ${sel === l.line ? 'bg-[#DDEBF7]' : ''}`}>
+                      <td className={`${td} text-left font-bold`}>Line {l.line}</td>
+                      <td className={`${td} font-mono`}>{l.n}</td>
+                      <td className={`${td} font-mono`}>{val(l.value)}</td>
+                      <td className={`${td} font-mono ${l.pending ? 'font-bold text-red-700' : ''}`}>{l.pending}</td>
+                      <td className={`${td} font-mono ${l.saved ? 'text-amber-700' : ''}`}>{l.saved}</td>
+                      <td className={`${td} font-mono text-emerald-700`}>{l.closed}</td>
+                      <td className={`${td} font-mono ${l.overdue ? 'font-bold text-red-700' : ''}`}>{l.overdue}</td>
+                      <td className={`${td} font-mono font-bold`}>{pc(l.closure)}</td>
+                      {kind === 'rework' && <td className={`${td} font-mono ${l.lowRty ? 'font-bold text-red-700' : 'text-emerald-700'}`}>{l.lowRty}</td>}
+                    </tr>))}
+                  </tbody>
+                </table>
+              </section>
+            </div>
+
+            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 560px), 1fr))' }}>
               <section className={card} aria-label="Daily CAPA by department">
                 <H3>Department</H3>
                 <div className="overflow-x-auto">
@@ -153,11 +179,31 @@ export default function CapaDashboardPage() {
                   </table>
                 </div>
               </section>
+              <section className={card} aria-label="RCA 6M and completeness">
+                <H3>RCA — 6M</H3>
+                <div className="flex flex-col gap-1.5" data-testid="cd-cat">
+                  {byCat.map((c) => (
+                    <div key={c.cat} className="grid items-center gap-2 text-fs-13" style={{ gridTemplateColumns: '7.5rem minmax(0,1fr) 5.5rem' }} title={`${c.written} written on the RCA · ${c.closed} closed`}>
+                      <span className="font-semibold text-slate-700">{c.cat}</span>
+                      <div className="h-4 overflow-hidden rounded bg-slate-100"><div className="h-full rounded bg-[#1F4E79]" style={{ width: `${(c.n / maxCat) * 100}%` }} /></div>
+                      <span className="text-right font-mono"><b>{c.n}</b> <span className="text-fs-12 text-emerald-700">{c.closed}✓</span></span>
+                    </div>))}
+                </div>
+                <h4 className="mt-3 mb-1 text-fs-13 font-extrabold text-[#1F3864]">RCA filled</h4>
+                <div className="flex flex-col gap-1.5" data-testid="cd-rcaq">
+                  {[['Why-why (3)', RQ.whys], ['Root cause', RQ.rootCause], ['Action', RQ.action]].map(([n, v]) => (
+                    <div key={n} className="grid items-center gap-2 text-fs-13" style={{ gridTemplateColumns: '7.5rem minmax(0,1fr) 5.5rem' }}>
+                      <span className="font-semibold text-slate-700">{n}</span>
+                      <div className="h-4 overflow-hidden rounded bg-slate-100"><div className="h-full rounded" style={{ width: `${RQ.n ? (v / RQ.n) * 100 : 0}%`, background: RQ.n && v / RQ.n >= 0.9 ? '#2E7D32' : '#D98E04' }} /></div>
+                      <span className="text-right font-mono"><b>{v}</b>/{RQ.n}</span>
+                    </div>))}
+                </div>
+              </section>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 560px), 1fr))' }}>
               <section className={card} aria-label="Repeat reasons">
-                <H3>{kind === 'idle' ? 'Repeat reasons' : 'Repeat defects'}</H3>
+                <H3>{kind === 'idle' ? 'Top reasons' : 'Top defects'}</H3>
                 {!repeats.length ? <p className="text-fs-13 text-slate-500">None in this period.</p> : (
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-fs-13 tabular-nums" data-testid="cd-repeat">
@@ -166,7 +212,7 @@ export default function CapaDashboardPage() {
                         <tr key={`${r.kind}|${r.reason}`} className="text-center">
                           <td className={`${td} text-left font-bold`}>{r.reason}</td>
                           <td className={`${td} text-left`}>{r.dept}</td>
-                          <td className={`${td} font-mono font-bold text-red-700`}>{r.days}</td>
+                          <td className={`${td} font-mono ${r.days > 1 ? 'font-bold text-red-700' : ''}`}>{r.days}</td>
                           <td className={`${td} font-mono`}>{r.lines.join(', ')}</td>
                           <td className={`${td} font-mono`}>{val(r.value)}</td>
                           <td className={`${td} font-mono ${r.open ? 'font-bold text-red-700' : 'text-emerald-700'}`}>{r.open}</td>
@@ -200,7 +246,7 @@ export default function CapaDashboardPage() {
               {!open.length ? <p className="text-fs-13 font-semibold text-emerald-700">Every point closed.</p> : (
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-fs-13 tabular-nums" data-testid="cd-open">
-                    <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Date', 'Line', kind === 'idle' ? 'Reason' : 'Defect', 'Department', kind === 'idle' ? 'Idle time' : 'Rework', 'Owner', 'Target date', 'RCA', ''].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
+                    <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Date', 'Line', kind === 'idle' ? 'Reason' : 'Defect', 'Department', kind === 'idle' ? 'Idle time' : 'Rework', 'Root cause', 'Action', 'Owner', 'Target date', 'RCA', ''].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
                     <tbody>{open.slice(0, 30).map((p) => (
                       <tr key={p.key} className={`text-center ${p.overdue ? 'bg-red-50' : ''}`} data-testid="cd-open-row">
                         <td className={`${td} font-mono`}>{dmy(p.date)}</td>
@@ -208,6 +254,8 @@ export default function CapaDashboardPage() {
                         <td className={`${td} text-left font-bold`}>{p.reason}</td>
                         <td className={`${td} text-left`}>{p.dept}</td>
                         <td className={`${td} font-mono text-red-700`}>{val(p.value)}</td>
+                        <td className={`${td} max-w-[220px] text-left text-fs-12`}>{p.rootCause || '—'}</td>
+                        <td className={`${td} max-w-[220px] text-left text-fs-12`}>{p.action || '—'}</td>
                         <td className={`${td} text-left`}>{p.owner || '—'}</td>
                         <td className={`${td} font-mono ${p.overdue ? 'font-bold text-red-700' : ''}`}>{p.targetDate ? dmy(p.targetDate) : '—'}</td>
                         <td className={td}><span className={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-fs-11 font-bold ${ST[p.st][1]}`}>{p.overdue ? 'overdue' : ST[p.st][0]}</span></td>

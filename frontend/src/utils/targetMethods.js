@@ -210,6 +210,18 @@ function matchName(M, m) {
     if (b.length >= 5) hit = pickOf(M.list.filter((x) => okComp(x) && x.base.length >= 5 && (x.base === b || x.base.endsWith(b) || b.endsWith(x.base))), comp);
   }
   if (!hit && a.length >= 6) hit = pickOf(M.list.filter((x) => okComp(x) && x.a.length >= 6 && a.startsWith(x.a)), comp);
+  // 17-12-2026 (plant: "iski cycle time aa rahi thi" — WTT90UDXGTD on Line 2, master rows WTT90UDX/BKSSDG5GTD …): the model's family
+  // — the master rows of its company that start like it (8 letters at least, the longest such start) — when every row of the
+  // family has the same cycle time, that one (a family with different cycle times: no guess)
+  if (!hit && a.length >= 8) {
+    for (let n = a.length - 1; n >= 8 && !hit; n--) {
+      const fam = M.list.filter((x) => okComp(x) && x.a.startsWith(a.slice(0, n)));
+      if (!fam.length) continue;
+      const cyc = new Set(fam.map((x) => Number(x.r.cycle) || 0));
+      if (cyc.size === 1 && [...cyc][0] > 0) hit = { ...fam[0].r, viaFamily: a.slice(0, n) };
+      break;
+    }
+  }
   return hit || null;
 }
 /** The master row with a cycle time (Method D target) of a line model, or null. */

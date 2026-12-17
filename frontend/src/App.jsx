@@ -1150,6 +1150,8 @@ function ManagementView() {
               {page === 'reports' && <ReportsPage />}
               {page === 'rca' && <RcaPage myDept={me?.dept || ''} />}
               {page === 'daily' && <MorningEntryPage />}
+              {/* 17-12-2026 (plant: "PPC me plan dala, Assembly plan show nahi ho raha"): the page for a management login (PPC) */}
+              {page === 'asmplan' && <Suspense fallback={PAGE_FALLBACK}><AssemblyPlanPage /></Suspense>}
               {page === 'kpientry' && <KpiEntryPage />}
               {page === 'kpidash' && <KpiDashboardPage />}
               {page === 'rwkdash' && <ReworkDashboardPage />}

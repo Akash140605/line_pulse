@@ -4,7 +4,7 @@ import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
 import { PageLoader } from '../components/Loader';
 import { PeriodBar } from '../components/PeriodBar';
 import { serverToday } from '../utils/serverTime';
-import { nf, dmy, p2, useOleData, useOleLines, groupNameOf, DEFAULT_QUALITY } from '../components/OleParts';
+import { nf, dmy, p2, useOleData, useOleLines, groupNameOf, DEFAULT_QUALITY, stageTgt } from '../components/OleParts';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { oleRange, stationsFor } from '../utils/ole';
 import { reworkSheet, lineName, hourCol } from '../utils/reworkReport';
@@ -218,7 +218,7 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
           {/* 27-11-2026: "Why parts are reworked" taken off (as asked) — Top defects below opens every defect */}
 
           {pick && <PickDrawer pick={pick} sheet={sheet || []} onClose={() => setPick(null)} group={group} period={periodText} />}
-          {S && stage && <StageDrawer S={S} sheet={sheet || []} stations={stations} pick={stage} setPick={setStage} onClose={() => setStage(null)} fpyT={fpyT} group={group} period={periodText} ids={IDS.map(String)} />}
+          {S && stage && <StageDrawer S={S} sheet={sheet || []} stations={stations} pick={stage} setPick={setStage} onClose={() => setStage(null)} fpyT={fpyT} qs={qs} group={group} period={periodText} ids={IDS.map(String)} />}
 
           {/* 27-11-2026: Day by day (defect %) taken off (as asked) · 30-11-2026: the drawer's Hour of the day and Day by day too */}
           <div className="grid grid-cols-1 gap-3">
@@ -361,7 +361,7 @@ const STAGE_HEAD = ['HVIR', 'Leak', 'Func.', 'Front Insp.', 'Pre-Final', 'Final 
 const ypc = (v) => (v == null ? "—" : `${(v * 100).toFixed(2)}%`);   // as the SAWM KPI FTY & RTY sheet
 function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
   const a = S.all;
-  const stT = fpyT;   // 28-11-2026: each stage against the FPY target (Setup → Quality stations, 96.7 %) — no 99.5 % floor
+  const stT = (i) => stageTgt(qs, i);   // 17-12-2026: each stage against its own target (HVIR 99.5, Leakage 98, Functional 97, Front / Pre final / Final 99)
   const tone = (v, t) => (v == null ? 'text-slate-500' : v >= t ? 'text-emerald-700' : 'text-red-700');
   const bar = (v, t) => (v == null ? '#CBD5E1' : v >= t ? '#16A34A' : '#EB5757');
   const worst = a.fpy.map((v, i) => [v, i]).filter(([v]) => v != null && v < 1).sort((p, q) => p[0] - q[0])[0];
@@ -378,11 +378,11 @@ function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
           const isWorst = worst && worst[1] === i;
           return (
             <React.Fragment key={name}>
-              <button type="button" role="listitem" data-testid={`qd-stage-${i}`} onClick={() => onPick(i)} style={{ minWidth: 132, '--st': bar(a.fpy[i], stT) }} className={`lp-stcard flex-1 cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${isWorst ? 'lp-stcard-worst' : ''}`} title={`${name}: ${nf(a.stages[i])} qty with a defect of ${nf(a.qty)} made — click for the details`}>
+              <button type="button" role="listitem" data-testid={`qd-stage-${i}`} onClick={() => onPick(i)} style={{ minWidth: 132, '--st': bar(a.fpy[i], stT(i)) }} className={`lp-stcard flex-1 cursor-pointer text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${isWorst ? 'lp-stcard-worst' : ''}`} title={`${name}: ${nf(a.stages[i])} qty with a defect of ${nf(a.qty)} made — click for the details`}>
                 <div className="flex items-center gap-1.5 text-fs-12 font-bold uppercase tracking-wide text-slate-600"><span className="lp-stnum">{i + 1}</span><span className="truncate">{STAGE_SHORT[i]}</span></div>
                 {/* 07-12-2026: target first, then the actual; the defects out of the total qty */}
-                <div className="mt-1 flex items-baseline gap-1 text-fs-12 font-semibold text-slate-500" data-testid={`qd-stage-tgt-${i}`}>Target <b className="font-mono text-slate-800">{qs.fpyTarget}%</b></div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5"><span className="text-fs-11 font-bold uppercase text-slate-500">Actual</span><span className={`font-mono text-fs-24 font-extrabold leading-none tabular-nums ${tone(a.fpy[i], stT)}`}>{ypc(a.fpy[i])}</span>{isWorst && <span className="lp-stbadge ml-auto">Weakest</span>}</div>
+                <div className="mt-1 flex items-baseline gap-1 text-fs-12 font-semibold text-slate-500" data-testid={`qd-stage-tgt-${i}`}>Target <b className="font-mono text-slate-800">{+(stT(i) * 100).toFixed(2)}%</b></div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5"><span className="text-fs-11 font-bold uppercase text-slate-500">Actual</span><span className={`font-mono text-fs-24 font-extrabold leading-none tabular-nums ${tone(a.fpy[i], stT(i))}`}>{ypc(a.fpy[i])}</span>{isWorst && <span className="lp-stbadge ml-auto">Weakest</span>}</div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" title={`${Math.round(share * 100)}% of all the defects`}><div className="h-full rounded-full" style={{ width: `${a.stages[i] ? Math.max(4, share * 100) : 0}%`, background: a.stages[i] ? '#F87171' : '#CBD5E1' }} /></div>
                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-fs-12 text-slate-600"><span className="whitespace-nowrap" data-testid={`qd-stage-qty-${i}`} title={totalDef && a.stages[i] ? `${Math.round(share * 100)}% of all the defects` : undefined}><b className={a.stages[i] ? 'text-red-700' : 'text-slate-700'}>{nf(a.stages[i])}</b> defect <span className="text-slate-500">of {nf(a.qty)} qty</span></span><span className="ml-auto whitespace-nowrap font-bold text-blue-700">Details ›</span></div>
               </button>
@@ -410,7 +410,7 @@ function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
                 <td className="px-2 py-1.5 font-bold">{KPI_LINES.find((k) => k.line === r.line)?.label || `Line ${r.line}`}</td>
                 <td className="px-2 py-1.5 text-right font-mono">{nf(r.qty)}</td>
                 {r.fpy.map((v, i) => (
-                  <td key={i} onClick={() => onPick(i, r.line)} className={`cursor-pointer px-2 py-1.5 text-right font-mono hover:bg-blue-50 ${r.stages[i] ? `font-bold ${tone(v, stT)}` : 'text-slate-400'}`} title={`${r.stages[i]} qty — click for the details`}>
+                  <td key={i} onClick={() => onPick(i, r.line)} className={`cursor-pointer px-2 py-1.5 text-right font-mono hover:bg-blue-50 ${r.stages[i] ? `font-bold ${tone(v, stT(i))}` : 'text-slate-400'}`} title={`${r.stages[i]} qty — click for the details`}>
                     {r.qty ? ypc(v) : '—'}{r.stages[i] ? <span className="ml-1 text-fs-11 font-semibold text-slate-600">({r.stages[i]})</span> : null}
                   </td>
                 ))}
@@ -465,13 +465,13 @@ function PickDrawer({ pick, sheet, onClose, group, period }) {
   );
 }
 
-function StageDrawer({ S, sheet, stations, pick, setPick, onClose, fpyT, group, period, ids }) {
+function StageDrawer({ S, sheet, stations, pick, setPick, onClose, fpyT, qs, group, period, ids }) {
   const { idx, line } = pick;
   const d = useMemo(() => stageDetail(sheet, stations, idx, line), [sheet, stations, idx, line]);
   const base = line ? S.lines.find((r) => r.line === String(line)) || S.all : S.all;
   const made = base.qty || 0;
   const fpy = idx >= 0 ? base.fpy[idx] : null;
-  const stT = fpyT;   // 28-11-2026: the FPY target as it is
+  const stT = idx >= 0 ? stageTgt(qs, idx) : fpyT;   // 17-12-2026: the stage's own target
   const name = idx >= 0 ? KPI_STAGES[idx] : 'No stage';
   const lineLbl = (l) => KPI_LINES.find((k) => k.line === String(l))?.label || `Line ${l}`;
   const allDef = base.defects || 0;

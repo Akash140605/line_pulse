@@ -4,7 +4,7 @@ import { api } from '../api';
 import { STATION_TYPES, normStation } from '../utils/ole';
 import { KPI_STAGES, stageOf } from '../utils/kpiStages';
 import { stageDefects } from '../utils/defectBook';
-import { LINE_COLOR, inp, card, useOleLines, DEFAULT_QUALITY } from './OleParts';
+import { LINE_COLOR, inp, card, useOleLines, DEFAULT_QUALITY, STAGE_TARGETS, rtyOfTargets } from './OleParts';
 
 /**
  * Admin: the quality stations of FPY / RTY, fully set up — order on the line, code (LQC, FQC …), name, kind, owner,
@@ -51,6 +51,7 @@ export default function StationSetup({ reasons, onSaved, startOpen = false }) {
   const empty = rows.some((r) => !r.reason.trim());
   const changed = JSON.stringify(rows.map(({ was, ...r }) => r)) !== JSON.stringify(fresh().map(({ was, ...r }) => r)) || JSON.stringify(q) !== JSON.stringify({ ...DEFAULT_QUALITY, ...(reasons.quality || {}) });
   const rtyOf = rows.filter((r) => r.active && r.rty);
+  const stT = (q.stageTargets || STAGE_TARGETS).map((v, i) => (v === '' || v == null ? STAGE_TARGETS[i] : v));
   const save = async () => {
     setMsg('');
     if (empty) { setMsg('Could not save: every station needs a name.'); return; }
@@ -60,7 +61,7 @@ export default function StationSetup({ reasons, onSaved, startOpen = false }) {
     const station = rows.map(({ was, ...r }) => ({ ...r, reason: r.reason.trim(), code: r.code.trim(), aliases: [...new Set([...(r.aliases || []), ...(was && was !== r.reason.trim() ? [was] : [])])] }));
     setBusy(true);
     try {
-      const j = await api.saveOleReasons({ stop: reasons.stop, loss: reasons.loss, reject: reasons.reject, rework: reasons.rework, station, quality: { fpyTarget: Number(q.fpyTarget), rtyTarget: Number(q.rtyTarget) } });
+      const j = await api.saveOleReasons({ stop: reasons.stop, loss: reasons.loss, reject: reasons.reject, rework: reasons.rework, station, quality: { fpyTarget: Number(q.fpyTarget), stageTargets: stT.map(Number) } });
       setMsg('Saved — Loss entry, Quality, OLE and Dashboard use the new setup.');
       onSaved(j?.reasons || { ...reasons, station, quality: q });
     } catch (x) { setMsg(`Could not save: ${x.message}`); }
@@ -89,8 +90,19 @@ export default function StationSetup({ reasons, onSaved, startOpen = false }) {
             </label>
             <label className="rounded-xl border border-slate-200 bg-slate-50 p-3">
               <span className="text-fs-14 font-bold text-slate-700">RTY target %</span>
-              <input type="number" min="50" max="100" step="0.1" aria-label="RTY target" value={q.rtyTarget} onChange={(e) => setQ((x) => ({ ...x, rtyTarget: e.target.value }))} className={`${inp} mt-1 h-10 font-mono text-fs-16`} />
+              <div aria-label="RTY target" data-testid="rty-target" className="mt-1 flex h-10 items-center font-mono text-fs-16 font-bold text-slate-900">{rtyOfTargets(stT.map(Number))}%</div>
+              <span className="text-fs-12 text-slate-500">= stage targets multiplied</span>
             </label>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 sm:col-span-2 lg:col-span-4">
+              <span className="text-fs-14 font-bold text-slate-700">Stage-wise FPY target %</span>
+              <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                {KPI_STAGES.map((name, i) => (
+                  <label key={name} className="text-fs-12 font-semibold text-slate-600">{name}
+                    <input type="number" min="50" max="100" step="0.1" aria-label={`${name} target`} data-testid={`stage-tgt-${i}`} value={stT[i]} onChange={(e) => setQ((x) => { const a = [...(x.stageTargets || STAGE_TARGETS)]; a[i] = e.target.value; return { ...x, stageTargets: a }; })} className={`${inp} mt-1 h-10 font-mono text-fs-16`} />
+                  </label>
+                ))}
+              </div>
+            </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-fs-13 leading-snug text-slate-700 lg:col-span-2">
               <b className="text-fs-14 text-slate-900">How it is used</b><br />
               Loss entry offers only the stations that are <b>on</b> and on that line, in this order. <b>In RTY</b> = the station's FPY is multiplied into RTY (an audit station is often left out). <b>Defects</b>: when chosen, only those are offered at the station. Renaming keeps the old name, so saved entries still count.
@@ -158,7 +170,7 @@ export default function StationSetup({ reasons, onSaved, startOpen = false }) {
             <button type="button" onClick={() => setRows((x) => [...x, { ...normStation({ reason: '' }), was: '' }])} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-dashed border-slate-400 px-3 text-fs-14 font-bold text-slate-700 hover:bg-slate-50"><Plus size={16} aria-hidden /> Add station</button>
             <button type="button" onClick={() => { setRows((x) => kpiStations(x).map((r) => { const k = stageOf(r.reason, r.code); const L = stageDefects(k); return !L.length ? r : { ...r, defects: [...new Set([...(r.defects || []), ...L])].slice(0, 80) }; })); setMsg('The defects of the plant sheets (Book1 rework data + PAD Defect Tag) are put on the six stages (Leakage, Functional, Front, Pre-final, Final, HVIR) — press Save stations.'); }}
               className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-fs-14 font-bold text-emerald-800 hover:bg-emerald-100" title="The defects of the plant's PAD print Defect Tag, stage by stage">Use the defect tag list</button>
-            <button type="button" onClick={() => { setRows((x) => kpiStations(x)); setQ((v) => ({ ...v, rtyTarget: 97 })); setMsg('The six stages of the KPI report are set (HVIR → Final Inspection, RTY target 97 %) — press Save stations.'); }}
+            <button type="button" onClick={() => { setRows((x) => kpiStations(x)); setQ((v) => ({ ...v, stageTargets: STAGE_TARGETS })); setMsg('The six stages of the KPI report are set (HVIR → Final Inspection) — press Save stations.'); }}
               className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-violet-300 bg-violet-50 px-3 text-fs-14 font-bold text-violet-800 hover:bg-violet-100" title="HVIR · Leakage Inspection · Functional · Front Inspection · Pre-Final Inspection · Final Inspection">Use the KPI report stages</button>
             {changed && <button type="button" onClick={() => { setRows(fresh()); setQ({ ...DEFAULT_QUALITY, ...(reasons.quality || {}) }); setMsg(''); }} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-fs-14 font-bold text-slate-600 hover:bg-slate-100"><RotateCcw size={15} aria-hidden /> Undo changes</button>}
             <button type="button" onClick={save} disabled={busy || !changed} className="ml-auto inline-flex h-10 items-center gap-1.5 rounded-lg bg-blue-700 px-4 text-fs-14 font-bold text-white hover:bg-blue-800 disabled:opacity-50"><Save size={16} aria-hidden /> {busy ? 'Saving…' : 'Save stations'}</button>

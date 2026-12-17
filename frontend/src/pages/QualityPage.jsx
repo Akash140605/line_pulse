@@ -6,7 +6,7 @@ import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
 import { oleRange, qualityOf, hoursOf, stationsFor } from '../utils/ole';
 import StationSetup from '../components/StationSetup';
-import { LINE_COLOR, nf, dmy, p2, card, useOleLines, groupNameOf, useOleData, shortSt, normReasons, DEFAULT_QUALITY } from '../components/OleParts';
+import { LINE_COLOR, nf, dmy, p2, card, useOleLines, groupNameOf, useOleData, shortSt, normReasons, DEFAULT_QUALITY, stageTgt } from '../components/OleParts';
 import { PeriodBar } from '../components/PeriodBar';
 import { KPI_STAGES, ftyRows } from '../utils/kpiStages';
 
@@ -154,7 +154,7 @@ export default function QualityPage({ onOpen = null, isAdmin = false }) {
                         <td className="border border-[#D4D4D4] px-1.5 font-mono text-red-700">{r.defects || ''}</td>
                         <td className="border border-[#D4D4D4] px-1.5 font-mono">{r.dismantle ?? ''}</td>
                         {r.stages.map((n, k) => <td key={k} className="border border-[#D4D4D4] px-1.5 font-mono">{n || ''}</td>)}
-                        {r.fpy.map((v, k) => <td key={k} className={`border border-[#D4D4D4] px-1.5 font-mono ${v < qs.fpyTarget / 100 ? 'font-bold text-red-700' : 'text-slate-700'}`}>{(v * 100).toFixed(2)}%</td>)}
+                        {r.fpy.map((v, k) => <td key={k} className={`border border-[#D4D4D4] px-1.5 font-mono ${v < stageTgt(qs, k) ? 'font-bold text-red-700' : 'text-slate-700'}`}>{(v * 100).toFixed(2)}%</td>)}
                         <td className="border border-[#D4D4D4] px-1.5 font-mono">{qs.rtyTarget}%</td>
                         <td className={`border border-[#D4D4D4] px-1.5 font-mono font-extrabold ${r.rty >= qs.rtyTarget / 100 ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'}`}>{(r.rty * 100).toFixed(2)}%</td>
                       </tr>

@@ -34,7 +34,12 @@ const DEFAULT_REASONS = {
 };
 const DEFAULT_CODES = { 'Sub-assembly': ['SUB', 'inline'], 'Leak test': ['LEAK', 'test'], 'Hi-pot / electrical safety': ['HIPOT', 'test'], 'Run / performance test': ['RUN', 'test'], 'LQC (line quality check)': ['LQC', 'inline'], 'FQC (final quality check)': ['FQC', 'final'], 'OQC / packing audit': ['OQC', 'audit'] };
 /** FPY / RTY targets (%) of the admin. */
-export const DEFAULT_QUALITY = { fpyTarget: 96.7, rtyTarget: 97 };   // RTY target 97 % as the SAWM KPI report
+// 17-12-2026 (Quality mail "Target for Quality stages"): a target per stage, RTY target = their product
+export const STAGE_TARGETS = [99.5, 98, 97, 99, 99, 99];
+export const rtyOfTargets = (t) => Math.round((t || STAGE_TARGETS).reduce((a, v) => a * (Number(v) || 0) / 100, 1) * 10000) / 100;
+export const DEFAULT_QUALITY = { fpyTarget: 96.7, rtyTarget: rtyOfTargets(STAGE_TARGETS), stageTargets: STAGE_TARGETS };
+/** the stage's target (0 … 1): the admin's stage target, else the default */
+export const stageTgt = (qs, i) => (Number(qs?.stageTargets?.[i]) || STAGE_TARGETS[i] || qs?.fpyTarget || 96.7) / 100;
 let CUR_STATIONS = [];
 export const normReasons = (r) => {
   const out = Object.fromEntries(['stop', 'loss', 'reject', 'rework', 'station'].map((k) => [k, Array.isArray(r?.[k]) && r[k].length ? r[k]

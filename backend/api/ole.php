@@ -148,7 +148,10 @@ const OLE_DEFAULT_STATIONS = [
     ['reason' => 'Final Inspection', 'dept' => 'Quality', 'code' => 'FINAL', 'type' => 'final', 'aliases' => ['FQC (final quality check)', 'FQC']],
 ];
 /** FPY / RTY targets (%), the admin's. */
-const OLE_DEFAULT_QUALITY = ['fpyTarget' => 96.7, 'rtyTarget' => 97.0];   // RTY 97 % as the SAWM KPI report
+// 17-12-2026 (Quality, mail "Target for Quality stages"): a target per stage — HVIR 99.5, Leakage 98, Functional 97,
+// Front inspection 99, Pre final 99, Final 99 — and RTY = the product of the six stage targets (≈ 91.78 %)
+const OLE_STAGE_TARGETS = [99.5, 98.0, 97.0, 99.0, 99.0, 99.0];
+const OLE_DEFAULT_QUALITY = ['fpyTarget' => 96.7, 'rtyTarget' => 91.78, 'stageTargets' => OLE_STAGE_TARGETS];
 
 function ole_txt($v, int $max): string { return mb_substr(trim(strip_tags((string)$v)), 0, $max); }
 
@@ -185,7 +188,12 @@ function ole_clean_station(array $r): ?array
 function ole_clean_quality(array $q): array
 {
     $out = OLE_DEFAULT_QUALITY;
-    foreach ($out as $k => $v) if (isset($q[$k]) && is_numeric($q[$k])) $out[$k] = round(max(50, min(100, (float)$q[$k])), 2);
+    if (isset($q['fpyTarget']) && is_numeric($q['fpyTarget'])) $out['fpyTarget'] = round(max(50, min(100, (float)$q['fpyTarget'])), 2);
+    $st = isset($q['stageTargets']) && is_array($q['stageTargets']) ? array_values($q['stageTargets']) : [];
+    foreach (OLE_STAGE_TARGETS as $i => $v) $out['stageTargets'][$i] = isset($st[$i]) && is_numeric($st[$i]) ? round(max(50, min(100, (float)$st[$i])), 2) : $v;
+    // RTY target = Π stage targets (the mail: "RTY will produce all stages of FPY")
+    $p = 1.0; foreach ($out['stageTargets'] as $v) $p *= $v / 100;
+    $out['rtyTarget'] = round($p * 100, 2);
     return $out;
 }
 

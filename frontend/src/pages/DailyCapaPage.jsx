@@ -331,7 +331,28 @@ function CmEntry({ i, t, r, k, can, miss, set, setCm, setWhy, addWhy, dropWhy, d
   );
 }
 
-export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept = '' }) {
+// 17-12-2026 (plant: "Daily CAPA mein ek tab de do dashboard ka, proper charts, Daily CAPA wale page pe hi upar"): Sheet · Dashboard
+const CapaDashboardPage = React.lazy(() => import('./CapaDashboardPage'));
+export default function DailyCapaPage(props) {
+  const [tab, setTab] = useState('sheet');
+  const [seen, setSeen] = useState(false);   // the dashboard is made when first opened, then kept (as the sheet: unsaved rows stay)
+  const pick = (t) => { setTab(t); if (t === 'dash') setSeen(true); };
+  const [sheetKey, setSheetKey] = useState(0);
+  // a point opened on the Dashboard tab: the sheet of its day and line (the sheet reads it when it starts again)
+  const openSheet = (p) => { try { sessionStorage.setItem('lp:capa-open', JSON.stringify({ date: p.date, line: String(p.line) })); } catch { /* private mode */ } setSheetKey((k) => k + 1); setTab('sheet'); };
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex overflow-hidden self-start rounded-lg border border-slate-300 bg-white" role="tablist" aria-label="Daily CAPA view">
+        {[['sheet', 'Daily CAPA'], ['dash', 'Dashboard']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`capa-tab-${k}`} onClick={() => pick(k)} className={`h-9 px-4 text-fs-14 font-bold ${tab === k ? 'bg-[#1F3864] text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{l}</button>)}
+      </div>
+      {/* one view at a time: each has its own filter bar in the page header */}
+      {tab === 'sheet' && <DailyCapaSheet key={sheetKey} {...props} />}
+      {seen && tab === 'dash' && <div><React.Suspense fallback={<div className={`${card} text-fs-14 font-semibold text-slate-500`}>Loading …</div>}><CapaDashboardPage fixedKind={props.kind || 'rework'} onOpenSheet={openSheet} /></React.Suspense></div>}
+    </div>
+  );
+}
+
+function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '' }) {
   const IDS = useOleLines();
   const today = serverToday();
   // 27-11-2026: opened from the CAPA tracker → that day and line

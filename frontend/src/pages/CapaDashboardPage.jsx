@@ -38,7 +38,7 @@ function Tile({ name, value, tone = 'text-slate-900', testid }) {
   );
 }
 
-export default function CapaDashboardPage() {
+export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null }) {   // fixedKind: opened as the Dashboard tab of a Daily CAPA page
   const ALL = useOleLines();
   const today = serverToday();
   const [range0, setRange] = useSharedState('range', { start: `${today.slice(0, 8)}01`, end: today }, (r) => r.end <= today);
@@ -49,7 +49,7 @@ export default function CapaDashboardPage() {
     return { start: range0.start < min ? min : range0.start, end: e };
   }, [range0.start, range0.end, today]);
   const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));
-  const [kind, setKind] = useState('rework');
+  const [kind, setKind] = useState(fixedKind || 'rework');
   const [dept, setDept] = useState(null);
   const IDS = sel === 'all' ? ALL : [sel];
   const settings = useAllLineSettings(ALL);
@@ -80,6 +80,7 @@ export default function CapaDashboardPage() {
   const oneDay = range.start === range.end;
   const periodText = oneDay ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
   const openSheet = (p) => {
+    if (onOpenSheet) { onOpenSheet(p); return; }
     try { sessionStorage.setItem(CAPA_OPEN_KEY, JSON.stringify({ date: p.date, line: p.line })); } catch { /* private mode */ }
     openPage(kind === 'idle' ? 'idleday' : 'capaday');
   };
@@ -88,9 +89,9 @@ export default function CapaDashboardPage() {
   return (
     <div className="flex flex-col gap-3" aria-label="Daily CAPA dashboard" role="region" data-testid="capadash">
       <HeaderBar label="Daily CAPA dashboard filters">
-        <div className={segGroup} role="group" aria-label="Daily CAPA type">
+        {!fixedKind && <div className={segGroup} role="group" aria-label="Daily CAPA type">
           {[['rework', 'Rework'], ['idle', 'Idle time']].map(([k, l]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setDept(null); }} className={segBtn(kind === k, 'navy')}>{l}</button>)}
-        </div>
+        </div>}
         <div className={segGroup} role="group" aria-label="Lines">
           {ALL.length > 1 && <button type="button" aria-pressed={sel === 'all'} onClick={() => setSel('all')} className={segBtn(sel === 'all', 'navy')}>{groupNameOf(ALL)}</button>}
           {ALL.map((l) => <button key={l} type="button" aria-pressed={sel === l} onClick={() => setSel(l)} className={segBtn(sel === l, 'navy')}>Line {l}</button>)}

@@ -243,7 +243,7 @@ const perfTotal = (list) => {
   return { line: 'Total', target: t.target ? nf(t.target) : '—', qty: nf(t.qty), lost: lostCell(t.lost) };
 };
 function PerfList({ rows, cols, co, label, onRow, rowTitle, cardPlan = null }) {
-  const [sort, setSort] = useState({ k: 'var', dir: 1 });   // 08-12-2026 (plant testing): set by the Sort list only — no sort arrows on the headings
+  const [sort, setSort] = useState({ k: 'var', dir: -1 });   // 17-12-2026 (plant): Var. high → low by default   // 08-12-2026 (plant testing): set by the Sort list only — no sort arrows on the headings
   const [f, setF] = useState({ line: '', company: '', q: '', few: false });   // 02-12-2026: too few pcs hidden by default (as asked)
   const lines = useMemo(() => [...new Set(rows.map((r) => String(r.line)))].sort((a, b) => Number(a) - Number(b)), [rows]);
   const cos = useMemo(() => [...new Set(rows.map((r) => co(r.model) || '—'))].sort(), [rows, co]);
@@ -814,7 +814,8 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
     return { ...x, show: f[i], reasons: withShow(x.reasons, 'value', f[i]) };
   }), [R, IDS, D.ent.reasons]); // eslint-disable-line react-hooks/exhaustive-deps
   const lineLossTotal = lineLoss.reduce((a, x) => a + x.min, 0);
-  const perf = useMemo(() => modelPerf(R, IDS), [R, IDS]);
+  // 17-12-2026 (plant: "Plant efficiency page par default high to low"): the slowest models (Var. high → low) first; too few qty last
+  const perf = useMemo(() => modelPerf(R, IDS).slice().sort((a, b) => (a.few - b.few) || ((b.var ?? -1e9) - (a.var ?? -1e9))), [R, IDS]);
   const cardPlanOf = (l) => runTargetOf(l ? lineT[l] : T);   // the Performance card's Plan Target Qty (the plant or one line)
   const Q = useMemo(() => qualityOf(rows, D.ent.reasons.station || []), [rows, D.ent.reasons]);
   // 26-11-2026: FPY / RTY on the Quality card of the plant and of every line (in place of Good Qty)

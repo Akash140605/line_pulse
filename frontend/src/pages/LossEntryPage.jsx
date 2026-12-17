@@ -441,7 +441,7 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
     </div>
   );
   return (
-    <MesDrawer title={`${KL} · many hours · Line ${line}`} sub={`${dmy(date)} · as the rework report: one row per stage, model and defect · the qty under each hour · ${kind === 'rejects' ? 'rework' : 'rejection'} of the hours stays as it is`} icon={ListChecks} onClose={close} label={`${KL} of all hours`} width={96} bodyClass="p-3" footer={footer} excel={false}>
+    <MesDrawer title={`${KL} · many hours · Line ${line}`} sub={dmy(date)} icon={ListChecks} onClose={close} label={`${KL} of all hours`} width={96} bodyClass="p-3" footer={footer} excel={false}>
       {onKind && (
         <div className="mb-2 inline-flex rounded-lg border border-slate-300 p-0.5" role="group" aria-label="Kind">
           {[['rework', 'Rework'], ['rejects', 'Rejection']].map(([k, t]) => (

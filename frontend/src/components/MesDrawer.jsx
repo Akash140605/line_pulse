@@ -22,9 +22,12 @@ const OPEN = [];
 
 export default function MesDrawer({
   title, sub = null, icon: Icon = PanelRight, crumbs = [], onBack = null, onClose, children, footer = null,
-  backIcon = false, method = 'right', width = 75, label, closeLabel = 'Close', backdropLabel = 'Close', canExpand = true, tint = false, bodyClass = '', excel = true, fit = false, minWidth = 560,
+  backIcon = true, method = 'right', width = 75, label, closeLabel = 'Close', backdropLabel = 'Close', canExpand = true, tint = false, bodyClass = '', excel = true, fit = false, minWidth = 560,
 }) {
   const bodyRef = useRef(null);
+  // 17-12-2026 (plant: "yeh hata do, sab jagah back button do, faltu chizen hata do"): a Back button on every window (no icon
+  // tile); the line under the title keeps only what it is (place · period), not counts and figures repeated from the table
+  if (typeof sub === 'string') sub = sub.split(' · ').slice(0, 2).join(' · ');
   const [full, setFull] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [closing, setClosing] = useState(false);

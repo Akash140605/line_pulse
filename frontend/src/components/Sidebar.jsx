@@ -191,9 +191,6 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
     kpiprod: ['KPI · Production', 'Production'], kpiline: ['KPI · Line performance', 'Line performance'], kpiqual: ['KPI · Quality', 'Quality'], kpitest: ['KPI · Testing & traceability', 'Testing & traceability'],
     trsup: ['Supervisor desk', 'Supervisor desk'], trlive: ['Live line (traceability)', 'Live line'], trace: ['Traceability search', 'Search'], trsetup: ['Traceability setup', 'Setup'],
     kpiman: ['KPI · Manpower', 'Manpower'], kpimnt: ['KPI · Maintenance', 'Maintenance'], kpisap: ['KPI · SAP / compliance', 'SAP / compliance'] };
-  // 17-12-2026 (plant: "in par likho under development phase menu bar mein"): pages still being built
-  const DEV_PAGES = new Set(['fpaaudit', 'skillmx']);
-  const devTag = (id) => (DEV_PAGES.has(id) ? <span className="mt-0.5 block w-fit rounded bg-amber-100 px-1.5 text-fs-11 font-bold leading-snug text-amber-800" data-testid={`dev-${id}`}>Under development</span> : null);
   const inFolder = (id, label) => { const x = SIDE_NAME[id]; return x && String(label).toLowerCase() === x[0].toLowerCase() ? x[1] : label; };
   const item = ({ id, label, icon: Icon }, tree = true, folder = false) => {
     const active = page === id || (id === 'kpiall' && kpiTab && KPI_INSIDE.has(page));
@@ -208,7 +205,7 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
       >
         <Icon size={15} strokeWidth={2} className="shrink-0" />
         {/* 26-11-2026: a long name on two lines, never cut */}
-        {!collapsed && <span className="min-w-0 break-words leading-tight">{folder ? inFolder(id, label) : label}{devTag(id)}</span>}
+        {!collapsed && <span className="min-w-0 break-words leading-tight">{folder ? inFolder(id, label) : label}</span>}
       </button>
     );
   };
@@ -337,7 +334,7 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
                     return (
                       <button key={id} type="button" aria-current={active ? 'page' : undefined} onClick={() => { setSheet(false); setQ(''); onChange(id); }}
                         style={{ minHeight: 44 }} className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-fs-14 font-semibold ${active ? 'border-dixon-navy bg-dixon-navy text-white' : 'border-slate-200 bg-slate-50 text-slate-800'}`}>
-                        <Icon size={16} className="shrink-0" /><span className="min-w-0 leading-tight">{label}{devTag(id)}</span>
+                        <Icon size={16} className="shrink-0" /><span className="min-w-0 leading-tight">{label}</span>
                       </button>
                     );
                   })}

@@ -113,6 +113,9 @@ function StatusBar({ title }) {
   );
 }
 
+// 17-12-2026: pages still under development (their menu names)
+const DEV_TITLES = new Set(['fpa / lpa audit', 'skill compliance']);
+
 export default function Header({ onRefresh, loading, title, extra, stripOptional = false }) {
   const [busy] = useBusy();
   const plants = plantCodes();
@@ -135,7 +138,11 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
         {/* phones have no sidebar: the Dixon logo sits here; wider screens show it in the sidebar */}
         <DixonLogo className="lp-top-logo h-[13px] shrink-0 md:hidden" />
         <div className="min-w-0 flex-1">
-          <h1 className="lp-top-title truncate text-fs-18 font-bold text-dixon-ink" title={name}>{name}</h1>
+          {/* 17-12-2026 (plant: "under development andar top par likho"): pages still being built carry a tag beside the title */}
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="lp-top-title truncate text-fs-18 font-bold text-dixon-ink" title={name}>{name}</h1>
+            {DEV_TITLES.has(base.trim().toLowerCase()) && <span data-testid="dev-tag" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
+          </div>
           <nav aria-label="Path" className="lp-top-path hidden min-w-0 items-center gap-1.5 truncate sm:flex">
             {path.map((p, i) => (
               <React.Fragment key={`${p}-${i}`}>

@@ -1210,6 +1210,17 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
               <MesDrawer title={`${F[0]} ${pc1(F[1])}`} sub={`${allView ? plantsText(IDS) : group} · ${periodText}`} icon={ListTree} backIcon onClose={() => setWin(null)} label={`${F[0]} details`} backdropLabel="Close details" width={92} fit
                 footer={focusOk(win.f) ? <button type="button" onClick={() => { setWin(null); openFocus(win.f); }} className="rounded-[2px] bg-[#2E75B6] px-3 py-1 text-mes-body font-semibold text-white hover:bg-[#1F4E79]">Open the {F[0]} page ›</button> : null}>
                 <div className="flex flex-col gap-3 p-2">
+                  {/* 17-12-2026 (plant: "yahan Total Qty aur Good Qty bhi dikha do") */}
+                  {win.f === 'Q' && (
+                    <div className="flex flex-wrap gap-2" data-testid="q-qty">
+                      {[['Total Qty', nf(T.qty || 0), 'text-slate-900'], ['Good Qty', nf(goodOf(T)), 'text-emerald-700'], ['Rework', nf((T.rework || 0) + (T.rejects || 0)), 'text-red-700'], ['Quality', pc1(T.Q), 'text-slate-900']].map(([l, v, c]) => (
+                        <div key={l} className="min-w-[130px] rounded-[2px] border border-[#BFBFBF] bg-white px-3 py-1.5">
+                          <div className="text-fs-12 font-bold uppercase text-slate-500">{l}</div>
+                          <div className={`font-mono text-fs-20 font-extrabold ${c}`}>{v}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {F[2].map(([k, t]) => (
                     <section key={k} className="rounded-[2px] border border-[#BFBFBF] bg-white">
                       <h3 className="border-b border-[#BFBFBF] bg-[#F7F9FC] px-2.5 py-1.5 text-mes-body font-bold text-[#1F3864]">{t}</h3>
@@ -1241,7 +1252,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                   { k: 'date', label: 'Date', render: (r) => <span className="whitespace-nowrap font-semibold">{dmy(r.date)}</span> },
                   { k: 'hour', label: 'Hour', render: (r) => <span className="whitespace-nowrap font-mono">{p2(r.hour)}:00–{p2((r.hour + 1) % 24)}:00</span> },
                   { k: 'line', label: 'Line', render: (r) => lineCell(r.line) },
-                  ...(unit === 'qty' ? [{ k: 'kind', label: 'Kind', render: (r) => r.kind }, ...(has('station') ? [{ k: 'station', label: 'Station', wrap: true, render: (r) => r.station || '—' }] : [])] : []),
+                  ...(unit === 'qty' ? [...(has('station') ? [{ k: 'station', label: 'Station', wrap: true, render: (r) => r.station || '—' }] : [])] : []),
                   { k: 'reason', label: unit === 'qty' ? 'Defect' : 'Reason', wrap: true, render: (r) => <span className="lp-caps font-semibold">{r.reason || 'Not given'}</span> },
                   { k: 'model', label: 'Model', wrap: true, render: (r) => (r.model ? <span>{co(r.model) && <span className="mr-1 text-fs-11 font-bold uppercase text-[#777]">{co(r.model)}</span>}<span className="font-mono font-semibold">{r.model}</span></span> : <span className="text-[#999]">—</span>) },
                   { k: 'dept', label: 'Department', wrap: true, render: (r) => (r.dept && r.dept !== 'Not set' ? r.dept : '—') },

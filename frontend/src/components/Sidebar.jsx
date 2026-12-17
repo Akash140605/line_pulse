@@ -62,6 +62,7 @@ export const PAGES = [
   { id: 'daily', label: 'Morning entry', icon: Sunrise, color: 'text-sky-300' },
   { id: 'lqentry', label: 'Loss & quality', icon: ClipboardList, color: 'text-sky-300' },
   { id: 'kpidash', label: 'KPI dashboard', icon: LayoutGrid, color: 'text-sky-300' },
+  { id: 'capadash', label: 'Daily CAPA dashboard', icon: ClipboardList, color: 'text-sky-300' },   // 17-12-2026
   { id: 'rcadash', label: 'RCA dashboard', icon: Wrench, color: 'text-sky-300' },
   { id: 'qdash', label: 'Quality dashboard', icon: ClipboardCheck, color: 'text-sky-300' },
   { id: 'rwkdash', label: 'Rework dashboard', icon: RotateCcw, color: 'text-sky-300' },

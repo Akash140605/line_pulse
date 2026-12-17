@@ -187,10 +187,7 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
           {ALL.map((l) => <button key={l} type="button" aria-pressed={sel === l} onClick={() => setSel(l)} className={segBtn(sel === l, 'navy')}>Line {l}</button>)}
         </div>
         <PeriodBar header today={today} range={range} setRange={setRange} text={periodText} busy={D.loading && !!R} />
-        <button type="button" disabled={!Q} onClick={() => exportPanel(bodyRef.current, `Quality dashboard ${group}`, periodText)}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-fs-13 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50" aria-label="Download the screen as Excel">
-          <FileSpreadsheet size={15} aria-hidden="true" /> Screen
-        </button>
+        {/* 17-12-2026 (plant: "quality wale se Screen hatao"): no Screen export button */}
         <button type="button" disabled={!Q} onClick={excel} data-testid="qd-excel"
           className="inline-flex h-8 items-center gap-1.5 rounded-md border border-blue-700 bg-blue-700 px-2.5 text-fs-13 font-bold text-white hover:bg-blue-800 disabled:opacity-50" aria-label="Download the quality Excel">
           <Download size={15} aria-hidden="true" /> Excel

@@ -354,7 +354,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                   {!mList.length ? <Empty text="No model matches the filters." /> : (
                   <div className="lp-pd-modtable max-h-[420px] overflow-auto">
                     <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label="Performance models table">
-                      <thead className="sticky top-0 z-10"><tr>{['Line', 'Company', 'Model', 'Std', 'Actual', 'Var.', 'Target', 'Actual Qty', 'Extra', 'Achieved', 'Time lost'].map((h, i) => <th key={h} className={`${th} ${i > 2 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+                      <thead className="sticky top-0 z-10"><tr>{['Line', 'Company', 'Model', 'Std', 'Actual', 'Var.', 'Target', 'Actual Qty', 'Achieved', 'Time lost'].map((h, i) => <th key={h} className={`${th} ${i > 2 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
                       <tbody>
                         {mList.map((m) => (
                           <tr key={m.key} className={`cursor-pointer hover:bg-blue-50 ${m.few ? 'text-slate-500' : ''}`} title="Open the model hour by hour" onClick={() => setMdl(m)}>
@@ -365,8 +365,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                             <td className={`${td} text-right font-mono`}>{m.few ? '—' : sec(m.act)}</td>
                             <td className={`${td} text-right font-mono font-bold ${m.var > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{m.few || m.var == null ? '—' : ((v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`)(Math.round(m.var * 1000) / 10)}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? `${m.qty} qty · too few` : nf(m.target)}</td>
-                            <td className={`${td} text-right font-mono font-bold`}>{nf(m.qty)}</td>
-                            <td className={`${td} text-right font-mono ${m.freeQty > 0 ? 'font-bold text-amber-800' : 'text-slate-400'}`} title="Made 08:00–09:00 (extra)">{m.freeQty > 0 ? nf(m.freeQty) : '—'}</td>
+                            <td className={`${td} text-right font-mono font-bold`}>{m.freeQty > 0 && <span className="mr-1.5 text-fs-11 font-semibold text-amber-700" title="Made 08:00–09:00 (extra)">+{nf(m.freeQty)} extra</span>}{nf(m.qty)}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? '—' : pct(m.ach)}</td>
                             <td className={`${td} text-right font-mono ${m.lostMin >= 3 ? 'font-bold text-red-700' : 'text-slate-500'}`}>{m.few || m.lostMin == null ? '—' : <DataBar frac={Math.max(0, m.lostMin) / Math.max(1, ...mList.map((x) => (x.few ? 0 : Math.max(0, x.lostMin || 0))))} color="#F87171">{dur(Math.max(0, m.lostMin))}</DataBar>}</td>
                           </tr>

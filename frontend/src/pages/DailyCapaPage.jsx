@@ -391,7 +391,8 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
     [D.al, settings, D.ent.entries, date, today, D.endMin, IDS]);
   const rows = day?.byLine?.[line]?.rows || [];
   // 10-12-2026 (plant: "by default top 5 hi aaye"): the Top 5 by default; All on a click (opened from the CAPA tracker: all, so its row is there)
-  const [all, setAll] = useState(!!hand?.date);
+  const [all0, setAll] = useState(!!hand?.date);
+  const all = kind === 'rework' ? false : all0;   // 17-12-2026 (plant: "quality wale Daily CAPA mein All hata do, bas Top 5")
   // 10-12-2026 (plant: "department wise filter de do"): one department's defects / reasons only ('' = every department)
   const [dept, setDept] = useState('');
   // 05-12-2026: how the range is grouped (Day by day · Department · Category · Stage · Model) — kept for the session
@@ -557,9 +558,9 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
         {/* 17-12-2026 (plant: "jo filter plant efficiency pr lga rhy in pr bhi lge"): Yesterday · Day · Week · Month · Range */}
         <PeriodBar header today={today} range={mode === 'day' ? { start: date, end: date } : { start: from, end: to }} text={mode === 'day' ? dmy(date) : `${dmy(from)} – ${dmy(to)}`}
           setRange={(r) => { if (r.start === r.end) { setDate(r.start); setMode('day'); } else { putRange(r.start, r.end); if (mode !== 'range') setAll(false); setMode('range'); } }} />
-        <div className="flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Rows">
+        {kind !== 'rework' && <div className="flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Rows">
           {[[true, 'All'], [false, `Top ${TOP}`]].map(([v, t]) => <button key={t} type="button" aria-pressed={all === v} data-testid={`capa-${v ? 'all' : 'top'}`} onClick={() => setAll(v)} className={`h-9 px-3 text-fs-13 font-bold ${all === v ? 'bg-blue-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{t}</button>)}
-        </div>
+        </div>}
         <select aria-label="Department" data-testid="capa-dept-filter" value={dept} onChange={(e) => setDept(e.target.value)} className={`${fieldCls} h-9 font-bold ${dept ? 'border-blue-800 text-blue-900' : ''}`} style={{ maxWidth: 220 }}>
           <option value="">All departments</option>
           {!many

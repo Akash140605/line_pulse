@@ -99,7 +99,7 @@ export default function KpiDashboardPage() {
     return kpiDays({
       R, setups, stations: D.ent.reasons?.station || [], today, nowMin: D.endMin, lines: ALL, kpi: D.ent.kpi || {},
       targetsOf: (l, date) => (settings[l]?.targetPeriods?.length ? targetsOn(settings[l], date) : mergeTargets(settings[l]?.targets || {}, auto?.byLine?.[l] || {}, isLineD(auto, l))),
-      shiftOf: (date, l) => shiftOfDay(setups, date, l, settings[l]?.shift || null) || SHIFT_PLANT,
+      shiftOf: (date, l) => R.days.find((d) => d.date === date)?.byLine?.[l]?.shiftUsed || shiftOfDay(setups, date, l, settings[l]?.shift || null) || SHIFT_PLANT,   // 17-12-2026: a day that is over closes at its last scan
     });
   }, [R, auto, D.ent, settings]); // eslint-disable-line react-hooks/exhaustive-deps
 

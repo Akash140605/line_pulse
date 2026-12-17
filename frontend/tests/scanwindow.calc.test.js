@@ -18,8 +18,8 @@ describe('Availability: planned time = first scan → last scan, lunch and tea b
     expect(day(rows).total.plannedMin).toBe(596);
   });
   it('the shift start and the whole last hour with the older options', () => {
-    // 09:00–20:00 = 660 − 45 = 615
-    expect(day(rows, { aStart: 'shiftStart', aEnd: 'shiftEnd' }).total.plannedMin).toBe(12 * 60 - 45);
+    // 17-12-2026: a day that is over closes at its last scan, also with "Day ends at: Shift close" — 09:00–19:41 = 641 − 45
+    expect(day(rows, { aStart: 'shiftStart', aEnd: 'shiftEnd' }).total.plannedMin).toBe(596);
   });
   it('an older answer without the scan times keeps the hour rule', () => {
     const old = rows.map((r) => r.slice(0, 6));
@@ -45,5 +45,41 @@ describe('UPH actual over first scan → last scan (10-12-2026)', () => {
     expect(a.uphT).toBe(100); expect(a.uphA).toBe(100); expect(a.upphA).toBeCloseTo(1, 5);
     expect(lineVals(x).uphA).toBe(100);
     expect(lineVals({ ...x, spanH: 0 }).uphA).toBe(96);   // no scan times: the plan hours, as before
+  });
+});
+
+// 17-12-2026 (plant: "kal se pehle wale morning entry last scan ke barabar hi kar do shift close"): a day that is over closes at its last scan
+describe('closed day: shift close = last scan', () => {
+  it('earlier and later than the Morning entry close; no scan: as it is', async () => {
+    const { closeAtLastScan } = await import('../src/utils/shift');
+    const sh = { start: '09:00', end: '18:00', lunchStart: '13:00', lunchEnd: '13:30' };
+    expect(closeAtLastScan(sh, 20 * 60 + 15).end).toBe('20:15');
+    expect(closeAtLastScan(sh, 17 * 60 + 5).end).toBe('17:05');
+    expect(closeAtLastScan(sh, null)).toBe(sh);
+    expect(closeAtLastScan(sh, 8 * 60)).toBe(sh);
+  });
+});
+
+describe('closed day: hours after the Morning entry close up to the last scan are worked time with a target', () => {
+  // Morning entry 09:00–18:00 (lunch 13:00–13:30); the line ran on to 20:15
+  const setups = { '2026-12-08|1': { start: '09:00', end: '18:00', lunchStart: '13:00', lunchEnd: '13:30' } };
+  const late = [['2026-12-08', 9, 1, 100, 0, 0, 9 * 3600, 9 * 3600 + 59 * 60], ['2026-12-08', 19, 1, 150, 0, 0, 19 * 3600, 19 * 3600 + 59 * 60], ['2026-12-08', 20, 1, 40, 0, 0, 20 * 3600, 20 * 3600 + 14 * 60 + 30]];
+  const run = (rws, nowMin = null) => oleDayLines({ lines: [line(rws)], settings: { 1: { shift, targets: { 1: { cycle: 20 } } } }, setups, date: '2026-12-08', ids: ['1'], nowMin })['1'];
+  it('a day that is over: planned 09:00 → 20:15 (lunch out), 19 and 20 o\'clock have a target', () => {
+    const L = run(late);
+    expect(L.shiftUsed.end).toBe('20:15');
+    expect(L.total.plannedMin).toBe(11 * 60 + 15 - 30);
+    expect(L.rows.find((r) => r.hour === 19).planQty).toBeGreaterThan(0);
+    expect(L.rows.find((r) => r.hour === 20).plannedMin).toBe(15);
+    expect(L.total.qty).toBe(290);
+  });
+  it('a line that stopped at 17:04: closes then (17–18 hour: 5 min)', () => {
+    const early = [late[0], ['2026-12-08', 17, 1, 10, 0, 0, 17 * 3600, 17 * 3600 + 4 * 60]];
+    const L = run(early);
+    expect(L.shiftUsed.end).toBe('17:05');
+    expect(L.total.plannedMin).toBe(8 * 60 + 5 - 30);
+  });
+  it('today (nowMin given): the Morning entry close stays', () => {
+    expect(run(late, 20 * 60 + 20).shiftUsed.end).toBe('18:00');
   });
 });

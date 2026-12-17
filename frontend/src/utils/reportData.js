@@ -27,7 +27,7 @@ export function hprDataOf(ctx, auto, hprSet = {}) {
     date: d.date,
     lines: (ctx.ids || []).map((l) => {
       const L = d.byLine[l]; const su = setups[`${d.date}|${l}`] || null;
-      const shift = shiftOfDay(setups, d.date, l, st[l]?.shift || null) || SHIFT_PLANT;
+      const shift = L?.shiftUsed || shiftOfDay(setups, d.date, l, st[l]?.shift || null) || SHIFT_PLANT;   // 17-12-2026: a day that is over closes at its last scan
       const hours = L?.ok ? hprHours({ rows: L.rows, shift, targets: withMasterFallback(tOf(l, d.date), l, (L.rows || []).flatMap((r) => r.models || []), d.date), otFrom: hprSet.otFrom, date: d.date, line: l, rca: D.ent.rca || {}, lastMin: ctx.lastScans?.[`${d.date}|${l}`] ?? null }) : [];
       return { line: l, mp: su?.mp ?? null, fromEntry: !!su, shift, hrs: hours.length ? workMinOf(shift) / 60 : 0, rate: hprSet.rate, otX: hprSet.otX, error: L && !L.ok ? (L.error || 'No answer') : null, hours };
     }).filter((x) => x.hours.some((h) => h.qty > 0 || h.reasons.length) || (x.error && d.date === today)),
@@ -42,7 +42,7 @@ export function kpiDataOf(ctx, auto) {
   return kpiDays({
     R, setups, stations: D.ent.reasons?.station || [], today: serverToday(), nowMin: D.endMin, lines: ctx.ids || [], kpi: D.ent.kpi || {},
     targetsOf: targetsFor(st, auto), lastScans: ctx.lastScans || {},
-    shiftOf: (date, l) => shiftOfDay(setups, date, l, st[l]?.shift || null) || SHIFT_PLANT,
+    shiftOf: (date, l) => R.days.find((d) => d.date === date)?.byLine?.[l]?.shiftUsed || shiftOfDay(setups, date, l, st[l]?.shift || null) || SHIFT_PLANT,
   });
 }
 

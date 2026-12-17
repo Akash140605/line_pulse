@@ -17,7 +17,7 @@
 import { normEntry, RCA_FROM } from './ole';
 import { lossRs, deptName } from './lossan';
 import { hprHours } from './hpr';
-import { shiftOfDay, SHIFT_PLANT } from './shift';
+import { shiftOfDay, closeAtLastScan, SHIFT_PLANT } from './shift';
 import { deptOfRow } from './deptRules';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -363,7 +363,7 @@ export function matrixOf(facts, rowDim, colDim, measure = 'value', { from, to, g
  * → { byHour: { "date|line|hour": lost min }, hours: [{ date, line, hour, slot, target, qty, lost, written }],
  *     lines: { line: { target, qty, lost, lostNoReason, short, shortNoReason } }, failed: [lines without an answer] }
  */
-export function gapOf({ days = [], ids = [], settings = {}, setups = {}, targetsByLine = {}, otFrom = '18:00' }) {
+export function gapOf({ days = [], ids = [], settings = {}, setups = {}, targetsByLine = {}, otFrom = '18:00', today = '' }) {
   const byHour = {};
   const hours = [];
   const failed = new Set();
@@ -373,7 +373,8 @@ export function gapOf({ days = [], ids = [], settings = {}, setups = {}, targets
       if (!L) continue;
       if (!L.ok) { failed.add(String(l)); continue; }
       if (L.closed) continue;
-      const shift = shiftOfDay(setups, d.date, String(l), settings?.[l]?.shift || null) || SHIFT_PLANT;
+      const shift0 = shiftOfDay(setups, d.date, String(l), settings?.[l]?.shift || null) || SHIFT_PLANT;
+      const shift = today && d.date < today ? closeAtLastScan(shift0, L.lastScanMin) : shift0;   // 17-12-2026: a day that is over closes at its last scan
       for (const h of hprHours({ rows: L.rows, shift, targets: targetsByLine[l] || {}, otFrom, date: d.date, line: String(l) })) {
         if (!(h.target > 0)) continue;
         const it = (h.workMin / h.target) * (h.qty - h.target);

@@ -154,7 +154,7 @@ export default function LossAnalysisPage({ onOpen = null, canOpen = [] }) {
   }, [compare, pr.from, pr.to]);
   const R = useMemo(() => (D.al ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids }) : null),
     [D.al, settings, D.ent.entries, D.ent.days, D.ent.setup, range.start, range.end, today, D.endMin, ids]);
-  const gap = useMemo(() => (R && auto ? gapOf({ days: R.days, ids, settings, setups: D.ent.setup, targetsByLine: Object.fromEntries(ids.map((l) => [l, settings[l]?.targets || {}])), otFrom: hprSet.otFrom }) : null),
+  const gap = useMemo(() => (R && auto ? gapOf({ days: R.days, ids, settings, setups: D.ent.setup, targetsByLine: Object.fromEntries(ids.map((l) => [l, settings[l]?.targets || {}])), otFrom: hprSet.otFrom, today }) : null),
     [R, auto, settings, D.ent.setup, ids, hprSet.otFrom]);
   const facts = useMemo(() => buildFacts({
     entries: { ...(prevEnt?.entries || {}), ...D.ent.entries }, start: compare ? pr.from : range.start, end: range.end, ids,

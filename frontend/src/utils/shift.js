@@ -198,6 +198,19 @@ export function setupShift(su) {
 export const shiftOfDay = (setups, date, line, master) => setupShift(setups?.[`${date}|${line}`]) || master || null;
 
 /**
+ * 17-12-2026 (plant: "kal se pehle wale morning entry last scan ke barabar hi kar do shift close, warna gadbad na ho"): a day
+ * that is over closes at the line's last scan (minute of the day) — earlier or later than the Shift close of its Morning entry.
+ * Lunch / breaks after the new close drop out (normShift). No last scan, or one before the shift open: the shift as it is.
+ */
+export function closeAtLastScan(shift, lastMin) {
+  if (!shift || lastMin == null || !Number.isFinite(Number(lastMin))) return shift;
+  const n = normShift(shift);
+  const end = Math.min(24 * 60, Math.round(Number(lastMin)));
+  if (end <= n.start || end === n.end) return shift;
+  return { ...shift, end: `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}` };
+}
+
+/**
  * 23-11-2026: the hour detail of an hour with lunch in it (13:00–14:00 with lunch 13:00–13:30): the scans made during
  * lunch are told apart from the worked part, as the Hourly matrix shows them (13:30–14:00 row + Lunch row).
  * detail = hour_detail.php { hour, models:[{mmId, quantity}], scans:[{mmId, scanDate}] } →

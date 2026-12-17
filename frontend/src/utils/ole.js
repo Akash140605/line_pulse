@@ -26,7 +26,7 @@ import { groupDhm } from './money';
 import { targetsOn } from './targetPeriods';   // 20-11-2026: the targets of the method in force that day
 import { targetOf, FIRST_TARGET_HOUR, mixTarget } from './targets';
 import { masterTargetOf } from './targetMethods';   // 21-11-2026: Method D target from the master when a line's set is missing
-import { normShift, offMinOf, shiftOfDay, SHIFT_PLANT, workSecInHour } from './shift';
+import { normShift, offMinOf, shiftOfDay, closeAtLastScan, SHIFT_PLANT, workSecInHour } from './shift';
 import { dayPlanOf } from './dayPlan';   // 25-11-2026: one plan of a line-day (screens = reports)
 import { deptOfRow } from './deptRules';
 
@@ -430,7 +430,11 @@ export function oleDayLines({ lines, settings, entries = {}, days = {}, setups =
       const c = masterTargetOf(id, m, date);
       if (c) { tg = { ...tg, [String(m.mmId)]: { cycle: c, model: m.model, company: m.company || '', method: 'D', from: 'master' } }; }
     }
-    out[id] = { line: id, name: l.name || `Line ${id}`, ok: true, backup: l.backup || null, firstScanMin: firstMin, lastScanMin: lastMin, mp: mpOfDay(setup), stdMp: Number(CFG.stdMp?.[id]) || null, mpFactor, ...oleLineDay({ hours: g[date] || [], targets: tg, entries: ent, nowMin: nm, dayOff: days?.[`${date}|${id}`] || null, shift: shiftOfDay(setups, date, id, settings?.[id]?.shift || null), mpFactor, endMin: lastScans?.[`${date}|${id}`] ?? lastMin, startMin: firstMin }) };   // the morning entry of that day, else the master
+    // 17-12-2026 (plant: "kal se pehle wale morning entry last scan ke barabar hi kar do shift close"): a day that is over
+    // closes at the line's last scan; the shift used is kept on the line (shiftUsed) for the pages that work out hours themselves
+    const sh0 = shiftOfDay(setups, date, id, settings?.[id]?.shift || null);
+    const shUsed = nm == null ? closeAtLastScan(sh0 || SHIFT_PLANT, lastScans?.[`${date}|${id}`] ?? lastMin) : sh0;
+    out[id] = { line: id, name: l.name || `Line ${id}`, ok: true, backup: l.backup || null, shiftUsed: shUsed, firstScanMin: firstMin, lastScanMin: lastMin, mp: mpOfDay(setup), stdMp: Number(CFG.stdMp?.[id]) || null, mpFactor, ...oleLineDay({ hours: g[date] || [], targets: tg, entries: ent, nowMin: nm, dayOff: days?.[`${date}|${id}`] || null, shift: shUsed, mpFactor, endMin: lastScans?.[`${date}|${id}`] ?? lastMin, startMin: firstMin }) };   // 17-12-2026: a day that is over closes at its last scan   // the morning entry of that day, else the master
   }
   return out;
 }

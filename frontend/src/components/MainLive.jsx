@@ -15,7 +15,7 @@ import { useAllLineSettings } from '../hooks/useLineSettings';
 import { targetOf, pphOf, hourPlanOf } from '../utils/targets';
 import { withMasterFallback } from '../utils/targetMethods';
 import useDaySetups from '../hooks/useDaySetups';
-import { workSecInHour, hourSpanLabel, SHIFT_PLANT, realCycleSec, runCycleOf, shiftOfDay, shiftHours, normShift } from '../utils/shift';
+import { workSecInHour, hourSpanLabel, SHIFT_PLANT, realCycleSec, runCycleOf, shiftOfDay, shiftHours, normShift, closeAtLastScan } from '../utils/shift';
 import { frozenOf, upphNow, stdMpOf } from '../utils/lossCost';
 import useUiSettings from '../hooks/useUiSettings';
 import { serverNow, serverToday } from '../utils/serverTime';
@@ -167,7 +167,14 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   const focusDay = data?.focus;
   // the morning entry of the day (supervisor) replaces the shift master of that line for the day
   const daySetups = useDaySetups(focusDay);
-  const shiftOf = (l) => shiftOfDay(daySetups, focusDay, String(l), settings[l]?.shift);
+  // 17-12-2026 (plant: "kal se pehle wale … shift close last scan ke barabar"): an earlier day closes at the line's last scan
+  const shiftOf = (l) => {
+    const s = shiftOfDay(daySetups, focusDay, String(l), settings[l]?.shift);
+    if (!focusDay || !data?.today || focusDay >= data.today) return s;
+    const L = linesRef.current.find((x) => String(x.line) === String(l));
+    const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(L?.lastScan || ''));
+    return m && m[1] === focusDay ? closeAtLastScan(s || SHIFT_PLANT, Number(m[2]) * 60 + Number(m[3]) + 1) : s;
+  };
   // no line that answered has a scan today yet: the screen shows the last day with scans — say so, never "running"
   const oldDay = !!(data?.focus && data?.today && data.focus < data.today) || !!pickDay;
   useEffect(() => {

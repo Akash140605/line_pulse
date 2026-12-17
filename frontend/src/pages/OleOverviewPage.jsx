@@ -139,11 +139,6 @@ function ModelBreakdown({ r, unit, co }) {
   const tot = ms.reduce((a, m) => a + (unit === 'min' ? m.show : m.value || 0), 0) || 1;
   const th = 'border border-[#BFBFBF] bg-[#EEF3F9] px-2 py-0.5 text-left font-bold text-[#1F3864]';
   const td = 'border border-[#D9D9D9] px-2 py-0.5';
-  const list = (title, l) => (l?.length > 1 ? (
-    <table className="min-w-[12rem] border-collapse text-fs-13" aria-label={title}>
-      <thead><tr><th className={th}>{title}</th></tr></thead>
-      <tbody>{l.map((t) => <tr key={t}><td className={td}>{t}</td></tr>)}</tbody>
-    </table>) : null);
   return (
     <div className="flex flex-wrap items-start gap-3 py-1" data-testid="models-breakdown">
       <div className="max-h-72 overflow-auto">
@@ -159,8 +154,7 @@ function ModelBreakdown({ r, unit, co }) {
             </tr>))}</tbody>
         </table>
       </div>
-      {list('Causes written', r.causes)}
-      {list('Actions written', r.actions)}
+      {/* 17-12-2026 (plant): the 'Causes written' / 'Actions written' lists are gone from the dropdown — only the models */}
     </div>
   );
 }

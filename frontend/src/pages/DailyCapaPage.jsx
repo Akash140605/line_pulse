@@ -102,8 +102,8 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
   const blocks = useMemo(() => capaGroups(perDay, view, top5, (date, t, ln) => D.ent.rca?.[`${date}|${ln}|${t.kind}|${t.reason}`]), [perDay, view, top5, D.ent.rca]);
   const isDay = view === 'day';
   const c = 'border-b border-slate-100 px-1.5 py-1.5 align-top';
-  const heads = [VIEW_HEAD[view] || 'Date', '#', ...(isDay ? [] : ['Date']), kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'Responsible', 'RCA'];
-  const widths0 = kind === 'rework' ? [7, 2.2, 8.2, 6.5, 4.3, 4.3, 5.4, 5.8, 9.5, 7.6, 7.6, 8.2, 8.2, 6.2, 9] : [8, 2.5, 13.5, 9, 7, 16, 13, 13, 9, 9];
+  const heads = [VIEW_HEAD[view] || 'Date', '#', ...(isDay ? [] : ['Date']), kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'RCA'];   // 17-12-2026 (plant: "Owner name remove"): no Responsible column
+  const widths0 = kind === 'rework' ? [7, 2.2, 8.2, 6.5, 4.3, 4.3, 5.4, 5.8, 9.5, 7.6, 7.6, 11.3, 11.3, 9] : [8, 2.5, 13.5, 9, 7, 16, 17.5, 17.5, 9];
   const widths = isDay ? widths0 : [widths0[0], widths0[1], 6, ...widths0.slice(2)];
   return (
     <section className="flex flex-col gap-2" aria-label="CAPA rows of the range" data-testid="capa-range">
@@ -140,7 +140,6 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
                   <td className={`${c} text-slate-700`}>{textLines(t.actions)}</td></>}
                   <td className={c}>{txt(x?.rootCause)}</td>
                   <td className={c}>{txt(x?.action)}</td>
-                  <td className={c}>{tidy(x?.owner) || <span className="text-slate-400">—</span>}{x?.targetDate ? <div className="font-mono text-fs-12 text-slate-500">{dmy(x.targetDate)}</div> : null}</td>
                   <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
                     <button type="button" data-testid="capa-range-open" onClick={() => onOpen(it.date, k, it.line)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${x ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{x ? 'Open' : 'Start RCA'}</button></td>
                 </tr>);
@@ -532,9 +531,9 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
               {/* 01-12-2026: every column on the screen at once — fixed column shares, long text wraps inside its cell */}
               <table className="w-full border-collapse text-fs-13" data-testid="capa-list" style={{ tableLayout: 'fixed', minWidth: 1040, overflowWrap: 'anywhere' }}>
                 {/* 01-12-2026 (plant): "Written at the entry" in two columns — Cause seen · Done at once; still every column on one screen */}
-                <colgroup>{(kind === 'rework' ? [2.2, 8, 6.6, 4.4, 4.4, 5.4, 5.8, 10.4, 7, 7.6, 7.6, 8.1, 8.1, 6.4, 8] : [2.2, 12, 9, 7, 13, 10, 13.5, 13.5, 10, 9.8]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+                <colgroup>{(kind === 'rework' ? [2.2, 8, 6.6, 4.4, 4.4, 5.4, 5.8, 10.4, 7, 7.6, 7.6, 11.3, 11.3, 8] : [2.2, 12, 9, 7, 13, 10, 18.5, 18.5, 9.8]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
                 <thead><tr className="bg-slate-50 text-left text-fs-12 font-extrabold text-slate-700">
-                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'Responsible', 'RCA'].map(headCell)}
+                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'RCA'].map(headCell)}
                 </tr></thead>
                 <tbody>{top.map((t, i) => {
                   const k = rcaKey(t), r = f[k] || {}, isOpen = openK.has(k);
@@ -553,7 +552,6 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                       <td className={`${c} text-slate-700`} data-testid="capa-done">{textLines(t.actions)}</td></>}
                       <td className={c}>{txt(r.rootCause)}</td>
                       <td className={c}>{txt(r.action)}</td>
-                      <td className={c}>{tidy(r.owner) || <span className="text-slate-400">—</span>}{r.targetDate && (r.saved || tidy(r.owner)) ? <div className="font-mono text-fs-12 text-slate-500">{dmy(r.targetDate)}</div> : null}</td>
                       <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
                         <button type="button" data-testid="capa-start" aria-expanded={isOpen} onClick={() => toggleOpen(k)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${isOpen ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{isOpen ? 'Close' : r.saved ? 'Open RCA' : canWrite(t) ? 'Start RCA' : 'View'}</button>
                         {D.ent.rca?.[k] && <button type="button" data-testid="capa-pdf" disabled={!!pdfBusy} onClick={() => pdfOf([{ key: k, ...withContain(D.ent.rca[k], t) }], capaFileName({ key: k, ...D.ent.rca[k] }), k)} title="The CAPA form of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === k ? '…' : 'PDF'}</button>}

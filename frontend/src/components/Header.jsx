@@ -117,7 +117,12 @@ function StatusBar({ title }) {
 // 17-12-2026: pages still under development (their menu names)
 const DEV_TITLES = new Set(['fpa / lpa audit', 'skill compliance']);
 
+/** a page can ask for the "Under development" tag beside its title (event 'ems:dev-tag', detail true / false) */
+export const setDevTag = (on) => { try { window.dispatchEvent(new CustomEvent('ems:dev-tag', { detail: !!on })); } catch { /* old browser */ } };
+
 export default function Header({ onRefresh, loading, title, extra, stripOptional = false }) {
+  const [devOn, setDevOn] = useState(false);
+  useEffect(() => { const f = (e) => setDevOn(!!e.detail); window.addEventListener('ems:dev-tag', f); return () => window.removeEventListener('ems:dev-tag', f); }, []);
   const [busy] = useBusy();
   const plants = plantCodes();
   const base = String(title || 'Dixon MES').split(' · ')[0];
@@ -142,7 +147,7 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
           {/* 17-12-2026 (plant: "under development andar top par likho"): pages still being built carry a tag beside the title */}
           <div className="flex min-w-0 items-center gap-2">
             <h1 className="lp-top-title truncate text-fs-18 font-bold text-dixon-ink" title={name}>{name}</h1>
-            {DEV_TITLES.has(base.trim().toLowerCase()) && <span data-testid="dev-tag" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
+            {(devOn || DEV_TITLES.has(base.trim().toLowerCase())) && <span data-testid="dev-tag" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
           </div>
           <nav aria-label="Path" className="lp-top-path hidden min-w-0 items-center gap-1.5 truncate sm:flex">
             {path.map((p, i) => (

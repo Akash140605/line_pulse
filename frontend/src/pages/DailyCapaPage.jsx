@@ -7,6 +7,7 @@
  * target date and status — saved as the RCA of that loss (same record as RCA Entry, so the RCA dashboard and the
  * CAPA register see it). Cause / action typed on the rework grid start the row.
  */
+import { setDevTag } from '../components/Header';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Save, Printer, FileSpreadsheet, AlertTriangle, CheckCircle2 } from 'lucide-react';
@@ -347,12 +348,9 @@ export default function DailyCapaPage(props) {
         {[['dash', 'Dashboard'], ['sheet', 'Daily CAPA']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`capa-tab-${k}`} onClick={() => pick(k)} className={`h-9 px-4 text-fs-14 font-bold ${tab === k ? 'bg-[#1F3864] text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{l}</button>)}
       </div>
   );
-  const tabsDev = (
-    <div className="flex items-center gap-2">
-      {tabs}
-      {tab === 'dash' && <span data-testid="capa-dev" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
-    </div>
-  );
+  // 17-12-2026 (plant: "under development upar neele wale mein likho"): the tag sits beside the page title while the Dashboard is open
+  useEffect(() => { setDevTag(tab === 'dash'); return () => setDevTag(false); }, [tab]);
+  const tabsDev = tabs;
   return (
     <div className="flex flex-col gap-2">
       {/* one view at a time: each has its own filter bar in the page header */}

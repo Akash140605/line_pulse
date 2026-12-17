@@ -86,12 +86,13 @@ function InfoBox() {
     <div className="lp-top-box hidden items-stretch divide-x divide-white/15 lg:flex" aria-label="Plant and link">
       <div className={cell}><span className={cap}>Plant</span><b className="max-w-[9rem] truncate text-[14px] font-bold text-white" title={plants.join(' · ')}>{plants.join(' · ') || '—'}</b></div>
       <div className={cell}><span className={cap}>Lines</span><b className="text-[14px] font-bold text-white">{scopeLines().length}</b></div>
-      <div className={cell}>
-        <span className={cap}>Link</span>
-        {off.length
-          ? <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]" title={`Line ${off.join(', ')} answered from the backup copy`}><i className="h-1.5 w-1.5 rounded-full bg-[#C65911]" />BACKUP L{off.join(",")}</span>
-          : <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#C6EFCE] px-2 py-px text-[11px] font-extrabold text-[#006100]"><i className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#00A651]" />LIVE</span>}
-      </div>
+      {/* 17-12-2026 (plant: "LINK LIVE hata do"): only a line answered from the backup copy is shown here */}
+      {off.length > 0 && (
+        <div className={cell}>
+          <span className={cap}>Link</span>
+          <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]" title={`Line ${off.join(', ')} answered from the backup copy`}><i className="h-1.5 w-1.5 rounded-full bg-[#C65911]" />BACKUP L{off.join(",")}</span>
+        </div>
+      )}
     </div>
   );
 }

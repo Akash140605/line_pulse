@@ -44,6 +44,19 @@ const weakOf = (t) => FACT.filter(([k]) => t?.[k] != null).sort((a, b) => t[a[0]
 const cellTone = (v, k = null) => (v == null ? '' : v >= okFrom(k) ? 'bg-emerald-50 text-emerald-800' : v >= watchFrom(k) ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-800');
 const pc = (v, d = 1) => (v == null ? '—' : `${fx(v, d)}%`);
 const pc1 = (v) => (v == null ? '—' : `${Math.round(v * 1000) / 10}%`);   // 90% / 48.4% (no trailing .0)
+/** 17-12-2026 (plant: "yahan Total Qty aur Good Qty bhi dikha do"): the period's quantities beside the Quality tables */
+function QtyStrip({ t }) {
+  return (
+    <div className="flex flex-wrap gap-2" data-testid="q-qty">
+      {[['Total Qty', nf(t.qty || 0), 'text-slate-900'], ['Good Qty', nf(goodOf(t)), 'text-emerald-700'], ['Quality', pc1(t.Q), 'text-slate-900']].map(([l, v, c]) => (
+        <div key={l} className="min-w-[130px] rounded-[2px] border border-[#BFBFBF] bg-white px-3 py-1.5">
+          <div className="text-fs-12 font-bold uppercase text-slate-500">{l}</div>
+          <div className={`font-mono text-fs-20 font-extrabold ${c}`}>{v}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
 const tone = (v, k = null) => (v == null ? 'text-slate-500' : v >= okFrom(k) ? 'text-[#138A36]' : v >= watchFrom(k) ? 'text-[#9C5700]' : 'text-[#C00000]');
 const lossTone = (v) => (v == null ? 'text-slate-500' : v <= 1 - okFrom() ? 'text-[#138A36]' : v <= 0.4 ? 'text-[#9C5700]' : 'text-[#C00000]');
 // 19-11-2026: in words, not + / − — "Short 28" · "Excess 116" · "On target"
@@ -1050,6 +1063,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
             <QTable title="Cycle Time vs Standard" rows={perf} cols={C.perf} empty="No model with a std cycle in this period." onAll={() => setWin({ kind: 'perf' })} onRow={(r) => setWin({ kind: 'model', row: r })} />
           </div>
           <FactorBanner name="Quality" value={T.Q} />
+          <QtyStrip t={T} />
           <QTable title="Rework / Defect Reasons" rows={defects} cols={C.defects} expand={expandOf('defects')} empty="No rework entered for this period." onAll={() => setWin({ kind: 'defects' })} onRow={drill('defects')} />
           <div className="grid gap-3 xl:grid-cols-2">
             <QTable title="Rework by Line" rows={lineRej} cols={C.lineRej} empty="No rework entered for this period." onAll={() => setWin({ kind: 'lineRej' })} onRow={drill('lineRej')} />
@@ -1211,16 +1225,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                 footer={focusOk(win.f) ? <button type="button" onClick={() => { setWin(null); openFocus(win.f); }} className="rounded-[2px] bg-[#2E75B6] px-3 py-1 text-mes-body font-semibold text-white hover:bg-[#1F4E79]">Open the {F[0]} page ›</button> : null}>
                 <div className="flex flex-col gap-3 p-2">
                   {/* 17-12-2026 (plant: "yahan Total Qty aur Good Qty bhi dikha do") */}
-                  {win.f === 'Q' && (
-                    <div className="flex flex-wrap gap-2" data-testid="q-qty">
-                      {[['Total Qty', nf(T.qty || 0), 'text-slate-900'], ['Good Qty', nf(goodOf(T)), 'text-emerald-700'], ['Rework', nf((T.rework || 0) + (T.rejects || 0)), 'text-red-700'], ['Quality', pc1(T.Q), 'text-slate-900']].map(([l, v, c]) => (
-                        <div key={l} className="min-w-[130px] rounded-[2px] border border-[#BFBFBF] bg-white px-3 py-1.5">
-                          <div className="text-fs-12 font-bold uppercase text-slate-500">{l}</div>
-                          <div className={`font-mono text-fs-20 font-extrabold ${c}`}>{v}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {win.f === 'Q' && <QtyStrip t={T} />}
                   {F[2].map(([k, t]) => (
                     <section key={k} className="rounded-[2px] border border-[#BFBFBF] bg-white">
                       <h3 className="border-b border-[#BFBFBF] bg-[#F7F9FC] px-2.5 py-1.5 text-mes-body font-bold text-[#1F3864]">{t}</h3>
@@ -1235,6 +1240,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           })()}
           {win && WIN[win.kind] && (
             <Window title={`${WIN[win.kind][0]}${win.pick ? ` — ${win.pick.label}` : ''}`} sub={`${allView ? plantsText(IDS) : group} · ${periodText}${win.pick ? ' · its entries below' : ''}`} onClose={() => setWin(win.back || null)} width={96}>
+              {['defects', 'lineRej', 'modelRej'].includes(win.kind) && !win.pick && <div className="mb-2"><QtyStrip t={T} /></div>}
               {/* a list of many lines: Line 1 first, then Line 2 … (its own order kept inside a line) */}
               {win.kind === 'perf' ? <PerfList rows={WIN[win.kind][1]} cols={WIN[win.kind][2]} co={co} label={`${WIN[win.kind][0]} — all`} onRow={drill(win.kind, win)} rowTitle="Open its entries" cardPlan={cardPlanOf} />
                 // 08-12-2026 (plant testing): a line opened from Line-Wise Idle Time shows only its entries (its top reasons were just above)

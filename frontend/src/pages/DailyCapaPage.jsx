@@ -101,6 +101,20 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
   }).flat().filter((d) => d.every.length), [days, line, kind, dept, D.ent.rca, IDS.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const blocks = useMemo(() => capaGroups(perDay, view, top5, (date, t, ln) => D.ent.rca?.[`${date}|${ln}|${t.kind}|${t.reason}`]), [perDay, view, top5, D.ent.rca]);
   const isDay = view === 'day';
+  // 17-12-2026 (plant: "yahan summary dikha do kitne RCA bhare hain, kitne nahi, uske types se total kitne"): the rows listed
+  const S = useMemo(() => {
+    const seen = new Map();
+    for (const b of blocks) for (const it of b.list) { const k = `${it.date}|${it.line}|${it.t.kind}|${it.t.reason}`; if (!seen.has(k)) seen.set(k, it); }
+    const o = { n: 0, filled: 0, pending: 0, closed: 0, free: 0, value: 0, kinds: {} };
+    for (const it of seen.values()) {
+      const st = it.t.free && !it.x ? 'free' : !it.x ? 'pending' : rcaStatus(it.x) === 'closed' ? 'closed' : 'filled';
+      o.n += 1; o.value += it.t.value; o[st] += 1;
+      const K = o.kinds[it.t.kind] || (o.kinds[it.t.kind] = { n: 0, filled: 0, pending: 0, closed: 0, free: 0, value: 0 });
+      K.n += 1; K.value += it.t.value; K[st] += 1;
+    }
+    return o;
+  }, [blocks]);
+  const KIND_NAME = { rework: 'Rework', reject: 'Rejection', loss: 'Loss', stop: 'Stop' };
   const c = 'border-b border-slate-100 px-1.5 py-1.5 align-top';
   const heads = [VIEW_HEAD[view] || 'Date', '#', ...(isDay ? [] : ['Date']), kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'RCA'];   // 17-12-2026 (plant: "Owner name remove"): no Responsible column
   const widths0 = kind === 'rework' ? [7, 2.2, 8.2, 6.5, 4.3, 4.3, 5.4, 5.8, 9.5, 7.6, 7.6, 11.3, 11.3, 9] : [8, 2.5, 13.5, 9, 7, 16, 17.5, 17.5, 9];
@@ -110,6 +124,19 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
       <div className={card}>
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
           <div className="text-fs-18 font-extrabold text-[#1F3864]">Daily CAPA</div>{/* 16-12-2026 (plant: "yahan sirf daily capa likho") */}
+          {S.n > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-fs-13" data-testid="capa-range-summary">
+              <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-bold text-slate-700">Total <b className="font-mono text-slate-900">{S.n}</b></span>
+              <span className="rounded-md bg-emerald-100 px-2 py-1 font-bold text-emerald-800">RCA filled <b className="font-mono">{S.filled + S.closed}</b>{S.closed ? <span className="font-semibold"> ({S.closed} closed)</span> : null}</span>
+              <span className={`rounded-md px-2 py-1 font-bold ${S.pending ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>Pending <b className="font-mono">{S.pending}</b></span>
+              {S.free > 0 && <span className="rounded-md bg-sky-100 px-2 py-1 font-bold text-sky-800">RCA not needed <b className="font-mono">{S.free}</b></span>}
+              <span className="text-slate-400">|</span>
+              {Object.entries(S.kinds).map(([k, K]) => (
+                <span key={k} className="rounded-md border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-700" data-testid={`capa-sum-${k}`}>
+                  <b className="text-[#1F3864]">{KIND_NAME[k] || k}</b> {K.n} · {unit === 'min' ? hm(K.value) : `${nf(K.value)} qty`} · <span className="text-emerald-700">{K.filled + K.closed} filled</span> · <span className={K.pending ? 'text-red-700' : ''}>{K.pending} pending</span>{K.free ? <span className="text-sky-700"> · {K.free} not needed</span> : null}
+                </span>))}
+            </div>
+          )}
         </div>
       </div>
       {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}

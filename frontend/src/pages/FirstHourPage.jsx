@@ -140,13 +140,13 @@ export default function FirstHourPage() {
             const add = (d, n) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
             const first = add(range.start, -wdOf(range.start));
             const cells = []; for (let d = first; d <= range.end || cells.length % 7; d = add(d, 1)) cells.push(d);
-            const avg9 = Object.fromEntries(IDS.map((l) => [l, days(l) ? sumL(l, 9) / days(l) : 0]));
+            // 17-12-2026 (plant: "badi qty karke dikhao, 08–09 aur 09–10 ek color mein"): one colour per hour, big numbers
+            const HC = { 8: { bg: '#FFF2CC', bd: '#F4B183', fg: '#7F4F00' }, 9: { bg: '#DDEBF7', bd: '#9DC3E6', fg: '#1F3864' } };
             return (
               <section className={card} aria-label="First hours calendar" data-testid="fh-cal">
                 <div className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
                   <h3 className="text-fs-15 font-extrabold text-dixon-navy">Calendar</h3>
-                  {IDS.map((l) => <span key={l} className="inline-flex items-center gap-1 text-fs-12 font-bold text-slate-700"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: LINE_COLOR[l] || '#1F3864' }} />Line {l}</span>)}
-                  <span className="text-fs-12 text-slate-500">big = 09:00 – 10:00 · small = before 09:00 · green above the line's average, red below</span>
+                  {H.map(([h, label]) => <span key={h} className="inline-flex items-center gap-1.5 text-fs-13 font-bold text-slate-700"><i className="inline-block h-3.5 w-3.5 rounded" style={{ background: HC[h].bg, border: `1px solid ${HC[h].bd}` }} />{label}</span>)}
                 </div>
                 <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
                   {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => <div key={w} className="bg-[#DDEBF7] py-1 text-center text-fs-12 font-bold text-[#1F3864]">{w}</div>)}
@@ -155,14 +155,14 @@ export default function FirstHourPage() {
                     const any = inR && IDS.some((l) => H.some(([h]) => val(d, l, h) > 0));
                     return (
                       <div key={d} data-testid={any ? 'fh-cal-day' : undefined} style={{ minHeight: 68 }} className={`rounded border px-1.5 py-1 ${!inR ? 'border-transparent bg-transparent' : any ? 'border-slate-200 bg-white' : 'border-slate-100 bg-slate-50'}`}>
-                        {inR && <div className="text-fs-12 font-bold text-slate-500">{d.slice(8)}</div>}
-                        {any && IDS.map((l) => { const q9 = val(d, l, 9); const q8 = val(d, l, 8); const c = !q9 ? 'text-slate-400' : q9 >= avg9[l] ? 'text-emerald-700' : 'text-red-700'; return (
-                          <div key={l} className="flex items-baseline gap-1 leading-tight">
-                            <i className="inline-block h-2 w-2 shrink-0 rounded-sm" style={{ background: LINE_COLOR[l] || '#1F3864' }} />
-                            <span className="text-fs-11 font-bold text-slate-500">L{l}</span>
-                            {H.some(([h]) => h === 9) && <b className={`font-mono text-fs-15 tabular-nums ${c}`}>{nf(q9)}</b>}
-                            {H.some(([h]) => h === 8) && <span className="font-mono text-fs-11 text-slate-500">+{nf(q8)}</span>}
-                          </div>); })}
+                        {inR && <div className="text-fs-13 font-extrabold text-slate-600">{d.slice(8)}</div>}
+                        {any && IDS.map((l) => (
+                          <div key={l} className="mt-1 flex items-center gap-1">
+                            {IDS.length > 1 && <span className="w-6 shrink-0 text-fs-12 font-extrabold" style={{ color: LINE_COLOR[l] || '#1F3864' }}>L{l}</span>}
+                            {H.map(([h]) => (
+                              <div key={h} className="flex-1 rounded py-0.5 text-center font-mono font-extrabold tabular-nums" style={{ background: HC[h].bg, border: `1px solid ${HC[h].bd}`, color: HC[h].fg, fontSize: h === 9 ? 20 : 16, lineHeight: '26px' }} title={`Line ${l} · ${H.find(([x]) => x === h)[1]}`}>{nf(val(d, l, h))}</div>
+                            ))}
+                          </div>))}
                       </div>);
                   })}
                 </div>

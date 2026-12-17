@@ -367,7 +367,7 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
                     <table className="w-full border-collapse text-fs-13">
                       <thead>
                         <tr className="font-extrabold" data-testid={`lc-tree-${K.key}`} style={{ background: '#F1F5F9' }}>
-                          <td className={td}>{K.name}</td><td className={`${td} text-right font-mono`} title={K.unit === 'min' ? 'Lost time' : 'Reworked qty'}>{u(K.qty)}</td><td className={`${td} text-right font-mono`}>{pl(K.rs)}</td>
+                          <td className={td} style={{ whiteSpace: 'normal' }}>{K.name}</td><td className={`${td} whitespace-nowrap text-right font-mono`} title={K.unit === 'min' ? 'Lost time' : 'Reworked qty'}>{u(K.qty)}</td><td className={`${td} whitespace-nowrap text-right font-mono`}>{pl(K.rs)}</td>
                         </tr>
                       </thead>
                       <tbody>

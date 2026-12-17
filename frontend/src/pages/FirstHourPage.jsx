@@ -113,54 +113,102 @@ export default function FirstHourPage() {
           )}
           {/* 17-12-2026 (plant: "day by day hata do, bhara bhara lage, achhe se view"): each line's period at a glance + a chart */}
           {/* 17-12-2026 (plant: "isko hata do"): no line summary cards — the calendar and the table */}
-          {/* 17-12-2026 (plant: "calendar proper calendar lage, kuch interesting karo"): a wall calendar per month —
-              the date big, today ringed, Sunday in red, a day without production "Off"; each line: before 09 · 09–10 and a bar of 09–10 */}
+          {/* 17-12-2026 (plant: "OLE calendar ki type se, concise, ek hi screen par"): a compact month calendar — the day's 09–10 qty big
+              (coloured against its target, else the period's average), each line under it, a week column and the month at a glance */}
           {dates.length > 0 && (() => {
-            const HC = { 8: { bg: '#FFF2CC', bd: '#F4B183', fg: '#7F4F00' }, 9: { bg: '#DDEBF7', bd: '#9DC3E6', fg: '#1F3864' } };
             const wdOf = (d) => (new Date(`${d}T00:00:00`).getDay() + 6) % 7;
             const add = (d, n) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
             const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-            const max9 = Math.max(1, ...dates.flatMap((d) => IDS.map((l) => val(d, l, 9))));
-            const months = []; for (let m = range.start.slice(0, 7); m <= range.end.slice(0, 7);) { months.push(m); const [y, mo] = m.split('-').map(Number); m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`; }
-            return months.map((m) => {
-              const first = `${m}-01`; const lastD = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate();
-              const cells = []; for (let k = 0; k < wdOf(first); k += 1) cells.push(null);
-              for (let k = 0; k < lastD; k += 1) cells.push(add(first, k));
-              while (cells.length % 7) cells.push(null);
-              return (
-                <section key={m} className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm" aria-label={`First hours calendar ${m}`} data-testid="fh-cal">
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1 bg-[#1F3864] px-3 py-2 text-white">
-                    <h3 className="text-fs-20 font-extrabold tracking-wide">{MN[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)}</h3>
-                    {H.map(([h, label]) => <span key={h} className="inline-flex items-center gap-1.5 text-fs-13 font-bold"><i className="inline-block h-3.5 w-3.5 rounded" style={{ background: HC[h].bg, border: `1px solid ${HC[h].bd}` }} />{label}</span>)}
-                    <span className="ml-auto text-fs-12 font-semibold text-sky-100">bar = 09:00 – 10:00 against the best day</span>
+            const has8 = H.some(([h]) => h === 8); const main = H.some(([h]) => h === 9) ? 9 : 8;
+            const q = (d, h) => IDS.reduce((a, l) => a + val(d, l, h), 0);
+            const prod = dates.filter((d) => q(d, main) > 0);
+            const avg = prod.length ? prod.reduce((a, d) => a + q(d, main), 0) / prod.length : 0;
+            const tgtOf = (d) => (main === 9 ? IDS.reduce((a, l) => a + (tg(d, l) || 0), 0) : 0);
+            const pctOf = (d) => { const t = tgtOf(d); return t ? q(d, main) / t : avg ? q(d, main) / avg : null; };
+            const byT = prod.some((d) => tgtOf(d) > 0);
+            const band = (p) => (p == null ? null : byT ? (p >= 1 ? 'g' : p >= 0.85 ? 'a' : 'r') : (p >= 1 ? 'g' : p >= 0.9 ? 'a' : 'r'));
+            const BC = { g: ['#E8F7EE', '#1E9E4A', '#0F6B33'], a: ['#FFF6E0', '#E0A100', '#8A5A00'], r: ['#FDECEC', '#D92D20', '#B42318'] };
+            const best = prod.length ? prod.reduce((x, d) => (q(d, main) > q(x, main) ? d : x)) : null;
+            const worst = prod.length ? prod.reduce((x, d) => (q(d, main) < q(x, main) ? d : x)) : null;
+            const m = range.end.slice(0, 7); const first = `${m}-01`;
+            const lastD = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate();
+            const cells = []; for (let k = 0; k < wdOf(first); k += 1) cells.push(null);
+            for (let k = 0; k < lastD; k += 1) cells.push(add(first, k));
+            while (cells.length % 7) cells.push(null);
+            const weeks = []; for (let k = 0; k < cells.length; k += 7) weeks.push(cells.slice(k, k + 7));
+            const okDays = prod.filter((d) => band(pctOf(d)) === 'g').length;
+            const tot = (h) => prod.reduce((a, d) => a + q(d, h), 0);
+            const cellH = 78;
+            return (
+              <div className="grid gap-2" style={{ gridTemplateColumns: 'minmax(0, 1fr) 280px' }} data-testid="fh-cal">
+                <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="First hours calendar">
+                  <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-1.5">
+                    <h3 className="border-l-4 border-[#1F3864] pl-2 text-fs-16 font-extrabold text-dixon-navy">{MN[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)} <span className="text-fs-13 font-semibold text-slate-500">· {H.find(([h]) => h === main)[1]}{has8 && main === 9 ? ' (+ before 09:00)' : ''}</span></h3>
+                    <span className="ml-auto flex gap-1 text-fs-12 font-bold">
+                      {[['g', byT ? '≥ target' : '≥ average'], ['a', byT ? '85–100 %' : '90–100 %'], ['r', byT ? '< 85 %' : '< 90 %']].map(([k, t]) => <span key={k} className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: BC[k][1] }} />{t}</span>)}
+                    </span>
                   </div>
-                  <div className="grid" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
-                    {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w, i) => <div key={w} className={`border-b border-r border-slate-300 bg-slate-100 py-1.5 text-center text-fs-13 font-extrabold uppercase tracking-wide ${i === 6 ? 'text-red-700' : 'text-slate-700'}`}>{w}</div>)}
-                    {cells.map((d, i) => {
-                      if (!d) return <div key={`e${i}`} className="border-b border-r border-slate-200 bg-slate-50/60" />;
-                      const inR = d >= range.start && d <= range.end && d <= today;
-                      const any = inR && IDS.some((l) => H.some(([h]) => val(d, l, h) > 0));
-                      const sun = wdOf(d) === 6; const isToday = d === today;
+                  <div className="grid gap-1 p-1.5" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr)) 92px' }}>
+                    {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Week'].map((w, i) => <div key={w} className={`text-center text-fs-12 font-extrabold uppercase tracking-wide ${i === 6 ? 'text-red-700' : 'text-slate-600'}`}>{w}</div>)}
+                    {weeks.map((wk, wi) => {
+                      const wd = wk.filter((d) => d && prod.includes(d));
+                      const wq = wd.reduce((a, d) => a + q(d, main), 0);
                       return (
-                        <div key={d} data-testid={any ? 'fh-cal-day' : undefined} className="relative border-b border-r border-slate-200 px-1.5 pb-1.5 pt-1" style={{ minHeight: 92, background: isToday ? '#FFFBEB' : !inR ? '#F8FAFC' : '#fff', boxShadow: isToday ? 'inset 0 0 0 2px #C9821A' : undefined }}>
-                          <div className="flex items-baseline justify-between">
-                            <span className={`text-fs-20 font-extrabold leading-none ${sun ? 'text-red-700' : inR ? 'text-slate-800' : 'text-slate-300'}`}>{Number(d.slice(8))}</span>
-                            {isToday && <span className="rounded px-1.5 text-fs-11 font-extrabold text-white" style={{ background: "#C9821A" }}>TODAY</span>}
+                        <React.Fragment key={wi}>
+                          {wk.map((d, i) => {
+                            if (!d) return <div key={`e${wi}${i}`} />;
+                            const on = prod.includes(d); const future = d > today || d < range.start || d > range.end;
+                            const bd = on ? band(pctOf(d)) : null; const c = bd ? BC[bd] : null; const sun = wdOf(d) === 6;
+                            return (
+                              <div key={d} data-testid={on ? 'fh-cal-day' : undefined} className="flex flex-col rounded-md border px-1.5 py-1" style={{ height: cellH, background: c ? c[0] : future ? '#F8FAFC' : '#fff', borderColor: c ? `${c[1]}55` : '#E2E8F0', borderTop: c ? `3px solid ${c[1]}` : undefined }}>
+                                <div className="flex items-baseline justify-between leading-none">
+                                  {d === today ? <span className="rounded-full px-1.5 text-fs-12 font-extrabold text-white" style={{ background: '#1F3864' }}>{Number(d.slice(8))}</span>
+                                    : <span className={`text-fs-13 font-extrabold ${future ? 'text-slate-300' : sun ? 'text-red-700' : 'text-slate-800'}`}>{Number(d.slice(8))}</span>}
+                                  {on && has8 && main === 9 && <span className="font-mono text-fs-11 font-bold" style={{ color: '#8A5A00' }} title="Before 09:00 (extra)">+{nf(q(d, 8))}</span>}
+                                </div>
+                                {on ? <>
+                                  <div className="text-center font-mono font-extrabold tabular-nums leading-tight" style={{ fontSize: 22, color: c ? c[2] : '#0F172A' }}>{nf(q(d, main))}</div>
+                                  {IDS.length > 1 && <div className="mt-auto grid gap-0.5" style={{ gridTemplateColumns: `repeat(${IDS.length}, minmax(0, 1fr))` }}>
+                                    {IDS.map((l) => <div key={l} className="rounded border border-slate-200 bg-white text-center leading-none" style={{ padding: '1px 0' }}><div className="text-fs-11 font-bold" style={{ color: LINE_COLOR[l] || '#1F3864' }}>L{l}</div><div className="font-mono text-fs-12 font-extrabold text-slate-800">{nf(val(d, l, main))}</div></div>)}
+                                  </div>}
+                                </> : !future && <div className="m-auto text-fs-12 font-bold text-slate-400">{sun ? 'Sunday' : 'Off'}</div>}
+                              </div>);
+                          })}
+                          <div className="flex flex-col items-center justify-center rounded-md border border-slate-200 bg-white" style={{ height: cellH, borderBottom: wd.length ? '3px solid #1E9E4A' : undefined }}>
+                            <div className="text-fs-12 font-extrabold text-slate-600">W{wi + 1}</div>
+                            {wd.length ? <><div className="font-mono text-fs-16 font-extrabold" style={{ color: '#0F6B33' }}>{nf(Math.round(wq / wd.length))}</div><div className="text-fs-11 font-semibold text-slate-500">avg · {nf(wq)} qty</div></> : <div className="text-slate-400">—</div>}
                           </div>
-                          {inR && !any && <div className="mt-3 text-center text-fs-13 font-bold text-slate-400">{sun ? 'Sunday off' : 'Off'}</div>}
-                          {any && IDS.map((l) => (
-                            <div key={l} className="mt-1">
-                              <div className="flex items-center gap-1">
-                                {IDS.length > 1 && <span className="w-5 shrink-0 text-fs-12 font-extrabold" style={{ color: LINE_COLOR[l] || '#1F3864' }}>L{l}</span>}
-                                {H.map(([h]) => <div key={h} className="flex-1 rounded text-center font-mono font-extrabold tabular-nums" style={{ background: HC[h].bg, border: `1px solid ${HC[h].bd}`, color: HC[h].fg, fontSize: h === 9 ? 18 : 15, lineHeight: '24px', flexGrow: h === 9 ? 1.4 : 1 }} title={`Line ${l} · ${H.find(([x]) => x === h)[1]}`}>{nf(val(d, l, h))}</div>)}
-                              </div>
-                              {H.some(([h]) => h === 9) && <div className="mt-0.5 h-1 overflow-hidden rounded bg-slate-100" style={{ marginLeft: IDS.length > 1 ? 24 : 0 }}><div className="h-full rounded" style={{ width: `${Math.round((val(d, l, 9) / max9) * 100)}%`, background: LINE_COLOR[l] || '#1F3864' }} /></div>}
-                            </div>))}
-                        </div>);
+                        </React.Fragment>);
                     })}
                   </div>
-                </section>);
-            });
+                </section>
+                <aside className="flex min-w-0 flex-col gap-2" aria-label="Month at a glance">
+                  <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <h3 className="border-b border-slate-200 px-3 py-1.5 text-fs-14 font-extrabold uppercase text-dixon-navy">Month at a glance</h3>
+                    <div className="grid grid-cols-2">
+                      {[['Avg a day', avg ? nf(Math.round(avg)) : '—', H.find(([h]) => h === main)[1], '#1F3864'],
+                        ['Total', nf(tot(main)), `${prod.length} ${prod.length === 1 ? 'day' : 'days'}`, '#1F3864'],
+                        ...(has8 && main === 9 ? [['Before 09:00', nf(tot(8)), `avg ${prod.length ? nf(Math.round(tot(8) / prod.length)) : '—'} a day`, '#8A5A00']] : []),
+                        ['On / above', `${okDays} of ${prod.length}`, byT ? 'days at target' : 'days at average', '#0F6B33'],
+                        ['Best day', best ? nf(q(best, main)) : '—', best ? dmy(best) : '', '#0F6B33'],
+                        ['Lowest day', worst ? nf(q(worst, main)) : '—', worst ? dmy(worst) : '', '#B42318']].map(([k, v, sub, col]) => (
+                        <div key={k} className="border-b border-r border-slate-100 px-3 py-1.5">
+                          <div className="text-fs-11 font-extrabold uppercase tracking-wide text-slate-500">{k}</div>
+                          <div className="font-mono text-fs-18 font-extrabold" style={{ color: col }}>{v}</div>
+                          <div className="text-fs-11 text-slate-500">{sub}</div>
+                        </div>))}
+                    </div>
+                  </section>
+                  {IDS.length > 1 && <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <h3 className="border-b border-slate-200 px-3 py-1.5 text-fs-14 font-extrabold uppercase text-dixon-navy">Lines</h3>
+                    {IDS.map((l) => (
+                      <div key={l} className="flex items-center justify-between border-b border-slate-100 px-3 py-1.5 last:border-b-0">
+                        <span className="text-fs-14 font-extrabold" style={{ color: LINE_COLOR[l] || '#1F3864' }}>Line {l}</span>
+                        <span className="text-right"><b className="font-mono text-fs-16 text-slate-900">{days(l) ? nf(Math.round(sumL(l, main) / days(l))) : '—'}</b><span className="text-fs-11 text-slate-500"> avg</span>{has8 && main === 9 && <div className="text-fs-11 font-semibold" style={{ color: '#8A5A00' }}>+{days(l) ? nf(Math.round(sumL(l, 8) / days(l))) : '—'} before 09</div>}</span>
+                      </div>))}
+                  </section>}
+                </aside>
+              </div>);
           })()}
           <section className={card} aria-label="First hour production day by day">
             <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">First hour production</h3>

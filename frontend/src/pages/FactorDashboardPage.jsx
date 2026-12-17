@@ -77,6 +77,17 @@ function ModelFilter({ models, co, f, setF, shown, onExport }) {
 function Title({ children, right }) {
   return <div className="lp-vh mb-2"><h3 className="lp-vh-t text-fs-15 font-extrabold text-dixon-navy">{children}</h3>{right && typeof right !== 'string' && <div className="lp-vh-s text-fs-12 font-semibold text-slate-500">{right}</div>}</div>;
 }
+// 17-12-2026 (plant: "jo last mein other model aa raha hai usko drop down do"): the other models of the hour folded (N models ▾)
+function OthersFold({ list }) {
+  const [open, setOpen] = useState(false);
+  if (!list?.length) return <span className="text-slate-400">—</span>;
+  const row = (o) => <div key={o.name} className="whitespace-nowrap"><span className="font-mono font-semibold">{o.name}</span> <span className="text-fs-12 text-slate-500">{nf(o.value)} qty</span></div>;
+  if (list.length === 1) return row(list[0]);
+  return (<div>
+    <button type="button" aria-expanded={open} data-testid="mh-others" onClick={() => setOpen((v) => !v)} className="inline-flex items-center gap-1 whitespace-nowrap rounded-[3px] border border-[#BFBFBF] bg-white px-1.5 py-0.5 font-semibold text-[#1F4E79] hover:bg-[#EAF2FB]">{list.length} models<span aria-hidden className="text-fs-11">{open ? '▴' : '▾'}</span></button>
+    {open && <div className="mt-1">{list.map(row)}</div>}
+  </div>);
+}
 const Empty = ({ text }) => <p className="py-4 text-center text-fs-13 font-semibold text-slate-500">{text}</p>;
 
 /** ranked bars of one hue: rows = [{ key, label, value, right, title }] */
@@ -372,12 +383,13 @@ export default function FactorDashboardPage({ factor = 'A' }) {
             const hs0 = modelHours(R, mdl.line, mdl.model);
             // 27-11-2026: filters (day, slower than std, alone / with other models) and sort on every column
             const daysOf = [...new Set(hs0.map((h) => h.date))];
-            const keyOf = { date: (h) => `${h.date}|${String(h.hour).padStart(2, '0')}`, qty: (h) => h.qty, hourQty: (h) => h.hourQty, run: (h) => h.runMin, std: (h) => h.std, act: (h) => h.act, var: (h) => h.var, lost: (h) => h.lostMin };
+            const keyOf = { date: (h) => `${h.date}|${String(h.hour).padStart(2, '0')}`, tgt: (h) => h.tgtRaw ?? -1, qty: (h) => h.qty, hourQty: (h) => h.hourQty, run: (h) => h.runMin, std: (h) => h.std, act: (h) => h.act, var: (h) => h.var, lost: (h) => h.lostMin };
             const hs = hs0.filter((h) => (!mh.day || h.date === mh.day) && (mh.only === 'all' || (mh.only === 'slow' ? h.var > 0.005 : mh.only === 'ok' ? !(h.var > 0.005) : mh.only === 'alone' ? !h.mixed : h.mixed)))
               .map((h, i) => [h, i]).sort((a, b) => { const x = keyOf[mh.k](a[0]), y = keyOf[mh.k](b[0]); if (x == null || y == null) return (x == null) - (y == null) || a[1] - b[1]; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * mh.dir || a[1] - b[1]; }).map(([h]) => h);
             const sortBy = (k) => setMh((o) => ({ ...o, k, dir: o.k === k ? -o.dir : k === 'date' ? 1 : -1 }));
             const mhSel = 'h-8 rounded-md border border-slate-300 bg-white px-2 text-fs-13';
             // 27-11-2026: total of the hours shown (the same figures as the rows)
+            const tTgt = hs.reduce((a, h) => a + (Number(h.tgtRaw) || 0), 0);   // 17-12-2026: the model's target of the hours shown
             const tq = hs.reduce((a, h) => a + h.qty, 0), tSec = hs.reduce((a, h) => a + (h.actSec || 0), 0), tStd = hs.reduce((a, h) => a + (h.std ? h.qty * h.std : 0), 0);
             // 02-12-2026: the actual cycle from the scans (hours with scan cycles); Run Time stays the run-time share
             const cH = hs.filter((h) => h.cycSec != null), cQ = cH.reduce((a, h) => a + h.qty, 0);
@@ -391,13 +403,13 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                   <select aria-label="Show" value={mh.only} onChange={(e) => setMh({ ...mh, only: e.target.value })} className={mhSel} data-testid="mh-only">
                     {[['all', 'All hours'], ['slow', 'Slower than std'], ['ok', 'At or faster than std'], ['alone', 'Model alone in the hour'], ['mixed', 'With other models']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
                   <select aria-label="Sort" value={`${mh.k}|${mh.dir}`} onChange={(e) => { const [k, d] = e.target.value.split('|'); setMh({ ...mh, k, dir: Number(d) }); }} className={mhSel} data-testid="mh-sort">
-                    {[['date|1', 'Date & hour'], ['var|-1', 'Var. high → low'], ['var|1', 'Var. low → high'], ['lost|-1', 'Time lost most first'], ['qty|-1', 'Model Qty most first']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                    {[['date|1', 'Date & hour'], ['var|-1', 'Var. high → low'], ['var|1', 'Var. low → high'], ['lost|-1', 'Time lost most first'], ['qty|-1', 'Actual Qty most first']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
                     {!['date|1', 'var|-1', 'var|1', 'lost|-1', 'qty|-1'].includes(`${mh.k}|${mh.dir}`) && <option value={`${mh.k}|${mh.dir}`}>{mh.k} {mh.dir > 0 ? '↑' : '↓'}</option>}</select>
                   <span className="ml-auto text-fs-12 text-slate-500">{hs.length} of {hs0.length} hours</span>
                 </div>
                 {!hs.length ? <Empty text={hs0.length ? 'No hour matches the filters.' : 'No qty of this model in this period.'} /> : (<>
                   <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label={`${mdl.model} hour by hour`} data-testid="model-hours">
-                    <thead><tr>{[['date', 'Date'], [null, 'Hour'], ['qty', 'Model Qty'], ['run', 'Run Time'], ['std', 'Std CT'], ['act', 'Actual CT'], ['var', 'Var. vs Std'], ['lost', 'Time Lost vs Std'], [null, 'Other models in the hour']].map(([k, h], i) => (
+                    <thead><tr>{[['date', 'Date'], [null, 'Hour'], ['tgt', 'Target'], ['qty', 'Actual Qty'], ['std', 'Std CT'], ['act', 'Actual CT'], ['var', 'Var. vs Std'], ['lost', 'Time Lost vs Std'], [null, 'Other models in the hour']].map(([k, h], i) => (
                       <th key={h} className={`${th} ${i >= 2 && i <= 8 ? 'text-right' : ''}`} aria-sort={k && mh.k === k ? (mh.dir > 0 ? 'ascending' : 'descending') : undefined}>
                         {k ? <button type="button" onClick={() => sortBy(k)} data-testid={`mh-sort-${k}`} className={`inline-flex items-center gap-1 font-bold ${mh.k === k ? 'text-[#2E75B6]' : ''}`}>{h}<span aria-hidden="true" className="text-fs-11">{mh.k === k ? (mh.dir > 0 ? '▲' : '▼') : '↕'}</span></button> : h}</th>))}</tr></thead>
                     <tbody>
@@ -405,19 +417,19 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                         <tr key={h.key}>
                           <td className={`${td} whitespace-nowrap font-semibold`}>{dmy(h.date)}</td>
                           <td className={`${td} whitespace-nowrap font-mono`}>{p2(h.hour)}:00–{p2((h.hour + 1) % 24)}:00{h.extra && <span className="ml-1 rounded bg-amber-100 px-1 text-fs-11 text-amber-800">EXTRA</span>}</td>
+                          <td className={`${td} text-right font-mono`}>{h.tgtRaw > 0 ? nf(Math.round(h.tgtRaw)) : '—'}</td>
                           <td className={`${td} text-right font-mono font-bold`}>{nf(h.qty)}</td>
-                          <td className={`${td} text-right font-mono`}>{h.runMin == null ? '—' : `${Math.round(h.runMin)} min`}</td>
                           <td className={`${td} text-right font-mono`}>{sec(h.std)}</td>
                           <td className={`${td} text-right font-mono ${h.var > 0.005 ? 'font-bold text-red-700' : 'text-emerald-700'}`}>{sec(h.act)}{h.mixed && h.actSrc !== 'scan' && <sup className="ml-0.5 text-slate-500" title="hour with other models: run time shared by std time">*</sup>}</td>
                           <td className={`${td} text-right font-mono ${h.var > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{vText(h.var)}</td>
                           <td className={`${td} text-right font-mono ${h.lostMin >= 1 ? 'font-bold text-red-700' : 'text-slate-500'}`}>{h.lostMin == null ? '—' : dur(Math.max(0, h.lostMin))}</td>
-                          <td className={td}>{h.others.map((o) => <div key={o.name} className="whitespace-nowrap"><span className="font-mono font-semibold">{o.name}</span> <span className="text-fs-12 text-slate-500">{nf(o.value)} qty</span></div>)}</td>
+                          <td className={td}><OthersFold list={h.others} /></td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot><tr className="bg-slate-100 font-bold">
                       <td className={td} colSpan={2}>Total · {hs.length} hours</td>
-                      <td className={`${td} text-right font-mono`}>{nf(tq)}</td><td className={`${td} text-right font-mono`}>{Math.round(tSec / 60)} min</td>
+                      <td className={`${td} text-right font-mono`}>{tTgt > 0 ? nf(Math.round(tTgt)) : '—'}</td><td className={`${td} text-right font-mono`}>{nf(tq)}</td>
                       <td className={`${td} text-right font-mono`}>{sec(tStdCt)}</td>
                       <td className={`${td} text-right font-mono ${tVar > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{sec(tAct)}</td>
                       <td className={`${td} text-right font-mono ${tVar > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{vText(tVar)}</td>

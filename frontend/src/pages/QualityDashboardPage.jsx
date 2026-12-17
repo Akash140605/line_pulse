@@ -6,7 +6,7 @@ import { PeriodBar } from '../components/PeriodBar';
 import { serverToday } from '../utils/serverTime';
 import { nf, dmy, p2, useOleData, useOleLines, groupNameOf, DEFAULT_QUALITY, stageTgt } from '../components/OleParts';
 import { useAllLineSettings } from '../hooks/useLineSettings';
-import { oleRange, stationsFor } from '../utils/ole';
+import { oleRange, stationsFor, fx } from '../utils/ole';
 import { reworkSheet, lineName, hourCol } from '../utils/reworkReport';
 import { masterAnyFor } from '../utils/targetMethods';
 import { Sparkline } from '../components/PbiParts';
@@ -29,7 +29,7 @@ const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4';
 const NAVY = '#1F3864', GRID = '#E2E8F0', RED = '#EB5757';
 const tick = () => ({ fontSize: fs(12), fill: '#334155' });
 const pc = (v, d = 2) => (v == null ? '—' : `${v.toFixed(d)}%`);
-const yp = (v) => (v == null ? '—' : `${(v * 100).toFixed(v >= 0.9995 && v < 1 ? 2 : 1)}%`);
+const yp = (v) => (v == null ? '—' : `${fx(v, v >= 0.9995 && v < 1 ? 2 : 1)}%`);
 const th = 'border-b border-slate-200 bg-slate-50 px-2 py-1.5 text-left text-fs-12 font-extrabold text-slate-700';
 const td = 'border-b border-slate-100 px-2 py-1.5';
 
@@ -285,7 +285,7 @@ function FtyTable({ rows, rtyT, target }) {
   const HS = { wordBreak: 'normal', overflowWrap: 'normal', hyphens: 'none', background: NAVY, color: '#fff' };   // 27-11-2026: whole words only (no "Leaka ge")
   const H = 'border border-white/40 px-0.5 py-1 text-center text-fs-11 font-extrabold leading-tight text-white';
   const C = 'whitespace-nowrap border border-slate-300 px-0.5 py-[3px] text-center font-mono text-fs-12';
-  const p2d = (v) => (v == null ? '—' : `${(v * 100).toFixed(2)}%`);
+  const p2d = (v) => (v == null ? '—' : `${fx(v, 2)}%`);
   return (
     <section className={card} aria-label="Stage wise FPY and RTY" data-testid="qd-fty">
       <Title right={`stage FPY = 1 − stage defects ÷ production · Dismantle = pieces dismantled · RTY = product of the 6 stage FPYs · target ${target}%`}>Stage wise FPY &amp; RTY · day by day</Title>
@@ -358,7 +358,7 @@ function FtyTable({ rows, rtyT, target }) {
 
 const STAGE_SHORT = ['HVIR', 'Leakage', 'Functional', 'Front Inspect', 'Pre-Final', 'Final Inspect'];   // as the plant's sheet
 const STAGE_HEAD = ['HVIR', 'Leak', 'Func.', 'Front Insp.', 'Pre-Final', 'Final Insp.'];   // 27-11-2026: short headers that fit the narrow columns (full name on hover)
-const ypc = (v) => (v == null ? "—" : `${(v * 100).toFixed(2)}%`);   // as the SAWM KPI FTY & RTY sheet
+const ypc = (v) => (v == null ? "—" : `${fx(v, 2)}%`);   // as the SAWM KPI FTY & RTY sheet
 function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
   const a = S.all;
   const stT = (i) => stageTgt(qs, i);   // 17-12-2026: each stage against its own target (HVIR 99.5, Leakage 98, Functional 97, Front / Pre final / Final 99)

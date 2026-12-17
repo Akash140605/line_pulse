@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { fx } from '../utils/ole';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ComposedChart, BarChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Legend, LabelList, Cell } from 'recharts';
 import { nf, dmy } from './OleParts';
@@ -18,7 +19,7 @@ const HEAD2 = 'bg-[#DDEBF7] text-center text-fs-11 font-bold text-[#1F3864]';
 const d0 = (v) => (v == null ? '—' : nf(Math.round(v)));
 const d1 = (v) => (v == null ? '—' : v.toFixed(1));
 const d2 = (v) => (v == null ? '—' : v.toFixed(2));
-const pc = (v) => (v == null ? '—' : `${(v * 100).toFixed(2)}%`);
+const pc = (v) => (v == null ? '—' : `${fx(v, 2)}%`);
 const rs = (v) => (v == null ? '—' : `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`);
 const cr = (v) => (v == null ? '—' : (v / 1e7).toFixed(3));
 const tone = (a, t) => (a == null || t == null ? '' : a >= t ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800');

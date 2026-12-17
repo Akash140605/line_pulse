@@ -100,3 +100,13 @@ describe('shift opened before 09:00: that hour is run time with its target', () 
     expect(L.total.freeQty).toBe(90);
   });
 });
+
+import { fx as fx100 } from '../src/utils/ole.js';
+describe('percent never shows 100 below 1', () => {
+  it('1 defect of 50,476 → 99.99 %, not 100.00 %', () => {
+    expect(fx100(1 - 1 / 50476, 2)).toBe('99.99');
+    expect(fx100(1, 2)).toBe('100.00');
+    expect(fx100(0.9976, 2)).toBe('99.76');
+    expect(fx100(0.99996, 1)).toBe('99.9');
+  });
+});

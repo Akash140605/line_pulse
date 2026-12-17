@@ -441,7 +441,9 @@ export function oleDayLines({ lines, settings, entries = {}, days = {}, setups =
   return out;
 }
 
-export const pct = (v, dec = 1) => (v == null ? '—' : `${(v * 100).toFixed(dec)}%`);
+/** 17-12-2026 (plant: "1 defect hai to 100 % kyun"): a share below 1 never shows as 100 — 0.99998 → 99.99, not 100.00 */
+export const fx = (v, dec = 1) => { const s = (v * 100).toFixed(dec); return v < 1 && Number(s) >= 100 ? (100 - 10 ** -dec).toFixed(dec) : s; };
+export const pct = (v, dec = 1) => (v == null ? '—' : `${fx(v, dec)}%`);
 // every time on the OLE screens in hours with one decimal ("6.3 h", 15 min = "0.3 h") — or "6h 18m" (admin)
 /** 01-12-2026: idle time with two digits after the point (1.42 h), as asked; the "h m" form stays as it is */
 export const hm2 = (min) => {

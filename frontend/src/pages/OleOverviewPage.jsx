@@ -6,7 +6,7 @@ import { TARGET_GREY, ACH_GREEN, achColor } from '../utils/achieve';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
 import { modelHours } from '../utils/factorDash';
-import { oleRange, oleSum, lossSummary, qualityOf, hm, hm2, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, runTargetOf, normEntry, goodOf, inQtyOf, fitHours } from '../utils/ole';
+import { oleRange, oleSum, lossSummary, qualityOf, hm, hm2, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, runTargetOf, normEntry, goodOf, inQtyOf, fitHours, fx } from '../utils/ole';
 import { deptOfRow } from '../utils/deptRules';
 import { openOleDrill, openOleFocus } from '../utils/drillLink';
 import { LINE_COLOR, DEFAULT_QUALITY, nf, dmy, p2, useOleLines, groupNameOf, useOleData, Gauge, band, plantOf, plantsText, companyOf, CompanyCell } from '../components/OleParts';
@@ -42,7 +42,7 @@ const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'Jul
 const FACT = [['A', 'Availability'], ['P', 'Performance'], ['Q', 'Quality']];
 const weakOf = (t) => FACT.filter(([k]) => t?.[k] != null).sort((a, b) => t[a[0]] - t[b[0]])[0] || null;
 const cellTone = (v, k = null) => (v == null ? '' : v >= okFrom(k) ? 'bg-emerald-50 text-emerald-800' : v >= watchFrom(k) ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-800');
-const pc = (v, d = 1) => (v == null ? '—' : `${(v * 100).toFixed(d)}%`);
+const pc = (v, d = 1) => (v == null ? '—' : `${fx(v, d)}%`);
 const pc1 = (v) => (v == null ? '—' : `${Math.round(v * 1000) / 10}%`);   // 90% / 48.4% (no trailing .0)
 const tone = (v, k = null) => (v == null ? 'text-slate-500' : v >= okFrom(k) ? 'text-[#138A36]' : v >= watchFrom(k) ? 'text-[#9C5700]' : 'text-[#C00000]');
 const lossTone = (v) => (v == null ? 'text-slate-500' : v <= 1 - okFrom() ? 'text-[#138A36]' : v <= 0.4 ? 'text-[#9C5700]' : 'text-[#C00000]');

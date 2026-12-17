@@ -6,7 +6,7 @@ import { ChevronRight, X } from 'lucide-react';
 import { PageLoader } from '../components/Loader';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, issuesOf, groupIssues, rcaStatus, needsRca, lossSummary, hoursOf, okFrom, watchFrom, hm, goodOf, hm2 } from '../utils/ole';
+import { oleRange, oleSum, issuesOf, groupIssues, rcaStatus, needsRca, lossSummary, hoursOf, okFrom, watchFrom, hm, goodOf, hm2, fx } from '../utils/ole';
 import { LINE_COLOR, nf, dmy, p2, useOleLines, groupNameOf, useOleData, Gauge, band } from '../components/OleParts';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { openLossAnalysis } from '../utils/drillLink';
@@ -22,7 +22,7 @@ import { useLastScans } from '../hooks/useLastScans';
  *   Below: the drill-down of the chosen measure.
  */
 const card = 'rounded-xl border border-slate-200 bg-white shadow-sm';
-const pc = (v, d = 1) => (v == null ? '—' : `${(v * 100).toFixed(d)}%`);
+const pc = (v, d = 1) => (v == null ? '—' : `${fx(v, d)}%`);
 const tone = (v) => (v == null ? 'text-slate-500' : v >= okFrom() ? 'text-emerald-700' : v >= watchFrom() ? 'text-amber-700' : 'text-red-700');
 /** minutes → hours in the admin's time format (Setup → OLE formulas: "6.3 h" or "6h 18m") */
 export const hms = (min) => hm(Math.max(0, Number(min) || 0));

@@ -6,7 +6,7 @@ import { useAllLineSettings } from '../hooks/useLineSettings';
 import useUiSettings from '../hooks/useUiSettings';
 import { lineCfg, masterLoadedAt } from '../utils/targetMethods';
 import { normShift, fmtMin, fmtDur, realCycleSec, workSecInHour } from '../utils/shift';
-import { oleOf, oleConfig } from '../utils/ole';
+import { oleOf, oleConfig, fx } from '../utils/ole';
 
 /**
  * Admin: "How it's calculated" — every number of the software with its formula, in plain words, where it is set,
@@ -135,7 +135,7 @@ const SECTIONS = [
 const METHOD_TEXT = { A: 'A · most common', B: 'B · % rule', C: 'C · average', D: 'D · Model master' };
 const chip = 'rounded-lg border border-slate-200 bg-slate-50 px-3 py-2';
 const label = 'text-fs-11 uppercase tracking-wide font-extrabold text-slate-600';
-const pc = (v) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`);
+const pc = (v) => (v == null ? '—' : `${fx(v, 1)}%`);
 
 /** Worked example: computed with the same functions as the screens. */
 function Examples() {

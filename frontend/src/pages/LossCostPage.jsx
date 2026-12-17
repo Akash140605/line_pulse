@@ -7,7 +7,7 @@ import { serverToday } from '../utils/serverTime';
 import { nf, dmy, useOleData, useOleLines, groupNameOf, plantOf } from '../components/OleParts';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { useLastScans } from '../hooks/useLastScans';
-import { oleRange, hm2 } from '../utils/ole';
+import { oleRange, hm2, fx } from '../utils/ole';
 import { lossCost, reworkRate, rs, rsShort, FREEZE_MP } from '../utils/lossCost';
 import useUiSettings from '../hooks/useUiSettings';
 import { exportPanel } from '../utils/domExcel';
@@ -79,7 +79,7 @@ function LineWhy({ x, rw }) {
     </li>
   );
 }
-const pc = (v) => (v == null || !Number.isFinite(v) ? '—' : `${(v * 100).toFixed(1)}%`);
+const pc = (v) => (v == null || !Number.isFinite(v) ? '—' : `${fx(v, 1)}%`);
 const pcTone = (v) => (v == null ? '#64748B' : v >= 0.85 ? '#047857' : v >= 0.7 ? '#B45309' : '#B91C1C');
 const LineName = ({ l }) => <span className="whitespace-nowrap font-bold text-slate-900">Line {l}{plantOf(l) ? <span className="ml-1 text-fs-12 font-semibold text-slate-500">({plantOf(l)})</span> : null}</span>;
 

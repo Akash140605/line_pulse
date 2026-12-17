@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { addDays } from '../utils/mainFilter';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, qualityOf, hoursOf, stationsFor } from '../utils/ole';
+import { oleRange, qualityOf, hoursOf, stationsFor, fx } from '../utils/ole';
 import StationSetup from '../components/StationSetup';
 import { LINE_COLOR, nf, dmy, p2, card, useOleLines, groupNameOf, useOleData, shortSt, normReasons, DEFAULT_QUALITY, stageTgt } from '../components/OleParts';
 import { PeriodBar } from '../components/PeriodBar';
@@ -18,7 +18,7 @@ import { useSharedState } from '../utils/sharedFilter';
  *   FPY = (input − rejected − reworked) ÷ input · RTY = Π station FPY · final yield = (input − rejected) ÷ input
  *   (utils/ole.js qualityOf)
  */
-const pc = (v, d = 1) => (v == null ? '—' : `${(v * 100).toFixed(d)}%`);
+const pc = (v, d = 1) => (v == null ? '—' : `${fx(v, d)}%`);
 /** Yield colours against the admin's targets: at or over the FPY target green, at or over the RTY target amber, below red. */
 let TGT = { g: DEFAULT_QUALITY.fpyTarget / 100, a: DEFAULT_QUALITY.rtyTarget / 100 };
 const qTone = (v) => (v == null ? 'text-slate-500' : v >= TGT.g ? 'text-emerald-700' : v >= TGT.a ? 'text-amber-700' : 'text-red-700');
@@ -57,7 +57,7 @@ function YieldChart({ slots }) {
       <div className="flex min-h-0 flex-1 items-end gap-1 border-b border-slate-200">
         {slots.map((s) => (
           <div key={s.key} className="relative flex h-full min-w-0 flex-1 flex-col justify-end" title={`${s.title}: FPY ${pc(s.fpy)} · RTY ${pc(s.rty)} · ${nf(s.qty)} qty`}>
-            {s.fpy != null && <div className="mb-0.5 text-center font-mono text-fs-11 font-bold text-slate-700">{(s.fpy * 100).toFixed(s.fpy >= 0.995 ? 0 : 1)}</div>}
+            {s.fpy != null && <div className="mb-0.5 text-center font-mono text-fs-11 font-bold text-slate-700">{fx(s.fpy, s.fpy === 1 ? 0 : 1)}</div>}
             <div className="mx-auto w-full max-w-[44px] rounded-t bg-blue-800" style={{ height: `${h(s.fpy)}%`, opacity: s.qty ? 1 : 0.15 }} />
             {s.rty != null && <div className="absolute inset-x-0 mx-auto h-0.5 max-w-[52px] bg-red-600" style={{ bottom: `${h(s.rty)}%` }} />}
           </div>
@@ -154,7 +154,7 @@ export default function QualityPage({ onOpen = null, isAdmin = false }) {
                         <td className="border border-[#D4D4D4] px-1.5 font-mono text-red-700">{r.defects || ''}</td>
                         <td className="border border-[#D4D4D4] px-1.5 font-mono">{r.dismantle ?? ''}</td>
                         {r.stages.map((n, k) => <td key={k} className="border border-[#D4D4D4] px-1.5 font-mono">{n || ''}</td>)}
-                        {r.fpy.map((v, k) => <td key={k} className={`border border-[#D4D4D4] px-1.5 font-mono ${v < stageTgt(qs, k) ? 'font-bold text-red-700' : 'text-slate-700'}`}>{(v * 100).toFixed(2)}%</td>)}
+                        {r.fpy.map((v, k) => <td key={k} className={`border border-[#D4D4D4] px-1.5 font-mono ${v < stageTgt(qs, k) ? 'font-bold text-red-700' : 'text-slate-700'}`}>{fx(v, 2)}%</td>)}
                         <td className="border border-[#D4D4D4] px-1.5 font-mono">{qs.rtyTarget}%</td>
                         <td className={`border border-[#D4D4D4] px-1.5 font-mono font-extrabold ${r.rty >= qs.rtyTarget / 100 ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'}`}>{(r.rty * 100).toFixed(2)}%</td>
                       </tr>

@@ -8,7 +8,7 @@ import { serverToday } from '../utils/serverTime';
 import { nf, dmy, p2, useOleData, useOleLines, groupNameOf, companyOf, CompanyCell, plantOf } from '../components/OleParts';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { useLastScans } from '../hooks/useLastScans';
-import { oleRange, okFrom, watchFrom, hm, hm2 } from '../utils/ole';
+import { oleRange, okFrom, watchFrom, hm, hm2, fx } from '../utils/ole';
 import { Pareto, Donut, DeptDrawer, withDept, NoDeptNote, deptRowsOf } from './OleFocusPage';
 import { availDash, perfDash, modelHours, filterPerfModels, PERF_MODEL_F0 } from '../utils/factorDash';
 import MesDrawer from '../components/MesDrawer';
@@ -28,7 +28,7 @@ const NAVY = '#1F3864', GRID = '#E2E8F0';
 const tick = () => ({ fontSize: fs(12), fill: '#334155' });
 const th = 'border-b border-slate-200 bg-slate-50 px-2 py-1.5 text-left text-fs-12 font-extrabold text-slate-700';
 const td = 'border-b border-slate-100 px-2 py-1.5';
-const pct = (v, d = 1) => (v == null ? '—' : `${(v * 100).toFixed(d)}%`);
+const pct = (v, d = 1) => (v == null ? '—' : `${fx(v, d)}%`);
 const hh = (min) => (min == null ? '—' : `${(Math.round(min / 0.6) / 100).toFixed(2)} h`);   // 01-12-2026: rounded as Plant Efficiency rounds (10.45 h → 10.5 h)
 // under an hour in minutes (a slow model loses minutes, not hours)
 const dur = (min) => (min == null ? '—' : min < 60 ? `${Math.round(min)} min` : `${(min / 60).toFixed(2)} h`);

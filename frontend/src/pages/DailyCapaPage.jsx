@@ -15,7 +15,7 @@ import Evidence from '../components/Evidence';
 import { api } from '../api';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, normEntry, rcaStatus, qualityOf } from '../utils/ole';
+import { oleRange, normEntry, rcaStatus, qualityOf, fx } from '../utils/ole';
 import { deptName } from '../utils/lossan';
 import { CAPA_VIEWS, VIEW_HEAD, capaGroups } from '../utils/capaGroups';
 import { RCA_CATS, RCA_CAT_HINT, guessRcaCat, deptOfRow } from '../utils/deptRules';
@@ -36,7 +36,7 @@ const whys0 = (w) => { const a = (Array.isArray(w) ? w : []).slice(0, MAX_WHY).m
 const whyAsk = (prev) => (String(prev || '').trim() ? `Why ${String(prev).trim().replace(/[.?!]+$/, '')}?` : '');
 const TOP = 5;
 const tidy = (s) => String(s ?? '').trim();
-const pc = (v) => (v == null ? '—' : `${(v * 100).toFixed(2)}%`);
+const pc = (v) => (v == null ? '—' : `${fx(v, 2)}%`);
 const hh = (h) => `${String(h).padStart(2, '0')}:00–${String((Number(h) + 1) % 24).padStart(2, '0')}:00`;
 const hk = (h) => `${String(h).padStart(2, '0')}–${String((Number(h) + 1) % 24).padStart(2, '0')}`;   // 01-12-2026: the sheet's hour column, short (10–11)
 const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`);

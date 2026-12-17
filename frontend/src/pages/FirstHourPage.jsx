@@ -5,7 +5,6 @@ import { PageLoader } from '../components/Loader';
 import { PeriodBar } from '../components/PeriodBar';
 import { serverToday } from '../utils/serverTime';
 import { nf, dmy, useOleData, groupNameOf, LINE_COLOR } from '../components/OleParts';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { exportPanel } from '../utils/domExcel';
 import { useAuth } from '../components/AuthGate';
 import { savedUi } from '../hooks/useUiSettings';
@@ -135,22 +134,40 @@ export default function FirstHourPage() {
               ))}
             </section>
           )}
-          {dates.length > 1 && (
-            <section className={card} aria-label="First hours chart" data-testid="fh-chart">
-              <div style={{ height: 260 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={[...dates].reverse().map((d) => { const o = { d: dmy(d).slice(0, 5) }; IDS.forEach((l) => H.forEach(([h]) => { o[`${l}_${h}`] = val(d, l, h); })); return o; })} margin={{ top: 8, right: 8, left: -8, bottom: 0 }} barGap={2}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                    <XAxis dataKey="d" tick={{ fontSize: 12 }} />
-                    <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-                    <Tooltip />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    {IDS.flatMap((l) => H.map(([h, label]) => <Bar key={`${l}_${h}`} dataKey={`${l}_${h}`} name={`Line ${l} · ${label}`} stackId={`L${l}`} fill={LINE_COLOR[l] || '#1F3864'} fillOpacity={h === 9 ? 1 : 0.4} isAnimationActive={false} />))}
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </section>
-          )}
+          {/* 17-12-2026 (plant: "isko calendar ke form mein do"): the period as a calendar — each day, each line: 09–10 and the extra before 09 */}
+          {dates.length > 0 && (() => {
+            const wdOf = (d) => (new Date(`${d}T00:00:00`).getDay() + 6) % 7;
+            const add = (d, n) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+            const first = add(range.start, -wdOf(range.start));
+            const cells = []; for (let d = first; d <= range.end || cells.length % 7; d = add(d, 1)) cells.push(d);
+            const avg9 = Object.fromEntries(IDS.map((l) => [l, days(l) ? sumL(l, 9) / days(l) : 0]));
+            return (
+              <section className={card} aria-label="First hours calendar" data-testid="fh-cal">
+                <div className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <h3 className="text-fs-15 font-extrabold text-dixon-navy">Calendar</h3>
+                  {IDS.map((l) => <span key={l} className="inline-flex items-center gap-1 text-fs-12 font-bold text-slate-700"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: LINE_COLOR[l] || '#1F3864' }} />Line {l}</span>)}
+                  <span className="text-fs-12 text-slate-500">big = 09:00 – 10:00 · small = before 09:00 · green above the line's average, red below</span>
+                </div>
+                <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
+                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => <div key={w} className="bg-[#DDEBF7] py-1 text-center text-fs-12 font-bold text-[#1F3864]">{w}</div>)}
+                  {cells.map((d) => {
+                    const inR = d >= range.start && d <= range.end;
+                    const any = inR && IDS.some((l) => H.some(([h]) => val(d, l, h) > 0));
+                    return (
+                      <div key={d} data-testid={any ? 'fh-cal-day' : undefined} style={{ minHeight: 68 }} className={`rounded border px-1.5 py-1 ${!inR ? 'border-transparent bg-transparent' : any ? 'border-slate-200 bg-white' : 'border-slate-100 bg-slate-50'}`}>
+                        {inR && <div className="text-fs-12 font-bold text-slate-500">{d.slice(8)}</div>}
+                        {any && IDS.map((l) => { const q9 = val(d, l, 9); const q8 = val(d, l, 8); const c = !q9 ? 'text-slate-400' : q9 >= avg9[l] ? 'text-emerald-700' : 'text-red-700'; return (
+                          <div key={l} className="flex items-baseline gap-1 leading-tight">
+                            <i className="inline-block h-2 w-2 shrink-0 rounded-sm" style={{ background: LINE_COLOR[l] || '#1F3864' }} />
+                            <span className="text-fs-11 font-bold text-slate-500">L{l}</span>
+                            {H.some(([h]) => h === 9) && <b className={`font-mono text-fs-15 tabular-nums ${c}`}>{nf(q9)}</b>}
+                            {H.some(([h]) => h === 8) && <span className="font-mono text-fs-11 text-slate-500">+{nf(q8)}</span>}
+                          </div>); })}
+                      </div>);
+                  })}
+                </div>
+              </section>);
+          })()}
           <section className={card} aria-label="First hour production day by day">
             <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">First hour production</h3>
             {!dates.length ? <p className="text-fs-13 font-semibold text-slate-500">No qty in these hours in the period.</p> : (

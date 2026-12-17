@@ -33,7 +33,7 @@ export function capaPoints({ days = [], kind = 'rework', ids = [], rca = {}, sta
         const st = s === 'closed' ? 'closed' : s === 'pending' ? 'pending' : 'saved';
         const p = {
           key, date: d.date, line: String(line), kind: t.kind, reason: t.reason, value: t.value, dis: t.dis || 0,
-          dept: deptName(x?.dept || t.dept) || 'No department', owner: tidy(x?.owner) || tidy(t.owner) || '',
+          dept: deptName(x?.dept || t.dept) || 'No department', owner: tidy(x?.owner) || '',   // 17-12-2026: only the owner written on the RCA (no default)
           targetDate: x?.targetDate || '', st, overdue: st !== 'closed' && !!x?.targetDate && x.targetDate < today,
           // 17-12-2026 (plant: "Daily CAPA dashboard mein RCA"): what the RCA says — 6M (written, else guessed), why-why, root cause, action
           cat: tidy(x?.cat) || '', catGuess: tidy(x?.cat) || guessRcaCat(t.reason, x?.dept || t.dept) || 'Not set',

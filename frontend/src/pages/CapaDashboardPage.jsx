@@ -38,7 +38,7 @@ function Tile({ name, value, tone = 'text-slate-900', testid }) {
   );
 }
 
-export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null }) {   // fixedKind: opened as the Dashboard tab of a Daily CAPA page
+export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null, tabs = null }) {   // fixedKind: opened as the Dashboard tab of a Daily CAPA page
   const ALL = useOleLines();
   const today = serverToday();
   const [range0, setRange] = useSharedState('range', { start: `${today.slice(0, 8)}01`, end: today }, (r) => r.end <= today);
@@ -89,6 +89,7 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
   return (
     <div className="flex flex-col gap-3" aria-label="Daily CAPA dashboard" role="region" data-testid="capadash">
       <HeaderBar label="Daily CAPA dashboard filters">
+        {tabs}
         {!fixedKind && <div className={segGroup} role="group" aria-label="Daily CAPA type">
           {[['rework', 'Rework'], ['idle', 'Idle time']].map(([k, l]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setDept(null); }} className={segBtn(kind === k, 'navy')}>{l}</button>)}
         </div>}

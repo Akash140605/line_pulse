@@ -340,19 +340,22 @@ export default function DailyCapaPage(props) {
   const [sheetKey, setSheetKey] = useState(0);
   // a point opened on the Dashboard tab: the sheet of its day and line (the sheet reads it when it starts again)
   const openSheet = (p) => { try { sessionStorage.setItem('lp:capa-open', JSON.stringify({ date: p.date, line: String(p.line) })); } catch { /* private mode */ } setSheetKey((k) => k + 1); setTab('sheet'); };
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex overflow-hidden self-start rounded-lg border border-slate-300 bg-white" role="tablist" aria-label="Daily CAPA view">
+  // 17-12-2026 (plant: "yeh top do line mein hi aa jaye"): the two tabs sit in the filter bar of the view
+  const tabs = (
+      <div className="flex overflow-hidden rounded-lg border border-slate-300 bg-white" role="tablist" aria-label="Daily CAPA view">
         {[['sheet', 'Daily CAPA'], ['dash', 'Dashboard']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`capa-tab-${k}`} onClick={() => pick(k)} className={`h-9 px-4 text-fs-14 font-bold ${tab === k ? 'bg-[#1F3864] text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{l}</button>)}
       </div>
+  );
+  return (
+    <div className="flex flex-col gap-2">
       {/* one view at a time: each has its own filter bar in the page header */}
-      {tab === 'sheet' && <DailyCapaSheet key={sheetKey} {...props} />}
-      {seen && tab === 'dash' && <div><React.Suspense fallback={<div className={`${card} text-fs-14 font-semibold text-slate-500`}>Loading …</div>}><CapaDashboardPage fixedKind={props.kind || 'rework'} onOpenSheet={openSheet} /></React.Suspense></div>}
+      {tab === 'sheet' && <DailyCapaSheet key={sheetKey} {...props} tabs={tabs} />}
+      {seen && tab === 'dash' && <div><React.Suspense fallback={<div className={`${card} text-fs-14 font-semibold text-slate-500`}>Loading …</div>}><CapaDashboardPage fixedKind={props.kind || 'rework'} onOpenSheet={openSheet} tabs={tabs} /></React.Suspense></div>}
     </div>
   );
 }
 
-function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '' }) {
+function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = null }) {
   const IDS = useOleLines();
   const today = serverToday();
   // 27-11-2026: opened from the CAPA tracker → that day and line
@@ -426,8 +429,9 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '' }) {
       // 30-11-2026: what the line wrote at the entry (cause seen, action taken at once) is NOT the root cause — it is shown above the
       // form as it was written; the root cause comes out of the why-why, then its corrective and preventive action
       const rootCause = pick('rootCause', '', L?.rootCause), action = pick('action', '', L?.action), preventive = pick('preventive', '', L?.preventive);
-      let owner = pick('owner', t.owner, L?.owner);
-      if (!owner) { owner = lastOf.owner(t.dept); if (owner) from.owner = `${t.dept} owner last time`; }
+      // 17-12-2026 (plant: "owner jo fill kiye hain uske according aaye, jo by default set kiya wese mat uthao"): no owner
+      // filled in from the reason list or an earlier RCA — the person writing the RCA types it
+      const owner = '';
       const cat = t.cat && RCA_CATS.includes(t.cat) ? t.cat : L?.cat && RCA_CATS.includes(L.cat) ? (from.cat = 'Last time', L.cat) : guessRcaCat(t.reason, t.dept);
       const targetDate = addDaysYmd(date, 7); from.targetDate = 'A week after the day';
       // 01-12-2026 (plant): the containment action = what the line did at once ("Done at once" of the loss / quality entry)
@@ -501,7 +505,9 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '' }) {
       if (miss.length || !rc) { skipped.push(`${t.reason} (${miss.join(', ') || 'root cause'})`); continue; }
       while (ws.length && !ws[ws.length - 1]) ws.pop();
       items.push({ date, line: Number(line), kind: t.kind, reason: t.reason, cat: r.cat, rootCause: rc, whys: ws, action: tidy(r.action), preventive: tidy(r.preventive),
-        owner: tidy(r.owner), targetDate: r.targetDate, status: r.status === 'closed' ? 'closed' : 'submitted',
+        // 17-12-2026 (plant: "bas abhi jab yeh bhar jaye tabhi close maan liya jaye"): an Idle time RCA with every box filled
+        // (6M, department, responsibility, target date, 3 whys, root cause, corrective and preventive action) is closed when saved
+        owner: tidy(r.owner), targetDate: r.targetDate, status: r.status === 'closed' || (kind === 'idle' && tidy(r.preventive) && r.targetDate && (tidy(r.dept) || t.dept)) ? 'closed' : 'submitted',
         evidence: (r.evidence || []).map((e) => ({ id: e.id, tag: e.tag })), dept: tidy(r.dept) || undefined,
         ...(tidy(r.containment) || r.capa0 ? { capa: { ...(r.capa0 || {}), correction: tidy(r.containment) } } : {}) });   // 01-12-2026: the before / after photos
     }
@@ -528,6 +534,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '' }) {
   return (
     <div className="flex flex-col gap-3" data-testid={`daily-capa-${kind}`}>
       <HeaderBar label="Daily CAPA filters">
+        {tabs}
         <div className="flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Line">
           {IDS.length > 1 && <button type="button" aria-pressed={line === 'all'} data-testid="capa-line-all" onClick={() => setLine('all')} className={`h-9 px-3 text-fs-13 font-bold ${line === 'all' ? 'bg-blue-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{groupNameOf(IDS)}</button>}
           {IDS.map((l) => <button key={l} type="button" aria-pressed={line === l} onClick={() => setLine(l)} className={`h-9 px-3 text-fs-13 font-bold ${line === l ? 'bg-blue-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>Line {l}</button>)}
@@ -613,7 +620,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '' }) {
                       <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}>{t.free && !D.ent.rca?.[k] ? <span className="inline-block whitespace-nowrap rounded bg-sky-100 px-1 py-0.5 text-fs-11 font-bold text-sky-800" title="Model change of 10 min or less in the day">RCA not needed</span> : <><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
                         <button type="button" data-testid="capa-start" aria-expanded={isOpen} onClick={() => toggleOpen(k)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${isOpen ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{isOpen ? 'Close' : r.saved ? 'Open RCA' : canWrite(t) ? 'Start RCA' : 'View'}</button>
                         {D.ent.rca?.[k] && <button type="button" data-testid="capa-pdf" disabled={!!pdfBusy} onClick={() => pdfOf([{ key: k, ...withContain(D.ent.rca[k], t) }], capaFileName({ key: k, ...D.ent.rca[k] }), k)} title="The CAPA form of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === k ? '…' : 'PDF'}</button>}
-                        {D.ent.rca?.[k] && <button type="button" data-testid="capa-cm" disabled={!!pdfBusy} onClick={() => cmOf([{ rec: { key: k, ...withContain(D.ent.rca[k], t) }, extra: cmExtraOf(t) }], cmFileName({ key: k, ...D.ent.rca[k] }), `cm${k}`)} title="The Counter measure sheet of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === `cm${k}` ? '…' : 'CM sheet'}</button>}</>}</td>
+                        {kind !== 'idle' && D.ent.rca?.[k] && <button type="button" data-testid="capa-cm" disabled={!!pdfBusy} onClick={() => cmOf([{ rec: { key: k, ...withContain(D.ent.rca[k], t) }, extra: cmExtraOf(t) }], cmFileName({ key: k, ...D.ent.rca[k] }), `cm${k}`)} title="The Counter measure sheet of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === `cm${k}` ? '…' : 'CM sheet'}</button>}</>}</td>
                     </tr>);
                 })}</tbody>
               </table>

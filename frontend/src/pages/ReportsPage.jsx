@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, FileSpreadsheet, FileText, CheckSquare, Square, RotateCcw, Printer } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText, CheckSquare, Square, RotateCcw, Printer, Eye, Search, X } from 'lucide-react';
+import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
+import { PeriodBar } from '../components/PeriodBar';
 import { PageLoader } from '../components/Loader';
 import { serverToday } from '../utils/serverTime';
-import { useOleLines } from '../components/OleParts';
+import { useOleLines, groupNameOf } from '../components/OleParts';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { loadAutoTargets } from '../hooks/useAutoTargets';
 import useUiSettings from '../hooks/useUiSettings';
@@ -52,6 +54,15 @@ const STORE = 'ems.reports';
 
 const SRC_NAME = { oleDay: 'OLE', targets: 'Target' };
 
+// 17-12-2026 (plant: "reports ka format woh kar do jo diya us type se"): the reports as one list — category, format, frequency,
+// View / Download — as the plant's Production Reports page. Formatted = the plant's own Excel layouts; Data = tables of the MES data.
+const META = {
+  hpr: ['Production', 'Hourly'], kpi: ['Plant Reports', 'Daily / Monthly'], rwk: ['Quality', 'Hourly'], mis: ['Quality', 'Daily'],
+  dpr: ['Production', 'Daily'], srl: ['Production', 'Daily'], kra: ['Plant Reports', 'Monthly'], cust: ['Production', 'Monthly'],
+  oleDay: ['OLE', 'Daily'], oleHour: ['OLE', 'Hourly'], modelDay: ['Production', 'Daily'], losses: ['Down Time', 'Daily'],
+  targets: ['Planning', 'Live'], master: ['Planning', 'Live'],
+};
+const FORMATTED = ['hpr', 'kpi', 'rwk', 'mis', 'dpr', 'srl', 'kra', 'cust'];
 const readSaved = () => { try { return JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch { return {}; } };
 
 export default function ReportsPage() {
@@ -71,13 +82,16 @@ export default function ReportsPage() {
   const [access, setAccess] = useState(false);   // admin: the "who sees which report" table
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState('All');
+  const [wantDl, setWantDl] = useState(null);   // a report to download as soon as it is made
   const [lines, setLines] = useState(() => (Array.isArray(saved.lines) && saved.lines.length ? saved.lines.filter((l) => ALL.includes(l)) : ALL));
   const [colsBy, setColsBy] = useState(() => saved.cols || {});
   const [made, setMade] = useState(null);   // { rid, from, to, lines } of the report on the screen
   const [ctx, setCtx] = useState(null);
   const [auto, setAuto] = useState(null);   // HPR: the automatic targets (the line screens' targets in force)
   const [err, setErr] = useState('');
-  const [step, setStep] = useState('');   // serial numbers: line-days read so far
+  const [stepTxt, setStep] = useState('');   // serial numbers: line-days read so far
   const hprSet = ui.hpr || { rate: 65, otFrom: '18:00', otX: 2 };
   const on = colsBy[rid] || rep.cols.map((c) => c[0]);
   const keep = (patch) => { try { localStorage.setItem(STORE, JSON.stringify({ ...readSaved(), ...patch })); } catch { /* storage blocked */ } };
@@ -93,11 +107,13 @@ export default function ReportsPage() {
   const ids = useMemo(() => ALL.filter((l) => lines.includes(l)), [ALL.join(), lines.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const longRange = (new Date(to) - new Date(from)) / 86400000 > 100;
 
-  const make = async () => {
+  const make = async (id = rid) => {
+    const rep = REPORTS.find((r) => r.id === id) || REPORTS[0];
+    if (id !== rid) setRid(id);
     setErr(''); setCtx(null); setStep('');
     if (from > to) { setErr('"From" is after "To"'); return; }
     if (rep.maxDays && daysOf(from, to).length > rep.maxDays) { setErr(`This report is made for up to ${rep.maxDays} days at a time — select a shorter period.`); return; }
-    const m = { rid, from, to, lines: ids };
+    const m = { rid: id, from, to, lines: ids };
     setMade(m);
     try {
       if (rep.hpr || rep.kpi) setAuto(await loadAutoTargets(false).catch(() => ({})) || {});
@@ -207,6 +223,16 @@ export default function ReportsPage() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' })); a.download = `${fileBase}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
 
+  // Download Excel from the list: the report is made, then saved once its rows are in
+  useEffect(() => { if (wantDl && rows && made?.rid === wantDl && rows.length) { setWantDl(null); excel(); } }, [wantDl, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (wantDl && (err || (rows && !rows.length))) setWantDl(null); }, [err, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cats = ['All', ...[...new Set(LIST.map((r) => META[r.id]?.[0] || 'Other'))]];
+  const shown = LIST.filter((r) => (cat === 'All' || (META[r.id]?.[0] || 'Other') === cat) && (!q.trim() || `${r.name} ${r.about || ''}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const groups = [['Formatted reports', 'Excel files in the plant\'s own layout', shown.filter((r) => FORMATTED.includes(r.id))], ['Data reports', 'tables of the MES data, downloaded as Excel', shown.filter((r) => !FORMATTED.includes(r.id))]];
+  const th2 = 'border border-[#BFBFBF] bg-[#DDEBF7] px-2 py-1 text-left text-fs-14 font-bold text-[#1F3864]';
+  const td2 = 'border border-[#D9D9D9] px-2 py-1 align-middle';
+  const busy = made && !rows && !err;
+
   return (
     <div className="flex flex-col gap-3" aria-label="Reports page">
       {needOle && <OleSource key={`${made.from}|${made.to}|${made.lines.join()}`} start={made.from} end={made.to} ids={made.lines} onReady={onOle} />}
@@ -219,39 +245,61 @@ export default function ReportsPage() {
       {isAdmin && access && <ReportAccess ui={ui} save={saveUi} reports={REPORTS} />}
       {!LIST.length && <div className={`${card} p-4 text-fs-14 font-semibold text-slate-600`}>No report is open for this login — the administrator chooses them (Reports → Who sees which report).</div>}
       {LIST.length > 0 && <>
-      <section className={`${card} p-4`}>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3" role="radiogroup" aria-label="Report">
-          {LIST.map((r) => (
-            <button key={r.id} type="button" role="radio" aria-checked={rid === r.id} onClick={() => { setRid(r.id); setCtx(null); setMade(null); }}
-              className={`rounded-lg border p-3 text-left transition ${rid === r.id ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-600' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
-              <div className="flex items-center gap-2 text-fs-14 font-extrabold text-slate-900"><FileSpreadsheet size={16} className="text-blue-700" />{r.name}</div>
-              <div className="mt-0.5 text-fs-12 text-slate-600">{r.about}</div>
-            </button>
-          ))}
+      {/* 17-12-2026 (plant: "yeh filter ek jaisa sab mein dikhe"): the same filter bar as the dashboards — lines · period */}
+      <HeaderBar label="Report filters">
+        {ALL.length > 1 && <div className={segGroup} role="group" aria-label="Lines">
+          <button type="button" aria-pressed={ids.length === ALL.length} onClick={() => setLines(ALL)} className={segBtn(ids.length === ALL.length, 'navy')}>{groupNameOf(ALL)}</button>
+          {ALL.map((l) => { const o = ids.length === 1 && ids[0] === l; return <button key={l} type="button" aria-pressed={o} onClick={() => setLines([l])} className={segBtn(o, 'navy')}>Line {l}</button>; })}
+        </div>}
+        <PeriodBar header today={today} range={{ start: from, end: to }} setRange={(r) => { setFrom(r.start); setTo(r.end > today ? today : r.end); }} text={from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`} busy={!!busy} />
+      </HeaderBar>
+
+      {/* every report in one table */}
+      <section className={`${card} overflow-hidden`} aria-label="All reports">
+        <div className="flex flex-wrap items-baseline gap-x-3 bg-[#1F4E79] px-3 py-2 text-white">
+          <h2 className="text-fs-20 font-extrabold">All Reports</h2>
+          <span className="text-fs-13 text-sky-100">production, quality and OLE reports · View shows a report here before you download it</span>
+          <span className="ml-auto text-fs-14 font-bold">{from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`}</span>
         </div>
+        <div className="flex flex-wrap gap-1 border-b border-slate-200 p-2" role="tablist" aria-label="Category">
+          <label className="relative order-last ml-auto"><Search size={14} className="pointer-events-none absolute left-2 top-2 text-slate-400" />
+            <input type="search" aria-label="Find report" placeholder="Find report…" value={q} onChange={(e) => setQ(e.target.value)} className={`${inp} h-8 w-56 pl-7`} /></label>
+          {(q || cat !== 'All') && <button type="button" onClick={() => { setQ(''); setCat('All'); }} className={`${btn} order-last h-8 border-red-200 bg-red-50 text-red-700`}><X size={14} />Reset</button>}
+          {cats.map((c) => { const n = c === 'All' ? LIST.length : LIST.filter((r) => (META[r.id]?.[0] || 'Other') === c).length; return <button key={c} type="button" role="tab" aria-selected={cat === c} onClick={() => setCat(c)} className={`rounded border px-2 py-0.5 text-fs-13 font-bold ${cat === c ? 'border-[#1F4E79] bg-[#DDEBF7] text-[#1F3864]' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>{c} {n}</button>; })}
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-fs-14" data-testid="rep-list">
+            <colgroup><col style={{ width: 44 }} /><col /><col style={{ width: 140 }} /><col style={{ width: 130 }} /><col style={{ width: 140 }} /><col style={{ width: 290 }} /></colgroup>
+            <thead><tr><th className={`${th2} w-10 text-center`}>#</th><th className={th2}>Report</th><th className={th2}>Category</th><th className={th2}>Format</th><th className={th2}>Frequency</th><th className={`${th2} text-right`}>Actions</th></tr></thead>
+            <tbody>
+              {!shown.length && <tr><td colSpan={6} className={`${td2} py-4 text-center text-slate-500`}>No report matches.</td></tr>}
+              {(() => { let n = 0; return groups.map(([g, sub, list]) => list.length > 0 && (
+                <React.Fragment key={g}>
+                  <tr><td colSpan={6} className="border border-[#D9D9D9] bg-slate-100 px-2 py-1 text-fs-14"><b className="text-[#1F4E79]">{g}</b> <b className="text-[#2E75B6]">{list.length}</b> <span className="text-fs-13 text-slate-600">· {sub}</span></td></tr>
+                  {list.map((r) => { n += 1; const sel = rid === r.id && made; const wait = busy && made?.rid === r.id; return (
+                    <tr key={r.id} data-testid={`rep-row-${r.id}`} className={sel ? 'bg-[#EEF5FC]' : n % 2 ? 'bg-white' : 'bg-[#FAFBFD]'}>
+                      <td className={`${td2} text-center text-slate-500`}>{n}</td>
+                      <td className={`${td2} font-bold text-slate-900`} title={r.about}>{r.name}</td>
+                      <td className={td2}>{META[r.id]?.[0] || 'Other'}</td>
+                      <td className={td2}><span className="rounded border border-emerald-300 bg-emerald-50 px-1.5 text-fs-12 font-bold text-emerald-800">Excel</span>{r.dpr && <span className="ml-1 rounded border border-red-200 bg-red-50 px-1.5 text-fs-12 font-bold text-red-700">Print</span>}</td>
+                      <td className={td2}>{META[r.id]?.[1] || 'Daily'}</td>
+                      <td className={`${td2} whitespace-nowrap text-right`}>
+                        <button type="button" data-testid={`rep-view-${r.id}`} disabled={!ids.length || wait} onClick={() => { setWantDl(null); make(r.id); }} className={`${btn} mr-1 h-8 border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}><Eye size={14} />View</button>
+                        <button type="button" data-lp-xl="keep" data-testid={`rep-dl-${r.id}`} disabled={!ids.length || wait} onClick={() => { if (rows && made?.rid === r.id && made.from === from && made.to === to && made.lines.join() === ids.join()) { setRid(r.id); setTimeout(excel, 0); } else { setWantDl(r.id); make(r.id); } }} className={`${btn} h-8 border-[#2E75B6] bg-[#2E75B6] text-white hover:bg-[#1F4E79]`}><Download size={14} />{wait && wantDl === r.id ? 'Making…' : 'Download Excel'}</button>
+                      </td>
+                    </tr>); })}
+                </React.Fragment>)); })()}
+            </tbody>
+          </table>
+        </div>
+        <div className="border-t border-slate-200 px-3 py-1 text-fs-12 text-slate-500">{LIST.length} reports · View shows a report here before you download it</div>
       </section>
 
-      <section className={`${card} p-4`} aria-label="Report settings">
-        <div className="flex flex-wrap items-end gap-3">
-          {rep.src === 'ole' && (
-            <>
-              <label className="text-fs-13 font-bold text-slate-700">From<input type="date" aria-label="From" value={from} max={today} onChange={(e) => setFrom(e.target.value)} className={`${inp} mt-1 block`} /></label>
-              <label className="text-fs-13 font-bold text-slate-700">To<input type="date" aria-label="To" value={to} max={today} onChange={(e) => setTo(e.target.value)} className={`${inp} mt-1 block`} /></label>
-              <div className="flex flex-wrap gap-1">{quick.map(([l, a, b]) => <button key={l} type="button" onClick={() => { setFrom(a); setTo(b > today ? today : b); }} className={`${btn} h-9 border-slate-300 bg-white text-slate-700 hover:bg-slate-100 ${from === a && to === (b > today ? today : b) ? 'border-blue-600 text-blue-800' : ''}`}>{l}</button>)}</div>
-            </>
-          )}
-          {ALL.length > 1 && (
-            <div className="text-fs-13 font-bold text-slate-700">Lines
-              <div className="mt-1 flex gap-1" role="group" aria-label="Lines">
-                {ALL.map((l) => { const o = lines.includes(l); return <button key={l} type="button" aria-pressed={o} onClick={() => setLines(o ? lines.filter((x) => x !== l) : [...lines, l])} className={`${btn} ${o ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-600'}`}>Line {l}</button>; })}
-              </div>
-            </div>
-          )}
-          <button type="button" onClick={make} disabled={!ids.length} className={`${btn} ml-auto border-blue-700 bg-blue-700 text-white hover:bg-blue-800`}>Make report</button>
-        </div>
+      {made && (
+      <section className={`${card} p-3`} aria-label="Report settings">
         {rep.src === 'ole' && longRange && <p className="mt-2 text-fs-12 font-semibold text-amber-800">A long period may take longer to load.</p>}
         <div className="mt-3 border-t border-slate-200 pt-3">
-          <div className="flex flex-wrap items-center gap-2 text-fs-13 font-bold text-slate-700">Columns
+          <div className="flex flex-wrap items-center gap-2 text-fs-13 font-bold text-slate-700">Columns · <span className="text-slate-900">{rep.name}</span>
             <button type="button" className="text-fs-12 font-bold text-blue-700 hover:underline" onClick={() => setCols(rep.cols.map((c) => c[0]))}>All</button>
             <button type="button" className="text-fs-12 font-bold text-blue-700 hover:underline" onClick={() => setCols(rep.cols.slice(0, 2).map((c) => c[0]))}>None</button>
             <button type="button" className="inline-flex items-center gap-1 text-fs-12 font-bold text-slate-500 hover:underline" onClick={() => setCols(rep.cols.map((c) => c[0]))}><RotateCcw size={12} />Default</button>
@@ -263,10 +311,10 @@ export default function ReportsPage() {
             ); })}
           </div>
         </div>
-      </section>
+      </section>)}
 
       {err && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
-      {made && !rows && !err && <PageLoader label={`Making "${rep.name}"`} sub={rep.src === 'ole' ? `${dmy(made.from)} to ${dmy(made.to)}${(rep.dpr || rep.srl) && step ? ` · serial numbers: ${step}` : ''}` : ''} steps={['Connecting to the server', 'Reading the data', 'Working out the report', 'Preparing the table']} />}
+      {made && !rows && !err && <PageLoader label={`Making "${rep.name}"`} sub={rep.src === 'ole' ? `${dmy(made.from)} to ${dmy(made.to)}${(rep.dpr || rep.srl) && stepTxt ? ` · serial numbers: ${stepTxt}` : ''}` : ''} steps={['Connecting to the server', 'Reading the data', 'Working out the report', 'Preparing the table']} />}
       {rows && (
         <section className={`${card} p-4`} aria-label="Report preview">
           <div className="flex flex-wrap items-center gap-2">

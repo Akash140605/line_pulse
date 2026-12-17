@@ -1,6 +1,8 @@
 import React from 'react';
 import { shiftDate } from '../api';
 import { serverToday } from '../utils/serverTime';
+import { PeriodBar } from './PeriodBar';
+const dmyOf = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : '');
 
 function presetRanges(latestDate) {
   if (!latestDate) return [];
@@ -63,8 +65,6 @@ export default function FilterBar({ hideMinQty = false, compact = false,   // 11
   bare = false,
   inline = false,   // inside the page's top row (no padding of its own)
 }) {
-  const presets = presetRanges(latestDate);
-  const activePreset = presets.find((p) => p.start === range.start && p.end === range.end);
 
   return (
     <div className={inline ? 'contents' : `${bare ? '' : 'rounded-xl border border-slate-200 bg-white shadow-sm'} px-2.5 py-1.5 flex flex-wrap items-center gap-1.5`}>
@@ -85,42 +85,9 @@ export default function FilterBar({ hideMinQty = false, compact = false,   // 11
 
       <div className="hidden h-6 w-px bg-slate-200 sm:block" />
 
-      <div className="flex items-center gap-1.5">
-        <input
-          type="date"
-          value={range.start}
-          onChange={(e) => onRangeChange({ start: e.target.value, end: range.end })}
-          style={compact ? { width: 124, paddingLeft: 4, paddingRight: 2 } : undefined}
-          className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-fs-13 font-bold font-mono text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-        />
-        <span className="text-slate-600 text-fs-13">→</span>
-        <input
-          type="date"
-          value={range.end}
-          onChange={(e) => onRangeChange({ start: range.start, end: e.target.value })}
-          style={compact ? { width: 124, paddingLeft: 4, paddingRight: 2 } : undefined}
-          className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-fs-13 font-bold font-mono text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-        />
-      </div>
-
-      <div className="inline-flex flex-wrap rounded-lg border border-slate-300 overflow-hidden" role="group" aria-label="Quick period">
-        {presets.map((p, i) => (
-          <button
-            key={p.label}
-            type="button"
-            title={`${p.label}: ${p.start} to ${p.end}`}
-            aria-pressed={activePreset?.label === p.label}
-            onClick={() => onRangeChange({ start: p.start, end: p.end })}
-            className={`h-8 px-2.5 text-fs-12 font-extrabold transition-colors ${i ? 'border-l border-slate-200' : ''} ${
-              activePreset?.label === p.label
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-slate-700 hover:bg-blue-50 hover:text-blue-700'
-            }`}
-          >
-            {compact ? (p.tiny || p.short || p.label) : (p.short || p.label)}
-          </button>
-        ))}
-      </div>
+      {/* 17-12-2026 (plant: "yeh filter ek jaisa sab mein dikhe"): the same period bar as the dashboards —
+          Yesterday · Day · Week · Month · Range, ‹ › and the month / year pickers */}
+      <PeriodBar header today={serverToday()} range={range} setRange={onRangeChange} text={range.start === range.end ? dmyOf(range.start) : `${dmyOf(range.start)} – ${dmyOf(range.end)}`} />
 
       {!hideMinQty && (<>
       <div className="hidden h-6 w-px bg-slate-200 sm:block" />

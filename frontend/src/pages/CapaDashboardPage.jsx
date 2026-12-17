@@ -10,7 +10,7 @@ import { oleRange } from '../utils/ole';
 import { nf, dmy, useOleData, useOleLines, groupNameOf } from '../components/OleParts';
 import { exportPanel } from '../utils/domExcel';
 import { useSharedState } from '../utils/sharedFilter';
-import { capaPoints, capaTotals, capaByDept, capaByOwner, capaRepeats, capaByLine, capaByCat, capaRcaQuality } from '../utils/capaDash';
+import { capaPoints, capaTotals, capaByDept, capaRepeats, capaByLine, capaByCat, capaRcaQuality } from '../utils/capaDash';
 import { openPage } from '../components/NotificationBell';
 
 /**
@@ -62,7 +62,6 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
   const pts = dept ? all.filter((p) => p.dept === dept) : all;
   const T = capaTotals(pts);
   const byDept = useMemo(() => capaByDept(all), [all]);
-  const byOwner = capaByOwner(pts);
   const repeats = capaRepeats(pts, 1, true);   // 17-12-2026: top reasons (most first), the days they came
   const byLine = useMemo(() => { const low = {}; for (const d of P?.perDay || []) for (const l of d.lowLines || []) low[l] = (low[l] || 0) + 1; return capaByLine(pts, low); }, [pts, P]);
   const byCat = capaByCat(pts);
@@ -221,22 +220,7 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
                   </div>
                 )}
               </section>
-              <section className={card} aria-label="Open points by owner">
-                <H3>Owner</H3>
-                {!byOwner.length ? <p className="text-fs-13 text-emerald-700 font-semibold">Every point closed.</p> : (
-                  <table className="w-full border-collapse text-fs-13 tabular-nums" data-testid="cd-owner">
-                    <thead><tr className="bg-[#DDEBF7] text-center text-fs-12 text-[#1F3864]">{['Owner', 'Open', 'Pending', 'Overdue'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
-                    <tbody>{byOwner.slice(0, 12).map((o) => (
-                      <tr key={o.owner} className="text-center">
-                        <td className={`${td} text-left font-bold`}>{o.owner}</td>
-                        <td className={`${td} font-mono`}>{o.open}</td>
-                        <td className={`${td} font-mono ${o.pending ? 'text-red-700' : ''}`}>{o.pending}</td>
-                        <td className={`${td} font-mono ${o.overdue ? 'font-bold text-red-700' : ''}`}>{o.overdue}</td>
-                      </tr>))}
-                    </tbody>
-                  </table>
-                )}
-              </section>
+              {/* 17-12-2026 (plant: "Owner not given ... yeh portion hata do"): no Owner table */}
             </div>
 
             <section className={card} aria-label="Open points">

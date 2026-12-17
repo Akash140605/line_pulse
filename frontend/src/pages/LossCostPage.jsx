@@ -243,7 +243,6 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
   const perfSplit = pGain.length && pLoss.length
     ? `profit ${rsShort(-pGain.reduce((a, x) => a + x.perfRs, 0))} (L${pGain.map((x) => x.line).join(', L')} faster) − loss ${rsShort(pLoss.reduce((a, x) => a + x.perfRs, 0))} (L${pLoss.map((x) => x.line).join(', L')} slower)`
     : null;
-  const stack = posSum > 0 ? [['Availability', t.availRs, C.A], ['Performance', t.perfRs, C.P], ['Quality', t.qualRs, C.Q]].filter(([, v]) => v > 0) : [];
   return (
     <div className="flex flex-col gap-2" aria-label="Loss in rupees" role="region" data-testid="lc-page">
       <HeaderBar label="Loss in rupees filters">
@@ -273,10 +272,7 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
             <Kpi testid="lc-perf" name={`Performance · ${Math.round(t.perfRs) < 0 ? 'Profit' : 'Loss'}`} value={pl(t.perfRs, { short: true })} vt={plText(t.perfRs)} sub={perfSplit || (t.perfRs < 0 ? `ran faster than the target: a gain of ${hrs(-t.perfMin)}` : `${hrs(t.perfMin)} lost while running`)} color={C.P} share={share(t.perfRs)} factor={t.P} />
             <Kpi testid="lc-qual" name={`Quality · ${Math.round(t.qualRs) < 0 ? 'Profit' : 'Loss'}`} value={pl(t.qualRs, { short: true })} vt={plText(t.qualRs)} sub={`${nf(t.rework)} rework × ₹ ${nf(X.reworkRs)}`} color={C.Q} share={share(t.qualRs)} factor={t.Q} />
           </section>
-          {stack.length > 0 && (
-            <div className="flex h-5 w-full overflow-hidden rounded-md" role="img" aria-label="Share of the loss: availability, performance, quality" data-testid="lc-stack">
-              {stack.map(([n, v, col]) => v > 0 && <div key={n} title={`${n}: ${rs(v)} (${share(v)}%)`} className="flex items-center justify-center overflow-hidden whitespace-nowrap text-fs-12 font-extrabold text-white" style={{ width: `${(v / posSum) * 100}%`, background: col, minWidth: 2 }}>{share(v) >= 8 ? `${n} ${share(v)}%` : ''}</div>)}
-            </div>)}
+          {/* 17-12-2026 (plant: "yeh line remove kar do"): no Availability / Quality share bar under the boxes */}
           </>}
           {mtab === 'mp' && <section className={card} aria-label="Manpower actual vs standard"><ManpowerTab X={X} setups={D.ent.setup} rate={X.rate} /></section>}
           {mtab === 'uph' && <section className={card} aria-label="UPH"><UphTab X={X} /></section>}
@@ -352,18 +348,6 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
                 </table>
               </div>
             </section>
-          {/* 09-12-2026 (plant: "mujhe samajh mein aana chahiye"): the ₹ of every line in plain words */}
-          <section className={card} aria-label="How the rupees are worked out" data-testid="lc-why">
-            <h3 className="mb-1 text-fs-15 font-extrabold text-dixon-navy">How the ₹ is worked out</h3>
-            <p className="text-fs-13 text-slate-700">
-              Every man-hour costs <b>₹ {nf(X.rate)}</b>{X.frozen ? <> and the <b>standard manpower</b> is used ({IDS.filter((l) => X.frozen[l] > 0).map((l) => `L${l} ${X.frozen[l]}`).join(' · ')})</> : <> with the manpower of the Morning entry</>}.
-              {' '}<b>Availability</b> = the time the line <b>stood</b> (idle) × people × ₹ — always a loss.
-              {' '}<b>Performance</b> = what happened <b>while it ran</b>, by the P % of the OLE pages: run time × (1 − P) × people × ₹. P <b>below 100 %</b> (slower than the target) is a <span className="font-bold text-red-700">loss</span>; P <b>above 100 %</b> (faster) makes up for idle time and is a <span className="font-bold text-emerald-700">profit</span>.
-              {' '}So a line can have P above 100 % and still an Availability loss — the faster running earns part of it back.
-              {' '}<b>Quality</b> = reworked qty × ₹ {nf(X.reworkRs)}.
-            </p>
-            <ul className="mt-1.5 grid gap-1 text-fs-13 text-slate-800">{X.lines.map((x) => <LineWhy key={x.line} x={x} rw={X.reworkRs} />)}</ul>
-          </section>
           </>}
           {/* 01-12-2026: the loss bifurcated in one table — Total → kind of loss → department / model / stage → reason / defect;
               every level adds up to the one above it (a click on a row with a ▸ opens its reasons / defects) */}
@@ -425,6 +409,19 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
               </table>
             </div>
           </section>
+          {/* 17-12-2026 (plant: "how calculated niche le jao"): the words at the bottom */}
+          {/* 09-12-2026 (plant: "mujhe samajh mein aana chahiye"): the ₹ of every line in plain words */}
+          {mtab === 'pl' && <section className={card} aria-label="How the rupees are worked out" data-testid="lc-why">
+            <h3 className="mb-1 text-fs-15 font-extrabold text-dixon-navy">How the ₹ is worked out</h3>
+            <p className="text-fs-13 text-slate-700">
+              Every man-hour costs <b>₹ {nf(X.rate)}</b>{X.frozen ? <> and the <b>standard manpower</b> is used ({IDS.filter((l) => X.frozen[l] > 0).map((l) => `L${l} ${X.frozen[l]}`).join(' · ')})</> : <> with the manpower of the Morning entry</>}.
+              {' '}<b>Availability</b> = the time the line <b>stood</b> (idle) × people × ₹ — always a loss.
+              {' '}<b>Performance</b> = what happened <b>while it ran</b>, by the P % of the OLE pages: run time × (1 − P) × people × ₹. P <b>below 100 %</b> (slower than the target) is a <span className="font-bold text-red-700">loss</span>; P <b>above 100 %</b> (faster) makes up for idle time and is a <span className="font-bold text-emerald-700">profit</span>.
+              {' '}So a line can have P above 100 % and still an Availability loss — the faster running earns part of it back.
+              {' '}<b>Quality</b> = reworked qty × ₹ {nf(X.reworkRs)}.
+            </p>
+            <ul className="mt-1.5 grid gap-1 text-fs-13 text-slate-800">{X.lines.map((x) => <LineWhy key={x.line} x={x} rw={X.reworkRs} />)}</ul>
+          </section>}
           </>}
         </div>
       )}

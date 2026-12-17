@@ -334,8 +334,9 @@ function CmEntry({ i, t, r, k, can, miss, set, setCm, setWhy, addWhy, dropWhy, d
 // 17-12-2026 (plant: "Daily CAPA mein ek tab de do dashboard ka, proper charts, Daily CAPA wale page pe hi upar"): Sheet · Dashboard
 const CapaDashboardPage = React.lazy(() => import('./CapaDashboardPage'));
 export default function DailyCapaPage(props) {
-  const [tab, setTab] = useState('sheet');
-  const [seen, setSeen] = useState(false);   // the dashboard is made when first opened, then kept (as the sheet: unsaved rows stay)
+  // 17-12-2026 (plant: "dashboard by default khule, dashboard aage ho, under development bhi likh do"): Dashboard first and open
+  const [tab, setTab] = useState(() => { try { return sessionStorage.getItem('lp:capa-open') ? 'sheet' : 'dash'; } catch { return 'dash'; } });   // a point sent here to be filled opens the sheet
+  const [seen, setSeen] = useState(true);   // the dashboard is made when first opened, then kept (as the sheet: unsaved rows stay)
   const pick = (t) => { setTab(t); if (t === 'dash') setSeen(true); };
   const [sheetKey, setSheetKey] = useState(0);
   // a point opened on the Dashboard tab: the sheet of its day and line (the sheet reads it when it starts again)
@@ -343,14 +344,20 @@ export default function DailyCapaPage(props) {
   // 17-12-2026 (plant: "yeh top do line mein hi aa jaye"): the two tabs sit in the filter bar of the view
   const tabs = (
       <div className="flex overflow-hidden rounded-lg border border-slate-300 bg-white" role="tablist" aria-label="Daily CAPA view">
-        {[['sheet', 'Daily CAPA'], ['dash', 'Dashboard']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`capa-tab-${k}`} onClick={() => pick(k)} className={`h-9 px-4 text-fs-14 font-bold ${tab === k ? 'bg-[#1F3864] text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{l}</button>)}
+        {[['dash', 'Dashboard'], ['sheet', 'Daily CAPA']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`capa-tab-${k}`} onClick={() => pick(k)} className={`h-9 px-4 text-fs-14 font-bold ${tab === k ? 'bg-[#1F3864] text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{l}</button>)}
       </div>
+  );
+  const tabsDev = (
+    <div className="flex items-center gap-2">
+      {tabs}
+      {tab === 'dash' && <span data-testid="capa-dev" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
+    </div>
   );
   return (
     <div className="flex flex-col gap-2">
       {/* one view at a time: each has its own filter bar in the page header */}
-      {tab === 'sheet' && <DailyCapaSheet key={sheetKey} {...props} tabs={tabs} />}
-      {seen && tab === 'dash' && <div><React.Suspense fallback={<div className={`${card} text-fs-14 font-semibold text-slate-500`}>Loading …</div>}><CapaDashboardPage fixedKind={props.kind || 'rework'} onOpenSheet={openSheet} tabs={tabs} /></React.Suspense></div>}
+      {tab === 'sheet' && <DailyCapaSheet key={sheetKey} {...props} tabs={tabsDev} />}
+      {seen && tab === 'dash' && <div><React.Suspense fallback={<div className={`${card} text-fs-14 font-semibold text-slate-500`}>Loading …</div>}><CapaDashboardPage fixedKind={props.kind || 'rework'} onOpenSheet={openSheet} tabs={tabsDev} /></React.Suspense></div>}
     </div>
   );
 }

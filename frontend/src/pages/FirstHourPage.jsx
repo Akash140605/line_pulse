@@ -4,7 +4,8 @@ import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
 import { PageLoader } from '../components/Loader';
 import { PeriodBar } from '../components/PeriodBar';
 import { serverToday } from '../utils/serverTime';
-import { nf, dmy, useOleData, groupNameOf } from '../components/OleParts';
+import { nf, dmy, useOleData, groupNameOf, LINE_COLOR } from '../components/OleParts';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { exportPanel } from '../utils/domExcel';
 import { useAuth } from '../components/AuthGate';
 import { savedUi } from '../hooks/useUiSettings';
@@ -111,8 +112,47 @@ export default function FirstHourPage() {
               ))}
             </section>
           )}
+          {/* 17-12-2026 (plant: "day by day hata do, bhara bhara lage, achhe se view"): each line's period at a glance + a chart */}
+          {dates.length > 0 && (
+            <section className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }} aria-label="First hours in the period" data-testid="fh-sum">
+              {IDS.map((l) => (
+                <div key={l} className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm" style={{ borderTop: `4px solid ${LINE_COLOR[l] || '#1F3864'}` }}>
+                  <div className="flex items-baseline justify-between"><span className="text-fs-16 font-extrabold text-dixon-navy">Line {l}</span><span className="text-fs-12 font-semibold text-slate-500">{days(l)} {days(l) === 1 ? 'day' : 'days'}</span></div>
+                  <div className="mt-1 grid gap-2" style={{ gridTemplateColumns: `repeat(${H.length}, minmax(0, 1fr))` }}>
+                    {H.map(([h, label]) => { const v = dates.map((d) => val(d, l, h)).filter((x) => x > 0); return (
+                      <div key={h} className="rounded-lg bg-slate-50 px-2 py-1.5 text-center">
+                        <div className="text-fs-12 font-bold text-slate-500">{label}</div>
+                        <div className="font-mono font-extrabold tabular-nums text-slate-900" style={{ fontSize: 30, lineHeight: 1.15 }}>{days(l) ? nf(Math.round(sumL(l, h) / days(l))) : '—'}</div>
+                        <div className="text-fs-11 font-semibold text-slate-500">average a day</div>
+                        <div className="mt-1 flex justify-center gap-3 text-fs-12 font-semibold text-slate-600">
+                          <span>Best <b className="font-mono text-emerald-700">{v.length ? nf(Math.max(...v)) : '—'}</b></span>
+                          <span>Lowest <b className="font-mono text-red-700">{v.length ? nf(Math.min(...v)) : '—'}</b></span>
+                          <span>Total <b className="font-mono text-slate-800">{nf(sumL(l, h))}</b></span>
+                        </div>
+                      </div>); })}
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+          {dates.length > 1 && (
+            <section className={card} aria-label="First hours chart" data-testid="fh-chart">
+              <div style={{ height: 260 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={[...dates].reverse().map((d) => { const o = { d: dmy(d).slice(0, 5) }; IDS.forEach((l) => H.forEach(([h]) => { o[`${l}_${h}`] = val(d, l, h); })); return o; })} margin={{ top: 8, right: 8, left: -8, bottom: 0 }} barGap={2}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                    <XAxis dataKey="d" tick={{ fontSize: 12 }} />
+                    <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
+                    <Tooltip />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    {IDS.flatMap((l) => H.map(([h, label]) => <Bar key={`${l}_${h}`} dataKey={`${l}_${h}`} name={`Line ${l} · ${label}`} stackId={`L${l}`} fill={LINE_COLOR[l] || '#1F3864'} fillOpacity={h === 9 ? 1 : 0.4} isAnimationActive={false} />))}
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </section>
+          )}
           <section className={card} aria-label="First hour production day by day">
-            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">First hour production · day by day</h3>
+            <h3 className="mb-1.5 text-fs-15 font-extrabold text-dixon-navy">First hour production</h3>
             {!dates.length ? <p className="text-fs-13 font-semibold text-slate-500">No qty in these hours in the period.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-fs-15" data-testid="fh-table">

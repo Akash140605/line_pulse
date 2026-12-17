@@ -354,7 +354,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                             <td className={`${td} text-right font-mono`}>{m.few ? '—' : sec(m.act)}</td>
                             <td className={`${td} text-right font-mono font-bold ${m.var > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{m.few || m.var == null ? '—' : ((v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`)(Math.round(m.var * 1000) / 10)}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? `${m.qty} qty · too few` : nf(m.target)}</td>
-                            <td className={`${td} text-right font-mono font-bold`}>{nf(m.qty)}</td>
+                            <td className={`${td} text-right font-mono font-bold`}>{nf(m.qty)}{m.freeQty > 0 && <span className="ml-1 whitespace-nowrap rounded bg-amber-50 px-1 text-fs-11 font-bold text-amber-800" title="Made 08:00–09:00 (extra)">{nf(m.freeQty)} extra</span>}</td>
                             <td className={`${td} text-right font-mono`}>{m.few ? '—' : pct(m.ach)}</td>
                             <td className={`${td} text-right font-mono ${m.lostMin >= 3 ? 'font-bold text-red-700' : 'text-slate-500'}`}>{m.few || m.lostMin == null ? '—' : <DataBar frac={Math.max(0, m.lostMin) / Math.max(1, ...mList.map((x) => (x.few ? 0 : Math.max(0, x.lostMin || 0))))} color="#F87171">{dur(Math.max(0, m.lostMin))}</DataBar>}</td>
                           </tr>
@@ -397,7 +397,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                 </div>
                 {!hs.length ? <Empty text={hs0.length ? 'No hour matches the filters.' : 'No qty of this model in this period.'} /> : (<>
                   <table className="w-full border-collapse text-fs-13 tabular-nums" aria-label={`${mdl.model} hour by hour`} data-testid="model-hours">
-                    <thead><tr>{[['date', 'Date'], [null, 'Hour'], ['qty', 'Model Qty'], ['hourQty', 'Hour Qty (all models)'], ['run', 'Run Time'], ['std', 'Std CT'], ['act', 'Actual CT'], ['var', 'Var. vs Std'], ['lost', 'Time Lost vs Std'], [null, 'Other models in the hour']].map(([k, h], i) => (
+                    <thead><tr>{[['date', 'Date'], [null, 'Hour'], ['qty', 'Model Qty'], ['run', 'Run Time'], ['std', 'Std CT'], ['act', 'Actual CT'], ['var', 'Var. vs Std'], ['lost', 'Time Lost vs Std'], [null, 'Other models in the hour']].map(([k, h], i) => (
                       <th key={h} className={`${th} ${i >= 2 && i <= 8 ? 'text-right' : ''}`} aria-sort={k && mh.k === k ? (mh.dir > 0 ? 'ascending' : 'descending') : undefined}>
                         {k ? <button type="button" onClick={() => sortBy(k)} data-testid={`mh-sort-${k}`} className={`inline-flex items-center gap-1 font-bold ${mh.k === k ? 'text-[#2E75B6]' : ''}`}>{h}<span aria-hidden="true" className="text-fs-11">{mh.k === k ? (mh.dir > 0 ? '▲' : '▼') : '↕'}</span></button> : h}</th>))}</tr></thead>
                     <tbody>
@@ -406,8 +406,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                           <td className={`${td} whitespace-nowrap font-semibold`}>{dmy(h.date)}</td>
                           <td className={`${td} whitespace-nowrap font-mono`}>{p2(h.hour)}:00–{p2((h.hour + 1) % 24)}:00{h.extra && <span className="ml-1 rounded bg-amber-100 px-1 text-fs-11 text-amber-800">EXTRA</span>}</td>
                           <td className={`${td} text-right font-mono font-bold`}>{nf(h.qty)}</td>
-                          <td className={`${td} text-right font-mono`}>{nf(h.hourQty)}</td>
-                          <td className={`${td} text-right font-mono`} title={h.idleMin ? `${Math.round(h.idleMin)} min idle taken out` : ''}>{h.runMin == null ? '—' : `${Math.round(h.runMin)} min`}{h.idleMin >= 1 && <span className="ml-1 text-fs-11 text-slate-500">(−{Math.round(h.idleMin)} idle)</span>}</td>
+                          <td className={`${td} text-right font-mono`}>{h.runMin == null ? '—' : `${Math.round(h.runMin)} min`}</td>
                           <td className={`${td} text-right font-mono`}>{sec(h.std)}</td>
                           <td className={`${td} text-right font-mono ${h.var > 0.005 ? 'font-bold text-red-700' : 'text-emerald-700'}`}>{sec(h.act)}{h.mixed && h.actSrc !== 'scan' && <sup className="ml-0.5 text-slate-500" title="hour with other models: run time shared by std time">*</sup>}</td>
                           <td className={`${td} text-right font-mono ${h.var > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{vText(h.var)}</td>
@@ -418,17 +417,13 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                     </tbody>
                     <tfoot><tr className="bg-slate-100 font-bold">
                       <td className={td} colSpan={2}>Total · {hs.length} hours</td>
-                      <td className={`${td} text-right font-mono`}>{nf(tq)}</td><td className={td} /><td className={`${td} text-right font-mono`}>{Math.round(tSec / 60)} min</td>
+                      <td className={`${td} text-right font-mono`}>{nf(tq)}</td><td className={`${td} text-right font-mono`}>{Math.round(tSec / 60)} min</td>
                       <td className={`${td} text-right font-mono`}>{sec(tStdCt)}</td>
                       <td className={`${td} text-right font-mono ${tVar > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{sec(tAct)}</td>
                       <td className={`${td} text-right font-mono ${tVar > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{vText(tVar)}</td>
                       <td className={`${td} text-right font-mono text-red-700`}>{dur(tLost)}</td><td className={td} />
                     </tr></tfoot>
                   </table>
-                  <p className="mt-2 text-fs-12 text-slate-600">
-                    <b>Run Time</b> = the hour's working minutes − idle time written. <b>Actual CT</b> = the model's share of the run time ÷ its qty; * = hour with other models: the run time is shared by the std time of each model's qty.
-                    <b> Var. vs Std</b> = (Actual CT − Std CT) ÷ Std CT. <b>Time Lost vs Std</b> = (Actual CT − Std CT) × qty (only when slower). Model Qty and Hour Qty count every good scan.
-                  </p>
                 </>)}
               </MesDrawer>
             );

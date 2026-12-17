@@ -73,7 +73,7 @@ export default function CapaTrackerPage({ isAdmin = false, myDept = '' }) {
   const T = loopTotals(rows);
   const list = rows.filter((r) => (show === 'all' ? true : show === 'open' ? STAGE_BY_ID[r.stage].open : show === 'late' ? r.late > 0 : show.startsWith('esc') ? STAGE_BY_ID[r.stage].open && r.esc === Number(show.slice(3)) : r.stage === show));
   // 01-12-2026 (plant): a Quality CAPA (rework / rejection) can be written by any login of any department
-  const canWrite = (r) => isAdmin || r.kind === 'rework' || r.kind === 'reject' || (myDept && same(myDept, r.dept));
+  const canWrite = () => true;   // 17-12-2026 (plant: "loss wala RCA sb bhar saken"): every login writes the CAPA of every loss
   const openSheet = (date, ln, sheet) => {
     try { sessionStorage.setItem(CAPA_OPEN_KEY, JSON.stringify({ date, line: String(ln) })); } catch { /* private mode */ }
     openPage(sheet === 'idle' ? 'idleday' : 'capaday');

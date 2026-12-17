@@ -549,8 +549,8 @@ try {
             $alias = ['production' => 'prod', 'maintenance' => 'maint', 'stores / scm' => 'kitting store', 'sqa / purchase' => 'supplier'];
             $dn = function ($d) use ($alias) { $d = strtolower(trim((string)$d)); return $alias[$d] ?? $d; };
             // 01-12-2026 (plant): the Quality CAPA (rework / rejection) can be filled by any login, of any department;
-            // an idle-time RCA stays with the admin and the department of the reason
-            $anyDept = in_array($kind, ['reject', 'rework'], true);
+            // 17-12-2026 (plant: "loss wala RCA sb bhar saken, Ajay prod wala bhi, sare"): the idle-time (loss) RCA too
+            $anyDept = true;
             if (!$isAdmin && !$anyDept && ($myDept === '' || $dn($myDept) !== $dn($dept))) store_fail(403, "Only the admin or a $dept login can write this RCA.");
             // 01-12-2026: the responsible department can be chosen on the CAPA form (it stays with the RCA; the entry keeps its own)
             $pick = ole_txt($it['dept'] ?? '', 40);

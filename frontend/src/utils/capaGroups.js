@@ -15,8 +15,8 @@ export const VIEW_HEAD = { day: 'Date', dept: 'Department', cat: 'Category (6M)'
 export function capaGroups(days, view, top5, rcaOf = () => null) {
   const items = [];
   for (const d of days) for (const t of d.every) {
-    const x = rcaOf(d.date, t) || null;
-    const base = { date: d.date, t, x, value: t.value, dis: t.dis };
+    const x = rcaOf(d.date, t, d.line) || null;
+    const base = { date: d.date, line: d.line, t, x, value: t.value, dis: t.dis };   // 17-12-2026: line (All lines)
     if (view === 'stage' && t.stages.size) {
       const tot = [...t.stages.values()].reduce((a, v) => a + v, 0) || 1;
       for (const [st, v] of t.stages) items.push({ ...base, value: v, dis: Math.round((t.dis * v) / tot), group: st, part: st });
@@ -34,7 +34,7 @@ export function capaGroups(days, view, top5, rcaOf = () => null) {
   const groups = [...m.values()].map((g) => {
     g.list.sort((a, b) => b.value - a.value || String(b.date).localeCompare(String(a.date)));
     g.n = g.list.length; if (top5) g.list = g.list.slice(0, TOP);
-    if (view === 'day') g.made = days.find((d) => d.date === g.key)?.made || 0;
+    if (view === 'day') g.made = days.filter((d) => d.date === g.key).reduce((a, d) => a + (d.made || 0), 0);   // every line of the day
     return g;
   });
   return view === 'day' ? groups.sort((a, b) => String(b.key).localeCompare(String(a.key))) : groups.sort((a, b) => b.total - a.total);

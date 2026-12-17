@@ -126,7 +126,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
               const state = x ? [rcaStatus(x) === 'closed' ? 'closed' : 'saved', 'bg-emerald-100 text-emerald-800'] : ['pending', 'bg-slate-100 text-slate-700'];
               return (
                 <tr key={`${b.key}|${k}|${it.part || ''}`} data-testid="capa-range-row" style={i === 0 ? { borderTop: '2px solid #94A3B8' } : undefined}>
-                  {i === 0 && <td rowSpan={b.list.length} className={`${c} bg-slate-50`} data-testid="capa-range-day"><div className={`font-extrabold text-[#1F3864] ${isDay ? 'font-mono' : ''}`}>{isDay ? dmy(b.key) : b.key}</div>
+                  {i === 0 && <td rowSpan={b.list.length} className={`${c} bg-slate-50`} data-testid="capa-range-day"><div className={`font-extrabold text-[#1F3864] ${isDay ? 'font-mono' : ''}`}>{isDay ? dmy(b.date) : b.key}</div>{isDay && b.line && <div className="text-fs-12 font-extrabold text-[#1F3864]">Line {b.line}</div>}
                     <div className="text-fs-12 text-slate-600">{unit === 'min' ? hm(b.total) : `${nf(b.total)} qty`}{isDay && kind === 'rework' && b.made > 0 ? <> · made {nf(b.made)}</> : null}</div>
                     {b.n > b.list.length && <div className="text-fs-11 text-slate-500">top {b.list.length} of {b.n}</div>}</td>}
                   <td className={`${c} font-mono font-bold text-slate-500`}>{i + 1}</td>
@@ -140,8 +140,8 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
                   <td className={`${c} text-slate-700`}>{textLines(t.actions)}</td></>}
                   <td className={c}>{txt(x?.rootCause)}</td>
                   <td className={c}>{txt(x?.action)}</td>
-                  <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
-                    <button type="button" data-testid="capa-range-open" onClick={() => onOpen(it.date, k, it.line)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${x ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{x ? 'Open' : 'Start RCA'}</button></td>
+                  <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}>{t.free && !x ? <span className="inline-block whitespace-nowrap rounded bg-sky-100 px-1 py-0.5 text-fs-11 font-bold text-sky-800" title="Model change of 10 min or less in the day">RCA not needed</span> : <><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
+                    <button type="button" data-testid="capa-range-open" onClick={() => onOpen(it.date, k, it.line)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${x ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{x ? 'Open' : 'Start RCA'}</button></>}</td>
                 </tr>);
             }))}</tbody>
           </table>
@@ -311,7 +311,8 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
   const putRange = (a, b) => { let x = a > today ? today : a, y = b > today ? today : b; if (x > y) [x, y] = [y, x]; if (addDaysYmd(y, -(MAX_RANGE - 1)) > x) x = addDaysYmd(y, -(MAX_RANGE - 1)); setFrom(x); setTo(y); };
   const wantOpen = useRef(null);   // a row chosen in the Range view: its RCA form opens when that day is on the sheet
   // 17-12-2026: All lines too (as Plant Efficiency) — the days' rows of every line, a row opens its line's sheet
-  const [line, setLine] = useState(hand?.line && IDS.includes(String(hand.line)) ? String(hand.line) : IDS.includes(String(sharedGet('line'))) || (sharedGet('line') === 'all' && IDS.length > 1) ? String(sharedGet('line')) : IDS[0] || '1');
+  // 17-12-2026 (plant: "by default Line 1 & 2 khule, par top 5"): opens on all lines (a row opened from elsewhere: its line)
+  const [line, setLine] = useState(hand?.line && IDS.includes(String(hand.line)) ? String(hand.line) : IDS.length > 1 ? 'all' : IDS[0] || '1');
   const many = mode === 'range' || line === 'all';   // the list of days / lines, not one line's sheet
   const shareOn = useRef(false);   // not on the first render: opening this page does not change the other pages' filter
   useEffect(() => { if (!shareOn.current) return; if (mode === 'day') sharedSet('range', { start: date, end: date }); else sharedSet('range', { start: from, end: to }); }, [mode, date, from, to]);
@@ -552,10 +553,10 @@ export default function DailyCapaPage({ kind = 'rework', isAdmin = true, myDept 
                       <td className={`${c} text-slate-700`} data-testid="capa-done">{textLines(t.actions)}</td></>}
                       <td className={c}>{txt(r.rootCause)}</td>
                       <td className={c}>{txt(r.action)}</td>
-                      <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
+                      <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}>{t.free && !D.ent.rca?.[k] ? <span className="inline-block whitespace-nowrap rounded bg-sky-100 px-1 py-0.5 text-fs-11 font-bold text-sky-800" title="Model change of 10 min or less in the day">RCA not needed</span> : <><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
                         <button type="button" data-testid="capa-start" aria-expanded={isOpen} onClick={() => toggleOpen(k)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${isOpen ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{isOpen ? 'Close' : r.saved ? 'Open RCA' : canWrite(t) ? 'Start RCA' : 'View'}</button>
                         {D.ent.rca?.[k] && <button type="button" data-testid="capa-pdf" disabled={!!pdfBusy} onClick={() => pdfOf([{ key: k, ...withContain(D.ent.rca[k], t) }], capaFileName({ key: k, ...D.ent.rca[k] }), k)} title="The CAPA form of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === k ? '…' : 'PDF'}</button>}
-                        {D.ent.rca?.[k] && <button type="button" data-testid="capa-cm" disabled={!!pdfBusy} onClick={() => cmOf([{ rec: { key: k, ...withContain(D.ent.rca[k], t) }, extra: cmExtraOf(t) }], cmFileName({ key: k, ...D.ent.rca[k] }), `cm${k}`)} title="The Counter measure sheet of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === `cm${k}` ? '…' : 'CM sheet'}</button>}</td>
+                        {D.ent.rca?.[k] && <button type="button" data-testid="capa-cm" disabled={!!pdfBusy} onClick={() => cmOf([{ rec: { key: k, ...withContain(D.ent.rca[k], t) }, extra: cmExtraOf(t) }], cmFileName({ key: k, ...D.ent.rca[k] }), `cm${k}`)} title="The Counter measure sheet of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === `cm${k}` ? '…' : 'CM sheet'}</button>}</>}</td>
                     </tr>);
                 })}</tbody>
               </table>

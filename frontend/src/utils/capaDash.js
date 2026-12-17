@@ -26,6 +26,7 @@ export function capaPoints({ days = [], kind = 'rework', ids = [], rca = {}, sta
       day.made += rows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
       if (kind === 'rework') { const q = qualityOf(rows, stations); if (q?.rty != null && q.rty < RTY_MIN) { day.lowRty += 1; day.lowLines.push(String(line)); } }
       for (const t of topOf(rows, kind, top)) {
+        if (t.free) continue;   // model change of 10 min or less: no RCA, no point
         const key = `${d.date}|${line}|${t.kind}|${t.reason}`;
         const x = rca?.[key] || null;
         const s = rcaStatus(x);

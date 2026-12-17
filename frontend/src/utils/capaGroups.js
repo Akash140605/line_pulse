@@ -14,6 +14,8 @@ export const VIEW_HEAD = { day: 'Date', dept: 'Department', cat: 'Category (6M)'
 /** the rows of the range grouped for a view; days: [{date, made, every: topOf rows}] */
 export function capaGroups(days, view, top5, rcaOf = () => null) {
   const items = [];
+  // 17-12-2026 (plant: "Line 1 & 2, par top 5"): several lines — day by day is one block per day and line, Top 5 in each
+  const multi = new Set(days.map((d) => d.line).filter(Boolean)).size > 1;
   for (const d of days) for (const t of d.every) {
     const x = rcaOf(d.date, t, d.line) || null;
     const base = { date: d.date, line: d.line, t, x, value: t.value, dis: t.dis };   // 17-12-2026: line (All lines)
@@ -25,18 +27,18 @@ export function capaGroups(days, view, top5, rcaOf = () => null) {
       for (const [md, v] of t.models) items.push({ ...base, value: v, dis: Math.round((t.dis * v) / tot), group: md, part: md });
     } else {
       const dept = deptName(x?.dept || t.dept) || 'No department';
-      const g = view === 'day' ? d.date : view === 'dept' ? dept : view === 'cat' ? (tidy(x?.cat) || tidy(t.cat) || guessRcaCat(t.reason, dept) || 'Not set') : view === 'stage' ? 'No stage' : 'No model';
+      const g = view === 'day' ? (multi ? `${d.date}|${d.line}` : d.date) : view === 'dept' ? dept : view === 'cat' ? (tidy(x?.cat) || tidy(t.cat) || guessRcaCat(t.reason, dept) || 'Not set') : view === 'stage' ? 'No stage' : 'No model';
       items.push({ ...base, group: g });
     }
   }
   const m = new Map();
-  for (const it of items) { const o = m.get(it.group) || { key: it.group, total: 0, list: [] }; o.total += it.value; o.list.push(it); m.set(it.group, o); }
+  for (const it of items) { const o = m.get(it.group) || { key: it.group, date: view === 'day' ? it.date : null, line: view === 'day' && multi ? it.line : null, total: 0, list: [] }; o.total += it.value; o.list.push(it); m.set(it.group, o); }
   const groups = [...m.values()].map((g) => {
     g.list.sort((a, b) => b.value - a.value || String(b.date).localeCompare(String(a.date)));
     g.n = g.list.length; if (top5) g.list = g.list.slice(0, TOP);
-    if (view === 'day') g.made = days.filter((d) => d.date === g.key).reduce((a, d) => a + (d.made || 0), 0);   // every line of the day
+    if (view === 'day') g.made = days.filter((d) => d.date === g.date && (!g.line || d.line === g.line)).reduce((a, d) => a + (d.made || 0), 0);
     return g;
   });
-  return view === 'day' ? groups.sort((a, b) => String(b.key).localeCompare(String(a.key))) : groups.sort((a, b) => b.total - a.total);
+  return view === 'day' ? groups.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.line || '').localeCompare(String(b.line || ''), undefined, { numeric: true })) : groups.sort((a, b) => b.total - a.total);
 }
 

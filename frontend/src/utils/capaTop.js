@@ -38,7 +38,7 @@ export function topOf(rows, kind, limit = TOP) {
       }
     }
   }
-  // 17-12-2026: a model change of 10 min or less in the day is no Daily CAPA point
-  return [...m.values()].filter((o) => !freeModelChange(o)).sort((a, b) => b.value - a.value).slice(0, limit || undefined);
+  // 17-12-2026: a model change of 10 min or less in the day stays on the sheet, marked free (no RCA needed — not a CAPA point)
+  return [...m.values()].map((o) => (freeModelChange(o) ? { ...o, free: true } : o)).sort((a, b) => b.value - a.value).slice(0, limit || undefined);
 }
 

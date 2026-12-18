@@ -149,9 +149,8 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
         <div className="min-w-0 flex-1">
           {/* 17-12-2026 (plant: "under development andar top par likho"): pages still being built carry a tag beside the title */}
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className="lp-top-title truncate text-fs-18 font-bold text-dixon-ink" title={name}>{name}</h1>
+            <h1 className={`lp-top-title ${isLive ? 'shrink-0 whitespace-nowrap' : 'truncate'} text-fs-18 font-bold text-dixon-ink`} title={name} style={isLive ? { fontSize: 'clamp(14px, 1.2vw, 19px)' } : undefined}>{name}</h1>
             {isLive && <LiveBadge size={12} />}
-            {isLive && <HeaderTotalChip />}
             {(devOn || DEV_TITLES.has(base.trim().toLowerCase())) && <span data-testid="dev-tag" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
           </div>
           <nav aria-label="Path" className="lp-top-path hidden min-w-0 items-center gap-1.5 truncate sm:flex">
@@ -161,6 +160,8 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
                 <span className={i === path.length - 1 ? 'lp-top-path-now' : ''}>{p}</span>
               </React.Fragment>
             ))}
+            {/* 18-12-2026: the live total under the title (the title has the whole row, never cut) */}
+            {isLive && <span className="ml-2 normal-case tracking-normal"><HeaderTotalChip compact /></span>}
           </nav>
         </div>
         <div className="flex shrink-0 items-center gap-2">

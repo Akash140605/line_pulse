@@ -55,15 +55,15 @@ export function HeaderTotal({ value, sub = null }) {
   return null;
 }
 /** the header side */
-export function HeaderTotalChip() {
+export function HeaderTotalChip({ compact = false }) {
   const [, set] = useState(0);
   useEffect(() => { const f = () => set((x) => x + 1); window.addEventListener(EV, f); return () => window.removeEventListener(EV, f); }, []);
   if (TOTAL == null) return null;
   return (
-    <span data-testid="hdr-all-lines" className="lp-nopill inline-flex shrink-0 items-baseline gap-1.5 whitespace-nowrap rounded-md px-2.5 py-0.5" style={{ background: 'rgba(255,255,255,.14)', border: '1px solid rgba(255,255,255,.3)', color: '#fff' }}>
-      <span style={{ fontSize: 12, fontWeight: 700, opacity: 0.85 }}>All lines</span>
-      <b style={{ fontSize: 17, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{Number(TOTAL).toLocaleString('en-IN')}</b>
-      {SUB && <span data-testid="live-day-hour-hdr" style={{ fontSize: 12, fontWeight: 600, opacity: 0.85, marginLeft: 6, paddingLeft: 8, borderLeft: '1px solid rgba(255,255,255,.35)' }}>{SUB}</span>}
+    <span data-testid="hdr-all-lines" className="lp-nopill inline-flex shrink-0 items-baseline gap-1.5 whitespace-nowrap rounded-md px-2 py-0" style={{ background: 'rgba(255,255,255,.14)', border: '1px solid rgba(255,255,255,.3)', color: '#fff', lineHeight: 1.35 }}>
+      <span style={{ fontSize: compact ? 10.5 : 12, fontWeight: 700, opacity: 0.85 }}>All lines</span>
+      <b style={{ fontSize: compact ? 13 : 17, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{Number(TOTAL).toLocaleString('en-IN')}</b>
+      {SUB && <span data-testid="live-day-hour-hdr" style={{ fontSize: compact ? 10.5 : 12, fontWeight: 600, opacity: 0.85, marginLeft: 6, paddingLeft: 8, borderLeft: '1px solid rgba(255,255,255,.35)' }}>{SUB}</span>}
     </span>
   );
 }

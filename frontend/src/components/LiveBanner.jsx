@@ -46,12 +46,12 @@ export function LiveBadge({ paused = false, size = 12 }) {
 }
 
 // 18-12-2026: the live page's "All lines" total, shown in the header beside the title (the page sets it, the header shows it)
-let TOTAL = null;
+let TOTAL = null; let SUB = null;
 const EV = 'ems:hdr-total';
 /** the page side: puts the total in the header while it is open */
-export function HeaderTotal({ value }) {
-  useEffect(() => { TOTAL = value; try { window.dispatchEvent(new Event(EV)); } catch { /* no window */ } }, [value]);
-  useEffect(() => () => { TOTAL = null; try { window.dispatchEvent(new Event(EV)); } catch { /* no window */ } }, []);
+export function HeaderTotal({ value, sub = null }) {
+  useEffect(() => { TOTAL = value; SUB = value == null ? null : sub; try { window.dispatchEvent(new Event(EV)); } catch { /* no window */ } }, [value, sub]);
+  useEffect(() => () => { TOTAL = null; SUB = null; try { window.dispatchEvent(new Event(EV)); } catch { /* no window */ } }, []);
   return null;
 }
 /** the header side */
@@ -63,6 +63,7 @@ export function HeaderTotalChip() {
     <span data-testid="hdr-all-lines" className="lp-nopill inline-flex shrink-0 items-baseline gap-1.5 whitespace-nowrap rounded-md px-2.5 py-0.5" style={{ background: 'rgba(255,255,255,.14)', border: '1px solid rgba(255,255,255,.3)', color: '#fff' }}>
       <span style={{ fontSize: 12, fontWeight: 700, opacity: 0.85 }}>All lines</span>
       <b style={{ fontSize: 17, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{Number(TOTAL).toLocaleString('en-IN')}</b>
+      {SUB && <span data-testid="live-day-hour-hdr" style={{ fontSize: 12, fontWeight: 600, opacity: 0.85, marginLeft: 6, paddingLeft: 8, borderLeft: '1px solid rgba(255,255,255,.35)' }}>{SUB}</span>}
     </span>
   );
 }

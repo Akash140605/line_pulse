@@ -208,7 +208,7 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
         {/* 26-11-2026: a long name on two lines, never cut */}
         {/* 18-12-2026 (plant: "yahan bhi Assembly Line 1 & 2 / 1, 2, 3 & 4 aur aage flicker wala LIVE") */}
         {!collapsed && (/^live lines\s*\[(\d+)\]$/i.test(String(label).trim())
-          ? <span className="lp-nopill flex min-w-0 flex-wrap items-center gap-1.5 leading-tight"><span className="min-w-0 break-words">{/\[2\]/.test(label) ? 'Assembly Line 1 & 2' : 'Assembly Line 1, 2, 3 & 4'}</span><LiveBadge size={8.5} /></span>
+          ? <span className="lp-nopill min-w-0 flex-1 leading-tight" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, width: '100%' }}><span style={{ display: 'block', minWidth: 0 }}>Assembly Line<br />{/\[2\]/.test(label) ? '1 & 2' : '1, 2, 3 & 4'}</span><span style={{ display: 'block', flexShrink: 0, marginLeft: 'auto' }}><LiveBadge size={7.5} /></span></span>
           : <span className="min-w-0 break-words leading-tight">{folder ? inFolder(id, label) : label}</span>)}
       </button>
     );

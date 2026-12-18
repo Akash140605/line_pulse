@@ -116,7 +116,7 @@ function StatusBar({ title }) {
 }
 
 // 17-12-2026: pages still under development (their menu names)
-const DEV_TITLES = new Set(['fpa / lpa audit', 'skill compliance', 'coe skill compliance']);
+const DEV_TITLES = new Set(['fpa / lpa audit', 'skill compliance', 'coe skill compliance', 'escalation matrix']);
 
 /** a page can ask for the "Under development" tag beside its title (event 'ems:dev-tag', detail true / false) */
 export const setDevTag = (on) => { try { window.dispatchEvent(new CustomEvent('ems:dev-tag', { detail: !!on })); } catch { /* old browser */ } };
@@ -180,7 +180,9 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
           skill matrix …) has no strip — the page starts right under the navy bar; F5 refreshes it */}
       <style>{'.lp-strip-opt:has(#lp-header-slot:empty):has(#lp-header-actions:empty){display:none}'}</style>
       {/* 2 — the light strip: the page's filters, then Up to date and Refresh */}
-      <div className={`lp-top-strip${stripOptional ? ' lp-strip-opt' : ''} flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 lg:px-4`}>
+      {/* 18-12-2026 (plant: "Live lines par yeh extra space hata do"): the live pages' strip only when it has a day to pick */}
+      {isLive && <style>{'.lp-strip-live:not(:has([data-daypick])){display:none}'}</style>}
+      <div className={`lp-top-strip${stripOptional ? ' lp-strip-opt' : ''}${isLive ? ' lp-strip-live' : ''} flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 lg:px-4`}>
         <div id="lp-header-slot" className="flex min-w-0 flex-1 flex-wrap items-center gap-2" />
         <div className="ml-auto flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
           <div id="lp-header-actions" className="flex shrink-0 items-center gap-1.5" />

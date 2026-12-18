@@ -2,97 +2,122 @@ import React from 'react';
 import { LEVEL_COLORS, fmtMin } from '../utils/escalation';
 
 /**
- * The escalation chart (09-12-2026): Line stop at the bottom, L1 … Ln above it, the people of each level in boxes,
- * the time of each breakdown type on the right. `told` (levels reached) and `current` light the path of a live breakdown.
- * 3D and moving (plant: "3D animate chalte hue dikhe"): the levels stand on a tilted stage, rise one after another when
- * the chart opens, and a signal runs up the spine from the line stop through each level that is (or would be) told.
+ * The escalation chart. 18-12-2026 (plant: "same isi style mein, point chalta hua"): the flat chart of the plant's other
+ * system — the level tag on the left with a dashed guide across, the boxes in the middle (a coloured top edge), thin
+ * connectors with a dot, a branch over a level of several boxes, the time of each breakdown type on the right and
+ * "Machine stop" at the foot. A bright point runs up the connectors from the machine stop, level after level.
+ * `told` (levels reached) and `current` light the path of a live breakdown (the point then runs up to the current level).
  * `whoFor(role)` → { people:[{display, phone}], fallback } — the logins of that position (admin when nobody holds it).
  * `motion = false` (or the PC's "reduce motion" setting) shows it still.
  */
-const shade = (hex, f) => {
-  const n = parseInt(String(hex).slice(1), 16);
-  const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(v * f))));
-  return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-};
+const BOX_W = 196, GAP = 16, CONN = 26;
 
-function css(n) {
-  const step = 0.7, T = n * step + 1.6;                    // one run of the signal: every level, then a pause
-  const pct = (s) => `${((s / T) * 100).toFixed(2)}%`;
-  return `
-.esc3d-stage{transform-style:preserve-3d;transform:rotateX(14deg);transform-origin:50% 100%;animation:esc3d-sway 12s ease-in-out infinite}
-@keyframes esc3d-sway{0%,100%{transform:rotateX(14deg) rotateY(-3deg)}50%{transform:rotateX(14deg) rotateY(3deg)}}
-.esc3d-row{animation:esc3d-rise .7s cubic-bezier(.2,.8,.2,1) both}
-@keyframes esc3d-rise{from{opacity:0;transform:translateY(26px) translateZ(-80px) rotateX(-25deg)}to{opacity:1;transform:none}}
-.esc3d-box{transition:transform .25s ease, box-shadow .25s ease}
-.esc3d-box:hover{transform:translateY(-4px) translateZ(20px)}
-.esc3d-dot{position:absolute;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:9999px;opacity:0;animation:esc3d-flow${n} ${T}s linear infinite}
-@keyframes esc3d-flow${n}{0%{bottom:-4px;opacity:0}${pct(0.08)}{opacity:1}${pct(step - 0.08)}{opacity:1}${pct(step)}{bottom:calc(100% - 6px);opacity:0}100%{bottom:calc(100% - 6px);opacity:0}}
-.esc3d-cur{animation:esc3d-pulse 1.4s ease-in-out infinite}
-@keyframes esc3d-pulse{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.75)}50%{box-shadow:0 0 0 9px rgba(245,158,11,0)}}
-.esc3d-beacon{animation:esc3d-blink 1s steps(2,end) infinite}
-@keyframes esc3d-blink{50%{opacity:.25}}
-@media (prefers-reduced-motion: reduce){.esc3d-stage,.esc3d-row,.esc3d-dot,.esc3d-cur,.esc3d-beacon{animation:none!important}.esc3d-dot{display:none}}
-.esc3d-still .esc3d-stage,.esc3d-still .esc3d-row,.esc3d-still .esc3d-cur,.esc3d-still .esc3d-beacon{animation:none!important}.esc3d-still .esc3d-dot{display:none}
+const CSS = `
+.escf-dot{position:absolute;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:9999px;background:#FDE047;
+  box-shadow:0 0 0 3px rgba(46,117,182,.35),0 0 12px 4px rgba(250,204,21,.85);animation:escf-run var(--escf-t,6s) linear infinite}
+.escf-dot::after{content:'';position:absolute;left:50%;top:100%;width:4px;height:26px;margin-left:-2px;border-radius:4px;
+  background:linear-gradient(180deg,rgba(250,204,21,.85),rgba(250,204,21,0))}
+@keyframes escf-run{0%{top:calc(100% - 8px);opacity:0}6%{opacity:1}88%{opacity:1}100%{top:-4px;opacity:0}}
+.escf-cur{animation:escf-pulse 1.4s ease-in-out infinite}
+@keyframes escf-pulse{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.75)}50%{box-shadow:0 0 0 8px rgba(245,158,11,0)}}
+.escf-beacon{animation:escf-blink 1s steps(2,end) infinite}
+@keyframes escf-blink{50%{opacity:.25}}
+.escf-box{transition:transform .2s ease, box-shadow .2s ease}
+.escf-box:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(15,23,42,.14)}
+@media (prefers-reduced-motion: reduce){.escf-dot{display:none}.escf-cur,.escf-beacon{animation:none!important}}
+.escf-still .escf-dot{display:none}.escf-still .escf-cur,.escf-still .escf-beacon{animation:none!important}
 `;
-}
 
 export default function EscChart({ levels = [], types = [], told = null, current = 0, typeOn = null, compact = false, whoFor = null, motion = true }) {
   const rows = [...levels].sort((a, b) => b.level - a.level);
   const n = rows.length;
   const top = n ? Math.max(...levels.map((x) => x.level)) : 0;
   const lit = (lv) => told == null || told.includes(lv);
-  const step = 0.7;
+  const shown = types.filter((t) => !typeOn || t.code === typeOn);
+  // grid rows: level 1 … connector … level … connector … machine stop (row 2n+1)
+  const curIdx = current ? rows.findIndex((l) => l.level === current) : -1;
+  const runFrom = told != null && curIdx >= 0 ? 2 * curIdx + 1 : 1;
+  const runLevels = told != null && curIdx >= 0 ? n - curIdx : n;
+  const branch = (k) => (k > 1 ? ((k - 1) * (BOX_W + GAP)) : 0);   // the width between the first and the last box centre
   return (
-    <div className={`relative ${motion ? '' : 'esc3d-still'}`} data-testid="esc-chart" aria-label="Escalation chart" style={{ perspective: '1600px', perspectiveOrigin: '50% 0%' }}>
-      <style>{css(n)}</style>
-      <div className="esc3d-stage flex flex-col items-stretch rounded-xl px-2 pb-2 pt-1"
-        style={{ background: 'linear-gradient(180deg, rgba(241,245,249,0) 0%, rgba(226,232,240,.55) 100%)' }}>
+    <div className={`relative ${motion ? '' : 'escf-still'}`} data-testid="esc-chart" aria-label="Escalation chart">
+      <style>{CSS}</style>
+      {!compact && shown.length > 0 && (
+        <div className="mb-1 flex flex-wrap items-center justify-end gap-2" data-testid="esc-legend">
+          <span className="text-fs-13 font-bold" style={{ color: '#C55A11' }}>Escalate if not fixed in the time shown for each level</span>
+          {shown.map((t) => (
+            <span key={t.code} className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-fs-12 font-semibold text-slate-700">
+              <span className="rounded px-1 text-fs-11 font-extrabold text-white" style={{ background: t.color }}>{t.code}</span>{t.name || t.label || ''}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="grid items-center" style={{ gridTemplateColumns: '64px minmax(0,1fr) 210px', gridTemplateRows: `${rows.map(() => `auto ${CONN}px`).join(' ')} auto` }}>
+        {/* the bright point: from the machine stop up the connectors (to the current level of a live breakdown) */}
+        {motion && n > 0 && (
+          <div aria-hidden className="pointer-events-none relative h-full" style={{ gridColumn: 2, gridRow: `${runFrom} / -1`, zIndex: 3 }}>
+            <span className="escf-dot" style={{ '--escf-t': `${Math.max(3, runLevels * 0.9 + 0.8)}s` }} />
+          </div>
+        )}
         {rows.map((l, idx) => {
           const on = lit(l.level), cur = current === l.level;
           const col = LEVEL_COLORS[Math.min(LEVEL_COLORS.length - 1, l.level - 1)];
-          const delay = `${(n - idx) * 0.08}s`;
+          const r = 2 * idx + 1;
+          const below = rows[idx + 1];   // the level under this one (its boxes hang from the connector under this row)
+          const k = l.boxes.length;
           return (
-            <div key={l.level} className="esc3d-row flex flex-col items-stretch" style={{ animationDelay: delay }} data-level={l.level}>
-              <div className={`grid items-center gap-3 ${compact ? 'py-1' : 'py-1.5'}`} style={{ gridTemplateColumns: '56px 1fr auto' }}>
-                <span className={`inline-flex h-9 w-12 items-center justify-center rounded-md text-fs-13 font-extrabold text-white ${cur ? 'esc3d-cur' : ''}`}
-                  style={{ background: `linear-gradient(160deg, ${shade(col, 1.25)} 0%, ${col} 55%, ${shade(col, 0.8)} 100%)`, opacity: on ? 1 : 0.35,
-                    boxShadow: `0 1px 0 ${shade(col, 0.7)}, 0 2px 0 ${shade(col, 0.65)}, 0 3px 0 ${shade(col, 0.6)}, 0 4px 0 ${shade(col, 0.55)}, 0 8px 12px rgba(15,23,42,.25)` }}>L{l.level}</span>
-                <div className="flex flex-wrap justify-center gap-2.5">
-                  {l.boxes.map((b, i) => {
-                    const who = whoFor ? whoFor(b.role) : null;
-                    const edge = on ? col : '#CBD5E1';
-                    return (
-                      <div key={i} className={`esc3d-box min-w-[180px] rounded-md border-2 px-3 py-1.5 text-center ${cur ? 'ring-4 ring-amber-300' : ''}`}
-                        style={{ borderColor: edge, opacity: on ? 1 : 0.55, background: l.level === top ? 'linear-gradient(180deg,#FFFFFF,#FFF4EC)' : 'linear-gradient(180deg,#FFFFFF,#F1F5F9)',
-                          boxShadow: `0 1px 0 ${shade(on ? col : '#CBD5E1', 0.85)}, 0 2px 0 ${shade(on ? col : '#CBD5E1', 0.8)}, 0 3px 0 ${shade(on ? col : '#CBD5E1', 0.75)}, 0 4px 0 ${shade(on ? col : '#CBD5E1', 0.7)}, 0 5px 0 ${shade(on ? col : '#CBD5E1', 0.65)}, 0 10px 16px rgba(15,23,42,.18)` }}>
-                        <p className="text-fs-14 font-extrabold text-slate-900">{b.role}</p>
-                        {(b.name || b.phone) && <p className="text-fs-12 font-semibold text-slate-600">{[b.name, b.phone].filter(Boolean).join(' · ')}</p>}
-                        {who && (who.fallback
-                          ? <p className="text-fs-11 font-bold text-amber-700" title="No login has this position yet — the admin gets it">→ {who.people.map((p) => p.display).join(', ') || 'Admin'} · no login in this position yet</p>
-                          : <p className="text-fs-12 font-bold text-blue-800">{who.people.map((p) => (p.phone ? `${p.display} · ${p.phone}` : p.display)).join(', ')}</p>)}
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="flex justify-end gap-1.5">
-                  {l.atOnce ? <span className="rounded border border-slate-300 bg-white px-2 py-0.5 text-fs-12 font-semibold text-slate-700 shadow-sm">Report at once</span>
-                    : types.filter((t) => !typeOn || t.code === typeOn).map((t) => (
-                      <span key={t.code} className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-fs-12 font-bold text-slate-800 shadow-sm">
-                        <span className="rounded px-1 text-fs-11 font-extrabold text-white" style={{ background: t.color }}>{t.code}</span>{fmtMin(l.times?.[t.code])}
-                      </span>
-                    ))}
-                </div>
+            <React.Fragment key={l.level}>
+              {/* the dashed guide across the row */}
+              <div aria-hidden style={{ gridColumn: '1 / -1', gridRow: r, alignSelf: 'center', borderTop: '1px dashed #CBD5E1', height: 0, zIndex: 0 }} />
+              <span data-level={l.level} className={`relative inline-flex h-8 w-11 items-center justify-center rounded-[3px] text-fs-13 font-extrabold text-white ${cur ? 'escf-cur' : ''}`}
+                style={{ gridColumn: 1, gridRow: r, background: col, opacity: on ? 1 : 0.35, zIndex: 1 }}>L{l.level}</span>
+              <div className="relative flex flex-wrap justify-center" style={{ gridColumn: 2, gridRow: r, gap: GAP, zIndex: 1, paddingTop: compact ? 2 : 4, paddingBottom: compact ? 2 : 4 }}>
+                {l.boxes.map((b, i) => {
+                  const who = whoFor ? whoFor(b.role) : null;
+                  return (
+                    <div key={i} className={`escf-box rounded-[2px] border border-[#BFC9D6] px-3 text-center ${cur ? 'ring-4 ring-amber-300' : ''}`}
+                      style={{ width: BOX_W, borderTop: `2px solid ${on ? col : '#CBD5E1'}`, opacity: on ? 1 : 0.55, background: l.level === top ? '#FFF3E8' : '#fff',
+                        paddingTop: compact ? 4 : 7, paddingBottom: compact ? 4 : 7, boxShadow: l.level === top ? '0 0 0 4px #FFF8F1' : undefined }}>
+                      <p className="text-fs-14 font-extrabold leading-tight text-slate-900">{b.role}</p>
+                      {(b.name || b.phone) && <p className="text-fs-12 font-semibold text-slate-600">{[b.name, b.phone].filter(Boolean).join(' · ')}</p>}
+                      {who && (who.fallback
+                        ? <p className="text-fs-11 font-bold text-amber-700" title="No login has this position yet — the admin gets it">→ {who.people.map((p) => p.display).join(', ') || 'Admin'} · no login yet</p>
+                        : <p className="text-fs-12 font-bold text-blue-800">{who.people.map((p) => (p.phone ? `${p.display} · ${p.phone}` : p.display)).join(', ')}</p>)}
+                    </div>
+                  );
+                })}
               </div>
-              {/* the spine into this level: a signal runs up it, level after level, from the line stop */}
-              <div className="relative mx-auto h-4 w-1 rounded-full" aria-hidden style={{ background: on ? `linear-gradient(180deg, ${col}, ${shade(col, 1.3)})` : '#CBD5E1' }}>
-                {on && <span className="esc3d-dot" style={{ background: '#FDE047', boxShadow: `0 0 10px 3px ${col}`, animationDelay: `${(l.level - 1) * step}s` }} />}
+              <div className="relative flex flex-wrap justify-start gap-1.5 pl-2" style={{ gridColumn: 3, gridRow: r, zIndex: 1 }}>
+                {l.atOnce ? <span className="rounded border border-slate-300 bg-white px-2 py-0.5 text-fs-12 font-semibold text-slate-700">Report at once</span>
+                  : shown.map((t) => (
+                    <span key={t.code} className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-fs-12 font-bold text-[#1F3864]">
+                      <span className="rounded px-1 text-fs-11 font-extrabold text-white" style={{ background: t.color }}>{t.code}</span>{fmtMin(l.times?.[t.code])}
+                    </span>
+                  ))}
               </div>
-            </div>
+              {/* the connector under this level: a line down the middle with a dot; over a level of several boxes, a branch to each */}
+              <div aria-hidden className="relative h-full" style={{ gridColumn: 2, gridRow: r + 1 }}>
+                <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2" style={{ background: '#7A8CA8' }} />
+                <span className="absolute left-1/2 top-1/2 h-[7px] w-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: '#2E75B6' }} />
+                {below && below.boxes.length > 1 && (() => {
+                  const w = branch(below.boxes.length);
+                  return (
+                    <>
+                      <span className="absolute left-1/2 -translate-x-1/2" style={{ top: '50%', width: w, height: 1, background: '#7A8CA8' }} />
+                      {below.boxes.map((_, i) => (
+                        <span key={i} className="absolute" style={{ left: `calc(50% - ${w / 2}px + ${i * (BOX_W + GAP)}px)`, top: '50%', width: 1, height: '50%', background: '#7A8CA8' }} />
+                      ))}
+                      <span className="absolute h-[7px] w-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `calc(50% - ${w / 2}px)`, top: '50%', background: '#2E75B6' }} />
+                    </>
+                  );
+                })()}
+                {k > 1 && idx > 0 && null}
+              </div>
+            </React.Fragment>
           );
         })}
-        <div className="esc3d-row mx-auto mt-0.5 flex items-center gap-2 rounded-md px-5 py-2 text-fs-14 font-extrabold text-white" style={{ animationDelay: '0s', background: 'linear-gradient(180deg,#334155,#0F172A)',
-          boxShadow: '0 1px 0 #0B1220, 0 2px 0 #0A101C, 0 3px 0 #090E19, 0 4px 0 #080C16, 0 5px 0 #070A13, 0 12px 18px rgba(15,23,42,.35)' }}>
-          <span className="esc3d-beacon inline-block h-3 w-3 rounded-full bg-red-500" style={{ boxShadow: '0 0 8px 2px rgba(239,68,68,.8)' }} aria-hidden />Line stop
+        <div className="mx-auto flex items-center gap-2 rounded-[3px] px-8 py-2 text-fs-14 font-extrabold text-white" style={{ gridColumn: 2, gridRow: 2 * n + 1, background: '#3A4150', zIndex: 1 }}>
+          <span className="escf-beacon inline-block h-2.5 w-2.5 rounded-[2px] bg-red-500" aria-hidden />Machine stop
         </div>
       </div>
     </div>

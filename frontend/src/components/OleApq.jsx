@@ -37,33 +37,12 @@ export function PlText({ v, short = false, word = true }) {
 
 /** 18-12-2026 (plant: "P&L, target / actual UPH, UPPH, manpower sab sahi se dikhao"): the P&L of the lines and their output per
  * hour and per person — one strip of tiles (the whole period, the lines shown) */
-export function PlStrip({ pl, compact = false }) {
-  const n0 = (v) => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString('en-IN'));
-  const n2 = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2));
-  const tone = (t, a) => (t > 0 && a != null ? (a >= t ? '#15803D' : a >= t * 0.9 ? '#B45309' : '#C00000') : '#111');
-  const lab = { fontSize: compact ? 10.5 : 11.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: '#5B6B7F' };
-  const big = { fontSize: compact ? 15 : 20, fontWeight: 800, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' };
-  const sm = { fontSize: compact ? 11.5 : 13, fontWeight: 600, color: '#555', fontVariantNumeric: 'tabular-nums' };
-  const Tile = ({ k, label, children, flex = 1 }) => (
-    <div data-testid={`pl-${k}`} style={{ flex: `${flex} 1 0`, minWidth: compact ? 92 : 120, background: '#fff', padding: compact ? '5px 8px' : '7px 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <span style={lab}>{label}</span>{children}
-    </div>
-  );
-  const pair = (t, a, f) => (
-    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-      <span style={{ ...big, color: tone(t, a) }} title="Actual">{f(a)}</span>
-      <span style={sm} title="Target">/ {f(t)} target</span>
-    </div>
-  );
+export function PlStrip({ pl }) {
+  // 18-12-2026 (plant: "line card ki tarah hi upar main mein bhi, kam height mein"): one slim row — the same chips as a line card
   return (
-    <div data-testid="kpi-pl-strip" style={{ display: 'flex', flexWrap: 'wrap', gap: 1, background: '#D4D4D4', borderTop: compact ? '1px solid #D4D4D4' : undefined }}>
-      <Tile k="total" label={`P&L${pl.label ? ` · ${pl.label}` : ''}`} flex={1.6}>
-        <span style={big} data-testid="kpi-pl-total"><PlText v={pl.total} short={compact} /></span>
-        {!compact && <span style={sm}>A <PlText v={pl.A} short /> · P <PlText v={pl.P} short /> · Q <PlText v={pl.Q} short /></span>}
-      </Tile>
-      <Tile k="mp" label="Manpower"><span style={big}>{n0(pl.mp)}</span><span style={sm}>people (avg.)</span></Tile>
-      <Tile k="uph" label="UPH · actual / target">{pair(pl.tgtUph, pl.achUph, n0)}</Tile>
-      <Tile k="upph" label="UPPH · actual / target">{pair(pl.tgtUpph, pl.achUpph, n2)}</Tile>
+    <div data-testid="kpi-pl-strip" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#D4D4D4] bg-[#F7F9FC] px-3 py-1.5">
+      {pl.label && <span className="lp-nopill whitespace-nowrap text-fs-13 font-extrabold uppercase tracking-wide text-[#1F3864]">{pl.label}</span>}
+      <PlInline pl={pl} />
     </div>
   );
 }
@@ -74,14 +53,14 @@ export function PlInline({ pl }) {
   const n2 = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2));
   const tone = (t, a) => (t > 0 && a != null ? (a >= t ? '#15803D' : a >= t * 0.9 ? '#B45309' : '#C00000') : '#111');
   const cell = (k, label, body) => (
-    <span key={k} data-testid={`pli-${k}`} style={{ display: 'inline-flex', alignItems: 'baseline', gap: 5, whiteSpace: 'nowrap', background: '#fff', border: '1px solid #D4D4D4', borderRadius: 4, padding: '2px 8px' }}>
-      <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: '#5B6B7F' }}>{label}</span>{body}
+    <span key={k} data-testid={`pli-${k}`} style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 5, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', background: '#fff', border: '1px solid #D4D4D4', borderRadius: 4, padding: '2px 8px' }}>
+      <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: '#5B6B7F' }}>{label}</span><span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4 }}>{body}</span>
     </span>
   );
   const b = (v, c) => <b style={{ fontSize: 14, fontWeight: 800, color: c, fontVariantNumeric: 'tabular-nums' }}>{v}</b>;
   const t = (v) => <span style={{ fontSize: 12, fontWeight: 600, color: '#666', fontVariantNumeric: 'tabular-nums' }}>/ {v}</span>;
   return (
-    <span className="lp-nopill flex min-w-0 flex-wrap items-center gap-1.5" data-testid="line-pl-inline">
+    <span className="lp-nopill min-w-0 flex-1" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }} data-testid="line-pl-inline">
       {cell('pl', 'P&L', <b style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}><PlText v={pl.total} /></b>)}
       {cell('uph', 'UPH', <>{b(n0(pl.achUph), tone(pl.tgtUph, pl.achUph))}{t(n0(pl.tgtUph))}</>)}
       {cell('upph', 'UPPH', <>{b(n2(pl.achUpph), tone(pl.tgtUpph, pl.achUpph))}{t(n2(pl.tgtUpph))}</>)}

@@ -105,7 +105,7 @@ function DayPick({ day, setDay }) {
   const today = serverToday(), yest = addDays(today, -1);
   const b = (on) => `inline-flex h-8 items-center whitespace-nowrap rounded-[3px] border px-2.5 text-fs-13 font-bold ${on ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-[#BFBFBF] bg-white text-[#1F3864] hover:bg-[#EAF2FB]'}`;
   return (
-    <span className="inline-flex items-center gap-1" role="group" aria-label="Day">
+    <span className="inline-flex items-center gap-1" role="group" aria-label="Day" data-daypick="1">
       <button type="button" aria-pressed={!day} onClick={() => setDay(null)} className={b(!day)}>Today</button>
       <button type="button" aria-pressed={day === yest} onClick={() => setDay(yest)} className={b(day === yest)}>Yesterday</button>
       <input type="date" aria-label="Pick a day" max={today} value={day || today} onChange={(e) => { const v = e.target.value; setDay(!v || v >= today ? null : v); }}
@@ -253,13 +253,15 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   const shown = lines.filter((l) => sel.includes(String(l.line)));
   const n = shown.length;
   useEffect(() => {
-    if (tv || n !== 2 || typeof window === 'undefined') { setFillH(0); return undefined; }
+    if (tv || n < 2 || n > 4 || typeof window === 'undefined') { setFillH(0); return undefined; }   // 18-12-2026: 3 / 4 lines fill the screen too (two rows)
     const go = () => {
       const el = gridRef.current; if (!el || window.innerWidth < 1024) { setFillH(0); return; }
       const bar = document.querySelector('.lp-status')?.getBoundingClientRect().height || 0;
       const top = el.getBoundingClientRect().top + window.scrollY;
-      const h = Math.floor(window.innerHeight - top - bar - 4);
-      const x = h >= 420 ? h : 0;
+      const rowsN = n <= 2 ? 1 : 2;
+      const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
+      const h = Math.floor((window.innerHeight - top - bar - 4 - gap * (rowsN - 1)) / rowsN);
+      const x = h >= (rowsN > 1 ? 300 : 420) ? h : 0;
       // the page's CSS sets the row height with !important — so does this
       if (x) el.style.setProperty('grid-auto-rows', `${x}px`, 'important'); else el.style.removeProperty('grid-auto-rows');
       setFillH((v) => (v === x ? v : x));
@@ -317,7 +319,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         @media (prefers-reduced-motion:reduce){.lp-shimmer{animation:none}}
       `}</style>
       {/* 24-11-2026: on the page (wide screen) the all-lines strip sits in the header's filter row — one line, no navy band */}
-      <HeaderTotal value={!tv && headSlot ? grand : null} />
+      <HeaderTotal value={!tv && headSlot ? grand : null} sub={(() => { const hs = lines.filter((l) => l.ok && l.lastHour != null).map((l) => l.lastHour); if (!hs.length || !data?.focus) return null; const h = Math.max(...hs); const p = (n) => String(n).padStart(2, '0'); return `${fmtDate(data.focus)} · Hour ${p(h)}–${p(h + 1)}`; })()} />
       {!tv && headSlot && createPortal(
         <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="All lines">
           {/* 18-12-2026 (plant: "All lines upar neeli patti par, line-wise to cards mein dikh hi raha hai"): the total sits in the header */}
@@ -331,8 +333,8 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         </div>, headSlot)}
       {(tv || !headSlot) && <div className={`${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex flex-wrap items-center gap-x-5 gap-y-1`}>
         {/* 18-12-2026 (plant: TV login bhi): the title of the screen and a blinking news-style LIVE */}
-        <div className="flex items-center gap-2.5 pr-1" data-testid="tv-live-title">
-          <div className="font-extrabold leading-tight text-white" style={{ fontSize: tv ? 'calc(20px * var(--fs-tv, 1))' : 18 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS)}</div>
+        <div className="flex shrink-0 items-center gap-2.5 pr-2" data-testid="tv-live-title">
+          <div className="whitespace-nowrap font-extrabold leading-tight text-white" style={{ fontSize: tv ? 'clamp(15px, 1.25vw, 24px)' : 18 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS)}</div>
           <LiveBadge paused={!live} size={tv ? 15 : 12} />
         </div>
         <div>

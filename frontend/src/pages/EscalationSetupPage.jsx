@@ -78,14 +78,14 @@ export default function EscalationSetupPage() {
             </span>
           </div>
           {!own && !edit && <p className="rounded-md bg-sky-50 px-3 py-2 text-fs-13 text-sky-900">Line {line} uses the matrix of every line. Make its own to change people or times for this line only.</p>}
-          <div className="flex flex-wrap items-center justify-end gap-2 text-fs-12 font-semibold text-slate-600">
+          {edit && <div className="flex flex-wrap items-center justify-end gap-2 text-fs-12 font-semibold text-slate-600">
             <span className="font-bold text-[#C2410C]">Escalate if not fixed in the time shown for each level</span>
             {cfg.types.map((t) => <span key={t.code} className="inline-flex items-center gap-1 rounded border border-slate-300 px-1.5 py-0.5"><span className="rounded px-1 text-fs-11 font-extrabold text-white" style={{ background: t.color }}>{t.code}</span>{t.label}</span>)}
-          </div>
+          </div>}
 
           {!edit && (
             <div className="flex justify-end">
-              <button type="button" onClick={flipMotion} aria-pressed={motion} className={`${btn} border border-slate-300 bg-white text-slate-700`}><Box size={14} aria-hidden /> {motion ? '3D motion on' : '3D motion off'}</button>
+              <button type="button" onClick={flipMotion} aria-pressed={motion} className={`${btn} border border-slate-300 bg-white text-slate-700`}><Box size={14} aria-hidden /> {motion ? 'Motion on' : 'Motion off'}</button>
             </div>
           )}
           {!edit && <EscChart levels={levels} types={cfg.types} motion={motion} whoFor={(role) => peopleFor(cfg, role, line)} />}

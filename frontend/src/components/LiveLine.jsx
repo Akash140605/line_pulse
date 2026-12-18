@@ -1433,7 +1433,7 @@ function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
  */
 export default function LiveLine({ total, hourLabel, hourQty, model, company, avgCycle, hours, nowHour, barsHour = null, active, refreshing, updated, focusDate, intervalSec = 5,
   title = 'Live Production Line', accent = null, compact = false, hourModels = null, paused = false, onResume = null,
-  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, pickedDay = false, lastScanAt = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null, upph = null, fitGroup = null, shiftEnd = null}) {
+  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, pickedDay = false, lastScanAt = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null, upph = null, fitGroup = null, shiftEnd = null, shiftText = null}) {
   const [showCyc, setShowCyc] = useState(false);   // 01-12-2026: the Model cycle time row opens its scan-by-scan drill-down
   const openCyc = model && lineId && savedUi().live.cycleDrill ? () => setShowCyc(true) : null;   // 01-12-2026: off unless the admin switches it on (Setup → Access & entry)
   // the running model's segment (and capacity) from the Model master, shown with the model on the TV and the live card
@@ -1715,7 +1715,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
         <div className="min-w-0 flex flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
           <h2 className={`${compact ? 'text-lg' : tv ? 'text-fs-42 leading-none' : 'text-xl sm:text-2xl'} shrink-0 font-extrabold tracking-tight leading-tight`}>{title}</h2>
           <p className={`${compact ? 'text-fs-13' : tv ? 'text-fs-24 font-semibold' : 'text-fs-16'} min-w-0 truncate text-sky-100 font-medium`}>
-            {fmtDate(focusDate)} · {hourLabel ? `Hour ${hourLabel}` : 'No production hour'}{model && !tv && !wall ? ` · ${company ? `${company} · ` : ''}${model}` : ''}
+            {fmtDate(focusDate)} · {hourLabel ? `Hour ${hourLabel}` : 'No production hour'}{shiftText ? <span data-testid="card-shift" className="font-bold"> · Shift {shiftText}</span> : null}{model && !tv && !wall ? ` · ${company ? `${company} · ` : ''}${model}` : ''}
           </p>
           {offline && (
             <p role="status" className={`${compact ? 'text-fs-12' : tv ? 'text-fs-20 mt-1' : 'text-fs-13 mt-0.5'} font-bold text-slate-300 truncate`}>

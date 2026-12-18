@@ -153,7 +153,7 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
             {isLive && <LiveBadge size={12} />}
             {(devOn || DEV_TITLES.has(base.trim().toLowerCase())) && <span data-testid="dev-tag" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
           </div>
-          {isLive ? <div className="mt-0.5 hidden min-w-0 items-center gap-2 sm:flex" data-testid="live-hdr-sub"><span className="whitespace-nowrap text-fs-13 font-bold text-white">{name.replace(/^Dixon MES Assembly /, '')}</span><HeaderTotalChip only="sub" /></div> : (
+          {isLive ? <div className="mt-0.5 hidden min-w-0 items-center gap-2 sm:flex" data-testid="live-hdr-sub"><span className="whitespace-nowrap text-fs-13 font-bold text-white">{name.replace(/^Dixon MES Assembly /, '')}</span></div> : (
           <nav aria-label="Path" className="lp-top-path hidden min-w-0 items-center gap-1.5 truncate sm:flex">
             {path.map((p, i) => (
               <React.Fragment key={`${p}-${i}`}>

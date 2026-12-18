@@ -345,14 +345,23 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           {canPick && <DayPick day={pickDay} setDay={setPickDay} />}
           {/* 18-12-2026 (plant): the green Live / pause button is gone — the header's blinking LIVE says it */}
         </div>, headSlot)}
-      {(tv || !headSlot) && <div className={`${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex ${tv ? 'flex-nowrap' : 'flex-wrap'} items-center gap-x-4 gap-y-1`}>
+      {(tv || !headSlot) && <style>{`
+        /* 18-12-2026 (plant: "is patti ko Dixon blue background par"): the TV / all-lines bar navy in every TV look, white text */
+        html body:not(#lp-n1):not(#lp-n2) .lp-tvbar{background:#0B2545!important;border-color:#0B2545!important;box-shadow:0 4px 14px rgba(11,37,69,.25)!important}
+        html body:not(#lp-n1):not(#lp-n2) .lp-tvbar *:not(.lp-newslive):not(.lp-newslive *):not([data-testid=tv-total-ach]){color:#fff!important}
+        html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-tvbar-dim{color:#BFD3EE!important}
+        html body:not(#lp-n1):not(#lp-n2) .lp-tvbar button[aria-pressed]{background:rgba(255,255,255,.10)!important;border-color:rgba(255,255,255,.35)!important}
+        html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-linepill.lp-linepill.lp-linepill{background:#fff!important;color:#0B2545!important}
+        html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-linepill2.lp-linepill2::before{background:#fff;color:#0B2545}
+      `}</style>}
+      {(tv || !headSlot) && <div className={`lp-tvbar ${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex ${tv ? 'flex-nowrap' : 'flex-wrap'} items-center gap-x-4 gap-y-1`}>
         {/* 18-12-2026 (plant: TV login bhi): the title of the screen and a blinking news-style LIVE */}
         <div className="flex min-w-0 items-center gap-2.5 pr-2" data-testid="tv-live-title">
           {/* 18-12-2026 (plant: "Dixon MES Assembly bold Dixon blue, Line 1 2 3 4 neeche") */}
           <div className="min-w-0 leading-tight" data-testid="tv-title">
-            <div className="lp-nopill whitespace-nowrap font-black" style={{ color: '#0B2545', fontSize: tv ? 'clamp(17px, 1.35vw, 26px)' : 19, letterSpacing: '.01em' }}
-              ref={(el) => { if (el) el.style.setProperty('color', '#0B2545', 'important'); }}>Dixon MES Assembly</div>
-            <div className="whitespace-nowrap font-bold text-sky-100" style={{ fontSize: tv ? 'clamp(12px, 0.9vw, 17px)' : 13 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS).replace(/^Dixon MES Assembly /, '')}</div>
+            <div className="lp-nopill whitespace-nowrap font-black" style={{ fontSize: tv ? 'clamp(17px, 1.35vw, 26px)' : 19, letterSpacing: '.01em' }}
+              >Dixon MES Assembly</div>
+            <div className="lp-tvbar-dim whitespace-nowrap font-bold text-sky-100" style={{ fontSize: tv ? 'clamp(12px, 0.9vw, 17px)' : 13 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS).replace(/^Dixon MES Assembly /, '')}</div>
           </div>
         </div>
         {/* 18-12-2026 (plant: "total target aur actual bada bada"): the lines' target so far, the qty made and the achieved % */}
@@ -516,7 +525,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
               total={l.total} hourLabel={h != null ? hourSpanLabel(ls.shift, h) : ''} hourQty={hq} model={l.model} company={l.company || l.running?.company}
               avgCycle={realCycleSec(ls.shift, l.firstScan, l.lastScan, l.total) ?? l.avgCycle} hours={l.hours} hourModels={l.hourModels} nowHour={h} barsHour={hBars}
               targetPph={tc ? pphOf(tc) : null} targetCycle={tc} hourTarget={hourTarget} currentCycle={null} modelCycle={l.backup ? null : runCycleOf(ls.shift, l.running)} run={l.backup ? null : l.running}
-              upph={upph} lineId={l.line} shiftEnd={(ls.shift || SHIFT_PLANT)?.end || null} offTimes={[ls.shift?.lunchStart && ls.shift?.lunchEnd ? { start: ls.shift.lunchStart, end: ls.shift.lunchEnd } : null, ...(ls.shift?.breaks || [])].filter((b) => b && b.start && b.end)}
+              upph={upph} lineId={l.line} shiftEnd={(ls.shift || SHIFT_PLANT)?.end || null} shiftText={(() => { const sh = ls.shift || SHIFT_PLANT; return sh?.start && sh?.end ? `${sh.start}–${sh.end}` : null; })()} offTimes={[ls.shift?.lunchStart && ls.shift?.lunchEnd ? { start: ls.shift.lunchStart, end: ls.shift.lunchEnd } : null, ...(ls.shift?.breaks || [])].filter((b) => b && b.start && b.end)}
               lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchTotal } : null}
               dayPlan={(() => { const dp = (asmPlan ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift || SHIFT_PLANT, nowMin: tMin }) : null) || (showNoPlan && planDay && asmRead === planDay ? { none: true, line: l.line } : null); if (dp && dp.plan > 0 && !l.backup) { const pr = phoneRows.find((x) => String(x.line) === String(l.line)); if (pr) pr.plan = dp.plan; }   // 18-12-2026: the day's plan in the header
               return dp && onlyLines ? { ...dp, bars: true } : dp; })()}

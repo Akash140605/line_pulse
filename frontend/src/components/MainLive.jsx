@@ -102,6 +102,22 @@ export function OfflineToday({ l, tv, accent = '#64748B', noPlan = false }) {
 
 /** 09-12-2026: the admin's day pick on the overview — Today (live) · Yesterday · any earlier date */
 /** 18-12-2026: after the cards are drawn, their Today target summed (the TV bar shows it big) */
+/** 18-12-2026: a number that counts up (or down) to its new value in ~0.7 s — JS, so it moves on the TV too */
+function CountUp({ value, dec = 0, suffix = '' }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const a = Number(from.current) || 0, b = Number(value) || 0;
+    if (a === b) { setShown(b); return undefined; }
+    const t0 = performance.now(), dur = 700; let raf = 0;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur); const e = 1 - (1 - k) ** 3; setShown(a + (b - a) * e); if (k < 1) raf = requestAnimationFrame(step); else from.current = b; };
+    raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); from.current = b; };
+  }, [value]);
+  const n = Number(shown) || 0;
+  return <>{dec ? n.toFixed(dec) : Math.round(n).toLocaleString('en-IN')}{suffix}</>;
+}
+
 function TgtSync({ rows, set }) {
   useEffect(() => {
     const t = rows.filter((r) => !r.offline && Number(r.target) > 0).reduce((a, r) => a + Number(r.target), 0);
@@ -365,15 +381,21 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           </div>
         </div>
         {/* 18-12-2026 (plant: "total target aur actual bada bada"): the lines' target so far, the qty made and the achieved % */}
-        <div className="flex shrink-0 items-end gap-4" data-testid="tv-totals">
-          {[...(tvPlan != null ? [['Plan', nf(tvPlan), 'tv-total-plan']] : []), ['Target', tvTgt != null ? nf(tvTgt) : '—', 'tv-total-target'], ['Actual', nf(grand), 'tv-total-actual']].map(([k, v, id]) => (
-            <div key={k} className="leading-none" data-testid={id}>
-              <div className="text-fs-12 font-bold uppercase tracking-wide text-sky-100">{k}{k === 'Actual' && oldDay ? ` · ${fmtDate(data?.focus)}` : ''}</div>
-              <div className="font-mono tabular-nums font-extrabold text-slate-300" style={{ fontSize: tv ? 'clamp(24px, 1.75vw, 34px)' : 26, lineHeight: 1.05 }}>{v}</div>
-            </div>
-          ))}
-          {tvTgt > 0 && (() => { const p = (grand / tvTgt) * 100; const c = p >= 100 ? '#16A34A' : p >= 85 ? '#D97706' : '#DC2626';
-            return <span data-testid="tv-total-ach" className="mb-0.5 rounded-lg px-2.5 py-1 font-mono font-extrabold tabular-nums" style={{ background: c, color: '#fff', fontSize: tv ? 'clamp(17px, 1.2vw, 24px)' : 18, lineHeight: 1.1 }}>{p.toFixed(1)}%</span>; })()}
+        {/* 18-12-2026 (plant: "Achieved likho, sab barabar space, target actual bada, animated"): four equal boxes, counting up */}
+        <div className="grid shrink-0 gap-2" style={{ gridTemplateColumns: `repeat(${tvPlan != null ? 4 : 3}, minmax(${tv ? 'clamp(96px, 7.2vw, 150px)' : '96px'}, 1fr))` }} data-testid="tv-totals">
+          {[...(tvPlan != null ? [['Plan', tvPlan, 'tv-total-plan', null]] : []), ['Target', tvTgt, 'tv-total-target', null], ['Actual', grand, 'tv-total-actual', null],
+            ['Achieved', tvTgt > 0 ? (grand / tvTgt) * 100 : null, 'tv-total-ach', 'pct']].map(([k, v, id, kind]) => {
+            const c = kind === 'pct' && v != null ? (v >= 100 ? '#16A34A' : v >= 85 ? '#D97706' : '#DC2626') : null;
+            return (
+              <div key={k} data-testid={id} className="flex flex-col items-center justify-center rounded-xl px-2 py-1 leading-none"
+                style={{ background: c || 'rgba(255,255,255,.08)', border: `1px solid ${c || 'rgba(255,255,255,.22)'}` }}>
+                <div className="text-fs-12 font-bold uppercase tracking-wide text-sky-100">{k}{k === 'Actual' && oldDay ? ` · ${fmtDate(data?.focus)}` : ''}</div>
+                <div className="font-mono tabular-nums font-extrabold text-slate-300" style={{ fontSize: tv ? 'clamp(22px, 1.7vw, 34px)' : 24, lineHeight: 1.1 }}>
+                  {v == null ? '—' : <CountUp value={v} dec={kind === 'pct' ? 1 : 0} suffix={kind === 'pct' ? '%' : ''} />}
+                </div>
+              </div>
+            );
+          })}
         </div>
         <div className={`flex ${tv ? "flex-nowrap" : "flex-wrap"} gap-2`}>
           {lines.map((l) => (

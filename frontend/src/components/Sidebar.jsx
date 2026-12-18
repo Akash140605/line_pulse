@@ -246,6 +246,15 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
           </div>
         )}
 
+        {/* 18-12-2026 (plant: "yellow bindi hata do, sidebar polish karo"): no dot on the open page — a white edge instead; even spacing */}
+        <style>{`
+          .lp-mes:not(#lp-n1) .lp-side .lp-side-item[aria-current="page"]::after{display:none!important}
+          .lp-mes:not(#lp-n1) .lp-side .lp-side-item{min-height:34px;padding:6px 10px;border-radius:10px;transition:background .15s,color .15s,transform .15s}
+          .lp-mes:not(#lp-n1) .lp-side .lp-side-item:hover{transform:translateX(2px)}
+          .lp-mes:not(#lp-n1) .lp-side .lp-side-item[aria-current="page"]{background:linear-gradient(90deg,#0B2545,#1F4E8C);box-shadow:0 6px 14px -8px rgba(11,37,69,.85),inset 3px 0 0 #fff}
+          .lp-mes:not(#lp-n1) .lp-side .lp-side-item > span{line-height:1.25}
+          .lp-mes:not(#lp-n1) .lp-side .lp-side-group{border-radius:10px}
+        `}</style>
         <nav aria-label="Pages" className="lp-side-nav flex-1 min-h-0 overflow-y-auto px-2 py-1.5">
           {collapsed ? pages.map((p, i) => (
             <React.Fragment key={p.id}>

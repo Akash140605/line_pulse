@@ -894,7 +894,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
     <div className="h-full min-h-0 flex gap-2">
     <div className="h-full min-h-0 min-w-0 flex-1 flex flex-col">
       <div className="flex items-center justify-between mb-1 shrink-0">
-        <div className={`${small ? 'text-fs-14' : 'text-fs-12'} font-bold uppercase tracking-wide text-sky-100 cursor-help whitespace-nowrap`} title={hint || undefined}>{'Hourly Production'}{hint && <span className="ml-1 normal-case font-normal text-sky-200/80" aria-hidden>ⓘ</span>}</div>
+        <div className={`${small ? 'text-fs-14' : 'text-fs-12'} font-bold uppercase tracking-wide text-sky-100 cursor-help whitespace-nowrap`} title={hint || undefined}>{'Hourly Production'}</div>
         {hourTargets && (
           <div className={`flex flex-wrap items-center justify-end ${small ? 'gap-x-2.5 text-fs-13 lp-legend-sm' : 'gap-x-4 gap-y-1 text-fs-12'} font-bold text-sky-100`} aria-label="Legend">
             {/* 30-11-2026: what the bar colours mean, small, beside the legend (the big cards only) */}
@@ -1554,10 +1554,10 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   const nowM = (() => { const d = serverNow(); return d.getHours() * 60 + d.getMinutes(); })();
   const toM = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
   const lunchOn = lunch && toM(lunch.from) != null && toM(lunch.to) != null && nowM >= toM(lunch.from) && nowM < toM(lunch.to);
-  const stopped = toM(shiftEnd) != null && nowM >= toM(shiftEnd) && !(hourQty > 0);
+  const stopped = toM(shiftEnd) != null && nowM >= toM(shiftEnd);   // 18-12-2026 (plant: "closing time par red CLOSED")
   const liveState = !oldDay && !offline && !paused && active ? (lunchOn ? 'lunch' : stopped ? 'stop' : hourQty > 0 ? 'run' : null) : null;
   const ST_STYLE = { run: { background: '#16A34A', color: '#fff' }, lunch: { background: '#D97706', color: '#fff' }, stop: { background: '#DC2626', color: '#fff' } };
-  const stTxt = liveState === 'lunch' ? 'LUNCH' : liveState === 'stop' ? 'STOP' : liveState === 'run' ? 'RUNNING' : null;
+  const stTxt = liveState === 'lunch' ? 'LUNCH' : liveState === 'stop' ? 'CLOSED' : liveState === 'run' ? 'RUNNING' : null;
   const circ = 100;
 
   // hover text of every number: what it is and how it is worked out
@@ -1709,10 +1709,10 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
       style={accent ? { borderTop: `4px solid ${accent}` } : undefined}>
       <style>{STYLE}</style>
       {/* 30-11-2026: noHead — the page's strip above names the line, its day, hour and state; the card starts with its numbers (kept when the line is offline / paused / on an old day) */}
-      <div style={noHead && !offline && !oldDay && !(paused && onResume) ? { display: 'none' } : undefined} className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 shrink-0 ${compact ? (wall && !tvWall ? 'px-3 pt-1' : 'px-3 pt-2') : tv ? 'px-5 pt-3 pb-1' : 'px-5 pt-4'}`}>
+      <div style={noHead && !offline && !oldDay && !(paused && onResume) ? { display: 'none' } : undefined} className={`flex flex-nowrap items-center justify-between gap-x-3 gap-y-1 shrink-0 ${compact ? (wall && !tvWall ? 'px-3 pt-1' : 'px-3 pt-2') : tv ? 'px-5 pt-3 pb-1' : 'px-5 pt-4'}`}>
         {/* 30-11-2026: the page's wall card — name, date and hour on ONE line (the strip above already names the lines) */}
         {/* 18-12-2026 (plant: "isko ek line mein karo"): name, date and hour on one line everywhere (TV too) */}
-        <div className="min-w-0 flex flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
+        <div className="min-w-0 flex flex-1 flex-nowrap items-center gap-x-3 gap-y-0.5">
           <h2 className={`${compact ? 'text-lg' : tv ? 'text-fs-42 leading-none' : 'text-xl sm:text-2xl'} shrink-0 font-extrabold tracking-tight leading-tight`}>{title}</h2>
           <p className={`${compact ? 'text-fs-13' : tv ? 'text-fs-24 font-semibold' : 'text-fs-16'} min-w-0 truncate text-sky-100 font-medium`}>
             {fmtDate(focusDate)} · {hourLabel ? `Hour ${hourLabel}` : 'No production hour'}{shiftText ? <span data-testid="card-shift" className="font-bold"> · Shift {shiftText}</span> : null}{model && !tv && !wall ? ` · ${company ? `${company} · ` : ''}${model}` : ''}
@@ -1725,7 +1725,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {/* 18-12-2026 (plant: "single line par bhi LIVE, TV aur normal ek jaisa"): one line shown big — the same blinking LIVE */}
-          {!wall && !compact && !oldDay && !offline && active && !paused && <LiveBadge size={tv ? 20 : 13} />}
+          {!wall && !compact && !oldDay && !offline && active && !paused && liveState !== 'stop' && <LiveBadge size={tv ? 20 : 13} />}
           <span className={`inline-flex items-center gap-1.5 rounded-full ${tv ? 'px-4 py-1.5 text-fs-24' : `px-2.5 py-0.5 ${compact ? 'text-fs-12' : 'text-fs-13'}`} font-extrabold ${liveState ? '' : status[1]}`} style={liveState ? ST_STYLE[liveState] : undefined} data-testid="line-state" data-state={liveState || undefined}
             ref={(el) => { if (!el) return; if (liveState) { el.style.setProperty('background', ST_STYLE[liveState].background, 'important'); el.style.setProperty('color', '#fff', 'important'); } else { el.style.removeProperty('background'); el.style.removeProperty('color'); } }}>
             <span className={`${tv ? 'h-3.5 w-3.5' : 'h-2 w-2'} rounded-full ${liveState ? `${liveState === 'stop' ? '' : 'animate-pulse'}` : offline ? 'bg-white animate-pulse' : active ? 'bg-sky-400 animate-pulse' : 'bg-slate-400'}`} style={liveState ? { background: '#fff' } : undefined} ref={(el) => { if (el && liveState) el.style.setProperty('background', '#fff', 'important'); }} />{stTxt || (compact ? status[0].replace('WAITING FOR SCANS', 'WAITING') : status[0])}

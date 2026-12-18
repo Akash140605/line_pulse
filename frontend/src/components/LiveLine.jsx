@@ -894,19 +894,19 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
     <div className="h-full min-h-0 flex gap-2">
     <div className="h-full min-h-0 min-w-0 flex-1 flex flex-col">
       <div className="flex items-center justify-between mb-1 shrink-0">
-        <div className={`${small ? 'text-fs-14' : 'text-fs-12'} font-bold uppercase tracking-wide text-sky-100 cursor-help whitespace-nowrap`} title={hint || undefined}>{'Hourly Production'}</div>
+        <div className={`${small ? 'text-fs-13' : 'text-fs-12'} shrink-0 font-bold uppercase tracking-wide text-sky-100 cursor-help whitespace-nowrap`} title={hint || undefined}>{'Hourly Production'}</div>
         {hourTargets && (
-          <div className={`flex flex-wrap items-center justify-end ${small ? 'gap-x-2.5 text-fs-13 lp-legend-sm' : 'gap-x-4 gap-y-1 text-fs-12'} font-bold text-sky-100`} aria-label="Legend">
+          <div className={`flex min-w-0 flex-nowrap items-center justify-end whitespace-nowrap ${small ? 'gap-x-2 text-fs-12 lp-legend-sm' : 'gap-x-3 text-fs-12'} font-bold text-sky-100`} aria-label="Legend">
             {/* 30-11-2026: what the bar colours mean, small, beside the legend (the big cards only) */}
             {/* 18-12-2026 (plant: "actual ke colour ki range bhi dikhao"): on every card, the small ones too */}
-            {std && <span data-testid="bar-colour-key" className="inline-flex flex-wrap items-center gap-x-2 font-semibold text-slate-300" style={{ fontSize: small && !fitHours ? 10.5 : 11, textTransform: 'none' }}>
+            {std && <span data-testid="bar-colour-key" className="inline-flex flex-nowrap items-center gap-x-1.5 font-semibold text-slate-300" style={{ fontSize: small ? 10 : 11, textTransform: 'none' }}>
               {[[ACH_GREEN, '100%+'], [ACH_ORANGE, `${ACH_ORANGE_FROM}–99%`], [ACH_RED, `<${ACH_ORANGE_FROM}%`], [EXTRA_C, 'extra hr'], [PRE_C.bar, 'pre start']].map(([c, t]) => <span key={t} className="inline-flex items-center gap-1 whitespace-nowrap"><i className="inline-block rounded-sm" style={{ width: 8, height: 8, background: c }} aria-hidden />{t}</span>)}
             </span>}
             <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: TGTc }} aria-hidden />Target</span>
-            {std && fitHours ? null : std
+            {std ? null : std
               ? <span className="inline-flex items-center gap-1.5" title={`Actual: green when the target is met, orange ${ACH_ORANGE_FROM}–99 %, red below ${ACH_ORANGE_FROM} %`}><span className="inline-flex gap-px" aria-hidden><i className="inline-block h-3 w-1.5" style={{ background: ACH_GREEN, borderRadius: "2px 0 0 2px" }} /><i className="inline-block h-3 w-1.5" style={{ background: ACH_ORANGE }} /><i className="inline-block h-3 w-1.5" style={{ background: ACH_RED, borderRadius: "0 2px 2px 0" }} /></span>Actual</span>
               : <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: MET }} aria-hidden />Actual</span>}
-            {anyNt && <span className="inline-flex items-center gap-1.5" title={std ? 'Qty of a model without a cycle time (not in the Model master): light blue on top of the actual bar, not counted against the target' : 'Qty of a model without a cycle time (not in the Model master): their own light-blue bar, not counted against the target'}><i className="inline-block h-3 w-4 rounded-sm" style={{ background: std ? NO_CYCLE : NO_TGT }} aria-hidden />No cycle time</span>}
+            {anyNt && <span className="inline-flex items-center gap-1.5" title={std ? 'Qty of a model without a cycle time (not in the Model master): light blue on top of the actual bar, not counted against the target' : 'Qty of a model without a cycle time (not in the Model master): their own light-blue bar, not counted against the target'}><i className="inline-block h-3 w-4 rounded-sm" style={{ background: std ? NO_CYCLE : NO_TGT }} aria-hidden />{small ? 'No CT' : 'No cycle time'}</span>}
             <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: 'repeating-linear-gradient(45deg, rgba(203,213,225,.45) 0 3px, transparent 3px 6px)' }} aria-hidden />Lunch</span>
           </div>
         )}
@@ -1103,14 +1103,14 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                   // the hour under its bar: smaller when the hour is narrow ("13:30" after lunch), never into the next hour
                   const txt = `${r.label}${cur && !small ? ' ●' : ''}`, base = small ? 15 : 12.5, fit = (slotOf(r) - 2) / (0.6 * txt.length);
                   const sz = fit >= base ? (small ? 'text-fs-15' : 'text-fs-12') : fit >= 12.5 ? 'text-fs-12' : 'text-fs-10';
-                  return <span className={`${sz} ${small ? 'font-bold' : 'font-semibold'} font-mono mt-0.5 leading-none text-center whitespace-nowrap ${on ? 'text-white font-bold' : cur ? 'text-white font-extrabold' : nowHour != null && r.hour > nowHour ? 'text-slate-400' : 'text-slate-100'}`}>{txt}</span>;
+                  return <span style={{ display: 'block', alignSelf: 'stretch', textAlign: 'center' }} className={`${sz} ${small ? 'font-bold' : 'font-semibold'} font-mono mt-0.5 leading-none text-center whitespace-nowrap ${on ? 'text-white font-bold' : cur ? 'text-white font-extrabold' : nowHour != null && r.hour > nowHour ? 'text-slate-400' : 'text-slate-100'}`}>{txt}</span>;
                 })()}
                 {hourTargets && (() => { const t = tg(r.hour); const p = t ? ((r.quantity - ntOf(r)) / t) * 100 : null; const col = p == null ? null : p >= 100 ? PERF.ok : p >= PERF_AMBER ? PERF.watch : PERF.bad;
                   const pc = std && p != null ? achText(achColor(r.quantity - ntOf(r), t)) : null;
                   if (outOfShift(r.hour) && t == null && r.quantity > 0 && ntOf(r) < r.quantity && !(nowHour != null && r.hour > nowHour)) return <span className={`mx-auto mt-0.5 rounded px-1 font-extrabold leading-tight text-white ${small ? 'text-fs-11' : 'text-fs-10'}`} style={r.hour < shiftFrom ? { background: PRE_C.bg, border: `1px solid ${PRE_C.bd}`, color: PRE_C.fg } : { background: EXTRA_C }} title={r.hour < shiftFrom ? 'Pre start: made before the shift starts (no target)' : 'Extra hour: made outside the shift (no target)'}>{r.hour < shiftFrom ? (slotOf(r) < 50 ? <span className="block text-center leading-none" style={{ fontSize: '0.85em' }}>Pre<br />start</span> : 'Pre start') : slotOf(r) < 50 ? 'EX' : 'EXTRA'}</span>;   // 18-12-2026 (plant: "EX ki jagah Pre start")
                   const pTxt = p != null ? `${p < 100 ? Math.floor(p) : Math.round(p)}%` : '·';
                   const pill = !!pc && p != null && slotOf(r) >= pTxt.length * 0.62 * (small ? 14 : 12) * (box.fs || 1) + 12;   // 01-12-2026: a pill only where it fits the hour
-                  return <span className={`${small ? 'text-fs-14' : 'text-fs-12'} font-mono font-extrabold mt-0.5 leading-none text-center ${pill ? 'lp-pill mx-auto' : ''}`} style={{ color: pc || (col ? 'var(--tv-pct, #CBD5E1)' : 'transparent'), ...(pill ? { background: `${pc}1F` } : {}) }} data-ach={pc || undefined}>{pTxt}</span>; })()}
+                  return <span className={`${small ? 'text-fs-14' : 'text-fs-12'} font-mono font-extrabold mt-0.5 leading-none text-center ${pill ? 'lp-pill mx-auto' : ''}`} style={{ color: pc || (col ? 'var(--tv-pct, #CBD5E1)' : 'transparent'), alignSelf: 'center', textAlign: 'center', whiteSpace: 'nowrap', ...(pill ? { background: `${pc}1F` } : {}) }} data-ach={pc || undefined}>{pTxt}</span>; })()}
               </button>
             );
             })();

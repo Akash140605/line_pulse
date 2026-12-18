@@ -30,7 +30,7 @@ export const MGMT_CATALOG = [
   { id: 'targets', label: 'Target methods', icon: Target, color: 'text-sky-300', kind: 'main', about: 'Method A, B, C and D (Model master) compared, CT summary Excel (no saving).' },
   { id: 'losses', label: 'Loss record', icon: ClipboardList, color: 'text-sky-300', kind: 'main', about: 'Loss reasons recorded by the lines, with filters and Excel.' },
   { id: 'models', label: 'Model analysis', icon: Boxes, color: 'text-sky-300', kind: 'line', about: 'Model-wise quantity, cycle and the three targets (no saving).' },
-  { id: 'ai', label: 'AI analysis', icon: Sparkles, color: 'text-sky-300', kind: 'main', about: 'Automatic summary, alerts, forecast and questions for all lines.' },
+  { id: 'ai', label: 'Dixon AI', icon: Sparkles, color: 'text-sky-300', kind: 'main', about: 'Automatic summary, alerts, forecast and questions for all lines.' },
   { id: 'explorer', label: 'Model explorer', icon: Filter, color: 'text-sky-300', kind: 'main', about: 'Filter and compare models across lines.' },
   { id: 'rejection', label: 'Rejections', icon: ShieldAlert, color: 'text-sky-300', kind: 'line', about: 'Rejections of one line by reason and model.' },
   { id: 'trends', label: 'Daily trends & SPC', icon: TrendingUp, color: 'text-sky-300', kind: 'line', about: 'Daily trends and SPC of one line.' },

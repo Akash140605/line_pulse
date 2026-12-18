@@ -15,6 +15,7 @@ import { deptName } from '../utils/lossan';
 import { advise, adviceText } from '../utils/aiAdvisor';
 import { oleConfig } from '../utils/ole';
 import AdvisorPanel from '../components/AdvisorPanel';
+import DixonAiLines from '../components/DixonAiLines';
 
 const COLORS = LINE_COLOR;
 const nf = (v) => (v == null ? '—' : Math.round(v).toLocaleString('en-IN'));
@@ -88,6 +89,8 @@ export default function MainAIPage({ today }) {
 
   return (
     <div className="flex flex-col gap-3" aria-busy={loading || undefined}>
+      {/* 18-12-2026 (plant: "Dixon AI — chaaron line ka numerical data point analysis"): line by line, yesterday / month / range */}
+      <DixonAiLines />
       <section aria-label="AI summary" className="rounded-2xl bg-gradient-to-br from-dixon-navy to-blue-800 text-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="inline-flex items-center gap-1.5 text-fs-13 font-bold text-sky-200"><Sparkles size={16} /> AI analysis</span>

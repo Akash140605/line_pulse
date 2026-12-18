@@ -41,7 +41,6 @@ export function PlStrip({ pl }) {
   // 18-12-2026 (plant: "line card ki tarah hi upar main mein bhi, kam height mein"): one slim row — the same chips as a line card
   return (
     <div data-testid="kpi-pl-strip" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#D4D4D4] bg-[#F7F9FC] px-3 py-1.5">
-      {pl.label && <span className="lp-nopill whitespace-nowrap text-fs-13 font-extrabold uppercase tracking-wide text-[#1F3864]">{pl.label}</span>}
       <PlInline pl={pl} />
     </div>
   );

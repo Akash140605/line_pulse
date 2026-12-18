@@ -98,6 +98,7 @@ import { sharedSet, useSharedState } from './utils/sharedFilter';
 import { KPI_ONLY_FLAG, KPI_ONLY_PAGES, KPI_PAGE_IDS as KPI_AREA_IDS } from './utils/kpiCatalog';   // 15-12-2026: a KPI opened from the KPI page keeps the KPI frame   // 14-12-2026: the 7 KPI areas on one page   // 14-12-2026: Takt vs Cycle time, model wise
 const AIAnalysisPage = lazy(() => import('./pages/AIAnalysisPage'));
 const MainAIPage = lazy(() => import('./pages/MainAIPage'));
+const DixonAiLines = lazy(() => import('./components/DixonAiLines'));
 const TargetMethodsPage = lazy(() => import('./pages/TargetMethodsPage'));
 const LossRecordPage = lazy(() => import('./pages/LossRecordPage'));
 const CommandView = lazy(() => import('./components/CommandView'));
@@ -947,7 +948,9 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               )}
 
               {page === 'ai' && (
-                <div className="col-span-12">
+                <div className="col-span-12 flex flex-col gap-3">
+                  {/* 18-12-2026: Dixon AI — every line's numbers on top of the one-line view too */}
+                  <Suspense fallback={null}><DixonAiLines /></Suspense>
                   <AIAnalysisPage ctx={aiCtx} busy={d.loading} onPickHour={pickHour} />
                 </div>
               )}

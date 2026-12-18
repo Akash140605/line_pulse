@@ -88,7 +88,7 @@ export const PAGES = [
   { id: 'targetcheck', label: 'Target rule & check', icon: ClipboardCheck, color: 'text-sky-300' },
   { id: 'targets', label: 'Target methods', icon: Target, color: 'text-sky-300' },
   { id: 'methodplan', label: 'Method by date', icon: CalendarClock, color: 'text-sky-300' },
-  { id: 'ai', label: 'AI analysis', icon: Sparkles, color: 'text-sky-300' },
+  { id: 'ai', label: 'Dixon AI', icon: Sparkles, color: 'text-sky-300' },
   { id: 'analysis', label: 'Cycle time vs takt', icon: Gauge, color: 'text-sky-300' },
   { id: 'distribution', label: 'Cycle time spread', icon: BarChart3, color: 'text-sky-300' },
   { id: 'pareto', label: 'Pareto', icon: ListOrdered, color: 'text-sky-300' },

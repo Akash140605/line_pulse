@@ -17,7 +17,7 @@ import { createPortal } from 'react-dom';
 import { KPI_STAGES } from '../utils/kpiStages';
 import { X, ChevronRight, Maximize2, Minimize2, CalendarDays, Factory, ListTree, Printer } from 'lucide-react';
 import MesDrawer from '../components/MesDrawer';
-import { Factor, factorsOf, KpiPanel, StageFpyHost, PlStrip } from '../components/OleApq';
+import { Factor, factorsOf, KpiPanel, StageFpyHost, PlInline } from '../components/OleApq';
 import { DayDrawer } from './OleCalendarPage';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { useHeaderSlot } from './CleanDashboardPage';
@@ -346,6 +346,8 @@ function LineCard({ line, t, onOpen, onDetails, onFactor = null, pl = null }) {
       <div className={`flex min-h-[42px] flex-wrap items-center gap-x-2.5 gap-y-1 border-b ${HAIR} bg-[#F7F9FC] py-1.5 pl-4 pr-2`}>
         
         <button type="button" onClick={onOpen} className="lp-linepill min-w-0 truncate text-mes-title font-bold leading-tight hover:opacity-90" title="Performance · reasons for the loss">Line {line}</button>
+        {/* 18-12-2026 (plant: "upar wali patti mein UPH, UPPH target / actual aur P&L"): the line's figures in its head */}
+        {pl && <PlInline pl={pl} />}
         <button type="button" onClick={onOpen} title="OLE — open the details" className="ml-auto shrink-0 rounded-[3px] px-2 py-0.5 text-mes-body font-extrabold leading-none tabular-nums hover:ring-1 hover:ring-current" style={{ background: `${c}26`, color: c }}>OLE {pc1(t.ole)}</button>
       </div>
       <div className="grid grid-cols-1 gap-px bg-[#D4D4D4] sm:grid-cols-[minmax(0,0.7fr)_repeat(3,minmax(0,1fr))]">
@@ -355,7 +357,6 @@ function LineCard({ line, t, onOpen, onDetails, onFactor = null, pl = null }) {
         </button>
         {F.map((f) => <Factor key={f.k} {...f} compact rows={f.rows} formula={null} onOpen={onFactor ? () => onFactor(f.k) : null} pl={pl ? pl[f.k] : null} />)}
       </div>
-      {pl && <PlStrip pl={pl} compact />}
     </section>
   );
 }

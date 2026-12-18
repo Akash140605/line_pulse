@@ -68,6 +68,28 @@ export function PlStrip({ pl, compact = false }) {
   );
 }
 
+/** 18-12-2026: the same figures in one line — for the head of a line card */
+export function PlInline({ pl }) {
+  const n0 = (v) => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString('en-IN'));
+  const n2 = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2));
+  const tone = (t, a) => (t > 0 && a != null ? (a >= t ? '#15803D' : a >= t * 0.9 ? '#B45309' : '#C00000') : '#111');
+  const cell = (k, label, body) => (
+    <span key={k} data-testid={`pli-${k}`} style={{ display: 'inline-flex', alignItems: 'baseline', gap: 5, whiteSpace: 'nowrap', background: '#fff', border: '1px solid #D4D4D4', borderRadius: 4, padding: '2px 8px' }}>
+      <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: '#5B6B7F' }}>{label}</span>{body}
+    </span>
+  );
+  const b = (v, c) => <b style={{ fontSize: 14, fontWeight: 800, color: c, fontVariantNumeric: 'tabular-nums' }}>{v}</b>;
+  const t = (v) => <span style={{ fontSize: 12, fontWeight: 600, color: '#666', fontVariantNumeric: 'tabular-nums' }}>/ {v}</span>;
+  return (
+    <span className="lp-nopill flex min-w-0 flex-wrap items-center gap-1.5" data-testid="line-pl-inline">
+      {cell('pl', 'P&L', <b style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}><PlText v={pl.total} /></b>)}
+      {cell('uph', 'UPH', <>{b(n0(pl.achUph), tone(pl.tgtUph, pl.achUph))}{t(n0(pl.tgtUph))}</>)}
+      {cell('upph', 'UPPH', <>{b(n2(pl.achUpph), tone(pl.tgtUpph, pl.achUpph))}{t(n2(pl.tgtUpph))}</>)}
+      {cell('mp', 'M/P', b(n0(pl.mp), '#111'))}
+    </span>
+  );
+}
+
 export function Factor({ k = null, name, value, formula, rows, lossName, loss, weak = false, compact = false, onOpen = null, pl }) {
   return (
     // sizes of the MES: full = name 14 · value 20 · rows 13 px; in a line tile = name 13 · value 15 · rows 12 px; rows 3 px apart

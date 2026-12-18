@@ -55,8 +55,9 @@ describe('model Actual CT matches Achieved, hour by hour', () => {
       const hs = modelHours(R, '1', name);
       for (const h of hs) if (h.tgtRaw != null) expect(h.act * h.qty).toBeCloseTo(h.tgtRaw * h.std, 6);
       const p = modelPerf(R, ['1']).find((x) => x.model === name);
-      expect(hs.reduce((a, h) => a + h.cycSec, 0) / hs.reduce((a, h) => a + h.qty, 0)).toBeCloseTo(p.act, 6);
-      expect(hs.reduce((a, h) => a + h.lostMin, 0)).toBeCloseTo(p.lostMin, 6);
+      // 18-12-2026: the row's Actual CT rests on its (whole-piece) target: Actual × Achieved = Std, Time lost = (Target − Qty) × Std
+      expect(p.act * p.ach).toBeCloseTo(p.std, 6);
+      expect(p.lostMin).toBeCloseTo(((p.target - p.qty) * p.std) / 60, 6);
     }
   });
   it('an older answer without gaps: shared by qty, still matched', () => {

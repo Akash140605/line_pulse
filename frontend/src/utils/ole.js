@@ -884,6 +884,15 @@ export function modelPerf(R, ids) {
     hp.forEach((x, i) => { x.plan = pb[i] > 0 ? pb[i] : null; });
     if (rest[l0] != null) rest[l0] = pb[hp.length];
   }
+  // 18-12-2026 (plant: "Plant Efficiency ki tarah karo"): a model with a target runs on the time its target was made from —
+  // Actual CT = Std × Target ÷ Actual Qty, so Var. and Achieved say the same (Var. = 1 ÷ Achieved − 1) and
+  // Time Lost = (Target − Actual Qty) × Std, as the Performance page's "models slower than standard"
+  for (const x of rows) {
+    if (x.few || !(x.target > 0) || !(x.std > 0) || !(x.qty > 0)) continue;
+    const q = x.ach ? x.target * x.ach : x.qty;   // the pieces Achieved counts
+    if (!(q > 0)) continue;
+    x.act = (x.std * x.target) / q; x.var = (x.act - x.std) / x.std; x.lostMin = ((x.target - q) * x.std) / 60; x.actSrc = 'run';
+  }
   for (const l of Object.keys(rest)) if (!byLine.has(l)) rest[l] = Math.round(rest[l]);
   rows.noModelPlan = Object.fromEntries(Object.entries(rest).filter(([, v]) => v > 0));
   return rows;

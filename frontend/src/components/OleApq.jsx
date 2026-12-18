@@ -27,12 +27,45 @@ export function zeroed(t) {
 
 /** one factor of the KPI panel: name ›, its %, the formula, a bar, the figures behind it and the loss */
 /** 18-12-2026 (plant: "Loss ke saath P&L ₹ mein"): ₹ of a factor — a loss in red, a gain (P above 100 %) as profit in green */
-export function PlText({ v, short = false }) {
+export function PlText({ v, short = false, word = true }) {
   if (v == null || !Number.isFinite(v)) return <span className="text-[#777]">—</span>;
   const a = Math.abs(v), r = Math.round(a);
   if (r === 0) return <span className="text-[#555]">₹ 0</span>;
   const txt = short && a >= 1e5 ? `₹ ${(a / 1e5).toFixed(2)} L` : `₹ ${r.toLocaleString('en-IN')}`;
-  return <span className={v > 0 ? 'text-[#C00000]' : 'text-[#2E7D32]'}>{txt} {v > 0 ? 'loss' : 'profit'}</span>;
+  return <span style={{ color: v > 0 ? '#C00000' : '#15803D' }} title={`${txt} ${v > 0 ? 'loss' : 'profit'}`}>{txt}{word ? ` ${v > 0 ? 'loss' : 'profit'}` : ''}</span>;   // inline: the green class is not in the built CSS
+}
+
+/** 18-12-2026 (plant: "P&L, target / actual UPH, UPPH, manpower sab sahi se dikhao"): the P&L of the lines and their output per
+ * hour and per person — one strip of tiles (the whole period, the lines shown) */
+export function PlStrip({ pl, compact = false }) {
+  const n0 = (v) => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString('en-IN'));
+  const n2 = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2));
+  const tone = (t, a) => (t > 0 && a != null ? (a >= t ? '#15803D' : a >= t * 0.9 ? '#B45309' : '#C00000') : '#111');
+  const lab = { fontSize: compact ? 10.5 : 11.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: '#5B6B7F' };
+  const big = { fontSize: compact ? 15 : 20, fontWeight: 800, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' };
+  const sm = { fontSize: compact ? 11.5 : 13, fontWeight: 600, color: '#555', fontVariantNumeric: 'tabular-nums' };
+  const Tile = ({ k, label, children, flex = 1 }) => (
+    <div data-testid={`pl-${k}`} style={{ flex: `${flex} 1 0`, minWidth: compact ? 92 : 120, background: '#fff', padding: compact ? '5px 8px' : '7px 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <span style={lab}>{label}</span>{children}
+    </div>
+  );
+  const pair = (t, a, f) => (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+      <span style={{ ...big, color: tone(t, a) }} title="Actual">{f(a)}</span>
+      <span style={sm} title="Target">/ {f(t)} target</span>
+    </div>
+  );
+  return (
+    <div data-testid="kpi-pl-strip" style={{ display: 'flex', flexWrap: 'wrap', gap: 1, background: '#D4D4D4', borderTop: compact ? '1px solid #D4D4D4' : undefined }}>
+      <Tile k="total" label={`P&L${pl.label ? ` · ${pl.label}` : ''}`} flex={1.6}>
+        <span style={big} data-testid="kpi-pl-total"><PlText v={pl.total} short={compact} /></span>
+        {!compact && <span style={sm}>A <PlText v={pl.A} short /> · P <PlText v={pl.P} short /> · Q <PlText v={pl.Q} short /></span>}
+      </Tile>
+      <Tile k="mp" label="Manpower"><span style={big}>{n0(pl.mp)}</span><span style={sm}>people (avg.)</span></Tile>
+      <Tile k="uph" label="UPH · actual / target">{pair(pl.tgtUph, pl.achUph, n0)}</Tile>
+      <Tile k="upph" label="UPPH · actual / target">{pair(pl.tgtUpph, pl.achUpph, n2)}</Tile>
+    </div>
+  );
 }
 
 export function Factor({ k = null, name, value, formula, rows, lossName, loss, weak = false, compact = false, onOpen = null, pl }) {
@@ -69,14 +102,9 @@ export function Factor({ k = null, name, value, formula, rows, lossName, loss, w
           // 26-11-2026: a narrow line tile says "Loss" (the tile is already named) — the whole name from 210 px (index.css)
           ? <span className="min-w-0 whitespace-nowrap font-semibold leading-tight text-[#111]"><span className="lp-fac-lf">{lossName}</span><span className="lp-fac-ls">Loss</span></span>
           : <span className="min-w-0 break-words font-semibold leading-tight text-[#111]">{lossName}</span>}
-        <span className="shrink-0 font-bold tabular-nums text-[#111]">{pc1(loss)}</span>
+        {/* 18-12-2026 (plant: "percent ke saath hi ₹ mein, ek hi line mein"): the loss % and its ₹ (red loss, green profit) */}
+        <span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-[#111]">{pc1(loss)}{pl !== undefined && <span data-testid={`fac-pl-${k}`}> · <PlText v={pl} short={compact} word={!compact} /></span>}</span>
       </div>
-      {pl !== undefined && (
-        <div className={`flex items-center justify-between gap-2 border-t ${HAIR} ${STRIP} ${compact ? 'px-2.5 py-1 text-mes-body' : 'px-3 py-1.5 text-[calc(15px*var(--fs,1))] xl:px-3.5'}`} data-testid={`fac-pl-${k}`}>
-          <span className="font-semibold text-[#111]">P&amp;L</span>
-          <span className="shrink-0 whitespace-nowrap font-bold tabular-nums"><PlText v={pl} short={compact} /></span>
-        </div>
-      )}
     </div>
   );
 }
@@ -270,14 +298,7 @@ export function KpiPanel({ t: t0, onFactor = null, zero = false, gauge = 206, on
       </div>
     );
   }
-  const plRow = pl && (
-    // 18-12-2026 (plant: "upar wali patti mein poora P&L ₹ mein, saari lines mila kar"): the whole P&L of the lines shown
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 bg-[#F4F7FC] px-3 py-1.5 text-mes-body" style={{ gridColumn: '1 / -1' }} data-testid="kpi-pl-strip">
-      <span className={`font-extrabold ${NAVY}`}>P&amp;L {pl.label ? `· ${pl.label}` : ''}</span>
-      <span className="text-[calc(18px*var(--fs,1))] font-extrabold tabular-nums" data-testid="kpi-pl-total"><PlText v={pl.total} /></span>
-      {[['Availability', pl.A], ['Performance', pl.P], ['Quality', pl.Q]].map(([n, v]) => <span key={n} className="whitespace-nowrap text-[#444]">{n} <b className="tabular-nums"><PlText v={v} /></b></span>)}
-    </div>
-  );
+  const plRow = pl && <div style={{ gridColumn: '1 / -1' }}><PlStrip pl={pl} /></div>;
   return (
     <div className="grid gap-px bg-[#D4D4D4] lg:grid-cols-[minmax(0,0.85fr)_repeat(3,minmax(0,1fr))]">
       {plRow}

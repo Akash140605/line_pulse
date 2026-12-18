@@ -15,7 +15,7 @@ const LabourCostPage = lazy(() => import('./LabourCostPage'));
 export const MP_TABS = [
   ['upmh', 'Units / Man-hour', Gauge, 'All six manpower KPIs against target, line by line and day by day'],
   ['station', 'Man / Station', UserCheck, 'People at every station against its standard, with operator and punch code'],
-  ['skill', 'Skill Compliance', GraduationCap, 'Skill matrix: present against required skill level of every person'],
+  ['skill', 'COE Skill Compliance', GraduationCap, 'Skill matrix: present against required skill level of every person'],
   ['absent', 'Absenteeism', UserX, 'Planned headcount and present, line by line'],
   ['ot', 'Overtime (OT)', Clock, 'Overtime: OT hours and OT ₹ (double rate after the OT time), OT % of the normal man-hours, line by line'],
   ['labour', 'Labour Cost / Unit', IndianRupee, 'Man-hours × wage rates ÷ qty'],

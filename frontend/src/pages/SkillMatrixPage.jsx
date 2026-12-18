@@ -112,7 +112,7 @@ export default function SkillMatrixPage() {
       <div className={`${card} flex flex-wrap items-center gap-2`}>
         <GraduationCap size={20} className="text-[#1F3864]" aria-hidden />
         <div className="min-w-0 flex-1">
-          <b className="block text-fs-17 text-[#1F3864]">Skill compliance — skill matrix</b>
+          <b className="block text-fs-17 text-[#1F3864]">COE Skill compliance — skill matrix</b>
           <span className="inline-flex flex-wrap items-center gap-1.5 text-fs-12 text-slate-500">required vs present skill of every person ·{[4, 3, 2, 1, 0].map((v) => <span key={v} className="inline-flex items-center gap-0.5"><Ball v={v} size={13} />{v * 25}%</span>)}· Highly Skilled ≥ 90 % · Skilled ≥ 80 %</span>
         </div>
         {Object.keys(mats).length > 0 && <select value={mid} onChange={(e) => { if (dirty && !window.confirm('Changes not saved — leave them?')) return; setDirty(false); setEdit(false); setMid(e.target.value); }} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13 font-bold" aria-label="Matrix">

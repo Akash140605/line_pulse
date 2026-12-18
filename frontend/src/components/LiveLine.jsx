@@ -1,4 +1,5 @@
 import useMasterRow from '../hooks/useMasterRow';
+import { serverNow } from '../utils/serverTime';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import CycleDrill from './CycleDrill';
@@ -646,7 +647,9 @@ const ACTUAL = 'rgb(var(--sky-400))';   // hour without a target
 const MET = '#2563EB', TGT = '#F97316';   // 18-11-2026: actual always blue, target orange (no "behind" colour)
 const PERF = { ok: MET, watch: MET, bad: MET, none: ACTUAL };
 const PERF_AMBER = 100;
-const EXTRA_C = '#8B5CF6';   // 26-11-2026: extra hour (outside the shift)
+const EXTRA_C = '#8B5CF6';
+// 18-12-2026 (plant: "Pre start ka colour wahi jo First Hour Production mein"): the hour before the shift as on that page
+const PRE_C = { bar: '#F4B183', bg: '#FFF2CC', bd: '#F4B183', fg: '#7F4F00' };   // 26-11-2026: extra hour (outside the shift)
 
 /**
  * Hour bars that fill whatever height the parent gives them.
@@ -895,7 +898,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
           <div className={`flex flex-wrap items-center justify-end ${small ? 'gap-x-2.5 text-fs-13 lp-legend-sm' : 'gap-x-4 gap-y-1 text-fs-12'} font-bold text-sky-100`} aria-label="Legend">
             {/* 30-11-2026: what the bar colours mean, small, beside the legend (the big cards only) */}
             {std && fitHours && <span data-testid="bar-colour-key" className="inline-flex items-center gap-2 font-semibold text-slate-300" style={{ fontSize: 11 }}>
-              {[[ACH_GREEN, '100%+'], [ACH_ORANGE, `${ACH_ORANGE_FROM}–99%`], [ACH_RED, `<${ACH_ORANGE_FROM}%`], [EXTRA_C, 'extra hr']].map(([c, t]) => <span key={t} className="inline-flex items-center gap-1 whitespace-nowrap"><i className="inline-block rounded-sm" style={{ width: 8, height: 8, background: c }} aria-hidden />{t}</span>)}
+              {[[ACH_GREEN, '100%+'], [ACH_ORANGE, `${ACH_ORANGE_FROM}–99%`], [ACH_RED, `<${ACH_ORANGE_FROM}%`], [EXTRA_C, 'extra hr'], [PRE_C.bar, 'pre start']].map(([c, t]) => <span key={t} className="inline-flex items-center gap-1 whitespace-nowrap"><i className="inline-block rounded-sm" style={{ width: 8, height: 8, background: c }} aria-hidden />{t}</span>)}
             </span>}
             <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: TGTc }} aria-hidden />Target</span>
             {std && fitHours ? null : std
@@ -1013,7 +1016,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                   const p = t ? (tq / t) * 100 : null;
                   // 26-11-2026: an extra hour (made outside the shift, no target) in its own violet, so it reads at a glance
                   const isExtra = outOfShift(r.hour) && t == null && !future && r.quantity > 0 && nt < r.quantity;
-                  const col = isExtra ? EXTRA_C : std ? achColor(tq, t, PERF.none) : p == null ? PERF.none : p >= 100 ? PERF.ok : p >= PERF_AMBER ? PERF.watch : PERF.bad;
+                  const col = isExtra ? (r.hour < shiftFrom ? PRE_C.bar : EXTRA_C) : std ? achColor(tq, t, PERF.none) : p == null ? PERF.none : p >= 100 ? PERF.ok : p >= PERF_AMBER ? PERF.watch : PERF.bad;
                   const ntTop = std && nt > 0 && main > 0 ? (nt / main) * 100 : 0;   // std: share of the actual bar that has no cycle time (on top)
                   const mPct = main > 0 ? (main / max) * TOP : 0;
                   const nPct = split ? (nt / max) * TOP : 0;
@@ -1102,7 +1105,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                 })()}
                 {hourTargets && (() => { const t = tg(r.hour); const p = t ? ((r.quantity - ntOf(r)) / t) * 100 : null; const col = p == null ? null : p >= 100 ? PERF.ok : p >= PERF_AMBER ? PERF.watch : PERF.bad;
                   const pc = std && p != null ? achText(achColor(r.quantity - ntOf(r), t)) : null;
-                  if (outOfShift(r.hour) && t == null && r.quantity > 0 && ntOf(r) < r.quantity && !(nowHour != null && r.hour > nowHour)) return <span className={`mx-auto mt-0.5 rounded px-1 font-extrabold leading-tight text-white ${small ? 'text-fs-11' : 'text-fs-10'}`} style={{ background: EXTRA_C }} title={r.hour < shiftFrom ? 'Pre start: made before the shift starts (no target)' : 'Extra hour: made outside the shift (no target)'}>{r.hour < shiftFrom ? (slotOf(r) < 50 ? <span className="block text-center leading-none" style={{ fontSize: '0.85em' }}>Pre<br />start</span> : 'Pre start') : slotOf(r) < 50 ? 'EX' : 'EXTRA'}</span>;   // 18-12-2026 (plant: "EX ki jagah Pre start")
+                  if (outOfShift(r.hour) && t == null && r.quantity > 0 && ntOf(r) < r.quantity && !(nowHour != null && r.hour > nowHour)) return <span className={`mx-auto mt-0.5 rounded px-1 font-extrabold leading-tight text-white ${small ? 'text-fs-11' : 'text-fs-10'}`} style={r.hour < shiftFrom ? { background: PRE_C.bg, border: `1px solid ${PRE_C.bd}`, color: PRE_C.fg } : { background: EXTRA_C }} title={r.hour < shiftFrom ? 'Pre start: made before the shift starts (no target)' : 'Extra hour: made outside the shift (no target)'}>{r.hour < shiftFrom ? (slotOf(r) < 50 ? <span className="block text-center leading-none" style={{ fontSize: '0.85em' }}>Pre<br />start</span> : 'Pre start') : slotOf(r) < 50 ? 'EX' : 'EXTRA'}</span>;   // 18-12-2026 (plant: "EX ki jagah Pre start")
                   const pTxt = p != null ? `${p < 100 ? Math.floor(p) : Math.round(p)}%` : '·';
                   const pill = !!pc && p != null && slotOf(r) >= pTxt.length * 0.62 * (small ? 14 : 12) * (box.fs || 1) + 12;   // 01-12-2026: a pill only where it fits the hour
                   return <span className={`${small ? 'text-fs-14' : 'text-fs-12'} font-mono font-extrabold mt-0.5 leading-none text-center ${pill ? 'lp-pill mx-auto' : ''}`} style={{ color: pc || (col ? 'var(--tv-pct, #CBD5E1)' : 'transparent'), ...(pill ? { background: `${pc}1F` } : {}) }} data-ach={pc || undefined}>{pTxt}</span>; })()}
@@ -1428,7 +1431,7 @@ function ModelDetails({ model, company, mRow, target, cycle, run, onClose }) {
  */
 export default function LiveLine({ total, hourLabel, hourQty, model, company, avgCycle, hours, nowHour, barsHour = null, active, refreshing, updated, focusDate, intervalSec = 5,
   title = 'Live Production Line', accent = null, compact = false, hourModels = null, paused = false, onResume = null,
-  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, pickedDay = false, lastScanAt = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null, upph = null, fitGroup = null}) {
+  targetPph = null, targetCycle = null, hourTarget = null, currentCycle = null, modelCycle = null, lunch = null, tv = false, hourTargets = null, hourNoTarget = null, offline = null, wall = false, modelCompany = null, oldDay = null, pickedDay = false, lastScanAt = null, lag = null , run = null, tvWall = false, noHead = false, dayPlan = null, lineId = null, offTimes = null, upph = null, fitGroup = null, shiftEnd = null}) {
   const [showCyc, setShowCyc] = useState(false);   // 01-12-2026: the Model cycle time row opens its scan-by-scan drill-down
   const openCyc = model && lineId && savedUi().live.cycleDrill ? () => setShowCyc(true) : null;   // 01-12-2026: off unless the admin switches it on (Setup → Access & entry)
   // the running model's segment (and capacity) from the Model master, shown with the model on the TV and the live card
@@ -1544,6 +1547,15 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   // line server offline: numbers come from the backup / last saved data (offline = { upTo, syncedAt, kind })
   const offTime = offline ? backupShort(offline, focusDate) : '';
   const status = oldDay && pickedDay ? [`DAY ${String(oldDay).slice(8, 10)}-${String(oldDay).slice(5, 7)}${lastScanAt ? ` · LAST SCAN ${lastScanAt}` : ''}`, 'bg-slate-600 text-white'] : oldDay ? [`NO SCANS TODAY · LAST ${String(oldDay).slice(8, 10)}-${String(oldDay).slice(5, 7)}`, 'bg-amber-500 text-white'] : offline ? [compact ? 'OFFLINE' : `OFFLINE${offTime ? ` · DATA UP TO ${offTime}` : ''}`, 'bg-red-600 text-white ring-2 ring-red-300/60'] : paused ? ['PAUSED', 'bg-slate-500/25 text-slate-200'] : !active ? ['SNAPSHOT', 'bg-slate-500/30 text-slate-200'] : (hourQty > 0 ? ['RUNNING', 'bg-sky-500/25 text-sky-300'] : ['WAITING FOR SCANS', 'bg-slate-500/25 text-slate-300']);
+  // 18-12-2026 (plant: "TV par RUNNING theek se dikhta nahi — running green, lunch mein LUNCH, band hone par STOP laal"):
+  // the state of a line that is live today, by the plant clock: lunch time → LUNCH, after the shift with nothing this hour → STOP
+  const nowM = (() => { const d = serverNow(); return d.getHours() * 60 + d.getMinutes(); })();
+  const toM = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const lunchOn = lunch && toM(lunch.from) != null && toM(lunch.to) != null && nowM >= toM(lunch.from) && nowM < toM(lunch.to);
+  const stopped = toM(shiftEnd) != null && nowM >= toM(shiftEnd) && !(hourQty > 0);
+  const liveState = !oldDay && !offline && !paused && active ? (lunchOn ? 'lunch' : stopped ? 'stop' : hourQty > 0 ? 'run' : null) : null;
+  const ST_STYLE = { run: { background: '#16A34A', color: '#fff' }, lunch: { background: '#D97706', color: '#fff' }, stop: { background: '#DC2626', color: '#fff' } };
+  const stTxt = liveState === 'lunch' ? 'LUNCH' : liveState === 'stop' ? 'STOP' : liveState === 'run' ? 'RUNNING' : null;
   const circ = 100;
 
   // hover text of every number: what it is and how it is worked out
@@ -1662,7 +1674,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
     ];
     // 18-12-2026 (plant: "Live Lines 2 mein Target UPH, Actual UPH, Target UPPH, Actual UPPH dikhao"): the line's UPH / UPPH of
     // the day (from its first scan, as the Loss in ₹ page), on the big cards — the manpower of the day is under the card
-    if (tall && upph && !upph.none) {
+    if (upph && !upph.none) {   // 18-12-2026: Live lines [4] too
       const ach = upph.tgtUph > 0 ? Math.round((upph.achUph / upph.tgtUph) * 1000) / 10 : null;
       const f = (v, d) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
       rows.push(['UPH', f(upph.tgtUph, 0), f(upph.achUph, 0), ach, `Units per hour of the line today (from its first scan): made ${upph.made} in ${upph.hours.toFixed(2)} h`]);
@@ -1702,8 +1714,9 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className={`inline-flex items-center gap-1.5 rounded-full ${tv ? 'px-4 py-1.5 text-fs-24' : `px-2.5 py-0.5 ${compact ? 'text-fs-12' : 'text-fs-13'}`} font-extrabold ${status[1]}`}>
-            <span className={`${tv ? 'h-3.5 w-3.5' : 'h-2 w-2'} rounded-full ${offline ? 'bg-white animate-pulse' : active ? 'bg-sky-400 animate-pulse' : 'bg-slate-400'}`} />{compact ? status[0].replace('WAITING FOR SCANS', 'WAITING') : status[0]}
+          <span className={`inline-flex items-center gap-1.5 rounded-full ${tv ? 'px-4 py-1.5 text-fs-24' : `px-2.5 py-0.5 ${compact ? 'text-fs-12' : 'text-fs-13'}`} font-extrabold ${liveState ? '' : status[1]}`} style={liveState ? ST_STYLE[liveState] : undefined} data-testid="line-state" data-state={liveState || undefined}
+            ref={(el) => { if (!el) return; if (liveState) { el.style.setProperty('background', ST_STYLE[liveState].background, 'important'); el.style.setProperty('color', '#fff', 'important'); } else { el.style.removeProperty('background'); el.style.removeProperty('color'); } }}>
+            <span className={`${tv ? 'h-3.5 w-3.5' : 'h-2 w-2'} rounded-full ${liveState ? `${liveState === 'stop' ? '' : 'animate-pulse'}` : offline ? 'bg-white animate-pulse' : active ? 'bg-sky-400 animate-pulse' : 'bg-slate-400'}`} style={liveState ? { background: '#fff' } : undefined} ref={(el) => { if (el && liveState) el.style.setProperty('background', '#fff', 'important'); }} />{stTxt || (compact ? status[0].replace('WAITING FOR SCANS', 'WAITING') : status[0])}
           </span>
           {paused && onResume && (
             <button type="button" onClick={onResume} title="Live updates are paused — click to resume"

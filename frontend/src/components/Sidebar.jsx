@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { LiveBadge } from './LiveBanner';
 import useMediaQuery from '../hooks/useMediaQuery';
 import DixonLogo, { DixonMark } from './DixonLogo';
 import CommandPalette from './CommandPalette';
@@ -64,7 +65,7 @@ export const PAGES = [
   { id: 'kpidash', label: 'KPI dashboard', icon: LayoutGrid, color: 'text-sky-300' },
   { id: 'capadash', label: 'Daily CAPA dashboard', icon: ClipboardList, color: 'text-sky-300' },   // 17-12-2026
   { id: 'rcadash', label: 'RCA dashboard', icon: Wrench, color: 'text-sky-300' },
-  { id: 'qdash', label: 'Quality dashboard', icon: ClipboardCheck, color: 'text-sky-300' },
+  { id: 'qdash', label: 'Quality IPQC dashboard', icon: ClipboardCheck, color: 'text-sky-300' },
   { id: 'rwkdash', label: 'Rework dashboard', icon: RotateCcw, color: 'text-sky-300' },
   { id: 'oleentry', label: 'Loss entry', icon: ClipboardList, color: 'text-sky-300' },
   { id: 'qentry', label: 'Quality entry', icon: ClipboardList, color: 'text-amber-300' },
@@ -75,7 +76,7 @@ export const PAGES = [
   { id: 'capatrack', label: 'CAPA loop & follow-up', icon: ListChecks, color: 'text-sky-300' },
   { id: 'capamonth', label: 'Monthly CAPA (PPT)', icon: ClipboardCheck, color: 'text-sky-300' },   // 14-12-2026: Top defect action deck
   { id: 'fpaaudit', label: 'FPA / LPA audit', icon: ClipboardList, color: 'text-sky-300' },   // 14-12-2026: Process audit check sheet
-  { id: 'skillmx', label: 'Skill compliance', icon: GraduationCap, color: 'text-sky-300' },   // 14-12-2026: skill matrix
+  { id: 'skillmx', label: 'COE Skill compliance', icon: GraduationCap, color: 'text-sky-300' },   // 14-12-2026: skill matrix
   { id: 'capaverify', label: 'CAPA verification', icon: BadgeCheck, color: 'text-sky-300' },
   { id: 'entrydash', label: 'Entry dashboard', icon: ListChecks, color: 'text-sky-300' },
   { id: 'lossan', label: 'Loss analysis', icon: BarChart3, color: 'text-sky-300' },
@@ -184,7 +185,7 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
   const tree0 = true;
   // 26-11-2026: inside its folder a page needs no folder word — "Availability dashboard" in AVAILABILITY is "Dashboard"
   // (the whole name stays on hover, in search and in Ctrl+K). A name the admin gave is shown as given.
-  const SIDE_NAME = { adash: ['Availability dashboard', 'Dashboard'], pdash: ['Performance dashboard', 'Dashboard'], qdash: ['Quality dashboard', 'Dashboard'],
+  const SIDE_NAME = { adash: ['Availability dashboard', 'Dashboard'], pdash: ['Performance dashboard', 'Dashboard'], qdash: ['Quality IPQC dashboard', 'Dashboard'],
     targetcheck: ['Target rule & check', 'Target check'], custprod: ['Customer production', 'Customer output'], linetargets: ['Line target method', 'Target method'], rejan: ['Rejection analysis', 'Rejections'],
     capaday: ['Daily CAPA — rework', 'Daily CAPA'], idleday: ['Daily CAPA — idle time', 'Daily CAPA'],   // 27-11-2026: the folder already says which
     // 05-12-2026: in the KPI folder the area alone
@@ -205,7 +206,10 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
       >
         <Icon size={15} strokeWidth={2} className="shrink-0" />
         {/* 26-11-2026: a long name on two lines, never cut */}
-        {!collapsed && <span className="min-w-0 break-words leading-tight">{folder ? inFolder(id, label) : label}</span>}
+        {/* 18-12-2026 (plant: "yahan bhi Assembly Line 1 & 2 / 1, 2, 3 & 4 aur aage flicker wala LIVE") */}
+        {!collapsed && (/^live lines\s*\[(\d+)\]$/i.test(String(label).trim())
+          ? <span className="lp-nopill flex min-w-0 flex-wrap items-center gap-1.5 leading-tight"><span className="min-w-0 break-words">{/\[2\]/.test(label) ? 'Assembly Line 1 & 2' : 'Assembly Line 1, 2, 3 & 4'}</span><LiveBadge size={8.5} /></span>
+          : <span className="min-w-0 break-words leading-tight">{folder ? inFolder(id, label) : label}</span>)}
       </button>
     );
   };

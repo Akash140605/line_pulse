@@ -17,7 +17,7 @@ import { createPortal } from 'react-dom';
 import { KPI_STAGES } from '../utils/kpiStages';
 import { X, ChevronRight, Maximize2, Minimize2, CalendarDays, Factory, ListTree, Printer } from 'lucide-react';
 import MesDrawer from '../components/MesDrawer';
-import { Factor, factorsOf, KpiPanel, StageFpyHost } from '../components/OleApq';
+import { Factor, factorsOf, KpiPanel, StageFpyHost, PlStrip } from '../components/OleApq';
 import { DayDrawer } from './OleCalendarPage';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { useHeaderSlot } from './CleanDashboardPage';
@@ -355,6 +355,7 @@ function LineCard({ line, t, onOpen, onDetails, onFactor = null, pl = null }) {
         </button>
         {F.map((f) => <Factor key={f.k} {...f} compact rows={f.rows} formula={null} onOpen={onFactor ? () => onFactor(f.k) : null} pl={pl ? pl[f.k] : null} />)}
       </div>
+      {pl && <PlStrip pl={pl} compact />}
     </section>
   );
 }
@@ -495,7 +496,7 @@ function PeriodDrawer({ title, ids, R, reasons, onClose, onPickDay, onOpenLine =
                     <tbody>
                       {many ? perLine.filter((x) => x.days.length).map((x) => (
                         <React.Fragment key={x.line}>
-                          <tr className="bg-[#EAF0F7]"><td colSpan={9} className="px-2 py-1.5 font-extrabold text-[#1F3864]">Line {x.line}{plantOf(x.line) ? ` · ${plantOf(x.line)}` : ''} <span className="ml-2 font-mono text-fs-13 font-bold text-slate-600">OLE {pc(x.t.ole)}</span></td></tr>
+                          <tr className="bg-[#EAF0F7]"><td colSpan={9} className="px-2 py-1.5 font-extrabold text-[#1F3864]">Line {x.line} <span className="ml-2 font-mono text-fs-13 font-bold text-slate-600">OLE {pc(x.t.ole)}</span></td></tr>
                           {x.days.map((d) => row(d, x.line))}
                         </React.Fragment>
                       )) : days.filter((d) => ranT(d.t)).map((d) => row(d))}
@@ -825,8 +826,21 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
   useEffect(() => { let off = false; api.oleCost().then((r) => { if (!off) setRates(r?.cost || {}); }).catch(() => { if (!off) setRates({}); }); return () => { off = true; }; }, []);
   const PL = useMemo(() => { try { return R && rates ? lossCost(R, IDS, { setups: D.ent.setup, hpr: hprS, cost: rates }) : null; } catch { return null; } },
     [R, IDS, rates, D.ent.setup, hprS.rate, hprS.otFrom, hprS.otX]); // eslint-disable-line react-hooks/exhaustive-deps
-  const plOf = (x) => (x ? { A: x.availRs, P: x.perfRs, Q: x.qualRs, total: x.lossRs } : null);
+  // 18-12-2026 (plant: "target aur actual UPH, UPPH, manpower sab aana chahiye"): per line — hours = the days' worked hours,
+  // manpower = man-hours ÷ hours, UPH = qty ÷ hours, UPPH = qty ÷ man-hours (as the Profit & Loss page)
+  const kpiOf = (x) => {
+    const hrs = (x.days || []).reduce((a, d) => a + (d.mh > 0 && d.target > 0 ? Number(d.hours) || 0 : 0), 0);   // the same days as its UPPH (man-hours and a target)
+    return { hrs, mp: hrs > 0 && x.mh > 0 ? x.mh / hrs : x.avgMp ?? null, tgtUph: hrs > 0 && x.target > 0 ? x.target / hrs : null, achUph: hrs > 0 && x.target > 0 ? (x.made || 0) / hrs : null,
+      tgtUpph: x.tgtUpph ?? null, achUpph: x.achUpph ?? null };
+  };
+  const plOf = (x) => (x ? { A: x.availRs, P: x.perfRs, Q: x.qualRs, total: x.lossRs, ...kpiOf(x) } : null);
   const linePl = useMemo(() => Object.fromEntries((PL?.lines || []).map((x) => [String(x.line), plOf(x)])), [PL]); // eslint-disable-line react-hooks/exhaustive-deps
+  const totalPl = useMemo(() => {
+    if (!PL) return null;
+    const L = Object.values(linePl); const sum = (k) => (L.some((v) => v[k] != null) ? L.reduce((a, v) => a + (v[k] || 0), 0) : null);
+    return { A: PL.total.availRs, P: PL.total.perfRs, Q: PL.total.qualRs, total: PL.total.lossRs, mp: sum('mp'), tgtUph: sum('tgtUph'), achUph: sum('achUph'), tgtUpph: PL.total.tgtUpph, achUpph: PL.total.achUpph,
+      label: IDS.length > 1 ? `${IDS.length} lines together` : `Line ${IDS[0]}` };
+  }, [PL, linePl, IDS]);
   // 23-11-2026: no separate rejection — a defect is reworked or dismantled: the tables count rework (+ any old rejection)
   // 01-12-2026: worked out by qualityTables (also for one line in its Quality window)
   const { defects, models: qModels, disLine } = useMemo(() => qualityTables(rows, Q), [rows, Q]);
@@ -892,7 +906,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
   const title = allView ? `${plantsText(IDS)} Efficiency – Assembly Lines` : `${plantOf(IDS[0]) ? `${plantOf(IDS[0])} · ` : ''}${group} Efficiency`;
 
   // ── columns of the tables
-  const lineCell = (l) => <span className="whitespace-nowrap font-bold">Line {l}{plantOf(l) && <span className="ml-1 text-fs-12 font-semibold text-slate-500">{plantOf(l)}</span>}</span>;
+  const lineCell = (l) => <span className="lp-linepill whitespace-nowrap font-bold">Line {l}</span>;   // 18-12-2026: no plant code, the line pill
   // 27-11-2026: cause / action of a defect — the most written first, the rest on hover
   const textsCell = (l = []) => (!l.length ? <span className="text-amber-700">not written</span> : <span title={l.join('\n')}>{l[0]}</span>);   // 15-12-2026 (plant testing #13): no "+5" / "+4" — the others are on hover
   const C = {
@@ -1013,7 +1027,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           {/* 2 — the plant (or the line): navy band + gauge | A | P | Q */}
           <section id="ov-summary" className={`${card} lp-anchor overflow-hidden`} aria-label="OLE of the period">
             {/* 24-11-2026: no navy band — the page title says the plant; updated time and Day by day are in the filter strip */}
-            <KpiPanel t={TQ} oleLabel="PE" pl={PL ? { ...plOf(PL.total), label: IDS.length > 1 ? `${IDS.length} lines together` : `Line ${IDS[0]}` } : null} onFactor={(k) => setWin({ kind: 'factor', f: k })} onOle={() => setDet({ title: `${group} · ${periodText}`, ids: IDS })} />
+            <KpiPanel t={TQ} oleLabel="PE" pl={totalPl} onFactor={(k) => setWin({ kind: 'factor', f: k })} onOle={() => setDet({ title: `${group} · ${periodText}`, ids: IDS })} />
           </section>
 
           {mode === 'year' && (
@@ -1127,7 +1141,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
             const QL = fx === 'A' || fx === 'P' ? null : qualityTables(lineRows, qualityOf(lineRows, D.ent.reasons.station || []));
             const noProd = <p className="p-4 text-fs-14 text-slate-600">No production in this period.</p>;
             return (
-              <Window title={`Line ${win.line}${plantOf(win.line) ? ` (${plantOf(win.line)})` : ''} — ${{ A: 'Availability', P: 'Performance', Q: 'Quality' }[win.f] || 'Performance'} · Reasons For The Loss`} sub={periodText} onClose={() => setWin(null)} width={85} minWidth={980}>
+              <Window title={`Line ${win.line} — ${{ A: 'Availability', P: 'Performance', Q: 'Quality' }[win.f] || 'Performance'} · Reasons For The Loss`} sub={periodText} onClose={() => setWin(null)} width={85} minWidth={980}>
                 <div className="border-b border-[#BFBFBF]" aria-label={`Line ${win.line} A P Q`}><KpiPanel t={lineTQ[win.line]} zero gauge={150} only={win.f || null} onFactor={focusOk('A') || drillOk ? (k) => { setWin(null); if (focusOk(k)) openFocus(k, win.line); else openDrill(k, win.line); } : null} /></div>
                 <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-2">
                   <div role="tablist" aria-label="Line details" className="flex overflow-hidden rounded-md border border-slate-300">{tab('models', 'Model-Wise')}{tab('hours', 'Hour-Wise')}{!fx && tab('days', 'Day-By-Day')}{tab('loss', 'Losses')}</div>

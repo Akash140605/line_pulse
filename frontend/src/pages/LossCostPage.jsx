@@ -81,7 +81,7 @@ function LineWhy({ x, rw }) {
 }
 const pc = (v) => (v == null || !Number.isFinite(v) ? '—' : `${fx(v, 1)}%`);
 const pcTone = (v) => (v == null ? '#64748B' : v >= 0.85 ? '#047857' : v >= 0.7 ? '#B45309' : '#B91C1C');
-const LineName = ({ l }) => <span className="whitespace-nowrap font-bold text-slate-900">Line {l}{plantOf(l) ? <span className="ml-1 text-fs-12 font-semibold text-slate-500">({plantOf(l)})</span> : null}</span>;
+const LineName = ({ l }) => <span className="lp-linepill whitespace-nowrap font-bold">Line {l}</span>;   // 18-12-2026 (plant: "C8 hatao, oval mein")
 
 function Kpi({ name, value, vt, sub, color, testid, share = null, factor }) {
   return (

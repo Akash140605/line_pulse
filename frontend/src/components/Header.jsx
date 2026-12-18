@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { liveTitle, LiveBadge } from './LiveBanner';
+import { liveTitle, LiveBadge, HeaderTotalChip } from './LiveBanner';
 import { createPortal } from 'react-dom';
 import { RefreshCw, Search } from 'lucide-react';
 import { PALETTE_EVENT } from './CommandPalette';
@@ -116,7 +116,7 @@ function StatusBar({ title }) {
 }
 
 // 17-12-2026: pages still under development (their menu names)
-const DEV_TITLES = new Set(['fpa / lpa audit', 'skill compliance']);
+const DEV_TITLES = new Set(['fpa / lpa audit', 'skill compliance', 'coe skill compliance']);
 
 /** a page can ask for the "Under development" tag beside its title (event 'ems:dev-tag', detail true / false) */
 export const setDevTag = (on) => { try { window.dispatchEvent(new CustomEvent('ems:dev-tag', { detail: !!on })); } catch { /* old browser */ } };
@@ -151,6 +151,7 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
           <div className="flex min-w-0 items-center gap-2">
             <h1 className="lp-top-title truncate text-fs-18 font-bold text-dixon-ink" title={name}>{name}</h1>
             {isLive && <LiveBadge size={12} />}
+            {isLive && <HeaderTotalChip />}
             {(devOn || DEV_TITLES.has(base.trim().toLowerCase())) && <span data-testid="dev-tag" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
           </div>
           <nav aria-label="Path" className="lp-top-path hidden min-w-0 items-center gap-1.5 truncate sm:flex">

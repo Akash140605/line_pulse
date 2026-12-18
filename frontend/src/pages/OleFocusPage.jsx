@@ -320,7 +320,7 @@ function Table({ cols, rows: all, empty, label, top = 20 }) {
   );
 }
 
-const LineName = ({ l }) => <span className="whitespace-nowrap font-semibold">Line {l}{plantOf(l) ? <span className="ml-1 text-[12px] text-[#777]">({plantOf(l)})</span> : null}</span>;
+const LineName = ({ l }) => <span className="lp-linepill whitespace-nowrap font-bold">Line {l}</span>;   // 18-12-2026 (plant: "C8 hatao, oval mein")
 const Pct = ({ v, k = null }) => <b style={{ color: inkOf(toneOf(v, k)) }}>{pc(v)}</b>;
 const Bar = ({ v, color = STEEL }) => <span className="inline-block h-2 w-24 overflow-hidden rounded-[2px] bg-[#E5E7EB] align-middle"><span className="block h-full" style={{ width: `${Math.min(100, Math.max(0, v * 100))}%`, background: color }} /></span>;
 

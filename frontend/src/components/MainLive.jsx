@@ -1,5 +1,5 @@
 import { describeLoadError } from '../utils/offline';
-import { liveTitle, LiveBadge } from './LiveBanner';
+import { liveTitle, LiveBadge, HeaderTotal } from './LiveBanner';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fmtDate, LINE_COLOR, fs } from '../theme';
 import { ComposedChart, Bar, Cell, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, ReferenceLine } from 'recharts';
@@ -317,31 +317,17 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         @media (prefers-reduced-motion:reduce){.lp-shimmer{animation:none}}
       `}</style>
       {/* 24-11-2026: on the page (wide screen) the all-lines strip sits in the header's filter row — one line, no navy band */}
+      <HeaderTotal value={!tv && headSlot ? grand : null} />
       {!tv && headSlot && createPortal(
         <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="All lines">
-          <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[3px] border border-[#BFBFBF] bg-white px-2.5 text-fs-13 font-semibold text-[#1F3864]">All lines <b className="font-mono text-fs-15 tabular-nums">{nf(grand)}</b></span>
-          {lines.map((l) => {
-            const on = sel.includes(String(l.line));
-            const old = l.backup && (l.day || String(l.backup.upTo || '').slice(0, 10)) !== data?.today;
-            return (
-              <button type="button" key={l.line} aria-pressed={on} disabled={!canToggle} onClick={() => toggleLine(String(l.line))} title={!canToggle ? l.name : on ? `Hide ${l.name}` : `Show ${l.name}`}
-                className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[3px] border bg-white px-2 text-fs-13 font-semibold ${on ? 'border-[#BFBFBF] text-[#1F3864]' : 'border-slate-200 text-slate-400'}`} style={{ borderLeft: `4px solid ${LINE_COLOR[l.line] || '#64748b'}` }}>
-                {/* 30-11-2026: the line's state on its chip (the cards have no header row on the wide page) */}
-                <span aria-hidden className={`h-2 w-2 rounded-full ${l.ok && !old ? (live ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400') : 'bg-red-600'}`} />
-                {l.name} <b className={`font-mono tabular-nums ${l.ok && !old ? '' : 'text-red-700'}`}>{l.ok && !old ? nf(l.total) : 'offline'}</b>
-              </button>
-            );
-          })}
+          {/* 18-12-2026 (plant: "All lines upar neeli patti par, line-wise to cards mein dikh hi raha hai"): the total sits in the header */}
           {canToggle && lines.length > 0 && sel.length < LINE_IDS.length && <button type="button" onClick={showAll} className="h-8 rounded-[3px] border border-[#BFBFBF] bg-white px-2.5 text-fs-13 font-bold text-[#1F4E79] hover:bg-[#EAF2FB]">Show all</button>}
           {data?.focus && data.focus !== data.today && <span className="whitespace-nowrap text-fs-13 font-bold text-[#1F3864]">Day {fmtDate(data?.focus)}</span>}
           {(() => { const hs = lines.filter((l) => l.ok && l.lastHour != null).map((l) => l.lastHour); if (!hs.length || !data?.focus) return null; const h = Math.max(...hs); const p = (n) => String(n).padStart(2, '0');
             return <span data-testid="live-day-hour" className="whitespace-nowrap text-fs-13 font-semibold text-slate-600">{fmtDate(data.focus)} · Hour {p(h)}–{p(h + 1)}</span>; })()}
           {oldDay && !pickDay && <span className="rounded bg-amber-500 px-2 py-0.5 text-fs-12 font-extrabold text-white" role="note">No scans today ({fmtDate(data?.today)})</span>}
           {canPick && <DayPick day={pickDay} setDay={setPickDay} />}
-          {!pickDay && <button type="button" onClick={() => setLive((v) => !v)} title={live ? 'Pause the live update' : 'Resume the live update'}
-            className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-2.5 text-fs-13 font-extrabold ${live ? STATUS_LIGHT[status] : 'border-slate-300 bg-slate-100 text-slate-700'}`} role="status">
-            {live ? <><span className={`h-2 w-2 rounded-full bg-current ${status === 'live' ? 'animate-pulse' : ''}`} />{STATUS[status].text}<Pause size={13} aria-hidden /></> : <><Play size={13} aria-hidden /> Paused</>}
-          </button>}
+          {/* 18-12-2026 (plant): the green Live / pause button is gone — the header's blinking LIVE says it */}
         </div>, headSlot)}
       {(tv || !headSlot) && <div className={`${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex flex-wrap items-center gap-x-5 gap-y-1`}>
         {/* 18-12-2026 (plant: TV login bhi): the title of the screen and a blinking news-style LIVE */}
@@ -502,7 +488,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
               total={l.total} hourLabel={h != null ? hourSpanLabel(ls.shift, h) : ''} hourQty={hq} model={l.model} company={l.company || l.running?.company}
               avgCycle={realCycleSec(ls.shift, l.firstScan, l.lastScan, l.total) ?? l.avgCycle} hours={l.hours} hourModels={l.hourModels} nowHour={h} barsHour={hBars}
               targetPph={tc ? pphOf(tc) : null} targetCycle={tc} hourTarget={hourTarget} currentCycle={null} modelCycle={l.backup ? null : runCycleOf(ls.shift, l.running)} run={l.backup ? null : l.running}
-              upph={upph} lineId={l.line} offTimes={[ls.shift?.lunchStart && ls.shift?.lunchEnd ? { start: ls.shift.lunchStart, end: ls.shift.lunchEnd } : null, ...(ls.shift?.breaks || [])].filter((b) => b && b.start && b.end)}
+              upph={upph} lineId={l.line} shiftEnd={(ls.shift || SHIFT_PLANT)?.end || null} offTimes={[ls.shift?.lunchStart && ls.shift?.lunchEnd ? { start: ls.shift.lunchStart, end: ls.shift.lunchEnd } : null, ...(ls.shift?.breaks || [])].filter((b) => b && b.start && b.end)}
               lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchTotal } : null}
               dayPlan={(() => { const dp = (asmPlan ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift || SHIFT_PLANT, nowMin: tMin }) : null) || (showNoPlan && planDay && asmRead === planDay ? { none: true, line: l.line } : null); return dp && onlyLines ? { ...dp, bars: true } : dp; })()}
               hourTargets={hourTargets} hourNoTarget={plan?.noTarget || null} active={live && !l.backup && !oldDay} oldDay={oldDay && !l.backup ? data.focus : null} pickedDay={!!pickDay} lastScanAt={l.lastScan ? String(l.lastScan).slice(11, 16) : null} refreshing={loading} updated={updated} focusDate={l.backup ? (l.day || data.focus) : data.focus} intervalSec={LIVE_MS / 1000} />

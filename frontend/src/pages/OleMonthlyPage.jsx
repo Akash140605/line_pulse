@@ -271,7 +271,7 @@ export default function OleMonthlyPage() {
               <div className="grid gap-3 xl:grid-cols-2">
                 {allView && (
                   <ChartCard title="Line-Wise OLE" label={`OLE of every line per month ${fy}`} wide
-                    keys={IDS.map((l) => <Key key={l} color={LINE_COLOR[l]}>Line {l}{plantOf(l) ? ` · ${plantOf(l)}` : ''}</Key>)}>
+                    keys={IDS.map((l) => <Key key={l} color={LINE_COLOR[l]}>Line {l}</Key>)}>
                     <BarChart data={rows} margin={{ top: 14, right: 12, left: 0, bottom: 0 }} barCategoryGap="20%" barGap={2}>
                       <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                       <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />

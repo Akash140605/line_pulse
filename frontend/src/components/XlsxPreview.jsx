@@ -14,7 +14,7 @@ export default function XlsxPreview({ bytes, height = '70vh' }) {
   const sh = W.sheets[Math.min(si, W.sheets.length - 1)];
   if (!sh) return <p className="text-fs-13 text-slate-500">The report is empty.</p>;
   return (
-    <div className="flex flex-col overflow-hidden rounded-md border border-slate-300" data-testid="xlsx-preview">
+    <div className="lp-nopill flex flex-col overflow-hidden rounded-md border border-slate-300" data-testid="xlsx-preview">
       <SheetGrid key={sh.name} sh={sh} st={W.styles} height={height} />
       {/* the sheet tabs, at the foot as in Excel */}
       <div className="flex gap-0.5 overflow-x-auto border-t border-slate-300 bg-slate-100 px-1 pt-0.5" role="tablist" aria-label="Sheets">

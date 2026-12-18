@@ -33,7 +33,7 @@ const STATUS = {
   none: { bar: '#94A3B8', bg: '#F8FAFC', text: '#334155', label: 'No target / data' },
 };
 // where each KPI is entered / seen in detail
-const OPEN = { upmh: ['kpiman', 'Manpower entry'], manstation: ['mpstation', 'Man / Station'], skill: ['skillmx', 'Skill compliance'], absent: ['kpiman', 'Attendance entry'], ot: ['kpiman', 'OT entry'], labourcost: ['labourcost', 'Labour cost / unit'] };
+const OPEN = { upmh: ['kpiman', 'Manpower entry'], manstation: ['mpstation', 'Man / Station'], skill: ['skillmx', 'COE Skill compliance'], absent: ['kpiman', 'Attendance entry'], ot: ['kpiman', 'OT entry'], labourcost: ['labourcost', 'Labour cost / unit'] };
 const unitWord = (u) => (u === 'qty/man-h' ? 'qty / man-h' : u === '₹/pc' ? 'per unit' : '');
 const towards = (v, t, better) => {
   if (v == null || !Number.isFinite(v) || t == null || !(t > 0)) return null;
@@ -176,7 +176,7 @@ export default function MpKpiPage() {
               </span>))}
           </div>
           <div className="ml-auto flex flex-wrap gap-1.5">
-            {[['kpiman', 'Entries', PencilLine], ['mpstation', 'Man / Station', UserCheck], ['labourcost', 'Labour cost / unit', IndianRupee], ['skillmx', 'Skill compliance', GraduationCap], ['mpwsys', 'Manpower system', Users]].filter(([id]) => canOpen(id)).map(([id, l, I]) => (
+            {[['kpiman', 'Entries', PencilLine], ['mpstation', 'Man / Station', UserCheck], ['labourcost', 'Labour cost / unit', IndianRupee], ['skillmx', 'COE Skill compliance', GraduationCap], ['mpwsys', 'Manpower system', Users]].filter(([id]) => canOpen(id)).map(([id, l, I]) => (
               <button key={id} type="button" onClick={() => open(id)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/15 px-2.5 text-fs-12 font-bold hover:bg-white/25" data-testid={`mpk-go-${id}`}><I size={13} aria-hidden />{l}</button>))}
           </div>
         </section>

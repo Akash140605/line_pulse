@@ -131,6 +131,7 @@ export default function FirstHourPage() {
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-1 bg-[#1F3864] px-3 py-2 text-white">
                     <h3 className="text-fs-16 font-extrabold tracking-wide">{MN[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)}</h3>
                     {H.map(([h, label]) => <span key={h} className="inline-flex items-center gap-1.5 text-fs-13 font-bold"><i className="inline-block h-3.5 w-3.5 rounded" style={{ background: HC[h].bg, border: `1px solid ${HC[h].bd}` }} />{label}</span>)}
+                    {H.some(([h]) => h === 9) && <span className="inline-flex items-center gap-3 text-fs-13 font-bold" data-testid="fh-cal-key"><span className="inline-flex items-center gap-1.5"><i className="inline-block h-3.5 w-3.5 rounded" style={{ background: '#C6EFCE', border: '1px solid #7BC88F' }} />FHP ≥ target</span><span className="inline-flex items-center gap-1.5"><i className="inline-block h-3.5 w-3.5 rounded" style={{ background: '#FFC7CE', border: '1px solid #F19AA6' }} />FHP below target</span></span>}
                   </div>
                   <div className="grid" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
                     {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w, i) => <div key={w} className={`border-b border-r border-slate-300 bg-slate-100 py-1.5 text-center text-fs-13 font-extrabold uppercase tracking-wide ${i === 6 ? 'text-red-700' : 'text-slate-700'}`}>{w}</div>)}
@@ -155,7 +156,11 @@ export default function FirstHourPage() {
                             <div key={l} className="mt-0.5">
                               <div className="flex items-center gap-1">
                                 {IDS.length > 1 && <span className="w-5 shrink-0 text-fs-12 font-extrabold" style={{ color: LINE_COLOR[l] || '#1F3864' }}>L{l}</span>}
-                                {H.map(([h]) => <div key={h} className="flex-1 rounded text-center font-mono font-extrabold tabular-nums" style={{ background: HC[h].bg, border: `1px solid ${HC[h].bd}`, color: HC[h].fg, fontSize: h === 9 ? 15 : 13, lineHeight: '20px', flexGrow: h === 9 ? 1.4 : 1 }} title={`Line ${l} · ${H.find(([x]) => x === h)[1]}`}>{nf(val(d, l, h))}</div>)}
+                                {/* 18-12-2026 (plant: "FHP target achieve ho to green, na ho to red, chhota sa target bhi"): the 09–10 box against its target */}
+                                {H.map(([h]) => { const q = val(d, l, h); const t = h === 9 ? TG[d]?.[l] ?? null : null;
+                                  const c = t ? (q >= t ? { bg: '#C6EFCE', bd: '#7BC88F', fg: '#006100' } : { bg: '#FFC7CE', bd: '#F19AA6', fg: '#9C0006' }) : HC[h];
+                                  return <div key={h} data-testid={h === 9 ? 'fh-cal-fhp' : undefined} data-met={t ? String(q >= t) : undefined} className="flex flex-1 items-baseline justify-center gap-1 rounded text-center font-mono font-extrabold tabular-nums" style={{ background: c.bg, border: `1px solid ${c.bd}`, color: c.fg, fontSize: h === 9 ? 15 : 13, lineHeight: '20px', flexGrow: h === 9 ? 1.4 : 1 }} title={`Line ${l} · ${H.find(([x]) => x === h)[1]}${t ? ` · target ${nf(t)}` : ''}`}>
+                                    {nf(q)}{t ? <span style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.8 }}>/{nf(t)}</span> : null}</div>; })}
                               </div>
                               
                             </div>))}

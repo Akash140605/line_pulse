@@ -105,7 +105,9 @@ export function OfflineToday({ l, tv, accent = '#64748B', noPlan = false }) {
 function TgtSync({ rows, set }) {
   useEffect(() => {
     const t = rows.filter((r) => !r.offline && Number(r.target) > 0).reduce((a, r) => a + Number(r.target), 0);
-    set((v) => { const n = t > 0 ? Math.round(t) : null; return v === n ? v : n; });
+    const p = rows.filter((r) => !r.offline && Number(r.plan) > 0).reduce((a, r) => a + Number(r.plan), 0);
+    const n = { t: t > 0 ? Math.round(t) : null, p: p > 0 ? Math.round(p) : null };
+    set((v) => (v && v.t === n.t && v.p === n.p ? v : n));
   });
   return null;
 }
@@ -134,7 +136,8 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   // 30-11-2026: two lines on a wide page — the cards reach from under the strip to the status bar (no band above or below)
   const gridRef = useRef(null);
   const [fillH, setFillH] = useState(0);
-  const [tvTgt, setTvTgt] = useState(null);   // 18-12-2026: the lines' target so far (the sum of their cards' Today target)
+  const [tvTot, setTvTot] = useState(null);
+  const tvTgt = tvTot?.t ?? null, tvPlan = tvTot?.p ?? null;   // 18-12-2026: the lines' target so far (the sum of their cards' Today target)
   const headSlot = useHeaderSlot();   // the light filter row of the page header (wide screens)
   const wide = useMediaQuery('(min-width: 1024px)');
   const phone = useMediaQuery('(max-width: 767px)');   // 12-12-2026: the app-like line cards on a phone   // big screens: the short management card (same as TV), phones: stacked card
@@ -329,7 +332,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         @media (prefers-reduced-motion:reduce){.lp-shimmer{animation:none}}
       `}</style>
       {/* 24-11-2026: on the page (wide screen) the all-lines strip sits in the header's filter row — one line, no navy band */}
-      <TgtSync rows={phoneRows} set={setTvTgt} />
+      <TgtSync rows={phoneRows} set={setTvTot} />
       <HeaderTotal value={!tv && headSlot ? grand : null} rows={phoneRows} sub={(() => { const hs = lines.filter((l) => l.ok && l.lastHour != null).map((l) => l.lastHour); if (!hs.length || !data?.focus) return null; const h = Math.max(...hs); const p = (n) => String(n).padStart(2, '0'); return `${fmtDate(data.focus)} · Hour ${p(h)}–${p(h + 1)}`; })()} />
       {!tv && headSlot && createPortal(
         <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="All lines">
@@ -345,11 +348,16 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
       {(tv || !headSlot) && <div className={`${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex ${tv ? 'flex-nowrap' : 'flex-wrap'} items-center gap-x-4 gap-y-1`}>
         {/* 18-12-2026 (plant: TV login bhi): the title of the screen and a blinking news-style LIVE */}
         <div className="flex min-w-0 items-center gap-2.5 pr-2" data-testid="tv-live-title">
-          <div className="min-w-0 font-extrabold leading-tight text-white" style={{ fontSize: tv ? 'clamp(14px, 1.05vw, 21px)' : 18 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS)}</div>
+          {/* 18-12-2026 (plant: "Dixon MES Assembly bold Dixon blue, Line 1 2 3 4 neeche") */}
+          <div className="min-w-0 leading-tight" data-testid="tv-title">
+            <div className="lp-nopill whitespace-nowrap font-black" style={{ color: '#0B2545', fontSize: tv ? 'clamp(17px, 1.35vw, 26px)' : 19, letterSpacing: '.01em' }}
+              ref={(el) => { if (el) el.style.setProperty('color', '#0B2545', 'important'); }}>Dixon MES Assembly</div>
+            <div className="whitespace-nowrap font-bold text-sky-100" style={{ fontSize: tv ? 'clamp(12px, 0.9vw, 17px)' : 13 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS).replace(/^Dixon MES Assembly /, '')}</div>
+          </div>
         </div>
         {/* 18-12-2026 (plant: "total target aur actual bada bada"): the lines' target so far, the qty made and the achieved % */}
         <div className="flex shrink-0 items-end gap-4" data-testid="tv-totals">
-          {[['Target', tvTgt != null ? nf(tvTgt) : '—', 'tv-total-target'], ['Actual', nf(grand), 'tv-total-actual']].map(([k, v, id]) => (
+          {[...(tvPlan != null ? [['Plan', nf(tvPlan), 'tv-total-plan']] : []), ['Target', tvTgt != null ? nf(tvTgt) : '—', 'tv-total-target'], ['Actual', nf(grand), 'tv-total-actual']].map(([k, v, id]) => (
             <div key={k} className="leading-none" data-testid={id}>
               <div className="text-fs-12 font-bold uppercase tracking-wide text-sky-100">{k}{k === 'Actual' && oldDay ? ` · ${fmtDate(data?.focus)}` : ''}</div>
               <div className="font-mono tabular-nums font-extrabold text-slate-300" style={{ fontSize: tv ? 'clamp(24px, 1.75vw, 34px)' : 26, lineHeight: 1.05 }}>{v}</div>
@@ -510,7 +518,8 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
               targetPph={tc ? pphOf(tc) : null} targetCycle={tc} hourTarget={hourTarget} currentCycle={null} modelCycle={l.backup ? null : runCycleOf(ls.shift, l.running)} run={l.backup ? null : l.running}
               upph={upph} lineId={l.line} shiftEnd={(ls.shift || SHIFT_PLANT)?.end || null} offTimes={[ls.shift?.lunchStart && ls.shift?.lunchEnd ? { start: ls.shift.lunchStart, end: ls.shift.lunchEnd } : null, ...(ls.shift?.breaks || [])].filter((b) => b && b.start && b.end)}
               lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchTotal } : null}
-              dayPlan={(() => { const dp = (asmPlan ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift || SHIFT_PLANT, nowMin: tMin }) : null) || (showNoPlan && planDay && asmRead === planDay ? { none: true, line: l.line } : null); return dp && onlyLines ? { ...dp, bars: true } : dp; })()}
+              dayPlan={(() => { const dp = (asmPlan ? dayPlanOf({ rows: asmPlan.rows, line: l.line, made: l.total, shift: ls.shift || SHIFT_PLANT, nowMin: tMin }) : null) || (showNoPlan && planDay && asmRead === planDay ? { none: true, line: l.line } : null); if (dp && dp.plan > 0 && !l.backup) { const pr = phoneRows.find((x) => String(x.line) === String(l.line)); if (pr) pr.plan = dp.plan; }   // 18-12-2026: the day's plan in the header
+              return dp && onlyLines ? { ...dp, bars: true } : dp; })()}
               hourTargets={hourTargets} hourNoTarget={plan?.noTarget || null} active={live && !l.backup && !oldDay} oldDay={oldDay && !l.backup ? data.focus : null} pickedDay={!!pickDay} lastScanAt={l.lastScan ? String(l.lastScan).slice(11, 16) : null} refreshing={loading} updated={updated} focusDate={l.backup ? (l.day || data.focus) : data.focus} intervalSec={LIVE_MS / 1000} />
             </div>
           );

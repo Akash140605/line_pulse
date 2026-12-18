@@ -149,11 +149,11 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
         <div className={isLive ? "min-w-0 shrink-0" : "min-w-0 flex-1"}>
           {/* 17-12-2026 (plant: "under development andar top par likho"): pages still being built carry a tag beside the title */}
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className={`lp-top-title ${isLive ? 'shrink-0 whitespace-nowrap' : 'truncate'} text-fs-18 font-bold text-dixon-ink`} title={name} style={isLive ? { fontSize: 'clamp(14px, 1.2vw, 19px)' } : undefined}>{base === 'Plant Efficiency' && plants.length === 1 ? <><span className="mr-3">{plants[0]}</span>Plant Efficiency (PE) — Assembly Lines</> : name}</h1>
+            <h1 className={`lp-top-title ${isLive ? 'shrink-0 whitespace-nowrap' : 'truncate'} text-fs-18 font-bold text-dixon-ink`} title={name} style={isLive ? { fontSize: 'clamp(15px, 1.3vw, 20px)' } : undefined}>{isLive ? 'Dixon MES Assembly' : base === 'Plant Efficiency' && plants.length === 1 ? <><span className="mr-3">{plants[0]}</span>Plant Efficiency (PE) — Assembly Lines</> : name}</h1>
             {isLive && <LiveBadge size={12} />}
             {(devOn || DEV_TITLES.has(base.trim().toLowerCase())) && <span data-testid="dev-tag" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
           </div>
-          {isLive ? <div className="mt-0.5 hidden min-w-0 sm:flex" data-testid="live-hdr-sub"><HeaderTotalChip only="sub" /></div> : (
+          {isLive ? <div className="mt-0.5 hidden min-w-0 items-center gap-2 sm:flex" data-testid="live-hdr-sub"><span className="whitespace-nowrap text-fs-13 font-bold text-white">{name.replace(/^Dixon MES Assembly /, '')}</span><HeaderTotalChip only="sub" /></div> : (
           <nav aria-label="Path" className="lp-top-path hidden min-w-0 items-center gap-1.5 truncate sm:flex">
             {path.map((p, i) => (
               <React.Fragment key={`${p}-${i}`}>

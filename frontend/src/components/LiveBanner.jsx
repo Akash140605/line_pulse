@@ -49,15 +49,17 @@ export function LiveBadge({ paused = false, size = 12 }) {
 }
 
 // 18-12-2026: the live page's "All lines" total, shown in the header beside the title (the page sets it, the header shows it)
-let TOTAL = null; let SUB = null; let TGT = null;
+let TOTAL = null; let SUB = null; let TGT = null; let PLAN = null;
 const EV = 'ems:hdr-total';
 /** the page side: puts the total in the header while it is open */
 export function HeaderTotal({ value, sub = null, rows = null }) {
   useEffect(() => {
     // 18-12-2026 (plant: "total target actual bada bada"): the target so far of the lines shown (their cards' Today target)
     const t = value == null || !rows ? null : rows.filter((r) => !r.offline && Number(r.target) > 0).reduce((a, r) => a + Number(r.target), 0);
-    TOTAL = value; SUB = value == null ? null : sub; TGT = t > 0 ? Math.round(t) : null; try { window.dispatchEvent(new Event(EV)); } catch { /* no window */ } });
-  useEffect(() => () => { TOTAL = null; SUB = null; TGT = null; try { window.dispatchEvent(new Event(EV)); } catch { /* no window */ } }, []);
+    TOTAL = value; SUB = value == null ? null : sub; TGT = t > 0 ? Math.round(t) : null;
+    const pl = value == null || !rows ? 0 : rows.filter((r) => !r.offline && Number(r.plan) > 0).reduce((a, r) => a + Number(r.plan), 0);
+    PLAN = pl > 0 ? Math.round(pl) : null; try { window.dispatchEvent(new Event(EV)); } catch { /* no window */ } });
+  useEffect(() => () => { TOTAL = null; SUB = null; TGT = null; PLAN = null; try { window.dispatchEvent(new Event(EV)); } catch { /* no window */ } }, []);
   return null;
 }
 /** the header side */
@@ -70,11 +72,12 @@ export function HeaderTotalChip({ compact = false, only = null }) {
   const pc = pct == null ? null : pct >= 100 ? '#16A34A' : pct >= 85 ? '#D97706' : '#DC2626';
   const box = { display: 'inline-flex', alignItems: 'baseline', gap: 6, whiteSpace: 'nowrap', padding: compact ? '1px 10px' : '2px 14px', borderRadius: 6, background: 'rgba(255,255,255,.12)', border: '1px solid rgba(255,255,255,.28)', color: '#fff' };
   const lab = { fontSize: compact ? 11 : 12, fontWeight: 700, opacity: 0.85, letterSpacing: '.04em', textTransform: 'uppercase' };
-  const num = { fontSize: compact ? 17 : 24, fontWeight: 800, fontVariantNumeric: 'tabular-nums', lineHeight: 1.15 };
+  const num = { fontSize: compact ? 17 : 22, fontWeight: 800, fontVariantNumeric: 'tabular-nums', lineHeight: 1.15 };
   return (
     <span data-testid="hdr-all-lines" className="lp-nopill inline-flex shrink-0 flex-wrap items-center gap-2" style={{ textTransform: 'none', letterSpacing: 'normal' }}>
-      <span style={box} data-testid="hdr-target"><span style={lab}>Target</span><b style={num}>{TGT != null ? TGT.toLocaleString('en-IN') : '—'}</b></span>
-      <span style={box} data-testid="hdr-actual"><span style={lab}>Actual</span><b style={num}>{Number(TOTAL).toLocaleString('en-IN')}</b></span>
+      {/* 18-12-2026 (plant: "plan bhi ek box mein, target / actual"): the day's plan, then target so far / actual */}
+      {PLAN != null && <span style={box} data-testid="hdr-plan"><span style={lab}>Plan</span><b style={num}>{PLAN.toLocaleString('en-IN')}</b></span>}
+      <span style={box} data-testid="hdr-target"><span style={lab}>Target / Actual</span><b style={num}>{TGT != null ? TGT.toLocaleString('en-IN') : '—'}<span style={{ opacity: 0.6, margin: '0 6px' }}>/</span>{Number(TOTAL).toLocaleString('en-IN')}</b></span>
       {pct != null && <span style={{ ...box, background: pc, borderColor: pc }} data-testid="hdr-ach"><b style={num}>{pct.toFixed(1)}%</b></span>}
       {SUB && compact && <span data-testid="live-day-hour-hdr" style={{ fontSize: compact ? 12 : 13, fontWeight: 600, color: '#fff', opacity: 0.85 }}>{SUB}</span>}
     </span>

@@ -49,22 +49,24 @@ export function PlStrip({ pl }) {
 
 /** 18-12-2026: the same figures in one line — for the head of a line card */
 export function PlInline({ pl }) {
+  // 18-12-2026 (plant: "badi badi, barabar hisse mein, center mein"): four equal boxes, label over a big figure, centred
   const n0 = (v) => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString('en-IN'));
   const n2 = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2));
   const tone = (t, a) => (t > 0 && a != null ? (a >= t ? '#15803D' : a >= t * 0.9 ? '#B45309' : '#C00000') : '#111');
+  const big = { fontSize: 18, fontWeight: 800, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' };
   const cell = (k, label, body) => (
-    <span key={k} data-testid={`pli-${k}`} style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 5, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', background: '#fff', border: '1px solid #D4D4D4', borderRadius: 4, padding: '2px 8px' }}>
-      <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: '#5B6B7F' }}>{label}</span><span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4 }}>{body}</span>
+    <span key={k} data-testid={`pli-${k}`} title={k === 'uph' || k === 'upph' ? `${label}: actual / target` : label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', background: '#fff', border: '1px solid #D4D4D4', borderRadius: 6, padding: '3px 8px', textAlign: 'center' }}>
+      <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: '#5B6B7F' }}>{label}</span>
+      <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4 }}>{body}</span>
     </span>
   );
-  const b = (v, c) => <b style={{ fontSize: 14, fontWeight: 800, color: c, fontVariantNumeric: 'tabular-nums' }}>{v}</b>;
-  const t = (v) => <span style={{ fontSize: 12, fontWeight: 600, color: '#666', fontVariantNumeric: 'tabular-nums' }}>/ {v}</span>;
+  const t = (v) => <span style={{ fontSize: 12.5, fontWeight: 600, color: '#666', fontVariantNumeric: 'tabular-nums' }}>/ {v}</span>;
   return (
-    <span className="lp-nopill min-w-0 flex-1" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }} data-testid="line-pl-inline">
-      {cell('pl', 'P&L', <b style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}><PlText v={pl.total} /></b>)}
-      {cell('uph', 'UPH', <>{b(n0(pl.achUph), tone(pl.tgtUph, pl.achUph))}{t(n0(pl.tgtUph))}</>)}
-      {cell('upph', 'UPPH', <>{b(n2(pl.achUpph), tone(pl.tgtUpph, pl.achUpph))}{t(n2(pl.tgtUpph))}</>)}
-      {cell('mp', 'M/P', b(n0(pl.mp), '#111'))}
+    <span className="lp-nopill min-w-0 flex-1" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }} data-testid="line-pl-inline">
+      {cell('pl', 'P&L', <b style={big}><PlText v={pl.total} short /></b>)}
+      {cell('uph', 'UPH', <><b style={{ ...big, color: tone(pl.tgtUph, pl.achUph) }}>{n0(pl.achUph)}</b>{t(n0(pl.tgtUph))}</>)}
+      {cell('upph', 'UPPH', <><b style={{ ...big, color: tone(pl.tgtUpph, pl.achUpph) }}>{n2(pl.achUpph)}</b>{t(n2(pl.tgtUpph))}</>)}
+      {cell('mp', 'Manpower', <b style={{ ...big, color: '#111' }}>{n0(pl.mp)}</b>)}
     </span>
   );
 }

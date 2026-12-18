@@ -348,7 +348,7 @@ function LineCard({ line, t, onOpen, onDetails, onFactor = null, pl = null }) {
         <button type="button" onClick={onOpen} className="lp-linepill min-w-0 truncate text-mes-title font-bold leading-tight hover:opacity-90" title="Performance · reasons for the loss">Line {line}</button>
         {/* 18-12-2026 (plant: "upar wali patti mein UPH, UPPH target / actual aur P&L"): the line's figures in its head */}
         {pl && <PlInline pl={pl} />}
-        <button type="button" onClick={onOpen} title="OLE — open the details" className="ml-auto shrink-0 rounded-[3px] px-2 py-0.5 text-mes-body font-extrabold leading-none tabular-nums hover:ring-1 hover:ring-current" style={{ background: `${c}26`, color: c }}>OLE {pc1(t.ole)}</button>
+        {!pl && <button type="button" onClick={onOpen} title="OLE — open the details" className="ml-auto shrink-0 rounded-[3px] px-2 py-0.5 text-mes-body font-extrabold leading-none tabular-nums hover:ring-1 hover:ring-current" style={{ background: `${c}26`, color: c }}>OLE {pc1(t.ole)}</button>}
       </div>
       <div className="grid grid-cols-1 gap-px bg-[#D4D4D4] sm:grid-cols-[minmax(0,0.7fr)_repeat(3,minmax(0,1fr))]">
         <button type="button" onClick={onOpen} className="flex flex-col items-center justify-center gap-1 bg-white px-2 py-2 hover:bg-[#EAF2FB]/40" aria-label={`Line ${line} — performance by model`}>

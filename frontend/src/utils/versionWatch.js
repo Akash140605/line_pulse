@@ -13,6 +13,7 @@ export function watchVersion({ everyMs = 2 * 60 * 1000 } = {}) {
   const built = window.__LP_BUILD__ || null;
   const url = built ? 'version.json' : '/dist/version.json';
   let base = built;
+  let tvBase = null;   // 18-12-2026: the TV refresh id first seen (version.json "tvReload")
   let shown = false;
   let lastUse = Date.now();
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, () => { lastUse = Date.now(); }, { passive: true, capture: true });
@@ -42,6 +43,12 @@ export function watchVersion({ everyMs = 2 * 60 * 1000 } = {}) {
             if (seen && seen !== j.build && clearCaches() > 0 && !isTv()) { window.location.reload(); return; }
           }
         } else fresh = j.build !== base;
+        // 18-12-2026 (plant: "TV par sabko update karke refresh kar do"): a TV still never reloads for a new version by
+        // itself — only when the admin's deploy changes "tvReload" in version.json (one reload, on purpose)
+        if (tv && j.tvReload) {
+          if (tvBase == null) tvBase = String(j.tvReload);
+          else if (String(j.tvReload) !== tvBase) { clearCaches(); window.location.reload(); return; }
+        }
       }
     } catch { /* offline for a moment, or no version file: try again next time */ }
     // 12-12-2026 (plant: "TV to bilkul reload nahi karni hai, dikkat ho jaati hai"): a TV screen never reloads by itself —
@@ -52,6 +59,6 @@ export function watchVersion({ everyMs = 2 * 60 * 1000 } = {}) {
     // a new version: the numbers kept from the old one go first (they would show old targets until they expire)
     if (idle && !typing) { clearCaches(); window.location.reload(); } else bar();
   };
-  if (!built) check();   // dev server: the id of the code just loaded
+  check();   // the id of the code just loaded (dist: the TV refresh id too)
   setInterval(check, everyMs);
 }

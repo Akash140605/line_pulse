@@ -70,17 +70,35 @@ export function HeaderTotalChip({ compact = false, only = null }) {
   if (only === 'sub') return SUB ? <span data-testid="live-day-hour-hdr" style={{ fontSize: 12, fontWeight: 600, color: '#fff', opacity: 0.85, whiteSpace: 'nowrap' }}>{SUB}</span> : null;
   const pct = TGT > 0 ? (TOTAL / TGT) * 100 : null;
   const pc = pct == null ? null : pct >= 100 ? '#16A34A' : pct >= 85 ? '#D97706' : '#DC2626';
-  const box = { display: 'inline-flex', alignItems: 'baseline', gap: 6, whiteSpace: 'nowrap', padding: compact ? '1px 10px' : '2px 14px', borderRadius: 6, background: 'rgba(255,255,255,.12)', border: '1px solid rgba(255,255,255,.28)', color: '#fff' };
-  const lab = { fontSize: compact ? 11 : 12, fontWeight: 700, opacity: 0.85, letterSpacing: '.04em', textTransform: 'uppercase' };
-  const num = { fontSize: compact ? 17 : 22, fontWeight: 800, fontVariantNumeric: 'tabular-nums', lineHeight: 1.15 };
+  // 18-12-2026 (plant: "isko bhi TV wale ke according"): Plan · Target · Actual · Achieved — equal boxes, label over a counting number
+  const cells = [...(PLAN != null ? [['Plan', PLAN, 0, 'hdr-plan']] : []), ['Target', TGT, 0, 'hdr-target'], ['Actual', TOTAL, 0, 'hdr-actual'], ['Achieved', pct, 1, 'hdr-ach']];
   return (
-    <span data-testid="hdr-all-lines" className="lp-nopill inline-flex shrink-0 flex-wrap items-center gap-2" style={{ textTransform: 'none', letterSpacing: 'normal' }}>
-      {/* 18-12-2026 (plant: "plan bhi ek box mein, target / actual"): the day's plan, then target so far / actual */}
-      {PLAN != null && <span style={box} data-testid="hdr-plan"><span style={lab}>Plan</span><b style={num}>{PLAN.toLocaleString('en-IN')}</b></span>}
-      <span style={box} data-testid="hdr-target"><span style={lab}>Target / Actual</span><b style={num}>{TGT != null ? TGT.toLocaleString('en-IN') : '—'}<span style={{ opacity: 0.6, margin: '0 6px' }}>/</span>{Number(TOTAL).toLocaleString('en-IN')}</b></span>
-      {pct != null && <span style={{ ...box, background: pc, borderColor: pc }} data-testid="hdr-ach"><b style={num}>{pct.toFixed(1)}%</b></span>}
-      {SUB && compact && <span data-testid="live-day-hour-hdr" style={{ fontSize: compact ? 12 : 13, fontWeight: 600, color: '#fff', opacity: 0.85 }}>{SUB}</span>}
+    <span data-testid="hdr-all-lines" className="lp-nopill" style={{ display: 'grid', gridTemplateColumns: `repeat(${cells.length}, minmax(${compact ? 80 : 104}px, 1fr))`, gap: 6, textTransform: 'none', letterSpacing: 'normal' }}>
+      {cells.map(([k, v, dec, id]) => (
+        <span key={k} data-testid={id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2px 10px', borderRadius: 8, color: '#fff',
+          background: k === 'Achieved' && pc ? pc : 'rgba(255,255,255,.10)', border: `1px solid ${k === 'Achieved' && pc ? pc : 'rgba(255,255,255,.28)'}` }}>
+          <span style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.9, letterSpacing: '.05em', textTransform: 'uppercase', lineHeight: 1.2 }}>{k}</span>
+          <b style={{ fontSize: compact ? 16 : 20, fontWeight: 800, fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>{v == null ? '—' : <Count value={v} dec={dec} suffix={dec ? '%' : ''} />}</b>
+        </span>
+      ))}
     </span>
   );
 }
+
+/** a number that counts to its new value (~0.7 s) */
+function Count({ value, dec = 0, suffix = '' }) {
+  const [shown, setShown] = useState(value);
+  const from = React.useRef(value);
+  useEffect(() => {
+    const a = Number(from.current) || 0, b = Number(value) || 0;
+    if (a === b) { setShown(b); return undefined; }
+    const t0 = performance.now(); let raf = 0;
+    const step = (t) => { const k = Math.min(1, (t - t0) / 700); setShown(a + (b - a) * (1 - (1 - k) ** 3)); if (k < 1) raf = requestAnimationFrame(step); else from.current = b; };
+    raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); from.current = b; };
+  }, [value]);
+  const n = Number(shown) || 0;
+  return <>{dec ? n.toFixed(dec) : Math.round(n).toLocaleString('en-IN')}{suffix}</>;
+}
+
 

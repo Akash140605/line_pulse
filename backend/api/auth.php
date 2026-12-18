@@ -82,7 +82,7 @@ try {
         // 20-11-2026: every login (and every failed one) goes to the activity log — never the password (lib/activity.php)
         $user = strtolower(trim((string)($body['user'] ?? '')));
         sec_check(null, $user);                                    // a login locked to its PCs cannot log in elsewhere
-        if (auth_throttled($ip)) { activity_login_fail($user, 'throttled', (store_file_read('users')['users'] ?? [])[$user] ?? null); auth_fail(429, 'Too many wrong passwords. Wait 10 minutes and try again.'); }
+        if (auth_throttled($ip)) { activity_login_fail($user, 'throttled', (store_file_read('users')['users'] ?? [])[$user] ?? null); auth_fail(429, 'Too many wrong passwords. Wait 30 seconds and try again.'); }
         $pass = (string)($body['pass'] ?? '');
         $u = auth_data()['users'][$user] ?? null;
         if (!$u || !password_verify($pass, (string)$u['hash'])) {

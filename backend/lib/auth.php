@@ -34,7 +34,7 @@ const AUTH_TTL_TV = 365 * 24 * 3600;     // 16-12-2026 (plant: "TV me ek bar log
 function auth_ttl_for(string $role): int { return $role === 'tv' ? AUTH_TTL_TV : AUTH_TTL; }
 const AUTH_TV_TTL = 5 * 365 * 24 * 3600; // old TV links (key in the address) were made for 5 years — refused since 16-11-2026 (every screen logs in)
 const AUTH_MAX_FAILS = 8;                // wrong passwords per IP …
-const AUTH_FAIL_WINDOW = 600;            // … within 10 minutes → wait
+const AUTH_FAIL_WINDOW = 30;             // … within 30 seconds → wait 30 s (18-12-2026, plant: "10 minute ka wait hata do")
 
 function auth_b64(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
 function auth_unb64(string $s): string { return (string)base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4)); }

@@ -246,7 +246,9 @@ export const FOLDER_DEFAULT = [
   { name: 'Availability', ids: ['adash', 'olea', 'idleday', 'lossan', 'losses'] },
   { name: 'Performance', ids: ['pdash', 'olep', 'ctmodel', 'hourly', 'analysis', 'distribution', 'stdcycle', 'control', 'trends'] },
   { name: 'Quality', ids: ['qdash', 'oleq', 'rca', 'capadash', 'capaday', 'capatrack', 'capamonth', 'fpaaudit', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection'] },
-  { name: 'KPI', ids: ['kpiall', 'maint', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'escdash', 'kpisetup', 'escsetup'] },
+  { name: 'KPI', ids: ['kpiall', 'maint', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'kpisetup'] },
+  // 18-12-2026 (plant: "escalation ko alag page banao"): the breakdown escalation pages in their own folder
+  { name: 'Escalation', ids: ['escdash', 'escsetup'] },
   // 15-12-2026 (plant: "manpower ka ek main bana kar usme manpower se related daal do"): the manpower pages in their own folder
   { name: 'Manpower', ids: ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff'] },
   // 16-12-2026 (plant: "budget ka ek main tab bnao or uske sub tab"): Budget & Expenses in its own folder
@@ -279,8 +281,15 @@ export function normalizeFolders(list, v = 2) {
     const k = rest.findIndex((f) => String(f?.name || '').trim().toLowerCase() === 'manpower');
     src = k >= 0 ? [...rest.slice(0, k + 1), { name: 'Budget', ids: [...BD_FOLDER] }, ...rest.slice(k + 1)] : [...rest, { name: 'Budget', ids: [...BD_FOLDER] }];
   }
+  // 18-12-2026 (once, folders saved before): the escalation pages move into a new folder "Escalation" after the KPI folder
+  if (src !== FOLDER_DEFAULT && !src.some((f) => String(f?.name || '').trim().toLowerCase() === 'escalation')) {
+    const ESC = ['escdash', 'escsetup'];
+    const rest = src.map((f) => ({ ...f, ids: (Array.isArray(f?.ids) ? f.ids : []).filter((id) => !ESC.includes(id)) }));
+    const k = rest.findIndex((f) => String(f?.name || '').trim().toLowerCase() === 'kpi');
+    src = k >= 0 ? [...rest.slice(0, k + 1), { name: 'Escalation', ids: [...ESC] }, ...rest.slice(k + 1)] : [...rest, { name: 'Escalation', ids: [...ESC] }];
+  }
   const seen = new Set(), names = new Set(), out = [];
-  for (const [i, f] of src.slice(0, 12).entries()) {
+  for (const [i, f] of src.slice(0, 16).entries()) {
     let name = text(f?.name, 24, `Folder ${i + 1}`);   // a name left empty: "Folder N" (the folder and its pages stay)
     if (names.has(name.toLowerCase())) continue; names.add(name.toLowerCase());
     const ids = (Array.isArray(f?.ids) ? f.ids : []).map(String).filter((id) => FOLDER_IDS.includes(id) && !seen.has(id));
@@ -294,7 +303,7 @@ export function normalizeFolders(list, v = 2) {
     const std = FOLDER_DEFAULT.find((f) => f.ids.includes(id))?.name;
     let f = out.find((x) => x.name === std);
     // 05-12-2026: the KPI pages get their own folder "KPI" in folders saved before it existed (when there is room)
-    if (!f && (std === 'KPI' || std === 'Traceability' || std === 'Manpower' || std === 'Budget') && out.length < 12) { f = { name: std, ids: [] }; out.push(f); }   // 08-12-2026: Traceability too
+    if (!f && (std === 'KPI' || std === 'Traceability' || std === 'Manpower' || std === 'Budget' || std === 'Escalation') && out.length < 16) { f = { name: std, ids: [] }; out.push(f); }   // 08-12-2026: Traceability too
     // 17-12-2026: a new page goes beside its neighbours of the standard folder (Daily CAPA dashboard before Daily CAPA)
     const tgt = f || last;
     const sf = FOLDER_DEFAULT.find((x) => x.name === std);

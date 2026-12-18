@@ -12,10 +12,10 @@ export const KPI_AREAS = [
   ['kpiman', 'Manpower', Users], ['kpimnt', 'Maintenance', Wrench], ['kpisap', 'SAP / compliance', Database],
 ];
 export const KPI_SYSTEMS = [
-  ['maint', 'Maintenance dashboard', Wrench], ['mntsys', 'Maintenance system', Wrench], ['escdash', 'Breakdown escalation', Siren], ['mpwsys', 'Manpower system', Users],
+  ['maint', 'Maintenance dashboard', Wrench], ['mntsys', 'Maintenance system', Wrench], ['mpwsys', 'Manpower system', Users],
   ['mphub', 'Manpower', Users], ['mpstation', 'Man / Station', UserCheck], ['labourcost', 'Labour cost / unit', IndianRupee],   // 14-12-2026
 ];
-export const KPI_SETUPS = [['kpisetup', 'KPI setup', Settings2], ['escsetup', 'Escalation matrix', Siren]];
+export const KPI_SETUPS = [['kpisetup', 'KPI setup', Settings2]];   // 18-12-2026: the escalation pages are their own folder
 /** the pages that live inside the KPI tab (not in the menu of their own) */
 // 14-12-2026 (plant: "manpower ka kuch nhi aaya"): the manpower pages also stay in the menu (KPI folder) and its search
 export const KPI_NAV = new Set([...KPI_AREAS, ...KPI_SYSTEMS, ...KPI_SETUPS].map(([id]) => id));   // pages that show the KPI bar

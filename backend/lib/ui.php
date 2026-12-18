@@ -21,7 +21,8 @@ const UI_FOLDER_DEFAULT = [
     ['name' => 'Availability', 'ids' => ['adash', 'olea', 'idleday', 'lossan', 'losses']],
     ['name' => 'Performance', 'ids' => ['pdash', 'olep', 'ctmodel', 'hourly', 'analysis', 'distribution', 'stdcycle', 'control', 'trends']],
     ['name' => 'Quality', 'ids' => ['qdash', 'oleq', 'rca', 'capadash', 'capaday', 'capatrack', 'capamonth', 'fpaaudit', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection']],
-    ['name' => 'KPI', 'ids' => ['kpiall', 'maint', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'escdash', 'kpisetup', 'escsetup']],   // 05-12-2026: the 38 KPIs of the plant's list, by area
+    ['name' => 'KPI', 'ids' => ['kpiall', 'maint', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'kpisetup']],
+    ['name' => 'Escalation', 'ids' => ['escdash', 'escsetup']],   // 18-12-2026: the escalation pages in their own folder   // 05-12-2026: the 38 KPIs of the plant's list, by area
     // 15-12-2026: the manpower pages in their own folder
     ['name' => 'Manpower', 'ids' => ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff']],
     ['name' => 'Budget', 'ids' => ['bdlive', 'bdentry', 'budget']],   // 16-12-2026: Budget & Expenses — plan, supervisors' daily manpower, budget vs actual
@@ -232,7 +233,7 @@ function ui_folders($list, int $v = 2): array
         }
     }
     $seen = []; $names = []; $out = [];
-    foreach (array_slice(array_values($src), 0, 12) as $i => $f) {
+    foreach (array_slice(array_values($src), 0, 16) as $i => $f) {
         if (!is_array($f)) continue;
         $name = ui_text($f['name'] ?? '', 24, 'Folder ' . ($i + 1));   // a name left empty: "Folder N"
         if (isset($names[strtolower($name)])) continue;
@@ -253,7 +254,7 @@ function ui_folders($list, int $v = 2): array
         $std = ''; foreach (UI_FOLDER_DEFAULT as $f) if (in_array($id, $f['ids'], true)) { $std = $f['name']; break; }
         $k = -1; foreach ($out as $i => $f) if ($f['name'] === $std) { $k = $i; break; }
         // 05-12-2026: the KPI pages get their own folder "KPI" in folders saved before it existed (when there is room)
-        if ($k < 0 && ($std === 'KPI' || $std === 'Traceability' || $std === 'Manpower' || $std === 'Budget') && count($out) < 12) { $out[] = ['name' => $std, 'ids' => []]; $k = count($out) - 1; }   // 08-12-2026: Traceability too
+        if ($k < 0 && ($std === 'KPI' || $std === 'Traceability' || $std === 'Manpower' || $std === 'Budget' || $std === 'Escalation') && count($out) < 16) { $out[] = ['name' => $std, 'ids' => []]; $k = count($out) - 1; }   // 08-12-2026: Traceability too
         if ($k < 0) $k = $last;
         // 17-12-2026: a new page goes beside its neighbours of the standard folder (Daily CAPA dashboard before Daily CAPA)
         $at = -1;

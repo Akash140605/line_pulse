@@ -80,9 +80,8 @@ export default function EscChart({ levels = [], types = [], told = null, current
                         paddingTop: compact ? 4 : 7, paddingBottom: compact ? 4 : 7, boxShadow: l.level === top ? '0 0 0 4px #FFF8F1' : undefined }}>
                       <p className="text-fs-14 font-extrabold leading-tight text-slate-900">{b.role}</p>
                       {(b.name || b.phone) && <p className="text-fs-12 font-semibold text-slate-600">{[b.name, b.phone].filter(Boolean).join(' · ')}</p>}
-                      {who && (who.fallback
-                        ? <p className="text-fs-11 font-bold text-amber-700" title="No login has this position yet — the admin gets it">→ {who.people.map((p) => p.display).join(', ') || 'Admin'} · no login yet</p>
-                        : <p className="text-fs-12 font-bold text-blue-800">{who.people.map((p) => (p.phone ? `${p.display} · ${p.phone}` : p.display)).join(', ')}</p>)}
+                      {/* 18-12-2026 (plant: "admin · no login yet mat dikhao"): only the real people of a role */}
+                      {who && !who.fallback && who.people.length > 0 && <p className="text-fs-12 font-bold text-blue-800">{who.people.map((p) => (p.phone ? `${p.display} · ${p.phone}` : p.display)).join(', ')}</p>}
                     </div>
                   );
                 })}

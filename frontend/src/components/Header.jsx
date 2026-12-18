@@ -116,7 +116,7 @@ function StatusBar({ title }) {
 }
 
 // 17-12-2026: pages still under development (their menu names)
-const DEV_TITLES = new Set(['fpa / lpa audit', 'skill compliance', 'coe skill compliance', 'escalation matrix']);
+const DEV_TITLES = new Set(['fpa / lpa audit', 'skill compliance', 'coe skill compliance', 'escalation matrix', 'breakdown escalation']);
 
 /** a page can ask for the "Under development" tag beside its title (event 'ems:dev-tag', detail true / false) */
 export const setDevTag = (on) => { try { window.dispatchEvent(new CustomEvent('ems:dev-tag', { detail: !!on })); } catch { /* old browser */ } };

@@ -437,6 +437,9 @@ export const api = {
   saveOlePlan: (p) => post('ole.php', {}, { action: 'plan', ...p }),
   // 30-11-2026: ₹ per reworked piece (Loss in ₹) — read by admin and management, saved by the admin
   oleCost: (opts) => get('ole.php', { cost: 1 }, { noCache: true, ...opts }),
+  // 18-12-2026: Dixon AI — a question about the numbers of the page, answered by the plant's own small model (api/ai.php)
+  aiAsk: (question, context) => post('ai.php', {}, { question, context }),
+  aiStatus: () => get('ai.php', {}, { noCache: true }),
   saveOleCost: (c) => post('ole.php', {}, { action: 'cost', ...(c && typeof c === 'object' ? c : { rework: c }) }),
   /** RCA of losses (one reason of one kind on one line and day): admin or a login of that department. */
   saveRca: (items) => post('ole.php', {}, { action: 'rca', items }),

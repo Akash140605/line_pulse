@@ -42,6 +42,64 @@ function Card({ title, children, right = null }) {
   );
 }
 
+/** the numbers of the page, short, for the model */
+function contextOf(S, period) {
+  const r1 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 1000) / 10);
+  const L = S.lines.map((x) => ({ line: x.line, plan: x.plan, target: x.target, actual: x.qty, achievedPct: r1(x.ach), pePct: r1(x.ole), availabilityPct: r1(x.A), performancePct: r1(x.P), qualityPct: r1(x.Q),
+    plannedH: x.planned ? +(x.planned / 60).toFixed(1) : 0, runH: x.run ? +(x.run / 60).toFixed(1) : 0, idleH: x.idle ? +(x.idle / 60).toFixed(1) : 0, stops: x.stops, topIdleReason: x.topReason,
+    cycleActS: x.act ? +x.act.toFixed(2) : null, cycleStdS: x.std ? +x.std.toFixed(2) : null, rework: x.rework, fpyPct: x.fpy == null ? null : +(x.fpy * 100).toFixed(2),
+    upph: x.achUpph != null ? +x.achUpph.toFixed(2) : null, upphTarget: x.tgtUpph != null ? +x.tgtUpph.toFixed(2) : null, pnlRupees: x.pl != null ? Math.round(x.pl) : null,
+    hours: Object.fromEntries(Object.entries(S.hours.get(x.line) || {}).map(([h, o]) => [String(h).padStart(2, '0'), { actual: o.qty, plan: Math.round(o.plan) }])) }));
+  const T = S.total;
+  return JSON.stringify({ period, lines: L,
+    allLines: { plan: T.plan, target: T.target, actual: T.qty, achievedPct: r1(T.ach), pePct: r1(T.ole), availabilityPct: r1(T.A), performancePct: r1(T.P), qualityPct: r1(T.Q), idleH: +(T.idle / 60).toFixed(1), rework: T.rework, pnlRupees: T.pl != null ? Math.round(T.pl) : null },
+    topIdleReasons: S.reasons.map((r) => ({ reason: r.name, dept: r.dept, minutes: Math.round(r.min), lines: r.lines })),
+    topDefects: S.defects.map((d) => ({ defect: d.name, qty: d.qty, lines: [...d.lines] })),
+    slowestModels: S.slow.map((m) => ({ model: m.model, line: m.line, cycleActS: m.act ? +m.act.toFixed(2) : null, cycleStdS: m.std ? +m.std.toFixed(2) : null, lostMin: Math.round(m.lostMin || 0) })) });
+}
+
+const QUICK = ['Kal ka poora analysis do', 'Kaunsi line sabse peeche rahi aur kyun?', 'Sabse bada loss kahan hua?', 'Kal ke top 3 action kya hon?', 'Quality issues kya rahe?'];
+
+function AskBox({ S, period }) {
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [log, setLog] = useState([]);   // [{ q, a, ms, err }]
+  const ask = async (text) => {
+    const t = String(text || '').trim(); if (!t || busy) return;
+    setBusy(true); setQ('');
+    try {
+      const j = await api.aiAsk(t, contextOf(S, period));
+      setLog((l) => [{ q: t, a: j.answer, ms: j.ms }, ...l].slice(0, 6));
+    } catch (e) { setLog((l) => [{ q: t, err: e.message || String(e) }, ...l].slice(0, 6)); }
+    setBusy(false);
+  };
+  return (
+    <section className="flex flex-col gap-2 rounded-xl bg-white p-3 shadow-sm" style={{ border: '1px solid #CBD5E1' }} data-testid="ai-ask">
+      <div className="flex flex-wrap items-center gap-2">
+        <Sparkles size={16} style={{ color: '#1F4E8C' }} aria-hidden />
+        <b className="text-fs-14" style={{ color: NAVY }}>Ask Dixon AI</b>
+        <span className="text-fs-12 text-slate-500">answers from these numbers only · the plant's own model on the server</span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {QUICK.map((x) => <button key={x} type="button" disabled={busy} onClick={() => ask(x)} className="rounded-full px-3 py-1 text-fs-12 font-semibold disabled:opacity-50" style={{ border: '1px solid #BFD3EE', background: '#EEF4FC', color: NAVY }}>{x}</button>)}
+      </div>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Line 4 kal peeche kyun rahi?" maxLength={300} disabled={busy}
+          className="h-10 min-w-0 flex-1 rounded-md border border-slate-300 px-3 text-fs-14" aria-label="Question for Dixon AI" />
+        <button type="submit" disabled={busy || !q.trim()} className="h-10 rounded-md px-4 text-fs-14 font-bold text-white disabled:opacity-50" style={{ background: 'linear-gradient(90deg,#0B2545,#1F4E8C)' }}>{busy ? 'Thinking…' : 'Ask'}</button>
+      </form>
+      {busy && <p className="text-fs-12 font-semibold" style={{ color: '#1F4E8C' }}>Dixon AI is reading the numbers… (10–40 s on the plant's server)</p>}
+      {log.map((x, i) => (
+        <div key={i} className="rounded-lg p-3" style={{ background: x.err ? '#FEF2F2' : '#F7F9FC', border: `1px solid ${x.err ? '#FECACA' : '#E2E8F0'}` }} data-testid="ai-answer">
+          <div className="mb-1 text-fs-13 font-bold" style={{ color: NAVY }}>Q: {x.q}</div>
+          {x.err ? <div className="text-fs-13" style={{ color: BAD }}>{x.err}</div>
+            : <div className="whitespace-pre-wrap text-fs-14 text-slate-800">{x.a}</div>}
+          {x.ms ? <div className="mt-1 text-fs-11 text-slate-400">{(x.ms / 1000).toFixed(1)} s</div> : null}
+        </div>))}
+    </section>
+  );
+}
+
 export default function DixonAiLines() {
   const ALL = useOleLines();
   const today = serverToday();
@@ -165,6 +223,7 @@ export default function DixonAiLines() {
           </>)}
         </div>
       </div>
+      {S && <AskBox S={S} period={periodText} />}
       {!S ? <p className="rounded-xl bg-white py-8 text-center text-fs-14 text-slate-500">Reading the numbers…</p> : (<>
         <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(118px, 1fr))' }} data-testid="ai-tiles">
           {tiles.map(([k, v, c]) => (

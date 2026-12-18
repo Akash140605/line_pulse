@@ -9,7 +9,7 @@ export function liveTitle(ids) {
   const n = [...new Set((ids || []).map(String))].sort((a, b) => Number(a) - Number(b));
   if (!n.length) return 'Dixon MES Assembly Lines';
   if (n.length === 1) return `Dixon MES Assembly Line ${n[0]}`;
-  return `Dixon MES Assembly ${n.slice(0, -1).map((x) => `Line ${x}`).join(', ')} & Line ${n[n.length - 1]}`;   // 18-12-2026: "& Line 4"
+  return `Dixon MES Assembly ${n.map((x) => `Line ${x}`).join(', ')}`;   // 18-12-2026: no "&" (plant)   // 18-12-2026: "& Line 4"
 }
 
 const CSS = `
@@ -46,12 +46,15 @@ export function LiveBadge({ paused = false, size = 12 }) {
 }
 
 // 18-12-2026: the live page's "All lines" total, shown in the header beside the title (the page sets it, the header shows it)
-let TOTAL = null; let SUB = null;
+let TOTAL = null; let SUB = null; let TGT = null;
 const EV = 'ems:hdr-total';
 /** the page side: puts the total in the header while it is open */
-export function HeaderTotal({ value, sub = null }) {
-  useEffect(() => { TOTAL = value; SUB = value == null ? null : sub; try { window.dispatchEvent(new Event(EV)); } catch { /* no window */ } }, [value, sub]);
-  useEffect(() => () => { TOTAL = null; SUB = null; try { window.dispatchEvent(new Event(EV)); } catch { /* no window */ } }, []);
+export function HeaderTotal({ value, sub = null, rows = null }) {
+  useEffect(() => {
+    // 18-12-2026 (plant: "total target actual bada bada"): the target so far of the lines shown (their cards' Today target)
+    const t = value == null || !rows ? null : rows.filter((r) => !r.offline && Number(r.target) > 0).reduce((a, r) => a + Number(r.target), 0);
+    TOTAL = value; SUB = value == null ? null : sub; TGT = t > 0 ? Math.round(t) : null; try { window.dispatchEvent(new Event(EV)); } catch { /* no window */ } });
+  useEffect(() => () => { TOTAL = null; SUB = null; TGT = null; try { window.dispatchEvent(new Event(EV)); } catch { /* no window */ } }, []);
   return null;
 }
 /** the header side */
@@ -59,11 +62,18 @@ export function HeaderTotalChip({ compact = false }) {
   const [, set] = useState(0);
   useEffect(() => { const f = () => set((x) => x + 1); window.addEventListener(EV, f); return () => window.removeEventListener(EV, f); }, []);
   if (TOTAL == null) return null;
+  const pct = TGT > 0 ? (TOTAL / TGT) * 100 : null;
+  const pc = pct == null ? null : pct >= 100 ? '#16A34A' : pct >= 85 ? '#D97706' : '#DC2626';
+  const box = { display: 'inline-flex', alignItems: 'baseline', gap: 6, whiteSpace: 'nowrap', padding: compact ? '1px 10px' : '3px 12px', borderRadius: 6, background: 'rgba(255,255,255,.12)', border: '1px solid rgba(255,255,255,.28)', color: '#fff' };
+  const lab = { fontSize: compact ? 11 : 12, fontWeight: 700, opacity: 0.85, letterSpacing: '.04em', textTransform: 'uppercase' };
+  const num = { fontSize: compact ? 17 : 20, fontWeight: 800, fontVariantNumeric: 'tabular-nums', lineHeight: 1.15 };
   return (
-    <span data-testid="hdr-all-lines" className="lp-nopill inline-flex shrink-0 items-baseline gap-1.5 whitespace-nowrap rounded-md px-2 py-0" style={{ background: 'rgba(255,255,255,.14)', border: '1px solid rgba(255,255,255,.3)', color: '#fff', lineHeight: 1.35 }}>
-      <span style={{ fontSize: compact ? 10.5 : 12, fontWeight: 700, opacity: 0.85 }}>All lines</span>
-      <b style={{ fontSize: compact ? 13 : 17, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{Number(TOTAL).toLocaleString('en-IN')}</b>
-      {SUB && <span data-testid="live-day-hour-hdr" style={{ fontSize: compact ? 10.5 : 12, fontWeight: 600, opacity: 0.85, marginLeft: 6, paddingLeft: 8, borderLeft: '1px solid rgba(255,255,255,.35)' }}>{SUB}</span>}
+    <span data-testid="hdr-all-lines" className="lp-nopill inline-flex shrink-0 flex-wrap items-center gap-2" style={{ textTransform: 'none', letterSpacing: 'normal' }}>
+      <span style={box} data-testid="hdr-target"><span style={lab}>Target</span><b style={num}>{TGT != null ? TGT.toLocaleString('en-IN') : '—'}</b></span>
+      <span style={box} data-testid="hdr-actual"><span style={lab}>Actual</span><b style={num}>{Number(TOTAL).toLocaleString('en-IN')}</b></span>
+      {pct != null && <span style={{ ...box, background: pc, borderColor: pc }} data-testid="hdr-ach"><b style={num}>{pct.toFixed(1)}%</b></span>}
+      {SUB && <span data-testid="live-day-hour-hdr" style={{ fontSize: compact ? 12 : 13, fontWeight: 600, color: '#fff', opacity: 0.85 }}>{SUB}</span>}
     </span>
   );
 }
+

@@ -101,6 +101,15 @@ export function OfflineToday({ l, tv, accent = '#64748B', noPlan = false }) {
 }
 
 /** 09-12-2026: the admin's day pick on the overview — Today (live) · Yesterday · any earlier date */
+/** 18-12-2026: after the cards are drawn, their Today target summed (the TV bar shows it big) */
+function TgtSync({ rows, set }) {
+  useEffect(() => {
+    const t = rows.filter((r) => !r.offline && Number(r.target) > 0).reduce((a, r) => a + Number(r.target), 0);
+    set((v) => { const n = t > 0 ? Math.round(t) : null; return v === n ? v : n; });
+  });
+  return null;
+}
+
 function DayPick({ day, setDay }) {
   const today = serverToday(), yest = addDays(today, -1);
   const b = (on) => `inline-flex h-8 items-center whitespace-nowrap rounded-[3px] border px-2.5 text-fs-13 font-bold ${on ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-[#BFBFBF] bg-white text-[#1F3864] hover:bg-[#EAF2FB]'}`;
@@ -125,6 +134,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   // 30-11-2026: two lines on a wide page — the cards reach from under the strip to the status bar (no band above or below)
   const gridRef = useRef(null);
   const [fillH, setFillH] = useState(0);
+  const [tvTgt, setTvTgt] = useState(null);   // 18-12-2026: the lines' target so far (the sum of their cards' Today target)
   const headSlot = useHeaderSlot();   // the light filter row of the page header (wide screens)
   const wide = useMediaQuery('(min-width: 1024px)');
   const phone = useMediaQuery('(max-width: 767px)');   // 12-12-2026: the app-like line cards on a phone   // big screens: the short management card (same as TV), phones: stacked card
@@ -319,7 +329,8 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         @media (prefers-reduced-motion:reduce){.lp-shimmer{animation:none}}
       `}</style>
       {/* 24-11-2026: on the page (wide screen) the all-lines strip sits in the header's filter row — one line, no navy band */}
-      <HeaderTotal value={!tv && headSlot ? grand : null} sub={(() => { const hs = lines.filter((l) => l.ok && l.lastHour != null).map((l) => l.lastHour); if (!hs.length || !data?.focus) return null; const h = Math.max(...hs); const p = (n) => String(n).padStart(2, '0'); return `${fmtDate(data.focus)} · Hour ${p(h)}–${p(h + 1)}`; })()} />
+      <TgtSync rows={phoneRows} set={setTvTgt} />
+      <HeaderTotal value={!tv && headSlot ? grand : null} rows={phoneRows} sub={(() => { const hs = lines.filter((l) => l.ok && l.lastHour != null).map((l) => l.lastHour); if (!hs.length || !data?.focus) return null; const h = Math.max(...hs); const p = (n) => String(n).padStart(2, '0'); return `${fmtDate(data.focus)} · Hour ${p(h)}–${p(h + 1)}`; })()} />
       {!tv && headSlot && createPortal(
         <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="All lines">
           {/* 18-12-2026 (plant: "All lines upar neeli patti par, line-wise to cards mein dikh hi raha hai"): the total sits in the header */}
@@ -335,11 +346,17 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         {/* 18-12-2026 (plant: TV login bhi): the title of the screen and a blinking news-style LIVE */}
         <div className="flex shrink-0 items-center gap-2.5 pr-2" data-testid="tv-live-title">
           <div className="whitespace-nowrap font-extrabold leading-tight text-white" style={{ fontSize: tv ? 'clamp(15px, 1.25vw, 24px)' : 18 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS)}</div>
-          <LiveBadge paused={!live} size={tv ? 15 : 12} />
         </div>
-        <div>
-          <div className="text-fs-12 font-bold uppercase tracking-wide text-sky-100">All lines — production{oldDay ? ` · ${fmtDate(data?.focus)}` : ""}</div>
-          <div className="font-mono tabular-nums text-2xl font-extrabold text-slate-300 leading-none">{nf(grand)}</div>
+        {/* 18-12-2026 (plant: "total target aur actual bada bada"): the lines' target so far, the qty made and the achieved % */}
+        <div className="flex items-end gap-4" data-testid="tv-totals">
+          {[['Target', tvTgt != null ? nf(tvTgt) : '—', 'tv-total-target'], ['Actual', nf(grand), 'tv-total-actual']].map(([k, v, id]) => (
+            <div key={k} className="leading-none" data-testid={id}>
+              <div className="text-fs-12 font-bold uppercase tracking-wide text-sky-100">{k}{k === 'Actual' && oldDay ? ` · ${fmtDate(data?.focus)}` : ''}</div>
+              <div className="font-mono tabular-nums font-extrabold text-slate-300" style={{ fontSize: tv ? 'clamp(26px, 2.1vw, 40px)' : 26, lineHeight: 1.05 }}>{v}</div>
+            </div>
+          ))}
+          {tvTgt > 0 && (() => { const p = (grand / tvTgt) * 100; const c = p >= 100 ? '#16A34A' : p >= 85 ? '#D97706' : '#DC2626';
+            return <span data-testid="tv-total-ach" className="mb-0.5 rounded-lg px-2.5 py-1 font-mono font-extrabold tabular-nums" style={{ background: c, color: '#fff', fontSize: tv ? 'clamp(18px, 1.4vw, 28px)' : 18, lineHeight: 1.1 }}>{p.toFixed(1)}%</span>; })()}
         </div>
         <div className="flex flex-wrap gap-2">
           {lines.map((l) => (
@@ -356,19 +373,15 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             <button type="button" onClick={showAll} className="self-center rounded-lg border border-white/25 px-2.5 py-1 text-fs-12 font-bold text-sky-100 hover:bg-white/10">Show all</button>
           )}
         </div>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex flex-col items-end gap-1">
+          {/* 18-12-2026 (plant: "hare wale Live hata do, laal LIVE right corner mein") */}
           <div className="text-right leading-tight">
             <div className="text-fs-12 font-bold text-sky-100">Day {fmtDate(data?.focus)}</div>
-            {oldDay && <div className="mt-0.5 rounded bg-amber-500 px-2 py-0.5 text-fs-12 font-extrabold text-white" role="note" title="The responding line servers have no scans today; the most recent day with scans is shown">No scans today ({fmtDate(data?.today)}) — last data</div>}
-            <div className={`mt-0.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-fs-12 font-extrabold ${STATUS[status].cls}`} role="status">
-              <span className={`h-2 w-2 rounded-full bg-current ${status === 'live' && live ? 'animate-pulse' : ''}`} />
-              {live ? STATUS[status].text : 'Paused'}
-            </div>
+            {oldDay && <div className="mt-0.5 rounded bg-amber-500 px-2 py-0.5 text-fs-12 font-extrabold text-white" role="note">No scans today ({fmtDate(data?.today)})</div>}
           </div>
-          <button type="button" onClick={() => setLive((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-fs-13 font-extrabold ${live ? 'bg-sky-500/25 text-sky-300 hover:bg-sky-500/35' : 'bg-white/10 text-slate-200 hover:bg-white/20'}`}>
-            {live ? <><Pause size={14} /> LIVE</> : <><Play size={14} /> Resume</>}
-          </button>
+          <span role="button" tabIndex={0} onClick={() => setLive((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter') setLive((v) => !v); }} title={live ? 'Live — click to pause' : 'Paused — click to resume'} style={{ cursor: 'pointer' }}>
+            <LiveBadge paused={!live || status !== 'live'} size={tv ? 18 : 13} />
+          </span>
         </div>
       </div>}
 
@@ -485,7 +498,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           phoneRows.push({ line: l.line, name: l.name, color: COLORS[l.line], offline: !!l.backup, made: l.total, target: hourTargets ? Object.values(hourTargets).reduce((a, b) => a + (Number(b) || 0), 0) : null,
             hourMade: hq, hourTarget, model: l.running?.model || l.model, company: l.company || l.running?.company });
           return (
-            <div key={l.line} id={`lp-line-${l.line}`} className={`min-h-0 min-w-0 h-full ${span}`} style={{ scrollMarginTop: 'calc(var(--lp-top-h, 120px) + 8px)' }}>
+            <div key={l.line} id={`lp-line-${l.line}`} className={`min-h-0 min-w-0 h-full ${span}`} style={{ scrollMarginTop: 'calc(var(--lp-top-h, 120px) + 8px)', border: '2px solid #0B2545', borderRadius: 16, overflow: 'hidden' }}>
             <LiveLine fitGroup={single ? null : 'live-wall'} title={l.name} offline={l.backup || null} lag={l.lag || null} accent={COLORS[l.line]} compact={!single} wall={!single && (tv || wide)} tv={single && tv} tvWall={!!tv} noHead={!tv && !!headSlot && !single && wide}
               total={l.total} hourLabel={h != null ? hourSpanLabel(ls.shift, h) : ''} hourQty={hq} model={l.model} company={l.company || l.running?.company}
               avgCycle={realCycleSec(ls.shift, l.firstScan, l.lastScan, l.total) ?? l.avgCycle} hours={l.hours} hourModels={l.hourModels} nowHour={h} barsHour={hBars}

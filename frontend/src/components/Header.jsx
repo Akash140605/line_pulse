@@ -153,6 +153,7 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
             {isLive && <LiveBadge size={12} />}
             {(devOn || DEV_TITLES.has(base.trim().toLowerCase())) && <span data-testid="dev-tag" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
           </div>
+          {isLive ? <div className="mt-0.5 hidden min-w-0 sm:flex" data-testid="live-hdr-totals"><HeaderTotalChip compact /></div> : (
           <nav aria-label="Path" className="lp-top-path hidden min-w-0 items-center gap-1.5 truncate sm:flex">
             {path.map((p, i) => (
               <React.Fragment key={`${p}-${i}`}>
@@ -160,9 +161,7 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
                 <span className={i === path.length - 1 ? 'lp-top-path-now' : ''}>{p}</span>
               </React.Fragment>
             ))}
-            {/* 18-12-2026: the live total under the title (the title has the whole row, never cut) */}
-            {isLive && <span className="ml-2 normal-case tracking-normal"><HeaderTotalChip compact /></span>}
-          </nav>
+          </nav>)}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {/* 25-11-2026: go to any page by name (Ctrl+K) */}

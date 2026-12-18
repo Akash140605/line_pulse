@@ -11,6 +11,7 @@ import useUiSettings from '../hooks/useUiSettings';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { addDays } from '../utils/mainFilter';
+import { aiFindings } from '../utils/aiFindings';
 
 /**
  * Dixon AI (18-12-2026, plant: "kal ka sab analysis stats mein, theory nahi — proper advance"): yesterday by default (or
@@ -58,45 +59,87 @@ function contextOf(S, period) {
     slowestModels: S.slow.map((m) => ({ model: m.model, line: m.line, cycleActS: m.act ? +m.act.toFixed(2) : null, cycleStdS: m.std ? +m.std.toFixed(2) : null, lostMin: Math.round(m.lostMin || 0) })) });
 }
 
-const QUICK = ['Kal ka poora analysis do', 'Kaunsi line sabse peeche rahi aur kyun?', 'Sabse bada loss kahan hua?', 'Kal ke top 3 action kya hon?', 'Quality issues kya rahe?'];
+const QUICK = ['Poora analysis do', 'Kaunsi line peeche rahi aur kyun?', 'Sabse bada loss kahan hua?', 'Top 3 action kya hon?', 'Quality issues kya rahe?'];
+const SUMMARY_Q = 'Give a short shift analysis from these numbers: one line verdict, then the 3 biggest problems with their numbers (line, minutes, pieces, rupees), then 3 clear actions for tomorrow. Bullet points only, no theory.';
+const TONE = { bad: ['#C00000', '#FEF2F2', '#FECACA'], warn: ['#B45309', '#FFFBEB', '#FDE68A'], good: ['#15803D', '#F0FDF4', '#BBF7D0'] };
+const cacheGet = (k) => { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch { return null; } };
+const cacheSet = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* storage off */ } };
 
-function AskBox({ S, period }) {
-  const [q, setQ] = useState('');
+/** the model's own summary of the period: written once per period (kept for the session), then questions */
+function AiPanel({ S, period }) {
+  const key = `dxai:${period}:${S.total.qty}:${S.total.target}:${S.lines.map((x) => x.qty).join('/')}`;
+  const [sum, setSum] = useState(() => cacheGet(key));   // { a, ms } | { err }
   const [busy, setBusy] = useState(false);
-  const [log, setLog] = useState([]);   // [{ q, a, ms, err }]
-  const ask = async (text) => {
-    const t = String(text || '').trim(); if (!t || busy) return;
-    setBusy(true); setQ('');
+  const [q, setQ] = useState('');
+  const [log, setLog] = useState([]);
+  const run = async (question, toLog) => {
+    setBusy(true);
     try {
-      const j = await api.aiAsk(t, contextOf(S, period));
-      setLog((l) => [{ q: t, a: j.answer, ms: j.ms }, ...l].slice(0, 6));
-    } catch (e) { setLog((l) => [{ q: t, err: e.message || String(e) }, ...l].slice(0, 6)); }
+      const j = await api.aiAsk(question, contextOf(S, period));
+      const o = { a: String(j.answer || '').trim(), ms: j.ms };
+      if (toLog) setLog((l) => [{ q: question, ...o }, ...l].slice(0, 4)); else { setSum(o); cacheSet(key, o); }
+    } catch (e) {
+      const o = { err: e.message || String(e) };
+      if (toLog) setLog((l) => [{ q: question, ...o }, ...l].slice(0, 4)); else setSum(o);
+    }
     setBusy(false);
   };
+  // write the summary by itself once the numbers have settled (the last scans arrive a moment later)
+  useEffect(() => {
+    const c = cacheGet(key); if (c) { setSum(c); return undefined; }
+    setSum(null);
+    const t = setTimeout(() => { run(SUMMARY_Q, false); }, 2500);
+    return () => clearTimeout(t);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ask = (t) => { const x = String(t || '').trim(); if (!x || busy) return; setQ(''); run(x, true); };
   return (
-    <section className="flex flex-col gap-2 rounded-xl bg-white p-3 shadow-sm" style={{ border: '1px solid #CBD5E1' }} data-testid="ai-ask">
-      <div className="flex flex-wrap items-center gap-2">
-        <Sparkles size={16} style={{ color: '#1F4E8C' }} aria-hidden />
-        <b className="text-fs-14" style={{ color: NAVY }}>Ask Dixon AI</b>
-        <span className="text-fs-12 text-slate-500">answers from these numbers only · the plant's own model on the server</span>
+    <section className="flex min-w-0 flex-col overflow-hidden rounded-xl bg-white shadow-sm" style={{ border: '1px solid #BFD3EE' }} data-testid="ai-ask">
+      <div className="flex items-center gap-2 px-3 py-2 text-white" style={{ background: 'linear-gradient(90deg,#0B2545,#1F4E8C)' }}>
+        <Sparkles size={16} aria-hidden />
+        <b className="text-fs-14">Dixon AI summary</b>
+        <span className="text-fs-11" style={{ opacity: 0.8 }}>plant's own model · from these numbers only</span>
+        <button type="button" disabled={busy} onClick={() => run(SUMMARY_Q, false)} className="ml-auto rounded-md px-2 py-0.5 text-fs-12 font-bold disabled:opacity-50" style={{ background: 'rgba(255,255,255,.15)', border: '1px solid rgba(255,255,255,.35)' }}>{busy ? 'Writing…' : 'Rewrite'}</button>
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {QUICK.map((x) => <button key={x} type="button" disabled={busy} onClick={() => ask(x)} className="rounded-full px-3 py-1 text-fs-12 font-semibold disabled:opacity-50" style={{ border: '1px solid #BFD3EE', background: '#EEF4FC', color: NAVY }}>{x}</button>)}
+      <div className="flex flex-col gap-2 p-3" style={{ maxHeight: 360, overflowY: 'auto' }}>
+        {!sum && <div className="flex items-center gap-2 text-fs-13 font-semibold" style={{ color: '#1F4E8C' }} data-testid="ai-writing"><span className="dxai-pulse" />Dixon AI is reading the numbers… (10–40 s)</div>}
+        {sum?.err && <div className="rounded-md p-2 text-fs-12" style={{ background: '#FEF2F2', color: BAD }}>AI server not reachable ({sum.err}). The analysis on the left is complete without it.</div>}
+        {sum?.a && <div className="text-fs-13 leading-relaxed text-slate-800" style={{ whiteSpace: 'pre-wrap' }} data-testid="ai-summary">{sum.a}{sum.ms ? <span className="ml-1 text-fs-11 text-slate-400"> · {(sum.ms / 1000).toFixed(0)} s</span> : null}</div>}
+        {log.map((x, i) => (
+          <div key={i} className="rounded-lg p-2" style={{ background: x.err ? '#FEF2F2' : '#F7F9FC', border: `1px solid ${x.err ? '#FECACA' : '#E2E8F0'}` }} data-testid="ai-answer">
+            <div className="text-fs-12 font-bold" style={{ color: NAVY }}>Q: {x.q}</div>
+            <div className="text-fs-13 text-slate-800" style={{ whiteSpace: 'pre-wrap', ...(x.err ? { color: BAD } : {}) }}>{x.err || x.a}</div>
+          </div>))}
       </div>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Line 4 kal peeche kyun rahi?" maxLength={300} disabled={busy}
-          className="h-10 min-w-0 flex-1 rounded-md border border-slate-300 px-3 text-fs-14" aria-label="Question for Dixon AI" />
-        <button type="submit" disabled={busy || !q.trim()} className="h-10 rounded-md px-4 text-fs-14 font-bold text-white disabled:opacity-50" style={{ background: 'linear-gradient(90deg,#0B2545,#1F4E8C)' }}>{busy ? 'Thinking…' : 'Ask'}</button>
-      </form>
-      {busy && <p className="text-fs-12 font-semibold" style={{ color: '#1F4E8C' }}>Dixon AI is reading the numbers… (10–40 s on the plant's server)</p>}
-      {log.map((x, i) => (
-        <div key={i} className="rounded-lg p-3" style={{ background: x.err ? '#FEF2F2' : '#F7F9FC', border: `1px solid ${x.err ? '#FECACA' : '#E2E8F0'}` }} data-testid="ai-answer">
-          <div className="mb-1 text-fs-13 font-bold" style={{ color: NAVY }}>Q: {x.q}</div>
-          {x.err ? <div className="text-fs-13" style={{ color: BAD }}>{x.err}</div>
-            : <div className="whitespace-pre-wrap text-fs-14 text-slate-800">{x.a}</div>}
-          {x.ms ? <div className="mt-1 text-fs-11 text-slate-400">{(x.ms / 1000).toFixed(1)} s</div> : null}
-        </div>))}
+      <div className="flex flex-col gap-1.5 px-3 pb-3">
+        <div className="flex flex-wrap gap-1">
+          {QUICK.map((x) => <button key={x} type="button" disabled={busy} onClick={() => ask(x)} className="rounded-full px-2.5 py-0.5 text-fs-11 font-semibold disabled:opacity-50" style={{ border: '1px solid #BFD3EE', background: '#EEF4FC', color: NAVY }}>{x}</button>)}
+        </div>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Kuch bhi poochho, e.g. Line 4 peeche kyun rahi?" maxLength={300} disabled={busy}
+            className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 px-3 text-fs-13" aria-label="Question for Dixon AI" />
+          <button type="submit" disabled={busy || !q.trim()} className="h-9 rounded-md px-4 text-fs-13 font-bold text-white disabled:opacity-50" style={{ background: NAVY }}>{busy ? '…' : 'Ask'}</button>
+        </form>
+      </div>
     </section>
+  );
+}
+
+/** a ranked list with a bar: rows [{ k, v, sub }] */
+function BarList({ rows, unit, color = BAD, empty }) {
+  if (!rows.length) return <p className="p-3 text-fs-13 text-slate-500">{empty}</p>;
+  const mx = Math.max(...rows.map((r) => r.v), 1);
+  return (
+    <div className="flex flex-col gap-1.5 p-3">
+      {rows.map((r, i) => (
+        <div key={`${r.k}-${i}`} className="min-w-0">
+          <div className="flex items-baseline gap-2 text-fs-12">
+            <span className="min-w-0 flex-1 truncate font-semibold text-slate-700" title={r.k}>{r.k}</span>
+            {r.sub && <span className="text-fs-11 text-slate-500" style={{ whiteSpace: 'nowrap' }}>{r.sub}</span>}
+            <b className="font-mono tabular-nums" style={{ color, whiteSpace: 'nowrap' }}>{nf(r.v)}{unit}</b>
+          </div>
+          <div style={{ height: 6, borderRadius: 3, background: '#EEF2F7', marginTop: 2 }}><div style={{ width: `${Math.max(3, (r.v / mx) * 100)}%`, height: 6, borderRadius: 3, background: color, opacity: 1 - i * 0.12 }} /></div>
+        </div>))}
+    </div>
   );
 }
 
@@ -176,13 +219,15 @@ export default function DixonAiLines() {
 
   const periodText = oneDay ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
   const T = S?.total;
+  const F = useMemo(() => aiFindings(S), [S]);
+  const [full, setFull] = useState(false);
   const tiles = T ? [
     ...(T.plan != null ? [['Plan', nf(T.plan), NAVY]] : []), ['Target', nf(T.target), NAVY], ['Actual', nf(T.qty), NAVY], ['Achieved', p1(T.ach), tone(T.ach, 1, 0.85)],
     ['PE', p1(T.ole), tone(T.ole)], ['Availability', p1(T.A), tone(T.A)], ['Performance', p1(T.P), tone(T.P)], ['Quality', p1(T.Q), tone(T.Q, 0.98, 0.95)],
     ['Idle h', h1(T.idle), T.idle > 0 ? BAD : GOOD], ['Rework', nf(T.rework), T.rework > 0 ? BAD : GOOD], ['UPPH', T.achUpph != null ? T.achUpph.toFixed(2) : '—', tone(T.tgtUpph ? T.achUpph / T.tgtUpph : null, 1, 0.9)],
     ['P&L', rsS(T.pl), T.pl == null ? '#64748B' : T.pl > 0 ? BAD : GOOD],
   ] : [];
-  // rows of the line-by-line table: [label, (x) => [text, colour, bg, big]]
+  // rows of the full line-by-line table: [label, (x) => [text, colour, bg, big]]
   const ROWS = [
     ...(S?.lines.some((x) => x.plan) ? [['Plan', (x) => [nf(x.plan)]]] : []),
     ['Target', (x) => [nf(x.target)]],
@@ -204,87 +249,128 @@ export default function DixonAiLines() {
     ['UPPH act / tgt', (x) => [x.achUpph != null ? `${x.achUpph.toFixed(2)} / ${x.tgtUpph != null ? x.tgtUpph.toFixed(2) : '—'}` : '—', x.tgtUpph ? tone(x.achUpph / x.tgtUpph, 1, 0.9) : null]],
     ['P&L', (x) => [rsS(x.pl), x.pl == null ? null : x.pl > 0 ? BAD : GOOD]],
   ];
-  const best = S ? [...S.lines].filter((x) => x.ole != null).sort((a, b) => b.ole - a.ole) : [];
+  const vt = F.verdict ? TONE[F.verdict.tone] : null;
+  const MC = { padding: '6px 6px', fontSize: 13, borderBottom: '1px solid #E2E8F0', textAlign: 'center', whiteSpace: 'nowrap', fontFamily: 'ui-monospace, monospace', fontWeight: 700 };
 
   return (
-    <section className="flex flex-col gap-3" data-testid="dixon-ai-lines">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl px-4 py-3 text-white shadow-sm" style={{ background: 'linear-gradient(90deg,#0B2545,#1F4E8C)' }}>
+    <section className="flex flex-col gap-2.5" data-testid="dixon-ai-lines">
+      <style>{'@keyframes dxaiP{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}.dxai-pulse{display:inline-block;width:10px;height:10px;border-radius:50%;background:#1F4E8C;animation:dxaiP 1.1s ease-in-out infinite}'}</style>
+      <div className="flex flex-wrap items-center gap-2 rounded-xl px-4 py-2 text-white shadow-sm" style={{ background: 'linear-gradient(90deg,#0B2545,#1F4E8C)' }}>
         <Sparkles size={20} aria-hidden />
-        <h2 className="text-fs-18 font-extrabold">Dixon AI — {mode === 'yest' ? 'yesterday' : mode === 'month' ? 'this month' : 'date range'} in numbers</h2>
+        <h2 className="text-fs-18 font-extrabold">Dixon AI — {mode === 'yest' ? 'yesterday' : mode === 'month' ? 'this month' : 'date range'}</h2>
         <span className="rounded-md px-2 py-0.5 text-fs-13 font-bold" style={{ background: 'rgba(255,255,255,.15)' }}>{periodText}</span>
-        {best.length > 1 && <span className="text-fs-13 font-semibold" style={{ opacity: 0.9 }}>Best: Line {best[0].line} ({p1(best[0].ole)}) · Lowest: Line {best[best.length - 1].line} ({p1(best[best.length - 1].ole)})</span>}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {[['yest', 'Yesterday'], ['month', 'This month'], ['range', 'Date range']].map(([k, l]) => (
-            <button key={k} type="button" onClick={() => setMode(k)} className="h-9 rounded-md px-3 text-fs-13 font-bold"
+            <button key={k} type="button" onClick={() => setMode(k)} className="h-8 rounded-md px-3 text-fs-13 font-bold"
               style={mode === k ? { background: '#fff', color: NAVY } : { background: 'rgba(255,255,255,.12)', color: '#fff', border: '1px solid rgba(255,255,255,.3)' }}>{l}</button>))}
           {mode === 'range' && (<>
-            <input type="date" value={rng.start} max={rng.end} onChange={(e) => setRng((r) => ({ ...r, start: e.target.value || r.start }))} className="h-9 rounded-md px-2 text-fs-13 text-slate-900" aria-label="From" />
-            <input type="date" value={rng.end} max={today} min={rng.start} onChange={(e) => setRng((r) => ({ ...r, end: e.target.value || r.end }))} className="h-9 rounded-md px-2 text-fs-13 text-slate-900" aria-label="To" />
+            <input type="date" value={rng.start} max={rng.end} onChange={(e) => setRng((r) => ({ ...r, start: e.target.value || r.start }))} className="h-8 rounded-md px-2 text-fs-13 text-slate-900" aria-label="From" />
+            <input type="date" value={rng.end} max={today} min={rng.start} onChange={(e) => setRng((r) => ({ ...r, end: e.target.value || r.end }))} className="h-8 rounded-md px-2 text-fs-13 text-slate-900" aria-label="To" />
           </>)}
         </div>
       </div>
-      {S && <AskBox S={S} period={periodText} />}
       {!S ? <p className="rounded-xl bg-white py-8 text-center text-fs-14 text-slate-500">Reading the numbers…</p> : (<>
-        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(118px, 1fr))' }} data-testid="ai-tiles">
+        <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }} data-testid="ai-tiles">
           {tiles.map(([k, v, c]) => (
-            <div key={k} className="flex flex-col items-center justify-center rounded-xl bg-white px-2 py-2 shadow-sm" style={{ border: '1px solid #CBD5E1', borderTop: `3px solid ${c}` }}>
-              <span className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">{k}</span>
-              <span className="font-mono text-fs-20 font-extrabold tabular-nums" style={{ color: c }}>{v}</span>
+            <div key={k} className="flex flex-col items-center justify-center rounded-lg bg-white px-1 py-1.5 shadow-sm" style={{ border: '1px solid #CBD5E1', borderTop: `3px solid ${c}` }}>
+              <span className="text-fs-10 font-bold uppercase text-slate-500" style={{ whiteSpace: 'nowrap' }}>{k}</span>
+              <span className="font-mono text-fs-18 font-extrabold tabular-nums" style={{ color: c, whiteSpace: 'nowrap' }}>{v}</span>
             </div>))}
         </div>
 
-        <Card title="Line by line" right={<span className="text-fs-12 text-slate-500">green = on target · amber = close · red = behind</span>}>
-          <table className="w-full border-collapse" data-testid="ai-line-table">
-            <thead><tr><th style={{ ...TH, textAlign: 'left' }}>Metric</th>{S.lines.map((x) => <th key={x.line} style={TH}>Line {x.line}</th>)}<th style={{ ...TH, background: '#1F4E8C' }}>All lines</th></tr></thead>
-            <tbody>
-              {ROWS.map(([k, f]) => {
-                const tv = f(T);
-                return (
-                  <tr key={k}>
-                    <td style={{ ...TD, fontWeight: 700, color: '#334155' }}>{k}</td>
-                    {S.lines.map((x) => { const [v, c, bg, big] = f(x); return <td key={x.line} style={{ ...TD, textAlign: 'center', fontFamily: 'ui-monospace, monospace', fontWeight: big ? 800 : 700, color: c || '#0F172A', background: bg || undefined, fontSize: big ? 15 : 13 }}>{v}</td>; })}
-                    <td style={{ ...TD, textAlign: 'center', fontFamily: 'ui-monospace, monospace', fontWeight: 800, color: tv[1] || NAVY, background: '#F1F5F9' }}>{k === 'Top idle reason' ? (S.reasons[0]?.name || '—') : k === 'Cycle act / std (s)' ? '—' : tv[0]}</td>
-                  </tr>);
-              })}
-            </tbody>
-          </table>
-        </Card>
+        <div className="grid gap-2.5" style={{ gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr)', alignItems: 'start' }}>
+          <div className="flex min-w-0 flex-col gap-2.5">
+            <section className="overflow-hidden rounded-xl bg-white shadow-sm" style={{ border: '1px solid #CBD5E1' }} data-testid="ai-findings">
+              {F.verdict && (
+                <div className="flex items-start gap-3 px-3 py-2.5" style={{ background: vt[1], borderBottom: `2px solid ${vt[2]}` }}>
+                  <span style={{ width: 6, alignSelf: 'stretch', borderRadius: 3, background: vt[0] }} />
+                  <div className="min-w-0">
+                    <div className="text-fs-16 font-extrabold" style={{ color: vt[0] }}>{F.verdict.title}</div>
+                    <div className="text-fs-13 text-slate-700">{F.verdict.text}</div>
+                  </div>
+                </div>)}
+              <div className="grid gap-x-3" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
+                {F.points.map((p) => (
+                  <div key={p.key} className="flex items-start gap-2 px-3 py-2" style={{ borderBottom: '1px solid #EEF2F7' }}>
+                    <span style={{ width: 9, height: 9, borderRadius: '50%', background: TONE[p.tone][0], marginTop: 5, flexShrink: 0 }} />
+                    <div className="min-w-0">
+                      <div className="text-fs-13 font-extrabold" style={{ color: TONE[p.tone][0] }}>{p.title}</div>
+                      <div className="text-fs-12 text-slate-700">{p.text}</div>
+                    </div>
+                  </div>))}
+              </div>
+              {F.actions.length > 0 && (
+                <div className="px-3 py-2" style={{ background: '#F7F9FC' }}>
+                  <div className="mb-1 text-fs-12 font-extrabold uppercase" style={{ color: NAVY }}>Action points</div>
+                  <ol className="flex flex-col gap-0.5" style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
+                    {F.actions.map((a, i) => (
+                      <li key={i} className="flex items-start gap-2 text-fs-13 text-slate-800">
+                        <span className="font-extrabold text-white" style={{ background: NAVY, borderRadius: 999, minWidth: 18, height: 18, fontSize: 11, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>{i + 1}</span>{a}</li>))}
+                  </ol>
+                </div>)}
+            </section>
+            <AiPanel S={S} period={periodText} />
+          </div>
 
-        {S.allHours.length > 0 && (
-          <Card title="Hour by hour — actual / plan" right={<span className="text-fs-12 text-slate-500">{oneDay ? 'the day' : 'all days of the period added'}</span>}>
-            <table className="w-full border-collapse" data-testid="ai-hour-table">
-              <thead><tr><th style={{ ...TH, textAlign: 'left' }}>Line</th>{S.allHours.map((h) => <th key={h} style={TH}>{String(h).padStart(2, '0')}</th>)}<th style={{ ...TH, background: '#1F4E8C' }}>Total</th></tr></thead>
+          <div className="flex min-w-0 flex-col gap-2.5">
+            <Card title="Lines at a glance" right={<button type="button" onClick={() => setFull((v) => !v)} className="rounded-md px-2 py-0.5 text-fs-12 font-bold" style={{ border: '1px solid #BFD3EE', color: NAVY, background: '#fff' }}>{full ? 'Hide full table' : 'Full table'}</button>}>
+              <table className="w-full border-collapse" data-testid="ai-line-table">
+                <thead><tr>{['Line', 'Target', 'Actual', 'Ach.', 'PE', 'Idle h', 'Rework', 'P&L'].map((h) => <th key={h} style={{ ...TH, padding: '5px 6px' }}>{h}</th>)}</tr></thead>
+                <tbody>
+                  {[...S.lines, { ...T, line: 'all' }].map((x) => (
+                    <tr key={x.line} style={x.line === 'all' ? { background: '#F1F5F9' } : undefined}>
+                      <td style={{ ...MC, fontFamily: 'inherit', fontWeight: 800 }}>{x.line === 'all' ? <b style={{ color: NAVY }}>All</b> : `Line ${x.line}`}</td>
+                      <td style={MC}>{nf(x.target)}</td>
+                      <td style={{ ...MC, fontWeight: 800 }}>{nf(x.qty)}</td>
+                      <td style={{ ...MC, color: tone(x.ach, 1, 0.85), background: bgTone(x.ach) }}>{p1(x.ach)}</td>
+                      <td style={{ ...MC, color: tone(x.ole) }}>{p1(x.ole)}</td>
+                      <td style={{ ...MC, color: x.idle > 0 ? BAD : '#0F172A' }}>{h1(x.idle)}</td>
+                      <td style={{ ...MC, color: x.rework > 0 ? BAD : '#0F172A' }}>{nf(x.rework)}</td>
+                      <td style={{ ...MC, color: x.pl == null ? '#64748B' : x.pl > 0 ? BAD : GOOD }}>{rsS(x.pl)}</td>
+                    </tr>))}
+                </tbody>
+              </table>
+            </Card>
+            {S.allHours.length > 0 && (
+              <Card title="Hour by hour — actual / plan" right={<span className="text-fs-11 text-slate-500">{oneDay ? 'green ≥ plan · amber 85–99% · red < 85%' : 'all days added'}</span>}>
+                <table className="w-full border-collapse" data-testid="ai-hour-table">
+                  <thead><tr><th style={{ ...TH, padding: '4px 4px' }}>Line</th>{S.allHours.map((h) => <th key={h} style={{ ...TH, padding: '4px 2px', fontSize: 11 }}>{String(h).padStart(2, '0')}</th>)}</tr></thead>
+                  <tbody>
+                    {S.lines.map((x) => { const H = S.hours.get(x.line) || {}; return (
+                      <tr key={x.line}>
+                        <td style={{ ...TD, padding: '3px 4px', fontWeight: 800, fontSize: 12 }}>L{x.line}</td>
+                        {S.allHours.map((h) => { const o = H[h]; const r = o && o.plan > 0 ? o.qty / o.plan : null;
+                          return <td key={h} style={{ padding: '3px 1px', borderBottom: '1px solid #fff', borderRight: '1px solid #fff', textAlign: 'center', background: o ? bgTone(r) : '#F8FAFC', fontFamily: 'ui-monospace, monospace', lineHeight: 1.1 }} title={o ? `${nf(o.qty)} / ${nf(o.plan)}` : ''}>
+                            {o ? <><b style={{ color: tone(r, 1, 0.85), fontSize: 12 }}>{nf(o.qty)}</b><div style={{ fontSize: 9.5, color: '#64748B' }}>{o.plan > 0 ? nf(o.plan) : '—'}</div></> : <span style={{ color: '#CBD5E1' }}>·</span>}</td>; })}
+                      </tr>); })}
+                  </tbody>
+                </table>
+              </Card>)}
+            <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+              <Card title="Top stop reasons"><BarList rows={S.reasons.slice(0, 5).map((r) => ({ k: r.name, v: r.min, sub: `L${(r.lines || []).join(',')}` }))} unit=" min" empty="No idle time written." /></Card>
+              <Card title="Top defects"><BarList rows={S.defects.slice(0, 5).map((r) => ({ k: r.name, v: r.qty, sub: `L${[...r.lines].sort().join(',')}` }))} unit=" pcs" color="#B45309" empty="No rework written." /></Card>
+              <Card title="Slowest models"><BarList rows={S.slow.slice(0, 5).map((m) => ({ k: m.model, v: m.lostMin, sub: `L${m.line} · ${m.act ? m.act.toFixed(1) : '—'}/${m.std ? m.std.toFixed(1) : '—'} s` }))} unit=" min" color="#7C3AED" empty="No model slower than standard." /></Card>
+            </div>
+          </div>
+        </div>
+
+        {full && (
+          <Card title="Line by line — full table" right={<span className="text-fs-12 text-slate-500">green = on target · amber = close · red = behind</span>}>
+            <table className="w-full border-collapse" data-testid="ai-full-table">
+              <thead><tr><th style={{ ...TH, textAlign: 'left' }}>Metric</th>{S.lines.map((x) => <th key={x.line} style={TH}>Line {x.line}</th>)}<th style={{ ...TH, background: '#1F4E8C' }}>All lines</th></tr></thead>
               <tbody>
-                {S.lines.map((x) => { const H = S.hours.get(x.line) || {}; return (
-                  <tr key={x.line}>
-                    <td style={{ ...TD, fontWeight: 800 }}>Line {x.line}</td>
-                    {S.allHours.map((h) => { const o = H[h]; const r = o && o.plan > 0 ? o.qty / o.plan : null;
-                      return <td key={h} style={{ ...TD, textAlign: 'center', background: o ? bgTone(r) : undefined, fontFamily: 'ui-monospace, monospace' }} title={o ? `${nf(o.qty)} / ${nf(o.plan)}` : ''}>
-                        {o ? <><b style={{ color: tone(r, 1, 0.85), fontSize: 13 }}>{nf(o.qty)}</b><div style={{ fontSize: 10.5, color: '#64748B' }}>{o.plan > 0 ? `/${nf(o.plan)}` : 'no plan'}</div></> : <span style={{ color: '#CBD5E1' }}>·</span>}</td>; })}
-                    <td style={{ ...TD, textAlign: 'center', fontWeight: 800, background: '#F1F5F9', fontFamily: 'ui-monospace, monospace' }}>{nf(x.qty)}</td>
-                  </tr>); })}
+                {ROWS.map(([k, f]) => {
+                  const tv = f(T);
+                  return (
+                    <tr key={k}>
+                      <td style={{ ...TD, fontWeight: 700, color: '#334155' }}>{k}</td>
+                      {S.lines.map((x) => { const [v, c, bg, big] = f(x); return <td key={x.line} style={{ ...TD, textAlign: 'center', fontFamily: 'ui-monospace, monospace', fontWeight: big ? 800 : 700, color: c || '#0F172A', background: bg || undefined, fontSize: big ? 15 : 13 }}>{v}</td>; })}
+                      <td style={{ ...TD, textAlign: 'center', fontFamily: 'ui-monospace, monospace', fontWeight: 800, color: tv[1] || NAVY, background: '#F1F5F9' }}>{k === 'Top idle reason' ? (S.reasons[0]?.name || '—') : k === 'Cycle act / std (s)' ? '—' : tv[0]}</td>
+                    </tr>);
+                })}
               </tbody>
             </table>
-          </Card>
-        )}
-
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}>
-          <Card title="Top idle reasons">
-            {!S.reasons.length ? <p className="p-3 text-fs-13 text-slate-500">No idle time written.</p> : (
-              <table className="w-full border-collapse"><thead><tr>{['Reason', 'Dept', 'Min', 'Lines'].map((h) => <th key={h} style={TH}>{h}</th>)}</tr></thead>
-                <tbody>{S.reasons.map((r) => <tr key={r.name}><td style={TD}>{r.name}</td><td style={{ ...TD, color: '#475569' }}>{r.dept}</td><td style={{ ...TD, textAlign: 'right', fontWeight: 800, color: BAD, fontFamily: 'ui-monospace, monospace' }}>{nf(r.min)}</td><td style={{ ...TD, textAlign: 'center' }}>{(r.lines || []).join(', ')}</td></tr>)}</tbody></table>)}
-          </Card>
-          <Card title="Top defects (rework)">
-            {!S.defects.length ? <p className="p-3 text-fs-13 text-slate-500">No rework written.</p> : (
-              <table className="w-full border-collapse"><thead><tr>{['Defect', 'Qty', 'Lines'].map((h) => <th key={h} style={TH}>{h}</th>)}</tr></thead>
-                <tbody>{S.defects.map((r) => <tr key={r.name}><td style={TD}>{r.name}</td><td style={{ ...TD, textAlign: 'right', fontWeight: 800, color: BAD, fontFamily: 'ui-monospace, monospace' }}>{nf(r.qty)}</td><td style={{ ...TD, textAlign: 'center' }}>{[...r.lines].sort().join(', ')}</td></tr>)}</tbody></table>)}
-          </Card>
-          <Card title="Slowest models (vs standard cycle)">
-            {!S.slow.length ? <p className="p-3 text-fs-13 text-slate-500">No model slower than its standard.</p> : (
-              <table className="w-full border-collapse"><thead><tr>{['Model', 'Line', 'Act / std s', 'Lost min'].map((h) => <th key={h} style={TH}>{h}</th>)}</tr></thead>
-                <tbody>{S.slow.map((m, i) => <tr key={`${m.model}-${m.line}-${i}`}><td style={TD}>{m.model}</td><td style={{ ...TD, textAlign: 'center' }}>{m.line}</td><td style={{ ...TD, textAlign: 'center', fontFamily: 'ui-monospace, monospace' }}>{m.act ? m.act.toFixed(2) : '—'} / {m.std ? m.std.toFixed(2) : '—'}</td><td style={{ ...TD, textAlign: 'right', fontWeight: 800, color: BAD, fontFamily: 'ui-monospace, monospace' }}>{nf(m.lostMin)}</td></tr>)}</tbody></table>)}
-          </Card>
-        </div>
+          </Card>)}
       </>)}
     </section>
   );

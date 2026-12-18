@@ -276,7 +276,7 @@ function MainView({ line, onLineChange, ui }) {
           {page === 'ai' && (
             <ErrorBoundary key="ai">
               <Suspense fallback={<div className="bg-white border border-slate-200 rounded-xl shadow-sm py-16 text-center text-fs-14 font-semibold text-slate-600">Loading page…</div>}>
-                <MainAIPage today={today} />
+                <DixonAiLines />
               </Suspense>
             </ErrorBoundary>
           )}
@@ -951,7 +951,6 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
                 <div className="col-span-12 flex flex-col gap-3">
                   {/* 18-12-2026: Dixon AI — every line's numbers on top of the one-line view too */}
                   <Suspense fallback={null}><DixonAiLines /></Suspense>
-                  <AIAnalysisPage ctx={aiCtx} busy={d.loading} onPickHour={pickHour} />
                 </div>
               )}
 
@@ -1100,7 +1099,7 @@ function ManagementView() {
               {page === 'targets' && <TargetMethodsPage latestDate={today} />}
               {page === 'losses' && <LossRecordPage latestDate={today} />}
               {page === 'control' && <ControlChartsPage line="all" companies={[]} latestDate={today} takt={takt} stds={{}} />}
-              {page === 'ai' && <MainAIPage today={today} />}
+              {page === 'ai' && <DixonAiLines />}
               {page === 'explorer' && <ModelExplorerPage line="all" latestDate={today} />}
               {page === 'targetcheck' && <TargetCheckPage />}
               {page === 'linetargets' && <LineTargetsPage />}

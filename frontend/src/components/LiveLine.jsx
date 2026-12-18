@@ -1,5 +1,6 @@
 import useMasterRow from '../hooks/useMasterRow';
 import { serverNow } from '../utils/serverTime';
+import { LiveBadge } from './LiveBanner';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import CycleDrill from './CycleDrill';
@@ -893,7 +894,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
     <div className="h-full min-h-0 flex gap-2">
     <div className="h-full min-h-0 min-w-0 flex-1 flex flex-col">
       <div className="flex items-center justify-between mb-1 shrink-0">
-        <div className={`${small ? 'text-fs-14' : 'text-fs-12'} font-bold uppercase tracking-wide text-sky-100 cursor-help whitespace-nowrap`} title={hint || undefined}>{small ? 'By hour' : 'Output by hour (qty)'}{hint && <span className="ml-1 normal-case font-normal text-sky-200/80" aria-hidden>ⓘ</span>}</div>
+        <div className={`${small ? 'text-fs-14' : 'text-fs-12'} font-bold uppercase tracking-wide text-sky-100 cursor-help whitespace-nowrap`} title={hint || undefined}>{'Hourly Production'}{hint && <span className="ml-1 normal-case font-normal text-sky-200/80" aria-hidden>ⓘ</span>}</div>
         {hourTargets && (
           <div className={`flex flex-wrap items-center justify-end ${small ? 'gap-x-2.5 text-fs-13 lp-legend-sm' : 'gap-x-4 gap-y-1 text-fs-12'} font-bold text-sky-100`} aria-label="Legend">
             {/* 30-11-2026: what the bar colours mean, small, beside the legend (the big cards only) */}
@@ -1642,17 +1643,24 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
       ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, undefined],
       ['Model cycle time', tcTxt || '—', fmtSeconds(cyc), cycAch, undefined],
     ];
+    // 18-12-2026 (plant: "UPH, UPPH, manpower TV login mein bhi"): the same rows as the page's cards
+    if (upph && !upph.none) {
+      const ach = upph.tgtUph > 0 ? Math.round((upph.achUph / upph.tgtUph) * 1000) / 10 : null;
+      const f0 = (v, d) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
+      rows.push(['UPH', f0(upph.tgtUph, 0), f0(upph.achUph, 0), ach, undefined]);
+      rows.push([`UPPH · M/P ${Math.round(upph.mp)}`, f0(upph.tgtUpph, 2), f0(upph.achUpph, 2), ach, undefined]);
+    }
     const f = (n) => ({ fontSize: `calc(${n}px * var(--fs-tv, 1))` });
     const pill = (v) => <span className="lp-tvt-pill lp-tvt-fp" style={{ background: v >= 100 ? '#059669' : v >= 90 ? '#D97706' : '#DC2626' }}>{v}%</span>;
     return (
-      <div className={`lp-tvt ${tv ? 'lp-tvt-big' : ''} col-span-2 row-span-2 rounded-xl bg-white/[.07] border border-white/10`} data-testid="today-table" aria-label="Target, actual and achieved">
+      <div className={`lp-tvt ${tv ? 'lp-tvt-big' : ''} col-span-2 row-span-2 rounded-xl bg-white/[.07] border border-white/10`} style={{ gridTemplateRows: `auto repeat(${rows.length}, minmax(0,1fr)) auto` }} data-testid="today-table" aria-label="Target, actual and achieved">
         {['', 'Target', 'Actual', 'Achieved'].map((h, i) => <span key={`h${i}`} className={`lp-tvt-h lp-tvt-fh bg-white/10 border-b border-white/15 text-sky-100 ${i ? 'lp-tvt-c' : ''}`}>{h}</span>)}
         {rows.map(([lab, t, a, c, hint], r) => (
           <React.Fragment key={lab}>
-            <span title={hint} data-testid={r === 2 ? 'cycle-row' : undefined} role={r === 2 && openCyc ? 'button' : undefined} tabIndex={r === 2 && openCyc ? 0 : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} onKeyDown={r === 2 && openCyc ? (e) => e.key === 'Enter' && openCyc() : undefined} className={`lp-tvt-lab lp-tvt-fl text-sky-100 ${r < 2 ? 'border-b border-white/10' : ''}`} style={r === 2 ? { cursor: openCyc ? 'pointer' : undefined, lineHeight: 1.05, whiteSpace: 'nowrap', fontSize: '0.88em' } : undefined}>{r === 2 ? <span style={{ whiteSpace: 'nowrap' }}>Model<br />cycle time</span> : lab === 'UPPH' && upph?.mp ? <span className="flex flex-col leading-none" data-testid="upph-mp"><span>UPPH</span><span style={{ fontSize: '0.72em', fontWeight: 700, opacity: 0.8, marginTop: 2, textTransform: 'none', whiteSpace: 'nowrap' }}>M/P {Math.round(upph.mp)}{upph.stdUsed ? ' std.' : ''}</span></span> : lab}</span>
-            <span title={hint} className={`lp-tvt-c lp-tvt-t lp-tvt-ft font-mono tabular-nums text-sky-300 ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ '--n': String(t).length }} data-testid={r === 0 ? 'tv-today-target' : undefined}>{t}</span>
-            <span title={hint} onClick={r === 2 && openCyc ? openCyc : undefined} className={`lp-tvt-c lp-tvt-a lp-tvt-fa font-mono tabular-nums text-white ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ '--n': String(a).length, cursor: r === 2 && openCyc ? 'pointer' : undefined, textDecoration: r === 2 && openCyc && cyc > 0 ? 'underline dotted' : undefined, textUnderlineOffset: 4 }}>{a}</span>
-            <span title={hint} className={`lp-tvt-c ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="lp-tvt-ft font-mono font-bold text-sky-100">—</span> : pill(c)}</span>
+            <span title={hint} data-testid={r === 2 ? 'cycle-row' : undefined} role={r === 2 && openCyc ? 'button' : undefined} tabIndex={r === 2 && openCyc ? 0 : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} onKeyDown={r === 2 && openCyc ? (e) => e.key === 'Enter' && openCyc() : undefined} className={`lp-tvt-lab lp-tvt-fl text-sky-100 ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={r === 2 ? { cursor: openCyc ? 'pointer' : undefined, lineHeight: 1.05, whiteSpace: 'nowrap', fontSize: '0.88em' } : undefined}>{r === 2 ? <span style={{ whiteSpace: 'nowrap' }}>Model<br />cycle time</span> : lab === 'UPPH' && upph?.mp ? <span className="flex flex-col leading-none" data-testid="upph-mp"><span>UPPH</span><span style={{ fontSize: '0.72em', fontWeight: 700, opacity: 0.8, marginTop: 2, textTransform: 'none', whiteSpace: 'nowrap' }}>M/P {Math.round(upph.mp)}{upph.stdUsed ? ' std.' : ''}</span></span> : lab}</span>
+            <span title={hint} className={`lp-tvt-c lp-tvt-t lp-tvt-ft font-mono tabular-nums text-sky-300 ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={{ '--n': String(t).length }} data-testid={r === 0 ? 'tv-today-target' : undefined}>{t}</span>
+            <span title={hint} onClick={r === 2 && openCyc ? openCyc : undefined} className={`lp-tvt-c lp-tvt-a lp-tvt-fa font-mono tabular-nums text-white ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={{ '--n': String(a).length, cursor: r === 2 && openCyc ? 'pointer' : undefined, textDecoration: r === 2 && openCyc && cyc > 0 ? 'underline dotted' : undefined, textUnderlineOffset: 4 }}>{a}</span>
+            <span title={hint} className={`lp-tvt-c ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="lp-tvt-ft font-mono font-bold text-sky-100">—</span> : pill(c)}</span>
           </React.Fragment>
         ))}
         {outDay > 0 && <span className="lp-tvt-foot text-sky-100" style={f(14)}>{outDay} qty without a cycle time — not counted in Achieved</span>}
@@ -1703,9 +1711,10 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
       {/* 30-11-2026: noHead — the page's strip above names the line, its day, hour and state; the card starts with its numbers (kept when the line is offline / paused / on an old day) */}
       <div style={noHead && !offline && !oldDay && !(paused && onResume) ? { display: 'none' } : undefined} className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 shrink-0 ${compact ? (wall && !tvWall ? 'px-3 pt-1' : 'px-3 pt-2') : tv ? 'px-5 pt-3 pb-1' : 'px-5 pt-4'}`}>
         {/* 30-11-2026: the page's wall card — name, date and hour on ONE line (the strip above already names the lines) */}
-        <div className={compact && wall && !tvWall ? 'min-w-0 flex flex-1 items-baseline gap-2' : 'min-w-[210px] flex-1'}>
-          <h2 className={`${compact ? 'text-lg' : tv ? 'text-fs-42 leading-none' : 'text-xl sm:text-2xl'} font-extrabold tracking-tight leading-tight`}>{title}</h2>
-          <p className={`${compact ? 'text-fs-13' : tv ? 'text-fs-24 mt-1 font-semibold' : 'text-fs-16'} text-sky-100 font-medium ${tv ? 'truncate' : compact && wall && !tvWall ? 'min-w-0 truncate' : 'lp-clamp2'}`}>
+        {/* 18-12-2026 (plant: "isko ek line mein karo"): name, date and hour on one line everywhere (TV too) */}
+        <div className="min-w-0 flex flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
+          <h2 className={`${compact ? 'text-lg' : tv ? 'text-fs-42 leading-none' : 'text-xl sm:text-2xl'} shrink-0 font-extrabold tracking-tight leading-tight`}>{title}</h2>
+          <p className={`${compact ? 'text-fs-13' : tv ? 'text-fs-24 font-semibold' : 'text-fs-16'} min-w-0 truncate text-sky-100 font-medium`}>
             {fmtDate(focusDate)} · {hourLabel ? `Hour ${hourLabel}` : 'No production hour'}{model && !tv && !wall ? ` · ${company ? `${company} · ` : ''}${model}` : ''}
           </p>
           {offline && (
@@ -1715,6 +1724,8 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {/* 18-12-2026 (plant: "single line par bhi LIVE, TV aur normal ek jaisa"): one line shown big — the same blinking LIVE */}
+          {!wall && !compact && !oldDay && !offline && active && !paused && <LiveBadge size={tv ? 20 : 13} />}
           <span className={`inline-flex items-center gap-1.5 rounded-full ${tv ? 'px-4 py-1.5 text-fs-24' : `px-2.5 py-0.5 ${compact ? 'text-fs-12' : 'text-fs-13'}`} font-extrabold ${liveState ? '' : status[1]}`} style={liveState ? ST_STYLE[liveState] : undefined} data-testid="line-state" data-state={liveState || undefined}
             ref={(el) => { if (!el) return; if (liveState) { el.style.setProperty('background', ST_STYLE[liveState].background, 'important'); el.style.setProperty('color', '#fff', 'important'); } else { el.style.removeProperty('background'); el.style.removeProperty('color'); } }}>
             <span className={`${tv ? 'h-3.5 w-3.5' : 'h-2 w-2'} rounded-full ${liveState ? `${liveState === 'stop' ? '' : 'animate-pulse'}` : offline ? 'bg-white animate-pulse' : active ? 'bg-sky-400 animate-pulse' : 'bg-slate-400'}`} style={liveState ? { background: '#fff' } : undefined} ref={(el) => { if (el && liveState) el.style.setProperty('background', '#fff', 'important'); }} />{stTxt || (compact ? status[0].replace('WAITING FOR SCANS', 'WAITING') : status[0])}

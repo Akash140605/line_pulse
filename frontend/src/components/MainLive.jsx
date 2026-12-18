@@ -342,30 +342,35 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           {canPick && <DayPick day={pickDay} setDay={setPickDay} />}
           {/* 18-12-2026 (plant): the green Live / pause button is gone — the header's blinking LIVE says it */}
         </div>, headSlot)}
-      {(tv || !headSlot) && <div className={`${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex flex-wrap items-center gap-x-5 gap-y-1`}>
+      {(tv || !headSlot) && <div className={`${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex ${tv ? 'flex-nowrap' : 'flex-wrap'} items-center gap-x-4 gap-y-1`}>
         {/* 18-12-2026 (plant: TV login bhi): the title of the screen and a blinking news-style LIVE */}
-        <div className="flex shrink-0 items-center gap-2.5 pr-2" data-testid="tv-live-title">
-          <div className="whitespace-nowrap font-extrabold leading-tight text-white" style={{ fontSize: tv ? 'clamp(15px, 1.25vw, 24px)' : 18 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS)}</div>
+        <div className="flex min-w-0 items-center gap-2.5 pr-2" data-testid="tv-live-title">
+          <div className="min-w-0 font-extrabold leading-tight text-white" style={{ fontSize: tv ? 'clamp(14px, 1.05vw, 21px)' : 18 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS)}</div>
         </div>
         {/* 18-12-2026 (plant: "total target aur actual bada bada"): the lines' target so far, the qty made and the achieved % */}
-        <div className="flex items-end gap-4" data-testid="tv-totals">
+        <div className="flex shrink-0 items-end gap-4" data-testid="tv-totals">
           {[['Target', tvTgt != null ? nf(tvTgt) : '—', 'tv-total-target'], ['Actual', nf(grand), 'tv-total-actual']].map(([k, v, id]) => (
             <div key={k} className="leading-none" data-testid={id}>
               <div className="text-fs-12 font-bold uppercase tracking-wide text-sky-100">{k}{k === 'Actual' && oldDay ? ` · ${fmtDate(data?.focus)}` : ''}</div>
-              <div className="font-mono tabular-nums font-extrabold text-slate-300" style={{ fontSize: tv ? 'clamp(26px, 2.1vw, 40px)' : 26, lineHeight: 1.05 }}>{v}</div>
+              <div className="font-mono tabular-nums font-extrabold text-slate-300" style={{ fontSize: tv ? 'clamp(24px, 1.75vw, 34px)' : 26, lineHeight: 1.05 }}>{v}</div>
             </div>
           ))}
           {tvTgt > 0 && (() => { const p = (grand / tvTgt) * 100; const c = p >= 100 ? '#16A34A' : p >= 85 ? '#D97706' : '#DC2626';
-            return <span data-testid="tv-total-ach" className="mb-0.5 rounded-lg px-2.5 py-1 font-mono font-extrabold tabular-nums" style={{ background: c, color: '#fff', fontSize: tv ? 'clamp(18px, 1.4vw, 28px)' : 18, lineHeight: 1.1 }}>{p.toFixed(1)}%</span>; })()}
+            return <span data-testid="tv-total-ach" className="mb-0.5 rounded-lg px-2.5 py-1 font-mono font-extrabold tabular-nums" style={{ background: c, color: '#fff', fontSize: tv ? 'clamp(17px, 1.2vw, 24px)' : 18, lineHeight: 1.1 }}>{p.toFixed(1)}%</span>; })()}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className={`flex ${tv ? "flex-nowrap" : "flex-wrap"} gap-2`}>
           {lines.map((l) => (
             <button type="button" key={l.line} aria-pressed={sel.includes(String(l.line))} disabled={!canToggle} onClick={() => toggleLine(String(l.line))}
               title={!canToggle ? l.name : sel.includes(String(l.line)) ? `Hide ${l.name}` : `Show ${l.name}`}
-              className={`text-left rounded-lg border px-2.5 py-0.5 transition ${sel.includes(String(l.line)) ? 'bg-white/[.12] border-white/25 ring-1 ring-sky-300/50' : 'bg-white/[.03] border-white/10 opacity-45 hover:opacity-80'}`} style={{ borderLeft: `4px solid ${COLORS[l.line]}` }}>
-              <div className="text-fs-12 font-bold text-sky-100 leading-tight">{l.name}</div>
+              className={`shrink-0 text-left rounded-lg border px-3 py-1 transition ${sel.includes(String(l.line)) ? 'bg-white/[.12] border-white/25 ring-1 ring-sky-300/50' : 'bg-white/[.03] border-white/10 opacity-45 hover:opacity-80'}`} style={{ borderLeft: `4px solid ${COLORS[l.line]}` }}>
+              <div className="flex items-center gap-2 whitespace-nowrap leading-tight"><span className="text-fs-12 font-bold text-sky-100">{l.name}</span>
+                {/* 18-12-2026 (plant: "box bade karke working hour dikha do"): shift open → close, 30 min less (lunch) */}
+                {(() => { const sh = shiftOf(l.line) || SHIFT_PLANT; const m = (t) => { const x = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return x ? Number(x[1]) * 60 + Number(x[2]) : null; };
+                  const a = m(sh.start), b = m(sh.end); if (a == null || b == null || b <= a) return null; const w = (b - a - 30) / 60;
+                  return <span data-testid="tv-line-work" className="whitespace-nowrap font-mono font-bold text-sky-100" style={{ fontSize: tv ? 'clamp(12px, 0.9vw, 16px)' : 12, opacity: 0.85 }} title={`Working hours: ${sh.start}–${sh.end}, 30 min less`}>{Number.isInteger(w) ? w : w.toFixed(1)} h</span>; })()}
+              </div>
               {(() => { const old = l.backup && (l.day || String(l.backup.upTo || '').slice(0, 10)) !== data?.today;   // offline, nothing today
-                return <div className={`font-mono tabular-nums text-base font-extrabold leading-tight ${l.ok && !old ? '' : 'text-red-300'}`}>{l.ok && !old ? nf(l.total) : 'offline'}</div>; })()}
+                return <div style={{ fontSize: tv ? 'clamp(18px, 1.3vw, 26px)' : 18 }} className={`font-mono tabular-nums font-extrabold leading-tight ${l.ok && !old ? '' : 'text-red-300'}`}>{l.ok && !old ? nf(l.total) : 'offline'}</div>; })()}
               {l.backup && String(l.backup.upTo || '').slice(0, 10) === data?.today && <div className="text-fs-11 font-bold text-red-300 leading-tight">offline{String(l.backup.upTo || '').slice(0, 10) === data?.today ? ` · data ${String(l.backup.upTo).slice(11, 16)}` : ''}</div>}
             </button>
           ))}
@@ -373,10 +378,10 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             <button type="button" onClick={showAll} className="self-center rounded-lg border border-white/25 px-2.5 py-1 text-fs-12 font-bold text-sky-100 hover:bg-white/10">Show all</button>
           )}
         </div>
-        <div className="ml-auto flex flex-col items-end gap-1">
+        <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
           {/* 18-12-2026 (plant: "hare wale Live hata do, laal LIVE right corner mein") */}
           <div className="text-right leading-tight">
-            <div className="text-fs-12 font-bold text-sky-100">Day {fmtDate(data?.focus)}</div>
+            <div className="whitespace-nowrap text-fs-12 font-bold text-sky-100">Day {fmtDate(data?.focus)}</div>
             {oldDay && <div className="mt-0.5 rounded bg-amber-500 px-2 py-0.5 text-fs-12 font-extrabold text-white" role="note">No scans today ({fmtDate(data?.today)})</div>}
           </div>
           <span role="button" tabIndex={0} onClick={() => setLive((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter') setLive((v) => !v); }} title={live ? 'Live — click to pause' : 'Paused — click to resume'} style={{ cursor: 'pointer' }}>
@@ -478,7 +483,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           const entMp = Number(daySetups?.[`${focusDay}|${l.line}`]?.mp);
           const frz = frozenOf(costCfg, l.line);
           const hasEnt = Number.isFinite(entMp) && entMp > 0;
-          const fmp = !tv && isAdmin && !l.backup ? (frz || (hasEnt ? entMp : stdMpOf(costCfg, l.line))) : null;   // no Morning entry yet today: the standard manpower
+          const fmp = (tv || isAdmin) && !l.backup ? (frz || (hasEnt ? entMp : stdMpOf(costCfg, l.line))) : null;   // 18-12-2026: the TV login too (plant)   // no Morning entry yet today: the standard manpower
           if (!tv && isAdmin && !l.backup && !fmp) upph = { none: true };   // no Morning entry yet today: say so instead of a number
           if (fmp && ls.shift && hourTargets) {
             const sh = shiftHours(ls.shift); const endH = tMin != null ? Math.floor(tMin / 60) : 99;

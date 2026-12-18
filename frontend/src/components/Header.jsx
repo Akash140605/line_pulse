@@ -130,7 +130,7 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
   // the plant efficiency page reads as the plant's own heading: "C8 Plant Efficiency — Assembly Lines"
   useHdrLines();   // Live lines [4] / [2] set the lines they show
   const isLive = /^live lines\s*\[\d+\]$/i.test(base.trim());   // 18-12-2026: "Dixon MES Assembly Line 1, Line 2, Line 3 & 4" + LIVE
-  const name = isLive ? liveTitle(scopeLines()) : base === 'Plant Efficiency' ? `${plants.length === 1 ? `${plants[0]} ` : ''}Plant Efficiency — Assembly Lines` : title || 'Dixon MES';
+  const name = isLive ? liveTitle(scopeLines()) : base === 'Plant Efficiency' ? `${plants.length === 1 ? `${plants[0]}  ` : ''}Plant Efficiency (PE) — Assembly Lines` : title || 'Dixon MES';   // 18-12-2026: "(PE)", more room after the plant
   const path = [plants.length === 1 ? `${plants[0]} Plant` : 'Dixon MES', pathOf(base), base].filter(Boolean);
   const refreshing = loading || busy;
   useEffect(() => { document.body.classList.add('lp-has-status'); return () => document.body.classList.remove('lp-has-status'); }, []);
@@ -146,14 +146,14 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
       <div className="lp-top-row flex w-full items-center gap-3 px-3 py-1.5 lg:px-4">
         {/* phones have no sidebar: the Dixon logo sits here; wider screens show it in the sidebar */}
         <DixonLogo className="lp-top-logo h-[13px] shrink-0 md:hidden" />
-        <div className="min-w-0 flex-1">
+        <div className={isLive ? "min-w-0 shrink-0" : "min-w-0 flex-1"}>
           {/* 17-12-2026 (plant: "under development andar top par likho"): pages still being built carry a tag beside the title */}
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className={`lp-top-title ${isLive ? 'shrink-0 whitespace-nowrap' : 'truncate'} text-fs-18 font-bold text-dixon-ink`} title={name} style={isLive ? { fontSize: 'clamp(14px, 1.2vw, 19px)' } : undefined}>{name}</h1>
+            <h1 className={`lp-top-title ${isLive ? 'shrink-0 whitespace-nowrap' : 'truncate'} text-fs-18 font-bold text-dixon-ink`} title={name} style={isLive ? { fontSize: 'clamp(14px, 1.2vw, 19px)' } : undefined}>{base === 'Plant Efficiency' && plants.length === 1 ? <><span className="mr-3">{plants[0]}</span>Plant Efficiency (PE) — Assembly Lines</> : name}</h1>
             {isLive && <LiveBadge size={12} />}
             {(devOn || DEV_TITLES.has(base.trim().toLowerCase())) && <span data-testid="dev-tag" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
           </div>
-          {isLive ? <div className="mt-0.5 hidden min-w-0 sm:flex" data-testid="live-hdr-totals"><HeaderTotalChip compact /></div> : (
+          {isLive ? <div className="mt-0.5 hidden min-w-0 sm:flex" data-testid="live-hdr-sub"><HeaderTotalChip only="sub" /></div> : (
           <nav aria-label="Path" className="lp-top-path hidden min-w-0 items-center gap-1.5 truncate sm:flex">
             {path.map((p, i) => (
               <React.Fragment key={`${p}-${i}`}>
@@ -163,13 +163,16 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
             ))}
           </nav>)}
         </div>
+        {/* 18-12-2026 (plant: "target actual bilkul center mein bada bada"): the live totals in the middle of the bar */}
+        {isLive && <div className="hidden min-w-0 flex-1 justify-center sm:flex" data-testid="live-hdr-totals"><HeaderTotalChip /></div>}
         <div className="flex shrink-0 items-center gap-2">
           {/* 25-11-2026: go to any page by name (Ctrl+K) */}
           <button type="button" data-testid="palette-open" onClick={() => { try { window.dispatchEvent(new Event(PALETTE_EVENT)); } catch { /* old browser */ } }} title="Go to a page (Ctrl+K)" aria-label="Go to a page (Ctrl+K)"
+            style={isLive ? { display: 'none' } : undefined}
             className="lp-top-search items-center gap-2 rounded-md border border-white/25 bg-white/10 px-2.5 py-1.5 text-fs-13 font-semibold text-white/90 hover:bg-white/20">
             <Search size={14} aria-hidden /> Search <kbd className="lp-kbd lp-kbd-dark">Ctrl K</kbd>
           </button>
-          <InfoBox />
+          {!isLive && <InfoBox />}
           <Clock />
           <SecurityAlertWatch />
           <NotificationBell />

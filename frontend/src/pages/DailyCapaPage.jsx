@@ -87,7 +87,7 @@ const sameDeptAs = (a, b) => deptName(a || '').toLowerCase() === deptName(b || '
  * by day (as before), department, 6M category, stage (a defect seen at two stages: one row per stage) or model; All / Top 5
  * counts in each group. Every row keeps its day: "Start RCA" / "Open" fills the RCA of that day's row.
  */
-function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, view = 'day', dept = '' }) {
+function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, view = 'day', dept = '', tools = null }) {
   const D = useOleData({ start: from, end: to, ids: IDS });
   const days = useMemo(() => (D.al ? (oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: from, end: to, today, nowMin: D.endMin, ids: IDS }).days || []) : []),
     [D.al, settings, D.ent.entries, from, to, today, D.endMin, IDS]);
@@ -118,7 +118,8 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
     const seen = new Map();
     // every CAPA point of the period (not only the rows a view shows) — the same count as the dashboard
     for (const b of capaGroups(perDay, view, false, (date, t, ln) => D.ent.rca?.[`${date}|${ln}|${t.kind}|${t.reason}`])) for (const it of b.list) { const k = `${it.date}|${it.line}|${it.t.kind}|${it.t.reason}`; if (!seen.has(k)) seen.set(k, it); }
-    const o = { n: 0, filled: 0, pending: 0, closed: 0, free: 0, value: 0, kinds: {} };
+    const o = { n: 0, filled: 0, pending: 0, closed: 0, free: 0, value: 0, kinds: {}, saved: [] };
+    for (const [k, it] of seen) if (it.x) o.saved.push({ k, t: it.t, x: it.x });
     for (const it of seen.values()) {
       const st = it.t.free ? 'free' : !it.x ? 'pending' : 'closed';   // a model change of 10 min or less is no CAPA point (as the dashboard)
       if (st !== 'free') { o.n += 1; o.value += it.t.value; } o[st] += 1;
@@ -127,6 +128,8 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
     }
     return o;
   }, [perDay, view, D.ent.rca]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 18-12-2026 (plant: "quality wale mein PDF aur CM download ka option nahi aa raha"): the saved RCA of the period go up to the page's PDF / CM buttons
+  useEffect(() => { tools?.onSaved?.(S.saved); }, [S]); // eslint-disable-line react-hooks/exhaustive-deps
   const KIND_NAME = { rework: 'Rework', reject: 'Rejection', loss: 'Loss', stop: 'Stop' };
   const c = 'border-b border-slate-100 px-1.5 py-1.5 align-top';
   const heads = [VIEW_HEAD[view] || 'Date', '#', ...(isDay ? [] : ['Date']), kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'RCA'];   // 17-12-2026 (plant: "Owner name remove"): no Responsible column
@@ -181,7 +184,9 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
                   <td className={c}>{txt(x?.rootCause)}</td>
                   <td className={c}>{txt(x?.action)}</td>
                   <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}>{t.free && !x ? <span className="inline-block whitespace-nowrap rounded bg-sky-100 px-1 py-0.5 text-fs-11 font-bold text-sky-800" title="Model change of 10 min or less in the day">RCA not needed</span> : <><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
-                    <button type="button" data-testid="capa-range-open" onClick={() => onOpen(it.date, k, it.line)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${x ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{x ? 'Open' : 'Start RCA'}</button></>}</td>
+                    <button type="button" data-testid="capa-range-open" onClick={() => onOpen(it.date, k, it.line)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${x ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{x ? 'Open' : 'Start RCA'}</button>
+                    {x && tools && <button type="button" data-testid="capa-range-pdf" disabled={!!tools.busy} onClick={() => tools.pdf([{ k, t, x }], capaFileName({ key: k, ...x }), k)} title="The CAPA form of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{tools.busy === k ? '…' : 'PDF'}</button>}
+                    {x && tools && kind !== 'idle' && <button type="button" data-testid="capa-range-cm" disabled={!!tools.busy} onClick={() => tools.cm([{ k, t, x }], cmFileName({ key: k, ...x }), `cm${k}`)} title="The Counter measure sheet of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{tools.busy === `cm${k}` ? '…' : 'CM'}</button>}</>}</td>
                 </tr>);
             }))}</tbody>
           </table>
@@ -496,6 +501,9 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
   };
   // 01-12-2026: the CAPA form's containment action — saved with the RCA, else what the line did at once (the entry)
   const withContain = withContainment;
+  const [rangeSaved, setRangeSaved] = useState([]);
+  const pdfIt = (its, name, key) => pdfOf(its.map(({ k, t, x }) => ({ key: k, ...withContain(x, t) })), name, key);
+  const cmIt = (its, name, key) => cmOf(its.map(({ k, t, x }) => ({ rec: { key: k, ...withContain(x, t) }, extra: cmExtraOf(t) })), name, key);
   const savedRecs = top.map((t) => { const k = rcaKey(t), x = D.ent.rca?.[k]; return x ? { key: k, ...withContain(x, t) } : null; }).filter(Boolean);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -578,14 +586,14 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
         {/* 01-12-2026 (plant): the page is still being built — said on the page (the note about the RCA / register is gone) */}
         <div className="flex gap-2 no-print">
           <button type="button" onClick={() => window.print()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100"><Printer size={15} />Print</button>
-          <button type="button" data-testid="capa-pdf-all" disabled={many || !savedRecs.length || !!pdfBusy} onClick={() => pdfOf(savedRecs.slice(0, 40), `CAPA_${date}_Line${line}.pdf`, 'all')} title={savedRecs.length ? `The CAPA form of the ${savedRecs.length} saved RCA of this day as one PDF` : 'No RCA saved yet for this day'} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"><FileSpreadsheet size={15} />{pdfBusy === 'all' ? 'Making…' : 'PDF'}</button>
-          {kind !== 'idle' && <button type="button" data-testid="capa-cm-all" disabled={many || !savedRecs.length || !!pdfBusy} onClick={() => cmOf(top.map((t) => { const k = rcaKey(t), x = D.ent.rca?.[k]; return x ? { rec: { key: k, ...withContain(x, t) }, extra: cmExtraOf(t) } : null; }).filter(Boolean).slice(0, 40), `CounterMeasure_${date}_Line${line}.pdf`, 'cmall')} title={savedRecs.length ? `The Counter measure sheet of the ${savedRecs.length} saved RCA of this day as one PDF` : 'No RCA saved yet for this day'} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"><FileSpreadsheet size={15} />{pdfBusy === 'cmall' ? 'Making…' : 'Counter measure'}</button>}
+          <button type="button" data-testid="capa-pdf-all" disabled={(many ? !rangeSaved.length : !savedRecs.length) || !!pdfBusy} onClick={() => (many ? pdfIt(rangeSaved.slice(0, 40), `CAPA_${mode === 'range' ? `${from}_${to}` : date}_${line === 'all' ? 'all_lines' : `Line${line}`}.pdf`, 'all') : pdfOf(savedRecs.slice(0, 40), `CAPA_${date}_Line${line}.pdf`, 'all'))} title={savedRecs.length ? `The CAPA form of the ${savedRecs.length} saved RCA of this day as one PDF` : 'No RCA saved yet for this day'} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"><FileSpreadsheet size={15} />{pdfBusy === 'all' ? 'Making…' : 'PDF'}</button>
+          {kind !== 'idle' && <button type="button" data-testid="capa-cm-all" disabled={(many ? !rangeSaved.length : !savedRecs.length) || !!pdfBusy} onClick={() => many ? cmIt(rangeSaved.slice(0, 40), `CounterMeasure_${mode === 'range' ? `${from}_${to}` : date}_${line === 'all' ? 'all_lines' : `Line${line}`}.pdf`, 'cmall') : cmOf(top.map((t) => { const k = rcaKey(t), x = D.ent.rca?.[k]; return x ? { rec: { key: k, ...withContain(x, t) }, extra: cmExtraOf(t) } : null; }).filter(Boolean).slice(0, 40), `CounterMeasure_${date}_Line${line}.pdf`, 'cmall')} title={savedRecs.length ? `The Counter measure sheet of the ${savedRecs.length} saved RCA of this day as one PDF` : 'No RCA saved yet for this day'} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"><FileSpreadsheet size={15} />{pdfBusy === 'cmall' ? 'Making…' : 'Counter measure'}</button>}
           <button type="button" onClick={() => exportPanel(bodyRef.current, title, `${line === 'all' ? groupNameOf(IDS) : `Line ${line}`} · ${mode === 'range' ? `${dmy(from)} – ${dmy(to)}` : dmy(date)}`)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100"><FileSpreadsheet size={15} />Excel</button>
         </div>
       </HeaderBar>
 
       <div ref={bodyRef} className="flex flex-col gap-3">
-        {many && <RangeView kind={kind} line={line} IDS={IDS} settings={settings} today={today} from={mode === 'range' ? from : date} to={mode === 'range' ? to : date} top5={!all} dept={dept} view={kind === 'idle' && view === 'stage' ? 'day' : view}
+        {many && <RangeView kind={kind} line={line} IDS={IDS} settings={settings} today={today} from={mode === 'range' ? from : date} to={mode === 'range' ? to : date} top5={!all} dept={dept} view={kind === 'idle' && view === 'stage' ? 'day' : view} tools={{ pdf: pdfIt, cm: cmIt, busy: pdfBusy, onSaved: setRangeSaved }}
           onOpen={(d, k, ln) => { backTo.current = { mode, from, to, line, all }; wantOpen.current = k; setAll(true); setDate(d); if (ln) setLine(String(ln)); setMode('day'); }} />}
         {!many && (<>
         <section className={card} aria-label="Sheet head">

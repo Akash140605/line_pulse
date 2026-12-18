@@ -1,4 +1,5 @@
 import { describeLoadError } from '../utils/offline';
+import { liveTitle, LiveBadge } from './LiveBanner';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fmtDate, LINE_COLOR, fs } from '../theme';
 import { ComposedChart, Bar, Cell, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, ReferenceLine } from 'recharts';
@@ -343,6 +344,11 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           </button>}
         </div>, headSlot)}
       {(tv || !headSlot) && <div className={`${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex flex-wrap items-center gap-x-5 gap-y-1`}>
+        {/* 18-12-2026 (plant: TV login bhi): the title of the screen and a blinking news-style LIVE */}
+        <div className="flex items-center gap-2.5 pr-1" data-testid="tv-live-title">
+          <div className="font-extrabold leading-tight text-white" style={{ fontSize: tv ? 'calc(20px * var(--fs-tv, 1))' : 18 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS)}</div>
+          <LiveBadge paused={!live} size={tv ? 15 : 12} />
+        </div>
         <div>
           <div className="text-fs-12 font-bold uppercase tracking-wide text-sky-100">All lines — production{oldDay ? ` · ${fmtDate(data?.focus)}` : ""}</div>
           <div className="font-mono tabular-nums text-2xl font-extrabold text-slate-300 leading-none">{nf(grand)}</div>

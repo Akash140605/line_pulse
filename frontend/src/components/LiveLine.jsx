@@ -1055,7 +1055,8 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                     <div className="relative flex-1 min-h-0 w-full flex items-end justify-center" title={tip}>
                       {one && <span className="pointer-events-none absolute inset-x-0 z-10 text-center font-mono font-extrabold leading-none tabular-nums tracking-tighter text-sky-100 whitespace-nowrap" data-testid="one-number" style={{ bottom: `calc(${(Math.max(t, main) / max) * TOP}% + 2px)`, fontSize: `${oneFs.toFixed(1)}px` }}>{main}</span>}
                       <div className={`h-full w-full ${split ? 'max-w-[190px]' : 'max-w-[150px]'} flex items-end justify-center ${small ? 'gap-[3px] px-[2px]' : 'gap-[5%] px-[5%]'}`}>
-                        <div className="flex-1 min-w-0 h-full flex flex-col items-center justify-end" aria-label={t != null ? `Target ${t} pieces` : undefined}>
+                        {/* 18-12-2026 (plant: "purple ke just niche 08 aaye"): an extra hour has no target — no empty target column, its bar stands over its hour */}
+                        {!(isExtra && t == null) && <div className="flex-1 min-w-0 h-full flex flex-col items-center justify-end" aria-label={t != null ? `Target ${t} pieces` : undefined}>
                           {t != null && !tIn && !one && <span className={`font-mono tabular-nums leading-none mb-0.5 whitespace-nowrap ${small ? `${nf} font-bold tracking-tighter text-slate-300` : 'text-fs-14 font-bold text-slate-200'}`} style={uniFs != null && !split ? { fontSize: `${uniFs.toFixed(1)}px` } : shrink ? { fontSize: `${Math.min(FT, fitPx(0, t, 99) - 0.5).toFixed(1)}px` } : undefined} aria-label={`Target ${t}`}>{t}</span>}
                           {t != null && (
                             <div className="lp-bar relative w-full rounded-t" style={{ height: `${(t / max) * TOP}%`, minHeight: 3, background: TGTc }}>
@@ -1064,8 +1065,8 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                               {tIn && <span className={`absolute left-1/2 top-0.5 z-10 font-mono tabular-nums leading-none whitespace-nowrap ${nf} font-extrabold tracking-tighter`} style={{ transform: 'translateX(-50%)', color: '#1C1917', fontSize: `${Math.min(FT, fitPx(0, t, 99)).toFixed(1)}px` }} data-testid="target-in-bar" aria-label={`Target ${t}`}>{t}</span>}
                             </div>
                           )}
-                        </div>
-                        <div className="flex-1 min-w-0 h-full flex flex-col items-center justify-end">
+                        </div>}
+                        <div className="flex-1 min-w-0 h-full flex flex-col items-center justify-end" style={isExtra && t == null ? { maxWidth: '50%' } : undefined}>
                           {!mIn && !one && <span className={`font-mono tabular-nums leading-none mb-0.5 whitespace-nowrap font-extrabold ${small ? `${manyRows || tight ? 'text-fs-13' : 'text-fs-14'} tracking-tighter` : 'text-fs-14'} ${main ? 'text-sky-100' : 'text-slate-400'}`} style={uniFs != null && !split ? { fontSize: `${uniFs.toFixed(1)}px` } : shrink ? { fontSize: `${Math.min(FM, fitPx(1, main, 99) - 0.5).toFixed(1)}px` } : undefined} aria-label={split ? `${main} pieces with a target` : undefined}>{future && !r.quantity ? '' : main}</span>}
                           <div className={`lp-bar relative w-full rounded-t transition-all duration-500 ${on ? 'ring-2 ring-white' : ''} ${cur ? 'lp-curbar' : ''}`}
                             style={{ height: `${mPct}%`, minHeight: main > 0 ? 3 : 0, background: col }}>
@@ -1101,7 +1102,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
                 })()}
                 {hourTargets && (() => { const t = tg(r.hour); const p = t ? ((r.quantity - ntOf(r)) / t) * 100 : null; const col = p == null ? null : p >= 100 ? PERF.ok : p >= PERF_AMBER ? PERF.watch : PERF.bad;
                   const pc = std && p != null ? achText(achColor(r.quantity - ntOf(r), t)) : null;
-                  if (outOfShift(r.hour) && t == null && r.quantity > 0 && ntOf(r) < r.quantity && !(nowHour != null && r.hour > nowHour)) return <span className={`mx-auto mt-0.5 rounded px-1 font-extrabold leading-tight text-white ${small ? 'text-fs-11' : 'text-fs-10'}`} style={{ background: EXTRA_C }} title="Extra hour: made outside the shift (no target)">{slotOf(r) < 50 ? 'EX' : 'EXTRA'}</span>;
+                  if (outOfShift(r.hour) && t == null && r.quantity > 0 && ntOf(r) < r.quantity && !(nowHour != null && r.hour > nowHour)) return <span className={`mx-auto mt-0.5 rounded px-1 font-extrabold leading-tight text-white ${small ? 'text-fs-11' : 'text-fs-10'}`} style={{ background: EXTRA_C }} title={r.hour < shiftFrom ? 'Pre start: made before the shift starts (no target)' : 'Extra hour: made outside the shift (no target)'}>{r.hour < shiftFrom ? (slotOf(r) < 50 ? <span className="block text-center leading-none" style={{ fontSize: '0.85em' }}>Pre<br />start</span> : 'Pre start') : slotOf(r) < 50 ? 'EX' : 'EXTRA'}</span>;   // 18-12-2026 (plant: "EX ki jagah Pre start")
                   const pTxt = p != null ? `${p < 100 ? Math.floor(p) : Math.round(p)}%` : '·';
                   const pill = !!pc && p != null && slotOf(r) >= pTxt.length * 0.62 * (small ? 14 : 12) * (box.fs || 1) + 12;   // 01-12-2026: a pill only where it fits the hour
                   return <span className={`${small ? 'text-fs-14' : 'text-fs-12'} font-mono font-extrabold mt-0.5 leading-none text-center ${pill ? 'lp-pill mx-auto' : ''}`} style={{ color: pc || (col ? 'var(--tv-pct, #CBD5E1)' : 'transparent'), ...(pill ? { background: `${pc}1F` } : {}) }} data-ach={pc || undefined}>{pTxt}</span>; })()}
@@ -1659,7 +1660,15 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
       ['This hour', hourTarget ?? '—', hourShown ?? '—', hourAch, undefined, null],   // 30-11-2026: the target so far starts at 0 every hour — the whole hour's target under it
       ['Model cycle time', tcTxt || '—', fmtSeconds(cyc), cycAch, undefined],
     ];
-    const rowH = Math.max(18, (hWall - 6) / 3.9);
+    // 18-12-2026 (plant: "Live Lines 2 mein Target UPH, Actual UPH, Target UPPH, Actual UPPH dikhao"): the line's UPH / UPPH of
+    // the day (from its first scan, as the Loss in ₹ page), on the big cards — the manpower of the day is under the card
+    if (tall && upph && !upph.none) {
+      const ach = upph.tgtUph > 0 ? Math.round((upph.achUph / upph.tgtUph) * 1000) / 10 : null;
+      const f = (v, d) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
+      rows.push(['UPH', f(upph.tgtUph, 0), f(upph.achUph, 0), ach, `Units per hour of the line today (from its first scan): made ${upph.made} in ${upph.hours.toFixed(2)} h`]);
+      rows.push(['UPPH', f(upph.tgtUpph, 2), f(upph.achUpph, 2), ach, `Units per person per hour: UPH ÷ manpower ${upph.mp}`]);
+    }
+    const rowH = Math.max(18, (hWall - 6) / (rows.length + 0.9));
     const colW = (tWall - 12) / 3.4;
     const longest = Math.max(...rows.flatMap(([, t, a, c]) => [String(t).length, String(a).length, c == null ? 1 : String(c).length]));
     const vz = Math.max(12, Math.min(rowH * 0.62, colW / (0.64 * Math.max(3, longest))));
@@ -1781,16 +1790,16 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                 const fz = (n) => ({ fontSize: `calc(${Math.round(n)}px * var(--fs-tv, 1) * var(--fit, 1))` });
                 const pill = (v) => { const bg = v >= 100 ? '#059669' : v >= 90 ? '#D97706' : '#DC2626'; return <span className="rounded-full px-1.5 py-[1px] font-mono font-extrabold tabular-nums leading-none whitespace-nowrap" style={{ ...fz(vz * 0.82), background: bg, color: '#fff' }}>{v}%</span>; };
                 return (
-                  <div className="grid h-full w-full" style={{ gridTemplateColumns: 'minmax(0,1.15fr) repeat(3, minmax(0,1fr))', gridTemplateRows: `auto repeat(3, minmax(0,1fr))` }}>
+                  <div className="grid h-full w-full" style={{ gridTemplateColumns: 'minmax(0,1.15fr) repeat(3, minmax(0,1fr))', gridTemplateRows: `auto repeat(${rows.length}, minmax(0,1fr))` }}>
                     {[noHead ? title : '', 'Target', 'Actual', 'Achieved'].map((h, i) => (
                       <span key={`h${i}`} data-testid={i ? undefined : 'card-line-name'} className={`flex items-center ${i ? 'justify-center font-bold text-sky-100' : 'font-extrabold text-white'} border-b border-white/15 bg-white/10 px-1.5 py-0.5 uppercase tracking-wide leading-tight whitespace-nowrap`} style={i ? fz(hz) : { ...fz(hz * 1.25), borderLeft: accent && noHead ? `4px solid ${accent}` : undefined }}>{h}</span>))}   {/* 30-11-2026: without the header row the line's name sits in the table's corner */}
                     {rows.map(([lab, t, a, c, hint, sub], r) => (
                       <React.Fragment key={lab}>
                         <span title={hint} data-testid={r === 2 ? 'cycle-row' : undefined} role={r === 2 && openCyc ? 'button' : undefined} tabIndex={r === 2 && openCyc ? 0 : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} onKeyDown={r === 2 && openCyc ? (e) => e.key === 'Enter' && openCyc() : undefined}
-                          className={`flex items-center px-1.5 font-extrabold uppercase tracking-wide text-sky-100 ${r === 2 ? 'leading-tight' : 'leading-none whitespace-nowrap'} ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ ...fz(r === 2 ? hz * 0.86 : hz * 1.05), cursor: r === 2 && openCyc ? 'pointer' : undefined }}>{r === 2 ? <span style={{ whiteSpace: 'nowrap' }}>Model<br />cycle time</span> : lab}</span>
-                        <span title={hint} className={`flex items-center justify-center font-mono font-bold tabular-nums leading-none text-sky-100 whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={fz(vz * 0.92)}>{sub ? <span className="flex items-baseline gap-1 leading-none" title="Target so far / target of the whole hour"><span>{t}</span><span data-testid="hour-full-target" className="font-bold text-slate-300" style={fz(Math.max(10, vz * 0.58))}>{sub}</span></span> : t}</span>
-                        <span title={hint} data-testid={r === 2 ? 'cycle-actual' : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} className={`flex items-center justify-center font-mono font-extrabold tabular-nums leading-none text-white whitespace-nowrap ${r < 2 ? 'border-b border-white/10' : ''}`} style={{ ...fz(vz), cursor: r === 2 && openCyc ? 'pointer' : undefined, textDecoration: r === 2 && openCyc && cyc > 0 ? 'underline dotted' : undefined, textUnderlineOffset: 4 }}>{a}</span>
-                        <span title={hint} className={`flex items-center justify-center ${r < 2 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="font-mono font-bold text-sky-100" style={fz(vz * 0.8)}>—</span> : pill(c)}</span>
+                          className={`flex items-center px-1.5 font-extrabold uppercase tracking-wide text-sky-100 ${r === 2 ? 'leading-tight' : 'leading-none whitespace-nowrap'} ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={{ ...fz(r === 2 ? hz * 0.86 : hz * 1.05), cursor: r === 2 && openCyc ? 'pointer' : undefined }}>{r === 2 ? <span style={{ whiteSpace: 'nowrap' }}>Model<br />cycle time</span> : lab}</span>
+                        <span title={hint} className={`flex items-center justify-center font-mono font-bold tabular-nums leading-none text-sky-100 whitespace-nowrap ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={fz(vz * 0.92)}>{sub ? <span className="flex items-baseline gap-1 leading-none" title="Target so far / target of the whole hour"><span>{t}</span><span data-testid="hour-full-target" className="font-bold text-slate-300" style={fz(Math.max(10, vz * 0.58))}>{sub}</span></span> : t}</span>
+                        <span title={hint} data-testid={r === 2 ? 'cycle-actual' : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} className={`flex items-center justify-center font-mono font-extrabold tabular-nums leading-none text-white whitespace-nowrap ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={{ ...fz(vz), cursor: r === 2 && openCyc ? 'pointer' : undefined, textDecoration: r === 2 && openCyc && cyc > 0 ? 'underline dotted' : undefined, textUnderlineOffset: 4 }}>{a}</span>
+                        <span title={hint} className={`flex items-center justify-center ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="font-mono font-bold text-sky-100" style={fz(vz * 0.8)}>—</span> : pill(c)}</span>
                       </React.Fragment>
                     ))}
                   </div>

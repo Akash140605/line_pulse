@@ -1,5 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useLastScans } from '../hooks/useLastScans';
+import { lossCost } from '../utils/lossCost';
+import useUiSettings from '../hooks/useUiSettings';
+import { api } from '../api';
 import { ComposedChart, Area, Line, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer, Legend, LabelList, Cell } from 'recharts';
 import AchKey from '../components/AchKey';
 import { TARGET_GREY, ACH_GREEN, achColor } from '../utils/achieve';
@@ -334,7 +337,7 @@ function Window({ title, sub, onClose, children, icon = ListTree, width = 75, mi
 }
 
 /** a line as a card of the line-wise section: gauge + A · P · Q in short, OLE badge; a click opens its reasons for the loss */
-function LineCard({ line, t, onOpen, onDetails, onFactor = null }) {
+function LineCard({ line, t, onOpen, onDetails, onFactor = null, pl = null }) {
   const F = factorsOf(t);
   const c = t.ole == null ? '#94a3b8' : band(t.ole);
   return (
@@ -342,8 +345,7 @@ function LineCard({ line, t, onOpen, onDetails, onFactor = null }) {
       <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[4px]" style={{ background: c }} />
       <div className={`flex min-h-[42px] flex-wrap items-center gap-x-2.5 gap-y-1 border-b ${HAIR} bg-[#F7F9FC] py-1.5 pl-4 pr-2`}>
         
-        <button type="button" onClick={onOpen} className={`min-w-0 truncate text-mes-title font-bold leading-tight ${NAVY} hover:underline`} title="Performance · reasons for the loss">Line {line}</button>
-        <span className={`shrink-0 rounded-[2px] border ${HAIR} bg-white px-1.5 font-mono text-[12px] font-semibold text-[#444]`}>{plantOf(line) ? `${plantOf(line)} · ` : ''}L-{p2(Number(line))}</span>
+        <button type="button" onClick={onOpen} className="lp-linepill min-w-0 truncate text-mes-title font-bold leading-tight hover:opacity-90" title="Performance · reasons for the loss">Line {line}</button>
         <button type="button" onClick={onOpen} title="OLE — open the details" className="ml-auto shrink-0 rounded-[3px] px-2 py-0.5 text-mes-body font-extrabold leading-none tabular-nums hover:ring-1 hover:ring-current" style={{ background: `${c}26`, color: c }}>OLE {pc1(t.ole)}</button>
       </div>
       <div className="grid grid-cols-1 gap-px bg-[#D4D4D4] sm:grid-cols-[minmax(0,0.7fr)_repeat(3,minmax(0,1fr))]">
@@ -351,7 +353,7 @@ function LineCard({ line, t, onOpen, onDetails, onFactor = null }) {
           <span className="text-mes-label font-bold uppercase tracking-[0.12em] text-[#777]">OLE</span>
           <Gauge value={t.ole} size={146} label="" />
         </button>
-        {F.map((f) => <Factor key={f.k} {...f} compact rows={f.rows} formula={null} onOpen={onFactor ? () => onFactor(f.k) : null} />)}
+        {F.map((f) => <Factor key={f.k} {...f} compact rows={f.rows} formula={null} onOpen={onFactor ? () => onFactor(f.k) : null} pl={pl ? pl[f.k] : null} />)}
       </div>
     </section>
   );
@@ -815,6 +817,16 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
   // 26-11-2026: FPY / RTY on the Quality card of the plant and of every line (in place of Good Qty)
   const TQ = useMemo(() => ({ ...T, fpy: Q.fpy, rty: Q.rty, rtyN: Q.rtyCount, fpyBad: Q.rej + Q.rwk, stages: Q.stations, title: group }), [T, Q]);
   const lineTQ = useMemo(() => Object.fromEntries(IDS.map((l) => { const q = qualityOf(rowsOfLines([l]), D.ent.reasons.station || []); return [l, { ...lineT[l], fpy: q.fpy, rty: q.rty, rtyN: q.rtyCount, fpyBad: q.rej + q.rwk, stages: q.stations, title: `Line ${l}` }]; })), [lineT, R, IDS, D.ent.reasons]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 18-12-2026 (plant: "Loss ke saath teeno component ka P&L, upar ki patti mein poora P&L ₹ mein"): the same ₹ as the
+  // Profit & Loss page (lossCost: standard manpower × ₹ per man-hour; rework × ₹)
+  const { ui: uiS } = useUiSettings();
+  const hprS = uiS?.hpr || { rate: 65, otFrom: '18:00', otX: 2 };
+  const [rates, setRates] = useState(null);
+  useEffect(() => { let off = false; api.oleCost().then((r) => { if (!off) setRates(r?.cost || {}); }).catch(() => { if (!off) setRates({}); }); return () => { off = true; }; }, []);
+  const PL = useMemo(() => { try { return R && rates ? lossCost(R, IDS, { setups: D.ent.setup, hpr: hprS, cost: rates }) : null; } catch { return null; } },
+    [R, IDS, rates, D.ent.setup, hprS.rate, hprS.otFrom, hprS.otX]); // eslint-disable-line react-hooks/exhaustive-deps
+  const plOf = (x) => (x ? { A: x.availRs, P: x.perfRs, Q: x.qualRs, total: x.lossRs } : null);
+  const linePl = useMemo(() => Object.fromEntries((PL?.lines || []).map((x) => [String(x.line), plOf(x)])), [PL]); // eslint-disable-line react-hooks/exhaustive-deps
   // 23-11-2026: no separate rejection — a defect is reworked or dismantled: the tables count rework (+ any old rejection)
   // 01-12-2026: worked out by qualityTables (also for one line in its Quality window)
   const { defects, models: qModels, disLine } = useMemo(() => qualityTables(rows, Q), [rows, Q]);
@@ -1001,7 +1013,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           {/* 2 — the plant (or the line): navy band + gauge | A | P | Q */}
           <section id="ov-summary" className={`${card} lp-anchor overflow-hidden`} aria-label="OLE of the period">
             {/* 24-11-2026: no navy band — the page title says the plant; updated time and Day by day are in the filter strip */}
-            <KpiPanel t={TQ} onFactor={(k) => setWin({ kind: 'factor', f: k })} onOle={() => setDet({ title: `${group} · ${periodText}`, ids: IDS })} />
+            <KpiPanel t={TQ} oleLabel="PE" pl={PL ? { ...plOf(PL.total), label: IDS.length > 1 ? `${IDS.length} lines together` : `Line ${IDS[0]}` } : null} onFactor={(k) => setWin({ kind: 'factor', f: k })} onOle={() => setDet({ title: `${group} · ${periodText}`, ids: IDS })} />
           </section>
 
           {mode === 'year' && (
@@ -1037,7 +1049,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                 </span>
               </SectionHead>
               <div className="grid gap-1.5 bg-white p-1.5 2xl:grid-cols-2">
-                {IDS.map((l) => <LineCard key={l} line={l} t={lineTQ[l]} onOpen={() => setWin({ kind: 'linePerf', line: l })} onDetails={() => setDet({ title: `Line ${l} · ${periodText}`, ids: [l], line: l })} onFactor={(k) => setWin({ kind: 'linePerf', line: l, f: k, view: k === 'P' ? 'models' : 'loss' })} />)}
+                {IDS.map((l) => <LineCard key={l} line={l} t={lineTQ[l]} pl={linePl[String(l)] || null} onOpen={() => setWin({ kind: 'linePerf', line: l })} onDetails={() => setDet({ title: `Line ${l} · ${periodText}`, ids: [l], line: l })} onFactor={(k) => setWin({ kind: 'linePerf', line: l, f: k, view: k === 'P' ? 'models' : 'loss' })} />)}
               </div>
             </section>
           )}

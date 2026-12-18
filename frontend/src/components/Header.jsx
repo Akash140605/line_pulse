@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { liveTitle, LiveBadge } from './LiveBanner';
 import { createPortal } from 'react-dom';
 import { RefreshCw, Search } from 'lucide-react';
 import { PALETTE_EVENT } from './CommandPalette';
@@ -127,7 +128,9 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
   const plants = plantCodes();
   const base = String(title || 'Dixon MES').split(' · ')[0];
   // the plant efficiency page reads as the plant's own heading: "C8 Plant Efficiency — Assembly Lines"
-  const name = base === 'Plant Efficiency' ? `${plants.length === 1 ? `${plants[0]} ` : ''}Plant Efficiency — Assembly Lines` : title || 'Dixon MES';
+  useHdrLines();   // Live lines [4] / [2] set the lines they show
+  const isLive = /^live lines\s*\[\d+\]$/i.test(base.trim());   // 18-12-2026: "Dixon MES Assembly Line 1, Line 2, Line 3 & 4" + LIVE
+  const name = isLive ? liveTitle(scopeLines()) : base === 'Plant Efficiency' ? `${plants.length === 1 ? `${plants[0]} ` : ''}Plant Efficiency — Assembly Lines` : title || 'Dixon MES';
   const path = [plants.length === 1 ? `${plants[0]} Plant` : 'Dixon MES', pathOf(base), base].filter(Boolean);
   const refreshing = loading || busy;
   useEffect(() => { document.body.classList.add('lp-has-status'); return () => document.body.classList.remove('lp-has-status'); }, []);
@@ -147,6 +150,7 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
           {/* 17-12-2026 (plant: "under development andar top par likho"): pages still being built carry a tag beside the title */}
           <div className="flex min-w-0 items-center gap-2">
             <h1 className="lp-top-title truncate text-fs-18 font-bold text-dixon-ink" title={name}>{name}</h1>
+            {isLive && <LiveBadge size={12} />}
             {(devOn || DEV_TITLES.has(base.trim().toLowerCase())) && <span data-testid="dev-tag" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
           </div>
           <nav aria-label="Path" className="lp-top-path hidden min-w-0 items-center gap-1.5 truncate sm:flex">

@@ -1,4 +1,5 @@
 import React from 'react';
+import { startLinePills } from './utils/linePill';
 import { createRoot } from 'react-dom/client';
 import { startExcelGate } from './utils/excelGate';
 import { startPwa } from './utils/pwaInstall';
@@ -40,7 +41,7 @@ function boot() {
 
   // Is PC ki ghadi galat ho sakti hai: pehle DB server ka time le lo (max 3 s ruko), phir screen banao.
   // Har 5 min mein dobara sync, taaki "aaj" / "abhi" hamesha DB ke hisaab se rahe.
-  const render = () => { createRoot(document.getElementById('root')).render(<App />); setTimeout(startExcelGate, 0); };   // 11-12-2026: Excel buttons only when the admin switched them on
+  const render = () => { createRoot(document.getElementById('root')).render(<App />); setTimeout(startExcelGate, 0); setTimeout(startLinePills, 0); };   // 18-12-2026: Line N labels as Dixon pills   // 11-12-2026: Excel buttons only when the admin switched them on
   // A clock offset from an earlier visit (kept 12 h) is used at once: the screen is drawn without waiting, the fresh time follows.
   if (hasSavedClock()) { syncServerTime(); render(); }
   else Promise.race([syncServerTime(), new Promise((r) => setTimeout(r, 3000))]).finally(render);

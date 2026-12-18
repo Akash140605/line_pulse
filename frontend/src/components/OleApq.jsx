@@ -26,7 +26,16 @@ export function zeroed(t) {
 }
 
 /** one factor of the KPI panel: name ›, its %, the formula, a bar, the figures behind it and the loss */
-export function Factor({ k = null, name, value, formula, rows, lossName, loss, weak = false, compact = false, onOpen = null }) {
+/** 18-12-2026 (plant: "Loss ke saath P&L ₹ mein"): ₹ of a factor — a loss in red, a gain (P above 100 %) as profit in green */
+export function PlText({ v, short = false }) {
+  if (v == null || !Number.isFinite(v)) return <span className="text-[#777]">—</span>;
+  const a = Math.abs(v), r = Math.round(a);
+  if (r === 0) return <span className="text-[#555]">₹ 0</span>;
+  const txt = short && a >= 1e5 ? `₹ ${(a / 1e5).toFixed(2)} L` : `₹ ${r.toLocaleString('en-IN')}`;
+  return <span className={v > 0 ? 'text-[#C00000]' : 'text-[#2E7D32]'}>{txt} {v > 0 ? 'loss' : 'profit'}</span>;
+}
+
+export function Factor({ k = null, name, value, formula, rows, lossName, loss, weak = false, compact = false, onOpen = null, pl }) {
   return (
     // sizes of the MES: full = name 14 · value 20 · rows 13 px; in a line tile = name 13 · value 15 · rows 12 px; rows 3 px apart
     // as the C8 MES (19-11-2026): a 3 px line of the factor's colour on top, the bar in 4 parts (25 · 50 · 75 %)
@@ -62,6 +71,12 @@ export function Factor({ k = null, name, value, formula, rows, lossName, loss, w
           : <span className="min-w-0 break-words font-semibold leading-tight text-[#111]">{lossName}</span>}
         <span className="shrink-0 font-bold tabular-nums text-[#111]">{pc1(loss)}</span>
       </div>
+      {pl !== undefined && (
+        <div className={`flex items-center justify-between gap-2 border-t ${HAIR} ${STRIP} ${compact ? 'px-2.5 py-1 text-mes-body' : 'px-3 py-1.5 text-[calc(15px*var(--fs,1))] xl:px-3.5'}`} data-testid={`fac-pl-${k}`}>
+          <span className="font-semibold text-[#111]">P&amp;L</span>
+          <span className="shrink-0 whitespace-nowrap font-bold tabular-nums"><PlText v={pl} short={compact} /></span>
+        </div>
+      )}
     </div>
   );
 }
@@ -237,7 +252,7 @@ export function factorsOf(t, zero = false) {
 }
 
 /** the KPI panel of the plant (or one line): gauge | A | P | Q */
-export function KpiPanel({ t: t0, onFactor = null, zero = false, gauge = 206, onOle = null, only = null }) {
+export function KpiPanel({ t: t0, onFactor = null, zero = false, gauge = 206, onOle = null, only = null, oleLabel = 'OLE', pl = null }) {
   const t = zero ? zeroed(t0) : t0;
   const F = factorsOf(t, zero);
   const w = weakOf(t);
@@ -255,22 +270,31 @@ export function KpiPanel({ t: t0, onFactor = null, zero = false, gauge = 206, on
       </div>
     );
   }
+  const plRow = pl && (
+    // 18-12-2026 (plant: "upar wali patti mein poora P&L ₹ mein, saari lines mila kar"): the whole P&L of the lines shown
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 bg-[#F4F7FC] px-3 py-1.5 text-mes-body" style={{ gridColumn: '1 / -1' }} data-testid="kpi-pl-strip">
+      <span className={`font-extrabold ${NAVY}`}>P&amp;L {pl.label ? `· ${pl.label}` : ''}</span>
+      <span className="text-[calc(18px*var(--fs,1))] font-extrabold tabular-nums" data-testid="kpi-pl-total"><PlText v={pl.total} /></span>
+      {[['Availability', pl.A], ['Performance', pl.P], ['Quality', pl.Q]].map(([n, v]) => <span key={n} className="whitespace-nowrap text-[#444]">{n} <b className="tabular-nums"><PlText v={v} /></b></span>)}
+    </div>
+  );
   return (
     <div className="grid gap-px bg-[#D4D4D4] lg:grid-cols-[minmax(0,0.85fr)_repeat(3,minmax(0,1fr))]">
+      {plRow}
       <div className="flex min-w-0 flex-col border-t-[3px] bg-white" style={{ borderTopColor: t.ole == null ? '#BFBFBF' : band(t.ole) }}>
         {/* the OLE gauge: a click opens its details from the right (when the page gives a drawer) */}
         <div role={onOle ? 'button' : undefined} tabIndex={onOle ? 0 : undefined} aria-label={onOle ? 'OLE — open the details' : undefined}
           onClick={onOle || undefined} onKeyDown={onOle ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOle(); } } : undefined}
           className={`flex flex-1 flex-col items-center justify-center gap-1 px-3 pb-1.5 pt-2 ${onOle ? 'cursor-pointer hover:bg-[#F5F9FE]' : ''}`}>
-          <div className="flex items-center gap-1.5"><span className="text-mes-label font-bold uppercase tracking-[0.12em] text-[#777]">OLE</span></div>
+          <div className="flex items-center gap-1.5"><span className="text-mes-label font-bold uppercase tracking-[0.12em] text-[#777]">{oleLabel}</span></div>
           <Gauge value={t.ole} size={gauge} label="" />
         </div>
         <div className={`lp-apq-foot mt-auto flex flex-col items-center justify-center border-t ${HAIR} ${STRIP} px-2 text-center leading-tight`}>
-          <div className={`whitespace-nowrap text-mes-body font-bold ${NAVY}`}>OLE = A × P × Q</div>
+          <div className={`whitespace-nowrap text-mes-body font-bold ${NAVY}`}>{oleLabel} = A × P × Q</div>
           <div className="text-mes-label font-semibold tabular-nums text-[#555]">{pc1(t.A)} × {pc1(t.P)} × {pc1(t.Q)}</div>
         </div>
       </div>
-      {F.map((f) => <Factor key={f.k} {...f} weak={!!w && w[0] === f.k && t[f.k] < okFrom(f.k)} onOpen={onFactor ? () => onFactor(f.k) : null} />)}
+      {F.map((f) => <Factor key={f.k} {...f} weak={!!w && w[0] === f.k && t[f.k] < okFrom(f.k)} onOpen={onFactor ? () => onFactor(f.k) : null} pl={pl ? pl[f.k] : undefined} />)}
     </div>
   );
 }

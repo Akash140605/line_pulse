@@ -412,7 +412,7 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
           {/* 17-12-2026 (plant: "how calculated niche le jao"): the words at the bottom */}
           {/* 09-12-2026 (plant: "mujhe samajh mein aana chahiye"): the ₹ of every line in plain words */}
           {mtab === 'pl' && <section className={card} aria-label="How the rupees are worked out" data-testid="lc-why">
-            <h3 className="mb-1 text-fs-15 font-extrabold text-dixon-navy">How the ₹ is worked out</h3>
+            <h3 className="mb-1 text-fs-15 font-extrabold text-dixon-navy">How the P&amp;L is worked out</h3>
             <p className="text-fs-13 text-slate-700">
               Every man-hour costs <b>₹ {nf(X.rate)}</b>{X.frozen ? <> and the <b>standard manpower</b> is used ({IDS.filter((l) => X.frozen[l] > 0).map((l) => `L${l} ${X.frozen[l]}`).join(' · ')})</> : <> with the manpower of the Morning entry</>}.
               {' '}<b>Availability</b> = the time the line <b>stood</b> (idle) × people × ₹ — always a loss.

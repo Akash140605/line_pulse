@@ -146,6 +146,11 @@ export default function FirstHourPage() {
                             {isToday && <span className="rounded px-1.5 text-fs-11 font-extrabold text-white" style={{ background: "#C9821A" }}>TODAY</span>}
                           </div>
                           {inR && !any && <div className="mt-1.5 text-center text-fs-12 font-bold text-slate-400">{sun ? 'Sunday off' : 'Off'}</div>}
+                          {/* 18-12-2026 (plant): the boxes named — Pre Start (before 09:00) and FHP (09–10) */}
+                          {any && <div className="mt-0.5 flex items-center gap-1" data-testid="fh-cal-heads">
+                            {IDS.length > 1 && <span className="w-5 shrink-0" />}
+                            {H.map(([h]) => <div key={h} className="flex-1 truncate text-center font-extrabold uppercase leading-tight" style={{ fontSize: 10.5, letterSpacing: '.03em', color: HC[h].fg, flexGrow: h === 9 ? 1.4 : 1 }}>{h === 9 ? 'FHP' : 'Pre Start'}</div>)}
+                          </div>}
                           {any && IDS.map((l) => (
                             <div key={l} className="mt-0.5">
                               <div className="flex items-center gap-1">

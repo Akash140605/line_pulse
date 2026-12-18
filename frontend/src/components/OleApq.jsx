@@ -71,7 +71,7 @@ export function PlInline({ pl }) {
   );
 }
 
-export function Factor({ k = null, name, value, formula, rows, lossName, loss, weak = false, compact = false, onOpen = null, pl }) {
+export function Factor({ k = null, name, value, formula, rows, lossName, loss, weak = false, compact = false, onOpen = null, pl, dense = false }) {
   return (
     // sizes of the MES: full = name 14 · value 20 · rows 13 px; in a line tile = name 13 · value 15 · rows 12 px; rows 3 px apart
     // as the C8 MES (19-11-2026): a 3 px line of the factor's colour on top, the bar in 4 parts (25 · 50 · 75 %)
@@ -93,7 +93,7 @@ export function Factor({ k = null, name, value, formula, rows, lossName, loss, w
         {rows.map(([k, v, cls, sub, short]) => (
           // 02-12-2026 (plant: "the same format top to bottom in every screen"): every row the same height (they were
           // stretched to fill the column, so the 3 rows of Availability and the 4 of Quality sat at different heights)
-          <div key={k} className={`flex items-center justify-between ${compact ? 'flex-nowrap gap-x-2' : 'gap-3'} ${sub ? 'border-t border-dashed border-[#E5E7EB]' : `border-t ${HAIR}`} `} style={{ height: compact ? 30 : 40 }}>
+          <div key={k} className={`flex items-center justify-between ${compact ? 'flex-nowrap gap-x-2' : 'gap-3'} ${sub ? 'border-t border-dashed border-[#E5E7EB]' : `border-t ${HAIR}`} `} style={{ height: compact ? 30 : dense ? 31 : 40 }}>
             {/* a part of the row above (sub): set in, smaller, with ↳ */}
             <span title={typeof k === 'string' ? k : undefined} className={`min-w-0 truncate leading-tight ${sub ? 'pl-3 text-[0.88em] text-[#555]' : 'text-[#333]'}`}>{sub && <span aria-hidden className="mr-1 text-[#999]">↳</span>}{compact && short ? <span title={k} className="whitespace-nowrap">{short}</span> : k}</span>
             <span className={`ml-auto shrink-0 text-right font-semibold tabular-nums ${cls || 'text-[#111]'}`}>{v}</span>
@@ -283,7 +283,7 @@ export function factorsOf(t, zero = false) {
 }
 
 /** the KPI panel of the plant (or one line): gauge | A | P | Q */
-export function KpiPanel({ t: t0, onFactor = null, zero = false, gauge = 206, onOle = null, only = null, oleLabel = 'OLE', pl = null }) {
+export function KpiPanel({ t: t0, onFactor = null, zero = false, gauge = 206, onOle = null, only = null, oleLabel = 'OLE', pl = null, dense = false }) {
   const t = zero ? zeroed(t0) : t0;
   const F = factorsOf(t, zero);
   const w = weakOf(t);
@@ -318,7 +318,7 @@ export function KpiPanel({ t: t0, onFactor = null, zero = false, gauge = 206, on
           <div className="text-mes-label font-semibold tabular-nums text-[#555]">{pc1(t.A)} × {pc1(t.P)} × {pc1(t.Q)}</div>
         </div>
       </div>
-      {F.map((f) => <Factor key={f.k} {...f} weak={!!w && w[0] === f.k && t[f.k] < okFrom(f.k)} onOpen={onFactor ? () => onFactor(f.k) : null} pl={pl ? pl[f.k] : undefined} />)}
+      {F.map((f) => <Factor key={f.k} {...f} weak={!!w && w[0] === f.k && t[f.k] < okFrom(f.k)} onOpen={onFactor ? () => onFactor(f.k) : null} pl={pl ? pl[f.k] : undefined} dense={dense} />)}
     </div>
   );
 }

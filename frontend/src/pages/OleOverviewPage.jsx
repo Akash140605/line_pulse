@@ -1028,7 +1028,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           {/* 2 — the plant (or the line): navy band + gauge | A | P | Q */}
           <section id="ov-summary" className={`${card} lp-anchor overflow-hidden`} aria-label="OLE of the period">
             {/* 24-11-2026: no navy band — the page title says the plant; updated time and Day by day are in the filter strip */}
-            <KpiPanel t={TQ} oleLabel="PE" pl={totalPl} onFactor={(k) => setWin({ kind: 'factor', f: k })} onOle={() => setDet({ title: `${group} · ${periodText}`, ids: IDS })} />
+            <KpiPanel t={TQ} oleLabel="PE" pl={totalPl} dense gauge={170} onFactor={(k) => setWin({ kind: 'factor', f: k })} onOle={() => setDet({ title: `${group} · ${periodText}`, ids: IDS })} />
           </section>
 
           {mode === 'year' && (
@@ -1056,13 +1056,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           {/* 3 — line-wise efficiency */}
           {allView && (
             <section id="ov-lines" className={`${card} lp-anchor overflow-hidden`} aria-label="Line-wise efficiency">
-              <SectionHead title="Line-Wise Efficiency">
-                <span className="rounded-[2px] bg-[#DDEBF7] px-1.5 py-[1px] text-[11.5px] font-bold tabular-nums text-[#1F3864]">{IDS.length} Lines</span>
-                <span className="ml-auto flex flex-wrap gap-1.5">
-                  <span className="flex items-center gap-1.5 rounded-[2px] bg-[#C6EFCE] px-1.5 py-[1px] text-[11.5px] font-semibold text-[#006100]"><i className="inline-block h-2 w-2 rounded-full bg-[#2E9E5B]" />On Target (≥{Math.round(okFrom() * 100)}%) {onTarget}</span>
-                  <span className="flex items-center gap-1.5 rounded-[2px] bg-[#FFC7CE] px-1.5 py-[1px] text-[11.5px] font-semibold text-[#9C0006]"><i className="inline-block h-2 w-2 rounded-full bg-[#C00000]" />Below Target {below}</span>
-                </span>
-              </SectionHead>
+              {/* 18-12-2026 (plant: "yeh Line hata do, ek hi page mein dikhe"): no head row over the line cards */}
               <div className="grid gap-1.5 bg-white p-1.5 2xl:grid-cols-2">
                 {IDS.map((l) => <LineCard key={l} line={l} t={lineTQ[l]} pl={linePl[String(l)] || null} onOpen={() => setWin({ kind: 'linePerf', line: l })} onDetails={() => setDet({ title: `Line ${l} · ${periodText}`, ids: [l], line: l })} onFactor={(k) => setWin({ kind: 'linePerf', line: l, f: k, view: k === 'P' ? 'models' : 'loss' })} />)}
               </div>

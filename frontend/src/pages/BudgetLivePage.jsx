@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, IndianRupee, RefreshCw } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { BUDGET_SEED, monthLabel, rupee, lakh } from '../utils/budget';
 import { budgetVsActual, entryCost } from '../utils/budgetActual';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import BudgetAttendance from '../components/BudgetAttendance';
+import BudgetHead from '../components/BudgetHead';
 
 /**
  * Budget vs actual (16-12-2026, plant: "budget ka main tab, sub tab — isko live krna hai"): the month's budget of every
@@ -32,7 +33,9 @@ function Tile({ label, value, sub, color = '#1F3864' }) {
 
 export default function BudgetLivePage() {
   const today = serverToday();
-  const [month, setMonth] = useState(today.slice(0, 7));
+  // 19-12-2026: the same month on every budget page (kept in this browser)
+  const [month, setMonthS] = useState(() => { try { return localStorage.getItem('bdMonth') || today.slice(0, 7); } catch { return today.slice(0, 7); } });
+  const setMonth = (m) => { setMonthS(m); try { localStorage.setItem('bdMonth', m); } catch { /* private mode */ } };
   const [doc, setDoc] = useState(null);
   const [entries, setEntries] = useState(null);
   const [open, setOpen] = useState(null);
@@ -68,15 +71,13 @@ export default function BudgetLivePage() {
 
   return (
     <div className="flex flex-col gap-3 p-2" data-testid="bdlive">
-      <section className={`${card} flex flex-wrap items-center gap-2`}>
-        <div className="mr-auto flex items-center gap-2 text-fs-16 font-extrabold" style={{ color: '#1F3864' }}><IndianRupee size={18} /> Budget vs actual · {monthLabel(month)}</div>
+      <BudgetHead page="bdlive" month={month} months={months} setMonth={setMonth} extra={<>
         <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Actual from">
           {[['att', 'Attendance sheet'], ['entry', 'Supervisor entries']].map(([k, l]) => <button key={k} type="button" aria-pressed={src === k} onClick={() => pickSrc(k)} className="h-9 px-3 text-fs-13 font-bold" style={src === k ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={`bd-src-${k}`}>{l}</button>)}
         </span>
-        <select value={month} onChange={(e) => setMonth(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Month">{months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select>
         {src === 'entry' && <><button type="button" onClick={load} className="inline-flex h-9 items-center gap-1 rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700"><RefreshCw size={14} /> Refresh</button>
         <button type="button" onClick={excel} data-lp-xl="keep" className="inline-flex h-9 items-center gap-1 rounded-md px-3 text-fs-13 font-bold text-white" style={{ background: '#107C41' }}><Download size={14} /> Excel</button></>}
-      </section>
+      </>} />
       {src === 'att' && <BudgetAttendance month={month} plan={plan} onMonth={setMonth} />}
       {src === 'entry' && <>
       {err && <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-900">{err}</div>}

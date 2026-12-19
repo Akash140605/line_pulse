@@ -407,6 +407,7 @@ export const api = {
   budgetEntries: (from, to) => get('budget.php', { entries: 1, from, to }, { noCache: true }),
   budgetAtt: (month) => get('budget.php', { att: month }, { noCache: true }),   // 19-12-2026: the attendance sheet of a month (head counts)
   budgetAttSave: (month, att, file, persons, pdates) => post('budget.php', {}, { action: 'att', month, att, file, persons, pdates }),
+  budgetAttMonths: () => get('budget.php', { attmonths: 1 }, { noCache: true }),
   budgetAttP: (month) => get('budget.php', { attp: month }, { noCache: true }),   // 19-12-2026: every person's punches of a month
   capaMonth: () => get('capa_month.php', {}, { noCache: true }),   // 14-12-2026: Monthly CAPA text written over the RCA's
   capaMonthSave: (key, edit) => post('capa_month.php', {}, { action: 'save', key, edit }),

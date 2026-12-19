@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { api } from '../api';
+import { openPage } from './useBudgetAtt';
 import { unpackPersons, personSum, dayPay } from '../utils/attendance';
 
 /**
@@ -21,9 +22,9 @@ export const ST = {
 };
 const stOf = (s) => ST[s] || [s ? s.slice(0, 2) : '·', '#F1F5F9', '#64748B', s || 'Not on rolls'];
 
-function Chip({ s, title }) {
+function Chip({ s, title, size = 20, muted = false }) {
   const [t, bg, fg] = stOf(s);
-  return <span title={title} style={{ display: 'inline-flex', width: 20, height: 20, alignItems: 'center', justifyContent: 'center', borderRadius: 4, background: bg, color: fg, fontSize: 11, fontWeight: 800 }}>{t}</span>;
+  return <span title={title} style={{ display: 'inline-flex', width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: 4, background: bg, color: fg, fontSize: size < 20 ? 10 : 11, fontWeight: 800, opacity: muted ? 0.4 : 1 }}>{t}</span>;
 }
 
 /** the punch card of one person */
@@ -80,6 +81,7 @@ export function AttPeople({ month, draftPersons, R, plan }) {
   const [flt, setFlt] = useState('all');
   const [openG, setOpenG] = useState(() => new Set());
   const [card, setCard] = useState(null);
+  const [sort, setSort] = useState('name');
   useEffect(() => {
     if (draftPersons) { setRows(draftPersons); return; }
     setRows(null); setErr('');
@@ -94,7 +96,12 @@ export function AttPeople({ month, draftPersons, R, plan }) {
     return { p, S: personSum(p, plan, R.workDays), row: row?.key || g, rowName: row?.name || g };
   }), [rows, R, plan]);
   if (rows === null) return <div className="p-3 text-fs-13 text-slate-500">Reading the people of the sheet…</div>;
-  if (!rows.length) return <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-fs-13 text-amber-900">{err || 'No punches kept for this month yet — upload the attendance sheet again to keep every person\'s punches.'}</div>;
+  if (!rows.length) return (
+    <div className="flex flex-col items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-6 text-center text-amber-900" data-testid="att-nopunch">
+      <b className="text-fs-16">Punches of every person are not kept for this month yet</b>
+      <span className="text-fs-13">{err || 'This month\'s sheet was uploaded before the punches were kept. Upload the same attendance sheet once more — every person, every day\'s IN / OUT / status / OT then shows here.'}</span>
+      <button type="button" onClick={() => openPage('bdlive')} className="mt-1 rounded-lg px-4 py-2 text-fs-14 font-bold text-white" style={{ background: NAVY }}>Upload the attendance sheet</button>
+    </div>);
   const ql = q.trim().toLowerCase();
   const pass = (o) => (!ql || o.p.n.toLowerCase().includes(ql) || o.p.c.toLowerCase().includes(ql))
     && (!dept || o.row === dept)
@@ -115,44 +122,60 @@ export function AttPeople({ month, draftPersons, R, plan }) {
         <select value={dept} onChange={(e) => setDept(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Department" style={{ maxWidth: 280 }}>
           <option value="">All departments</option>{R.rows.map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}
         </select>
+        <select value={sort} onChange={(e) => setSort(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Sort people">
+          {[['name', 'Sort: name'], ['abs', 'Sort: absent % ↓'], ['ot', 'Sort: OT hours ↓'], ['rs', 'Sort: ₹ ↓'], ['p', 'Sort: present ↑']].map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
         <div className="flex flex-wrap gap-1">
           {chips.map(([k, l]) => <button key={k} type="button" aria-pressed={flt === k} onClick={() => setFlt(k)} className="h-8 rounded-full px-2.5 text-fs-12 font-bold" style={flt === k ? { background: NAVY, color: '#fff' } : { background: '#EEF4FC', color: NAVY, border: '1px solid #BFD3EE' }}>{l}</button>)}
         </div>
         <span className="ml-auto flex flex-wrap items-center gap-1.5 text-fs-11 text-slate-500">{Object.entries({ 'P-P': 0, MIS: 0, 'P-A': 0, 'A-A': 0, OFF: 0 }).map(([s]) => <span key={s} className="inline-flex items-center gap-1"><Chip s={s} />{stOf(s)[3]}</span>)}</span>
       </div>
-      <div className="text-fs-12 text-slate-600">{i0(shown.length)} of {i0(P.length)} people · click a department to open it, a person for the punch card</div>
+      <div className="text-fs-12 text-slate-600">{i0(shown.length)} of {i0(P.length)} people · click a department to open it, a person for the punch card · grey column = Sunday / holiday (not a working day)</div>
       {groups.map((g) => {
         const on = expandAll || openG.has(g.key);
         const pr = g.list.filter((o) => dayPay(o.p.x[last]?.[4] || '') > 0).length;
         const ab = g.list.filter((o) => o.p.x[last]?.[4] === 'A-A').length;
+        const due = g.list.reduce((t, o) => t + o.S.due, 0), aw = g.list.reduce((t, o) => t + o.S.aW, 0);
+        const ot = g.list.reduce((t, o) => t + o.S.ot, 0), rs = g.list.reduce((t, o) => t + o.S.rs, 0);
+        const cmp = { name: (a2, b2) => a2.p.n.localeCompare(b2.p.n), abs: (a2, b2) => b2.S.absPct - a2.S.absPct, ot: (a2, b2) => b2.S.ot - a2.S.ot, rs: (a2, b2) => b2.S.rs - a2.S.rs, p: (a2, b2) => a2.S.p - b2.S.p }[sort];
+        const stick = (left, w, bg) => ({ position: 'sticky', left, zIndex: 2, background: bg, minWidth: w, maxWidth: w });
         return (
           <div key={g.key} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <button type="button" onClick={() => flip(g.key)} className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left" style={{ background: on ? '#EEF4FC' : '#fff' }} aria-expanded={on}>
+            <button type="button" onClick={() => flip(g.key)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left" style={{ background: on ? 'linear-gradient(90deg,#EEF4FC,#fff)' : '#fff', borderLeft: `4px solid ${NAVY}` }} aria-expanded={on}>
               <span className="text-fs-12" style={{ color: NAVY }}>{on ? '▾' : '▸'}</span>
               <b className="text-fs-14" style={{ color: NAVY }}>{g.name}</b>
               <span className="rounded-full px-2 text-fs-12 font-bold" style={{ background: '#E2E8F0', color: '#334155' }}>{g.list.length} people</span>
               <span className="text-fs-12 font-semibold" style={{ color: GREEN }}>{pr} present on {dmy(last)}</span>
               {ab > 0 && <span className="text-fs-12 font-semibold" style={{ color: RED }}>{ab} absent</span>}
+              <span className="ml-auto flex flex-wrap gap-1.5 text-fs-11 font-bold">
+                <span className="rounded px-1.5 py-0.5" style={{ background: due && (aw / due) > 0.1 ? '#FEF3C7' : '#DCFCE7', color: due && (aw / due) > 0.1 ? AMBER : GREEN }}>absent {due ? ((aw / due) * 100).toFixed(1) : 0}%</span>
+                <span className="rounded px-1.5 py-0.5" style={{ background: '#EDE9FE', color: '#6D28D9' }}>OT {i0(ot)} h</span>
+                <span className="rounded px-1.5 py-0.5" style={{ background: '#E0E7FF', color: NAVY }}>₹{i0(rs)}</span>
+              </span>
             </button>
             {on && (
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-fs-12">
-                  <thead><tr className="bg-slate-50 text-slate-600">
-                    {['Code', 'Name', 'Designation · category', 'Present / due', 'Abs %', 'OT h', '₹'].map((h, k) => <th key={h} className={`px-2 py-1 font-bold ${k >= 3 ? 'text-right' : 'text-left'}`} style={{ whiteSpace: 'nowrap' }}>{h}</th>)}
-                    {dates.map((d) => <th key={d} className="px-0.5 py-1 text-center font-bold" style={{ color: workSet.has(d) ? '#334155' : '#CBD5E1', minWidth: 22 }}>{d.slice(8, 10)}</th>)}
+                <table className="border-collapse text-fs-12" style={{ minWidth: '100%' }}>
+                  <thead><tr style={{ background: '#F1F5F9', color: '#475569' }}>
+                    <th className="px-2 py-1 text-left font-bold" style={{ ...stick(0, 190, '#F1F5F9') }}>Name · code</th>
+                    <th className="px-2 py-1 text-left font-bold" style={{ minWidth: 150 }}>Role · contractor</th>
+                    {['Present / due', 'Abs %', 'OT h', '₹'].map((h) => <th key={h} className="px-2 py-1 text-right font-bold" style={{ whiteSpace: 'nowrap' }}>{h}</th>)}
+                    {dates.map((d) => { const w = workSet.has(d); return <th key={d} className="py-1 text-center font-bold" style={{ minWidth: 21, padding: '2px 1px', background: w ? '#F1F5F9' : '#E2E8F0', color: w ? '#334155' : '#94A3B8', lineHeight: 1.05 }}>{d.slice(8, 10)}<div style={{ fontSize: 9, fontWeight: 600 }}>{wd(d)[0]}</div></th>; })}
                   </tr></thead>
                   <tbody>
-                    {g.list.sort((a, b) => a.p.n.localeCompare(b.p.n)).map((o) => (
-                      <tr key={o.p.c} className="cursor-pointer hover:bg-sky-50" style={{ borderTop: '1px solid #EEF2F7' }} onClick={() => setCard(o)} data-testid="att-person">
-                        <td className="px-2 py-1 font-mono text-slate-500">{o.p.c}</td>
-                        <td className="px-2 py-1 font-bold" style={{ whiteSpace: 'nowrap' }}>{o.p.n}</td>
-                        <td className="px-2 py-1 text-slate-600" style={{ whiteSpace: 'nowrap' }}>{o.p.g} · {o.p.cat}{o.p.co ? <span className="text-slate-400"> · {o.p.co}</span> : null}</td>
-                        <td className="px-2 py-1 text-right tabular-nums">{f1(o.S.p)} / {o.S.due}</td>
-                        <td className="px-2 py-1 text-right tabular-nums font-bold" style={{ color: o.S.absPct > 20 ? RED : o.S.absPct > 10 ? AMBER : GREEN }}>{o.S.absPct.toFixed(0)}</td>
-                        <td className="px-2 py-1 text-right tabular-nums">{f1(o.S.ot)}</td>
-                        <td className="px-2 py-1 text-right tabular-nums font-bold">{i0(o.S.rs)}</td>
-                        {dates.map((d) => { const v = o.p.x[d]; return <td key={d} className="px-0.5 py-1 text-center"><Chip s={v?.[4]} title={v ? `${dmy(d)} ${v[4]} · ${v[1] || '—'}–${v[2] || '—'} · ${v[3] || '0:00'} h · OT ${v[5] || 0}` : `${dmy(d)} not on rolls`} /></td>; })}
-                      </tr>))}
+                    {[...g.list].sort(cmp).map((o, i) => {
+                      const bg = i % 2 ? '#FAFBFC' : '#fff';
+                      return (
+                        <tr key={o.p.c} className="cursor-pointer hover:bg-sky-50" style={{ borderTop: '1px solid #EEF2F7', background: bg }} onClick={() => setCard(o)} data-testid="att-person">
+                          <td className="px-2 py-1" style={stick(0, 190, bg)}><b className="block truncate" title={o.p.n}>{o.p.n}</b><span className="font-mono text-fs-11 text-slate-400">{o.p.c}</span></td>
+                          <td className="px-2 py-1 text-slate-600"><span className="block truncate" style={{ maxWidth: 170 }}>{o.p.g} · {o.p.cat}</span><span className="block truncate text-fs-11 text-slate-400" style={{ maxWidth: 170 }}>{o.p.co}</span></td>
+                          <td className="px-2 py-1 text-right tabular-nums">{f1(o.S.p)} / {o.S.due}</td>
+                          <td className="px-2 py-1 text-right tabular-nums"><span className="rounded px-1 font-bold" style={{ background: o.S.absPct > 20 ? '#FEE2E2' : o.S.absPct > 10 ? '#FEF3C7' : 'transparent', color: o.S.absPct > 20 ? RED : o.S.absPct > 10 ? AMBER : GREEN }}>{o.S.absPct.toFixed(0)}</span></td>
+                          <td className="px-2 py-1 text-right tabular-nums" style={{ color: o.S.ot >= 40 ? '#6D28D9' : undefined, fontWeight: o.S.ot >= 40 ? 800 : 400 }}>{f1(o.S.ot)}</td>
+                          <td className="px-2 py-1 text-right font-bold tabular-nums">{i0(o.S.rs)}</td>
+                          {dates.map((d) => { const v = o.p.x[d]; const w = workSet.has(d); return <td key={d} className="text-center" style={{ padding: '2px 1px', background: w ? undefined : '#F1F5F9' }}><Chip size={18} muted={!w && v?.[4] !== 'P-P'} s={v?.[4]} title={v ? `${dmy(d)} ${wd(d)} · ${v[4]} · ${v[1] || '—'}–${v[2] || '—'} · ${v[3] || '0:00'} h · OT ${v[5] || 0}${w ? '' : ' · not a working day'}` : `${dmy(d)} not on rolls`} /></td>; })}
+                        </tr>);
+                    })}
                   </tbody>
                 </table>
               </div>

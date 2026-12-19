@@ -43,7 +43,10 @@ export const PAGES = [
   { id: 'mpstation', label: 'Man / Station', icon: UserCheck, color: 'text-sky-300' },   // 14-12-2026: KPI 25
   { id: 'labourcost', label: 'Labour cost / unit', icon: IndianRupee, color: 'text-sky-300' },   // 14-12-2026: KPI 29
   { id: 'budget', label: 'Budget plan', icon: IndianRupee, color: 'text-sky-300' },   // 16-12-2026: monthly manpower budget
-  { id: 'bdlive', label: 'Budget vs actual', icon: IndianRupee, color: 'text-sky-300' },   // 16-12-2026: live, from the supervisors' entries
+  { id: 'bddash', label: 'Budget dashboard', icon: LayoutDashboard, color: 'text-sky-300' },   // 19-12-2026: attendance vs budget, Pareto, department filter
+  { id: 'bdlive', label: 'Budget vs actual', icon: IndianRupee, color: 'text-sky-300' },
+  { id: 'bdpeople', label: 'People & punches', icon: Users, color: 'text-sky-300' },   // 19-12-2026
+  { id: 'bdrevs', label: 'Revision history', icon: History, color: 'text-sky-300' },   // 19-12-2026   // 16-12-2026: live, from the supervisors' entries
   { id: 'bdentry', label: 'Manpower entry', icon: Users, color: 'text-sky-300' },   // 16-12-2026: supervisor of each department
   // 08-12-2026: unit traceability
   { id: 'trsup', label: 'Supervisor desk', icon: UserCog, color: 'text-sky-300' },   // 08-12-2026

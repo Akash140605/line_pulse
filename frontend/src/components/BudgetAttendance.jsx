@@ -3,7 +3,6 @@ import { Download, Upload, X } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
 import { parseMuster, attVsBudget, packPersons } from '../utils/attendance';
-import { AttPeople, AttRevisions } from './AttPeople';
 import { monthLabel, lakh } from '../utils/budget';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 
@@ -25,7 +24,7 @@ const wd = (d) => ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][new Date(`${d}T00:0
 const sign = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}`;
 
 /** a thin bar: value of max, coloured */
-function Bar({ v, max, color, h = 8, bg = '#E8EEF5' }) {
+export function Bar({ v, max, color, h = 8, bg = "#E8EEF5" }) {
   const w = max > 0 ? Math.max(0, Math.min(100, (v / max) * 100)) : 0;
   return <div style={{ height: h, borderRadius: h, background: bg, overflow: 'hidden' }}><div style={{ width: `${w}%`, height: h, borderRadius: h, background: color, transition: 'width .6s ease' }} /></div>;
 }
@@ -43,7 +42,7 @@ function Kpi({ label, value, of, sub, color = NAVY, bar = null }) {
 }
 
 /** day by day: actual ₹ bars (green within, red over the day's budget), the budget of a working day as a dashed line */
-function DayChart({ daily }) {
+export function DayChart({ daily }) {
   const n = daily.length || 1;
   const W = Math.max(760, 54 + n * 36), H = 240, P = { l: 44, r: 10, t: 24, b: 34 };
   const max = Math.max(1, ...daily.map((d) => Math.max(d.rs, d.budget))) * 1.12;
@@ -84,7 +83,6 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
   const [open, setOpen] = useState(null);
   const [sort, setSort] = useState('var');
   const [drag, setDrag] = useState(false);
-  const [view, setView] = useState('sum');
   const fileRef = useRef(null);
   useEffect(() => { setAtt(undefined); setDraft((d) => (d && d.att.month === month ? d : null)); api.budgetAtt(month).then((j) => setAtt(j?.att || null)).catch((e) => { setAtt(null); setMsg(e.message || String(e)); }); }, [month]);
   const shown = draft?.att || att;
@@ -178,14 +176,7 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
       </section>
       {msg && <div role="status" className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-fs-13 font-semibold text-slate-700">{msg}</div>}
 
-      {R && (
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Attendance view">
-          {[['sum', 'Budget vs actual'], ['people', 'People & punches'], ['revs', `Revision history${att?.revs?.length ? ` (${att.revs.length})` : ''}`]].map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} data-testid={`att-tab-${k}`} className="h-9 flex-1 rounded-lg px-3 text-fs-13 font-bold" style={view === k ? { background: NAVY, color: '#fff' } : { color: '#334155' }}>{l}</button>))}
-        </div>)}
-      {R && view === 'people' && <AttPeople month={month} draftPersons={draft?.att?.persons || null} R={R} plan={plan} />}
-      {R && view === 'revs' && <AttRevisions att={att} />}
-      {R && view === 'sum' && (<>
+      {R && (<>
         <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))' }}>
           <Kpi label="People present a day" value={f1(t.avgP)} of={i0(t.planHc)} color={t.avgP > t.planHc ? RED : NAVY} bar={<Bar v={t.avgP} max={Math.max(t.avgP, t.planHc)} color={t.avgP > t.planHc ? RED : '#1F4E8C'} />} sub="average of the working days / plan" />
           <Kpi label="OT hours" value={i0(t.ot)} of={i0(t.otBudget)} color={t.ot > t.otBudget ? RED : GREEN} bar={<Bar v={t.ot} max={Math.max(t.ot, t.otBudget)} color={t.ot > t.otBudget ? RED : GREEN} />} sub={`OT ₹ ${lakh(t.otRs)} · ${t.wage + t.otRs ? ((t.otRs / (t.wage + t.otRs)) * 100).toFixed(0) : 0}% of the cost`} />

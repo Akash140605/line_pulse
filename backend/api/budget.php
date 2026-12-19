@@ -68,6 +68,10 @@ if ($body === null) {
         $a = store_read('budget_att')['months'][$m] ?? null;
         echo json_encode(['ok' => true, 'att' => $a], JSON_UNESCAPED_UNICODE); exit;
     }
+    if (isset($_GET['attmonths'])) {   // 19-12-2026: the months that have an attendance sheet
+        $ms = array_keys((array)(store_read('budget_att')['months'] ?? [])); sort($ms);
+        echo json_encode(['ok' => true, 'months' => $ms], JSON_UNESCAPED_UNICODE); exit;
+    }
     if (isset($_GET['attp'])) {   // 19-12-2026: every person's punches of a month
         $m = (string)$_GET['attp'];
         if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $m)) store_fail(400, 'attp must be YYYY-MM');

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart3, History, IndianRupee, LayoutDashboard, Upload, Users } from 'lucide-react';
+import { BarChart3, Boxes, History, IndianRupee, LayoutDashboard, Upload, Users } from 'lucide-react';
 import { monthLabel } from '../utils/budget';
 import { openPage } from './useBudgetAtt';
 
@@ -13,6 +13,7 @@ export const BUDGET_TABS = [
   ['bdlive', 'Budget vs actual', IndianRupee],
   ['bdpeople', 'People & punches', Users],
   ['bdrevs', 'Revision history', History],
+  ['bdmodel', 'Model cost', Boxes],   // 19-12-2026: model-wise cost by the line's ₹ an hour and the master cycle time
 ];
 
 export default function BudgetHead({ page, month, months, setMonth, extra = null, info = null }) {
@@ -31,12 +32,12 @@ export default function BudgetHead({ page, month, months, setMonth, extra = null
       </div>
       <div className="flex flex-wrap items-center gap-2 px-1">
         <BarChart3 size={16} style={{ color: NAVY }} aria-hidden />
-        <b className="text-fs-14" style={{ color: NAVY }}>{monthLabel(month)}</b>
+        {month && <b className="text-fs-14" style={{ color: NAVY }}>{monthLabel(month)}</b>}
         {info && <span className="text-fs-12 text-slate-600">{info}</span>}
         <span className="ml-auto flex flex-wrap items-center gap-1.5">
           {extra}
-          {page !== 'bdlive' && <button type="button" onClick={() => openPage('bdlive')} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold" style={{ color: NAVY }}><Upload size={14} /> Upload sheet</button>}
-          <select value={month} onChange={(e) => setMonth(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13 font-bold" aria-label="Month">{months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select>
+          {page !== 'bdlive' && setMonth && <button type="button" onClick={() => openPage('bdlive')} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold" style={{ color: NAVY }}><Upload size={14} /> Upload sheet</button>}
+          {setMonth && <select value={month} onChange={(e) => setMonth(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13 font-bold" aria-label="Month">{months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select>}
         </span>
       </div>
     </section>

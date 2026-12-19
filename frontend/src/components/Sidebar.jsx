@@ -46,7 +46,8 @@ export const PAGES = [
   { id: 'bddash', label: 'Budget dashboard', icon: LayoutDashboard, color: 'text-sky-300' },   // 19-12-2026: attendance vs budget, Pareto, department filter
   { id: 'bdlive', label: 'Budget vs actual', icon: IndianRupee, color: 'text-sky-300' },
   { id: 'bdpeople', label: 'People & punches', icon: Users, color: 'text-sky-300' },   // 19-12-2026
-  { id: 'bdrevs', label: 'Revision history', icon: History, color: 'text-sky-300' },   // 19-12-2026   // 16-12-2026: live, from the supervisors' entries
+  { id: 'bdrevs', label: 'Revision history', icon: History, color: 'text-sky-300' },   // 19-12-2026
+  { id: 'bdmodel', label: 'Model cost', icon: Boxes, color: 'text-sky-300' },   // 19-12-2026: model-wise cost by the line's ₹ an hour   // 16-12-2026: live, from the supervisors' entries
   { id: 'bdentry', label: 'Manpower entry', icon: Users, color: 'text-sky-300' },   // 16-12-2026: supervisor of each department
   // 08-12-2026: unit traceability
   { id: 'trsup', label: 'Supervisor desk', icon: UserCog, color: 'text-sky-300' },   // 08-12-2026

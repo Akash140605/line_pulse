@@ -23,7 +23,7 @@ const CAT_COL = { Unskilled: '#1F4E8C', Semiskilled: '#0891B2', Skilled: '#7C3AE
 const clean = (name) => name.replace(/Line-1 \+ Line-2/, 'Line 1 + 2').replace(/\s*\+\s*/g, ' + ');
 
 /** Pareto: bars high to low, the running % as a line, the 80 % mark */
-function Pareto({ title, sub, items, unit = '', color = NAVY, money = false, onPick, people = false }) {
+export function Pareto({ title, sub, items, unit = '', color = NAVY, money = false, onPick, people = false }) {
   const list = items.filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
   // departments: 12 bars + Others; people: the top 15 only (an Others bar of hundreds would flatten them), % still of all
   const cap = people ? 15 : 12;

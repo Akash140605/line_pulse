@@ -23,15 +23,57 @@ const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}` : '');
 const wd = (d) => ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][new Date(`${d}T00:00:00`).getDay()];
 const sign = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}`;
 
-function Tile({ label, value, sub, color = NAVY }) {
+/** a thin bar: value of max, coloured */
+function Bar({ v, max, color, h = 8, bg = '#E8EEF5' }) {
+  const w = max > 0 ? Math.max(0, Math.min(100, (v / max) * 100)) : 0;
+  return <div style={{ height: h, borderRadius: h, background: bg, overflow: 'hidden' }}><div style={{ width: `${w}%`, height: h, borderRadius: h, background: color, transition: 'width .6s ease' }} /></div>;
+}
+
+/** small KPI card with a bar of actual against plan */
+function Kpi({ label, value, of, sub, color = NAVY, bar = null }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm" style={{ borderTop: `3px solid ${color}` }}>
-      <div className="text-fs-11 font-bold text-slate-500">{label}</div>
-      <div className="text-fs-18 font-extrabold tabular-nums" style={{ color }}>{value}</div>
+    <div className="flex min-w-0 flex-col gap-1 rounded-xl bg-white px-3 py-2.5 shadow-sm" style={{ border: '1px solid #DCE3EC' }}>
+      <div className="text-fs-11 font-bold uppercase text-slate-500" style={{ letterSpacing: '.03em' }}>{label}</div>
+      <div className="flex items-baseline gap-1"><span className="text-fs-20 font-extrabold tabular-nums" style={{ color }}>{value}</span>{of != null && <span className="text-fs-13 font-semibold text-slate-500">/ {of}</span>}</div>
+      {bar}
       {sub && <div className="text-fs-11 text-slate-500">{sub}</div>}
     </div>
   );
 }
+
+/** day by day: actual ₹ bars (green within, red over the day's budget), the budget of a working day as a dashed line */
+function DayChart({ daily }) {
+  const W = 760, H = 230, P = { l: 44, r: 10, t: 24, b: 34 };
+  const n = daily.length || 1;
+  const max = Math.max(1, ...daily.map((d) => Math.max(d.rs, d.budget))) * 1.12;
+  const step = (W - P.l - P.r) / n, bw = Math.min(28, step * 0.62);
+  const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => k * max);
+  const bud = daily.filter((d) => d.work).map((d) => d.budget);
+  const bLine = bud.length ? bud[0] : 0;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 'auto', maxHeight: 260 }} role="img" aria-label="Actual rupees a day against the budget of a working day">
+      {ticks.map((v) => <g key={v}><line x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} stroke="#EEF2F7" /><text x={P.l - 6} y={y(v) + 3} textAnchor="end" fontSize="10" fill="#64748B">{L2(v)}</text></g>)}
+      <text x={P.l} y={9} fontSize="10" fontWeight="700" fill="#64748B">₹ lakh</text>
+      {daily.map((d, i) => {
+        const x = P.l + i * step + (step - bw) / 2;
+        const over = d.work && d.rs > d.budget;
+        return (
+          <g key={d.date}>
+            <title>{`${dmy(d.date)} ${wd(d.date)} · actual ₹${i0(d.rs)}${d.work ? ` · budget ₹${i0(d.budget)}` : ' · not a working day'} · ${i0(d.p)} present · ${i0(d.ot)} OT h`}</title>
+            <rect x={x} y={y(d.rs)} width={bw} height={Math.max(0, H - P.b - y(d.rs))} rx="3" fill={!d.work ? '#CBD5E1' : over ? RED : GREEN} opacity={d.work ? 0.9 : 0.8} />
+            <text x={x + bw / 2} y={y(d.rs) - 4} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#334155">{L2(d.rs)}</text>
+            <text x={x + bw / 2} y={H - P.b + 13} textAnchor="middle" fontSize="10" fontWeight="700" fill={d.work ? '#1F2937' : '#94A3B8'}>{d.date.slice(8, 10)}</text>
+            <text x={x + bw / 2} y={H - P.b + 25} textAnchor="middle" fontSize="9" fill={d.work ? '#64748B' : '#94A3B8'}>{wd(d.date)}</text>
+          </g>
+        );
+      })}
+      {bLine > 0 && <g><line x1={P.l} x2={W - P.r} y1={y(bLine)} y2={y(bLine)} stroke={NAVY} strokeWidth="1.5" strokeDasharray="5 4" /><text x={W - P.r} y={y(bLine) - 5} textAnchor="end" fontSize="10" fontWeight="700" fill={NAVY}>budget / working day {L2(bLine)} L</text></g>}
+    </svg>
+  );
+}
+
+const CAT_COL = { Unskilled: '#1F4E8C', Semiskilled: '#0891B2', Skilled: '#7C3AED', 'Team Lease': '#D97706' };
 
 export default function BudgetAttendance({ month, plan, canUpload = true, onMonth }) {
   const [att, setAtt] = useState(undefined);   // undefined = loading, null = none
@@ -39,6 +81,8 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [open, setOpen] = useState(null);
+  const [sort, setSort] = useState('var');
+  const [drag, setDrag] = useState(false);
   const fileRef = useRef(null);
   useEffect(() => { setAtt(undefined); setDraft((d) => (d && d.att.month === month ? d : null)); api.budgetAtt(month).then((j) => setAtt(j?.att || null)).catch((e) => { setAtt(null); setMsg(e.message || String(e)); }); }, [month]);
   const shown = draft?.att || att;
@@ -74,98 +118,147 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
   const t = R?.t;
   const over = t && t.variance > 0;
   const missing = R ? (plan?.depts || []).filter((d) => !R.rows.some((r) => r.depts.includes(d))) : [];
-  const maxRs = R ? Math.max(1, ...R.daily.map((d) => Math.max(d.rs, d.budget))) : 1;
+  const used = t && t.budget ? t.actualIn / t.budget : 0;
+  const inRows = R ? R.rows.filter((r) => r.inBudget) : [];
+  const sorted = [...inRows].sort((a, b) => (sort === 'var' ? b.variance - a.variance : sort === 'actual' ? b.actual - a.actual : sort === 'abs' ? b.absPct - a.absPct : a.name.localeCompare(b.name)));
+  const outRows = R ? R.rows.filter((r) => !r.inBudget) : [];
+  const overs = [...inRows].filter((r) => r.variance > 0).sort((a, b) => b.variance - a.variance).slice(0, 4);
+  const saves = [...inRows].filter((r) => r.variance < 0).sort((a, b) => a.variance - b.variance).slice(0, 4);
+  const maxVar = Math.max(1, ...inRows.map((r) => Math.abs(r.variance)));
+  const catTot = t ? Object.values(t.cats).reduce((s2, o) => s2 + o.rs, 0) : 0;
+  const onDrop = (e) => { e.preventDefault(); setDrag(false); if (canUpload) pick(e.dataTransfer?.files?.[0]); };
+  const dragProps = canUpload ? { onDragOver: (e) => { e.preventDefault(); setDrag(true); }, onDragLeave: () => setDrag(false), onDrop } : {};
 
   return (
-    <div className="flex flex-col gap-3" data-testid="bd-att">
-      <section className={`${card} flex flex-wrap items-center gap-2`}>
-        <b className="text-fs-14" style={{ color: NAVY }}>Actual from the attendance sheet</b>
-        {shown ? <span className="text-fs-12 text-slate-600">{draft ? <b style={{ color: '#B45309' }}>Not saved yet · </b> : null}{draft?.file || att?.file || 'sheet'} · {dmy(shown.from)} to {dmy(shown.to)} · {i0(shown.people)} people{!draft && att?.at ? ` · uploaded ${att.at.slice(0, 16)} by ${att.by}` : ''}</span>
-          : <span className="text-fs-12 text-slate-500">No sheet for {monthLabel(month)} yet.</span>}
-        <span className="ml-auto flex flex-wrap gap-1.5">
-          {canUpload && <>
-            <input ref={fileRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => pick(e.target.files?.[0])} aria-label="Attendance sheet file" data-testid="bd-att-file" />
-            {!draft && <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-9 items-center gap-1 rounded-md px-3 text-fs-13 font-bold text-white" style={{ background: NAVY }}><Upload size={14} /> Upload attendance sheet</button>}
-            {draft && <button type="button" disabled={busy} onClick={save} className="inline-flex h-9 items-center gap-1 rounded-md px-3 text-fs-13 font-bold text-white disabled:opacity-60" style={{ background: GREEN }} data-testid="bd-att-save">{busy ? 'Saving…' : `Save for ${monthLabel(draft.att.month)}`}</button>}
-            {draft && <button type="button" onClick={() => setDraft(null)} className="inline-flex h-9 items-center gap-1 rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700"><X size={14} /> Cancel</button>}
-          </>}
-          {R && <button type="button" onClick={excel} data-lp-xl="keep" className="inline-flex h-9 items-center gap-1 rounded-md px-3 text-fs-13 font-bold text-white" style={{ background: '#107C41' }}><Download size={14} /> Excel</button>}
-        </span>
+    <div className="flex flex-col gap-3" data-testid="bd-att" {...dragProps} style={drag ? { outline: `3px dashed ${NAVY}`, outlineOffset: 4, borderRadius: 12 } : undefined}>
+      {canUpload && <input ref={fileRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => pick(e.target.files?.[0])} aria-label="Attendance sheet file" data-testid="bd-att-file" />}
+
+      {/* hero: budget vs actual of the period */}
+      <section className="overflow-hidden rounded-2xl text-white shadow-md" style={{ background: 'linear-gradient(120deg,#0B2545 0%,#1F4E8C 70%,#2E6BB8 100%)' }}>
+        <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+          <span className="text-fs-16 font-extrabold">Budget vs actual · attendance</span>
+          {shown && <span className="rounded-md px-2 py-0.5 text-fs-12 font-bold" style={{ background: 'rgba(255,255,255,.16)' }}>{dmy(shown.from)} – {dmy(shown.to)} · {i0(shown.people)} people{t ? ` · ${t.workDays} working days` : ''}</span>}
+          {draft && <span className="rounded-md px-2 py-0.5 text-fs-12 font-extrabold" style={{ background: '#FCD34D', color: '#78350F' }}>Not saved yet</span>}
+          <span className="ml-auto flex flex-wrap gap-1.5">
+            {canUpload && !draft && <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold" style={{ background: '#fff', color: NAVY }}><Upload size={14} /> {shown ? 'Upload new sheet' : 'Upload attendance sheet'}</button>}
+            {draft && <button type="button" disabled={busy} onClick={save} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold text-white disabled:opacity-60" style={{ background: GREEN }} data-testid="bd-att-save">{busy ? 'Saving…' : `Save for ${monthLabel(draft.att.month)}`}</button>}
+            {draft && <button type="button" onClick={() => setDraft(null)} className="inline-flex h-9 items-center gap-1 rounded-lg px-3 text-fs-13 font-bold" style={{ background: 'rgba(255,255,255,.14)', border: '1px solid rgba(255,255,255,.35)' }}><X size={14} /> Cancel</button>}
+            {R && <button type="button" onClick={excel} data-lp-xl="keep" className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold text-white" style={{ background: '#107C41' }}><Download size={14} /> Excel</button>}
+          </span>
+        </div>
+        {R ? (
+          <div className="grid gap-3 px-4 pb-4 pt-3" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
+            {[['Budget', lakh(t.budget), `${t.workDays} working days · plan ${monthLabel(plan?.month || month)}`, '#fff'],
+              ['Actual', lakh(t.actualIn), `wages ${lakh(t.wage)} · OT ${lakh(t.otRs)}`, '#fff'],
+              [over ? 'Over budget' : 'Under budget', `${sign(t.variance)}${lakh(Math.abs(t.variance))}`, t.budget ? `${sign(t.variance)}${Math.abs((t.variance / t.budget) * 100).toFixed(1)}% of the budget` : '—', over ? '#FCA5A5' : '#86EFAC']].map(([k, v, sb, c]) => (
+              <div key={k} className="min-w-0">
+                <div className="text-fs-12 font-bold uppercase" style={{ opacity: 0.8, letterSpacing: '.04em' }}>{k}</div>
+                <div className="font-extrabold tabular-nums" style={{ fontSize: 30, lineHeight: 1.1, color: c }}>{v}</div>
+                <div className="text-fs-12" style={{ opacity: 0.85 }}>{sb}</div>
+              </div>))}
+            <div style={{ gridColumn: '1 / -1' }}>
+              <div className="mb-1 flex justify-between text-fs-12 font-bold" style={{ opacity: 0.9 }}><span>Budget used</span><span>{(used * 100).toFixed(1)}%</span></div>
+              <div style={{ position: 'relative', height: 14, borderRadius: 14, background: 'rgba(255,255,255,.18)' }}>
+                <div style={{ width: `${Math.min(100, used * 100)}%`, height: 14, borderRadius: 14, background: over ? 'linear-gradient(90deg,#F87171,#DC2626)' : 'linear-gradient(90deg,#4ADE80,#16A34A)', transition: 'width .8s ease' }} />
+                <div style={{ position: 'absolute', left: '100%', top: -3, width: 2, height: 20, background: '#fff', transform: 'translateX(-2px)' }} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="px-4 pb-4 pt-2">
+            <button type="button" disabled={!canUpload} onClick={() => fileRef.current?.click()} className="flex w-full flex-col items-center gap-1 rounded-xl px-4 py-8 text-center" style={{ border: '2px dashed rgba(255,255,255,.5)', background: 'rgba(255,255,255,.06)' }}>
+              <Upload size={26} aria-hidden />
+              <b className="text-fs-15">Drop the month's attendance sheet here, or click to choose it</b>
+              <span className="text-fs-12" style={{ opacity: 0.85 }}>HR muster .xlsx — PAYCODE, NAME, COMPANY, DEPT, SUB-DEPT, CADRE and for every day DATE, STATUS, TOTAL, OT. Only head counts are kept, no names.</span>
+            </button>
+          </div>
+        )}
       </section>
       {msg && <div role="status" className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-fs-13 font-semibold text-slate-700">{msg}</div>}
-      {!R ? (
-        <section className={`${card} text-fs-13 text-slate-600`}>
-          Upload the month's attendance sheet (the HR muster: PAYCODE, NAME, COMPANY, DEPT, SUB-DEPT, CADRE and for every day DATE, SHIFT, IN, OUT, TOTAL, STATUS, OT).
-          Only the head counts are kept — no names. Every budget department is then set against it: people present, absent %, OT hours and ₹.
-        </section>
-      ) : (<>
-        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))' }}>
-          <Tile label={`Budget · ${t.workDays} working days`} value={lakh(t.budget)} sub={`plan ${monthLabel(plan?.month || month)} · ${t.days} days in the sheet`} />
-          <Tile label="Actual (attendance)" value={lakh(t.actualIn)} sub={`wages ${lakh(t.wage)} · OT ${lakh(t.otRs)}`} color={over ? RED : GREEN} />
-          <Tile label="Over / under budget" value={`${sign(t.variance)}${lakh(Math.abs(t.variance))}`} sub={t.budget ? `${sign(t.variance)}${Math.abs((t.variance / t.budget) * 100).toFixed(1)}%` : '—'} color={over ? RED : GREEN} />
-          <Tile label="People present a day" value={`${f1(t.avgP)} / ${i0(t.planHc)}`} sub="average of working days / plan" color="#0891B2" />
-          <Tile label="OT hours" value={`${i0(t.ot)} / ${i0(t.otBudget)}`} sub="actual / budget of the working days" color={t.ot > t.otBudget ? RED : GREEN} />
-          <Tile label="Absent" value={`${t.absPct.toFixed(1)}%`} sub={`${i0(t.mis)} punches missing (counted present)`} color={t.absPct > 10 ? '#D97706' : GREEN} />
+
+      {R && (<>
+        <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
+          <Kpi label="People present a day" value={f1(t.avgP)} of={i0(t.planHc)} color={t.avgP > t.planHc ? RED : NAVY} bar={<Bar v={t.avgP} max={Math.max(t.avgP, t.planHc)} color={t.avgP > t.planHc ? RED : '#1F4E8C'} />} sub="average of the working days / plan" />
+          <Kpi label="OT hours" value={i0(t.ot)} of={i0(t.otBudget)} color={t.ot > t.otBudget ? RED : GREEN} bar={<Bar v={t.ot} max={Math.max(t.ot, t.otBudget)} color={t.ot > t.otBudget ? RED : GREEN} />} sub={`OT ₹ ${lakh(t.otRs)} · ${t.wage + t.otRs ? ((t.otRs / (t.wage + t.otRs)) * 100).toFixed(0) : 0}% of the cost`} />
+          <Kpi label="Absent" value={`${t.absPct.toFixed(1)}%`} color={t.absPct > 10 ? '#B45309' : GREEN} bar={<Bar v={t.absPct} max={30} color={t.absPct > 10 ? '#F59E0B' : GREEN} />} sub="of the days people were due (offs left out)" />
+          <Kpi label="Man-days present" value={i0(t.manDays)} of={i0(t.planManDays)} color={NAVY} bar={<Bar v={t.manDays} max={Math.max(t.manDays, t.planManDays)} color="#0891B2" />} sub={`${i0(t.mis)} punches missing, counted present`} />
+        </div>
+
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'minmax(0, 1.7fr) minmax(0, 1fr)' }}>
+          <section className={card}>
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+              <b className="text-fs-14" style={{ color: NAVY }}>Day by day</b>
+              <span className="text-fs-11 text-slate-500">actual ₹ a day · <b style={{ color: GREEN }}>■</b> within · <b style={{ color: RED }}>■</b> over the day's budget · <b style={{ color: '#CBD5E1' }}>■</b> Sunday / holiday</span>
+            </div>
+            <DayChart daily={R.daily} />
+          </section>
+          <section className={`${card} flex flex-col gap-3`}>
+            <div>
+              <b className="text-fs-14" style={{ color: NAVY }}>Where it went over / saved</b>
+              <div className="mt-1.5 flex flex-col gap-1.5">
+                {[...overs, ...saves].map((r) => (
+                  <div key={r.key} className="grid items-center gap-2 text-fs-12" style={{ gridTemplateColumns: 'minmax(0,1fr) 90px 70px' }}>
+                    <span className="truncate font-semibold text-slate-700" title={r.name}>{r.name}</span>
+                    <Bar v={Math.abs(r.variance)} max={maxVar} color={r.variance > 0 ? RED : GREEN} h={7} />
+                    <b className="text-right tabular-nums" style={{ color: r.variance > 0 ? RED : GREEN }}>{sign(r.variance)}{L2(Math.abs(r.variance))} L</b>
+                  </div>))}
+              </div>
+            </div>
+            <div>
+              <b className="text-fs-14" style={{ color: NAVY }}>By category</b>
+              <div className="mt-1.5 flex h-3 overflow-hidden rounded-full">{Object.entries(t.cats).map(([c, o]) => <span key={c} title={`${c} ${lakh(o.rs)}`} style={{ width: `${catTot ? (o.rs / catTot) * 100 : 0}%`, background: CAT_COL[c] || '#64748B' }} />)}</div>
+              <table className="mt-1.5 w-full text-fs-12">
+                <tbody>{Object.entries(t.cats).sort((a2, b2) => b2[1].rs - a2[1].rs).map(([c, o]) => (
+                  <tr key={c}><td className="py-0.5"><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: CAT_COL[c] || '#64748B', marginRight: 6 }} />{c}</td>
+                    <td className="py-0.5 text-right tabular-nums text-slate-600">{i0(o.heads)} people</td><td className="py-0.5 text-right tabular-nums text-slate-600">{i0(o.ot)} OT h</td><td className="py-0.5 text-right font-bold tabular-nums">{lakh(o.rs)}</td></tr>))}</tbody>
+              </table>
+            </div>
+          </section>
         </div>
 
         <section className={card}>
-          <div className="mb-1 text-fs-13 font-extrabold" style={{ color: NAVY }}>Day by day — actual ₹ against the budget of a working day</div>
-          <div className="overflow-x-auto">
-            <table className="border-collapse" data-testid="bd-att-days">
-              <thead><tr><th className={`${th} text-left`} style={{ background: NAVY, color: '#fff' }}>Day</th>{R.daily.map((d) => <th key={d.date} className={th} style={{ background: d.work ? NAVY : '#94A3B8', color: '#fff', minWidth: 54 }}>{dmy(d.date)}<div className="text-fs-10 font-semibold" style={{ opacity: 0.85 }}>{wd(d.date)}</div></th>)}</tr></thead>
-              <tbody>
-                <tr><td className={`${td} font-bold`}>₹ (lakh)</td>{R.daily.map((d) => (
-                  <td key={d.date} className={td} style={{ verticalAlign: 'bottom', height: 64, padding: '2px 6px' }} title={`Actual ₹${i0(d.rs)} · budget ₹${i0(d.budget)}`}>
-                    <div className="flex items-end justify-center gap-0.5" style={{ height: 46 }}>
-                      <span style={{ width: 9, height: `${(d.rs / maxRs) * 100}%`, background: d.budget && d.rs > d.budget ? RED : GREEN, borderRadius: 2 }} />
-                      <span style={{ width: 9, height: `${(d.budget / maxRs) * 100}%`, background: '#CBD5E1', borderRadius: 2 }} />
-                    </div>
-                    <div className="text-center text-fs-11 font-bold tabular-nums">{L2(d.rs)}</div>
-                  </td>))}</tr>
-                <tr><td className={`${td} font-bold`}>Present</td>{R.daily.map((d) => <td key={d.date} className={`${td} text-center tabular-nums`}>{i0(d.p)}</td>)}</tr>
-                <tr><td className={`${td} font-bold`}>OT h</td>{R.daily.map((d) => <td key={d.date} className={`${td} text-center tabular-nums`}>{i0(d.ot)}</td>)}</tr>
-              </tbody>
-            </table>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <b className="text-fs-14" style={{ color: NAVY }}>Department by department</b>
+            <span className="text-fs-11 text-slate-500">click a row for its categories and days</span>
+            <span className="ml-auto inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Sort">
+              {[['var', 'Over / under'], ['actual', 'Actual ₹'], ['abs', 'Absent %'], ['name', 'Name']].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)} className="h-8 px-2.5 text-fs-12 font-bold" style={sort === k ? { background: NAVY, color: '#fff' } : { background: '#fff', color: '#334155' }}>{l}</button>)}
+            </span>
           </div>
-          <div className="mt-1 flex flex-wrap gap-3 text-fs-11 text-slate-500"><span><b style={{ color: GREEN }}>■</b> actual within budget</span><span><b style={{ color: RED }}>■</b> actual over budget</span><span><b style={{ color: '#CBD5E1' }}>■</b> budget of a working day</span><span>grey day = not a working day (fewer than 30% of the people)</span></div>
-        </section>
-
-        <section className={card}>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse" data-testid="bd-att-table">
-              <thead><tr style={{ background: NAVY, color: '#fff' }}>{['Budget department', 'People in sheet', 'Present a day / plan', 'Absent %', 'OT h / budget', 'Wages ₹', 'OT ₹', 'Actual ₹', 'Budget ₹', 'Over / under ₹'].map((h, k) => <th key={h} className={`${th} ${k ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
+              <thead><tr style={{ background: NAVY, color: '#fff' }}>{['Department', 'Present a day / plan', 'Absent %', 'OT h / budget', 'Actual ₹', 'Budget ₹', 'Budget used', 'Over / under ₹'].map((h, k) => <th key={h} className={`${th} ${k ? 'text-right' : 'text-left'}`} style={{ background: NAVY, color: '#fff' }}>{h}</th>)}</tr></thead>
               <tbody>
-                {R.rows.map((r, i) => {
-                  const on = open === r.key; const ov = r.inBudget && r.variance > 0.5;
+                {[...sorted, ...outRows].map((r, i) => {
+                  const on = open === r.key; const ov = r.inBudget && r.variance > 0.5; const u = r.budget ? r.actual / r.budget : 0;
                   return (
                     <React.Fragment key={r.key}>
-                      <tr className="cursor-pointer hover:bg-sky-50" style={{ background: on ? '#EFF6FF' : i % 2 ? '#FAFBFC' : '#fff' }} onClick={() => setOpen(on ? null : r.key)}>
-                        <td className={td}><b>{r.name}</b>{!r.inBudget && <span className="ml-1 rounded px-1 text-fs-11 font-bold" style={{ background: '#FEF3C7', color: '#92400E' }}>not in budget</span>}<div className="text-fs-11 text-slate-500">{r.sheet.join(' + ')}</div></td>
-                        <td className={`${td} text-right tabular-nums`}>{i0(r.heads)}</td>
+                      <tr className="cursor-pointer hover:bg-sky-50" style={{ background: on ? '#EFF6FF' : !r.inBudget ? '#FFFBEB' : i % 2 ? '#FAFBFC' : '#fff' }} onClick={() => setOpen(on ? null : r.key)}>
+                        <td className={td} style={{ borderLeft: `4px solid ${!r.inBudget ? '#F59E0B' : ov ? RED : GREEN}` }}><b>{r.name}</b>{!r.inBudget && <span className="ml-1 rounded px-1 text-fs-11 font-bold" style={{ background: '#FEF3C7', color: '#92400E' }}>not in budget</span>}<div className="text-fs-11 text-slate-500">{r.sheet.join(' + ')} · {i0(r.heads)} people</div></td>
                         <td className={`${td} text-right tabular-nums`} style={{ color: r.inBudget && r.avgP > r.planHc ? RED : undefined }}>{f1(r.avgP)} / {r.inBudget ? i0(r.planHc) : '—'}</td>
-                        <td className={`${td} text-right tabular-nums`} style={{ color: r.absPct > 10 ? '#B45309' : undefined }}>{r.absPct.toFixed(1)}</td>
+                        <td className={`${td} text-right tabular-nums`}><span className="rounded px-1.5 py-0.5 font-bold" style={{ background: r.absPct > 20 ? '#FEE2E2' : r.absPct > 10 ? '#FEF3C7' : '#DCFCE7', color: r.absPct > 20 ? RED : r.absPct > 10 ? '#92400E' : GREEN }}>{r.absPct.toFixed(1)}</span></td>
                         <td className={`${td} text-right tabular-nums`} style={{ color: r.inBudget && r.a.ot > r.otBudget ? RED : undefined }}>{i0(r.a.ot)} / {r.inBudget ? i0(r.otBudget) : '—'}</td>
-                        <td className={`${td} text-right tabular-nums`}>{i0(r.a.wage)}</td>
-                        <td className={`${td} text-right tabular-nums`}>{i0(r.a.otRs)}</td>
                         <td className={`${td} text-right font-bold tabular-nums`}>{i0(r.actual)}</td>
-                        <td className={`${td} text-right tabular-nums`}>{r.inBudget ? i0(r.budget) : '—'}</td>
+                        <td className={`${td} text-right tabular-nums text-slate-600`}>{r.inBudget ? i0(r.budget) : '—'}</td>
+                        <td className={td} style={{ minWidth: 130 }}>{r.inBudget ? <div className="flex items-center gap-1.5"><div className="flex-1"><Bar v={Math.min(u, 1.5)} max={1.5} color={u > 1 ? RED : GREEN} h={7} /></div><span className="text-fs-11 font-bold tabular-nums" style={{ color: u > 1 ? RED : '#334155', minWidth: 34, textAlign: 'right' }}>{Math.round(u * 100)}%</span></div> : <span className="text-slate-400">—</span>}</td>
                         <td className={`${td} text-right font-extrabold tabular-nums`} style={{ color: !r.inBudget ? '#94A3B8' : ov ? RED : GREEN }}>{r.inBudget ? `${sign(r.variance)}${i0(Math.abs(r.variance))}` : '—'}</td>
                       </tr>
                       {on && (
-                        <tr><td colSpan={10} className="border border-sky-200 bg-sky-50/60 p-2">
+                        <tr><td colSpan={8} className="border border-sky-200 bg-sky-50/60 p-2">
                           <div className="flex flex-wrap gap-3">
                             <table className="border-collapse bg-white text-fs-12">
                               <thead><tr className="bg-slate-100">{['Category', 'People', 'Man-days present', 'Absent days', 'OT h', '₹'].map((h) => <th key={h} className="border border-slate-200 px-2 py-1 text-left">{h}</th>)}</tr></thead>
-                              <tbody>{Object.entries(r.cats).map(([c, o]) => <tr key={c}><td className="border border-slate-200 px-2 py-1 font-bold">{c}</td><td className="border border-slate-200 px-2 py-1 text-right">{i0(o.heads)}</td><td className="border border-slate-200 px-2 py-1 text-right">{f1(o.p)}</td><td className="border border-slate-200 px-2 py-1 text-right">{f1(o.a)}</td><td className="border border-slate-200 px-2 py-1 text-right">{i0(o.ot)}</td><td className="border border-slate-200 px-2 py-1 text-right font-bold">{i0(o.rs)}</td></tr>)}</tbody>
+                              <tbody>{Object.entries(r.cats).map(([c, o]) => <tr key={c}><td className="border border-slate-200 px-2 py-1 font-bold"><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: CAT_COL[c] || '#64748B', marginRight: 5 }} />{c}</td><td className="border border-slate-200 px-2 py-1 text-right">{i0(o.heads)}</td><td className="border border-slate-200 px-2 py-1 text-right">{f1(o.p)}</td><td className="border border-slate-200 px-2 py-1 text-right">{f1(o.a)}</td><td className="border border-slate-200 px-2 py-1 text-right">{i0(o.ot)}</td><td className="border border-slate-200 px-2 py-1 text-right font-bold">{i0(o.rs)}</td></tr>)}</tbody>
                             </table>
-                            <table className="border-collapse bg-white text-fs-12">
-                              <thead><tr className="bg-slate-100"><th className="border border-slate-200 px-2 py-1 text-left">Day</th>{R.daily.map((d) => <th key={d.date} className="border border-slate-200 px-1 py-1" style={{ color: d.work ? undefined : '#94A3B8' }}>{dmy(d.date)}</th>)}</tr></thead>
-                              <tbody>
-                                <tr><td className="border border-slate-200 px-2 py-1 font-bold">Present</td>{R.daily.map((d) => <td key={d.date} className="border border-slate-200 px-1 py-1 text-right">{i0(r.byDay[d.date]?.p)}</td>)}</tr>
-                                <tr><td className="border border-slate-200 px-2 py-1 font-bold">OT h</td>{R.daily.map((d) => <td key={d.date} className="border border-slate-200 px-1 py-1 text-right">{i0(r.byDay[d.date]?.ot)}</td>)}</tr>
-                                <tr><td className="border border-slate-200 px-2 py-1 font-bold">₹</td>{R.daily.map((d) => { const v = r.byDay[d.date]?.rs || 0; return <td key={d.date} className="border border-slate-200 px-1 py-1 text-right font-bold" style={{ color: r.inBudget && d.work && v > r.bDay ? RED : undefined }}>{i0(v)}</td>; })}</tr>
-                              </tbody>
-                            </table>
+                            <div className="overflow-x-auto">
+                              <table className="border-collapse bg-white text-fs-12">
+                                <thead><tr className="bg-slate-100"><th className="border border-slate-200 px-2 py-1 text-left">Day</th>{R.daily.map((d) => <th key={d.date} className="border border-slate-200 px-1 py-1" style={{ color: d.work ? undefined : '#94A3B8' }}>{dmy(d.date)}</th>)}</tr></thead>
+                                <tbody>
+                                  <tr><td className="border border-slate-200 px-2 py-1 font-bold">Present</td>{R.daily.map((d) => <td key={d.date} className="border border-slate-200 px-1 py-1 text-right">{i0(r.byDay[d.date]?.p)}</td>)}</tr>
+                                  <tr><td className="border border-slate-200 px-2 py-1 font-bold">OT h</td>{R.daily.map((d) => <td key={d.date} className="border border-slate-200 px-1 py-1 text-right">{i0(r.byDay[d.date]?.ot)}</td>)}</tr>
+                                  <tr><td className="border border-slate-200 px-2 py-1 font-bold">₹</td>{R.daily.map((d) => { const v = r.byDay[d.date]?.rs || 0; return <td key={d.date} className="border border-slate-200 px-1 py-1 text-right font-bold" style={{ color: r.inBudget && d.work && v > r.bDay ? RED : undefined }}>{i0(v)}</td>; })}</tr>
+                                </tbody>
+                              </table>
+                            </div>
                           </div>
                           <div className="mt-1 text-fs-11 text-slate-500">{r.inBudget ? `Budget a working day ₹${i0(r.bDay)} · plan ${i0(r.planHc)} people, ${i0(r.planOtDay)} OT h a day` : 'No budget department for this group — its ₹ is shown but not in the totals.'}</div>
                         </td></tr>
@@ -175,25 +268,27 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
                 })}
                 <tr style={{ background: '#E8EEF7' }}>
                   <td className={`${td} font-extrabold`}>Total (budget departments)</td>
-                  <td className={`${td} text-right font-bold tabular-nums`}>{i0(t.people)}</td>
                   <td className={`${td} text-right font-bold tabular-nums`}>{f1(t.avgP)} / {i0(t.planHc)}</td>
                   <td className={`${td} text-right font-bold tabular-nums`}>{t.absPct.toFixed(1)}</td>
                   <td className={`${td} text-right font-bold tabular-nums`}>{i0(t.ot)} / {i0(t.otBudget)}</td>
-                  <td className={`${td} text-right font-bold tabular-nums`}>{i0(t.wage)}</td>
-                  <td className={`${td} text-right font-bold tabular-nums`}>{i0(t.otRs)}</td>
                   <td className={`${td} text-right font-extrabold tabular-nums`}>{i0(t.actualIn)}</td>
                   <td className={`${td} text-right font-bold tabular-nums`}>{i0(t.budget)}</td>
+                  <td className={td}><div className="flex items-center gap-1.5"><div className="flex-1"><Bar v={Math.min(used, 1.5)} max={1.5} color={used > 1 ? RED : GREEN} h={7} /></div><span className="text-fs-11 font-bold" style={{ minWidth: 34, textAlign: 'right' }}>{Math.round(used * 100)}%</span></div></td>
                   <td className={`${td} text-right font-extrabold tabular-nums`} style={{ color: over ? RED : GREEN }}>{sign(t.variance)}{i0(Math.abs(t.variance))}</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <div className="mt-2 flex flex-col gap-0.5 text-fs-12 text-slate-600">
-            <span>Actual ₹ = man-days present × the category's day wage (wage ÷ days of the budget) + OT hours × OT rate ÷ days ÷ 8 × the OT multiple. Category: Team Lease by company, else by cadre (highly skilled = Skilled).</span>
-            <span>P-P = 1 day, P-A / A-P = half a day, MIS (punch missing, came in) = present, A-A = absent, OFF = weekly off. Budget = budget of a working day × {t.workDays} working days.</span>
-            {t.notIn.length > 0 && <span>Not in the budget: {t.notIn.map((r) => r.name).join(', ')} — ₹{i0(t.unmappedRs)} shown, not in the totals.</span>}
-            {missing.length > 0 && <span>Budget departments with nobody in the sheet: {missing.map((d) => d.name).join(', ')}.</span>}
-          </div>
+          <details className="mt-2 text-fs-12 text-slate-600">
+            <summary className="cursor-pointer font-bold" style={{ color: NAVY }}>How it is worked out</summary>
+            <div className="mt-1 flex flex-col gap-0.5">
+              <span>Actual ₹ = man-days present × the category's day wage (wage ÷ days of the budget) + OT hours × OT rate ÷ days ÷ 8 × the OT multiple. Category: Team Lease by company, else by cadre (highly skilled = Skilled).</span>
+              <span>P-P = 1 day, P-A / A-P = half a day, MIS (punch missing, came in) = present, A-A = absent, OFF = weekly off. Budget = budget of a working day × {t.workDays} working days (a day with fewer than 30% of the people is not a working day).</span>
+              {t.notIn.length > 0 && <span>Not in the budget: {t.notIn.map((r) => r.name).join(', ')} — ₹{i0(t.unmappedRs)} shown, not in the totals.</span>}
+              {missing.length > 0 && <span>Budget departments with nobody in the sheet: {missing.map((d) => d.name).join(', ')}.</span>}
+              {!draft && att?.at && <span>Sheet: {att.file} · uploaded {att.at.slice(0, 16)} by {att.by}.</span>}
+            </div>
+          </details>
         </section>
       </>)}
     </div>

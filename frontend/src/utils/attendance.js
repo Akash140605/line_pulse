@@ -165,5 +165,8 @@ export function attVsBudget(att, plan) {
     planHc: inB.reduce((x, r) => x + r.planHc, 0), avgP: s((r) => r.avgP),
   };
   t.variance = t.actualIn - t.budget;
+  // the categories over every row: people, man-days present, absent, OT h, ₹
+  t.cats = {};
+  for (const r of rows) for (const [c, o] of Object.entries(r.cats)) { const x = t.cats[c] || (t.cats[c] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0 }); x.heads += o.heads; x.p += o.p; x.a += o.a; x.ot += o.ot; x.rs += o.rs; }
   return { rows, daily, workDays, t };
 }

@@ -37,11 +37,11 @@ export function aiFindings(S) {
       const w = sh[0].x;
       points.push({ key: 'line', tone: 'bad', weight: sh[0].s,
         title: `Line ${w.line} is the weakest`,
-        text: `${nf(w.qty)} of ${nf(w.target)} (${pc(w.ach)}), ${nf(sh[0].s)} pcs short${tot > sh[0].s ? ` — ${Math.round((sh[0].s / tot) * 100)}% of all the shortfall` : ''}. PE ${pc(w.ole)}${w.topReason ? `, most idle: ${w.topReason}` : ''}.` });
+        text: `${nf(w.qty)} of ${nf(w.target)} (${pc(w.ach)}), ${nf(sh[0].s)} pcs short${tot > sh[0].s ? ` — ${Math.round((sh[0].s / tot) * 100)}% of all the shortfall` : ''}. OLE ${pc(w.ole)}${w.topReason ? `, most idle: ${w.topReason}` : ''}.` });
       actions.push(`Line ${w.line}: review with the line leader first — it carries the biggest gap (${nf(sh[0].s)} pcs).`);
     }
     const b = [...lines].filter((x) => fin(x.ach)).sort((a, c) => c.ach - a.ach)[0];
-    if (b && b.ach >= 0.95) points.push({ key: 'best', tone: 'good', weight: 0, title: `Line ${b.line} did best`, text: `${nf(b.qty)} of ${nf(b.target)} (${pc(b.ach)}), PE ${pc(b.ole)}.` });
+    if (b && b.ach >= 0.95) points.push({ key: 'best', tone: 'good', weight: 0, title: `Line ${b.line} did best`, text: `${nf(b.qty)} of ${nf(b.target)} (${pc(b.ach)}), OLE ${pc(b.ole)}.` });
   }
 
   // where the time went: idle (availability) or slow running (performance)

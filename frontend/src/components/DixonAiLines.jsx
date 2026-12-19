@@ -46,7 +46,7 @@ function Card({ title, children, right = null }) {
 /** the numbers of the page, short, for the model */
 function contextOf(S, period) {
   const r1 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 1000) / 10);
-  const L = S.lines.map((x) => ({ line: x.line, plan: x.plan, target: x.target, actual: x.qty, achievedPct: r1(x.ach), pePct: r1(x.ole), availabilityPct: r1(x.A), performancePct: r1(x.P), qualityPct: r1(x.Q),
+  const L = S.lines.map((x) => ({ line: x.line, plan: x.plan, target: x.target, actual: x.qty, achievedPct: r1(x.ach), olePct: r1(x.ole), availabilityPct: r1(x.A), performancePct: r1(x.P), qualityPct: r1(x.Q),
     plannedH: x.planned ? +(x.planned / 60).toFixed(1) : 0, runH: x.run ? +(x.run / 60).toFixed(1) : 0, idleH: x.idle ? +(x.idle / 60).toFixed(1) : 0, stops: x.stops, topIdleReason: x.topReason,
     cycleActS: x.act ? +x.act.toFixed(2) : null, cycleStdS: x.std ? +x.std.toFixed(2) : null, rework: x.rework, fpyPct: x.fpy == null ? null : +(x.fpy * 100).toFixed(2),
     upph: x.achUpph != null ? +x.achUpph.toFixed(2) : null, upphTarget: x.tgtUpph != null ? +x.tgtUpph.toFixed(2) : null, pnlRupees: x.pl != null ? Math.round(x.pl) : null,
@@ -234,7 +234,7 @@ export default function DixonAiLines() {
     ['Actual', (x) => [nf(x.qty), null, null, true]],
     ['Achieved', (x) => [p1(x.ach), tone(x.ach, 1, 0.85), bgTone(x.ach)]],
     ['Short / excess', (x) => [x.target ? `${x.qty - x.target >= 0 ? '+' : ''}${nf(x.qty - x.target)}` : '—', x.target ? (x.qty >= x.target ? GOOD : BAD) : null]],
-    ['PE', (x) => [p1(x.ole), tone(x.ole), bgTone(x.ole, 0.95)]],
+    ['OLE (line) / PE (all)', (x) => [p1(x.ole), tone(x.ole), bgTone(x.ole, 0.95)]],
     ['Availability', (x) => [p1(x.A), tone(x.A)]],
     ['Performance', (x) => [p1(x.P), tone(x.P)]],
     ['Quality', (x) => [p1(x.Q), tone(x.Q, 0.98, 0.95)]],
@@ -315,7 +315,7 @@ export default function DixonAiLines() {
           <div className="flex min-w-0 flex-col gap-2.5">
             <Card title="Lines at a glance" right={<button type="button" onClick={() => setFull((v) => !v)} className="rounded-md px-2 py-0.5 text-fs-12 font-bold" style={{ border: '1px solid #BFD3EE', color: NAVY, background: '#fff' }}>{full ? 'Hide full table' : 'Full table'}</button>}>
               <table className="w-full border-collapse" data-testid="ai-line-table">
-                <thead><tr>{['Line', 'Target', 'Actual', 'Ach.', 'PE', 'Idle h', 'Rework', 'P&L'].map((h) => <th key={h} style={{ ...TH, padding: '5px 6px' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Line', 'Target', 'Actual', 'Ach.', 'OLE', 'Idle h', 'Rework', 'P&L'].map((h) => <th key={h} style={{ ...TH, padding: '5px 6px' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {[...S.lines, { ...T, line: 'all' }].map((x) => (
                     <tr key={x.line} style={x.line === 'all' ? { background: '#F1F5F9' } : undefined}>
@@ -323,7 +323,7 @@ export default function DixonAiLines() {
                       <td style={MC}>{nf(x.target)}</td>
                       <td style={{ ...MC, fontWeight: 800 }}>{nf(x.qty)}</td>
                       <td style={{ ...MC, color: tone(x.ach, 1, 0.85), background: bgTone(x.ach) }}>{p1(x.ach)}</td>
-                      <td style={{ ...MC, color: tone(x.ole) }}>{p1(x.ole)}</td>
+                      <td style={{ ...MC, color: tone(x.ole) }}>{p1(x.ole)}{x.line === 'all' && <span style={{ marginLeft: 4, fontSize: 10, fontWeight: 800, color: '#fff', background: NAVY, borderRadius: 4, padding: '1px 4px', fontFamily: 'inherit' }}>PE</span>}</td>
                       <td style={{ ...MC, color: x.idle > 0 ? BAD : '#0F172A' }}>{h1(x.idle)}</td>
                       <td style={{ ...MC, color: x.rework > 0 ? BAD : '#0F172A' }}>{nf(x.rework)}</td>
                       <td style={{ ...MC, color: x.pl == null ? '#64748B' : x.pl > 0 ? BAD : GOOD }}>{rsS(x.pl)}</td>

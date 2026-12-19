@@ -23,7 +23,8 @@ function esc_txt($v, int $max): string
     return mb_substr($s, 0, $max);
 }
 
-/** the matrix the plant starts with (the chart of the plant's escalation page) */
+/** the matrix the plant starts with (19-12-2026, plant: "assembly line ke according": the assembly line's own chain —
+ *  operator / line leader → line supervisor → production engineer, with maintenance beside them at L2–L4) */
 function esc_default(): array
 {
     $L = fn(int $lv, array $roles, $b1, $b2, bool $once = false) => ['level' => $lv, 'boxes' => array_map(fn($r) => ['role' => $r, 'name' => '', 'phone' => '', 'email' => ''], $roles),
@@ -31,9 +32,9 @@ function esc_default(): array
     return [
         'types' => [['code' => 'B1', 'label' => 'Breakdown, line stopped', 'color' => '#B71C1C'], ['code' => 'B2', 'label' => 'Breakdown, line running with a problem', 'color' => '#E8711A']],
         'matrices' => ['0' => ['levels' => [
-            $L(1, ['Operator / Supervisor'], 0, 0, true),
-            $L(2, ['Maintenance Technician'], 0, 0),
-            $L(3, ['Maintenance Engineer'], 30, 360),
+            $L(1, ['Operator / Line Leader'], 0, 0, true),
+            $L(2, ['Line Supervisor', 'Maintenance Technician'], 0, 0),
+            $L(3, ['Production Engineer', 'Maintenance Engineer'], 30, 360),
             $L(4, ['Production Manager', 'Maintenance Manager', 'Quality Manager'], 60, 240),
             $L(5, ['Plant Head'], 240, 1440),
             $L(6, ['Senior Vice President'], 480, 2880),

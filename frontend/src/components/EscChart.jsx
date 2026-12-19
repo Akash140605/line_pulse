@@ -75,7 +75,7 @@ export default function EscChart({ levels = [], types = [], told = null, current
                 {l.boxes.map((b, i) => {
                   const who = whoFor ? whoFor(b.role) : null;
                   return (
-                    <div key={i} className={`escf-box rounded-[2px] border border-[#BFC9D6] px-3 text-center ${cur ? 'ring-4 ring-amber-300' : ''}`}
+                    <div key={i} className={`escf-box flex flex-col justify-center rounded-[2px] border border-[#BFC9D6] px-3 text-center ${cur ? 'ring-4 ring-amber-300' : ''}`}
                       style={{ width: BOX_W, borderTop: `2px solid ${on ? col : '#CBD5E1'}`, opacity: on ? 1 : 0.55, background: l.level === top ? '#FFF3E8' : '#fff',
                         paddingTop: compact ? 4 : 7, paddingBottom: compact ? 4 : 7, boxShadow: l.level === top ? '0 0 0 4px #FFF8F1' : undefined }}>
                       <p className="text-fs-14 font-extrabold leading-tight text-slate-900">{b.role}</p>
@@ -96,7 +96,7 @@ export default function EscChart({ levels = [], types = [], told = null, current
               </div>
               {/* the connector under this level: a line down the middle with a dot; over a level of several boxes, a branch to each */}
               <div aria-hidden className="relative h-full" style={{ gridColumn: 2, gridRow: r + 1 }}>
-                <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2" style={{ background: '#7A8CA8' }} />
+                <span className="absolute left-1/2 w-px -translate-x-1/2" style={{ background: '#7A8CA8', top: k > 1 ? '50%' : 0, height: k > 1 && !(below && below.boxes.length > 1) ? '50%' : k > 1 ? 0 : '100%' }} />
                 <span className="absolute left-1/2 top-1/2 h-[7px] w-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: '#2E75B6' }} />
                 {below && below.boxes.length > 1 && (() => {
                   const w = branch(below.boxes.length);
@@ -110,13 +110,23 @@ export default function EscChart({ levels = [], types = [], told = null, current
                     </>
                   );
                 })()}
-                {k > 1 && idx > 0 && null}
+                {k > 1 && (() => {   // 19-12-2026: a level of several boxes joins into the line under it
+                  const w = branch(k);
+                  return (
+                    <>
+                      {l.boxes.map((_, i) => (
+                        <span key={i} className="absolute" style={{ left: `calc(50% - ${w / 2}px + ${i * (BOX_W + GAP)}px)`, top: 0, width: 1, height: '50%', background: '#7A8CA8' }} />
+                      ))}
+                      <span className="absolute left-1/2 -translate-x-1/2" style={{ top: '50%', width: w, height: 1, background: '#7A8CA8' }} />
+                    </>
+                  );
+                })()}
               </div>
             </React.Fragment>
           );
         })}
         <div className="mx-auto flex items-center gap-2 rounded-[3px] px-8 py-2 text-fs-14 font-extrabold text-white" style={{ gridColumn: 2, gridRow: 2 * n + 1, background: '#3A4150', zIndex: 1 }}>
-          <span className="escf-beacon inline-block h-2.5 w-2.5 rounded-[2px] bg-red-500" aria-hidden />Machine stop
+          <span className="escf-beacon inline-block h-2.5 w-2.5 rounded-[2px] bg-red-500" aria-hidden />Line stop
         </div>
       </div>
     </div>

@@ -41,7 +41,7 @@ export default function EscalationSetupPage() {
     setBusy(false);
   };
   const withLevels = (lv) => ({ types: cfg.types, matrices: { ...cfg.matrices, [line]: { levels: lv.map((l, i) => ({ ...l, level: i + 1 })) } } });
-  const lineName = line === '0' ? 'every line' : `Line ${line}`;
+  const lineName = line === '0' ? 'every assembly line' : `Assembly Line ${line}`;
 
   if (err) return <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-fs-14 text-red-800">{err}</div>;
   if (!cfg) return <div className="p-6 text-fs-14 text-slate-500">Reading the escalation matrix…</div>;
@@ -68,7 +68,7 @@ export default function EscalationSetupPage() {
             {['0', ...LINE_IDS.map(String)].map((l) => (
               <button key={l} type="button" role="tab" aria-selected={line === l} onClick={() => { setLine(l); setEdit(null); }}
                 className={`${btn} ${line === l ? 'bg-[#1F3864] text-white' : 'border border-slate-300 bg-white text-slate-700'}`}>
-                {l === '0' ? 'All lines (default)' : `Line ${l}`}{l !== '0' && hasOwnMatrix(cfg, l) ? ' · own' : ''}
+                {l === '0' ? 'All assembly lines (default)' : `Assembly Line ${l}`}{l !== '0' && hasOwnMatrix(cfg, l) ? ' · own' : ''}
               </button>
             ))}
             <span className="ml-auto flex flex-wrap gap-1.5">
@@ -77,14 +77,17 @@ export default function EscalationSetupPage() {
               {!edit && line !== '0' && hasOwnMatrix(cfg, line) && <button type="button" disabled={busy} onClick={() => { const m = { ...cfg.matrices }; delete m[line]; save({ types: cfg.types, matrices: m }, `Line ${line}: back to the every-line matrix`); }} className={`${btn} border border-slate-300 bg-white text-slate-700`}><RotateCcw size={14} aria-hidden /> Use every-line matrix</button>}
             </span>
           </div>
-          {!own && !edit && <p className="rounded-md bg-sky-50 px-3 py-2 text-fs-13 text-sky-900">Line {line} uses the matrix of every line. Make its own to change people or times for this line only.</p>}
+          {!own && !edit && <p className="rounded-md bg-sky-50 px-3 py-2 text-fs-13 text-sky-900">Assembly Line {line} uses the matrix of all assembly lines. Make its own to change people or times for this line only.</p>}
           {edit && <div className="flex flex-wrap items-center justify-end gap-2 text-fs-12 font-semibold text-slate-600">
             <span className="font-bold text-[#C2410C]">Escalate if not fixed in the time shown for each level</span>
             {cfg.types.map((t) => <span key={t.code} className="inline-flex items-center gap-1 rounded border border-slate-300 px-1.5 py-0.5"><span className="rounded px-1 text-fs-11 font-extrabold text-white" style={{ background: t.color }}>{t.code}</span>{t.label}</span>)}
           </div>}
 
           {!edit && (
-            <div className="flex justify-end">
+            <div className="flex items-center gap-2">
+              <span className="rounded-lg px-3 py-1.5 text-fs-16 font-extrabold text-white" style={{ background: '#0B2545' }} data-testid="esc-line-title">{line === '0' ? 'All assembly lines' : `Assembly Line ${line}`} — breakdown escalation</span>
+              {line !== '0' && <span className="text-fs-12 font-semibold text-slate-500">{hasOwnMatrix(cfg, line) ? 'own matrix of this line' : 'same as all assembly lines'}</span>}
+              <span className="flex-1" />
               <button type="button" onClick={flipMotion} aria-pressed={motion} className={`${btn} border border-slate-300 bg-white text-slate-700`}><Box size={14} aria-hidden /> {motion ? 'Motion on' : 'Motion off'}</button>
             </div>
           )}

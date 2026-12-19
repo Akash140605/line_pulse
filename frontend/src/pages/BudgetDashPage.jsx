@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Filter, X } from 'lucide-react';
 import useBudgetAtt, { openPage } from '../components/useBudgetAtt';
 import BudgetHead from '../components/BudgetHead';
 import { DayChart, Bar } from '../components/BudgetAttendance';
@@ -94,6 +95,49 @@ function BurnUp({ daily }) {
   );
 }
 
+/** department filter: a dropdown with tick boxes, search, all / clear */
+function DeptFilter({ rows, pick, setPick }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const off = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', off); return () => document.removeEventListener('mousedown', off);
+  }, [open]);
+  const flip = (k) => setPick((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
+  const label = !pick.length ? 'All departments' : pick.length === 1 ? clean(rows.find((r) => r.key === pick[0])?.name || '') : `${pick.length} departments`;
+  const list = rows.filter((r) => !q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div ref={box} className="relative" data-testid="bd-filter">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="inline-flex h-10 items-center gap-2 rounded-lg px-3 text-fs-14 font-bold" style={{ background: pick.length ? NAVY : '#fff', color: pick.length ? '#fff' : NAVY, border: `1px solid ${pick.length ? NAVY : '#BFD3EE'}`, maxWidth: 420 }} data-testid="bd-filter-btn">
+        <Filter size={16} aria-hidden /><span className="text-fs-12 font-semibold" style={{ opacity: 0.8 }}>Department:</span><span className="truncate">{label}</span><ChevronDown size={16} aria-hidden />
+      </button>
+      {pick.length > 0 && <button type="button" onClick={() => setPick([])} className="ml-1.5 inline-flex h-10 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-fs-12 font-bold text-slate-700" aria-label="Clear the department filter"><X size={14} /> Clear</button>}
+      {open && (
+        <div className="absolute left-0 flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl" style={{ zIndex: 40, top: 48, width: 400, maxWidth: '90vw' }}>
+          <div className="flex items-center gap-2 border-b border-slate-100 p-2">
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a department" className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Search a department" />
+            <button type="button" onClick={() => setPick([])} className="h-9 rounded-md px-2 text-fs-12 font-bold" style={{ color: NAVY }}>All</button>
+          </div>
+          <div className="flex flex-col overflow-y-auto p-1" style={{ maxHeight: 340 }}>
+            {list.map((r) => {
+              const on = pick.includes(r.key); const ov = r.inBudget && r.variance > 0;
+              return (
+                <label key={r.key} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-fs-13 hover:bg-sky-50" data-testid="bd-dept-chip">
+                  <input type="checkbox" checked={on} onChange={() => flip(r.key)} className="h-4 w-4 accent-blue-700" />
+                  <span style={{ width: 8, height: 8, borderRadius: 8, background: !r.inBudget ? '#F59E0B' : ov ? RED : GREEN, flexShrink: 0 }} />
+                  <span className="min-w-0 flex-1 truncate font-semibold text-slate-700" title={r.name}>{clean(r.name)}</span>
+                  <span className="text-fs-11 font-bold tabular-nums" style={{ color: !r.inBudget ? '#94A3B8' : ov ? RED : GREEN }}>{r.inBudget ? `${sign(r.variance)}${(Math.abs(r.variance) / 1e5).toFixed(2)} L` : 'no budget'}</span>
+                </label>);
+            })}
+          </div>
+          <div className="flex justify-between border-t border-slate-100 p-2 text-fs-11 text-slate-500"><span><b style={{ color: RED }}>●</b> over · <b style={{ color: GREEN }}>●</b> within · <b style={{ color: '#F59E0B' }}>●</b> not in budget</span><button type="button" onClick={() => setOpen(false)} className="font-bold" style={{ color: NAVY }}>Done</button></div>
+        </div>)}
+    </div>
+  );
+}
+
 function Tile({ label, value, sub, color = NAVY, bar }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-xl bg-white px-3 py-2.5 shadow-sm" style={{ border: '1px solid #DCE3EC', borderTop: `3px solid ${color}` }}>
@@ -130,7 +174,6 @@ export default function BudgetDashPage() {
     return D.persons.filter((p) => groups.has(`${p.d} · ${p.s}`)).map((p) => ({ p, S: personSum(p, D.plan, R.workDays) }));
   }, [R, rows, D.persons, D.plan]);
 
-  const flip = (k) => setPick((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
   const one = pick.length === 1 ? R?.rows.find((r) => r.key === pick[0]) : null;
   const head = <BudgetHead page="bddash" month={D.month} months={D.months} setMonth={(m) => { setPick([]); D.setMonth(m); }}
     info={D.att ? `${D.att.file || 'sheet'} · ${D.att.from?.slice(8, 10)}–${D.att.to?.slice(8, 10)} · ${i0(D.att.people)} people · ${R?.workDays.length || 0} working days` : null} />;
@@ -147,24 +190,9 @@ export default function BudgetDashPage() {
     <div className="flex flex-col gap-3 p-2" data-testid="bddash">
       {head}
       {/* department filter */}
-      <section className={card} data-testid="bd-filter">
-        <div className="mb-1.5 flex flex-wrap items-center gap-2">
-          <b className="text-fs-14" style={{ color: NAVY }}>Departments</b>
-          <span className="text-fs-11 text-slate-500">pick one or more · a bar of a Pareto picks it too</span>
-          {pick.length > 0 && <button type="button" onClick={() => setPick([])} className="ml-auto rounded-md border border-slate-300 bg-white px-2.5 py-1 text-fs-12 font-bold text-slate-700">Show all departments</button>}
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <button type="button" onClick={() => setPick([])} aria-pressed={!pick.length} className="h-8 rounded-full px-3 text-fs-12 font-bold" style={!pick.length ? { background: NAVY, color: '#fff' } : { background: '#F1F5FA', color: NAVY, border: '1px solid #DCE3EC' }}>All ({R.rows.length})</button>
-          {R.rows.map((r) => {
-            const on = pick.includes(r.key); const ov = r.inBudget && r.variance > 0;
-            return (
-              <button key={r.key} type="button" onClick={() => flip(r.key)} aria-pressed={on} title={r.name} data-testid="bd-dept-chip"
-                className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-fs-12 font-bold"
-                style={on ? { background: NAVY, color: '#fff' } : { background: '#fff', color: '#334155', border: '1px solid #DCE3EC' }}>
-                <span style={{ width: 8, height: 8, borderRadius: 8, background: !r.inBudget ? '#F59E0B' : ov ? RED : GREEN }} />{short(clean(r.name), 30)}
-              </button>);
-          })}
-        </div>
+      <section className={`${card} flex flex-wrap items-center gap-2`} style={{ position: 'relative', zIndex: 5 }}>
+        <DeptFilter rows={R.rows} pick={pick} setPick={setPick} />
+        <span className="text-fs-12 text-slate-500">{pick.length ? `showing ${rows.length} of ${R.rows.length} departments` : `${R.rows.length} departments`} · a bar of a Pareto picks a department too</span>
       </section>
 
       <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 175px), 1fr))' }}>

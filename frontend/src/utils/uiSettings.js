@@ -313,6 +313,11 @@ export function normalizeFolders(list, v = 2) {
     const nx = sf ? sf.ids.slice(sf.ids.indexOf(id) + 1).find((n) => tgt.ids.includes(n)) : null;
     if (nx) tgt.ids.splice(tgt.ids.indexOf(nx), 0, id); else tgt.ids.push(id);
   }
+  // 19-12-2026 (plant: "pehle 4 assembly line ka tab phir 2 ka"): the live pages lead their folder — all four lines, then Line 1 & 2
+  for (const f of out) {
+    const lv = ['live', 'live2'].filter((id) => f.ids.includes(id));
+    if (lv.length) f.ids = [...lv, ...f.ids.filter((id) => !lv.includes(id))];
+  }
   return out;
 }
 

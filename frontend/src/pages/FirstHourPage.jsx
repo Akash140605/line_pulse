@@ -31,7 +31,11 @@ export default function FirstHourPage() {
   const today = serverToday();
   const role = useAuth()?.role;
   const ALL = LINE_IDS;
-  const [range, setRange] = useSharedState('range', { start: `${today.slice(0, 8)}01`, end: today }, (r) => r.end <= today);
+  // 19-12-2026 (plant: "yeh data kyun nhi aa rha"): a range kept from an earlier day that starts on the 1st of this month and
+  // ends on a past day is this month to date — it runs on to today (else yesterday and today stay out of the calendar)
+  const mStart = `${today.slice(0, 8)}01`;
+  const [range0, setRange] = useSharedState('range', { start: mStart, end: today }, (r) => r.end <= today);
+  const range = range0.start === mStart && range0.end < today && range0.end >= mStart ? { ...range0, end: today } : range0;
   const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));
   const IDS = useMemo(() => (sel === 'all' ? ALL : [sel]), [sel, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownH = firstHoursShown(role, savedUi().live);

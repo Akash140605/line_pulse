@@ -4,6 +4,7 @@ import BudgetHead from '../components/BudgetHead';
 import { DayChart, Bar } from '../components/BudgetAttendance';
 import { lakh } from '../utils/budget';
 import { personSum } from '../utils/attendance';
+import useBoxWidth from '../hooks/useBoxWidth';
 
 /**
  * Budget dashboard (19-12-2026, plant: "ek dashboard bnao iska … department wise filter do, pareto sb do, proper visibility"):
@@ -28,23 +29,26 @@ function Pareto({ title, sub, items, unit = '', color = NAVY, money = false, onP
   const top = list.slice(0, cap); const rest = list.slice(cap).reduce((s, x) => s + x.v, 0);
   const data = rest > 0 && !people ? [...top, { name: `Others (${list.length - cap})`, v: rest, other: true }] : top;
   const total = list.reduce((s, x) => s + x.v, 0);
-  const W = 560, H = 270, P = { l: 52, r: 40, t: 18, b: 78 };
-  const n = data.length || 1; const step = (W - P.l - P.r) / n; const bw = Math.min(34, step * 0.66);
+  const [ref, W] = useBoxWidth(640);
+  const H = 360, P = { l: 58, r: 46, t: 24, b: 96 };
+  const n = data.length || 1; const step = (W - P.l - P.r) / n; const bw = Math.min(48, step * 0.66);
   const max = Math.max(1, ...data.map((d) => d.v)) * 1.1;
   const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
   const yp = (p) => P.t + (H - P.t - P.b) * (1 - p / 100);
   let cum = 0;
   const pts = data.map((d, i) => { cum += d.v; return [P.l + i * step + step / 2, yp((cum / total) * 100), (cum / total) * 100]; });
-  const fmt = (v) => (money ? (v >= 1e5 ? `${(v / 1e5).toFixed(1)}L` : `${Math.round(v / 1000)}k`) : i0(v));
+  const big = Math.max(0, ...data.map((d) => d.v)) >= 1e5;
+  const fmt = (v) => (money ? (big ? `${(v / 1e5).toFixed(v >= 1e6 ? 1 : 2)} L` : `${Math.round(v / 1000)}k`) : i0(v));
   const vital = Math.max(0, pts.findIndex((p) => p[2] >= 80)) + 1 || data.length;
   return (
     <section className={`${card} min-w-0`} data-testid="bd-pareto">
-      <div className="flex flex-wrap items-baseline gap-2"><b className="text-fs-14" style={{ color: NAVY }}>{title}</b><span className="text-fs-11 text-slate-500">{sub}</span>
+      <div className="flex flex-wrap items-baseline gap-2"><b className="text-fs-16" style={{ color: NAVY }}>{title}</b><span className="text-fs-12 text-slate-500">{sub}</span>
         {data.length > 1 && <span className="ml-auto rounded-full px-2 py-0.5 text-fs-11 font-bold" style={{ background: '#EEF4FC', color: NAVY }}>{people && list.length > cap ? `top ${cap} of ${list.length} · ${pts[pts.length - 1][2].toFixed(0)}% of the total` : `${vital} of ${list.length} make 80%`}</span>}</div>
       {!data.length ? <p className="py-10 text-center text-fs-13 text-slate-500">Nothing to show.</p> : (
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 'auto' }} role="img" aria-label={title}>
-          {[0, 0.25, 0.5, 0.75, 1].map((k) => <g key={k}><line x1={P.l} x2={W - P.r} y1={y(k * max)} y2={y(k * max)} stroke="#EEF2F7" /><text x={P.l - 6} y={y(k * max) + 3} textAnchor="end" fontSize="10" fill="#64748B">{fmt(k * max)}</text></g>)}
-          {[0, 50, 80, 100].map((p) => <text key={p} x={W - P.r + 4} y={yp(p) + 3} fontSize="10" fill={p === 80 ? AMBER : '#64748B'}>{p}%</text>)}
+        <div ref={ref} style={{ width: '100%' }}>
+        <svg width={W} height={H} style={{ display: 'block' }} role="img" aria-label={title}>
+          {[0, 0.25, 0.5, 0.75, 1].map((k) => <g key={k}><line x1={P.l} x2={W - P.r} y1={y(k * max)} y2={y(k * max)} stroke="#EEF2F7" /><text x={P.l - 8} y={y(k * max) + 4} textAnchor="end" fontSize="12" fill="#64748B">{fmt(k * max)}</text></g>)}
+          {[0, 50, 80, 100].map((p) => <text key={p} x={W - P.r + 6} y={yp(p) + 4} fontSize="12" fontWeight={p === 80 ? 800 : 400} fill={p === 80 ? AMBER : '#64748B'}>{p}%</text>)}
           <line x1={P.l} x2={W - P.r} y1={yp(80)} y2={yp(80)} stroke={AMBER} strokeDasharray="4 4" strokeWidth="1.2" />
           {data.map((d, i) => {
             const x = P.l + i * step + (step - bw) / 2;
@@ -52,20 +56,22 @@ function Pareto({ title, sub, items, unit = '', color = NAVY, money = false, onP
               <g key={d.name} style={{ cursor: onPick && !d.other ? 'pointer' : undefined }} onClick={() => onPick && !d.other && onPick(d)}>
                 <title>{`${d.name}: ${money ? `₹${i0(d.v)}` : `${i0(d.v)}${unit}`} · ${((d.v / total) * 100).toFixed(1)}% · running ${pts[i][2].toFixed(0)}%`}</title>
                 <rect x={x} y={y(d.v)} width={bw} height={H - P.b - y(d.v)} rx="3" fill={d.other ? '#94A3B8' : color} opacity={i < vital ? 1 : 0.55} />
-                <text x={x + bw / 2} y={y(d.v) - 4} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#334155">{fmt(d.v)}</text>
-                <text transform={`translate(${x + bw / 2},${H - P.b + 10}) rotate(-38)`} textAnchor="end" fontSize="10" fill="#334155">{short(d.name)}</text>
+                <text x={x + bw / 2} y={y(d.v) - 6} textAnchor="middle" fontSize={step > 44 ? 12 : 11} fontWeight="800" fill="#1F2937">{fmt(d.v)}</text>
+                <text transform={`translate(${x + bw / 2},${H - P.b + 14}) rotate(-35)`} textAnchor="end" fontSize="12" fontWeight="600" fill="#334155">{short(d.name, 20)}</text>
               </g>);
           })}
-          <polyline points={pts.map((p) => `${p[0]},${p[1]}`).join(' ')} fill="none" stroke={RED} strokeWidth="2" />
-          {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="3" fill="#fff" stroke={RED} strokeWidth="1.5" />)}
-        </svg>)}
+          <polyline points={pts.map((p) => `${p[0]},${p[1]}`).join(' ')} fill="none" stroke={RED} strokeWidth="2.5" />
+          {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="4" fill="#fff" stroke={RED} strokeWidth="2" />)}
+        </svg>
+        </div>)}
     </section>
   );
 }
 
 /** running total of the actual against the running budget */
 function BurnUp({ daily }) {
-  const W = 560, H = 230, P = { l: 52, r: 14, t: 16, b: 30 };
+  const [ref, W] = useBoxWidth(500);
+  const H = 300, P = { l: 56, r: 16, t: 16, b: 34 };
   let a = 0, b = 0;
   const pts = daily.map((d) => { a += d.rs; b += d.budget; return { d: d.date, a, b }; });
   const max = Math.max(1, ...pts.map((p) => Math.max(p.a, p.b))) * 1.08;
@@ -74,14 +80,16 @@ function BurnUp({ daily }) {
   const last = pts[pts.length - 1] || { a: 0, b: 0 };
   return (
     <>
-    <div className="flex flex-wrap gap-3 text-fs-12 font-bold"><span style={{ color: last.a > last.b ? RED : GREEN }}>━ actual {(last.a / 1e5).toFixed(2)} L</span><span style={{ color: NAVY }}>╍ budget {(last.b / 1e5).toFixed(2)} L</span><span style={{ color: last.a > last.b ? RED : GREEN }}>{last.a > last.b ? 'over' : 'under'} by {(Math.abs(last.a - last.b) / 1e5).toFixed(2)} L</span></div>
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 'auto' }} role="img" aria-label="Running total against the budget">
-      {[0, 0.25, 0.5, 0.75, 1].map((k) => <g key={k}><line x1={P.l} x2={W - P.r} y1={y(k * max)} y2={y(k * max)} stroke="#EEF2F7" /><text x={P.l - 6} y={y(k * max) + 3} textAnchor="end" fontSize="10" fill="#64748B">{(k * max / 1e5).toFixed(0)}L</text></g>)}
+    <div className="flex flex-wrap gap-3 text-fs-14 font-extrabold"><span style={{ color: last.a > last.b ? RED : GREEN }}>━ actual {(last.a / 1e5).toFixed(2)} L</span><span style={{ color: NAVY }}>╍ budget {(last.b / 1e5).toFixed(2)} L</span><span style={{ color: last.a > last.b ? RED : GREEN }}>{last.a > last.b ? 'over' : 'under'} by {(Math.abs(last.a - last.b) / 1e5).toFixed(2)} L</span></div>
+    <div ref={ref} style={{ width: '100%' }}>
+    <svg width={W} height={H} style={{ display: 'block' }} role="img" aria-label="Running total against the budget">
+      {[0, 0.25, 0.5, 0.75, 1].map((k) => <g key={k}><line x1={P.l} x2={W - P.r} y1={y(k * max)} y2={y(k * max)} stroke="#EEF2F7" /><text x={P.l - 8} y={y(k * max) + 4} textAnchor="end" fontSize="12" fill="#64748B">{(k * max / 1e5).toFixed(0)} L</text></g>)}
       <polygon points={`${x(0)},${y(0)} ${pts.map((p, i) => `${x(i)},${y(p.a)}`).join(' ')} ${x(pts.length - 1)},${y(0)}`} fill={last.a > last.b ? '#FEE2E2' : '#DCFCE7'} opacity="0.7" />
-      <polyline points={pts.map((p, i) => `${x(i)},${y(p.b)}`).join(' ')} fill="none" stroke={NAVY} strokeWidth="2" strokeDasharray="6 4" />
-      <polyline points={pts.map((p, i) => `${x(i)},${y(p.a)}`).join(' ')} fill="none" stroke={last.a > last.b ? RED : GREEN} strokeWidth="2.5" />
-      {pts.map((p, i) => (i % Math.ceil(pts.length / 10) === 0 || i === pts.length - 1) && <text key={p.d} x={x(i)} y={H - 10} textAnchor="middle" fontSize="10" fill="#64748B">{p.d.slice(8, 10)}</text>)}
+      <polyline points={pts.map((p, i) => `${x(i)},${y(p.b)}`).join(' ')} fill="none" stroke={NAVY} strokeWidth="2.5" strokeDasharray="7 5" />
+      <polyline points={pts.map((p, i) => `${x(i)},${y(p.a)}`).join(' ')} fill="none" stroke={last.a > last.b ? RED : GREEN} strokeWidth="3" />
+      {pts.map((p, i) => (i % Math.ceil(pts.length / 10) === 0 || i === pts.length - 1) && <text key={p.d} x={x(i)} y={H - 10} textAnchor="middle" fontSize="12" fontWeight="700" fill="#64748B">{p.d.slice(8, 10)}</text>)}
     </svg>
+    </div>
     </>
   );
 }
@@ -169,25 +177,25 @@ export default function BudgetDashPage() {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <section className={`${card} min-w-0`} style={{ flex: '2 1 560px' }}>
+        <section className={`${card} min-w-0`} style={{ flex: '1 1 100%' }}>
           <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-0.5"><b className="text-fs-14" style={{ color: NAVY }}>Day by day</b><span className="text-fs-11 text-slate-500"><b style={{ color: GREEN }}>■</b> within · <b style={{ color: RED }}>■</b> over the day's budget · <b style={{ color: '#CBD5E1' }}>■</b> Sunday / holiday · <span style={{ color: NAVY, fontWeight: 700 }}>– – budget a working day</span></span></div>
-          <div className="overflow-x-auto"><DayChart daily={S.daily} /></div>
+          <DayChart daily={S.daily} />
         </section>
-        <section className={`${card} min-w-0`} style={{ flex: '1 1 380px' }}>
+        <section className={`${card} min-w-0`} style={{ flex: '1 1 100%' }}>
           <div className="mb-1 flex flex-wrap items-center gap-2"><b className="text-fs-14" style={{ color: NAVY }}>Running total</b><span className="text-fs-11 text-slate-500">actual (line) against the budget (dashed), day after day</span></div>
           <BurnUp daily={S.daily} />
         </section>
       </div>
 
       {!one ? (
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))' }}>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 600px), 1fr))' }}>
           <Pareto title="Over budget ₹ — by department" sub="departments over their budget · click a bar to open it" money color={RED} onPick={(d) => setPick([d.key])} items={rows.filter((r) => r.inBudget && r.variance > 0).map((r) => ({ key: r.key, name: clean(r.name), v: r.variance }))} />
           <Pareto title="Actual cost ₹ — by department" sub="wages + OT" money color={NAVY} onPick={(d) => setPick([d.key])} items={rows.map((r) => ({ key: r.key, name: clean(r.name), v: r.actual }))} />
           <Pareto title="OT hours — by department" sub="all days of the sheet" unit=" h" color="#7C3AED" onPick={(d) => setPick([d.key])} items={rows.map((r) => ({ key: r.key, name: clean(r.name), v: r.a.ot }))} />
           <Pareto title="Absent man-days — by department" sub="A-A = 1, half day = ½" unit=" days" color={AMBER} onPick={(d) => setPick([d.key])} items={rows.map((r) => ({ key: r.key, name: clean(r.name), v: r.a.a }))} />
         </div>
       ) : (
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))' }}>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 600px), 1fr))' }}>
           <Pareto title={`Cost ₹ by category — ${clean(one.name)}`} sub="wages + OT" money color={NAVY} items={Object.entries(one.cats).map(([c, o]) => ({ name: c, v: o.rs }))} />
           <Pareto people title={`OT hours by person — ${clean(one.name)}`} sub="click the People page for the punches" unit=" h" color="#7C3AED" items={people.map((o) => ({ name: o.p.n, v: o.S.ot }))} />
           <Pareto people title={`Absent days by person — ${clean(one.name)}`} sub="working days" unit=" days" color={AMBER} items={people.map((o) => ({ name: o.p.n, v: o.S.aW }))} />

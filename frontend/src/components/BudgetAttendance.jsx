@@ -256,6 +256,8 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
                       </tr>
                       {on && (
                         <tr><td colSpan={8} className="border border-sky-200 bg-sky-50/60 p-2">
+                          {/* width 0 + min-width 100%: the long day table scrolls inside, it does not widen the department table */}
+                          <div style={{ width: 0, minWidth: '100%' }}>
                           <div className="flex flex-wrap gap-3">
                             <table className="border-collapse bg-white text-fs-12">
                               <thead><tr className="bg-slate-100">{['Category', 'People', 'Man-days present', 'Absent days', 'OT h', '₹'].map((h) => <th key={h} className="border border-slate-200 px-2 py-1 text-left">{h}</th>)}</tr></thead>
@@ -276,6 +278,7 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
                               </table>
                               <div className="mt-1 text-fs-11 text-slate-500">Grey column = Sunday / holiday: people are on weekly off, so "present" is low — whoever came is paid OT only (purple). Working day ₹ is green within the day's budget, red over it.</div>
                             </div>
+                          </div>
                           </div>
                           <div className="mt-1 text-fs-11 text-slate-500">{r.inBudget ? `Budget a working day ₹${i0(r.bDay)} · plan ${i0(r.planHc)} people, ${i0(r.planOtDay)} OT h a day` : 'No budget department for this group — its ₹ is shown but not in the totals.'}</div>
                         </td></tr>

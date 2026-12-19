@@ -12,8 +12,12 @@
  * POST { action: 'save', month, data }   → keep one month (whole month replaced)
  * POST { action: 'delete', month }       → remove one month
  * GET ?att=YYYY-MM                      → { ok, att }   the attendance sheet of the month as head counts (page bdlive)
- * POST { action: 'att', month, att }     → keep the month's attendance sheet (19-12-2026; admin / page bdlive) — head counts
- *                                          per group · category · day, no names (utils/attendance.js parseMuster)
+ * POST { action: 'att', month, att, persons } → keep the month's attendance sheet (19-12-2026; admin / page bdlive): the head
+ *                                          counts per group · category · day (store budget_att) and every person's punches
+ *                                          (store budget_attp_YYYYMM: dates + [code, name, company, dept, sub, desig, cadre, cat,
+ *                                          doj, [shift, in, out, total, status, ot] a day]); each upload adds a revision to the
+ *                                          month: who joined, left, changed department, which punches changed (utils/attendance.js)
+ * GET ?attp=YYYY-MM                     → { ok, dates, rows }   every person's punches of the month (page bdlive)
  */
 declare(strict_types=1);
 ini_set('display_errors', '0');
@@ -60,6 +64,12 @@ if ($body === null) {
         if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $m)) store_fail(400, 'att must be YYYY-MM');
         $a = store_read('budget_att')['months'][$m] ?? null;
         echo json_encode(['ok' => true, 'att' => $a], JSON_UNESCAPED_UNICODE); exit;
+    }
+    if (isset($_GET['attp'])) {   // 19-12-2026: every person's punches of a month
+        $m = (string)$_GET['attp'];
+        if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $m)) store_fail(400, 'attp must be YYYY-MM');
+        $p = store_read('budget_attp_' . str_replace('-', '', $m));
+        echo json_encode(['ok' => true, 'dates' => $p['dates'] ?? [], 'rows' => $p['rows'] ?? []], JSON_UNESCAPED_UNICODE); exit;
     }
     $send(store_read('budget'));
 }
@@ -114,7 +124,7 @@ if ($act0 === 'att') {   // 19-12-2026: the month's attendance sheet (head count
             if (!preg_match($ymd, (string)$d) || substr((string)$d, 0, 7) !== $m || !is_array($day)) continue;
             foreach ($day as $c => $o) {
                 if (!in_array($c, $cats, true) || !is_array($o)) continue;
-                $days[$d][$c] = ['p' => $num($o['p'] ?? 0), 'mis' => $num($o['mis'] ?? 0), 'a' => $num($o['a'] ?? 0), 'off' => $num($o['off'] ?? 0), 'hrs' => $num($o['hrs'] ?? 0), 'ot' => $num($o['ot'] ?? 0)];
+                $days[$d][$c] = ['p' => $num($o['p'] ?? 0), 'mis' => $num($o['mis'] ?? 0), 'a' => $num($o['a'] ?? 0), 'off' => $num($o['off'] ?? 0), 'hrs' => $num($o['hrs'] ?? 0), 'ot' => $num($o['ot'] ?? 0), 'wo' => $num($o['wo'] ?? 0)];
             }
             $dates[$d] = true;
         }
@@ -124,7 +134,54 @@ if ($act0 === 'att') {   // 19-12-2026: the month's attendance sheet (head count
     ksort($dates); $ds = array_keys($dates);
     $rec = ['month' => $m, 'file' => $cut($body['file'] ?? '', 120), 'people' => (int)$num($in['people'] ?? 0), 'dates' => $ds, 'from' => $ds[0] ?? null, 'to' => end($ds) ?: null,
         'groups' => $groups, 'by' => (string)($me['display'] ?? $who), 'user' => $who, 'at' => $now];
-    store_update('budget_att', function (array $d) use ($m, $rec) { $d['months'] = is_array($d['months'] ?? null) ? $d['months'] : []; $d['months'][$m] = $rec; return $d; });
+    // every person's punches (19-12-2026), cleaned: dates of the month, one day cell per date
+    $pd = array_values(array_filter(array_map('strval', (array)($body['pdates'] ?? [])), fn($d) => preg_match($ymd, $d) && substr($d, 0, 7) === $m));
+    $prow = []; $seen = [];
+    $sc = fn($v, int $max) => mb_substr(trim(preg_replace('/\s+/u', ' ', (string)$v)), 0, $max);
+    foreach (array_slice((array)($body['persons'] ?? []), 0, 5000) as $r) {
+        if (!is_array($r) || count($r) < 10) continue;
+        $code = $sc($r[0], 20); if ($code === '' || isset($seen[$code])) continue; $seen[$code] = 1;
+        $days = [];
+        foreach (array_keys($pd) as $i) {
+            $v = $r[9][$i] ?? null;
+            $days[] = is_array($v) && count($v) >= 6 ? [$sc($v[0], 8), $sc($v[1], 8), $sc($v[2], 8), $sc($v[3], 8), strtoupper($sc($v[4], 8)), $num($v[5])] : null;
+        }
+        $prow[] = [$code, $sc($r[1], 60), $sc($r[2], 60), $sc($r[3], 60), $sc($r[4], 60), $sc($r[5], 40), $sc($r[6], 30), in_array($r[7], $cats, true) ? $r[7] : 'Unskilled', $sc($r[8], 12), $days];
+    }
+    $pkey = 'budget_attp_' . str_replace('-', '', $m);
+    $old = $prow ? store_read($pkey) : [];
+    // the revision: what changed against the sheet kept before (joined, left, moved department, punches changed)
+    $rev = ['at' => $now, 'by' => (string)($me['display'] ?? $who), 'file' => $rec['file'], 'from' => $rec['from'], 'to' => $rec['to'], 'people' => count($prow) ?: $rec['people'], 'first' => empty($old['rows'])];
+    if ($prow && !empty($old['rows'])) {
+        $od = (array)($old['dates'] ?? []); $oi = array_flip($od);
+        $om = []; foreach ((array)$old['rows'] as $r) if (is_array($r)) $om[(string)$r[0]] = $r;
+        $nm = []; foreach ($prow as $r) $nm[$r[0]] = $r;
+        $joined = []; $left = []; $moved = []; $changed = []; $nCh = 0;
+        foreach ($nm as $c => $r) {
+            if (!isset($om[$c])) { $joined[] = [$c, $r[1], $r[4]]; continue; }
+            $o = $om[$c];
+            if (($o[3] ?? '') !== $r[3] || ($o[4] ?? '') !== $r[4]) $moved[] = [$c, $r[1], ($o[4] ?? '') . ' (' . ($o[3] ?? '') . ')', $r[4] . ' (' . $r[3] . ')'];
+            elseif (($o[7] ?? '') !== $r[7]) $moved[] = [$c, $r[1], (string)($o[7] ?? ''), $r[7]];
+            foreach ($pd as $i => $d) {
+                if (!isset($oi[$d])) continue;
+                $a = $o[9][$oi[$d]] ?? null; $b = $r[9][$i] ?? null;
+                $ka = $a ? "{$a[4]}|{$a[1]}|{$a[2]}|" . (float)$a[5] : ''; $kb = $b ? "{$b[4]}|{$b[1]}|{$b[2]}|" . (float)$b[5] : '';
+                if ($ka !== $kb) { $nCh++; if (count($changed) < 300) $changed[] = [$c, $r[1], $d, $a ? [$a[4], $a[1], $a[2], $a[5]] : null, $b ? [$b[4], $b[1], $b[2], $b[5]] : null]; }
+            }
+        }
+        foreach ($om as $c => $o) if (!isset($nm[$c])) $left[] = [$c, (string)($o[1] ?? ''), (string)($o[4] ?? '')];
+        $rev += ['newDays' => array_values(array_diff($pd, $od)), 'joined' => array_slice($joined, 0, 300), 'left' => array_slice($left, 0, 300), 'moved' => array_slice($moved, 0, 300),
+            'changed' => $changed, 'nJoined' => count($joined), 'nLeft' => count($left), 'nMoved' => count($moved), 'nChanged' => $nCh];
+    }
+    if ($prow) store_update($pkey, fn() => ['month' => $m, 'dates' => $pd, 'rows' => $prow, 'at' => $now]);
+    store_update('budget_att', function (array $d) use ($m, $rec, $rev) {
+        $d['months'] = is_array($d['months'] ?? null) ? $d['months'] : [];
+        $revs = (array)($d['months'][$m]['revs'] ?? []);
+        array_unshift($revs, $rev);
+        $d['months'][$m] = $rec + ['revs' => array_slice($revs, 0, 40)];
+        return $d;
+    });
+    $rec['revs'] = (store_read('budget_att')['months'][$m]['revs'] ?? []);
     echo json_encode(['ok' => true, 'att' => $rec], JSON_UNESCAPED_UNICODE); exit;
 }
 if (!$isAdmin) store_fail(403, 'Only the admin can change the budget.');

@@ -45,3 +45,22 @@ describe('attendance sheet', () => {
   });
   it('not the sheet', () => { expect(() => parseMuster([['a', 'b']])).toThrow(); });
 });
+
+import { packPersons, unpackPersons, personSum } from '../src/utils/attendance';
+describe('attendance people', () => {
+  it('keeps every person with the punches, packs and unpacks', () => {
+    const a = parseMuster(rows);
+    expect(a.persons.length).toBe(4);
+    expect(a.persons[0].x['2026-12-01']).toEqual(['G84', '08:30', '20:00', '11:00', 'P-P', 3]);
+    const back = unpackPersons(packPersons(a), a.dates);
+    expect(back[1].x['2026-12-02'][4]).toBe('MIS');
+    expect(back[0].cat).toBe('Unskilled');
+  });
+  it('sums a person', () => {
+    const a = parseMuster(rows);
+    const S = personSum(a.persons[0], plan, a.dates);
+    expect(S.p).toBe(1); expect(S.a).toBe(1); expect(S.ot).toBe(3);
+    expect(Math.round(S.rs)).toBe(800);   // 500 day wage + 3 h × 100
+    expect(S.absPct).toBe(50);
+  });
+});

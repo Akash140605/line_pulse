@@ -3,7 +3,8 @@
  * budget.php (16-12-2026, plant: "Budget Expenses Nov26 Revised.xlsx yeh dal do … sb department ka ek tab bna kr sb manage kro").
  * The plant's monthly manpower budget (store 'budget'): per month the departments (head count per category, wage and OT
  * rates, OT hours), working days, extras, the "till date" actual amounts, the loading plan and the salary rate card.
- * The figures are worked out on the page (frontend/src/utils/budget.js); this file only keeps them. The plan: admin only (wages).
+ * The figures are worked out on the page (frontend/src/utils/budget.js); this file only keeps them. The plan: the admin, or a login
+ * with the page Budget plan (19-12-2026, the Budget only login).
  *
  * GET                                   → { ok, doc: { months: { 'YYYY-MM': {...} }, log: [...] } }   (admin / page bdlive)
  * GET ?depts=YYYY-MM                    → { ok, month, depts: [{ id, name, plant, cats }] }   (no money; page bdentry)
@@ -36,7 +37,9 @@ $send = function (array $doc) { echo json_encode(['ok' => true, 'doc' => $doc + 
 $role = (string)($me['role'] ?? '');
 $pages = (array)($me['pages'] ?? []);
 $isAdmin = $role === 'admin' || PHP_SAPI === 'cli';
-$canLive = $isAdmin || ($role === 'management' && in_array('bdlive', $pages, true));
+// 19-12-2026 (plant: "budget only me to sb aana chahiye"): a management login with the page "Budget plan" (budget) keeps the plan too
+$canPlan = $isAdmin || ($role === 'management' && in_array('budget', $pages, true));
+$canLive = $canPlan || ($role === 'management' && in_array('bdlive', $pages, true));
 $canEntry = $isAdmin || ($role === 'management' && (in_array('bdentry', $pages, true) || in_array('bdlive', $pages, true)));
 $ymd = '/^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/';
 if ($body === null) {
@@ -184,7 +187,7 @@ if ($act0 === 'att') {   // 19-12-2026: the month's attendance sheet (head count
     $rec['revs'] = (store_read('budget_att')['months'][$m]['revs'] ?? []);
     echo json_encode(['ok' => true, 'att' => $rec], JSON_UNESCAPED_UNICODE); exit;
 }
-if (!$isAdmin) store_fail(403, 'Only the admin can change the budget.');
+if (!$canPlan) store_fail(403, 'Only the admin or a login with the page Budget plan can change the budget.');
 $month = (string)($body['month'] ?? '');
 if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $month)) store_fail(400, 'Month missing');
 $act = (string)($body['action'] ?? '');

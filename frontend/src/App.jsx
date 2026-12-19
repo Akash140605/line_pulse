@@ -1050,11 +1050,14 @@ function ManagementView() {
   const base = kpiPages || (own ? mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }) : mgmtPages(ui));
   const pages0 = kpiOnly ? base : base.filter((p) => !['ole', 'daily', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'ctmodel', 'capamonth', 'fpaaudit', 'skillmx', 'mpstation', 'mpkpi', 'mphub', 'otpage', 'abspage', 'labourcost', 'kpiall', 'schedadh', 'firsthour', 'rwkdash', 'rcadash', 'kpidash', 'kpientry', 'lqentry', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'quality'].includes(p.id) || OLE_LINES.some((l) => LINE_IDS.includes(l)));
   // Morning entry is the first job of the day: first in the list (and the page a supervisor opens on)
-  const pages = [...pages0.filter((p) => p.id === 'daily'), ...pages0.filter((p) => p.id !== 'daily')];
+  // 19-12-2026 (plant: "budget only me to sb aana chahiye"): a login with its own page list gets them in its own order and opens on
+  // the first of them (Budget only → Budget vs actual); otherwise Morning entry first (the first job of the day)
+  const pages = own && !kpiOnly ? [...pages0].sort((a, b) => own.indexOf(a.id) - own.indexOf(b.id))
+    : [...pages0.filter((p) => p.id === 'daily'), ...pages0.filter((p) => p.id !== 'daily')];
   // FPY / RTY only for a login that has the Quality page (the admin chooses: Setup → Management view or the login's own pages)
   const seesQuality = pages.some((p) => p.id === 'quality');
   const [pageS, setPageS] = useState(null);                 // null = the home page chosen by the admin
-  const home = kpiOnly && pages.some((p) => p.id === 'kpiall') ? 'kpiall' : ui.management.home;
+  const home = kpiOnly && pages.some((p) => p.id === 'kpiall') ? 'kpiall' : own && !own.includes(ui.management.home) ? pages[0]?.id : ui.management.home;
   const page = pages.some((p) => p.id === pageS) ? pageS : pages.some((p) => p.id === home) ? home : pages[0]?.id;   // own list: first of it
   const kpiFrame = useKpiFrame(page);   // 15-12-2026: a KPI opened from the KPI page, its KPIs on the left
   const [mline, setMline] = useState(() => (LINE_IDS.includes(getLine()) ? getLine() : LINE_IDS[0]));

@@ -1,0 +1,169 @@
+/**
+ * Attendance sheet → Budget vs actual (19-12-2026, plant: "Att. till 18 Dec.xlsx — yse sheet hm upload kr skte hain, budget vs
+ * actual aayega").
+ * The plant's attendance muster (one row a person: PAYCODE, NAME, COMPANY, DEPT, SUB-DEPT, DESIG, CADRE … then for every day
+ * DATE n, SHIFT n, IN n, OUT n, TOTAL n, STATUS n, OT n) is read in the browser and kept only as head counts — no names:
+ *   group (DEPT · SUB-DEPT) → category (Unskilled / Semiskilled / Skilled / Team Lease) → day → present, MIS, absent, off, hours, OT h
+ * Status: P-P present · P-A / A-P half a day · MIS punch missing (came in: counted present) · A-A absent · OFF weekly off.
+ * Actual ₹ of a day = present × the category's day wage (budget column: wage ÷ wDiv) + OT hours × OT rate ÷ otDiv ÷ 8 × otX.
+ * Budget = the budget of one working day of the departments of the group (utils/budget deptCalc) × the working days.
+ */
+import { cellDate } from './sheetRead';
+import { deptCalc } from './budget';
+
+const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const up = (v) => String(v ?? '').trim().toUpperCase();
+const hrsOf = (v) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v ?? '').trim()); return m ? Number(m[1]) + Number(m[2]) / 60 : 0; };
+
+/** the budget category of a person: Team Lease by company, else by cadre */
+export function catOf(company, cadre) {
+  if (/TEAM\s*LEASE/i.test(company)) return 'Team Lease';
+  const c = up(cadre);
+  if (c.startsWith('SEMI')) return 'Semiskilled';
+  if (c.includes('SKILLED') && !c.startsWith('UN')) return 'Skilled';
+  return 'Unskilled';
+}
+
+/** rows of the sheet ([[cells]]) → the kept summary { dates, people, groups: { key: { dept, sub, heads, cats, days } } } */
+export function parseMuster(rows) {
+  const hi = (rows || []).findIndex((r) => r && r.some((c) => up(c) === 'PAYCODE') && r.some((c) => up(c) === 'NAME'));
+  if (hi < 0) throw new Error('This is not the attendance sheet: no PAYCODE / NAME heading found');
+  const H = rows[hi].map(up);
+  const col = (k) => H.indexOf(k);
+  const cDept = col('DEPT'), cSub = col('SUB-DEPT'), cCadre = col('CADRE'), cComp = col('COMPANY'), cCode = col('PAYCODE');
+  if (cDept < 0 || cSub < 0) throw new Error('DEPT / SUB-DEPT columns not found');
+  const blocks = [];   // per day number: the columns of DATE, STATUS, TOTAL, OT
+  H.forEach((h, i) => {
+    const m = /^DATE\s+(\d{1,2})\b/.exec(h);
+    if (!m) return;
+    const d = m[1]; const find = (k) => H.findIndex((x, j) => j > i && j < i + 9 && new RegExp(`^${k}\\s+${d}\\b`).test(x));
+    blocks.push({ d: Number(d), date: i, status: find('STATUS'), total: find('TOTAL'), ot: find('OT') });
+  });
+  if (!blocks.length) throw new Error('No day columns (DATE 1, STATUS 1 …) found');
+  const groups = {}; const dates = new Set(); const seen = new Set(); let people = 0;
+  for (const r of rows.slice(hi + 1)) {
+    if (!r || !String(r[cCode] ?? '').trim()) continue;
+    const code = String(r[cCode]).trim(); if (seen.has(code)) continue; seen.add(code); people += 1;
+    const dept = up(r[cDept]) || '—', sub = up(r[cSub]) || '—';
+    const cat = catOf(r[cComp], r[cCadre]);
+    const key = `${dept}|${sub}`;
+    const g = groups[key] || (groups[key] = { dept, sub, heads: 0, cats: {}, days: {} });
+    g.heads += 1; g.cats[cat] = (g.cats[cat] || 0) + 1;
+    for (const b of blocks) {
+      const date = cellDate(r[b.date]); if (!date) continue;
+      const st = up(b.status >= 0 ? r[b.status] : '');
+      if (!st) continue;   // not on the rolls that day
+      dates.add(date);
+      const day = g.days[date] || (g.days[date] = {});
+      const o = day[cat] || (day[cat] = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0 });
+      if (st === 'P-P') o.p += 1;
+      else if (st === 'P-A' || st === 'A-P') { o.p += 0.5; o.a += 0.5; }
+      else if (st === 'MIS') { o.p += 1; o.mis += 1; }
+      else if (st === 'OFF' || st === 'WO' || st === 'WOFF') o.off += 1;
+      else o.a += 1;
+      o.hrs += b.total >= 0 ? hrsOf(r[b.total]) : 0;
+      o.ot += b.ot >= 0 ? n(r[b.ot]) : 0;
+    }
+  }
+  if (!people) throw new Error('No person found under the heading');
+  const ds = [...dates].sort();
+  return { month: ds.length ? ds[ds.length - 1].slice(0, 7) : null, from: ds[0] || null, to: ds[ds.length - 1] || null, dates: ds, people, groups };
+}
+
+/** the budget departments of a sheet group (by name; the plant's budget sheet names) */
+const RULES = [
+  [/^APPLIANS\|ASSEMBLY$/, /^line[\s-]*\d/i],
+  [/\|SUB ASSEMBLY$/, /sub\s*ass/i],
+  [/^APPLIANS\|STORE$/, /^da\s*store/i],
+  [/^APPLIANS\|QUALITY$/, /^da\s*qa/i],
+  [/\|LOGISTICS$/, /logistic|ware\s*house/i],
+  [/^MOULDING\|PRODUCTION$/, /moulding\s*prod/i],
+  [/^MOULDING\|STORE$/, /moulding\s*store/i],
+  [/^MOULDING\|QUALITY$/, /moulding\s*qa/i],
+  [/\|HOUSE ?KEEPING$/, /house\s*keep/i],
+  [/\|(ADMIN|HRD|HR)$/, /hr[\s-]*admin/i],
+  [/\|TOOL ROOM$/, /tool\s*room/i],
+  [/\|MAINTENANCE$/, /maint/i],
+  [/\|DATA ENTRY$/, /\bdeo\b|data entry/i],
+];
+export function deptsOfGroup(key, plan) {
+  const r = RULES.find(([g]) => g.test(key));
+  return r ? (plan?.depts || []).filter((d) => r[1].test(d.name)) : [];
+}
+
+/** the budget column of a category: in the group's departments, else any department, else the first column */
+function rateCol(cat, depts, plan) {
+  const lc = cat.toLowerCase();
+  const find = (ds) => { for (const d of ds) { const c = (d.cols || []).find((x) => String(x.label).trim().toLowerCase() === lc && (n(x.wage) || n(x.otRate))); if (c) return c; } return null; };
+  return find(depts) || find(plan?.depts || []) || plan?.depts?.[0]?.cols?.[0] || null;
+}
+const costOf = (o, c) => {
+  const wage = c && n(c.wDiv) ? (n(c.wage) / n(c.wDiv)) * o.p : 0;
+  const ot = c && n(c.otDiv) ? (n(c.otRate) / n(c.otDiv) / 8) * o.ot * (n(c.otX) || 1) : 0;
+  return { wage, ot };
+};
+
+/** the sheet against the month's budget → { rows, daily, workDays, t } */
+export function attVsBudget(att, plan) {
+  if (!att?.groups) return null;
+  const dates = att.dates || [];
+  // a working day: the plant had at least 30 % of its busiest day's people present (Sundays / holidays drop out)
+  const presentOn = (d) => Object.values(att.groups).reduce((s, g) => s + Object.values(g.days[d] || {}).reduce((a, o) => a + o.p, 0), 0);
+  const maxP = Math.max(0, ...dates.map(presentOn));
+  const workDays = dates.filter((d) => presentOn(d) >= 0.3 * maxP && maxP > 0);
+  const W = new Set(workDays);
+  // sheet groups that fall on the same budget departments are one row (ADMIN + HRD → HR-Admin), so a budget counts once
+  const buckets = new Map();
+  for (const [key, g] of Object.entries(att.groups)) {
+    const depts = deptsOfGroup(key, plan);
+    const bk = depts.length ? depts.map((d) => d.id).sort().join(',') : `sheet:${key}`;
+    const o = buckets.get(bk) || { key: bk, depts, groups: [] }; o.groups.push(g); buckets.set(bk, o);
+  }
+  const rows = [...buckets.values()].map(({ key, depts, groups }) => {
+    const xs = depts.map((d) => deptCalc(d, plan));
+    const bDay = xs.reduce((s, x) => s + x.wageDay + x.otDay, 0);
+    const planHc = xs.reduce((s, x) => s + x.hc, 0);
+    const planOtDay = depts.reduce((s, d) => s + (d.cols || []).reduce((a, c) => a + n(c.qty) * n(c.ot), 0), 0);
+    const a = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wage: 0, otRs: 0 };
+    const cats = {};
+    const byDay = {};
+    let heads = 0;
+    for (const g of groups) {
+      heads += g.heads;
+      for (const [cat, h] of Object.entries(g.cats)) { const cc = cats[cat] || (cats[cat] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0 }); cc.heads += h; }
+      for (const [d, day] of Object.entries(g.days)) {
+        const bd = byDay[d] || (byDay[d] = { p: 0, ot: 0, rs: 0, work: W.has(d) });
+        for (const [cat, o] of Object.entries(day)) {
+          const c = rateCol(cat, depts, plan); const k = costOf(o, c);
+          a.p += o.p; a.mis += o.mis; a.a += o.a; a.off += o.off; a.hrs += o.hrs; a.ot += o.ot; a.wage += k.wage; a.otRs += k.ot;
+          const cc = cats[cat]; cc.p += o.p; cc.a += o.a; cc.ot += o.ot; cc.rs += k.wage + k.ot;
+          bd.p += o.p; bd.ot += o.ot; bd.rs += k.wage + k.ot;
+        }
+      }
+    }
+    const actual = a.wage + a.otRs;
+    const budget = bDay * workDays.length;
+    const pW = workDays.reduce((s, d) => s + (byDay[d]?.p || 0), 0);
+    const name = depts.length ? depts.map((d) => d.name).join(' + ') : `${groups[0].sub} (${groups[0].dept})`;
+    return { key, name, sheet: groups.map((g) => `${g.dept} · ${g.sub}`), heads, depts, inBudget: depts.length > 0, planHc, planOtDay, bDay, a, actual, budget,
+      variance: depts.length ? actual - budget : null, avgP: workDays.length ? pW / workDays.length : 0,
+      absPct: a.p + a.a ? (a.a / (a.p + a.a)) * 100 : 0, otBudget: planOtDay * workDays.length, cats, byDay };
+  }).sort((x, y) => Number(y.inBudget) - Number(x.inBudget) || y.actual - x.actual);
+  const daily = dates.map((d) => {
+    const o = rows.reduce((s, r) => { const b = r.byDay[d]; return b ? { p: s.p + b.p, ot: s.ot + b.ot, rs: s.rs + b.rs } : s; }, { p: 0, ot: 0, rs: 0 });
+    return { date: d, work: W.has(d), ...o, budget: W.has(d) ? rows.reduce((s, r) => s + r.bDay, 0) : 0 };
+  });
+  const s = (f, only) => rows.filter((r) => !only || r.inBudget).reduce((t, r) => t + f(r), 0);
+  const inB = rows.filter((r) => r.inBudget);
+  const t = {
+    people: att.people, days: dates.length, workDays: workDays.length,
+    actual: s((r) => r.actual), actualIn: s((r) => r.actual, true), budget: s((r) => r.budget, true),
+    wage: s((r) => r.a.wage), otRs: s((r) => r.a.otRs), ot: s((r) => r.a.ot), otBudget: s((r) => r.otBudget, true),
+    manDays: s((r) => r.a.p), planManDays: s((r) => r.planHc, true) * workDays.length,
+    absPct: (() => { const p = s((r) => r.a.p), a = s((r) => r.a.a); return p + a ? (a / (p + a)) * 100 : 0; })(),
+    mis: s((r) => r.a.mis), notIn: rows.filter((r) => !r.inBudget), unmappedRs: s((r) => (r.inBudget ? 0 : r.actual)),
+    planHc: inB.reduce((x, r) => x + r.planHc, 0), avgP: s((r) => r.avgP),
+  };
+  t.variance = t.actualIn - t.budget;
+  return { rows, daily, workDays, t };
+}

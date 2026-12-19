@@ -11,6 +11,9 @@
  * POST { action: 'entry', date, dept, deptName, rows, note }  → a department's manpower of a day (supervisor; store 'budget_daily')
  * POST { action: 'save', month, data }   → keep one month (whole month replaced)
  * POST { action: 'delete', month }       → remove one month
+ * GET ?att=YYYY-MM                      → { ok, att }   the attendance sheet of the month as head counts (page bdlive)
+ * POST { action: 'att', month, att }     → keep the month's attendance sheet (19-12-2026; admin / page bdlive) — head counts
+ *                                          per group · category · day, no names (utils/attendance.js parseMuster)
  */
 declare(strict_types=1);
 ini_set('display_errors', '0');
@@ -52,6 +55,12 @@ if ($body === null) {
         echo json_encode(['ok' => true, 'month' => $pick['month'] ?? null, 'depts' => $d], JSON_UNESCAPED_UNICODE); exit;
     }
     if (!$canLive) store_fail(403, 'Only the admin (or a login with the page Budget vs actual) can see the budget.');
+    if (isset($_GET['att'])) {   // 19-12-2026: the attendance sheet of a month
+        $m = (string)$_GET['att'];
+        if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $m)) store_fail(400, 'att must be YYYY-MM');
+        $a = store_read('budget_att')['months'][$m] ?? null;
+        echo json_encode(['ok' => true, 'att' => $a], JSON_UNESCAPED_UNICODE); exit;
+    }
     $send(store_read('budget'));
 }
 
@@ -84,6 +93,39 @@ if ($act0 === 'entry') {   // one department's manpower of one day (supervisor) 
         return $d;
     });
     echo json_encode(['ok' => true, 'entry' => $d['entries'][$key] ?? null], JSON_UNESCAPED_UNICODE); exit;
+}
+if ($act0 === 'att') {   // 19-12-2026: the month's attendance sheet (head counts only) — replaces that month's sheet
+    if (!$canLive || $role === 'tv' || $role === 'view') store_fail(403, 'This login cannot upload the attendance sheet.');
+    $m = (string)($body['month'] ?? '');
+    if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $m)) store_fail(400, 'Month missing');
+    $in = is_array($body['att'] ?? null) ? $body['att'] : store_fail(400, 'att missing');
+    $cut = fn($v, int $max) => mb_substr(trim(str_replace(["\r", "\n"], ' ', (string)$v)), 0, $max);
+    $num = fn($v) => is_numeric($v) ? max(0.0, min(1e6, round((float)$v, 2))) : 0.0;
+    $cats = ['Unskilled', 'Semiskilled', 'Skilled', 'Team Lease'];
+    $groups = []; $dates = [];
+    foreach (array_slice((array)($in['groups'] ?? []), 0, 200, true) as $g) {
+        if (!is_array($g)) continue;
+        $dept = $cut($g['dept'] ?? '', 60); $sub = $cut($g['sub'] ?? '', 60);
+        if ($dept === '' && $sub === '') continue;
+        $gc = [];
+        foreach ((array)($g['cats'] ?? []) as $c => $h) if (in_array($c, $cats, true)) $gc[$c] = (int)$num($h);
+        $days = [];
+        foreach ((array)($g['days'] ?? []) as $d => $day) {
+            if (!preg_match($ymd, (string)$d) || substr((string)$d, 0, 7) !== $m || !is_array($day)) continue;
+            foreach ($day as $c => $o) {
+                if (!in_array($c, $cats, true) || !is_array($o)) continue;
+                $days[$d][$c] = ['p' => $num($o['p'] ?? 0), 'mis' => $num($o['mis'] ?? 0), 'a' => $num($o['a'] ?? 0), 'off' => $num($o['off'] ?? 0), 'hrs' => $num($o['hrs'] ?? 0), 'ot' => $num($o['ot'] ?? 0)];
+            }
+            $dates[$d] = true;
+        }
+        $groups["$dept|$sub"] = ['dept' => $dept, 'sub' => $sub, 'heads' => (int)$num($g['heads'] ?? 0), 'cats' => (object)$gc, 'days' => (object)$days];
+    }
+    if (!$groups) store_fail(400, 'No people in the sheet for this month');
+    ksort($dates); $ds = array_keys($dates);
+    $rec = ['month' => $m, 'file' => $cut($body['file'] ?? '', 120), 'people' => (int)$num($in['people'] ?? 0), 'dates' => $ds, 'from' => $ds[0] ?? null, 'to' => end($ds) ?: null,
+        'groups' => $groups, 'by' => (string)($me['display'] ?? $who), 'user' => $who, 'at' => $now];
+    store_update('budget_att', function (array $d) use ($m, $rec) { $d['months'] = is_array($d['months'] ?? null) ? $d['months'] : []; $d['months'][$m] = $rec; return $d; });
+    echo json_encode(['ok' => true, 'att' => $rec], JSON_UNESCAPED_UNICODE); exit;
 }
 if (!$isAdmin) store_fail(403, 'Only the admin can change the budget.');
 $month = (string)($body['month'] ?? '');

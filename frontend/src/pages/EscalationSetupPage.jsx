@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, Save, RotateCcw, Copy, Pencil, X, History, ArrowUp, ArrowDown, Box, Users } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
+import { useAuth } from '../components/AuthGate';
 import EscChart from '../components/EscChart';
 import { matrixFor, hasOwnMatrix, toMin, splitMin, fmtMin, LEVEL_COLORS, peopleFor, matrixRoles, normPos } from '../utils/escalation';
 
@@ -27,6 +28,7 @@ export default function EscalationSetupPage() {
   const [types, setTypes] = useState(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const canEdit = useAuth()?.role === 'admin';   // 21-12-2026: a management login given this page sees it; only the admin changes it
   const [motion, setMotion] = useState(() => { try { return localStorage.getItem('esc3dStill') !== '1'; } catch { return true; } });
   const flipMotion = () => setMotion((m) => { try { localStorage.setItem('esc3dStill', m ? '1' : '0'); } catch { /* private mode */ } return !m; });
   const load = () => api.escMatrix().then((j) => { setCfg(j); setTypes(clone(j.types)); setErr(''); }).catch((e) => setErr(e.message || 'Could not read the matrix'));
@@ -55,7 +57,7 @@ export default function EscalationSetupPage() {
         <h2 className="mr-2 text-fs-18 font-extrabold text-[#1F3864]">Line breakdown escalation</h2>
         <span className="text-fs-13 text-slate-500">{levels.length} levels · {levels.reduce((a, l) => a + l.boxes.length, 0)} boxes{cfg.updatedAt ? ` · saved ${cfg.updatedAt} by ${cfg.updatedBy}` : ' · plant default, not saved yet'}</span>
         <div className="ml-auto flex flex-wrap gap-1" role="tablist" aria-label="Escalation setup">
-          {[['chart', 'Chart'], ['people', 'People'], ['types', 'Breakdown types'], ['history', 'History']].map(([k, l]) => (
+          {[['chart', 'Chart'], ['people', 'People'], ['types', 'Breakdown types'], ['history', 'History']].filter(([k]) => canEdit || k === 'chart' || k === 'people').map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setEdit(null); }} className={`${btn} ${tab === k ? 'bg-[#1F3864] text-white' : 'border border-slate-300 bg-white text-slate-700'}`}>{l}</button>
           ))}
         </div>
@@ -72,12 +74,12 @@ export default function EscalationSetupPage() {
               </button>
             ))}
             <span className="ml-auto flex flex-wrap gap-1.5">
-              {!edit && own && <button type="button" onClick={() => setEdit(clone(levels))} className={`${btn} bg-[#1F3864] text-white`}><Pencil size={14} aria-hidden /> Edit {lineName}</button>}
-              {!edit && !own && <button type="button" disabled={busy} onClick={() => save(withLevels(clone(levels)), `Line ${line}: own matrix (copy of every line)`)} className={`${btn} bg-[#1F3864] text-white`}><Copy size={14} aria-hidden /> Make own matrix for Line {line}</button>}
-              {!edit && line !== '0' && hasOwnMatrix(cfg, line) && <button type="button" disabled={busy} onClick={() => { const m = { ...cfg.matrices }; delete m[line]; save({ types: cfg.types, matrices: m }, `Line ${line}: back to the every-line matrix`); }} className={`${btn} border border-slate-300 bg-white text-slate-700`}><RotateCcw size={14} aria-hidden /> Use every-line matrix</button>}
+              {canEdit && !edit && own && <button type="button" onClick={() => setEdit(clone(levels))} className={`${btn} bg-[#1F3864] text-white`}><Pencil size={14} aria-hidden /> Edit {lineName}</button>}
+              {canEdit && !edit && !own && <button type="button" disabled={busy} onClick={() => save(withLevels(clone(levels)), `Line ${line}: own matrix (copy of every line)`)} className={`${btn} bg-[#1F3864] text-white`}><Copy size={14} aria-hidden /> Make own matrix for Line {line}</button>}
+              {canEdit && !edit && line !== '0' && hasOwnMatrix(cfg, line) && <button type="button" disabled={busy} onClick={() => { const m = { ...cfg.matrices }; delete m[line]; save({ types: cfg.types, matrices: m }, `Line ${line}: back to the every-line matrix`); }} className={`${btn} border border-slate-300 bg-white text-slate-700`}><RotateCcw size={14} aria-hidden /> Use every-line matrix</button>}
             </span>
           </div>
-          {!own && !edit && <p className="rounded-md bg-sky-50 px-3 py-2 text-fs-13 text-sky-900">Assembly Line {line} uses the matrix of all assembly lines. Make its own to change people or times for this line only.</p>}
+          {canEdit && !own && !edit && <p className="rounded-md bg-sky-50 px-3 py-2 text-fs-13 text-sky-900">Assembly Line {line} uses the matrix of all assembly lines. Make its own to change people or times for this line only.</p>}
           {edit && <div className="flex flex-wrap items-center justify-end gap-2 text-fs-12 font-semibold text-slate-600">
             <span className="font-bold text-[#C2410C]">Escalate if not fixed in the time shown for each level</span>
             {cfg.types.map((t) => <span key={t.code} className="inline-flex items-center gap-1 rounded border border-slate-300 px-1.5 py-0.5"><span className="rounded px-1 text-fs-11 font-extrabold text-white" style={{ background: t.color }}>{t.code}</span>{t.label}</span>)}
@@ -184,7 +186,7 @@ export default function EscalationSetupPage() {
         </section>
       )}
 
-      {tab === 'types' && types && (
+      {tab === 'types' && canEdit && types && (
         <section className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3">
           <p className="text-fs-13 text-slate-600">The kinds of breakdown a ticket can be raised as. Each level has its own time for each type.</p>
           {types.map((t, i) => (
@@ -203,7 +205,7 @@ export default function EscalationSetupPage() {
         </section>
       )}
 
-      {tab === 'history' && (
+      {tab === 'history' && canEdit && (
         <section className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3">
           <h3 className="flex items-center gap-2 text-fs-15 font-extrabold text-slate-800"><History size={16} aria-hidden /> Changes</h3>
           {(cfg.history || []).length ? (

@@ -36,7 +36,7 @@ function Used({ a, b }) {
   );
 }
 
-export default function BudgetSheetView({ R, plan, month }) {
+export default function BudgetSheetView({ R, plan, month, src = 'sheet' }) {
   const S = useMemo(() => sheetView(R, plan), [R, plan]);
   const [open, setOpen] = useState(() => new Set());
   const [all, setAll] = useState(false);
@@ -78,7 +78,7 @@ export default function BudgetSheetView({ R, plan, month }) {
     <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm" data-testid="bd-sheet">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <b className="text-fs-16" style={{ color: NAVY }}>As the budget sheet — budget vs actual</b>
-        <span className="text-fs-12 text-slate-500">{plan?.title || 'Budget sheet'} · budget = a working day of the sheet × {S.WD} working days · actual = the attendance sheet</span>
+        <span className="text-fs-12 text-slate-500">{plan?.title || 'Budget sheet'} · budget = a working day of the sheet × {S.WD} working days · actual = {src === 'rules' ? 'every punch by the shift rules' : 'the attendance sheet\'s status / OT'}</span>
         <span className="ml-auto flex gap-2">
           <button type="button" onClick={() => { setAll((v) => !v); setOpen(new Set()); }} className="h-8 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold" style={{ color: NAVY }}>{all ? 'Close all' : 'Open all'}</button>
           <button type="button" onClick={excel} className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-fs-12 font-bold text-white" style={{ background: GREEN }}><Download size={14} aria-hidden /> Excel (sheet format)</button>

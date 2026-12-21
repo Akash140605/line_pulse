@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
-import { parseMuster, attVsBudget, packPersons } from '../utils/attendance';
+import { parseMuster, attVsBudget, packPersons, unpackPersons } from '../utils/attendance';
+import { rulesAtt, SHIFT_SEED } from '../utils/shiftRules';
 import { monthLabel, lakh } from '../utils/budget';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import useBoxWidth from '../hooks/useBoxWidth';
@@ -92,7 +93,20 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
   const fileRef = useRef(null);
   useEffect(() => { setAtt(undefined); setDraft((d) => (d && d.att.month === month ? d : null)); api.budgetAtt(month).then((j) => setAtt(j?.att || null)).catch((e) => { setAtt(null); setMsg(e.message || String(e)); }); }, [month]);
   const shown = draft?.att || att;
-  const R = useMemo(() => (shown ? attVsBudget(shown, plan) : null), [shown, plan]);
+  // 21-12-2026 (plant: "rules … punch hai sb lga kr tb budget vs actual do, jo rules se ot change hoga"): the actual from every
+  // person's punches by the shift rules (default), or from the sheet's own STATUS / OT columns
+  const [src, setSrc] = useState(() => { try { return localStorage.getItem('bdAttSrc') === 'sheet' ? 'sheet' : 'rules'; } catch { return 'rules'; } });
+  const pickSrc = (v) => { setSrc(v); try { localStorage.setItem('bdAttSrc', v); } catch { /* private mode */ } };
+  const [savedP, setSavedP] = useState(null);
+  const [shifts, setShifts] = useState(SHIFT_SEED);
+  useEffect(() => { api.budgetRules().then((j) => { if (j?.rules?.shifts?.length) setShifts(j.rules.shifts); }).catch(() => {}); }, []);
+  useEffect(() => { setSavedP(null); api.budgetAttP(month).then((j) => setSavedP(unpackPersons(j.rows, j.dates))).catch(() => setSavedP([])); }, [month, att]);
+  const persons = draft?.att?.persons || savedP;
+  const RA = useMemo(() => (shown && persons?.length ? rulesAtt(shown, persons, shifts) : null), [shown, persons, shifts]);
+  const RS = useMemo(() => (shown ? attVsBudget(shown, plan) : null), [shown, plan]);
+  const RR = useMemo(() => (RA ? attVsBudget(RA.att, plan) : null), [RA, plan]);
+  const R = src === 'rules' && RR ? RR : RS;
+  const [showCh, setShowCh] = useState(false);
 
   const pick = async (f) => {
     if (!f) return; setMsg('');
@@ -145,6 +159,9 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
           <span className="text-fs-16 font-extrabold">Budget vs actual · attendance</span>
           {shown && <span className="rounded-md px-2 py-0.5 text-fs-12 font-bold" style={{ background: 'rgba(255,255,255,.16)' }}>{dmy(shown.from)} – {dmy(shown.to)} · {i0(shown.people)} people{t ? ` · ${t.workDays} working days` : ''}</span>}
           {draft && <span className="rounded-md px-2 py-0.5 text-fs-12 font-extrabold" style={{ background: '#FCD34D', color: '#78350F' }}>Not saved yet</span>}
+          {shown && <span className="inline-flex overflow-hidden rounded-lg" role="group" aria-label="Actual from" style={{ border: '1px solid rgba(255,255,255,.45)' }} data-testid="bd-att-src">
+            {[['rules', 'Punches × shift rules'], ['sheet', 'Sheet status / OT']].map(([k, l]) => <button key={k} type="button" aria-pressed={src === k} disabled={k === 'rules' && !RR} onClick={() => pickSrc(k)} className="h-8 px-2.5 text-fs-12 font-bold disabled:opacity-50" style={src === k && (k === 'sheet' || RR) ? { background: '#fff', color: NAVY } : { background: 'transparent', color: '#fff' }}>{l}{k === 'rules' && !RR ? (persons === null ? ' …' : ' (no punches)') : ''}</button>)}
+          </span>}
           <span className="ml-auto flex flex-wrap gap-1.5">
             {canUpload && !draft && <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold" style={{ background: '#fff', color: NAVY }}><Upload size={14} /> {shown ? 'Upload new sheet' : 'Upload attendance sheet'}</button>}
             {draft && <button type="button" disabled={busy} onClick={save} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold text-white disabled:opacity-60" style={{ background: GREEN }} data-testid="bd-att-save">{busy ? 'Saving…' : `Save for ${monthLabel(draft.att.month)}`}</button>}
@@ -190,7 +207,38 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
           <Kpi label="Man-days present" value={i0(t.manDays)} of={i0(t.planManDays)} color={NAVY} bar={<Bar v={t.manDays} max={Math.max(t.manDays, t.planManDays)} color="#0891B2" />} sub={`${i0(t.mis)} punches missing, counted present`} />
         </div>
 
-        <BudgetSheetView R={R} plan={plan} month={shown.month || month} />
+        {RA && RR && RS && (() => {
+          const d = RA.diff; const dRs = RR.t.actualIn - RS.t.actualIn; const dOt = d.otRules - d.otSheet;
+          const notUsed = [...RA.fit.entries()].filter(([k, f]) => k && !f.inMaster && !f.used);
+          return (
+            <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm" data-testid="bd-att-rules">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <b className="text-fs-15" style={{ color: NAVY }}>Shift rules vs the sheet</b>
+                <span className="text-fs-13">OT <b>{i0(d.otSheet)} h</b> in the sheet → <b>{i0(d.otRules)} h</b> by the rules <b style={{ color: dOt > 0 ? RED : GREEN }}>({sign(dOt)}{f1(Math.abs(dOt))} h)</b></span>
+                <span className="text-fs-13">Actual <b>{lakh(RS.t.actualIn)}</b> → <b>{lakh(RR.t.actualIn)}</b> <b style={{ color: dRs > 0 ? RED : GREEN }}>({sign(dRs)}{lakh(Math.abs(dRs))})</b></span>
+                <span className="text-fs-13">Status as the sheet on <b>{d.days ? ((d.stSame / d.days) * 100).toFixed(1) : 0}%</b> of {i0(d.days)} person-days · <b>{i0(d.rows.length)}</b> days differ</span>
+                <button type="button" onClick={() => setShowCh((v) => !v)} className="ml-auto h-8 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold" style={{ color: NAVY }}>{showCh ? 'Hide the days' : 'Show the days that differ'}</button>
+              </div>
+              <div className="mt-1 text-fs-11 text-slate-500">Rules: OT only after 45 min past the shift end, then to the nearest half hour; P-P on 7:30 h worked and within 30 min late; Sunday / holiday worked = all hours OT. More up: days the sheet gave less OT than the punches earn (e.g. a Sunday worked with 0 OT in the sheet). {notUsed.length ? `Shift codes kept as the sheet (their time could not be found from the punches): ${notUsed.map(([k]) => k).join(', ')}.` : ''}</div>
+              {showCh && (
+                <div className="mt-2 overflow-x-auto" style={{ maxHeight: 420, overflowY: 'auto' }}>
+                  <table className="w-full border-collapse text-fs-12">
+                    <thead style={{ position: 'sticky', top: 0 }}><tr>{['Date', 'Code', 'Name', 'Department', 'Shift', 'In', 'Out', 'Sheet', 'Rules', 'OT change'].map((h) => <th key={h} className="px-2 py-1.5 text-left" style={{ background: NAVY, color: '#fff' }}>{h}</th>)}</tr></thead>
+                    <tbody>{d.rows.slice(0, 400).map((r, k) => { const dv = r.rules[1] - r.sheet[1]; return (
+                      <tr key={`${r.c}|${r.date}`} style={{ background: k % 2 ? '#FAFBFC' : '#fff', borderTop: '1px solid #EEF2F7' }}>
+                        <td className="px-2 py-1 tabular-nums">{dmy(r.date)} {wd(r.date)}</td><td className="px-2 py-1">{r.c}</td><td className="px-2 py-1 font-semibold">{r.n}</td><td className="px-2 py-1 text-slate-600">{r.s}</td>
+                        <td className="px-2 py-1">{r.shift}</td><td className="px-2 py-1 tabular-nums">{r.in || '—'}</td><td className="px-2 py-1 tabular-nums">{r.out || '—'}</td>
+                        <td className="px-2 py-1 tabular-nums">{r.sheet[0]} · {r.sheet[1]} h</td><td className="px-2 py-1 font-bold tabular-nums">{r.rules[0]} · {r.rules[1]} h</td>
+                        <td className="px-2 py-1 font-extrabold tabular-nums" style={{ color: dv > 0 ? RED : dv < 0 ? GREEN : '#64748B' }}>{dv ? `${sign(dv)}${Math.abs(dv)} h` : '—'}</td>
+                      </tr>); })}</tbody>
+                  </table>
+                  {d.rows.length > 400 && <div className="p-1 text-fs-11 text-slate-500">First 400 of {i0(d.rows.length)} (largest OT change first).</div>}
+                </div>
+              )}
+            </section>
+          );
+        })()}
+        <BudgetSheetView R={R} plan={plan} month={shown.month || month} src={src === 'rules' && RR ? 'rules' : 'sheet'} />
 
         <div className="flex flex-wrap gap-3">
           <section className={`${card} min-w-0`} style={{ flex: '2 1 560px' }}>

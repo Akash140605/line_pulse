@@ -158,3 +158,57 @@ export function checkCode(cells, shift) {
   }
   return { ...score(best.s), shift: best.s, inMaster: false };
 }
+
+/**
+ * 21-12-2026 (plant: "rules sheet sb hai, november ki sheet punch hai sb lga kr tb budget vs actual do … jo rules se ot change
+ * hoga"): the attendance worked out again from every person's punches by the shift rules — status (P-P / ½ / A-A / MIS) and OT
+ * from in / out, not the sheet's own STATUS and OT columns. Same shape as parseMuster's groups, so attVsBudget takes it as is.
+ *   shift of a day: the shift master by its code, else the start that fits the code's punches best (checkCode)
+ *   off day: the sheet says OFF / WO, or A-A with punches and OT (a Sunday / holiday worked): every worked hour is OT
+ * → { att, diff: { days, stSame, otSheet, otRules, rows: [{ c, n, d, s, cat, date, shift, in, out, sheet:[st, ot], rules:[st, ot] }] } }
+ */
+export function rulesAtt(att, persons, shifts = SHIFT_SEED, opts = {}) {
+  if (!att || !persons?.length) return null;
+  const byCode = new Map(shifts.map((s) => [s.code, s]));
+  const cells = new Map();
+  for (const p of persons) for (const v of Object.values(p.x || {})) { const k = v[0] || ''; if (!cells.has(k)) cells.set(k, []); cells.get(k).push([v[1], v[2], v[4], v[5]]); }
+  // a code not in the master: its shift as its punches fit best, used only when that fits the sheet's own OT on 90 % of its days
+  const shiftOf = new Map(); const fit = new Map();
+  for (const [k, cs] of cells) {
+    if (byCode.has(k)) { shiftOf.set(k, byCode.get(k)); fit.set(k, { inMaster: true }); continue; }
+    const r = k ? checkCode(cs) : null;
+    const ok = r && r.n >= 10 && r.ot / r.n >= 0.9;
+    shiftOf.set(k, ok ? r.shift : null); fit.set(k, r ? { inMaster: false, n: r.n, ot: r.n ? r.ot / r.n : 0, used: !!ok, shift: r.shift } : { used: false });
+  }
+  const groups = {}; const diff = { days: 0, stSame: 0, otSheet: 0, otRules: 0, otUp: 0, otDown: 0, rows: [] };
+  for (const p of persons) {
+    const key = `${p.d}|${p.s}`; const cat = p.cat;
+    const g = groups[key] || (groups[key] = { dept: p.d, sub: p.s, heads: 0, cats: {}, days: {} });
+    g.heads += 1; g.cats[cat] = (g.cats[cat] || 0) + 1;
+    for (const [date, v] of Object.entries(p.x || {})) {
+      const [code, tin, tout, , st0, ot0] = v; const st = String(st0 || '').toUpperCase(); const otS = Number(ot0) || 0;
+      const sh = shiftOf.get(code || '');
+      const i = toMin(tin), o = toMin(tout);
+      const hol = st === 'HD' || st === 'H' || st === 'HLD';   // a holiday: the sheet's status stays, worked hours are OT
+      const offDay = hol || st === 'OFF' || st === 'WO' || st === 'WOFF' || (st === 'A-A' && i != null && o != null && otS > 0);
+      let rs = st, ot = otS;
+      if (sh && (i != null || o != null)) { const r = evalPunch(sh, i, o, { off: offDay, ...opts }); rs = hol ? st : r.status; ot = r.ot || 0; }
+      else if (offDay && !hol) rs = 'OFF';
+      const day = g.days[date] || (g.days[date] = {});
+      const x = day[cat] || (day[cat] = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 });
+      if (rs === 'P-P') x.p += 1;
+      else if (rs === 'P-A' || rs === 'A-P') { x.p += 0.5; x.a += 0.5; }
+      else if (rs === 'MIS') { x.p += 1; x.mis += 1; }
+      else if (rs === 'OFF') { x.off += 1; if (ot > 0) x.wo += 1; }
+      else x.a += 1;
+      x.ot += ot;
+      diff.days += 1; if (rs === (offDay && st === 'A-A' ? 'OFF' : st)) diff.stSame += 1;
+      if (!sh) diff.noShift = (diff.noShift || 0) + 1;
+      diff.otSheet += otS; diff.otRules += ot; if (ot > otS) diff.otUp += ot - otS; else diff.otDown += otS - ot;
+      if (Math.abs(ot - otS) > 1e-6 || (rs !== st && !(offDay && rs === 'OFF')))
+        diff.rows.push({ c: p.c, n: p.n, d: p.d, s: p.s, cat, date, shift: code, in: tin, out: tout, sheet: [st, otS], rules: [rs, ot] });
+    }
+  }
+  diff.rows.sort((a, b) => Math.abs(b.rules[1] - b.sheet[1]) - Math.abs(a.rules[1] - a.sheet[1]));
+  return { att: { ...att, groups }, diff, shiftOf, fit };
+}

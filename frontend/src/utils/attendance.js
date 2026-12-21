@@ -9,7 +9,7 @@
  * Budget = the budget of one working day of the departments of the group (utils/budget deptCalc) × the working days.
  */
 import { cellDate } from './sheetRead';
-import { deptCalc } from './budget';
+import { deptCalc, colDay } from './budget';
 
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const up = (v) => String(v ?? '').trim().toUpperCase();
@@ -136,13 +136,13 @@ export function attVsBudget(att, plan) {
     let heads = 0; let wp = 0, wa = 0;
     for (const g of groups) {
       heads += g.heads;
-      for (const [cat, h] of Object.entries(g.cats)) { const cc = cats[cat] || (cats[cat] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0 }); cc.heads += h; }
+      for (const [cat, h] of Object.entries(g.cats)) { const cc = cats[cat] || (cats[cat] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0, wage: 0, otRs: 0, pW: 0 }); cc.heads += h; }
       for (const [d, day] of Object.entries(g.days)) {
         const bd = byDay[d] || (byDay[d] = { p: 0, ot: 0, rs: 0, wo: 0, a: 0, work: W.has(d) });
         for (const [cat, o] of Object.entries(day)) {
           const c = rateCol(cat, depts, plan); const k = costOf(o, c);
           a.p += o.p; a.mis += o.mis; a.a += o.a; a.off += o.off; a.hrs += o.hrs; a.ot += o.ot; a.wage += k.wage; a.otRs += k.ot;
-          const cc = cats[cat]; cc.p += o.p; cc.a += o.a; cc.ot += o.ot; cc.rs += k.wage + k.ot;
+          const cc = cats[cat] || (cats[cat] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0, wage: 0, otRs: 0, pW: 0 }); cc.p += o.p; cc.a += o.a; cc.ot += o.ot; cc.rs += k.wage + k.ot; cc.wage += k.wage; cc.otRs += k.ot; if (W.has(d)) cc.pW += o.p;
           bd.p += o.p; bd.ot += o.ot; bd.rs += k.wage + k.ot; bd.wo += n(o.wo); bd.a += o.a;
           if (W.has(d)) { wp += o.p; wa += o.a; }
         }
@@ -176,6 +176,41 @@ export function attVsBudget(att, plan) {
   t.cats = {};
   for (const r of rows) for (const [c, o] of Object.entries(r.cats)) { const x = t.cats[c] || (t.cats[c] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0 }); x.heads += o.heads; x.p += o.p; x.a += o.a; x.ot += o.ot; x.rs += o.rs; }
   return { rows, daily, workDays, t };
+}
+
+/**
+ * 21-12-2026 (plant: "budget jo maine sheets di thi uske according do … budget vs actual bhi"): budget vs actual laid out as the
+ * plant's budget sheet — every department × Unskilled / Semiskilled / Skilled / Team Lease (the sheet's 4 columns by position;
+ * Logistics' C-8 / Sai Warehouse / Bala Ji are the same 4) × Qty (people a day), Normal working hrs, OT hrs, Wages ₹, OT ₹ —
+ * budget for the working days of the sheet against the attendance.
+ */
+export const SHEET_CATS = ['Unskilled', 'Semiskilled', 'Skilled', 'Team Lease'];
+export function sheetView(R, plan) {
+  if (!R) return null;
+  const WD = R.workDays.length, hrs = n(plan?.hrs) || 8;
+  const zero = () => ({ q: 0, hr: 0, ot: 0, wage: 0, otRs: 0 });
+  const add = (x, y) => { for (const k of Object.keys(x)) x[k] += y[k] || 0; return x; };
+  // budget departments nobody of the attendance sheet falls on stay in, with no actual (the sheet's 425 heads by its columns)
+  const seen = new Set(R.rows.flatMap((r) => r.depts));
+  const blank = (plan?.depts || []).filter((d) => !seen.has(d)).map((d) => ({ key: `plan:${d.id}`, name: d.name, depts: [d], cats: {}, inBudget: true, none: true }));
+  const rows = [...R.rows.filter((r) => r.inBudget), ...blank].map((r) => {
+    const B = SHEET_CATS.map(zero), A = SHEET_CATS.map(zero);
+    for (const d of r.depts) (d.cols || []).forEach((c, i) => {
+      const k = Math.min(i, 3); const x = colDay(c);
+      add(B[k], { q: x.q, hr: x.q * hrs * WD, ot: x.q * n(c.ot) * WD, wage: x.wage * WD, otRs: x.ot * WD });
+    });
+    for (const [cat, o] of Object.entries(r.cats)) {
+      const k = SHEET_CATS.findIndex((c) => c.toLowerCase() === String(cat).toLowerCase()); const kk = k < 0 ? 0 : k;
+      add(A[kk], { q: WD ? (o.pW || 0) / WD : 0, hr: (o.p || 0) * hrs, ot: o.ot || 0, wage: o.wage || 0, otRs: o.otRs || 0 });
+    }
+    const tB = B.reduce((t, x) => add(t, x), zero()), tA = A.reduce((t, x) => add(t, x), zero());
+    const sl = Math.min(...r.depts.map((d) => (plan?.depts || []).indexOf(d)).filter((i) => i >= 0));
+    return { key: r.key, name: r.name, none: !!r.none, sl: Number.isFinite(sl) ? sl + 1 : 999, B, A, tB, tA, budget: tB.wage + tB.otRs, actual: tA.wage + tA.otRs };
+  }).sort((a, b) => a.sl - b.sl);
+  const T = { B: zero(), A: zero() };
+  for (const r of rows) { add(T.B, r.tB); add(T.A, r.tA); }
+  T.budget = T.B.wage + T.B.otRs; T.actual = T.A.wage + T.A.otRs;
+  return { rows, T, WD, hrs };
 }
 
 /** a person's punches packed for the store: [code, name, company, dept, sub, desig, cadre, cat, doj, days[] aligned to dates] */

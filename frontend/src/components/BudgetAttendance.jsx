@@ -6,6 +6,7 @@ import { parseMuster, attVsBudget, packPersons } from '../utils/attendance';
 import { monthLabel, lakh } from '../utils/budget';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import useBoxWidth from '../hooks/useBoxWidth';
+import BudgetSheetView from './BudgetSheetView';
 
 /**
  * Budget vs actual from the attendance sheet (19-12-2026, plant: "Att. till 18 Dec — yse sheet hm upload kr skte hain, budget vs
@@ -188,6 +189,8 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
           <Kpi label="Absent" value={`${t.absPct.toFixed(1)}%`} color={t.absPct > 10 ? '#B45309' : GREEN} bar={<Bar v={t.absPct} max={30} color={t.absPct > 10 ? '#F59E0B' : GREEN} />} sub="of the working days people were due" />
           <Kpi label="Man-days present" value={i0(t.manDays)} of={i0(t.planManDays)} color={NAVY} bar={<Bar v={t.manDays} max={Math.max(t.manDays, t.planManDays)} color="#0891B2" />} sub={`${i0(t.mis)} punches missing, counted present`} />
         </div>
+
+        <BudgetSheetView R={R} plan={plan} month={shown.month || month} />
 
         <div className="flex flex-wrap gap-3">
           <section className={`${card} min-w-0`} style={{ flex: '2 1 560px' }}>

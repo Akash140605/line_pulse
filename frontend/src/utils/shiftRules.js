@@ -127,10 +127,16 @@ export function evalPunch(s, inT, outT, { off = false, lateCut = RULE_DEFAULTS.l
   return { status, worked, brk, late, early, ot: otAfter + otBefore, otBefore, otAfter, steps };
 }
 
-/** HR wages → ₹ a day, an hour, an OT hour */
-export const wageRow = (w, days = RULE_DEFAULTS.days, otX = RULE_DEFAULTS.otX) => {
-  const day = (Number(w.month) || 0) / (days || 30), hr = day / 8;
-  return { ...w, day, hr, otHr: hr * (otX || 2) };
+/**
+ * HR wages → ₹ a day, an hour, an OT hour. HR's figures are the BASIC of the plant's Salary sheet (21-12-2026): wages paid =
+ * basic + PF 13 % + ESI 3.25 % + service charge 4 % (13,134 → 15,793.64); OT is paid on basic + ESI + service charge 2 %
+ * (13,134 → 13,823.53) ÷ days ÷ 8 × OT ×. These are the budget sheet's own rates (Unskilled 15,794 / 13,824 …).
+ */
+export const wageRow = (w, days = RULE_DEFAULTS.days, otX = RULE_DEFAULTS.otX, pct = {}) => {
+  const b = Number(w.month) || 0, P = (k, d) => (Number(pct[k] ?? d) || 0) / 100;
+  const ctc = b * (1 + P('pf', 13) + P('esi', 3.25) + P('scW', 4)), otBase = b * (1 + P('esi', 3.25) + P('scOt', 2));
+  const day = ctc / (days || 30), hr = day / 8;
+  return { ...w, basic: b, ctc, otBase, day, hr, otHr: (otBase / (days || 30) / 8) * (otX || 2) };
 };
 
 /**

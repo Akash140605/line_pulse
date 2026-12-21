@@ -35,7 +35,8 @@ describe('shift rules (21-12-2026)', () => {
     const csv = 'Shift Code,Location,Start Time,End Time,Ending Date,Duration,Half Day Time,Half Day Hrs,Full Days Hrs,Punch In Start,Punch Out End,Shift Type,Flexible,OT Before,OT After,Lunch,Dinner,Break 1,Break 2,Break 3\nA13,DEHRADUN-262,8:00:00,16:30:00,0,8:00:00,11:00:00,3:30:00,7:30:00,0:30:00,10:00:00,MORNING,0,0:45:00,0:45:00,12:00:00 - 12:30:00,null - null,null - null,null - null,null - null\n';
     expect(parseShiftCsv(csv)).toEqual([A13]);
     const w = wageRow({ cat: 'Unskilled', month: 13134 }, 30, 2);
-    expect(w.day).toBeCloseTo(437.8, 6); expect(w.hr).toBeCloseTo(54.725, 6); expect(w.otHr).toBeCloseTo(109.45, 6);
+    expect(w.ctc).toBeCloseTo(15793.64, 1); expect(w.otBase).toBeCloseTo(13823.53, 1);   // the Salary sheet
+    expect(w.day).toBeCloseTo(15793.64 / 30, 1); expect(w.otHr).toBeCloseTo(13823.53 / 30 / 8 * 2, 1);
   });
   it('a sheet code not in the master: the start that fits its punches', () => {
     const cells = [['08:33', '17:32', 'P-P', 0], ['08:35', '20:59', 'P-P', 3.5], ['08:40', '19:30', 'P-P', 2], ['09:41', '20:59', 'A-P', 3.5], ['08:40', '14:16', 'P-A', 0]];

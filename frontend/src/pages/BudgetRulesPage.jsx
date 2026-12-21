@@ -80,7 +80,7 @@ export default function BudgetRulesPage() {
 
   const s = shifts.find((x) => x.code === code) || shifts[0];
   const res = useMemo(() => (s ? evalPunch(s, toMin(pin), toMin(pout), { off, lateCut, lateEx }) : null), [s, pin, pout, off, lateCut, lateEx]);
-  const W = wages.map((w) => wageRow(w, days, otX));
+  const W = wages.map((w) => wageRow(w, days, otX, D.plan?.pct || {}));
   const wOf = (cat) => W.find((w) => w.cat.toLowerCase().startsWith(String(cat || '').toLowerCase().slice(0, 4))) || W[0];
   const budCols = useMemo(() => {   // the budget plan's rate of each category (the Line-1 department, else the first with it)
     const m = {}; for (const d of D.plan?.depts || []) for (const c of d.cols || []) if (!m[c.label] && Number(c.wage)) m[c.label] = c; return m;
@@ -115,7 +115,7 @@ export default function BudgetRulesPage() {
       <section className={card}>
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <IndianRupee size={18} style={{ color: NAVY }} aria-hidden /><b className="text-fs-16" style={{ color: NAVY }}>HR wage rates</b>
-          <span className="text-fs-12 text-slate-500">₹ a month from HR · a day = month ÷ {days} days · an hour = a day ÷ 8 · OT hour = hour × {otX}</span>
+          <span className="text-fs-12 text-slate-500">HR basic a month → paid = basic + PF {D.plan?.pct?.pf ?? 13}% + ESI {D.plan?.pct?.esi ?? 3.25}% + S.Charge {D.plan?.pct?.scW ?? 4}% · OT on basic + ESI + S.Charge {D.plan?.pct?.scOt ?? 2}% · ÷ {days} days · ÷ 8 h · OT × {otX} (as the budget's Salary sheet)</span>
           <span className="ml-auto flex items-center gap-2 text-fs-12 text-slate-600">
             <label className="flex items-center gap-1">Days <input type="number" min="20" max="31" value={days} disabled={!canSave} onChange={(e) => { setDays(Number(e.target.value) || 30); setDirty(true); }} className="h-8 w-16 rounded border border-slate-300 px-1 text-right" /></label>
             <label className="flex items-center gap-1">OT × <input type="number" min="1" max="3" step="0.5" value={otX} disabled={!canSave} onChange={(e) => { setOtX(Number(e.target.value) || 2); setDirty(true); }} className="h-8 w-14 rounded border border-slate-300 px-1 text-right" /></label>
@@ -130,14 +130,18 @@ export default function BudgetRulesPage() {
                 <div className="flex items-baseline gap-1">
                   <span className="text-fs-22 font-extrabold" style={{ color: NAVY }}>₹</span>
                   <input type="number" value={w.month} disabled={!canSave} aria-label={`${w.cat} ₹ a month`} onChange={(e) => { const v = Number(e.target.value) || 0; setWages((ws) => ws.map((x) => (x.cat === w.cat ? { ...x, month: v } : x))); setDirty(true); }}
-                    className="w-32 rounded border border-transparent bg-transparent text-fs-22 font-extrabold tabular-nums hover:border-slate-300" style={{ color: NAVY }} /><span className="text-fs-12 text-slate-500">a month</span>
+                    className="w-32 rounded border border-transparent bg-transparent text-fs-22 font-extrabold tabular-nums hover:border-slate-300" style={{ color: NAVY }} /><span className="text-fs-12 text-slate-500">basic a month</span>
+                </div>
+                <div className="mt-1 grid grid-cols-2 gap-1 text-fs-12">
+                  <div><div className="text-slate-500">paid a month (CTC)</div><b className="tabular-nums">{inr(w.ctc)}</b></div>
+                  <div><div className="text-slate-500">OT base a month</div><b className="tabular-nums">{inr(w.otBase)}</b></div>
                 </div>
                 <div className="mt-1 grid grid-cols-3 gap-1 text-fs-12">
                   <div><div className="text-slate-500">a day</div><b className="tabular-nums">{inr(w.day)}</b></div>
                   <div><div className="text-slate-500">an hour</div><b className="tabular-nums">{inr(w.hr)}</b></div>
                   <div><div className="text-slate-500">OT hour</div><b className="tabular-nums" style={{ color: GREEN }}>{inr(w.otHr)}</b></div>
                 </div>
-                {b ? <div className="mt-1.5 rounded bg-slate-50 px-2 py-1 text-fs-11 text-slate-600">Budget plan {D.plan?.month}: wage {inr0(b.wage)} ÷ {b.wDiv}{Number(b.otRate) ? ` · OT on ${inr0(b.otRate)} × ${b.otX || 1}` : ''}{Number(b.otRate) && Math.round(b.otRate) !== Math.round(w.month) ? <span className="font-bold" style={{ color: AMBER }}> · HR rate is {inr0(Math.abs(w.month - b.otRate))} {w.month < b.otRate ? 'lower' : 'higher'} than this OT base</span> : null}</div> : null}
+                {b ? <div className="mt-1.5 rounded bg-slate-50 px-2 py-1 text-fs-11 text-slate-600">Budget plan {D.plan?.month}: wage {inr0(b.wage)} · OT on {inr0(b.otRate)} × {b.otX || 1}{Math.abs(Number(b.wage) - w.ctc) < 2 && Math.abs(Number(b.otRate) - w.otBase) < 2 ? <span className="font-bold" style={{ color: GREEN }}> · same as HR ✓</span> : <span className="font-bold" style={{ color: AMBER }}> · HR gives {inr0(w.ctc)} / {inr0(w.otBase)}</span>}</div> : null}
               </div>
             );
           })}

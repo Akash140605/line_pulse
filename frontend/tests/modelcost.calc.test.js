@@ -7,8 +7,22 @@ describe('model cost', () => {
     // 10 × 400 + 2 × 600 = 5200 a day ÷ 8 h = 650
     expect(lineRateOf({ line: '1', plan }).rate).toBe(650);
     expect(lineRateOf({ line: '1', plan }).mp).toBe(12);
-    expect(lineRateOf({ line: '3', plan, mp: 40, wageHr: 65 }).rate).toBe(2600);
+    // 21-12-2026: a line without its own department: manpower × ₹ an hour of a line person of the budget (650 ÷ 12)
+    expect(lineRateOf({ line: '3', plan, mp: 40, wageHr: 65 }).rate).toBeCloseTo(40 * 650 / 12, 6);
+    expect(lineRateOf({ line: '3', plan: { depts: [] }, mp: 40, wageHr: 65 }).rate).toBe(2600);   // no budget: the wage rate
     expect(lineRateOf({ line: '4', plan }).rate).toBe(0);
+  });
+  it('+ support departments of the line only (21-12-2026)', () => {
+    const p = { hrs: 8, depts: [...plan.depts,
+      { name: 'Sub Assy Line-1', cols: [{ qty: 4, wage: 12000, wDiv: 30 }] },
+      { name: 'DA Store-Line-1', cols: [{ qty: 2, wage: 12000, wDiv: 30 }] },
+      { name: 'DA QA Line-2', cols: [{ qty: 9, wage: 12000, wDiv: 30 }] },
+      { name: 'Line-10', cols: [{ qty: 9, wage: 12000, wDiv: 30 }] }] };
+    expect(lineRateOf({ line: '1', plan: p }).rate).toBe(650);
+    const S = lineRateOf({ line: '1', plan: p, withSupport: true });
+    expect(S.support).toBe(300);   // 6 × 400 ÷ 8
+    expect(S.rate).toBe(950);
+    expect(S.supNames).toEqual(['Sub Assy Line-1', 'DA Store-Line-1']);
   });
   it('std and actual ₹ a unit, plan vs actual, line idle', () => {
     const C = modelCost({

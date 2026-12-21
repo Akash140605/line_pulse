@@ -17,17 +17,42 @@
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const norm = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-/** the line's ₹ an hour: { rate, mp, src } */
-export function lineRateOf({ line, plan, mp = null, wageHr = 65 }) {
-  const d = (plan?.depts || []).find((x) => new RegExp(`^line[\\s-]*0*${line}$`, 'i').test(String(x.name || '').trim()));
+const deptRate = (d, hrs) => { let rate = 0, heads = 0; for (const c of d?.cols || []) { const q = num(c.qty); heads += q; if (num(c.wDiv)) rate += (q * num(c.wage)) / num(c.wDiv) / hrs; } return { rate, heads }; };
+const isLine = (name, line) => new RegExp(`^line[\\s-]*0*${line}$`, 'i').test(String(name || '').trim());
+const ofLine = (name, line) => new RegExp(`line[\\s-]*0*${line}(?!\\d)`, 'i').test(String(name || ''));
+
+/** 21-12-2026: ₹ an hour of one person on a line, as the budget plan pays them (Σ of the Line-N departments) — null without one */
+export function budgetHeadRate(plan) {
+  const hrs = num(plan?.hrs) || 8; let rate = 0, heads = 0;
+  for (const d of plan?.depts || []) if (/^line[\s-]*0*\d+$/i.test(String(d.name || '').trim())) { const x = deptRate(d, hrs); rate += x.rate; heads += x.heads; }
+  return heads > 0 && rate > 0 ? rate / heads : null;
+}
+
+/**
+ * the line's ₹ an hour: { rate, direct, support, mp, supMp, supNames, src, kind }
+ *   budget   the line's own department of the budget plan (Line-1 …); withSupport adds the departments that work for that
+ *            line only (Sub Assy Line-1, Logistics-Line-1, DA Store Line-1, QA Line-1 …)
+ *   else     manpower (Morning entry, else the plant's std manpower) × ₹ an hour of a line person of the budget (else wageHr)
+ */
+export function lineRateOf({ line, plan, mp = null, mpSrc = 'Manpower', wageHr = 65, withSupport = false }) {
+  const hrs = num(plan?.hrs) || 8;
+  const d = (plan?.depts || []).find((x) => isLine(x.name, line));
+  const sup = (plan?.depts || []).filter((x) => !isLine(x.name, line) && ofLine(x.name, line));
+  const S = sup.reduce((t, x) => { const r = deptRate(x, hrs); return { rate: t.rate + r.rate, heads: t.heads + r.heads }; }, { rate: 0, heads: 0 });
   if (d) {
-    const hrs = num(plan?.hrs) || 8;
-    let rate = 0, heads = 0;
-    for (const c of d.cols || []) { const q = num(c.qty); heads += q; if (num(c.wDiv)) rate += (q * num(c.wage)) / num(c.wDiv) / hrs; }
-    if (rate > 0) return { rate, mp: heads, src: `Budget · ${d.name}` };
+    const D = deptRate(d, hrs);
+    if (D.rate > 0) {
+      const support = withSupport ? S.rate : 0;
+      return { rate: D.rate + support, direct: D.rate, support, mp: D.heads, supMp: withSupport ? S.heads : 0, supNames: sup.map((x) => x.name), kind: 'budget',
+        src: `Budget · ${d.name} (${Math.round(D.heads)} people)${withSupport && S.heads ? ` + ${sup.length} support depts (${Math.round(S.heads)})` : ''}` };
+    }
   }
-  if (num(mp) > 0) return { rate: num(mp) * num(wageHr), mp: num(mp), src: `Manpower ${Math.round(num(mp))} × ₹${num(wageHr)}/h` };
-  return { rate: 0, mp: null, src: 'No manpower' };
+  if (num(mp) > 0) {
+    const hr = budgetHeadRate(plan); const w = hr || num(wageHr);
+    return { rate: num(mp) * w, direct: num(mp) * w, support: 0, mp: num(mp), supMp: 0, supNames: [], kind: 'mp',
+      src: `${mpSrc} ${Math.round(num(mp))} × ₹${w.toFixed(2)}/h${hr ? ' (budget ₹ of a line person)' : ' (wage rate)'}` };
+  }
+  return { rate: 0, direct: 0, support: 0, mp: null, supMp: 0, supNames: [], kind: 'none', src: 'No manpower' };
 }
 
 /**
@@ -73,7 +98,7 @@ export function modelCost({ perf = [], plans = [], lines = {}, keyOf = (x) => no
     const lineCost = num(L.paidH) * num(L.rate);
     const onModels = runH * num(L.rate);
     const sum = (k) => mine.reduce((s, r) => s + (num(r[k]) || 0), 0);
-    return { line: String(l), rate: num(L.rate), src: L.src, mp: L.mp, paidH: num(L.paidH), runH, qty, planQty: sum('planQty'),
+    return { line: String(l), rate: num(L.rate), direct: num(L.direct ?? L.rate), support: num(L.support), supNames: L.supNames || [], src: L.src, mp: L.mp, paidH: num(L.paidH), runH, qty, planQty: sum('planQty'),
       lineCost, onModels, idleCost: Math.max(0, lineCost - onModels), fullU: qty > 0 && lineCost ? lineCost / qty : null,
       planCost: sum('planCost'), stdMade: sum('stdMade'), actCost: sum('actCost'), models: mine.length };
   });

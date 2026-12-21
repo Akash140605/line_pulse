@@ -93,6 +93,15 @@ describe('HPR layout', () => {
   const day = oleLineDay({ hours, targets, entries, shift: MASTER });
   const rca = { '2026-10-01|1|loss|Barcode / XML scan error': { rootCause: 'Printer driver', action: 'Driver updated', preventive: 'Weekly check', owner: 'Pradeep Kumar', closedBy: 'admin', status: 'closed' } };
   const H = hprHours({ rows: day.rows, shift: MASTER, targets, otFrom: '18:00', date: '2026-10-01', line: '1', rca });
+  // 21-12-2026 (plant: "HPR bhi run-time"): the HPR report takes the run-time target of Plant Efficiency (idle minutes out)
+  it('runTarget: the hour targets = the screens\' run-time targets, adding up to the line-day Plan Target Qty', () => {
+    const HR = hprHours({ rows: day.rows, shift: MASTER, targets, otFrom: '18:00', date: '2026-10-01', line: '1', rca, runTarget: true });
+    expect(HR.find((h) => h.hour === 9).target).toBe(156);   // 10 min loss: 187 × 50 ÷ 60
+    expect(HR.find((h) => h.hour === 10).target).toBe(187);
+    const want = Math.round(day.rows.filter((r) => !r.closed && !r.future && !r.afterLast && !r.extra).reduce((a, r) => a + (Number(r.planQty) || 0), 0));
+    expect(HR.reduce((a, h) => a + (h.target || 0), 0)).toBe(want);
+    expect(Math.abs(HR.find((h) => h.hour === 9).runSec - 50 * 60)).toBeLessThan(10);   // about 50 run minutes
+  });
   it('hours: slot labels with lunch, working minutes, plan targets, overtime', () => {
     expect(H.map((h) => h.slot).slice(0, 5)).toEqual(['09:00-10:00', '10:00-11:00', '11:00-12:00', '12:00-13:00', '13:30-14:00']);
     expect(H.find((h) => h.hour === 13).workMin).toBe(30);

@@ -84,11 +84,30 @@ function segOf(m) {
   try { return String(masterAnyFor({ model: m.model, company: m.companyTitle || m.company, modelCode: m.modelCode })?.segment || '').trim(); } catch { return ''; }
 }
 
-export function hprHours({ rows = [], shift, targets: targets0 = {}, otFrom = '18:00', date, line, rca = {}, lastMin = null }) {
+export function hprHours({ rows = [], shift, targets: targets0 = {}, otFrom = '18:00', date, line, rca = {}, lastMin = null, runTarget = false }) {
   // lastMin (21-11-2026): minute of the day's actual last scan — the last hour's target and minutes end there (utils/lastScans.js)
   const { targets } = fillNoStd(targets0, rows.filter((r) => !r.closed));
   const hours = rows.filter((r) => !r.closed).map((r) => ({ hour: r.hour, quantity: r.qty, models: r.models || [] }));
   const plan = hourPlanOf({ hours, shift, targets, nowMin: lastMin })?.targets || {};
+  // 21-12-2026 (plant: "hourly report me plant efficiency se target match nhi ho rha" → "HPR bhi run-time"): runTarget (the HPR
+  // report) = the hour target is the RUN-TIME target of the screens (row.planQty: hour plan × run time ÷ planned time, idle
+  // minutes out — the Plan Target Qty of Plant Efficiency since 16-12-2026). The hours are rounded so that they add up to the
+  // line-day's Plan Target Qty (largest remainder), as Plant Efficiency rounds the day's sum. Without it (Loss analysis, the
+  // "HPR measure" of lost time) the shift plan, idle minutes in, as before.
+  const tgtOf = new Map();
+  if (runTarget) {
+    const raw = new Map();
+    for (const r of rows) {
+      if (r.closed || r.future || r.afterLast || r.extra) continue;
+      const v = Number(r.planQty) > 0 ? Number(r.planQty) : (r.shiftPlanQty == null && plan[r.hour] != null ? Number(plan[r.hour]) : null);
+      if (v != null) raw.set(r.hour, v);
+    }
+    const want = Math.round([...raw.values()].reduce((a, b) => a + b, 0));
+    for (const [h, v] of raw) tgtOf.set(h, Math.floor(v));
+    let left = want - [...tgtOf.values()].reduce((a, b) => a + b, 0);
+    for (const [h] of [...raw.entries()].sort((a, b) => (b[1] - Math.floor(b[1])) - (a[1] - Math.floor(a[1])))) { if (left <= 0) break; tgtOf.set(h, tgtOf.get(h) + 1); left -= 1; }
+  }
+  const runShare = (r) => (runTarget && Number(r.shiftPlanQty) > 0 && Number(r.planQty) >= 0 ? Math.min(1, Number(r.planQty) / Number(r.shiftPlanQty)) : 1);
   const ot = toMin(otFrom);
   // 21-11-2026: a finished day ends at its last scan (OLE "Day ends at: last scan", row.afterLast): the shift hours after
   // it are not in the report — no target for a line that had already stopped for the day, as on the Loss entry page
@@ -106,14 +125,14 @@ export function hprHours({ rows = [], shift, targets: targets0 = {}, otFrom = '1
     // 24-11-2026: an extra hour OUTSIDE the shift (08-09 before a 09:00 start, 21-22 at night after a 21:00 end) has no
     // target at all — its pieces are counted, no gap / I/T / %
     const early = !!r.extra;
-    const tgt = early ? null : plan[r.hour] ?? null;
+    const tgt = early ? null : runTarget ? (tgtOf.has(r.hour) ? tgtOf.get(r.hour) : null) : plan[r.hour] ?? null;
     const models = splitHourTarget(tgt, (r.models || []).filter((m) => Number(m.quantity) > 0).map((m) => ({ model: m.model || `#${m.mmId}`, qty: Number(m.quantity) || 0, cycle: targetOf(targets, m.mmId) || null, noStd: !!targets[String(m.mmId)]?.noStd, segment: segOf(m) })))
       .map((m) => ({ model: m.model, qty: m.qty, target: m.target, cycle: m.cycle, segment: m.segment || '', ...(m.noStd ? { noStd: true } : {}) }));
     const workSec = workSecInHour(shift, r.hour, lastMin);
     const work = Math.round(workSec / 60);
     return {
       hour: r.hour, slot: r.extra ? `${pad(r.hour)}:00-${pad(r.hour + 1)}:00` : slotText(hourSpanLabel(shift, r.hour)),
-      workMin: work > 0 ? work : 60, workSec, spanSec: Number.isFinite(r.totalMin) ? r.totalMin * 60 : workSec, extra: !!r.extra, early, ot: ot != null && r.hour * 60 >= ot, target: tgt, models, qty: models.reduce((a, m) => a + m.qty, 0), reasons,
+      workMin: work > 0 ? work : 60, workSec, runSec: workSec * runShare(r), spanSec: Number.isFinite(r.totalMin) ? r.totalMin * 60 : workSec, extra: !!r.extra, early, ot: ot != null && r.hour * 60 >= ot, target: tgt, models, qty: models.reduce((a, m) => a + m.qty, 0), reasons,
     };
   });
 }
@@ -135,7 +154,7 @@ function targetCell(h, a, z, q, mo) {
   if (h.extra || !(h.workSec > 0)) return { f: `G${q}`, v: mo.target, s: 'hprInt' };   // no plan: its pieces are its target
   const withC = rowsOf.filter((x) => x.m.cycle > 0 && x.m.target != null);
   if (!withC.length || !(mo.cycle > 0)) return { v: mo.target, s: 'hprInt' };
-  const sec = Math.round(h.workSec);
+  const sec = Math.round(h.runSec ?? h.workSec);   // 21-12-2026: the run seconds of the hour (idle minutes out) when runTarget
   const den = withC.map((x) => `G${x.r}*${+x.m.cycle.toFixed(3)}`).join('+');
   const v = Math.round((mo.qty * sec) / withC.reduce((t, x) => t + x.m.qty * x.m.cycle, 0));
   // 24-11-2026 (report audit): the models' targets add up to the hour target of the screens — the last model takes what is

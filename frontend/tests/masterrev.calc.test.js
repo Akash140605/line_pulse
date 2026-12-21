@@ -17,21 +17,21 @@ describe('Model master revisions by day', () => {
     expect(rowOn(rows[2], '2026-12-08').cycle).toBe(null);
     expect(rowOn(rows[3], '2026-01-01').cycle).toBe(18);
   });
-  it('masterFor(model, day) and the revision days', () => {
+  // 21-12-2026 (plant: "jo naya model master dala, wahi sab jgh use kro"): every day takes the master as it is now
+  it('masterFor(model, day): the current master for every day, no revision days', () => {
     setMasterRows(rows, 'x');
-    expect(masterBounds()).toEqual(['2026-12-09']);
-    expect(masterFor({ model: 'WSTLP65BD', company: 'AARZOO' }, '2026-12-01').cycle).toBe(20.57);
+    expect(masterBounds()).toEqual([]);
+    expect(masterFor({ model: 'WSTLP65BD', company: 'AARZOO' }, '2026-12-01').cycle).toBe(20);
     expect(masterFor({ model: 'WSTLP65BD', company: 'AARZOO' }, '2026-12-09').cycle).toBe(20);
-    expect(masterFor({ model: 'AS65', company: 'ABAJ' }, '2026-12-01').cycle).toBe(22);
-    expect(masterFor({ model: 'AS65', company: 'ABAJ' }, '2026-12-09')).toBeNull();   // inactive: no target
-    expect(masterFor({ model: 'NEW1', company: 'NEW' }, '2026-12-01')).toBeNull();
+    expect(masterFor({ model: 'AS65', company: 'ABAJ' }, '2026-12-01')).toBeNull();   // inactive now: no target on any day
+    expect(masterFor({ model: 'NEW1', company: 'NEW' }, '2026-12-01').cycle).toBe(21);   // added later: counts on older days too
   });
-  it('Method D targets of a line as on a day', () => {
+  it('Method D targets of a line: the current master on every day', () => {
     const rule = { lines: { 1: { method: 'D', add: 0 } } };
     const lm = [{ mmId: 7, model: 'WSTLP65BD', company: 'AARZOO' }, { mmId: 8, model: 'AS65', company: 'ABAJ' }];
     const before = lineTargets([], rule, '1', null, lm, '2026-12-08');
     const after = lineTargets([], rule, '1', null, lm, '2026-12-09');
-    expect([before['7'].cycle, before['8']?.cycle]).toEqual([20.6, 22]);
+    expect([before['7'].cycle, before['8']]).toEqual([20, undefined]);
     expect([after['7'].cycle, after['8']]).toEqual([20, undefined]);
   });
 });

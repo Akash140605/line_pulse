@@ -125,10 +125,14 @@ export function setMasterRows(rows, updatedAt = null) {
   MASTER = indexOf(now, true); MASTER_ALL = indexOf(now, false); MASTER_AT = updatedAt;
 }
 /** the days the master changed (revisions), for the target periods of the lines */
-export const masterBounds = () => BOUNDS;
+// 21-12-2026 (plant: "jo naya model master dala, wahi sab jgh use kro"): every day — past days too — takes the Model master as
+// it is now. The by-date revisions (a day counted with the cycle the row had that day) are off: the old rows of the first
+// masters (PCS/HR cycles such as 20.57 s) are inactive and never come back for an older day.
+export const MASTER_BY_DATE = false;
+export const masterBounds = () => (MASTER_BY_DATE ? BOUNDS : []);
 /** the master index as it was on a day (the same for every day between two revisions) */
 function indexOn(day) {
-  if (!day || !BOUNDS.length) return MASTER;
+  if (!MASTER_BY_DATE || !day || !BOUNDS.length) return MASTER;
   const era = BOUNDS.filter((b) => b <= day).length;
   if (era === BOUNDS.filter((b) => b <= MASTER_DAY).length) return MASTER;   // the same as today's master
   if (!ERA.has(era)) ERA.set(era, indexOf(RAW.map((r) => rowOn(r, day)), true));
@@ -255,7 +259,12 @@ export function withMasterFallback(targets, line, models, date = null) {   // da
   return out;
 }
 /** The master row of a line model even without a cycle time (its details), or null when it is not in the master at all. */
-export const masterAnyFor = (m) => matchIn(MASTER_ALL, m) || matchIn(MASTER, m);
+// 21-12-2026: an inactive row (an old duplicate of the first masters) never hides the active row with its cycle time
+export const masterAnyFor = (m) => {
+  const a = matchIn(MASTER_ALL, m);
+  if (a && a.active === false) return matchIn(MASTER, m) || a;
+  return a || matchIn(MASTER, m);
+};
 
 /** { method, add, pct } of one setting (a line's starting method or a dated change) */
 function cfgOf(c, rule) {

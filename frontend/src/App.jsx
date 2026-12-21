@@ -103,6 +103,7 @@ const BudgetDashPage = lazy(() => import('./pages/BudgetDashPage'));   // 19-12-
 const BudgetPeoplePage = lazy(() => import('./pages/BudgetPeoplePage'));
 const BudgetRevsPage = lazy(() => import('./pages/BudgetRevsPage'));
 const BudgetModelPage = lazy(() => import('./pages/BudgetModelPage'));   // 19-12-2026: model-wise cost
+const BudgetRulesPage = lazy(() => import('./pages/BudgetRulesPage'));   // 19-12-2026: model-wise cost
 const TargetMethodsPage = lazy(() => import('./pages/TargetMethodsPage'));
 const LossRecordPage = lazy(() => import('./pages/LossRecordPage'));
 const CommandView = lazy(() => import('./components/CommandView'));
@@ -186,7 +187,7 @@ function PhoneFold({ summary, lead = null, children }) {
   // dates, company and model open in a sheet from the bottom. The line chips above leave the phone strip (the sheet has them).
   return <FilterShell label="Filters" summary={summary} className="lp-fold-lines">{lead}{children}</FilterShell>;
 }
-const OWN_PERIOD_PAGES = ['capadash', 'bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdentry', 'budget', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
+const OWN_PERIOD_PAGES = ['capadash', 'bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdentry', 'budget', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'quality', 'targetcheck', 'linetargets', 'daily', 'lossan', 'rejan', 'rwkan'];
 
 // 02-12-2026: the lines of "Live lines [2]" (the big two-card live view)
 const LIVE2_LINES = ['1', '2'];
@@ -209,7 +210,7 @@ const todayStr = () => serverToday();   // DB server ka din (is PC ki ghadi gala
 
 /* ───────────── Main view: all four lines together ───────────── */
 // pages that work for all lines together; the others (hourly, takt, spread …) need one line, so Main does not list them
-const MAIN_PAGE_IDS = ['capadash', 'bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdentry', 'budget', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
+const MAIN_PAGE_IDS = ['capadash', 'bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdentry', 'budget', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'idleday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
 // one-line pages the admin also opens from Main: the line's own page with Line 1–4 buttons above it (like management)
 const MAIN_LINE_PAGES = ['hourly'];
 // 15-12-2026 (plant: "top bar single row me rahe"): line pages whose filters stay in one row (no TV / live switch, Excel on the right)
@@ -378,6 +379,7 @@ function MainView({ line, onLineChange, ui }) {
           {page === 'bdpeople' && (<ErrorBoundary key="bdpeople"><Suspense fallback={PAGE_FALLBACK}><BudgetPeoplePage /></Suspense></ErrorBoundary>)}
           {page === 'bdrevs' && (<ErrorBoundary key="bdrevs"><Suspense fallback={PAGE_FALLBACK}><BudgetRevsPage /></Suspense></ErrorBoundary>)}
           {page === 'bdmodel' && (<ErrorBoundary key="bdmodel"><Suspense fallback={PAGE_FALLBACK}><BudgetModelPage /></Suspense></ErrorBoundary>)}
+          {page === 'bdrules' && (<ErrorBoundary key="bdrules"><Suspense fallback={PAGE_FALLBACK}><BudgetRulesPage /></Suspense></ErrorBoundary>)}
           {page === 'bdentry' && (<ErrorBoundary key="bdentry"><Suspense fallback={PAGE_FALLBACK}><BudgetEntryPage /></Suspense></ErrorBoundary>)}
           {page === 'kpiall' && (<ErrorBoundary key="kpiall"><Suspense fallback={PAGE_FALLBACK}><KpiOverviewPage /></Suspense></ErrorBoundary>)}
           {page === 'olep' && (<ErrorBoundary key="olep"><Suspense fallback={PAGE_FALLBACK}><PerformanceFocusPage /></Suspense></ErrorBoundary>)}
@@ -859,6 +861,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'bdpeople' && <Suspense fallback={PAGE_FALLBACK}><BudgetPeoplePage /></Suspense>}
               {page === 'bdrevs' && <Suspense fallback={PAGE_FALLBACK}><BudgetRevsPage /></Suspense>}
               {page === 'bdmodel' && <Suspense fallback={PAGE_FALLBACK}><BudgetModelPage /></Suspense>}
+              {page === 'bdrules' && <Suspense fallback={PAGE_FALLBACK}><BudgetRulesPage /></Suspense>}
               {page === 'bdentry' && <Suspense fallback={PAGE_FALLBACK}><BudgetEntryPage /></Suspense>}
               {page === 'kpiall' && <Suspense fallback={PAGE_FALLBACK}><KpiOverviewPage /></Suspense>}
               {page === 'firsthour' && <FirstHourPage />}
@@ -1054,7 +1057,7 @@ function ManagementView() {
   // Every page counts only when it is ticked: Loss entry does not bring Quality entry with it (and the other way round).
   const own0 = Array.isArray(me?.pages) && me.pages.length ? me.pages : null;
   // 19-12-2026: a login with Budget vs actual also gets the budget pages made from it (dashboard, people & punches, revisions)
-  const own = own0 && own0.includes('bdlive') ? [...new Set(own0.flatMap((id) => (id === 'bdlive' ? ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel'] : [id])))] : own0;
+  const own = own0 && own0.includes('bdlive') ? [...new Set(own0.flatMap((id) => (id === 'bdlive' ? ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules'] : [id])))] : own0;
   // 15-12-2026 (plant: "ek login us type ka banao, bas KPI dikhe, sidebar hata kar full screen"): a KPI-only login — no side
   // menu, the KPI page full screen; its KPIs open their pages in the KPI frame (KpiTrail)
   const kpiOnly = !!own?.includes(KPI_ONLY_FLAG);
@@ -1147,6 +1150,7 @@ function ManagementView() {
               {page === 'bdpeople' && <Suspense fallback={PAGE_FALLBACK}><BudgetPeoplePage /></Suspense>}
               {page === 'bdrevs' && <Suspense fallback={PAGE_FALLBACK}><BudgetRevsPage /></Suspense>}
               {page === 'bdmodel' && <Suspense fallback={PAGE_FALLBACK}><BudgetModelPage /></Suspense>}
+              {page === 'bdrules' && <Suspense fallback={PAGE_FALLBACK}><BudgetRulesPage /></Suspense>}
               {page === 'bdentry' && <Suspense fallback={PAGE_FALLBACK}><BudgetEntryPage /></Suspense>}
               {page === 'kpiall' && <Suspense fallback={PAGE_FALLBACK}><KpiOverviewPage /></Suspense>}
               {page === 'firsthour' && <FirstHourPage />}

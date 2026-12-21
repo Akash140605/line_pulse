@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart3, Boxes, History, IndianRupee, LayoutDashboard, Upload, Users } from 'lucide-react';
+import { BarChart3, Boxes, History, IndianRupee, LayoutDashboard, Upload, Users, Clock3 } from 'lucide-react';
 import { monthLabel } from '../utils/budget';
 import { openPage } from './useBudgetAtt';
 
@@ -13,7 +13,8 @@ export const BUDGET_TABS = [
   ['bdlive', 'Budget vs actual', IndianRupee],
   ['bdpeople', 'People & punches', Users],
   ['bdrevs', 'Revision history', History],
-  ['bdmodel', 'Model cost', Boxes],   // 19-12-2026: model-wise cost by the line's ₹ an hour and the master cycle time
+  ['bdmodel', 'Model cost', Boxes],
+  ['bdrules', 'Shift & wage rules', Clock3],   // 21-12-2026: shift master (Zeustech), how punches become P-P / ½ / OT, HR wages   // 19-12-2026: model-wise cost by the line's ₹ an hour and the master cycle time
 ];
 
 export default function BudgetHead({ page, month, months, setMonth, extra = null, info = null }) {

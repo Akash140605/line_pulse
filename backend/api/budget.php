@@ -72,6 +72,9 @@ if ($body === null) {
         $ms = array_keys((array)(store_read('budget_att')['months'] ?? [])); sort($ms);
         echo json_encode(['ok' => true, 'months' => $ms], JSON_UNESCAPED_UNICODE); exit;
     }
+    if (isset($_GET['rules'])) {   // 21-12-2026: shift master + HR wage rates (null = the defaults of the app)
+        echo json_encode(['ok' => true, 'rules' => store_read('budget_rules') ?: null], JSON_UNESCAPED_UNICODE); exit;
+    }
     if (isset($_GET['attp'])) {   // 19-12-2026: every person's punches of a month
         $m = (string)$_GET['attp'];
         if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $m)) store_fail(400, 'attp must be YYYY-MM');
@@ -110,6 +113,27 @@ if ($act0 === 'entry') {   // one department's manpower of one day (supervisor) 
         return $d;
     });
     echo json_encode(['ok' => true, 'entry' => $d['entries'][$key] ?? null], JSON_UNESCAPED_UNICODE); exit;
+}
+if ($act0 === 'rules') {   // 21-12-2026: the shift master (Zeustech Shift Mapping) and the HR wage rates — replaces them
+    if (!$canPlan) store_fail(403, 'Only the admin or a login with the page Budget plan can change the rules.');
+    $cut = fn($v, int $max) => mb_substr(trim(str_replace(["\r", "\n"], ' ', (string)$v)), 0, $max);
+    $num = fn($v, $max) => is_numeric($v) ? max(0.0, min($max, round((float)$v, 2))) : 0.0;
+    $shifts = [];
+    foreach (array_slice((array)($body['shifts'] ?? []), 0, 200) as $r) {
+        if (!is_array($r) || $cut($r['code'] ?? '', 20) === '') continue;
+        $o = [];
+        foreach ($r as $k => $v) if (is_string($k) && preg_match('/^[a-zA-Z0-9]{1,20}$/', $k)) $o[$k] = is_bool($v) ? $v : (is_numeric($v) ? $num($v, 1e6) : $cut($v, 40));
+        $shifts[] = $o;
+    }
+    $wages = [];
+    foreach (array_slice((array)($body['wages'] ?? []), 0, 12) as $w) {
+        if (!is_array($w) || $cut($w['cat'] ?? '', 30) === '') continue;
+        $wages[] = ['cat' => $cut($w['cat'], 30), 'month' => $num($w['month'] ?? 0, 1e6)];
+    }
+    $rec = ['shifts' => $shifts, 'wages' => $wages, 'days' => $num($body['days'] ?? 30, 31) ?: 30, 'otX' => $num($body['otX'] ?? 2, 5) ?: 2,
+        'file' => $cut($body['file'] ?? '', 120), 'by' => $who, 'at' => $now];
+    store_update('budget_rules', fn() => $rec);
+    echo json_encode(['ok' => true, 'rules' => $rec], JSON_UNESCAPED_UNICODE); exit;
 }
 if ($act0 === 'att') {   // 19-12-2026: the month's attendance sheet (head counts only) — replaces that month's sheet
     if (!$canLive || $role === 'tv' || $role === 'view') store_fail(403, 'This login cannot upload the attendance sheet.');

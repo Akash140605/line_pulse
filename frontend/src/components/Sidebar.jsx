@@ -5,7 +5,7 @@ import DixonLogo, { DixonMark } from './DixonLogo';
 import CommandPalette from './CommandPalette';
 import { KPI_INSIDE } from './KpiNav';
 import { FOLDER_DEFAULT, RETIRED_PAGES } from '../utils/uiSettings';
-import { IndianRupee, UserCheck, GraduationCap, History, NotebookPen, Smartphone, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon, UserX } from 'lucide-react';
+import { IndianRupee, UserCheck, GraduationCap, History, NotebookPen, Smartphone, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon, UserX, Clock3 } from 'lucide-react';
 import { kpiSubs, KPI_PAGE_IDS } from '../utils/kpiCatalog';
 
 export const PAGES = [
@@ -47,7 +47,8 @@ export const PAGES = [
   { id: 'bdlive', label: 'Budget vs actual', icon: IndianRupee, color: 'text-sky-300' },
   { id: 'bdpeople', label: 'People & punches', icon: Users, color: 'text-sky-300' },   // 19-12-2026
   { id: 'bdrevs', label: 'Revision history', icon: History, color: 'text-sky-300' },   // 19-12-2026
-  { id: 'bdmodel', label: 'Model cost', icon: Boxes, color: 'text-sky-300' },   // 19-12-2026: model-wise cost by the line's ₹ an hour   // 16-12-2026: live, from the supervisors' entries
+  { id: 'bdmodel', label: 'Model cost', icon: Boxes, color: 'text-sky-300' },
+  { id: 'bdrules', label: 'Shift & wage rules', icon: Clock3, color: 'text-sky-300' },   // 21-12-2026   // 19-12-2026: model-wise cost by the line's ₹ an hour   // 16-12-2026: live, from the supervisors' entries
   { id: 'bdentry', label: 'Manpower entry', icon: Users, color: 'text-sky-300' },   // 16-12-2026: supervisor of each department
   // 08-12-2026: unit traceability
   { id: 'trsup', label: 'Supervisor desk', icon: UserCog, color: 'text-sky-300' },   // 08-12-2026

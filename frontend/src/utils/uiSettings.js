@@ -12,7 +12,7 @@ import { UserCog, Barcode, ScanLine, Search, Activity,
   IndianRupee, UserCheck, GraduationCap, LayoutDashboard, Radio, Building2, Clock, LineChart, Target, ClipboardList, FileSpreadsheet, Boxes, Sparkles, Filter, ShieldAlert, TrendingUp, ListOrdered, ClipboardCheck, Crosshair, Gauge, Timer, Wrench, LayoutGrid, ShieldCheck, CalendarDays, BarChart3, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers,
   Database,
   Siren,
-  Users as UsersIcon, CalendarCheck, UserX } from 'lucide-react';
+  Users as UsersIcon, CalendarCheck, UserX, Clock3 } from 'lucide-react';
 import { normalizeTheme } from './themeEngine';
 import { normalizeRefresh } from './refreshConfig';
 import { normalizeNotify, normalizeWelcome } from './notifyConfig';
@@ -104,6 +104,7 @@ export const MGMT_CATALOG = [
   { id: 'bdpeople', label: 'People & punches', icon: UsersIcon, color: 'text-sky-300', kind: 'main', about: 'Every budget department with its people from the attendance sheet: days as coloured cells, search and filters, a person\'s punch card (shift, IN, OUT, hours, status, OT, ₹ every day).' },
   { id: 'bdrevs', label: 'Revision history', icon: RotateCcw, color: 'text-sky-300', kind: 'main', about: 'Every upload of the month\'s attendance sheet and what it changed: who joined, who left, who changed department, which punches changed on earlier days.' },
   { id: 'bdmodel', label: 'Model cost', icon: Boxes, color: 'text-sky-300', kind: 'main', about: 'Model-wise cost: every line\'s ₹ an hour (budget, else manpower × wage rate) × the Model master cycle time = Std ₹/unit, against the actual cycle time — plan vs actual qty and ₹ model by model, the idle / loss cost of the lines.' },
+  { id: 'bdrules', label: 'Shift & wage rules', icon: Clock3, color: 'text-sky-300', kind: 'main', about: 'The shift master (Zeustech Shift Mapping), how a day\'s punches become full day / half day / absent and OT hours, checked against the attendance sheet; HR wage rates a day / hour / OT hour.' },   // 21-12-2026
   { id: 'bdlive', label: 'Budget vs actual', icon: IndianRupee, color: 'text-sky-300', kind: 'main', about: 'Live: every department\'s budget of the month against the manpower its supervisor wrote day by day — head count, man-hours, OT hours, ₹, which departments have not written today.' },
   { id: 'bdentry', label: 'Manpower entry', icon: IndianRupee, color: 'text-sky-300', kind: 'main', about: 'The supervisor of each department writes the day\'s manpower: people of each category with their start and end time (normal hours and OT worked out).' },
   { id: 'kpiman', label: 'KPI · Manpower', icon: ClipboardList, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 24–29: units per man-hour, man per station, skill compliance, absenteeism, OT % and labour cost per unit — with the manpower entries.' },
@@ -124,7 +125,7 @@ export const RETIRED_PAGES = new Set(['rejan', 'rejection', 'mpkpi', 'capatrack'
 export const MGMT_DEFAULT_ON = ['abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'capadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live2'];
 /** 24-11-2026: the review pages of management, switched on once for a Setup saved before (mgmtV < 2) — mirrors UI_MGMT_REVIEW in ui.php */
 export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'capadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour'];
-export const ADMIN_IDS = ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'budget', 'bdentry', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'capadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
+export const ADMIN_IDS = ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'capadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
 export const KPI_LIST = [
   ['produced', 'Produced'], ['plan', 'Plan so far'], ['achievement', 'Achievement %'], ['short', 'Short qty'], ['lost', 'Lost time'], ['running', 'Lines running / ₹ loss'],
 ];
@@ -257,7 +258,7 @@ export const FOLDER_DEFAULT = [
   // 15-12-2026 (plant: "manpower ka ek main bana kar usme manpower se related daal do"): the manpower pages in their own folder
   { name: 'Manpower', ids: ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff'] },
   // 16-12-2026 (plant: "budget ka ek main tab bnao or uske sub tab"): Budget & Expenses in its own folder
-  { name: 'Budget', ids: ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'budget', 'bdentry'] },   // 05-12-2026: the 38 KPIs of the plant's list, by area
+  { name: 'Budget', ids: ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry'] },   // 05-12-2026: the 38 KPIs of the plant's list, by area
   { name: 'Traceability', ids: ['trsup', 'trlive', 'station', 'scanst', 'trace', 'trsetup'] },   // 08-12-2026: unit traceability
   { name: 'Analysis', ids: ['ai', 'pareto', 'models', 'explorer', 'universe'] },
   { name: 'Targets', ids: ['master', 'linetargets', 'targetcheck', 'targets', 'methodplan'] },
@@ -265,7 +266,7 @@ export const FOLDER_DEFAULT = [
 ];
 export const FOLDER_IDS = [...new Set(FOLDER_DEFAULT.flatMap((f) => f.ids))];
 const MP_FOLDER = ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff'];
-const BD_FOLDER = ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'budget', 'bdentry'];
+const BD_FOLDER = ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry'];
 const ENTRY_IDS = ['daily', 'lqentry', 'oleentry', 'qentry', 'qverify', 'kpientry', 'entrydash'];
 export function normalizeFolders(list, v = 2) {
   let src = Array.isArray(list) && list.length ? list : FOLDER_DEFAULT;

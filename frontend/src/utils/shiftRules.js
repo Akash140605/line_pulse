@@ -1,0 +1,154 @@
+/**
+ * Shift rules (21-12-2026, plant: "ek tab bna kr yeh rules dal do budget me") — the Zeustech shift master (Shift Mapping
+ * export, DEHRADUN-262 / C3) and how a day's punches turn into P-P / P-A / A-P / A-A / MIS and OT hours.
+ * Times are minutes from midnight. What the sheet itself does was checked on 24,071 day cells of Nov–Dec 2026:
+ *   OT        = the time after the shift end, only once it is at least "OT After" (45 min), in half hours rounded to the
+ *               nearest (floor((min + 15) / 30) / 2)          — 98% of G84 days, 91% of C82 days match
+ *   OT on an off day = every worked hour, down to the half hour
+ *   P-P       = worked ≥ Full day hours (7:30) and in ≤ start + 30 min (no P-P was worked under 7:30, none came later)
+ *   A-P       = came more than ~30 min late (first half absent) · P-A = on time, worked ≥ Half day hours, < Full day hours
+ *   A-A       = worked under Half day hours · MIS = a punch in without a punch out
+ */
+export const SHIFT_SEED = [
+  {code: "A12", loc: "DEHRADUN-262", start: 420, end: 930, next: false, dur: 480, hdTime: 660, hdHrs: 210, fdHrs: 450, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 660, 690]]},
+  {code: "A13", loc: "DEHRADUN-262", start: 480, end: 990, next: false, dur: 480, hdTime: 660, hdHrs: 210, fdHrs: 450, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 720, 750]]},
+  {code: "A18", loc: "DEHRADUN-262", start: 420, end: 1140, next: false, dur: 690, hdTime: 660, hdHrs: 340, fdHrs: 680, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 660, 690]]},
+  {code: "A20", loc: "DEHRADUN-262", start: 480, end: 1200, next: false, dur: 690, hdTime: 660, hdHrs: 340, fdHrs: 680, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 720, 750]]},
+  {code: "AF6", loc: "DEHRADUN-262", start: 840, end: 1320, next: false, dur: 480, hdTime: 1110, hdHrs: 225, fdHrs: 450, inStart: 90, outEnd: 600, type: "AFTERNOON", flex: false, otBefore: 30, otAfter: 30, breaks: []},
+  {code: "AF7", loc: "DEHRADUN-C3/1", start: 840, end: 1320, next: false, dur: 480, hdTime: 1110, hdHrs: 225, fdHrs: 450, inStart: 90, outEnd: 600, type: "AFTERNOON", flex: false, otBefore: 30, otAfter: 30, breaks: []},
+  {code: "G110", loc: "DEHRADUN-262", start: 360, end: 870, next: false, dur: 480, hdTime: 600, hdHrs: 225, fdHrs: 450, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 60, otAfter: 60, breaks: []},
+  {code: "G111", loc: "DEHRADUN-262", start: 660, end: 1170, next: false, dur: 480, hdTime: 885, hdHrs: 240, fdHrs: 450, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 60, otAfter: 60, breaks: []},
+  {code: "G112", loc: "DEHRADUN-262", start: 840, end: 1350, next: false, dur: 480, hdTime: 1065, hdHrs: 225, fdHrs: 450, inStart: 30, outEnd: 600, type: "AFTERNOON", flex: false, otBefore: 60, otAfter: 60, breaks: []},
+  {code: "G19", loc: "DEHRADUN-262", start: 540, end: 1050, next: false, dur: 480, hdTime: 780, hdHrs: 210, fdHrs: 450, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 780, 810]]},
+  {code: "G28", loc: "DEHRADUN-262", start: 540, end: 1260, next: false, dur: 690, hdTime: 780, hdHrs: 340, fdHrs: 680, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 780, 810]]},
+  {code: "M3", loc: "DEHRADUN-262", start: 1200, end: 270, next: true, dur: 480, hdTime: 1425, hdHrs: 210, fdHrs: 450, inStart: 60, outEnd: 240, type: "NIGHT", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 60, 90]]},
+  {code: "M45", loc: "DEHRADUN-262", start: 360, end: 840, next: false, dur: 480, hdTime: 630, hdHrs: 225, fdHrs: 450, inStart: 90, outEnd: 600, type: "MORNING", flex: false, otBefore: 30, otAfter: 30, breaks: []},
+  {code: "M46", loc: "DEHRADUN-C3/1", start: 360, end: 840, next: false, dur: 480, hdTime: 630, hdHrs: 225, fdHrs: 450, inStart: 90, outEnd: 600, type: "MORNING", flex: false, otBefore: 30, otAfter: 30, breaks: []},
+  {code: "N14", loc: "DEHRADUN-262", start: 1260, end: 330, next: true, dur: 480, hdTime: 1380, hdHrs: 210, fdHrs: 450, inStart: 60, outEnd: 600, type: "NIGHT", flex: false, otBefore: 45, otAfter: 45, breaks: [["Dinner", 1380, 1410]]},
+  {code: "N17", loc: "DEHRADUN-262", start: 1200, end: 480, next: true, dur: 720, hdTime: 1380, hdHrs: 330, fdHrs: 690, inStart: 60, outEnd: 120, type: "NIGHT", flex: false, otBefore: 45, otAfter: 45, breaks: []},
+  {code: "N18", loc: "DEHRADUN-262", start: 1260, end: 540, next: true, dur: 690, hdTime: 1380, hdHrs: 340, fdHrs: 680, inStart: 45, outEnd: 90, type: "NIGHT", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 1380, 1410]]},
+  {code: "NS6", loc: "DEHRADUN-262", start: 1320, end: 360, next: true, dur: 480, hdTime: 90, hdHrs: 225, fdHrs: 450, inStart: 90, outEnd: 300, type: "NIGHT", flex: false, otBefore: 30, otAfter: 30, breaks: []},
+  {code: "NS7", loc: "DEHRADUN-C3/1", start: 1320, end: 360, next: true, dur: 480, hdTime: 90, hdHrs: 225, fdHrs: 450, inStart: 90, outEnd: 300, type: "NIGHT", flex: false, otBefore: 30, otAfter: 30, breaks: []},
+  {code: "S3", loc: "DEHRADUN-262", start: 1140, end: 420, next: true, dur: 690, hdTime: 1425, hdHrs: 340, fdHrs: 680, inStart: 60, outEnd: 60, type: "NIGHT", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 1380, 1410]]},
+];
+
+/** HR wage rates (21-12-2026, plant: "hr ne jo diya") — ₹ a month */
+export const WAGE_SEED = [
+  { cat: 'Unskilled', month: 13134 },
+  { cat: 'Semiskilled', month: 13567 },
+  { cat: 'Skilled', month: 13999 },
+  { cat: 'Highly skilled', month: 14727 },
+];
+export const RULE_DEFAULTS = { days: 30, otX: 2, lateCut: 30, lateEx: 10 };
+
+export const hm = (m) => { if (m == null || !Number.isFinite(m)) return '—'; const v = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; };
+export const dur = (m) => (m == null || !Number.isFinite(m) ? '—' : `${Math.floor(Math.abs(m) / 60)}:${String(Math.round(Math.abs(m) % 60)).padStart(2, '0')}`);
+/** '8:30', '08:30:00', '8.30' → 510; '' / 'null' → null */
+export function toMin(v) {
+  const s = String(v ?? '').trim(); if (!s || s === 'null') return null;
+  const m = s.match(/^(\d{1,2})[:.](\d{2})(?::\d{2})?$/); if (!m) return null;
+  const h = Number(m[1]), mi = Number(m[2]); return h < 48 && mi < 60 ? h * 60 + mi : null;
+}
+
+/** the Zeustech "Shift Mapping" CSV → shifts (the columns of its export) */
+export function parseShiftCsv(text) {
+  const lines = String(text || '').split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return [];
+  const head = lines[0].split(',').map((h) => h.trim().toLowerCase());
+  const col = (re) => head.findIndex((h) => re.test(h));
+  const C = { code: col(/^shift code/), loc: col(/^location/), start: col(/^start time/), end: col(/^end time/), next: col(/^ending date/), dur: col(/^duration/),
+    hdTime: col(/^half day time/), hdHrs: col(/^half day hrs/), fdHrs: col(/^full day/), inStart: col(/^punch in start/), outEnd: col(/^punch out end/),
+    type: col(/^shift type/), flex: col(/^flexible/), otBefore: col(/^ot before/), otAfter: col(/^ot after/) };
+  if (C.code < 0 || C.start < 0 || C.end < 0) return [];
+  const B = [['Lunch', col(/^lunch/)], ['Dinner', col(/^dinner/)], ['Break I', col(/^break 1/)], ['Break II', col(/^break 2/)], ['Break III', col(/^break 3/)]];
+  const out = [];
+  for (const l of lines.slice(1)) {
+    const c = l.split(',').map((x) => x.trim()); const g = (k) => (C[k] >= 0 ? c[C[k]] : '');
+    if (!g('code')) continue;
+    const breaks = [];
+    for (const [lab, i] of B) {
+      if (i < 0 || !c[i]) continue;
+      const [a, b] = c[i].split(' - ').map(toMin);
+      if (a != null && b != null && !(a === 0 && b === 0)) breaks.push([lab, a, b]);
+    }
+    out.push({ code: g('code'), loc: g('loc'), start: toMin(g('start')), end: toMin(g('end')), next: g('next') === '1', dur: toMin(g('dur')), hdTime: toMin(g('hdTime')),
+      hdHrs: toMin(g('hdHrs')), fdHrs: toMin(g('fdHrs')), inStart: toMin(g('inStart')), outEnd: toMin(g('outEnd')), type: g('type'), flex: g('flex') === '1',
+      otBefore: toMin(g('otBefore')), otAfter: toMin(g('otAfter')), breaks });
+  }
+  return out.filter((s) => s.start != null && s.end != null);
+}
+
+/** the shift on one time line: start, end (+1 day for a night shift), its breaks on the same line */
+export function shiftLine(s) {
+  const S = s.start, E = s.end + (s.next || s.end <= s.start ? 1440 : 0);
+  const breaks = (s.breaks || []).map(([lab, a, b]) => { let A = a, Bb = b; if (A < S - 120) A += 1440; if (Bb < A) Bb += 1440; return [lab, A, Bb]; });
+  return { S, E, breaks, span: E - S, brk: breaks.reduce((t, [, a, b]) => t + Math.max(0, Math.min(b, E) - Math.max(a, S)), 0) };
+}
+const halfHrs = (min) => Math.floor((min + 15) / 30) / 2;   // to the nearest half hour, as the sheet
+
+/**
+ * one day's punches by a shift → { worked, brk, late, early, status, ot, otBefore, otAfter, steps[] }
+ * inT / outT in minutes (outT null = no punch out); off = a weekly off / holiday (every worked hour is OT)
+ */
+export function evalPunch(s, inT, outT, { off = false, lateCut = RULE_DEFAULTS.lateCut, lateEx = RULE_DEFAULTS.lateEx } = {}) {
+  const L = shiftLine(s); const steps = [];
+  if (inT == null && outT == null) return { status: off ? 'OFF' : 'A-A', worked: 0, ot: 0, steps: [off ? 'No punch on an off day: OFF.' : 'No punch: absent (A-A).'] };
+  if (inT == null) return { status: 'MIS', worked: 0, ot: 0, steps: ['A punch out without a punch in: MIS (miss punch) — the HR corrects it.'] };
+  let i = inT;
+  if (L.E > 1440 && i < L.S - (s.inStart || 0) - 120) i += 1440;   // a night shift's punch after midnight
+  steps.push(`Shift ${s.code}: ${hm(L.S)} – ${hm(L.E)}${L.E > 1440 ? ' (next day)' : ''} · ${dur(L.span)} long${L.brk ? `, less ${dur(L.brk)} of ${L.breaks.map((b) => b[0].toLowerCase()).join(' + ')} = ${dur(L.span - L.brk)}` : ''}.`);
+  const open = L.S - (s.inStart || 0);
+  if (i < open) steps.push(`In ${hm(i)} is before the punch-in window opens (${hm(open)} = start − ${dur(s.inStart)}): the machine may not take it for this shift.`);
+  if (outT == null) return { status: 'MIS', worked: 0, ot: 0, late: Math.max(0, i - L.S), steps: [...steps, `In ${hm(i)}, no punch out: MIS (miss punch) — paid as present until the HR corrects it.`] };
+  let o = outT; while (o <= i) o += 1440;
+  const close = L.E + (s.outEnd || 0);
+  if (o > close) steps.push(`Out ${hm(o)} is after the punch-out window closes (${hm(close)} = end + ${dur(s.outEnd)}).`);
+  const brk = L.breaks.reduce((t, [, a, b]) => t + Math.max(0, Math.min(b, o) - Math.max(a, i)), 0);
+  const worked = o - i - brk;
+  steps.push(`In ${hm(i)}, out ${hm(o)}: ${dur(o - i)} at the plant${brk ? ` − ${dur(brk)} break` : ''} = ${dur(worked)} worked.`);
+  const late = Math.max(0, i - L.S), early = Math.max(0, L.E - o);
+  if (off) {
+    const ot = Math.floor(worked / 30) / 2;
+    steps.push(`Off day: every worked hour is OT, down to the half hour = ${ot} h OT (no day's pay for the off day itself).`);
+    return { status: 'OFF', worked, brk, late, early, ot, otBefore: 0, otAfter: ot, steps };
+  }
+  if (late > lateEx && late <= lateCut) steps.push(`Came ${dur(late)} late: after the ${lateEx}-min late excuse, a late mark only (within ${lateCut} min).`);
+  let status;
+  if (worked < (s.hdHrs || 0)) { status = 'A-A'; steps.push(`Worked ${dur(worked)} < Half day hours ${dur(s.hdHrs)}: absent (A-A).`); }
+  else if (late > lateCut) { status = 'A-P'; steps.push(`Came ${dur(late)} late (more than ${lateCut} min): first half absent, second half present (A-P = ½ day).`); }
+  else if (worked >= (s.fdHrs || 0)) { status = 'P-P'; steps.push(`Worked ${dur(worked)} ≥ Full day hours ${dur(s.fdHrs)}: full day (P-P).`); }
+  else { status = 'P-A'; steps.push(`Worked ${dur(worked)}: ≥ Half day ${dur(s.hdHrs)} but < Full day ${dur(s.fdHrs)} — left early (P-A = ½ day).`); }
+  const after = o - L.E, before = L.S - i;
+  const otAfter = after >= (s.otAfter ?? 45) ? halfHrs(after) : 0;
+  const otBefore = before >= (s.otBefore ?? 45) && i >= open ? halfHrs(before) : 0;
+  if (after > 0) steps.push(after >= (s.otAfter ?? 45) ? `Stayed ${dur(after)} after the end (≥ OT After ${dur(s.otAfter)}): ${otAfter} h OT (to the nearest half hour).` : `Stayed ${dur(after)} after the end: under OT After ${dur(s.otAfter)}, no OT.`);
+  if (otBefore) steps.push(`Came ${dur(before)} before the start (≥ OT Before ${dur(s.otBefore)}): ${otBefore} h OT.`);
+  else if (before >= (s.otBefore ?? 45)) steps.push(`Came ${dur(before)} early, but before the punch-in window — no early OT.`);
+  return { status, worked, brk, late, early, ot: otAfter + otBefore, otBefore, otAfter, steps };
+}
+
+/** HR wages → ₹ a day, an hour, an OT hour */
+export const wageRow = (w, days = RULE_DEFAULTS.days, otX = RULE_DEFAULTS.otX) => {
+  const day = (Number(w.month) || 0) / (days || 30), hr = day / 8;
+  return { ...w, day, hr, otHr: hr * (otX || 2) };
+};
+
+/**
+ * the sheet's day cells of one shift code → how well the rules give its status / OT; a code not in the master is tried at
+ * every half-hour start (8:30 long, lunch 4 h after the start, as A12 / A13 / G19) and the best one is shown as "looks like"
+ * cells: [[in, out, status, ot]] (times 'HH:MM')
+ */
+export function checkCode(cells, shift) {
+  const use = cells.filter((c) => ['P-P', 'P-A', 'A-P'].includes(c[2]) && toMin(c[0]) != null && toMin(c[1]) != null);
+  const score = (s) => { let st = 0, ot = 0; for (const c of use) { const r = evalPunch(s, toMin(c[0]), toMin(c[1])); if (r.status === c[2]) st += 1; if (Math.abs(r.ot - (Number(c[3]) || 0)) < 1e-6) ot += 1; } return { st, ot, n: use.length }; };
+  if (!use.length) return { n: 0 };
+  if (shift) return { ...score(shift), shift, inMaster: true };
+  let best = null;
+  const sample = use.length > 1500 ? use.filter((_, k) => k % Math.ceil(use.length / 1500) === 0) : use;
+  for (let st = 300; st <= 1320; st += 30) {
+    const s = { code: '?', start: st, end: (st + 510) % 1440, next: st + 510 >= 1440, hdHrs: 210, fdHrs: 450, inStart: 90, outEnd: 600, otBefore: 45, otAfter: 45, breaks: [['Lunch', (st + 240) % 1440, (st + 270) % 1440]] };
+    let a = 0; for (const c of sample) { const r = evalPunch(s, toMin(c[0]), toMin(c[1])); if (r.status === c[2]) a += 1; if (Math.abs(r.ot - (Number(c[3]) || 0)) < 1e-6) a += 1; }
+    if (!best || a > best.a) best = { a, s };
+  }
+  return { ...score(best.s), shift: best.s, inMaster: false };
+}

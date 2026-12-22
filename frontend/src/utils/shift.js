@@ -110,12 +110,18 @@ export function hourSpanLabel(shift, h) {
  * Every stop counts — no 22 s limit. first / last = 'YYYY-MM-DD HH:MM:SS'. null when it cannot be worked out.
  */
 export function realCycleSec(shift, first, last, pieces) {
+  const c = realCycleRaw(shift, first, last, pieces);
+  return c == null ? null : Math.round(c * 10) / 10;
+}
+// 22-12-2026 (plant: "actual ct kese verify hoga"): not rounded — several runs are added up from these, then rounded once
+// (rounding each run first moved the card 0.05 s away from the sum done by hand)
+function realCycleRaw(shift, first, last, pieces) {
   const t = (v) => { const m = /(\d{2}):(\d{2}):(\d{2})/.exec(String(v || '')); return m ? Number(m[1]) * 60 + Number(m[2]) + Number(m[3]) / 60 : null; };
   const a = t(first), b = t(last);
   if (a == null || b == null || !(pieces > 1) || b <= a) return null;
   const s = normShift(shift);
   const min = b - a - offMinOf(s, a, b);   // lunch and breaks taken out
-  return min > 0 ? Math.round(((min * 60) / (pieces - 1)) * 10) / 10 : null;
+  return min > 0 ? (min * 60) / (pieces - 1) : null;
 }
 
 /**
@@ -130,10 +136,10 @@ export function runCycleOf(shift, run) {
   if (Array.isArray(run.runs) && run.runs.length > 1) {
     let secs = 0, gaps = 0;
     for (const [first, last, qty] of run.runs) {
-      const c = Number(qty) > 1 ? realCycleSec(shift, first, last, qty) : null;
+      const c = Number(qty) > 1 ? realCycleRaw(shift, first, last, qty) : null;
       if (c != null) { secs += c * (qty - 1); gaps += qty - 1; }
     }
-    if (gaps > 0) return secs / gaps;
+    if (gaps > 0) return Math.round((secs / gaps) * 10) / 10;
   }
   const c = realCycleSec(shift, run.runFirst, run.runLast ?? run.lastScan, run.runQty);
   return c ?? (run.runFirst ? null : run.avgCycle ?? null);

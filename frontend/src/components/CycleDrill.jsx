@@ -11,7 +11,7 @@ import { masterFor } from '../utils/targetMethods';
  * (from its first scan) and shows: the sum (first scan, last scan, time, pieces → cycle), where the time went
  * (at target / slow / small stops / stoppages), 10-minute slots, the longest gaps and every scan with its gap.
  */
-const MAX_HOURS = 8;
+const MAX_HOURS = 16;   // 22-12-2026: a model that runs the whole day (up to 2 shifts) is read whole — the card counts every hour
 const sec = (v) => (v == null ? '—' : v >= 3600 ? `${Math.floor(v / 3600)} h ${Math.round((v % 3600) / 60)} min` : v >= 120 ? `${Math.floor(v / 60)} min ${Math.round(v % 60)} s` : `${ct1(v)} s`);
 const hmToSec = (t) => { const [h, m] = String(t || '').split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 3600 + m * 60 : null; };
 const COL = Object.fromEntries(BANDS.map(([k, , c]) => [k, c]));

@@ -172,12 +172,17 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
     const b = tvBarRef.current; if (!b) return undefined;
     const fit = () => {
       b.style.setProperty('--tvz', '1');
-      for (let k = 0; k < 3; k += 1) {
-        const need = b.scrollWidth, have = b.clientWidth;
-        if (need <= have + 1) break;
-        const z = Number(b.style.getPropertyValue('--tvz')) || 1;
-        b.style.setProperty('--tvz', String(Math.max(0.6, z * ((have - 2) / need))));
-      }
+      // 22-12-2026 (plant: "top bar ka size change ho rha"): sized as if all four lines were in it — a login with two lines
+      // gets the same size of boxes as one with four (the room of the missing chips is counted in). Measured once at zoom 1.
+      const have = b.clientWidth;
+      const sw = b.style.width, sf = b.style.flex;
+      b.style.width = 'max-content'; b.style.flex = 'none';
+      const content = b.offsetWidth;
+      b.style.width = sw; b.style.flex = sf;
+      const chip = b.querySelector('[data-testid=tv-line-chip]')?.closest('button');
+      const nCh = chip ? chip.parentElement.children.length : 4;
+      const need = content + (chip && nCh < 4 ? (4 - nCh) * (chip.offsetWidth + 6) : 0);
+      if (need > have + 1) b.style.setProperty('--tvz', String(Math.max(0.6, (have - 12) / need)));
     };
     fit();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fit()) : null;
@@ -457,7 +462,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         </div>
         {/* 18-12-2026 (plant: "total target aur actual bada bada"): the lines' target so far, the qty made and the achieved % */}
         {/* 18-12-2026 (plant: "Achieved likho, sab barabar space, target actual bada, animated"): four equal boxes, counting up */}
-        <div className="grid shrink-0 gap-2" style={{ gridTemplateColumns: `repeat(${tvPlan != null ? 4 : 3}, minmax(${big ? 'clamp(84px, 6vw, 128px)' : '90px'}, auto))` }} data-testid="tv-totals">
+        <div className="grid shrink-0 gap-2" style={{ marginLeft: big ? 'auto' : undefined, gridTemplateColumns: `repeat(${tvPlan != null ? 4 : 3}, minmax(${big ? 'clamp(84px, 6vw, 128px)' : '90px'}, auto))` }} data-testid="tv-totals">
           {[...(tvPlan != null ? [['Plan', tvPlan, 'tv-total-plan', null]] : []), ['Target', tvTgt, 'tv-total-target', null], ['Actual', grand, 'tv-total-actual', null],
             ['Achieved', tvTgt > 0 ? (grand / tvTgt) * 100 : null, 'tv-total-ach', 'pct']].map(([k, v, id, kind]) => {
             const c = kind === 'pct' && v != null ? (v >= 100 ? '#16A34A' : v >= 85 ? '#D97706' : '#DC2626') : null;
@@ -476,19 +481,21 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           {lines.map((l) => (
             <button type="button" key={l.line} aria-pressed={sel.includes(String(l.line))} disabled={!canToggle} onClick={() => toggleLine(String(l.line))}
               title={!canToggle ? l.name : sel.includes(String(l.line)) ? `Hide ${l.name}` : `Show ${l.name}`}
-              className={`shrink-0 text-left rounded-lg border px-2 py-1 transition ${sel.includes(String(l.line)) ? 'bg-white/[.12] border-white/25 ring-1 ring-sky-300/50' : 'bg-white/[.03] border-white/10 opacity-45 hover:opacity-80'}`} style={{ borderLeft: `4px solid ${COLORS[l.line]}` }}>
+              // 22-12-2026 (plant: "inme box ki formatting ek jese kro"): the line boxes look like the Plan / Target / Actual boxes
+              className={`shrink-0 rounded-xl px-2 py-1 leading-none transition ${sel.includes(String(l.line)) ? '' : 'opacity-45 hover:opacity-80'}`}
+              style={{ background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.22)', minWidth: big ? 'clamp(84px, 6vw, 128px)' : 90 }}>
               {/* 22-12-2026 (plant: "Line wale oval ke just niche qty aaye, har screen pe"): the line's name with its qty right under
                   it (one column, centred), the working hours beside them */}
-              <div className="flex items-center gap-1.5 whitespace-nowrap leading-tight">
-                <div className="flex flex-col items-center" data-testid="tv-line-chip">
-                  <span className="text-fs-12 font-bold text-sky-100">{l.name}</span>
+              <div className="flex flex-col items-center whitespace-nowrap leading-none" data-testid="tv-line-chip">
+                <div className="lp-nopill text-fs-12 font-bold uppercase tracking-wide text-sky-100">{l.name}</div>
+                <div className="flex items-baseline justify-center gap-1.5">
                   {(() => { const old = l.backup && (l.day || String(l.backup.upTo || '').slice(0, 10)) !== data?.today;   // offline, nothing today
-                return <div style={{ fontSize: big ? 'clamp(18px, 1.3vw, 26px)' : 18 }} className={`font-mono tabular-nums font-extrabold leading-tight ${l.ok && !old ? '' : 'text-red-300'}`}>{l.ok && !old ? nf(l.total) : 'offline'}</div>; })()}
-                </div>
+                return <div style={{ fontSize: big ? 'clamp(22px, 1.7vw, 34px)' : 24, lineHeight: 1.1 }} className={`font-mono tabular-nums font-extrabold ${l.ok && !old ? '' : 'text-red-300'}`}>{l.ok && !old ? nf(l.total) : 'offline'}</div>; })()}
                 {/* 18-12-2026 (plant: "box bade karke working hour dikha do"): shift open → close, 30 min less (lunch) */}
                 {(() => { const sh = shiftOf(l.line) || SHIFT_PLANT; const m = (t) => { const x = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return x ? Number(x[1]) * 60 + Number(x[2]) : null; };
                   const a = m(sh.start), b = m(sh.end); if (a == null || b == null || b <= a) return null; const w = (b - a - 30) / 60;
                   return <span data-testid="tv-line-work" className="whitespace-nowrap font-mono font-bold text-sky-100" style={{ fontSize: big ? 'clamp(12px, 0.9vw, 16px)' : 12, opacity: 0.85 }} title={`Working hours: ${sh.start}–${sh.end}, 30 min less`}>{Number.isInteger(w) ? w : w.toFixed(1)} h</span>; })()}
+                </div>
               </div>
               {l.backup && String(l.backup.upTo || '').slice(0, 10) === data?.today && <div className="text-fs-11 font-bold text-red-300 leading-tight">offline{String(l.backup.upTo || '').slice(0, 10) === data?.today ? ` · data ${String(l.backup.upTo).slice(11, 16)}` : ''}</div>}
             </button>

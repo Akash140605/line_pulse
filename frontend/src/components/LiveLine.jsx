@@ -900,7 +900,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
             {/* 30-11-2026: what the bar colours mean, small, beside the legend (the big cards only) */}
             {/* 18-12-2026 (plant: "actual ke colour ki range bhi dikhao"): on every card, the small ones too */}
             {std && <span data-testid="bar-colour-key" className="inline-flex flex-nowrap items-center gap-x-1.5 font-semibold text-slate-300" style={{ fontSize: small ? 10 : 11, textTransform: 'none' }}>
-              {[[ACH_GREEN, '100%+'], [ACH_ORANGE, `${ACH_ORANGE_FROM}–99%`], [ACH_RED, `<${ACH_ORANGE_FROM}%`], [EXTRA_C, 'extra hr'], [PRE_C.bar, 'pre start']].map(([c, t]) => <span key={t} className="inline-flex items-center gap-1 whitespace-nowrap"><i className="inline-block rounded-sm" style={{ width: 8, height: 8, background: c }} aria-hidden />{t}</span>)}
+              {[[ACH_GREEN, '100%+'], [ACH_ORANGE, `${ACH_ORANGE_FROM}–99%`], [ACH_RED, `<${ACH_ORANGE_FROM}%`], [PRE_C.bar, 'Pre start']].map(([c, t]) => <span key={t} className="inline-flex items-center gap-1 whitespace-nowrap"><i className="inline-block rounded-sm" style={{ width: 8, height: 8, background: c }} aria-hidden />{t}</span>)}
             </span>}
             <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: TGTc }} aria-hidden />Target</span>
             {std ? null : std

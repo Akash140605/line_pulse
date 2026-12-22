@@ -194,6 +194,9 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   // 22-12-2026 (plant: "management login pr bhi tv jesa kr do bilkul same"): the TV bar on top and the cards with their heads
   const tvLook = !tv && role === 'management';
   const big = tv || tvLook;
+  // 22-12-2026 (plant: "double double topbar na aaye"): the management TV bar goes INTO the navy page header (one bar, not two)
+  const inHdr = tvLook && wide && !!hdrLive;
+  const wrapBar = (node) => (inHdr ? createPortal(node, hdrLive) : node);
   const isAdmin = ['admin', 'management'].includes(role);
   // 09-12-2026 (plant: "admin ke liye yahan bhi filter do — today, yesterday, date-wise"): the admin can open an earlier day;
   // null = today, live. A day picked is read once (it does not change) and the live update stops until Today again.
@@ -427,6 +430,11 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             <LiveBadge big paused={!live || status !== 'live'} size={16} style={{ height: 40, padding: '0 .7em', fontWeight: 900, letterSpacing: '.05em' }} />
           </span>
         </>, hdrLive)}
+      {inHdr && <style>{`
+        header [aria-label="Server time"], header [data-testid=live-hdr-totals]{display:none!important}
+        #lp-header-live{flex:1 1 auto!important;min-width:0!important;justify-content:flex-end;overflow:hidden}
+        html body:not(#lp-n1):not(#lp-n2) .lp-tvbar.lp-tvbar--hdr{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;min-width:0;flex:1 1 auto;justify-content:flex-start}
+      `}</style>}
       {(tv || tvLook || !headSlot) && <style>{`
         /* 18-12-2026 (plant: "is patti ko Dixon blue background par"): the TV / all-lines bar navy in every TV look, white text */
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar{background:#0B2545!important;border-color:#0B2545!important;box-shadow:0 4px 14px rgba(11,37,69,.25)!important}
@@ -437,9 +445,9 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-linepill.lp-linepill.lp-linepill{background:#fff!important;color:#0B2545!important}
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-linepill2.lp-linepill2::before{background:#fff;color:#0B2545}
       `}</style>}
-      {(tv || tvLook || !headSlot) && <div ref={tvBarRef} className={`lp-tvbar ${phone && !big ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex ${big ? 'flex-nowrap' : 'flex-wrap'} items-center gap-x-4 gap-y-1`}>
+      {(tv || tvLook || !headSlot) && wrapBar(<div ref={tvBarRef} className={`lp-tvbar ${inHdr ? 'lp-tvbar--hdr ' : ''}${phone && !big ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex ${big ? 'flex-nowrap' : 'flex-wrap'} items-center gap-x-4 gap-y-1`}>
         {/* 18-12-2026 (plant: TV login bhi): the title of the screen and a blinking news-style LIVE */}
-        <div className="flex shrink-0 items-center gap-2.5 pr-2" data-testid="tv-live-title">
+        <div className="flex shrink-0 items-center gap-2.5 pr-2" data-testid="tv-live-title" style={inHdr ? { display: 'none' } : undefined}>
           {/* 18-12-2026 (plant: "Dixon MES Assembly bold Dixon blue, Line 1 2 3 4 neeche") */}
           <div className="shrink-0 leading-tight" data-testid="tv-title">
             <div className="lp-nopill whitespace-nowrap font-black" style={{ fontSize: big ? 'clamp(17px, 1.35vw, 26px)' : 19, letterSpacing: '.01em' }}
@@ -504,7 +512,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             <LiveBadge big paused={!live || status !== 'live'} size={big ? 'clamp(15px, 1.15vw, 23px)' : 15} style={{ height: '100%', padding: '0 .6em', fontWeight: 900, letterSpacing: '.06em' }} />
           </span>
         </div>
-      </div>}
+      </div>)}
 
       {err && (
         <div role="alert" className={`flex flex-wrap items-center gap-3 rounded-xl border-2 px-4 py-2.5 text-fs-14 font-semibold break-all ${data ? 'border-slate-200 bg-slate-50 text-slate-900' : 'border-red-200 bg-red-50 text-red-800'}`}>

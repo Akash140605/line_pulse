@@ -1744,8 +1744,8 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             return t ? <span title={`The line's computer is answering slowly or not at all — these numbers are up to ${String(lag.upTo || lag.syncedAt).slice(11, 19)}${lag.syncedAt ? ` (copy of ${String(lag.syncedAt).slice(11, 16)})` : ''}. They update by themselves when the line answers again.`}
               className={`rounded-full bg-amber-500 px-2 py-0.5 ${tv ? 'text-fs-20' : compact ? 'text-fs-12' : 'text-fs-13'} font-extrabold text-white`}>Data till {t}</span> : null;
           })()}
-          {active && compact && <span className="font-mono text-fs-13 font-bold tabular-nums text-sky-100">{updated || '—'}</span>}
-          {active && !compact && (
+          {/* 22-12-2026 (plant: "yeh time hta do tv screen se sb jgh se"): no clock on the line cards — the top corner has it */}
+          {active && !compact && !tv && (
             <div className="flex items-center gap-2" title={`Data refreshes every ${intervalSec} seconds`}>
               <svg width="30" height="30" viewBox="0 0 36 36" className={refreshing ? 'animate-spin' : ''}>
                 <circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.15)" strokeWidth="3.5" />

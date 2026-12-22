@@ -541,13 +541,18 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           const hourTargets = plan?.targets || null;
           // a model without a target also ran in this hour: the hour's target covers only the time of the models with one
           if (hourTarget != null && h != null && plan?.noTarget?.[h]) hourTarget = hourTargets?.[h] ?? null;
+          // 22-12-2026 (plant: "live lines or this hour target me change kyu h, line 2 4 me"): This hour = the hour's bar target — every
+          // model of the hour by its own share and cycle — not the whole hour at the running model's cycle (lines that change model)
+          else if (h != null && hourTargets?.[h] != null) hourTarget = Math.round(Number(hourTargets[h]));
           // UPPH so far: the shift hours only (pieces made before / after the shift have no target and no planned hours)
           let upph = null;
           // manpower: the day's Morning entry of the line; the frozen head count only when the admin switched the freeze on
           const entMp = Number(daySetups?.[`${focusDay}|${l.line}`]?.mp);
           const frz = frozenOf(costCfg, l.line);
           const hasEnt = Number.isFinite(entMp) && entMp > 0;
-          const fmp = (tv || isAdmin) && !l.backup ? (frz || (hasEnt ? entMp : stdMpOf(costCfg, l.line))) : null;   // 18-12-2026: the TV login too (plant)   // no Morning entry yet today: the standard manpower
+          // 22-12-2026 (plant: "manpower manual wali aaye tv screen pr"): the Morning entry (manual) first; the frozen head count, then the
+          // standard, only when the line has no Morning entry for the day
+          const fmp = (tv || isAdmin) && !l.backup ? (hasEnt ? entMp : (frz || stdMpOf(costCfg, l.line))) : null;   // 18-12-2026: the TV login too (plant)   // no Morning entry yet today: the standard manpower
           if (!tv && isAdmin && !l.backup && !fmp) upph = { none: true };   // no Morning entry yet today: say so instead of a number
           if (fmp && ls.shift && hourTargets) {
             const sh = shiftHours(ls.shift); const endH = tMin != null ? Math.floor(tMin / 60) : 99;
@@ -562,7 +567,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
               secs += Math.max(0, (workSecInHour(ls.shift, hh, tMin != null && hh === endH ? tMin : null) || 0) - (fm != null && fm > hh * 60 ? workSecInHour(ls.shift, hh, fm) || 0 : 0));
             }
             const u = upphNow({ made, target, hours: secs / 3600, mp: fmp, rate: mhRate });
-            if (u) upph = { ...u, mp: fmp, frozen: !!frz, stdUsed: !frz && !hasEnt, made, target: Math.round(target), hours: secs / 3600, rate: mhRate };
+            if (u) upph = { ...u, mp: fmp, manual: hasEnt, frozen: !hasEnt && !!frz, stdUsed: !frz && !hasEnt, made, target: Math.round(target), hours: secs / 3600, rate: mhRate };
           }
           phoneRows.push({ line: l.line, name: l.name, color: COLORS[l.line], offline: !!l.backup, made: l.total, target: hourTargets ? Object.values(hourTargets).reduce((a, b) => a + (Number(b) || 0), 0) : null,
             hourMade: hq, hourTarget, model: l.running?.model || l.model, company: l.company || l.running?.company });

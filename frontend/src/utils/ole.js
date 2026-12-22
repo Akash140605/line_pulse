@@ -65,7 +65,7 @@ export function normEntry(e) {
     if (d > 0) o.dismantle = d;
     return o;
   };
-  const rows = (v, k) => (Array.isArray(v) ? v : []).map((r) => { const n = Math.max(0, Number(r[k]) || 0); return { ...(k === 'qty' ? { station: r.station || '' } : {}), model: r.model || '', reason: r.reason || '', dept: r.dept || '', [k]: n, ...(r.owner ? { owner: r.owner } : {}), ...(r.part ? { part: r.part } : {}), ...(k === 'qty' ? qx(r, n) : {}) }; }).filter((r) => r[k] > 0);
+  const rows = (v, k) => (Array.isArray(v) ? v : []).map((r) => { const n = Math.max(0, Number(r[k]) || 0); return { ...(k === 'qty' ? { station: r.station || '' } : {}), ...(r.type === 'perf' ? { type: 'perf' } : {}), model: r.model || '', reason: r.reason || '', dept: r.dept || '', [k]: n, ...(r.owner ? { owner: r.owner } : {}), ...(r.part ? { part: r.part } : {}), ...(k === 'qty' ? qx(r, n) : {}) }; }).filter((r) => r[k] > 0);
   const stops = Array.isArray(x.stops) ? rows(x.stops, 'min') : (Number(x.stopMin) > 0 ? [{ model: '', reason: x.reason || '', dept: '', min: Number(x.stopMin) }] : []);
   const rejects = Array.isArray(x.rejects) ? rows(x.rejects, 'qty') : (Number(x.rejects) > 0 ? [{ model: '', reason: '', dept: '', qty: Number(x.rejects) }] : []);
   const rework = Array.isArray(x.rework) ? rows(x.rework, 'qty') : (Number(x.rework) > 0 ? [{ model: '', reason: '', dept: '', qty: Number(x.rework) }] : []);

@@ -53,6 +53,16 @@ const OLE_KINDS = ['stop', 'loss', 'reject', 'rework'];
 const OLE_QCATS = ['Production', 'Assy', 'Part', 'Process', 'Moulding', 'Kitting Store', 'Plastic Store', 'Sub Assy', 'Printing'];   // category of a rejection / rework row (20-11-2026)
 /** KPI entry fields (SAWM KPI report) and their upper limit */
 const OLE_KPI_FIELDS = ['osd' => 1e9, 'bom' => 1e6, 'otPlan' => 1e5, 'otUnplan' => 1e5, 'wo7' => 1e7, 'trc3' => 1e9, 'wip7' => 1e9, 'dismantle' => 1e5];
+/** 22-12-2026 (plant: "performance loss ka bhi option do … performance loss wale reason bhrne ka option aaye"): the reasons of a
+ *  performance loss (the line ran, but slower than the model's std) — a list of its own, edited with the others */
+const OLE_DEFAULT_PERF = [
+    ['reason' => 'Slow cycle time (below std)', 'dept' => 'Prod'], ['reason' => 'Manpower shortage', 'dept' => 'Prod'],
+    ['reason' => 'New / untrained operator', 'dept' => 'Prod'], ['reason' => 'Line balancing issue', 'dept' => 'Engineering'],
+    ['reason' => 'Minor stoppages (under 5 min)', 'dept' => 'Prod'], ['reason' => 'Material feeding delay', 'dept' => 'Kitting Store'],
+    ['reason' => 'Model change ramp-up', 'dept' => 'Prod'], ['reason' => 'Quality check / on-line rework', 'dept' => 'Quality'],
+    ['reason' => 'Tool / fixture / jig problem', 'dept' => 'Maint'], ['reason' => 'Conveyor speed low', 'dept' => 'Maint'],
+    ['reason' => 'Process / method issue', 'dept' => 'Engineering'],
+];
 const OLE_DEFAULT_REASONS = [
     'stop' => [ // planned stoppage
         ['reason' => 'Tea break', 'dept' => 'Prod'], ['reason' => 'Meeting / training', 'dept' => 'Prod'],
@@ -164,6 +174,7 @@ function ole_reasons(): array
     $st = !empty($r['station']) && is_array($r['station']) ? array_values($r['station']) : OLE_DEFAULT_STATIONS;
     $out['station'] = array_values(array_filter(array_map(fn($x) => ole_clean_station((array)$x), $st)));
     $out['quality'] = ole_clean_quality((array)($r['quality'] ?? []));
+    $out['perf'] = !empty($r['perf']) && is_array($r['perf']) ? array_values($r['perf']) : OLE_DEFAULT_PERF;   // 22-12-2026
     return $out;
 }
 
@@ -230,6 +241,19 @@ function ole_clean_reasons(array $in): array
         $out['station'] = $rows;
     }
     $out['quality'] = isset($in['quality']) ? ole_clean_quality((array)$in['quality']) : ole_reasons()['quality'];
+    // 22-12-2026: performance-loss reasons — kept as they are when an older screen does not send them
+    if (!isset($in['perf'])) $out['perf'] = ole_reasons()['perf'];
+    else {
+        $seen = []; $rows = [];
+        foreach ((array)$in['perf'] as $r) {
+            $reason = ole_txt($r['reason'] ?? '', 60); $dept = ole_txt($r['dept'] ?? '', 40); $owner = ole_txt($r['owner'] ?? '', 60);
+            if ($reason === '' || isset($seen[strtolower($reason)])) continue;
+            $seen[strtolower($reason)] = true;
+            $rows[] = ['reason' => $reason, 'dept' => $dept !== '' ? $dept : 'Not set', 'owner' => $owner];
+            if (count($rows) >= 80) break;
+        }
+        $out['perf'] = $rows ?: OLE_DEFAULT_PERF;
+    }
     return $out;
 }
 
@@ -331,11 +355,15 @@ function ole_clean(array $e, array $reasons): array
         foreach ((array)($r['aliases'] ?? []) as $a) $stations[strtolower((string)$a)] ??= (string)$r['reason'];   // an old name → the station now
     }
     $rows = function (string $field, string $kind, string $numKey, int $max) use ($e, $reasons, $stations) {
-        $dept = [];
-        foreach ($reasons[$kind] as $r) $dept[strtolower($r['reason'])] = [$r['reason'], $r['dept'], (string)($r['owner'] ?? '')];
+        $deptAll = []; $perfDept = [];
+        foreach ($reasons[$kind] as $r) $deptAll[strtolower($r['reason'])] = [$r['reason'], $r['dept'], (string)($r['owner'] ?? '')];
+        foreach (($reasons['perf'] ?? []) as $r) $perfDept[strtolower($r['reason'])] = [$r['reason'], $r['dept'], (string)($r['owner'] ?? '')];
         $out = [];
         foreach ((array)($e[$field] ?? []) as $r) {
             $r = (array)$r;
+            // 22-12-2026: a performance-loss row (losses only) takes its reason from the performance list
+            $perf = $field === 'losses' && ($r['type'] ?? '') === 'perf';
+            $dept = $perf ? $perfDept : $deptAll;
             $v = $r[$numKey] ?? null;
             if ($v === null || $v === '' || (string)$v === '0') continue;
             $n = filter_var($v, FILTER_VALIDATE_INT);
@@ -351,6 +379,7 @@ function ole_clean(array $e, array $reasons): array
                 $dp = ole_txt($r['dept'] ?? '', 40); $dp = $dp !== '' ? $dp : 'Not set'; $own = ''; $manual = true;
             }
             $row = ['model' => ole_txt($r['model'] ?? '', 80), 'reason' => $reason, 'dept' => $dp, $numKey => $n];
+            if ($perf) $row['type'] = 'perf';
             if ($manual) $row['manual'] = true;
             if ($own !== '') $row['owner'] = $own;                                    // owner of the reason (HPR "Owner")
             $part = ole_txt($r['part'] ?? '', 60);

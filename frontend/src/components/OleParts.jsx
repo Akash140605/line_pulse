@@ -41,17 +41,27 @@ export const DEFAULT_QUALITY = { fpyTarget: 96.7, rtyTarget: rtyOfTargets(STAGE_
 /** the stage's target (0 … 1): the admin's stage target, else the default */
 export const stageTgt = (qs, i) => (Number(qs?.stageTargets?.[i]) || STAGE_TARGETS[i] || qs?.fpyTarget || 96.7) / 100;
 let CUR_STATIONS = [];
+export const PERF_REASONS = [
+  { reason: 'Slow cycle time (below std)', dept: 'Prod' }, { reason: 'Manpower shortage', dept: 'Prod' },
+  { reason: 'New / untrained operator', dept: 'Prod' }, { reason: 'Line balancing issue', dept: 'Engineering' },
+  { reason: 'Minor stoppages (under 5 min)', dept: 'Prod' }, { reason: 'Material feeding delay', dept: 'Kitting Store' },
+  { reason: 'Model change ramp-up', dept: 'Prod' }, { reason: 'Quality check / on-line rework', dept: 'Quality' },
+  { reason: 'Tool / fixture / jig problem', dept: 'Maint' }, { reason: 'Conveyor speed low', dept: 'Maint' },
+  { reason: 'Process / method issue', dept: 'Engineering' },
+];
 export const normReasons = (r) => {
   const out = Object.fromEntries(['stop', 'loss', 'reject', 'rework', 'station'].map((k) => [k, Array.isArray(r?.[k]) && r[k].length ? r[k]
     : DEFAULT_REASONS[k].map(([reason, dept, owner]) => ({ reason, dept, ...(k === 'station' ? { code: DEFAULT_CODES[reason]?.[0] || '', type: DEFAULT_CODES[reason]?.[1] || 'inline' } : { owner: owner || '' }) }))]));
   for (const k of ['stop', 'loss', 'reject', 'rework']) out[k] = out[k].map((x) => ({ ...x, owner: x.owner || '' }));   // owner of the reason (HPR "Owner")
   out.station = out.station.map(normStation);
   out.quality = { ...DEFAULT_QUALITY, ...(r?.quality || {}) };
+  // 22-12-2026: the reasons of a performance loss (line ran slower than the std) — the server's list, else these
+  out.perf = (Array.isArray(r?.perf) && r.perf.length ? r.perf : PERF_REASONS).map((x) => ({ reason: x.reason, dept: x.dept || 'Not set', owner: x.owner || '' }));
   CUR_STATIONS = out.station;
   setOleStations(out.station);
   return out;
 };
-export const deptOf = (reasons, kind, reason) => reasons[kind].find((x) => x.reason === reason)?.dept || '';
+export const deptOf = (reasons, kind, reason) => (reasons[kind] || []).find((x) => x.reason === reason)?.dept || '';
 export const ownerOf = (reasons, kind, reason) => reasons[kind].find((x) => x.reason === reason)?.owner || '';
 export const STATUS_TEXT = { pending: 'RCA pending', submitted: 'RCA submitted', closed: 'Closed' };
 export const STATUS_CLS = { pending: 'bg-white text-slate-700 ring-1 ring-slate-300', submitted: 'bg-sky-100 text-sky-900', closed: 'bg-slate-800 text-white' };

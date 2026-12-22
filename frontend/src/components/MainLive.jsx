@@ -393,15 +393,20 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             const G = [...g.values()];
             if (!G.length) return null;
             const one = G.length === 1;
+            // 22-12-2026 (plant: "isko sahi se dikhao"): a small table — line(s) · open–close · working hours, in straight columns
+            const hrsOf = (o) => (Number.isInteger(o.w) ? o.w : o.w.toFixed(1));
+            const fs = G.length > 2 ? 12 : 13, lh = G.length > 2 ? 14 : G.length > 1 ? 18 : 20;
             return (
-              <span data-testid="hdr-line-shift" className="inline-flex flex-col justify-center whitespace-nowrap rounded-md px-2 leading-none" style={{ height: 44, gap: one ? 3 : 1, background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.25)', borderLeft: '4px solid #93C5FD', color: '#fff' }}
-                title={G.map((o) => `${o.ls.map((l) => l.name).join(', ')}: shift ${o.k}, ${Number.isInteger(o.w) ? o.w : o.w.toFixed(1)} working hours (30 min lunch less)`).join('\n')}>
-                {one && <span className="text-fs-11 font-bold" style={{ color: '#BFD3EE' }}>All lines · shift · {Number.isInteger(G[0].w) ? G[0].w : G[0].w.toFixed(1)} h</span>}
+              <span data-testid="hdr-line-shift" className="whitespace-nowrap rounded-lg" style={{ display: 'inline-grid', gridTemplateColumns: 'auto auto auto', alignItems: 'center', alignContent: 'center', columnGap: 8, height: 46, padding: '0 10px', background: 'rgba(255,255,255,.10)', border: '1px solid rgba(255,255,255,.30)', color: '#fff' }}
+                title={G.map((o) => `${o.ls.map((l) => l.name).join(', ')}: shift ${o.k}, ${hrsOf(o)} working hours (30 min lunch less)`).join('\n')}>
                 {G.map((o) => {
-                  const who = o.ls.map((l) => l.name.replace(/^Line\s*/i, 'L')).join(',');
-                  const hrs = Number.isInteger(o.w) ? o.w : o.w.toFixed(1);
-                  return one ? <span key={o.k} className="font-mono text-fs-13 font-bold">{o.k}</span> : (
-                    <span key={o.k} className="font-mono font-bold" style={{ fontSize: G.length > 2 ? 11 : 12, lineHeight: G.length > 2 ? '13px' : '16px' }}><span style={{ color: '#BFD3EE' }}>{who}</span> {o.k} <span style={{ color: '#BFD3EE' }}>{hrs}h</span></span>);
+                  const who = one && lines.length > 1 ? 'All lines' : o.ls.map((l) => l.name.replace(/^Line\s*/i, 'L')).join(' · ');
+                  return (
+                    <React.Fragment key={o.k}>
+                      <span className="font-extrabold" style={{ fontSize: fs - 1, lineHeight: `${lh}px`, color: '#BFD3EE' }}>{who}</span>
+                      <span className="font-mono font-extrabold" style={{ fontSize: fs, lineHeight: `${lh}px` }}>{o.k}</span>
+                      <span className="font-mono font-bold" style={{ fontSize: fs - 1, lineHeight: `${lh}px`, color: '#FDE68A', textAlign: 'right' }}>{hrsOf(o)} h</span>
+                    </React.Fragment>);
                 })}
               </span>);
           })()}

@@ -983,8 +983,21 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
   const pickLossModel = (i, model) => edit((x) => ({ ...x, losses: x.losses.map((row, j) => {
     if (j !== i) return row;
     const left = model ? leftOf(model, i) : null;
+    if (row.type === 'perf') return { ...row, model, auto: false, min: left > 0 ? String(left) : '' };   // 22-12-2026: performance loss = what the model lost against its std
     return { ...row, model, auto: false, min: (row.min === '' || row.min == null) && left > 0 ? String(left) : row.min };
   }) }));
+  // 22-12-2026 (plant: "performance loss ka bhi option do … agr Performance loss to hme time nhi, bs us hour ka performance loss fill
+  // kr de … performance loss wale reason"): a loss row is a Breakdown (time, reason, department as before) or a Performance loss —
+  // its minutes are the model's time lost against its std in this hour (from the scans), its reason from the performance list
+  const setLossType = (i, type) => edit((x) => ({ ...x, losses: x.losses.map((row, j) => {
+    if (j !== i || (row.type === 'perf') === (type === 'perf')) return row;
+    if (type === 'perf') { const left = row.model ? leftOf(row.model, i) : null; return { ...row, type: 'perf', reason: '', manual: false, dept: '', auto: false, min: left > 0 ? String(left) : '' }; }
+    const { type: _t, ...rest } = row; return { ...rest, reason: '', manual: false, dept: '', min: '' };
+  }) }));
+  const addPerf = () => edit((x) => {
+    const model = topModel(); const left = model ? leftOf(model) : null;
+    return { ...x, losses: [...x.losses, { type: 'perf', model, reason: '', min: left > 0 ? String(left) : '' }] };
+  });
   // every model with time left: its row gets the minutes (a new row when it has none without minutes)
   const fillAll = () => edit((x) => {
     let losses = [...x.losses];
@@ -1091,7 +1104,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
     if (noStation) { setErr('Choose the quality station (LQC, FQC, leak test …) of every rejection / rework row.'); return; }
     if (['rejects', 'rework'].some((key) => f[key].some((row) => Number(row.qty) > 0 && !String(row.dept || '').trim() && (row.manual || !qDept(key, row))))) { setErr('Choose the department of every rejection / rework row.'); return; }   // 07-12-2026
     if (['rejects', 'rework'].some((key) => f[key].some((row) => Number(row.dismantle) > Number(row.qty)))) { setErr('Dismantled qty cannot be more than the rejected / reworked qty of the row.'); return; }
-    const pick = (key, num) => f[key].filter((row) => Number(row[num]) > 0).map((row) => ({ ...(num === 'qty' ? { station: row.station || '' } : {}), model: row.model, reason: row.manual ? row.reason.trim() : row.reason, ...(row.manual ? { dept: String(row.dept || '').trim() } : num === 'qty' ? { dept: String(row.dept || '').trim() || qDept(key, row) } : String(row.dept || '').trim() ? { dept: String(row.dept).trim() } : {}),   /* 07-12-2026: a department changed on a loss row is sent too */ [num]: Number(row[num]), ...(key === 'losses' && String(row.part || '').trim() ? { part: String(row.part).trim() } : {}),
+    const pick = (key, num) => f[key].filter((row) => Number(row[num]) > 0).map((row) => ({ ...(num === 'qty' ? { station: row.station || '' } : {}), ...(key === 'losses' && row.type === 'perf' ? { type: 'perf' } : {}), model: row.model, reason: row.manual ? row.reason.trim() : row.reason, ...(row.manual ? { dept: String(row.dept || '').trim() } : num === 'qty' ? { dept: String(row.dept || '').trim() || qDept(key, row) } : String(row.dept || '').trim() ? { dept: String(row.dept).trim() } : {}),   /* 07-12-2026: a department changed on a loss row is sent too */ [num]: Number(row[num]), ...(key === 'losses' && String(row.part || '').trim() ? { part: String(row.part).trim() } : {}),
       // 20-11-2026: quality row — category, root cause, action, pieces dismantled
       ...(num === 'qty' ? { ...(row.cat ? { cat: row.cat } : {}), ...(String(row.cause || '').trim() ? { cause: String(row.cause).trim() } : {}), ...(String(row.action || '').trim() ? { action: String(row.action).trim() } : {}), ...(row.brand ? { brand: row.brand } : {}), ...(Number(row.dismantle) > 0 ? { dismantle: Math.min(Number(row.qty), Math.round(Number(row.dismantle))) } : {}) } : {}) }));
     setBusy(true);
@@ -1170,6 +1183,13 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
               ));
             })()}
           </div>}
+          {key === 'losses' && !idle && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <button type="button" data-testid="add-perf" onClick={addPerf} title="A performance loss: the line ran, but slower than the model's std — its minutes come from the scans"
+                className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-fs-14 font-bold text-amber-900 hover:border-amber-500 active:scale-95">+ Performance loss</button>
+              <span className="text-fs-12 text-slate-500">no time to fill — the hour's loss against the std of the model is taken from the scans</span>
+            </div>
+          )}
           {key === 'losses' && mt && <LostVsStd mt={mt} leftOf={leftOf} fillAll={fillAll} scanFail={scanFail} autoRows={autoRows} />}
           {key === 'losses' && idle && !r.extra && limit > 0 && (() => {
             // no model ran in this hour: the whole run time is lost — show it and fill it with one tap
@@ -1195,7 +1215,9 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
               </div>}
               <div className={station || key === 'losses' ? 'lp-qcards' : 'divide-y divide-slate-100'}>
                 {f[key].map((row, i) => {
-                  const masterDept = row.reason ? (station ? qDept(key, row) : deptOf(reasons, kind, row.reason)) || '' : '';
+                  const perf = key === 'losses' && row.type === 'perf';   // 22-12-2026: a performance-loss row
+                  const rk = perf ? 'perf' : kind;   // its reason list
+                  const masterDept = row.reason ? (station ? qDept(key, row) : deptOf(reasons, rk, row.reason)) || '' : '';
                   // 07-12-2026: rework / rejection as a card — every field with its label, in the order they are filled
                   const card = station || key === 'losses';   // 07-12-2026: loss rows as cards too (same layout as the Quality entry)
                   const F = (a, l, req, node, extra = null) => (card ? <div className="lp-qf" data-a={a}><span className="lp-qf-l"><span>{l}{req && <b aria-hidden> *</b>}</span>{extra}</span>{node}</div> : node);
@@ -1215,6 +1237,13 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                       <div className="lp-qcard-head">
                         <span className="lp-qcard-no" aria-hidden>{i + 1}</span>
                         <span className="lp-qcard-title">{title} {i + 1}</span>
+                        {key === 'losses' && (
+                          <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label={`${title} ${i + 1} type`} data-testid="loss-type">
+                            {[['bd', 'Breakdown'], ['perf', 'Performance loss']].map(([k, l]) => { const on = (row.type === 'perf' ? 'perf' : 'bd') === k; return (
+                              <button key={k} type="button" aria-pressed={on} onClick={() => setLossType(i, k)} className="px-2 py-0.5 text-fs-12 font-bold"
+                                style={on ? { background: k === 'perf' ? '#B45309' : '#B91C1C', color: '#fff' } : { background: '#fff', color: '#475569' }}>{l}</button>); })}
+                          </span>
+                        )}
                         <span className="lp-qcard-sum">{[row.model, row.reason, Number(row[num]) > 0 ? `${row[num]} ${unit}` : ''].filter(Boolean).join(' · ') || 'New entry'}</span>
                         <span className={`lp-qcard-st ${need.length ? 'is-todo' : 'is-ok'}`} title={need.length ? `Still to fill: ${need.join(', ')}` : 'All required fields filled'}>{need.length ? `${need.length} to fill` : '✓ Ready'}</span>
                         <button type="button" onClick={() => delRow(key, i)} aria-label={`Remove ${title} ${i + 1}`} title="Remove this entry" className="lp-qcard-del"><Trash2 size={16} /></button>
@@ -1251,9 +1280,9 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                         // a mouse / touch opens the reason list in the side drawer (the keyboard keeps the plain list)
                         onMouseDown={(e) => {
                           e.preventDefault();
-                          const list = station ? defectsAt(kind, row.station) : reasons[kind];
-                          const recent = withRecent(list, recentOf(recentScope(kind, L.line, station ? row.station : ''))).recent;
-                          setRp({ title: `${title} ${i + 1} — ${station ? 'defect' : 'reason'}`, sub: station ? shortSt(row.station) : `${L.name} · ${p2(r.hour)}:00`, list, recent, grouped: !station && kind === 'loss', now: row.reason, newLabel: !freeOf(station) ? null : station ? 'Write a new defect…' : 'Write a new reason…',
+                          const list = station ? defectsAt(kind, row.station) : reasons[rk];
+                          const recent = withRecent(list, recentOf(recentScope(rk, L.line, station ? row.station : ''))).recent;
+                          setRp({ title: `${title} ${i + 1} — ${station ? 'defect' : 'reason'}`, sub: station ? shortSt(row.station) : `${L.name} · ${p2(r.hour)}:00`, list, recent, grouped: !station && kind === 'loss' && !perf, now: row.reason, newLabel: !freeOf(station) ? null : station ? 'Write a new defect…' : 'Write a new reason…',
                             pick: (v, item) => (v === '__new' ? edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: '', dept: '' } : o)) }))
                               : item?.manual ? edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: v, dept: item.dept || '' } : o)) }))
                                 : setRow(key, i, 'reason', v)) });
@@ -1261,14 +1290,20 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                         onChange={(e) => (e.target.value === '__new' ? edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: '', dept: '' } : o)) })) : setRow(key, i, 'reason', e.target.value))}
                         className={`${cell} col-span-4 sm:col-span-1 ${Number(row[num]) > 0 && !row.reason ? 'border-red-400' : ''}`}>
                         <option value="">{station ? 'Defect…' : 'Reason…'}</option>
-                        {station || kind !== 'loss' ? (station ? defectsAt(kind, row.station) : reasons[kind]).map((x) => <option key={x.reason} value={x.reason}>{x.dept ? `${x.reason} — ${x.dept}` : x.reason}</option>)
+                        {station || kind !== 'loss' || perf ? (station ? defectsAt(kind, row.station) : reasons[rk]).map((x) => <option key={x.reason} value={x.reason}>{x.dept ? `${x.reason} — ${x.dept}` : x.reason}</option>)
                           // the long loss list (the HPR reasons) grouped by department
                           : [...new Set(reasons.loss.map((x) => x.dept))].map((dp) => <optgroup key={dp} label={dp}>{reasons.loss.filter((x) => x.dept === dp).map((x) => <option key={x.reason} value={x.reason}>{x.dept ? `${x.reason} — ${x.dept}` : x.reason}</option>)}</optgroup>)}
-                        {row.reason && !(station ? defectsAt(kind, row.station) : reasons[kind]).some((x) => x.reason === row.reason) && <option value={row.reason}>{row.reason}</option>}
+                        {row.reason && !(station ? defectsAt(kind, row.station) : reasons[rk]).some((x) => x.reason === row.reason) && <option value={row.reason}>{row.reason}</option>}
                         {freeOf(station) && <option value="__new">✎ {station ? 'Write a new defect…' : 'Write a new reason…'}</option>}
                       </select>
                       ), newDef)}
-                      {card ? F('qt', station ? 'Qty' : 'Minutes', true, (
+                      {perf ? F('qt', 'Performance loss', true, (
+                        <div data-testid="perf-min" className="flex h-11 items-center gap-2 rounded-md border px-3" style={{ borderColor: '#FCD34D', background: '#FFFBEB' }}
+                          title="The model's time lost against its std in this hour (from the scans) — not typed">
+                          <b className="font-mono text-fs-18" style={{ color: Number(row.min) > 0 ? '#92400E' : '#15803D' }}>{Number(row.min) > 0 ? `${row.min} min` : '0 min'}</b>
+                          <span className="text-fs-12 text-slate-600">{!row.model ? 'choose the model' : Number(row.min) > 0 ? 'from the scans' : 'no performance loss left for this model'}</span>
+                        </div>
+                      )) : card ? F('qt', station ? 'Qty' : 'Minutes', true, (
                         <div className="lp-qstep">
                           <button type="button" aria-label={`${title} ${i + 1}: one ${station ? 'piece' : 'minute'} less`} disabled={!(Number(row[num]) > 0)} onClick={() => setRow(key, i, num, String(Math.max(0, (Number(row[num]) || 0) - 1)))}>−</button>
                           {numInput}
@@ -1530,6 +1565,7 @@ export function ReasonsEditor({ reasons, onSaved, startOpen = false }) {
   const [open, setOpen] = useState(startOpen);
   const [r, setR] = useState(reasons);
   const [msg, setMsg] = useState('');
+  const EK = [...KINDS, { kind: 'perf', title: 'Performance loss' }];   // 22-12-2026: the performance-loss reasons too
   useEffect(() => setR(reasons), [reasons]);
   const set = (k, i, f, v) => setR((x) => ({ ...x, [k]: x[k].map((row, j) => (j === i ? { ...row, [f]: v } : row)) }));
   const save = async () => { setMsg(''); try { const j = await api.saveOleReasons(r); setMsg('Saved.'); onSaved(j?.reasons || r); } catch (x) { setMsg(`Could not save: ${x.message}`); } };
@@ -1538,9 +1574,9 @@ export function ReasonsEditor({ reasons, onSaved, startOpen = false }) {
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2 text-left text-fs-16 font-bold text-slate-900"><ListChecks size={18} aria-hidden /> Reasons and responsible departments <span className="ml-auto text-fs-13 font-semibold text-sky-700">{open ? 'Close' : 'Change'}</span></button>
       {open && (
         <>
-          <datalist id="ole-depts">{[...new Set([...DEPTS, ...KINDS.flatMap(({ kind }) => (r[kind] || []).map((x) => x.dept))].filter(Boolean))].map((d) => <option key={d} value={d} />)}</datalist>
+          <datalist id="ole-depts">{[...new Set([...DEPTS, ...EK.flatMap(({ kind }) => (r[kind] || []).map((x) => x.dept))].filter(Boolean))].map((d) => <option key={d} value={d} />)}</datalist>
           <div className="mt-3 grid gap-4 xl:grid-cols-2">
-            {KINDS.map(({ kind, title }) => (
+            {EK.map(({ kind, title }) => (
               <div key={kind} aria-label={`${title} reasons`} role="group" className={kind === 'loss' ? 'xl:col-span-2' : ''}>
                 <div className="text-fs-13 font-extrabold text-slate-800">{title} <span className="font-semibold text-slate-500">· {r[kind].length} reasons · department · owner</span></div>
                 <div className={`mt-1 grid gap-1.5 ${kind === 'loss' ? 'xl:grid-cols-2 xl:gap-x-4' : ''}`}>

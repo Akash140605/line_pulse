@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { liveTitle, LiveBadge, HeaderTotalChip } from './LiveBanner';
+import { liveTitle, HeaderTotalChip } from './LiveBanner';
 import { createPortal } from 'react-dom';
 import { RefreshCw, Search } from 'lucide-react';
 import { PALETTE_EVENT } from './CommandPalette';
@@ -150,7 +150,7 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
           {/* 17-12-2026 (plant: "under development andar top par likho"): pages still being built carry a tag beside the title */}
           <div className="flex min-w-0 items-center gap-2">
             <h1 className={`lp-top-title ${isLive ? 'shrink-0 whitespace-nowrap' : 'truncate'} text-fs-18 font-bold text-dixon-ink`} title={name} style={isLive ? { fontSize: 'clamp(15px, 1.3vw, 20px)' } : undefined}>{isLive ? 'Dixon MES Assembly' : base === 'Plant Efficiency' && plants.length === 1 ? <><span style={{ marginRight: 14 }}>{plants[0]}</span>Plant Efficiency (PE) — Assembly Lines</> : name}</h1>
-            {isLive && <LiveBadge size={12} />}
+            {/* 22-12-2026: the LIVE now sits in the live page's own row (every login), beside the shifts */}
             {(devOn || DEV_TITLES.has(base.trim().toLowerCase())) && <span data-testid="dev-tag" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
           </div>
           {isLive ? <div className="mt-0.5 hidden min-w-0 items-center gap-2 sm:flex" data-testid="live-hdr-sub"><span className="whitespace-nowrap text-fs-13 font-bold text-white">{name.replace(/^Dixon MES Assembly /, '')}</span></div> : (
@@ -165,6 +165,8 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
         </div>
         {/* 18-12-2026 (plant: "target actual bilkul center mein bada bada"): the live totals in the middle of the bar */}
         {isLive && <div className="hidden min-w-0 flex-1 justify-center sm:flex" data-testid="live-hdr-totals"><HeaderTotalChip /></div>}
+        {/* 22-12-2026 (plant: "management login pr shift time … live bhi lga do"): the live page puts its lines' shifts and LIVE here */}
+        {isLive && <div id="lp-header-live" className="hidden shrink-0 items-center gap-1.5 sm:flex" />}
         <div className="flex shrink-0 items-center gap-2">
           {/* 25-11-2026: go to any page by name (Ctrl+K) */}
           <button type="button" data-testid="palette-open" onClick={() => { try { window.dispatchEvent(new Event(PALETTE_EVENT)); } catch { /* old browser */ } }} title="Go to a page (Ctrl+K)" aria-label="Go to a page (Ctrl+K)"

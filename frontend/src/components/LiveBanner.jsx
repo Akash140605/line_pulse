@@ -39,10 +39,10 @@ function ensureCss() {
 }
 
 /** the blinking red LIVE badge (grey "Paused" when the live update is paused) */
-export function LiveBadge({ paused = false, size = 12 }) {
+export function LiveBadge({ paused = false, size = 12, style = null }) {
   ensureCss();
   return (
-    <span className={`lp-newslive ${paused ? 'lp-paused' : ''}`} style={{ fontSize: size }} data-testid="news-live" role="status" aria-label={paused ? 'Paused' : 'Live'}>
+    <span className={`lp-newslive ${paused ? 'lp-paused' : ''}`} style={{ fontSize: size, ...(style || {}) }} data-testid="news-live" role="status" aria-label={paused ? 'Paused' : 'Live'}>
       <i aria-hidden />{paused ? 'Paused' : 'Live'}
     </span>
   );

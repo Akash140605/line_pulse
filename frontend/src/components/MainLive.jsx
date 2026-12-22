@@ -155,6 +155,8 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   const [tvTot, setTvTot] = useState(null);
   const tvTgt = tvTot?.t ?? null, tvPlan = tvTot?.p ?? null;   // 18-12-2026: the lines' target so far (the sum of their cards' Today target)
   const headSlot = useHeaderSlot();   // the light filter row of the page header (wide screens)
+  const [hdrLive, setHdrLive] = useState(null);   // 22-12-2026: the navy bar's spot for the shifts and LIVE (Header.jsx #lp-header-live)
+  useEffect(() => { setHdrLive(document.getElementById('lp-header-live')); }, []);
   const wide = useMediaQuery('(min-width: 1024px)');
   const phone = useMediaQuery('(max-width: 767px)');   // 12-12-2026: the app-like line cards on a phone   // big screens: the short management card (same as TV), phones: stacked card
   const [data, setData] = useState(null);
@@ -359,8 +361,29 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             return <span data-testid="live-day-hour" className="whitespace-nowrap text-fs-13 font-semibold text-slate-600">{fmtDate(data.focus)} · Hour {p(h)}–{p(h + 1)}</span>; })()}
           {oldDay && !pickDay && <span className="rounded bg-amber-500 px-2 py-0.5 text-fs-12 font-extrabold text-white" role="note">No scans today ({fmtDate(data?.today)})</span>}
           {canPick && <DayPick day={pickDay} setDay={setPickDay} />}
-          {/* 18-12-2026 (plant): the green Live / pause button is gone — the header's blinking LIVE says it */}
         </div>, headSlot)}
+      {/* 22-12-2026 (plant: "management login krne pr details missing hai jese shift time … live bhi lga do"): every line's shift
+          (open – close, working hours less lunch) and the LIVE in the navy bar, as the TV bar shows them — every login */}
+      {!tv && hdrLive && createPortal(
+        <>
+          {(() => {   // lines on the same shift share one chip (most days all four: one chip)
+            const m = (t) => { const x = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return x ? Number(x[1]) * 60 + Number(x[2]) : null; };
+            const g = new Map();
+            for (const l of lines) { const sh = shiftOf(l.line) || SHIFT_PLANT; const a2 = m(sh.start), b2 = m(sh.end); if (a2 == null || b2 == null || b2 <= a2) continue; const k = `${String(sh.start).slice(0, 5)}–${String(sh.end).slice(0, 5)}`; const o = g.get(k) || { k, w: (b2 - a2 - 30) / 60, ls: [] }; o.ls.push(l); g.set(k, o); }
+            return [...g.values()].map((o) => {
+              const who = o.ls.length === lines.length && lines.length > 1 ? 'All lines' : o.ls.map((l) => l.name.replace(/^Line\s*/i, 'L')).join(', ');
+              const hrs = Number.isInteger(o.w) ? o.w : o.w.toFixed(1);
+              return (
+                <span key={o.k} data-testid="hdr-line-shift" className="inline-flex flex-col justify-center whitespace-nowrap rounded-md px-2 leading-tight" style={{ height: 40, background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.25)', borderLeft: `4px solid ${o.ls.length === 1 ? COLORS[o.ls[0].line] : '#93C5FD'}`, color: '#fff' }} title={`${o.ls.map((l) => l.name).join(', ')}: shift ${o.k}, ${hrs} working hours (30 min lunch less)`}>
+                  <span className="text-fs-11 font-bold" style={{ color: '#BFD3EE' }}>{who} · shift · {hrs} h</span>
+                  <span className="font-mono text-fs-13 font-bold">{o.k}</span>
+                </span>);
+            });
+          })()}
+          <span role="button" tabIndex={0} onClick={() => setLive((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter') setLive((v) => !v); }} title={live ? 'Live — click to pause' : 'Paused — click to resume'} style={{ cursor: 'pointer', display: 'flex' }} data-testid="hdr-live">
+            <LiveBadge paused={!live || status !== 'live'} size={16} style={{ height: 40, padding: '0 .7em', borderRadius: 8, fontWeight: 900, letterSpacing: '.05em' }} />
+          </span>
+        </>, hdrLive)}
       {(tv || !headSlot) && <style>{`
         /* 18-12-2026 (plant: "is patti ko Dixon blue background par"): the TV / all-lines bar navy in every TV look, white text */
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar{background:#0B2545!important;border-color:#0B2545!important;box-shadow:0 4px 14px rgba(11,37,69,.25)!important}
@@ -372,9 +395,9 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
       `}</style>}
       {(tv || !headSlot) && <div className={`lp-tvbar ${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex ${tv ? 'flex-nowrap' : 'flex-wrap'} items-center gap-x-4 gap-y-1`}>
         {/* 18-12-2026 (plant: TV login bhi): the title of the screen and a blinking news-style LIVE */}
-        <div className="flex min-w-0 items-center gap-2.5 pr-2" data-testid="tv-live-title">
+        <div className="flex shrink-0 items-center gap-2.5 pr-2" data-testid="tv-live-title">
           {/* 18-12-2026 (plant: "Dixon MES Assembly bold Dixon blue, Line 1 2 3 4 neeche") */}
-          <div className="min-w-0 leading-tight" data-testid="tv-title">
+          <div className="shrink-0 leading-tight" data-testid="tv-title">
             <div className="lp-nopill whitespace-nowrap font-black" style={{ fontSize: tv ? 'clamp(17px, 1.35vw, 26px)' : 19, letterSpacing: '.01em' }}
               >Dixon MES Assembly</div>
             <div className="lp-tvbar-dim whitespace-nowrap font-bold text-sky-100" style={{ fontSize: tv ? 'clamp(12px, 0.9vw, 17px)' : 13 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS).replace(/^Dixon MES Assembly /, '')}</div>
@@ -382,7 +405,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         </div>
         {/* 18-12-2026 (plant: "total target aur actual bada bada"): the lines' target so far, the qty made and the achieved % */}
         {/* 18-12-2026 (plant: "Achieved likho, sab barabar space, target actual bada, animated"): four equal boxes, counting up */}
-        <div className="grid shrink-0 gap-2" style={{ gridTemplateColumns: `repeat(${tvPlan != null ? 4 : 3}, minmax(${tv ? 'clamp(96px, 7.2vw, 150px)' : '96px'}, 1fr))` }} data-testid="tv-totals">
+        <div className="grid shrink-0 gap-2" style={{ gridTemplateColumns: `repeat(${tvPlan != null ? 4 : 3}, minmax(${tv ? 'clamp(84px, 6vw, 128px)' : '90px'}, auto))` }} data-testid="tv-totals">
           {[...(tvPlan != null ? [['Plan', tvPlan, 'tv-total-plan', null]] : []), ['Target', tvTgt, 'tv-total-target', null], ['Actual', grand, 'tv-total-actual', null],
             ['Achieved', tvTgt > 0 ? (grand / tvTgt) * 100 : null, 'tv-total-ach', 'pct']].map(([k, v, id, kind]) => {
             const c = kind === 'pct' && v != null ? (v >= 100 ? '#16A34A' : v >= 85 ? '#D97706' : '#DC2626') : null;
@@ -401,7 +424,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           {lines.map((l) => (
             <button type="button" key={l.line} aria-pressed={sel.includes(String(l.line))} disabled={!canToggle} onClick={() => toggleLine(String(l.line))}
               title={!canToggle ? l.name : sel.includes(String(l.line)) ? `Hide ${l.name}` : `Show ${l.name}`}
-              className={`shrink-0 text-left rounded-lg border px-3 py-1 transition ${sel.includes(String(l.line)) ? 'bg-white/[.12] border-white/25 ring-1 ring-sky-300/50' : 'bg-white/[.03] border-white/10 opacity-45 hover:opacity-80'}`} style={{ borderLeft: `4px solid ${COLORS[l.line]}` }}>
+              className={`shrink-0 text-left rounded-lg border px-2.5 py-1 transition ${sel.includes(String(l.line)) ? 'bg-white/[.12] border-white/25 ring-1 ring-sky-300/50' : 'bg-white/[.03] border-white/10 opacity-45 hover:opacity-80'}`} style={{ borderLeft: `4px solid ${COLORS[l.line]}` }}>
               <div className="flex items-center gap-2 whitespace-nowrap leading-tight"><span className="text-fs-12 font-bold text-sky-100">{l.name}</span>
                 {/* 18-12-2026 (plant: "box bade karke working hour dikha do"): shift open → close, 30 min less (lunch) */}
                 {(() => { const sh = shiftOf(l.line) || SHIFT_PLANT; const m = (t) => { const x = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return x ? Number(x[1]) * 60 + Number(x[2]) : null; };
@@ -417,14 +440,16 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             <button type="button" onClick={showAll} className="self-center rounded-lg border border-white/25 px-2.5 py-1 text-fs-12 font-bold text-sky-100 hover:bg-white/10">Show all</button>
           )}
         </div>
-        <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
-          {/* 18-12-2026 (plant: "hare wale Live hata do, laal LIVE right corner mein") */}
-          <div className="text-right leading-tight">
-            <div className="whitespace-nowrap text-fs-12 font-bold text-sky-100">Day {fmtDate(data?.focus)}</div>
+        {/* 22-12-2026 (plant: "right corner pr sirf LIVE aaye pure top ki height me, uske left me date"): the day on the left, a LIVE
+            as tall as the bar in the corner */}
+        <div className="ml-auto flex shrink-0 gap-3" style={{ alignSelf: 'stretch', alignItems: 'stretch' }} data-testid="tv-corner">
+          <div className="flex flex-col items-end justify-center text-right leading-tight">
+            <div className="lp-tvbar-dim whitespace-nowrap font-bold uppercase tracking-wide text-sky-100" style={{ fontSize: tv ? 'clamp(11px, 0.8vw, 15px)' : 11 }}>{oldDay ? 'Day' : 'Today'}</div>
+            <div className="whitespace-nowrap font-mono font-extrabold tabular-nums" style={{ fontSize: tv ? 'clamp(14px, 1.05vw, 21px)' : 15 }} data-testid="tv-day">{fmtDate(data?.focus)}</div>
             {oldDay && <div className="mt-0.5 rounded bg-amber-500 px-2 py-0.5 text-fs-12 font-extrabold text-white" role="note">No scans today ({fmtDate(data?.today)})</div>}
           </div>
-          <span role="button" tabIndex={0} onClick={() => setLive((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter') setLive((v) => !v); }} title={live ? 'Live — click to pause' : 'Paused — click to resume'} style={{ cursor: 'pointer' }}>
-            <LiveBadge paused={!live || status !== 'live'} size={tv ? 18 : 13} />
+          <span role="button" tabIndex={0} onClick={() => setLive((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter') setLive((v) => !v); }} title={live ? 'Live — click to pause' : 'Paused — click to resume'} style={{ cursor: 'pointer', display: 'flex', alignItems: 'stretch' }}>
+            <LiveBadge paused={!live || status !== 'live'} size={tv ? 'clamp(15px, 1.15vw, 23px)' : 15} style={{ height: '100%', padding: '0 .6em', borderRadius: 12, fontWeight: 900, letterSpacing: '.06em' }} />
           </span>
         </div>
       </div>}

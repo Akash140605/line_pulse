@@ -10,6 +10,26 @@
  *   A-A       = worked under Half day hours · MIS = a punch in without a punch out
  */
 export const SHIFT_SEED = [
+  // DEHRADUN-C8 (22-12-2026, the plant's second Shift Mapping export — the codes of the attendance sheet: G84, C82, C86 …)
+  {code: "AF8", loc: "DEHRADUN-C8", start: 840, end: 1320, next: false, dur: 480, hdTime: 1110, hdHrs: 225, fdHrs: 450, inStart: 90, outEnd: 600, type: "AFTERNOON", flex: false, otBefore: 30, otAfter: 30, breaks: []},
+  {code: "C81", loc: "DEHRADUN-C8", start: 420, end: 930, next: false, dur: 480, hdTime: 660, hdHrs: 210, fdHrs: 450, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 660, 690]]},
+  {code: "C82", loc: "DEHRADUN-C8", start: 480, end: 990, next: false, dur: 480, hdTime: 660, hdHrs: 210, fdHrs: 450, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 660, 690]]},
+  {code: "C83", loc: "DEHRADUN-C8", start: 420, end: 1140, next: false, dur: 690, hdTime: 660, hdHrs: 340, fdHrs: 680, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 660, 690]]},
+  {code: "C86", loc: "DEHRADUN-C8", start: 1200, end: 270, next: true, dur: 480, hdTime: 1425, hdHrs: 210, fdHrs: 450, inStart: 60, outEnd: 240, type: "NIGHT", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 1380, 1410]]},
+  {code: "C88", loc: "DEHRADUN-C8", start: 1140, end: 420, next: true, dur: 690, hdTime: 1425, hdHrs: 340, fdHrs: 680, inStart: 60, outEnd: 60, type: "NIGHT", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 1380, 1410]]},
+  {code: "C90", loc: "DEHRADUN-C8", start: 480, end: 1200, next: false, dur: 690, hdTime: 660, hdHrs: 340, fdHrs: 680, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 720, 750]]},
+  {code: "G101", loc: "DEHRADUN-C8", start: 360, end: 870, next: false, dur: 480, hdTime: 600, hdHrs: 225, fdHrs: 450, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 60, otAfter: 60, breaks: []},
+  {code: "G102", loc: "DEHRADUN-C8", start: 660, end: 1170, next: false, dur: 480, hdTime: 885, hdHrs: 240, fdHrs: 450, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 60, otAfter: 60, breaks: []},
+  {code: "G103", loc: "DEHRADUN-C8", start: 840, end: 1350, next: false, dur: 480, hdTime: 1065, hdHrs: 225, fdHrs: 450, inStart: 30, outEnd: 600, type: "AFTERNOON", flex: false, otBefore: 60, otAfter: 60, breaks: []},
+  {code: "G84", loc: "DEHRADUN-C8", start: 540, end: 1050, next: false, dur: 480, hdTime: 780, hdHrs: 210, fdHrs: 450, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 780, 810]]},
+  {code: "G85", loc: "DEHRADUN-C8", start: 540, end: 1260, next: false, dur: 690, hdTime: 780, hdHrs: 340, fdHrs: 680, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 780, 810]]},
+  {code: "M47", loc: "DEHRADUN-C8", start: 360, end: 840, next: false, dur: 480, hdTime: 630, hdHrs: 225, fdHrs: 450, inStart: 90, outEnd: 600, type: "MORNING", flex: false, otBefore: 30, otAfter: 30, breaks: []},
+  {code: "N87", loc: "DEHRADUN-C8", start: 1260, end: 330, next: true, dur: 480, hdTime: 1380, hdHrs: 210, fdHrs: 450, inStart: 60, outEnd: 600, type: "NIGHT", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 1380, 1410]]},
+  {code: "N91", loc: "DEHRADUN-C8", start: 1140, end: 210, next: true, dur: 480, hdTime: 1320, hdHrs: 225, fdHrs: 420, inStart: 45, outEnd: 300, type: "NIGHT", flex: false, otBefore: 30, otAfter: 45, breaks: [["Lunch", 1380, 1410]]},
+  {code: "N92", loc: "DEHRADUN-C8", start: 1200, end: 480, next: true, dur: 720, hdTime: 1380, hdHrs: 330, fdHrs: 690, inStart: 60, outEnd: 120, type: "NIGHT", flex: false, otBefore: 45, otAfter: 45, breaks: []},
+  {code: "N93", loc: "DEHRADUN-C8", start: 1260, end: 540, next: true, dur: 690, hdTime: 1380, hdHrs: 340, fdHrs: 680, inStart: 45, outEnd: 90, type: "NIGHT", flex: false, otBefore: 45, otAfter: 45, breaks: []},
+  {code: "NS8", loc: "DEHRADUN-C8", start: 1320, end: 360, next: true, dur: 480, hdTime: 90, hdHrs: 225, fdHrs: 450, inStart: 90, outEnd: 300, type: "NIGHT", flex: false, otBefore: 30, otAfter: 30, breaks: []},
+  // DEHRADUN-262 / C3
   {code: "A12", loc: "DEHRADUN-262", start: 420, end: 930, next: false, dur: 480, hdTime: 660, hdHrs: 210, fdHrs: 450, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 660, 690]]},
   {code: "A13", loc: "DEHRADUN-262", start: 480, end: 990, next: false, dur: 480, hdTime: 660, hdHrs: 210, fdHrs: 450, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 720, 750]]},
   {code: "A18", loc: "DEHRADUN-262", start: 420, end: 1140, next: false, dur: 690, hdTime: 660, hdHrs: 340, fdHrs: 680, inStart: 30, outEnd: 600, type: "MORNING", flex: false, otBefore: 45, otAfter: 45, breaks: [["Lunch", 660, 690]]},
@@ -120,10 +140,10 @@ export function evalPunch(s, inT, outT, { off = false, lateCut = RULE_DEFAULTS.l
   else { status = 'P-A'; steps.push(`Worked ${dur(worked)}: ≥ Half day ${dur(s.hdHrs)} but < Full day ${dur(s.fdHrs)} — left early (P-A = ½ day).`); }
   const after = o - L.E, before = L.S - i;
   const otAfter = after >= (s.otAfter ?? 45) ? halfHrs(after) : 0;
-  const otBefore = before >= (s.otBefore ?? 45) && i >= open ? halfHrs(before) : 0;
+  // OT before: the sheet never pays coming early (NS8: in 21:30 for 22:00 with OT Before 0:30 → 0 OT on every day), so it is shown, not counted
+  const otBefore = 0;
   if (after > 0) steps.push(after >= (s.otAfter ?? 45) ? `Stayed ${dur(after)} after the end (≥ OT After ${dur(s.otAfter)}): ${otAfter} h OT (to the nearest half hour).` : `Stayed ${dur(after)} after the end: under OT After ${dur(s.otAfter)}, no OT.`);
-  if (otBefore) steps.push(`Came ${dur(before)} before the start (≥ OT Before ${dur(s.otBefore)}): ${otBefore} h OT.`);
-  else if (before >= (s.otBefore ?? 45)) steps.push(`Came ${dur(before)} early, but before the punch-in window — no early OT.`);
+  if (before >= (s.otBefore ?? 45)) steps.push(`Came ${dur(before)} before the start: the sheet pays no OT for coming early.`);
   return { status, worked, brk, late, early, ot: otAfter + otBefore, otBefore, otAfter, steps };
 }
 

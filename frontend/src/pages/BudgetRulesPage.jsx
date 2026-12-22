@@ -61,9 +61,9 @@ export default function BudgetRulesPage() {
   const [file, setFile] = useState('Shift_Mapping (Zeustech) · built in');
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState('');
-  const [code, setCode] = useState('A13');
+  const [code, setCode] = useState('G84');   // the shift most of the C8 sheet works
   const [q, setQ] = useState('');
-  const [pin, setPin] = useState('07:55');
+  const [pin, setPin] = useState('08:50');
   const [pout, setPout] = useState('18:20');
   const [off, setOff] = useState(false);
   const lateCut = RULE_DEFAULTS.lateCut, lateEx = RULE_DEFAULTS.lateEx;
@@ -198,7 +198,7 @@ export default function BudgetRulesPage() {
               <li><b>Worked time</b> = out − in{s.breaks?.length ? `, less ${s.breaks.map(([l, a, b]) => `${l.toLowerCase()} ${hm(a)}–${hm(b)}`).join(', ')}` : ''}.</li>
               <li><b>Full day (P-P)</b>: worked ≥ {dur(s.fdHrs)} and came within {lateCut} min of the start (up to {lateEx} min is excused; {lateEx}–{lateCut} min is a late mark only).</li>
               <li><b>Half day</b>: worked ≥ {dur(s.hdHrs)} — <b>P-A</b> when the person left early, <b>A-P</b> when they came more than {lateCut} min late. Under {dur(s.hdHrs)} = <b>A-A</b>.</li>
-              <li><b>OT</b>: only once the person stays {dur(s.otAfter)} or more after {hm(s.end)}; then all the time after the end counts, to the nearest half hour (stays 1:10 → 1 h, 1:20 → 1.5 h). Coming {dur(s.otBefore)} early would count too, but the punch-in window opens only {dur(s.inStart)} before{(s.inStart || 0) < (s.otBefore || 0) ? ', so early OT does not happen on this shift' : ''}.</li>
+              <li><b>OT</b>: only once the person stays {dur(s.otAfter)} or more after {hm(s.end)}; then all the time after the end counts, to the nearest half hour (stays 1:10 → 1 h, 1:20 → 1.5 h). Coming early is not OT (the sheet never pays it).</li>
               <li><b>Off day / holiday</b>: no day's pay; every worked hour is OT, down to the half hour.</li>
               <li><b>Miss punch (MIS)</b>: in without out — counted present till HR corrects it.</li>
               <li><b>Pay</b>: P-P = 1 day, P-A / A-P = ½ day, A-A = 0, + OT hours × OT rate ({wOf('Unskilled').cat}: {inr(wOf('Unskilled').day)} a day, {inr(wOf('Unskilled').otHr)} an OT hour).</li>

@@ -4,8 +4,8 @@ import { SHIFT_SEED, evalPunch, parseShiftCsv, toMin, wageRow, checkCode } from 
 const A13 = SHIFT_SEED.find((s) => s.code === 'A13');
 const t = toMin;
 describe('shift rules (21-12-2026)', () => {
-  it('the built-in master: 20 shifts, A13 as the Zeustech screen', () => {
-    expect(SHIFT_SEED.length).toBe(20);
+  it('the built-in master: 38 shifts, A13 as the Zeustech screen', () => {
+    expect(SHIFT_SEED.length).toBe(38);   // 18 of C8 + 20 of 262 / C3
     expect(A13).toMatchObject({ start: 480, end: 990, hdHrs: 210, fdHrs: 450, inStart: 30, outEnd: 600, otBefore: 45, otAfter: 45, hdTime: 660 });
     expect(A13.breaks).toEqual([['Lunch', 720, 750]]);
     expect(SHIFT_SEED.find((s) => s.code === 'N14').breaks.map((b) => b[0])).toEqual(['Dinner']);

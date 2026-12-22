@@ -31,7 +31,8 @@ const td = 'border-b border-slate-100 px-2 py-1.5';
 const pct = (v, d = 1) => (v == null ? '—' : `${fx(v, d)}%`);
 const hh = (min) => (min == null ? '—' : `${(Math.round(min / 0.6) / 100).toFixed(2)} h`);   // 01-12-2026: rounded as Plant Efficiency rounds (10.45 h → 10.5 h)
 // under an hour in minutes (a slow model loses minutes, not hours)
-const dur = (min) => (min == null ? '—' : min < 60 ? `${Math.round(min)} min` : `${(min / 60).toFixed(2)} h`);
+// 22-12-2026 (plant: "isko sahi kro, . ke bad one digit"): under an hour in minutes with one decimal (0.7 min, not 0 min); an hour or more in hours, one decimal
+const dur = (min) => (min == null ? '—' : min < 60 ? `${(Math.round(min * 10) / 10).toFixed(1)} min` : `${(min / 60).toFixed(1)} h`);
 const sec = (s) => (s == null ? '—' : `${ct1(s)}s`);   // 01-12-2026: always one digit after the point (24.0s)
 const signed = (v) => (v == null ? '—' : v > 0 ? `+${nf(v)}` : v < 0 ? `−${nf(-v)}` : '0');   // 27-11-2026: + / − (colour shows excess / short)
 const LineName = ({ l }) => <span className="lp-linepill whitespace-nowrap font-bold">Line {l}</span>;   // 18-12-2026 (plant: "C8 hatao, oval mein")

@@ -509,7 +509,21 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             phoneRows.push({ line: l.line, name: l.name, color: COLORS[l.line], offline: true });
             return <div key={l.line} className={`min-h-0 h-full ${span}`}><OfflineToday l={l} tv={tv} accent={COLORS[l.line]} noPlan={!!(showNoPlan && planDay && asmRead === planDay && !(asmPlan && dayPlanOf({ rows: asmPlan.rows, line: l.line, made: 0, shift: SHIFT_PLANT, nowMin: null })))} /></div>;
           }
-          const h = l.lastHour;
+          // 22-12-2026 (plant: "yeh lunch wala dekho, gadbad ho rha"): during lunch an hour that has only lunch scans so far (a line that
+          // scanned a few pieces in the lunch break) is not "this hour" yet — the last worked hour stays this hour until the lunch ends,
+          // as on a line with no lunch scans (its 13:30 part, empty, showed 0 / 0 in the table)
+          const h = (() => {
+            const h0 = l.lastHour; if (h0 == null || l.backup) return h0;
+            const d0 = data.focus; if (d0 !== data.today) return h0;
+            const sh0 = shiftOf(l.line); if (!sh0) return h0;
+            const n0 = serverNow(); const nowM = n0.getHours() * 60 + n0.getMinutes();
+            if (Math.floor(nowM / 60) !== h0 || (workSecInHour(sh0, h0, nowM) || 0) > 0) return h0;
+            const q0 = Number(l.hours.find((x) => x.hour === h0)?.quantity) || 0;
+            const lq0 = lunchQ[l.line]?.day === d0 ? Number(lunchQ[l.line].hours?.[String(h0)]) || 0 : 0;
+            if (q0 - lq0 > 0) return h0;
+            const prev = l.hours.filter((x) => x.hour < h0 && Number(x.quantity) > 0).map((x) => x.hour);
+            return prev.length ? Math.max(...prev) : h0;
+          })();
           // 01-12-2026 (plant): a line that made nothing yet today — "now" for its hour chart is the plant's hour (the other
           // lines'), so the hours still to come stay empty (it showed 0 over every hour up to 20:00)
           const hBars = h ?? (() => { const hs = lines.filter((x) => x.ok && x.lastHour != null).map((x) => x.lastHour); return hs.length ? Math.max(...hs) : null; })();

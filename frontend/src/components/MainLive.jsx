@@ -420,19 +420,24 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             );
           })}
         </div>
-        <div className={`flex ${tv ? "flex-nowrap" : "flex-wrap"} gap-2`}>
+        <div className={`flex ${tv ? "flex-nowrap gap-1.5" : "flex-wrap gap-2"}`}>
           {lines.map((l) => (
             <button type="button" key={l.line} aria-pressed={sel.includes(String(l.line))} disabled={!canToggle} onClick={() => toggleLine(String(l.line))}
               title={!canToggle ? l.name : sel.includes(String(l.line)) ? `Hide ${l.name}` : `Show ${l.name}`}
-              className={`shrink-0 text-left rounded-lg border px-2.5 py-1 transition ${sel.includes(String(l.line)) ? 'bg-white/[.12] border-white/25 ring-1 ring-sky-300/50' : 'bg-white/[.03] border-white/10 opacity-45 hover:opacity-80'}`} style={{ borderLeft: `4px solid ${COLORS[l.line]}` }}>
-              <div className="flex items-center gap-2 whitespace-nowrap leading-tight"><span className="text-fs-12 font-bold text-sky-100">{l.name}</span>
+              className={`shrink-0 text-left rounded-lg border px-2 py-1 transition ${sel.includes(String(l.line)) ? 'bg-white/[.12] border-white/25 ring-1 ring-sky-300/50' : 'bg-white/[.03] border-white/10 opacity-45 hover:opacity-80'}`} style={{ borderLeft: `4px solid ${COLORS[l.line]}` }}>
+              {/* 22-12-2026 (plant: "Line wale oval ke just niche qty aaye, har screen pe"): the line's name with its qty right under
+                  it (one column, centred), the working hours beside them */}
+              <div className="flex items-center gap-1.5 whitespace-nowrap leading-tight">
+                <div className="flex flex-col items-center" data-testid="tv-line-chip">
+                  <span className="text-fs-12 font-bold text-sky-100">{l.name}</span>
+                  {(() => { const old = l.backup && (l.day || String(l.backup.upTo || '').slice(0, 10)) !== data?.today;   // offline, nothing today
+                return <div style={{ fontSize: tv ? 'clamp(18px, 1.3vw, 26px)' : 18 }} className={`font-mono tabular-nums font-extrabold leading-tight ${l.ok && !old ? '' : 'text-red-300'}`}>{l.ok && !old ? nf(l.total) : 'offline'}</div>; })()}
+                </div>
                 {/* 18-12-2026 (plant: "box bade karke working hour dikha do"): shift open → close, 30 min less (lunch) */}
                 {(() => { const sh = shiftOf(l.line) || SHIFT_PLANT; const m = (t) => { const x = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return x ? Number(x[1]) * 60 + Number(x[2]) : null; };
                   const a = m(sh.start), b = m(sh.end); if (a == null || b == null || b <= a) return null; const w = (b - a - 30) / 60;
                   return <span data-testid="tv-line-work" className="whitespace-nowrap font-mono font-bold text-sky-100" style={{ fontSize: tv ? 'clamp(12px, 0.9vw, 16px)' : 12, opacity: 0.85 }} title={`Working hours: ${sh.start}–${sh.end}, 30 min less`}>{Number.isInteger(w) ? w : w.toFixed(1)} h</span>; })()}
               </div>
-              {(() => { const old = l.backup && (l.day || String(l.backup.upTo || '').slice(0, 10)) !== data?.today;   // offline, nothing today
-                return <div style={{ fontSize: tv ? 'clamp(18px, 1.3vw, 26px)' : 18 }} className={`font-mono tabular-nums font-extrabold leading-tight ${l.ok && !old ? '' : 'text-red-300'}`}>{l.ok && !old ? nf(l.total) : 'offline'}</div>; })()}
               {l.backup && String(l.backup.upTo || '').slice(0, 10) === data?.today && <div className="text-fs-11 font-bold text-red-300 leading-tight">offline{String(l.backup.upTo || '').slice(0, 10) === data?.today ? ` · data ${String(l.backup.upTo).slice(11, 16)}` : ''}</div>}
             </button>
           ))}
@@ -442,7 +447,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         </div>
         {/* 22-12-2026 (plant: "right corner pr sirf LIVE aaye pure top ki height me, uske left me date"): the day on the left, a LIVE
             as tall as the bar in the corner */}
-        <div className="ml-auto flex shrink-0 gap-3" style={{ alignSelf: 'stretch', alignItems: 'stretch' }} data-testid="tv-corner">
+        <div className="ml-auto flex shrink-0 gap-2" style={{ alignSelf: 'stretch', alignItems: 'stretch' }} data-testid="tv-corner">
           <div className="flex flex-col items-end justify-center text-right leading-tight">
             <div className="lp-tvbar-dim whitespace-nowrap font-bold uppercase tracking-wide text-sky-100" style={{ fontSize: tv ? 'clamp(11px, 0.8vw, 15px)' : 11 }}>{oldDay ? 'Day' : 'Today'}</div>
             <div className="whitespace-nowrap font-mono font-extrabold tabular-nums" style={{ fontSize: tv ? 'clamp(14px, 1.05vw, 21px)' : 15 }} data-testid="tv-day">{fmtDate(data?.focus)}</div>

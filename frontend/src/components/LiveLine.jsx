@@ -1715,7 +1715,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
         <div className="min-w-0 flex flex-1 flex-nowrap items-center gap-x-3 gap-y-0.5">
           <h2 className={`${compact ? 'text-lg' : tv ? 'text-fs-42 leading-none' : 'text-xl sm:text-2xl'} shrink-0 font-extrabold tracking-tight leading-tight`}>{title}</h2>
           <p className={`${compact ? 'text-fs-13' : tv ? 'text-fs-24 font-semibold' : 'text-fs-16'} min-w-0 truncate text-sky-100 font-medium`}>
-            {fmtDate(focusDate)} · {hourLabel ? `Hour ${hourLabel}` : 'No production hour'}{shiftText ? <span data-testid="card-shift" className="font-bold"> · Shift {shiftText}</span> : null}{model && !tv && !wall ? ` · ${company ? `${company} · ` : ''}${model}` : ''}
+            {/* 22-12-2026 (plant: "har line ke aage date bar bar hta do, top pr ek jgh aa rhy"): the date only on a past day */}{oldDay || pickedDay ? `${fmtDate(focusDate)} · ` : ''}{hourLabel ? `Hour ${hourLabel}` : 'No production hour'}{shiftText ? <span data-testid="card-shift" className="font-bold"> · Shift {shiftText}</span> : null}{model && !tv && !wall ? ` · ${company ? `${company} · ` : ''}${model}` : ''}
           </p>
           {offline && (
             <p role="status" className={`${compact ? 'text-fs-12' : tv ? 'text-fs-20 mt-1' : 'text-fs-13 mt-0.5'} font-bold text-slate-300 truncate`}>
@@ -1727,7 +1727,8 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
           {/* 18-12-2026 (plant: "single line par bhi LIVE, TV aur normal ek jaisa"): one line shown big — the same blinking LIVE */}
           {!wall && !compact && !oldDay && !offline && active && !paused && liveState !== 'stop' && <LiveBadge size={tv ? 20 : 13} />}
           <span className={`inline-flex items-center gap-1.5 rounded-full ${tv ? 'px-4 py-1.5 text-fs-24' : `px-2.5 py-0.5 ${compact ? 'text-fs-12' : 'text-fs-13'}`} font-extrabold ${liveState ? '' : status[1]}`} style={liveState ? ST_STYLE[liveState] : undefined} data-testid="line-state" data-state={liveState || undefined}
-            ref={(el) => { if (!el) return; if (liveState) { el.style.setProperty('background', ST_STYLE[liveState].background, 'important'); el.style.setProperty('color', '#fff', 'important'); } else { el.style.removeProperty('background'); el.style.removeProperty('color'); } }}>
+            ref={(el) => { if (!el) return; el.style.setProperty('border-radius', '9999px', 'important');   /* 22-12-2026 (plant: "running rectangle me ho rha, curve kro") */
+              if (liveState) { el.style.setProperty('background', ST_STYLE[liveState].background, 'important'); el.style.setProperty('color', '#fff', 'important'); } else { el.style.removeProperty('background'); el.style.removeProperty('color'); } }}>
             <span className={`${tv ? 'h-3.5 w-3.5' : 'h-2 w-2'} rounded-full ${liveState ? `${liveState === 'stop' ? '' : 'animate-pulse'}` : offline ? 'bg-white animate-pulse' : active ? 'bg-sky-400 animate-pulse' : 'bg-slate-400'}`} style={liveState ? { background: '#fff' } : undefined} ref={(el) => { if (el && liveState) el.style.setProperty('background', '#fff', 'important'); }} />{stTxt || (compact ? status[0].replace('WAITING FOR SCANS', 'WAITING') : status[0])}
           </span>
           {paused && onResume && (

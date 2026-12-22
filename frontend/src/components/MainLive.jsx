@@ -24,6 +24,16 @@ import { addDays } from '../utils/mainFilter';
 import { useAuth } from './AuthGate';
 import { dayPlanOf } from '../utils/assemblyPlan';
 import { masterAnyFor } from '../utils/targetMethods';
+
+// 22-12-2026: the TV corner — the weekday of the shown day and a ticking plant clock
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const weekdayOf = (ymd) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || '')); return m ? WEEKDAYS[new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay()] : ''; };
+function TvClock({ size }) {
+  const [now, setNow] = useState(() => serverNow());
+  useEffect(() => { const t = setInterval(() => setNow(serverNow()), 1000); return () => clearInterval(t); }, []);
+  const h = now.getHours(), p2 = (n) => String(n).padStart(2, '0');
+  return <div className="whitespace-nowrap font-mono font-bold tabular-nums text-amber-200" style={{ fontSize: size }} data-testid="tv-clock">{p2(h % 12 || 12)}:{p2(now.getMinutes())}:{p2(now.getSeconds())} {h < 12 ? 'AM' : 'PM'}</div>;
+}
 import PhoneLineCards from './PhoneLineCards';
 
 const LIVE_MS = 10000; // every 10 s (the server keeps a 4 s shared copy for several viewers)
@@ -480,8 +490,10 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             as tall as the bar in the corner */}
         <div className="ml-auto flex shrink-0 gap-2" style={{ alignSelf: 'stretch', alignItems: 'stretch' }} data-testid="tv-corner">
           <div className="flex flex-col items-end justify-center text-right leading-tight">
-            <div className="lp-tvbar-dim whitespace-nowrap font-bold uppercase tracking-wide text-sky-100" style={{ fontSize: tv ? 'clamp(11px, 0.8vw, 15px)' : 11 }}>{oldDay ? 'Day' : 'Today'}</div>
+            {/* 22-12-2026 (plant: "today hta do, date aaye phir day kon sa hai, uske niche time"): date · weekday, the clock below */}
             <div className="whitespace-nowrap font-mono font-extrabold tabular-nums" style={{ fontSize: tv ? 'clamp(14px, 1.05vw, 21px)' : 15 }} data-testid="tv-day">{fmtDate(data?.focus)}</div>
+            <div className="lp-tvbar-dim whitespace-nowrap font-bold uppercase tracking-wide text-sky-100" style={{ fontSize: tv ? 'clamp(11px, 0.8vw, 15px)' : 11 }} data-testid="tv-weekday">{weekdayOf(data?.focus)}</div>
+            <TvClock size={tv ? 'clamp(12px, 0.9vw, 18px)' : 12} />
             {oldDay && <div className="mt-0.5 rounded bg-amber-500 px-2 py-0.5 text-fs-12 font-extrabold text-white" role="note">No scans today ({fmtDate(data?.today)})</div>}
           </div>
           {/* 22-12-2026 (plant: "yeh clickable na ho"): the LIVE only shows, it is no button */}

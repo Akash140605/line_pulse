@@ -21,7 +21,7 @@ import ModelPicker, { ScanPiece } from '../components/ModelPicker';
 import { addScannedPiece } from '../utils/modelPick';
 import { noLossHour, lostWhole, hourTargets, targetMet } from '../utils/entryStatus';
 import { createPortal } from 'react-dom';
-import { FileUp, Save, Plus, Trash2, X, ListChecks, ChevronLeft, ChevronRight, Copy, PencilLine, CheckCircle2, CalendarOff } from 'lucide-react';
+import { FileUp, Save, Plus, Trash2, X, ListChecks, ChevronLeft, ChevronRight, Copy, PencilLine, CheckCircle2, CalendarOff, Wrench, Gauge } from 'lucide-react';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { api } from '../api';
 import { DEPTS } from '../components/AuthGate';
@@ -1184,10 +1184,9 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
             })()}
           </div>}
           {key === 'losses' && !idle && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <button type="button" data-testid="add-perf" onClick={addPerf} title="A performance loss: the line ran, but slower than the model's std — its minutes come from the scans"
-                className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-fs-14 font-bold text-amber-900 hover:border-amber-500 active:scale-95">+ Performance loss</button>
-              <span className="text-fs-12 text-slate-500">no time to fill — the hour's loss against the std of the model is taken from the scans</span>
+            <div className="lp-addperf">
+              <button type="button" data-testid="add-perf" onClick={addPerf} title="A performance loss: the line ran, but slower than the model's std — its minutes come from the scans"><Gauge size={16} aria-hidden />Add performance loss</button>
+              <span>The line ran but slower than the std — the minutes come from the scans, only choose the model and the reason.</span>
             </div>
           )}
           {key === 'losses' && mt && <LostVsStd mt={mt} leftOf={leftOf} fillAll={fillAll} scanFail={scanFail} autoRows={autoRows} />}
@@ -1232,16 +1231,15 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                   const newDef = freeOf(station) && !row.manual ? <button type="button" data-testid="q-newdef" className="lp-qf-x" title={station ? 'A defect that is not in the list: write it, and choose its department' : 'A reason that is not in the list: write it, and choose its department'}
                     onClick={() => edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: '', dept: '', deptPick: false } : o)) }))}>{station ? '+ New defect' : '+ New reason'}</button> : null;
                   return (
-                    <div key={i} data-row={`${key}-${i + 1}`} className={card ? `lp-qcard ${station ? '' : 'lp-qcard--loss'} ${need.length ? '' : 'is-ready'}` : 'mb-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2 sm:mb-0 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0'}>
+                    <div key={i} data-row={`${key}-${i + 1}`} className={card ? `lp-qcard ${station ? '' : 'lp-qcard--loss'} ${perf ? 'lp-qcard--perf' : ''} ${need.length ? '' : 'is-ready'}` : 'mb-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2 sm:mb-0 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0'}>
                     {card && (
                       <div className="lp-qcard-head">
                         <span className="lp-qcard-no" aria-hidden>{i + 1}</span>
                         <span className="lp-qcard-title">{title} {i + 1}</span>
                         {key === 'losses' && (
-                          <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label={`${title} ${i + 1} type`} data-testid="loss-type">
-                            {[['bd', 'Breakdown'], ['perf', 'Performance loss']].map(([k, l]) => { const on = (row.type === 'perf' ? 'perf' : 'bd') === k; return (
-                              <button key={k} type="button" aria-pressed={on} onClick={() => setLossType(i, k)} className="px-2 py-0.5 text-fs-12 font-bold"
-                                style={on ? { background: k === 'perf' ? '#B45309' : '#B91C1C', color: '#fff' } : { background: '#fff', color: '#475569' }}>{l}</button>); })}
+                          <span className="lp-ltype" role="group" aria-label={`${title} ${i + 1} type`} data-testid="loss-type">
+                            {[['bd', 'Breakdown', Wrench], ['perf', 'Performance loss', Gauge]].map(([k, l, Ic]) => { const on = (row.type === 'perf' ? 'perf' : 'bd') === k; return (
+                              <button key={k} type="button" aria-pressed={on} data-k={k} onClick={() => setLossType(i, k)}><Ic size={13} aria-hidden />{l}</button>); })}
                           </span>
                         )}
                         <span className="lp-qcard-sum">{[row.model, row.reason, Number(row[num]) > 0 ? `${row[num]} ${unit}` : ''].filter(Boolean).join(' · ') || 'New entry'}</span>
@@ -1266,6 +1264,14 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                         <option value="">{idle ? 'No model ran' : 'Model…'}</option>
                         {[...new Set([...pickList, ...(row.model && !pickList.includes(row.model) ? [row.model] : [])])].map((m) => <option key={m} value={m}>{m}</option>)}
                       </select>
+                      ))}
+                      {perf && F('qt', 'Performance loss', true, (
+                        // 22-12-2026 (plant: "reason ke pehle uska box aaye"): the minutes come first, from the scans, never typed
+                        <div data-testid="perf-min" className={`lp-perfbox ${Number(row.min) > 0 ? '' : 'is-zero'}`} title="The model's time lost against its std in this hour (from the scans) — not typed">
+                          <Gauge size={18} aria-hidden className="lp-perfbox-ic" />
+                          <b>{Number(row.min) > 0 ? row.min : 0}<small>min</small></b>
+                          <span>{!row.model ? 'choose the model' : Number(row.min) > 0 ? 'from the scans' : 'nothing left for this model'}</span>
+                        </div>
                       ))}
                       {F('de', station ? (row.manual ? 'New defect' : 'Defect') : (row.manual ? 'New reason' : 'Reason'), true, row.manual ? (
                         // a reason that is not in the list, typed here (kept as written, with the department chosen beside it)
@@ -1297,19 +1303,13 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                         {freeOf(station) && <option value="__new">✎ {station ? 'Write a new defect…' : 'Write a new reason…'}</option>}
                       </select>
                       ), newDef)}
-                      {perf ? F('qt', 'Performance loss', true, (
-                        <div data-testid="perf-min" className="flex h-11 items-center gap-2 rounded-md border px-3" style={{ borderColor: '#FCD34D', background: '#FFFBEB' }}
-                          title="The model's time lost against its std in this hour (from the scans) — not typed">
-                          <b className="font-mono text-fs-18" style={{ color: Number(row.min) > 0 ? '#92400E' : '#15803D' }}>{Number(row.min) > 0 ? `${row.min} min` : '0 min'}</b>
-                          <span className="text-fs-12 text-slate-600">{!row.model ? 'choose the model' : Number(row.min) > 0 ? 'from the scans' : 'no performance loss left for this model'}</span>
-                        </div>
-                      )) : card ? F('qt', station ? 'Qty' : 'Minutes', true, (
+                      {!perf && (card ? F('qt', station ? 'Qty' : 'Minutes', true, (
                         <div className="lp-qstep">
                           <button type="button" aria-label={`${title} ${i + 1}: one ${station ? 'piece' : 'minute'} less`} disabled={!(Number(row[num]) > 0)} onClick={() => setRow(key, i, num, String(Math.max(0, (Number(row[num]) || 0) - 1)))}>−</button>
                           {numInput}
                           <button type="button" aria-label={`${title} ${i + 1}: one ${station ? 'piece' : 'minute'} more`} disabled={num === 'min' && Number(row[num]) >= limit} onClick={() => setRow(key, i, num, String((Number(row[num]) || 0) + 1))}>+</button>
                         </div>
-                      )) : numInput}
+                      )) : numInput)}
                       {F('dp', 'Department', !!row.manual, row.deptNew ? (
                         // a department that is not in the list, typed here (like a new reason)
                         <div className="col-span-5 flex min-w-0 items-center gap-1 sm:col-span-1">

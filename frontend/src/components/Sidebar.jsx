@@ -78,6 +78,7 @@ export const PAGES = [
   { id: 'rca', label: 'RCA Entry', icon: Wrench, color: 'text-sky-300' },
   { id: 'capaday', label: 'Daily CAPA — rework', icon: ClipboardList, color: 'text-amber-300' },
   { id: 'idleday', label: 'Daily CAPA — idle time', icon: ClipboardList, color: 'text-sky-300' },
+  { id: 'perfday', label: 'Daily CAPA — performance loss', icon: ClipboardList, color: 'text-sky-300' },   // 22-12-2026
   { id: 'capatrack', label: 'CAPA loop & follow-up', icon: ListChecks, color: 'text-sky-300' },
   { id: 'capamonth', label: 'Monthly CAPA (PPT)', icon: ClipboardCheck, color: 'text-sky-300' },   // 14-12-2026: Top defect action deck
   { id: 'fpaaudit', label: 'FPA / LPA audit', icon: ClipboardList, color: 'text-sky-300' },   // 14-12-2026: Process audit check sheet
@@ -194,7 +195,7 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
   // (the whole name stays on hover, in search and in Ctrl+K). A name the admin gave is shown as given.
   const SIDE_NAME = { adash: ['Availability dashboard', 'Dashboard'], pdash: ['Performance dashboard', 'Dashboard'], qdash: ['Quality IPQC dashboard', 'Dashboard'],
     targetcheck: ['Target rule & check', 'Target check'], custprod: ['Customer production', 'Customer output'], linetargets: ['Line target method', 'Target method'], rejan: ['Rejection analysis', 'Rejections'],
-    capaday: ['Daily CAPA — rework', 'Daily CAPA'], idleday: ['Daily CAPA — idle time', 'Daily CAPA'],   // 27-11-2026: the folder already says which
+    capaday: ['Daily CAPA — rework', 'Daily CAPA'], idleday: ['Daily CAPA — idle time', 'Daily CAPA'], perfday: ['Daily CAPA — performance loss', 'Daily CAPA'],   // 27-11-2026: the folder already says which
     // 05-12-2026: in the KPI folder the area alone
     kpiprod: ['KPI · Production', 'Production'], kpiline: ['KPI · Line performance', 'Line performance'], kpiqual: ['KPI · Quality', 'Quality'], kpitest: ['KPI · Testing & traceability', 'Testing & traceability'],
     trsup: ['Supervisor desk', 'Supervisor desk'], trlive: ['Live line (traceability)', 'Live line'], trace: ['Traceability search', 'Search'], trsetup: ['Traceability setup', 'Setup'],

@@ -74,14 +74,15 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
     return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
   }, [pts]);
   const lowRty = (P?.perDay || []).reduce((a, d) => a + d.lowRty, 0);
-  const val = (v) => (kind === 'idle' ? hm(v) : nf(v));
+  const val = (v) => (kind !== 'rework' ? hm(v) : nf(v));
+  const KL = kind === 'perf' ? 'Performance loss' : 'Idle time';   // 22-12-2026: the minutes sheets
   const bodyRef = useRef(null);
   const oneDay = range.start === range.end;
   const periodText = oneDay ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
   const openSheet = (p) => {
     if (onOpenSheet) { onOpenSheet(p); return; }
     try { sessionStorage.setItem(CAPA_OPEN_KEY, JSON.stringify({ date: p.date, line: p.line })); } catch { /* private mode */ }
-    openPage(kind === 'idle' ? 'idleday' : 'capaday');
+    openPage(kind === 'perf' ? 'perfday' : kind !== 'rework' ? 'idleday' : 'capaday');
   };
 
   if (!ALL.length) return <div className={`${card} text-fs-14 font-semibold text-slate-600`}>This login has no line.</div>;
@@ -90,14 +91,14 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
       <HeaderBar label="Daily CAPA dashboard filters">
         {tabs}
         {!fixedKind && <div className={segGroup} role="group" aria-label="Daily CAPA type">
-          {[['rework', 'Rework'], ['idle', 'Idle time']].map(([k, l]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setDept(null); }} className={segBtn(kind === k, 'navy')}>{l}</button>)}
+          {[['rework', 'Rework'], ['idle', 'Idle time'], ['perf', 'Performance loss']].map(([k, l]) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setDept(null); }} className={segBtn(kind === k, 'navy')}>{l}</button>)}
         </div>}
         <div className={segGroup} role="group" aria-label="Lines">
           {ALL.length > 1 && <button type="button" aria-pressed={sel === 'all'} onClick={() => setSel('all')} className={segBtn(sel === 'all', 'navy')}>{groupNameOf(ALL)}</button>}
           {ALL.map((l) => <button key={l} type="button" aria-pressed={sel === l} onClick={() => setSel(l)} className={segBtn(sel === l, 'navy')}>Line {l}</button>)}
         </div>
         <PeriodBar header today={today} range={range} setRange={setRange} text={periodText} busy={D.loading && !!P} />
-        <button type="button" disabled={!P} onClick={() => exportPanel(bodyRef.current, `Daily CAPA dashboard ${kind === 'idle' ? 'Idle time' : 'Rework'}`, periodText)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-fs-13 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><FileSpreadsheet size={14} aria-hidden /> Excel</button>
+        <button type="button" disabled={!P} onClick={() => exportPanel(bodyRef.current, `Daily CAPA dashboard ${kind === 'rework' ? 'Rework' : KL}`, periodText)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-fs-13 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><FileSpreadsheet size={14} aria-hidden /> Excel</button>
       </HeaderBar>
       {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}
       {!P ? <PageLoader label="Reading the Daily CAPA" /> : (
@@ -118,7 +119,7 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
               : <Tile testid="cd-idle" name="Idle time" value={hm(T.value)} tone="text-red-700" />}
           </section>
 
-          {!all.length ? <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : 'idle time'} in {periodText}.</div> : (<>
+          {!all.length ? <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : KL.toLowerCase()} in {periodText}.</div> : (<>
             <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 560px), 1fr))' }}>
               <section className={card} aria-label="Daily CAPA day by day">
                 <H3>Day by day</H3>
@@ -139,7 +140,7 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
               <section className={card} aria-label="Daily CAPA by line">
                 <H3>Line</H3>
                 <table className="w-full border-collapse text-fs-13 tabular-nums" data-testid="cd-line">
-                  <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Line', 'Points', kind === 'idle' ? 'Idle time' : 'Rework', 'Pending', 'Closed', 'Overdue', 'Closure', ...(kind === 'rework' ? ['RTY < 97%'] : [])].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                  <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Line', 'Points', kind !== 'rework' ? KL : 'Rework', 'Pending', 'Closed', 'Overdue', 'Closure', ...(kind === 'rework' ? ['RTY < 97%'] : [])].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                   <tbody>{byLine.map((l) => (
                     <tr key={l.line} onClick={() => setSel(sel === l.line ? 'all' : l.line)} className={`cursor-pointer text-center hover:bg-[#DDEBF7]/60 ${sel === l.line ? 'bg-[#DDEBF7]' : ''}`}>
                       <td className={`${td} text-left font-bold`}>Line {l.line}</td>
@@ -161,7 +162,7 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
                 <H3>Department</H3>
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-fs-13 tabular-nums" data-testid="cd-dept">
-                    <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Department', 'Points', kind === 'idle' ? 'Idle time' : 'Rework', 'Pending', 'Closed', 'Overdue', 'Closure'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                    <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Department', 'Points', kind !== 'rework' ? KL : 'Rework', 'Pending', 'Closed', 'Overdue', 'Closure'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                     <tbody>{byDept.map((d) => (
                       <tr key={d.dept} onClick={() => setDept(dept === d.dept ? null : d.dept)} className={`cursor-pointer text-center hover:bg-[#DDEBF7]/60 ${dept === d.dept ? 'bg-[#DDEBF7]' : ''}`}>
                         <td className={`${td} text-left font-bold`}>{d.dept}</td>
@@ -200,11 +201,11 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
 
             <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 560px), 1fr))' }}>
               <section className={card} aria-label="Repeat reasons">
-                <H3>{kind === 'idle' ? 'Top reasons' : 'Top defects'}</H3>
+                <H3>{kind !== 'rework' ? 'Top reasons' : 'Top defects'}</H3>
                 {!repeats.length ? <p className="text-fs-13 text-slate-500">None in this period.</p> : (
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-fs-13 tabular-nums" data-testid="cd-repeat">
-                      <thead><tr className="bg-[#DDEBF7] text-center text-fs-12 text-[#1F3864]">{[kind === 'idle' ? 'Reason' : 'Defect', 'Department', 'Days', 'Lines', kind === 'idle' ? 'Idle time' : 'Rework', 'Open', 'Last'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                      <thead><tr className="bg-[#DDEBF7] text-center text-fs-12 text-[#1F3864]">{[kind !== 'rework' ? 'Reason' : 'Defect', 'Department', 'Days', 'Lines', kind !== 'rework' ? KL : 'Rework', 'Open', 'Last'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                       <tbody>{repeats.slice(0, 10).map((r) => (
                         <tr key={`${r.kind}|${r.reason}`} className="text-center">
                           <td className={`${td} text-left font-bold`}>{r.reason}</td>
@@ -228,7 +229,7 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
               {!open.length ? <p className="text-fs-13 font-semibold text-emerald-700">Every point closed.</p> : (
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-fs-13 tabular-nums" data-testid="cd-open">
-                    <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Date', 'Line', kind === 'idle' ? 'Reason' : 'Defect', 'Department', kind === 'idle' ? 'Idle time' : 'Rework', 'Root cause', 'Action', 'Owner', 'Target date', 'RCA', ''].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
+                    <thead><tr className="bg-[#1F3864] text-center text-fs-12 text-white">{['Date', 'Line', kind !== 'rework' ? 'Reason' : 'Defect', 'Department', kind !== 'rework' ? KL : 'Rework', 'Root cause', 'Action', 'Owner', 'Target date', 'RCA', ''].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
                     <tbody>{open.slice(0, 30).map((p) => (
                       <tr key={p.key} className={`text-center ${p.overdue ? 'bg-red-50' : ''}`} data-testid="cd-open-row">
                         <td className={`${td} font-mono`}>{dmy(p.date)}</td>

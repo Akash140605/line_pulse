@@ -30,6 +30,8 @@ import useUiSettings from '../hooks/useUiSettings';
 
 import { sharedGet, sharedSet } from '../utils/sharedFilter';
 import { topOf } from '../utils/capaTop';
+// 22-12-2026: the minutes sheets — Idle time (stops + losses) and Performance loss (loss rows of type perf)
+const minLbl = (k) => (k === 'perf' ? 'Performance loss' : 'Idle time');
 const RTY_MIN = 0.97;
 // 27-11-2026: why-why on the sheet too — 3 at least, '+ Why' up to 7 (as the CAPA form)
 const MIN_WHY = 3, MAX_WHY = 7;
@@ -132,7 +134,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
   useEffect(() => { tools?.onSaved?.(S.saved); }, [S]); // eslint-disable-line react-hooks/exhaustive-deps
   const KIND_NAME = { rework: 'Rework', reject: 'Rejection', loss: 'Loss', stop: 'Stop' };
   const c = 'border-b border-slate-100 px-1.5 py-1.5 align-top';
-  const heads = [VIEW_HEAD[view] || 'Date', '#', ...(isDay ? [] : ['Date']), kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'RCA'];   // 17-12-2026 (plant: "Owner name remove"): no Responsible column
+  const heads = [VIEW_HEAD[view] || 'Date', '#', ...(isDay ? [] : ['Date']), kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : [kind === 'perf' ? 'Perf. loss' : 'Idle time']), 'Model', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'RCA'];   // 17-12-2026 (plant: "Owner name remove"): no Responsible column
   const widths0 = kind === 'rework' ? [7, 2.2, 8.2, 6.5, 4.3, 4.3, 5.4, 5.8, 9.5, 7.6, 7.6, 11.3, 11.3, 9] : [8, 2.5, 13.5, 9, 7, 16, 17.5, 17.5, 9];
   const widths = isDay ? widths0 : [widths0[0], widths0[1], 6, ...widths0.slice(2)];
   return (
@@ -157,7 +159,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
       {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}
       {!D.al && !D.err && <div className={`${card} text-fs-14 font-semibold text-slate-500`}>Reading the days …</div>}
       {D.al && !blocks.length && blocksAll.length > 0 && <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No row for this choice — click it again (or Total) for all.</div>}
-      {D.al && !blocksAll.length && <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : 'idle time'}{dept ? ` of ${dept}` : ''} written for {line === 'all' ? 'these lines' : `Line ${line}`} {from === to ? `on ${dmy(from)}` : `from ${dmy(from)} to ${dmy(to)}`}.</div>}
+      {D.al && !blocksAll.length && <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : minLbl(kind).toLowerCase()}{dept ? ` of ${dept}` : ''} written for {line === 'all' ? 'these lines' : `Line ${line}`} {from === to ? `on ${dmy(from)}` : `from ${dmy(from)} to ${dmy(to)}`}.</div>}
       {blocks.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full border-collapse text-fs-13" data-testid="capa-range-list" style={{ tableLayout: 'fixed', minWidth: 1040, overflowWrap: 'anywhere' }}>
@@ -186,7 +188,7 @@ function RangeView({ kind, line, IDS, settings, today, from, to, top5, onOpen, v
                   <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}>{t.free && !x ? <span className="inline-block whitespace-nowrap rounded bg-sky-100 px-1 py-0.5 text-fs-11 font-bold text-sky-800" title="Model change of 10 min or less in the day">RCA not needed</span> : <><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
                     <button type="button" data-testid="capa-range-open" onClick={() => onOpen(it.date, k, it.line)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${x ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{x ? 'Open' : 'Start RCA'}</button>
                     {x && tools && <button type="button" data-testid="capa-range-pdf" disabled={!!tools.busy} onClick={() => tools.pdf([{ k, t, x }], capaFileName({ key: k, ...x }), k)} title="The CAPA form of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{tools.busy === k ? '…' : 'PDF'}</button>}
-                    {x && tools && kind !== 'idle' && <button type="button" data-testid="capa-range-cm" disabled={!!tools.busy} onClick={() => tools.cm([{ k, t, x }], cmFileName({ key: k, ...x }), `cm${k}`)} title="The Counter measure sheet of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{tools.busy === `cm${k}` ? '…' : 'CM'}</button>}</>}</td>
+                    {x && tools && kind === 'rework' && <button type="button" data-testid="capa-range-cm" disabled={!!tools.busy} onClick={() => tools.cm([{ k, t, x }], cmFileName({ key: k, ...x }), `cm${k}`)} title="The Counter measure sheet of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{tools.busy === `cm${k}` ? '…' : 'CM'}</button>}</>}</td>
                 </tr>);
             }))}</tbody>
           </table>
@@ -549,7 +551,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
   };
 
   const bodyRef = useRef(null);
-  const title = kind === 'rework' ? 'Daily CAPA sheet — Rework / Rejection' : 'Daily CAPA sheet — Idle time';
+  const title = kind === 'rework' ? 'Daily CAPA sheet — Rework / Rejection' : `Daily CAPA sheet — ${minLbl(kind)}`;
   const th = 'border border-slate-300 bg-[#DCE6F2] px-1.5 py-1.5 text-left text-fs-12 font-bold text-[#1F3864] whitespace-nowrap';
   const td = 'border border-slate-200 px-1 py-1 align-top';
   const inp = 'w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-fs-13 focus:border-blue-500 focus:outline-none disabled:bg-slate-50';
@@ -580,20 +582,20 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
         </select>
         {many && (
           <div className="flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Group the rows by">
-            {CAPA_VIEWS.filter(([v]) => kind !== 'idle' || v !== 'stage').map(([v, t]) => <button key={v} type="button" aria-pressed={view === v} data-testid={`capa-view-${v}`} onClick={() => setView(v)} className={`h-9 px-3 text-fs-13 font-bold ${view === v ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{t}</button>)}
+            {CAPA_VIEWS.filter(([v]) => kind === 'rework' || v !== 'stage').map(([v, t]) => <button key={v} type="button" aria-pressed={view === v} data-testid={`capa-view-${v}`} onClick={() => setView(v)} className={`h-9 px-3 text-fs-13 font-bold ${view === v ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{t}</button>)}
           </div>
         )}
         {/* 01-12-2026 (plant): the page is still being built — said on the page (the note about the RCA / register is gone) */}
         <div className="flex gap-2 no-print">
           <button type="button" onClick={() => window.print()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100"><Printer size={15} />Print</button>
           <button type="button" data-testid="capa-pdf-all" disabled={(many ? !rangeSaved.length : !savedRecs.length) || !!pdfBusy} onClick={() => (many ? pdfIt(rangeSaved.slice(0, 40), `CAPA_${mode === 'range' ? `${from}_${to}` : date}_${line === 'all' ? 'all_lines' : `Line${line}`}.pdf`, 'all') : pdfOf(savedRecs.slice(0, 40), `CAPA_${date}_Line${line}.pdf`, 'all'))} title={savedRecs.length ? `The CAPA form of the ${savedRecs.length} saved RCA of this day as one PDF` : 'No RCA saved yet for this day'} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"><FileSpreadsheet size={15} />{pdfBusy === 'all' ? 'Making…' : 'PDF'}</button>
-          {kind !== 'idle' && <button type="button" data-testid="capa-cm-all" disabled={(many ? !rangeSaved.length : !savedRecs.length) || !!pdfBusy} onClick={() => many ? cmIt(rangeSaved.slice(0, 40), `CounterMeasure_${mode === 'range' ? `${from}_${to}` : date}_${line === 'all' ? 'all_lines' : `Line${line}`}.pdf`, 'cmall') : cmOf(top.map((t) => { const k = rcaKey(t), x = D.ent.rca?.[k]; return x ? { rec: { key: k, ...withContain(x, t) }, extra: cmExtraOf(t) } : null; }).filter(Boolean).slice(0, 40), `CounterMeasure_${date}_Line${line}.pdf`, 'cmall')} title={savedRecs.length ? `The Counter measure sheet of the ${savedRecs.length} saved RCA of this day as one PDF` : 'No RCA saved yet for this day'} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"><FileSpreadsheet size={15} />{pdfBusy === 'cmall' ? 'Making…' : 'Counter measure'}</button>}
+          {kind === 'rework' && <button type="button" data-testid="capa-cm-all" disabled={(many ? !rangeSaved.length : !savedRecs.length) || !!pdfBusy} onClick={() => many ? cmIt(rangeSaved.slice(0, 40), `CounterMeasure_${mode === 'range' ? `${from}_${to}` : date}_${line === 'all' ? 'all_lines' : `Line${line}`}.pdf`, 'cmall') : cmOf(top.map((t) => { const k = rcaKey(t), x = D.ent.rca?.[k]; return x ? { rec: { key: k, ...withContain(x, t) }, extra: cmExtraOf(t) } : null; }).filter(Boolean).slice(0, 40), `CounterMeasure_${date}_Line${line}.pdf`, 'cmall')} title={savedRecs.length ? `The Counter measure sheet of the ${savedRecs.length} saved RCA of this day as one PDF` : 'No RCA saved yet for this day'} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"><FileSpreadsheet size={15} />{pdfBusy === 'cmall' ? 'Making…' : 'Counter measure'}</button>}
           <button type="button" onClick={() => exportPanel(bodyRef.current, title, `${line === 'all' ? groupNameOf(IDS) : `Line ${line}`} · ${mode === 'range' ? `${dmy(from)} – ${dmy(to)}` : dmy(date)}`)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100"><FileSpreadsheet size={15} />Excel</button>
         </div>
       </HeaderBar>
 
       <div ref={bodyRef} className="flex flex-col gap-3">
-        {many && <RangeView kind={kind} line={line} IDS={IDS} settings={settings} today={today} from={mode === 'range' ? from : date} to={mode === 'range' ? to : date} top5={!all} dept={dept} view={kind === 'idle' && view === 'stage' ? 'day' : view} tools={{ pdf: pdfIt, cm: cmIt, busy: pdfBusy, onSaved: setRangeSaved }}
+        {many && <RangeView kind={kind} line={line} IDS={IDS} settings={settings} today={today} from={mode === 'range' ? from : date} to={mode === 'range' ? to : date} top5={!all} dept={dept} view={kind !== 'rework' && view === 'stage' ? 'day' : view} tools={{ pdf: pdfIt, cm: cmIt, busy: pdfBusy, onSaved: setRangeSaved }}
           onOpen={(d, k, ln) => { backTo.current = { mode, from, to, line, all }; wantOpen.current = k; setAll(true); setDate(d); if (ln) setLine(String(ln)); setMode('day'); }} />}
         {!many && (<>
         <section className={card} aria-label="Sheet head">
@@ -605,7 +607,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
               <div className="text-fs-13"><span className="text-slate-500">Passed</span> <b className="font-mono text-emerald-700" data-testid="capa-head-pass">{nf(Math.max(0, allQty - disAll))}</b></div>
               <div className="text-fs-13"><span className="text-slate-500">Dismantle</span> <b className="font-mono text-amber-700" data-testid="capa-head-dis">{nf(disAll)}</b></div>
               <div className="text-fs-13"><span className="text-slate-500">RTY</span> <b className={`font-mono ${lowRty ? 'text-red-700' : 'text-emerald-700'}`}>{pc(Q?.rty)}</b> <span className="text-slate-500">(min {RTY_MIN * 100}%)</span></div>
-            </>) : <div className="text-fs-13"><span className="text-slate-500">Idle time</span> <b className="font-mono text-red-700">{hm(total)}</b></div>}
+            </>) : <div className="text-fs-13"><span className="text-slate-500">{minLbl(kind)}</span> <b className="font-mono text-red-700">{hm(total)}</b></div>}
             {kind === 'rework' && Q?.rty != null && (lowRty
               ? <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-fs-13 font-bold text-white" data-testid="rty-low"><AlertTriangle size={15} />RTY under 97% — CAPA needed</span>
               : <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-fs-13 font-bold text-white"><CheckCircle2 size={15} />RTY 97% or more</span>)}
@@ -614,7 +616,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
 
         {D.err && <div role="alert" className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-fs-14 font-semibold text-slate-700">{D.err}</div>}
         {!D.al && !D.err && <div className={`${card} text-fs-14 font-semibold text-slate-500`}>Reading the day …</div>}
-        {D.al && !top.length && <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : 'idle time'}{dept ? ` of ${dept}` : ''} written for Line {line} on {dmy(date)}.</div>}
+        {D.al && !top.length && <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : minLbl(kind).toLowerCase()}{dept ? ` of ${dept}` : ''} written for Line {line} on {dmy(date)}.</div>}
 
         {top.length > 0 && (
           <section className="flex flex-col gap-2" aria-label="CAPA rows" data-testid="capa-table">
@@ -625,7 +627,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
                 {/* 01-12-2026 (plant): "Written at the entry" in two columns — Cause seen · Done at once; still every column on one screen */}
                 <colgroup>{(kind === 'rework' ? [2.2, 8, 6.6, 4.4, 4.4, 5.4, 5.8, 10.4, 7, 7.6, 7.6, 11.3, 11.3, 8] : [2.2, 12, 9, 7, 13, 10, 18.5, 18.5, 9.8]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
                 <thead><tr className="bg-slate-50 text-left text-fs-12 font-extrabold text-slate-700">
-                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'RCA'].map(headCell)}
+                  {['#', kind === 'rework' ? 'Defect' : 'Reason', 'Department', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : [kind === 'perf' ? 'Perf. loss' : 'Idle time']), 'Model', 'Hour', ...(kind === 'rework' ? ['Cause seen', 'Done at once'] : []), 'Root cause', 'Corrective action', 'RCA'].map(headCell)}
                 </tr></thead>
                 <tbody>{top.map((t, i) => {
                   const k = rcaKey(t), r = f[k] || {}, isOpen = openK.has(k);
@@ -647,7 +649,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
                       <td className={c} style={{ overflowWrap: 'normal', paddingLeft: 4, paddingRight: 4 }}>{t.free && !D.ent.rca?.[k] ? <span className="inline-block whitespace-nowrap rounded bg-sky-100 px-1 py-0.5 text-fs-11 font-bold text-sky-800" title="Model change of 10 min or less in the day">RCA not needed</span> : <><span className={`inline-block whitespace-nowrap rounded px-1 py-0.5 text-fs-11 font-bold ${state[1]}`}>{state[0]}</span>
                         <button type="button" data-testid="capa-start" aria-expanded={isOpen} onClick={() => toggleOpen(k)} className={`mt-1 block whitespace-nowrap rounded-md px-2 py-1 text-fs-12 font-bold ${isOpen ? 'border border-slate-300 bg-white text-slate-700' : 'bg-blue-800 text-white hover:bg-blue-900'}`}>{isOpen ? 'Close' : r.saved ? 'Open RCA' : canWrite(t) ? 'Start RCA' : 'View'}</button>
                         {D.ent.rca?.[k] && <button type="button" data-testid="capa-pdf" disabled={!!pdfBusy} onClick={() => pdfOf([{ key: k, ...withContain(D.ent.rca[k], t) }], capaFileName({ key: k, ...D.ent.rca[k] }), k)} title="The CAPA form of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === k ? '…' : 'PDF'}</button>}
-                        {kind !== 'idle' && D.ent.rca?.[k] && <button type="button" data-testid="capa-cm" disabled={!!pdfBusy} onClick={() => cmOf([{ rec: { key: k, ...withContain(D.ent.rca[k], t) }, extra: cmExtraOf(t) }], cmFileName({ key: k, ...D.ent.rca[k] }), `cm${k}`)} title="The Counter measure sheet of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === `cm${k}` ? '…' : 'CM sheet'}</button>}</>}</td>
+                        {kind === 'rework' && D.ent.rca?.[k] && <button type="button" data-testid="capa-cm" disabled={!!pdfBusy} onClick={() => cmOf([{ rec: { key: k, ...withContain(D.ent.rca[k], t) }, extra: cmExtraOf(t) }], cmFileName({ key: k, ...D.ent.rca[k] }), `cm${k}`)} title="The Counter measure sheet of this RCA as PDF" className="mt-1 block whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-fs-12 font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50">{pdfBusy === `cm${k}` ? '…' : 'CM sheet'}</button>}</>}</td>
                     </tr>);
                 })}</tbody>
               </table>
@@ -671,9 +673,9 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
                     <span className="lp-capa-no">{i + 1}</span>
                     <div className="min-w-0" style={{ flex: '1 1 220px' }}>
                       <div className="text-fs-15 font-extrabold text-slate-900">{t.reason}</div>
-                      <div className="text-fs-12 font-semibold text-slate-500">{t.kind === 'reject' ? 'Rejection' : t.kind === 'rework' ? 'Rework' : t.kind === 'stop' ? 'Stoppage' : 'Idle time'} · <b className="text-slate-700">{r.dept || t.dept}</b></div>
+                      <div className="text-fs-12 font-semibold text-slate-500">{t.kind === 'reject' ? 'Rejection' : t.kind === 'rework' ? 'Rework' : t.kind === 'stop' ? 'Stoppage' : t.kind === 'perf' ? 'Performance loss' : 'Idle time'} · <b className="text-slate-700">{r.dept || t.dept}</b></div>
                     </div>
-                    <div className="lp-capa-fact"><div className={facts}>{kind === 'rework' ? 'Rework' : 'Idle time'}</div><b className="font-mono text-fs-16 text-red-700" data-testid="capa-qty">{unit === 'min' ? hm(t.value) : nf(t.value)}</b></div>
+                    <div className="lp-capa-fact"><div className={facts}>{kind === 'rework' ? 'Rework' : minLbl(kind)}</div><b className="font-mono text-fs-16 text-red-700" data-testid="capa-qty">{unit === 'min' ? hm(t.value) : nf(t.value)}</b></div>
                     {kind === 'rework' && <>
                       <div className="lp-capa-fact"><div className={facts}>Passed</div><b className="font-mono text-fs-16 text-emerald-700" data-testid="capa-pass">{nf(Math.max(0, t.value - t.dis))}</b></div>
                       <div className="lp-capa-fact"><div className={facts}>Dismantle</div><b className={`font-mono text-fs-16 ${t.dis ? 'text-amber-700' : 'text-slate-400'}`} data-testid="capa-dis">{t.dis ? nf(t.dis) : '0'}</b></div>
@@ -693,7 +695,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
                       {tidy(t.action) && <span><span className="font-bold text-slate-500">Done at once: </span><span className="font-semibold text-slate-900">{tidy(t.action)}</span></span>}
                       <span className="text-slate-500">→ ask why, the last why is the root cause</span>
                     </div>)}
-                  {kind === 'idle' ? <SimpleEntry i={i} t={t} r={r} k={k} can={can} miss={miss} set={set} setWhy={setWhy} addWhy={addWhy} dropWhy={dropWhy} deptList={deptList} inp={inp} /> : layout === 'cm' ? <CmEntry i={i} t={t} r={r} k={k} can={can} miss={miss} set={set} setCm={setCm} setWhy={setWhy} addWhy={addWhy} dropWhy={dropWhy} deptList={deptList} inp={inp} kind={kind} /> : (<>
+                  {kind !== 'rework' ? <SimpleEntry i={i} t={t} r={r} k={k} can={can} miss={miss} set={set} setWhy={setWhy} addWhy={addWhy} dropWhy={dropWhy} deptList={deptList} inp={inp} /> : layout === 'cm' ? <CmEntry i={i} t={t} r={r} k={k} can={can} miss={miss} set={set} setCm={setCm} setWhy={setWhy} addWhy={addWhy} dropWhy={dropWhy} deptList={deptList} inp={inp} kind={kind} /> : (<>
                   <div className="lp-capa-form">
                     <div className="lp-capa-col">
                       <label className="lp-capa-lbl">Category (6M)
@@ -747,7 +749,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
               );
             })}
                 <div className="mt-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
-                  {kind !== 'idle' && <div className="flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Form layout">
+                  {kind === 'rework' && <div className="flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Form layout">
                     {[['cm', 'Counter measure'], ['std', 'Standard']].map(([v, tx]) => <button key={v} type="button" aria-pressed={layout === v} data-testid={`capa-layout-${v}`} onClick={() => setLayout(v)} className={`h-9 px-3 text-fs-13 font-bold ${layout === v ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{tx}</button>)}
                   </div>}
                   <button type="button" disabled={busy || !dirty.length} onClick={save} data-testid="capa-popup-save" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-800 px-4 text-fs-14 font-bold text-white hover:bg-blue-900 disabled:opacity-50"><Save size={16} /> Save</button>
@@ -758,7 +760,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
             </div>, document.body)}
             {/* the same sheet as one table — for Print and Excel */}
             <table className="lp-print-only w-full border-collapse" aria-label="Daily CAPA sheet">
-              <thead><tr>{['#', kind === 'rework' ? 'Defect' : 'Reason', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : ['Idle time']), 'Model', 'Hour', 'Department', '6M', 'Containment action', 'Why-why', 'Root cause', 'Corrective action', 'Preventive action', 'Responsibility', 'Target date', 'Status'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+              <thead><tr>{['#', kind === 'rework' ? 'Defect' : 'Reason', ...(kind === 'rework' ? ['Rework', 'Passed', 'Dismantle', 'Stage'] : [kind === 'perf' ? 'Perf. loss' : 'Idle time']), 'Model', 'Hour', 'Department', '6M', 'Containment action', 'Why-why', 'Root cause', 'Corrective action', 'Preventive action', 'Responsibility', 'Target date', 'Status'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
               <tbody>{top.map((t, i) => { const r = f[rcaKey(t)] || {}; return (
                 <tr key={rcaKey(t)}>
                   <td className={td}>{i + 1}</td><td className={td}>{t.reason}</td><td className={td}>{unit === 'min' ? hm(t.value) : nf(t.value)}</td>

@@ -1476,6 +1476,27 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .lp-qcard.lp-qcard--loss { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.7fr) 150px minmax(0, 1fr); grid-template-areas: "hd hd hd hd" "mo de qt dp" "pt pt pt pt"; border-left-color: #f59e0b; }
 .lp-qcard.lp-qcard--loss.is-ready { border-left-color: #16a34a; }
 .lp-qf[data-a=pt] { grid-area: pt; }
+/* 22-12-2026: Loss entry — performance-loss card (minutes from the scans before the reason) and the Breakdown / Performance loss switch */
+.lp-qcard.lp-qcard--loss.lp-qcard--perf { grid-template-columns: minmax(0, 1.2fr) 190px minmax(0, 1.7fr) minmax(0, 1fr); grid-template-areas: "hd hd hd hd" "mo qt de dp"; border-left-color: #d97706; background: linear-gradient(180deg, #fffbeb 0, #fff 64px); }
+.lp-qcard.lp-qcard--loss.lp-qcard--perf.is-ready { border-left-color: #16a34a; }
+@media (max-width: 1023px) { .lp-qcard.lp-qcard--loss.lp-qcard--perf { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "hd hd" "mo qt" "de dp"; } }
+@media (max-width: 639px) { .lp-qcard.lp-qcard--loss.lp-qcard--perf { grid-template-areas: "hd hd" "mo mo" "qt qt" "de de" "dp dp"; } }
+.lp-perfbox { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border: 1px solid #fcd34d; border-radius: 6px; background: #fffbeb; white-space: nowrap; overflow: hidden; }
+.lp-perfbox-ic { flex-shrink: 0; color: #b45309; }
+.lp-perfbox b { display: inline-flex; align-items: baseline; gap: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 20px; font-weight: 800; line-height: 1; color: #92400e; }
+.lp-perfbox b small { font-size: 12px; font-weight: 700; color: #b45309; }
+.lp-perfbox > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; font-weight: 600; color: #78716c; }
+.lp-perfbox.is-zero { border-color: #bbf7d0; background: #f0fdf4; } .lp-perfbox.is-zero b, .lp-perfbox.is-zero .lp-perfbox-ic { color: #15803d; }
+.lp-ltype { display: inline-flex; flex-shrink: 0; padding: 2px; gap: 2px; border-radius: 999px; background: #f1f5f9; border: 1px solid #e2e8f0; }
+.lp-ltype > button { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #475569; white-space: nowrap; transition: background .15s, color .15s; }
+.lp-ltype > button:hover { color: #0f172a; background: #fff; }
+.lp-ltype > button[aria-pressed=true][data-k=bd] { background: #b91c1c; color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.lp-ltype > button[aria-pressed=true][data-k=perf] { background: #b45309; color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.lp-addperf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; padding: 6px 8px; border: 1px dashed #fcd34d; border-radius: 8px; background: #fffbeb; }
+.lp-addperf > button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 6px; background: #b45309; color: #fff; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.lp-addperf > button:hover { background: #92400e; } .lp-addperf > button:active { transform: scale(.97); }
+.lp-addperf > span { min-width: 0; font-size: 12px; color: #78716c; }
+@media (max-width: 639px) { .lp-qcard-head { flex-wrap: wrap; } }
 @media (max-width: 1023px) { .lp-qcard.lp-qcard--loss { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "hd hd" "mo de" "qt dp" "pt pt"; } }
 @media (max-width: 639px) { .lp-qcard.lp-qcard--loss { grid-template-areas: "hd hd" "mo mo" "de de" "qt dp" "pt pt"; } }
 .lp-vcard{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1fr) 90px 100px;grid-template-areas:"hd hd hd hd hd" "mo de dp qt dm" "rc rc rc rc rc";gap:8px 14px;padding:10px 14px;border:1px solid #e2e8f0;border-left:4px solid #3b82f6;border-radius:10px;background:#fff}

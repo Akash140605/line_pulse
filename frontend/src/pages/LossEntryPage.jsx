@@ -1103,6 +1103,8 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
     if (noModel) { setErr('Choose the model of every loss row.'); return; }
     if (noStation) { setErr('Choose the quality station (LQC, FQC, leak test …) of every rejection / rework row.'); return; }
     if (['rejects', 'rework'].some((key) => f[key].some((row) => Number(row.qty) > 0 && !String(row.dept || '').trim() && (row.manual || !qDept(key, row))))) { setErr('Choose the department of every rejection / rework row.'); return; }   // 07-12-2026
+    // 22-12-2026 (plant: "Department bharna compulsory kro"): every stop / loss row has its department (written, or from the reason master)
+    if (['stops', 'losses'].some((key) => f[key].some((row) => Number(row.min) > 0 && !String(row.dept || '').trim() && (row.manual || !deptOf(reasons, key === 'stops' ? 'stop' : row.type === 'perf' ? 'perf' : 'loss', row.reason))))) { setErr('Choose the department of every loss row.'); return; }
     if (['rejects', 'rework'].some((key) => f[key].some((row) => Number(row.dismantle) > Number(row.qty)))) { setErr('Dismantled qty cannot be more than the rejected / reworked qty of the row.'); return; }
     const pick = (key, num) => f[key].filter((row) => Number(row[num]) > 0).map((row) => ({ ...(num === 'qty' ? { station: row.station || '' } : {}), ...(key === 'losses' && row.type === 'perf' ? { type: 'perf' } : {}), model: row.model, reason: row.manual ? row.reason.trim() : row.reason, ...(row.manual ? { dept: String(row.dept || '').trim() } : num === 'qty' ? { dept: String(row.dept || '').trim() || qDept(key, row) } : String(row.dept || '').trim() ? { dept: String(row.dept).trim() } : {}),   /* 07-12-2026: a department changed on a loss row is sent too */ [num]: Number(row[num]), ...(key === 'losses' && String(row.part || '').trim() ? { part: String(row.part).trim() } : {}),
       // 20-11-2026: quality row — category, root cause, action, pieces dismantled
@@ -1170,7 +1172,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
         </button>
         {isOpen && (<>
         <div className="px-3 pb-2 pt-1.5">
-          {em.quickAdd !== false && <div className="lp-le-quick flex flex-wrap items-center gap-1.5" role="group" aria-label={`${title} quick reasons`}>
+          {em.quickAdd !== false && station && <div className="lp-le-quick flex flex-wrap items-center gap-1.5" role="group" aria-label={`${title} quick reasons`}>
             <span className="mr-1 text-fs-13 font-bold text-slate-500">Quick add</span>
             {(() => {
               // 20-11-2026: the ones used lately on this line (and station) first, marked ↺; then the list
@@ -1183,12 +1185,6 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
               ));
             })()}
           </div>}
-          {key === 'losses' && !idle && (
-            <div className="lp-addperf">
-              <button type="button" data-testid="add-perf" onClick={addPerf} title="A performance loss: the line ran, but slower than the model's std — its minutes come from the scans"><Gauge size={16} aria-hidden />Add performance loss</button>
-              <span>The line ran but slower than the std — the minutes come from the scans, only choose the model and the reason.</span>
-            </div>
-          )}
           {key === 'losses' && mt && <LostVsStd mt={mt} leftOf={leftOf} fillAll={fillAll} scanFail={scanFail} autoRows={autoRows} />}
           {key === 'losses' && idle && !r.extra && limit > 0 && (() => {
             // no model ran in this hour: the whole run time is lost — show it and fill it with one tap
@@ -1226,7 +1222,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                         style={row.auto && Number(row[num]) > 0 ? { background: '#f0f9ff', borderColor: '#38bdf8', color: '#0c4a6e' } : undefined}
                         className={`${cell} col-span-2 text-center font-mono text-fs-16 font-extrabold sm:col-span-1`} />);
                   const need = station ? [!row.station && 'station', !row.model && 'model', !row.reason && 'defect', !(Number(row[num]) > 0) && 'qty', !String(row.dept || '').trim() && (row.manual || (row.reason && !qDept(key, row))) && 'department'].filter(Boolean)
-                    : card ? [!idle && !row.model && 'model', !row.reason && 'reason', !(Number(row[num]) > 0) && 'minutes', row.manual && !String(row.dept || '').trim() && 'department'].filter(Boolean) : [];
+                    : card ? [!idle && !row.model && 'model', !row.reason && 'reason', !(Number(row[num]) > 0) && 'minutes', !String(row.dept || '').trim() && !masterDept && 'department'].filter(Boolean) : [];   // 22-12-2026 (plant: "Department bharna compulsory kro")
                   // 07-12-2026: a defect that is not in the list yet — written by hand, with its department
                   const newDef = freeOf(station) && !row.manual ? <button type="button" data-testid="q-newdef" className="lp-qf-x" title={station ? 'A defect that is not in the list: write it, and choose its department' : 'A reason that is not in the list: write it, and choose its department'}
                     onClick={() => edit((x) => ({ ...x, [key]: x[key].map((o, j) => (j === i ? { ...o, manual: true, reason: '', dept: '', deptPick: false } : o)) }))}>{station ? '+ New defect' : '+ New reason'}</button> : null;
@@ -1310,7 +1306,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                           <button type="button" aria-label={`${title} ${i + 1}: one ${station ? 'piece' : 'minute'} more`} disabled={num === 'min' && Number(row[num]) >= limit} onClick={() => setRow(key, i, num, String((Number(row[num]) || 0) + 1))}>+</button>
                         </div>
                       )) : numInput)}
-                      {F('dp', 'Department', !!row.manual, row.deptNew ? (
+                      {F('dp', 'Department', !station || !!row.manual, row.deptNew ? (
                         // a department that is not in the list, typed here (like a new reason)
                         <div className="col-span-5 flex min-w-0 items-center gap-1 sm:col-span-1">
                           <input aria-label={`${title} ${i + 1} department`} value={row.dept || ''} maxLength={40} autoFocus placeholder="Type the department"
@@ -1386,6 +1382,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => addRow(key, num)} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-fs-14 font-bold text-blue-700 hover:bg-blue-50"><Plus size={16} aria-hidden /> {add}</button>
+            {key === 'losses' && !idle && <button type="button" data-testid="add-perf" onClick={addPerf} className="lp-addperf-btn" title="The line ran, but slower than the model's std — the minutes come from the scans; only choose the model and the reason"><Gauge size={15} aria-hidden /> Add performance loss</button>}
             {/* 07-12-2026: scan each piece — its model is found from the label, a row of 1 or +1 on that model's row */}
             {station && <ScanPiece line={L.line} hour={r.models} day={dayMs} label={key === 'rework' ? 'Scan barcode · rework qty' : 'Scan barcode · rejection qty'}
               onModel={(m) => edit((x) => ({ ...x, [key]: addScannedPiece(x[key], m, () => blank(num, x[key][x[key].length - 1]?.station || '')).rows }))} />}

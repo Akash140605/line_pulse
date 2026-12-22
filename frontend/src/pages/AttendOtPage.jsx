@@ -13,6 +13,14 @@ import { kpiSetupOf } from '../utils/kpiCatalog';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { rateOf, otRateOf } from '../utils/labourCost';
 import { morningOf, tm } from '../utils/otScan';
+import AttSheetMp from '../components/AttSheetMp';
+import { wageRow, WAGE_SEED } from '../utils/shiftRules';
+
+// 22-12-2026 (plant: "manpower wale page bhi sahi kr do"): OT of a person as the shift rules pay it — nothing under 45 min after
+// the OT time, then to the nearest half hour; without a wage rate in KPI setup, the budget's Unskilled rate (HR basic 13,134 →
+// ₹ 65.81 / h, OT ₹ 115.20 / h) instead of ₹ 65 / ₹ 130
+const otRule = (min) => (min >= 45 ? Math.floor((min + 15) / 30) / 2 : 0);
+const BUD = wageRow(WAGE_SEED[0], 30, 2);
 export { morningOf };
 
 /**
@@ -76,7 +84,7 @@ export default function AttendOtPage({ mode = 'absent' }) {
   // 15-12-2026 (plant: "65 rupay per hour, 5:30 ke bad double OT"): OT in rupees — the line's wage rate (KPI setup → Wage rates,
   // else ₹ 65), OT = its OT rate, else double
   const wages = K.setup?.masters?.wages || [];
-  const rateL = (l) => { const rt = rateOf(wages, l) || { perHour: 65 }; return { n: Number(rt.perHour) || 65, ot: otRateOf(rt) || 130, std: !rateOf(wages, l) }; };
+  const rateL = (l) => { const rt = rateOf(wages, l); if (!rt) return { n: Math.round(BUD.hr * 100) / 100, ot: Math.round(BUD.otHr * 100) / 100, std: true }; return { n: Number(rt.perHour) || BUD.hr, ot: otRateOf(rt) || BUD.otHr, std: false }; };
   const rs = (v) => (v == null ? '—' : `₹ ${Math.round(v).toLocaleString('en-IN')}`);
   const tone = (v) => (v == null || target == null ? '#334155' : v <= target ? '#15803D' : v <= target * 1.5 ? '#B45309' : '#B91C1C');
   const recOf = (d, l) => recs.find((r) => r.date === d && String(r.line) === String(l));
@@ -91,7 +99,7 @@ export default function AttendOtPage({ mode = 'absent' }) {
       // the line closed no longer holds it at 0. OT people of a saved entry (when given) still count instead of all.
       const last = lastMinOf(date, l);
       if (isOt && m && last != null) {
-        const per = (m.otHrs || 0) / m.mp; const ppl = otP > 0 ? otP : m.mp;
+        const per = otRule(((m.otHrs || 0) / m.mp) * 60); const ppl = otP > 0 ? otP : m.mp;
         f[l] = {
           planned: r?.planned ?? std ?? m.mp, present: r?.present ?? m.mp,
           normalHrs: Math.round(m.normalHrs * 10) / 10, otPeople: ppl, otPer: Math.round(per * 100) / 100, otHrs: Math.round(ppl * per * 10) / 10,
@@ -150,7 +158,7 @@ export default function AttendOtPage({ mode = 'absent' }) {
         // the scans first (people at open × OT time → last scan); a saved entry only for a day without scans
         const sc = m && lastMinOf(d, l) != null && m.normalHrs > 0; const ent = r && (num(r.normalHrs) || num(r.otHrs));
         const ppl = num(r?.otPeople) > 0 ? num(r.otPeople) : m?.mp;
-        const nH = sc ? m.normalHrs : ent ? num(r.normalHrs) : null; const oH = sc ? ((m.otHrs || 0) / m.mp) * ppl : ent ? num(r.otHrs) || 0 : 0;
+        const nH = sc ? m.normalHrs : ent ? num(r.normalHrs) : null; const oH = sc ? otRule(((m.otHrs || 0) / m.mp) * 60) * ppl : ent ? num(r.otHrs) || 0 : 0;
         if (!(nH > 0)) continue;   // a day without scans and without an entry: no OT
         out.push({ date: d, line: l, src: sc ? `Morning entry · last scan ${hhmmOf(lastMinOf(d, l))}` : 'entry', a: nH, b: oH || 0, people: sc ? ppl : num(r?.otPeople), v: ((oH || 0) / nH) * 100, otRs: (oH || 0) * rateL(l).ot, nRs: nH * rateL(l).n });
       } else {
@@ -181,7 +189,7 @@ export default function AttendOtPage({ mode = 'absent' }) {
         <div className="flex flex-wrap items-end gap-3">
           <Icon size={20} className="mb-2 text-[#1F3864]" aria-hidden />
           <label className="text-fs-12 font-bold text-slate-600">Date<input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="mt-0.5 block h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Entry date" /></label>
-          <div className="flex-1 text-fs-12 text-slate-500">{isOt ? `OT % = OT man-hours ÷ normal man-hours × 100 · OT after ${otFrom} at ₹ ${rateL(ALL[0]).ot}/h (double of ₹ ${rateL(ALL[0]).n}/h)${rateL(ALL[0]).std ? ' — set the rates in Labour Cost / Unit' : ''}` : 'Absenteeism = (planned − present) ÷ planned headcount × 100'} · target {target != null ? `${target}%` : '—'} (lower is better)</div>
+          <div className="flex-1 text-fs-12 text-slate-500">{isOt ? `Line estimate from the scans: everyone present × OT from ${otFrom} to the line's last scan — none under 45 min, then to the nearest half hour (the shift rules) · ₹ ${rateL(ALL[0]).ot}/h OT, ₹ ${rateL(ALL[0]).n}/h normal${rateL(ALL[0]).std ? ' (budget Unskilled rate)' : ''}` : 'Absenteeism = (planned − present) ÷ planned headcount × 100'} · target {target != null ? `${target}%` : '—'} (lower is better)</div>
           {canFill && <button type="button" onClick={save} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }} data-testid="att-save"><Save size={15} /> Save {dmy(date)}</button>}
         </div>
         {msg && <p role="status" className="mt-1 text-fs-12 font-semibold text-emerald-700">{msg}</p>}
@@ -215,7 +223,7 @@ export default function AttendOtPage({ mode = 'absent' }) {
 
       <div className={card}>
         <div className="flex flex-wrap items-end gap-2">
-          <b className="mr-2 text-fs-14 text-[#1F3864]">Report</b>
+          <b className="mr-2 text-fs-14 text-[#1F3864]">Report · line by line (estimate from the scans)</b>
           <label className="text-fs-12 font-bold text-slate-600">From<input type="date" value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng((r) => ({ ...r, from: e.target.value }))} className="mt-0.5 block h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="From" /></label>
           <label className="text-fs-12 font-bold text-slate-600">To<input type="date" value={rng.to} max={today} onChange={(e) => e.target.value && setRng((r) => ({ ...r, to: e.target.value }))} className="mt-0.5 block h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="To" /></label>
           <button type="button" onClick={excel} disabled={!rows.length} data-lp-xl="keep" className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700 disabled:opacity-40" data-testid="att-excel"><Download size={14} /> Excel</button>
@@ -224,7 +232,7 @@ export default function AttendOtPage({ mode = 'absent' }) {
           <div className="rounded-lg border border-slate-200 p-2.5" style={{ borderTop: `4px solid ${tone(totV)}` }}><div className="text-fs-11 font-bold uppercase text-slate-500">{isOt ? 'OT %' : 'Absenteeism'}</div><b className="font-mono text-fs-24" style={{ color: tone(totV) }} data-testid="att-total">{pcT(totV)}</b><div className="text-fs-11 text-slate-500">target {target != null ? `${target}%` : '—'}</div></div>
           {isOt && <>
             <div className="rounded-lg border border-slate-200 p-2.5" data-testid="att-ot-hours"><div className="text-fs-11 font-bold uppercase text-slate-500">OT hours</div><b className="font-mono text-fs-24 text-[#1F3864]">{f1(tot.b)}</b><div className="text-fs-11 text-slate-500">man-h after {otFrom} · normal {f1(tot.a)}</div></div>
-            <div className="rounded-lg border border-slate-200 p-2.5" style={{ borderTop: '4px solid #C2410C' }} data-testid="att-ot-rs"><div className="text-fs-11 font-bold uppercase text-slate-500">OT cost</div><b className="font-mono text-fs-24" style={{ color: '#C2410C' }}>{rs(tot.otRs)}</b><div className="text-fs-11 text-slate-500">at ₹ {rateL(ALL[0]).ot}/h (double) · normal {rs(tot.nRs)}</div></div>
+            <div className="rounded-lg border border-slate-200 p-2.5" style={{ borderTop: '4px solid #C2410C' }} data-testid="att-ot-rs"><div className="text-fs-11 font-bold uppercase text-slate-500">OT cost</div><b className="font-mono text-fs-24" style={{ color: '#C2410C' }}>{rs(tot.otRs)}</b><div className="text-fs-11 text-slate-500">at ₹ {rateL(ALL[0]).ot}/h OT{rateL(ALL[0]).std ? ' (budget rate)' : ''} · normal {rs(tot.nRs)}</div></div>
             <div className="rounded-lg border border-slate-200 p-2.5"><div className="text-fs-11 font-bold uppercase text-slate-500">OT share of wages</div><b className="font-mono text-fs-24 text-[#1F3864]">{tot.nRs + tot.otRs > 0 ? pcT((tot.otRs / (tot.nRs + tot.otRs)) * 100) : '—'}</b><div className="text-fs-11 text-slate-500">total {rs(tot.nRs + tot.otRs)}</div></div>
           </>}
           {byLine.map((x) => <div key={x.l} className="rounded-lg border border-slate-200 p-2.5"><div className="text-fs-11 font-bold uppercase text-slate-500">Line {x.l}</div><b className="font-mono text-fs-20" style={{ color: tone(x.v) }}>{pcT(x.v)}</b><div className="text-fs-11 text-slate-500">{isOt ? `${f1(x.b)} OT h of ${f1(x.a)} · ${rs(x.otRs)}` : `${Math.max(0, x.a - x.b)} absent of ${x.a}`}</div></div>)}
@@ -249,6 +257,8 @@ export default function AttendOtPage({ mode = 'absent' }) {
           </table>
         </div>
       </div>
+
+      <AttSheetMp mode={mode} from={rng.from} to={rng.to} target={target} />
     </div>
   );
 }

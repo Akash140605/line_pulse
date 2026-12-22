@@ -16,7 +16,7 @@ import { useAllLineSettings } from '../hooks/useLineSettings';
 import { targetOf, pphOf, hourPlanOf } from '../utils/targets';
 import { withMasterFallback } from '../utils/targetMethods';
 import useDaySetups from '../hooks/useDaySetups';
-import { workSecInHour, hourSpanLabel, SHIFT_PLANT, realCycleSec, runCycleOf, shiftOfDay, shiftHours, normShift, closeAtLastScan, offMinOf } from '../utils/shift';
+import { workSecInHour, hourSpanLabel, SHIFT_PLANT, realCycleSec, runCycleOf, shiftOfDay, shiftHours, normShift, closeAtLastScan } from '../utils/shift';
 import { frozenOf, upphNow, stdMpOf } from '../utils/lossCost';
 import useUiSettings from '../hooks/useUiSettings';
 import { serverNow, serverToday } from '../utils/serverTime';
@@ -409,23 +409,23 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           {(() => {   // lines on the same shift share one chip (most days all four: one chip)
             const m = (t) => { const x = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return x ? Number(x[1]) * 60 + Number(x[2]) : null; };
             const g = new Map();
-            for (const l of lines) { const sh = shiftOf(l.line) || SHIFT_PLANT; const a2 = m(sh.start), b2 = m(sh.end); if (a2 == null || b2 == null || b2 <= a2) continue; const w2 = (b2 - a2 - offMinOf(normShift(sh), a2, b2)) / 60; const k = `${String(sh.start).slice(0, 5)}–${String(sh.end).slice(0, 5)}|${w2}`; const o = g.get(k) || { k, w: w2, ls: [] }; o.ls.push(l); g.set(k, o); }
+            for (const l of lines) { const sh = shiftOf(l.line) || SHIFT_PLANT; const a2 = m(sh.start), b2 = m(sh.end); if (a2 == null || b2 == null || b2 <= a2) continue; const k = `${String(sh.start).slice(0, 5)}–${String(sh.end).slice(0, 5)}`; const o = g.get(k) || { k, w: (b2 - a2 - 30) / 60, ls: [] }; o.ls.push(l); g.set(k, o); }
             // 22-12-2026 (plant: "management login pr overlap ho rha"): one box, a row per shift (most days 1–3 rows) — not a chip each
             const G = [...g.values()];
             if (!G.length) return null;
             const one = G.length === 1;
             // 22-12-2026 (plant: "isko sahi se dikhao"): a small table — line(s) · open–close · working hours, in straight columns
-            const hrsOf = (o) => (Number.isInteger(o.w) ? o.w : o.w.toFixed(2).replace(/0$/, ''));
+            const hrsOf = (o) => (Number.isInteger(o.w) ? o.w : o.w.toFixed(1));
             const fs = G.length > 2 ? 12 : 13, lh = G.length > 2 ? 14 : G.length > 1 ? 18 : 20;
             return (
               <span data-testid="hdr-line-shift" className="whitespace-nowrap rounded-lg" style={{ display: 'inline-grid', gridTemplateColumns: 'auto auto auto', alignItems: 'center', alignContent: 'center', columnGap: 8, height: 46, padding: '0 10px', background: 'rgba(255,255,255,.10)', border: '1px solid rgba(255,255,255,.30)', color: '#fff' }}
-                title={G.map((o) => `${o.ls.map((l) => l.name).join(', ')}: shift ${o.k.split('|')[0]}, ${hrsOf(o)} working hours (lunch and tea breaks out)`).join('\n')}>
+                title={G.map((o) => `${o.ls.map((l) => l.name).join(', ')}: shift ${o.k}, ${hrsOf(o)} working hours (30 min lunch less)`).join('\n')}>
                 {G.map((o) => {
                   const who = one && lines.length > 1 ? 'All lines' : o.ls.map((l) => l.name.replace(/^Line\s*/i, 'L')).join(' · ');
                   return (
                     <React.Fragment key={o.k}>
                       <span className="font-extrabold" style={{ fontSize: fs - 1, lineHeight: `${lh}px`, color: '#BFD3EE' }}>{who}</span>
-                      <span className="font-mono font-extrabold" style={{ fontSize: fs, lineHeight: `${lh}px` }}>{o.k.split('|')[0]}</span>
+                      <span className="font-mono font-extrabold" style={{ fontSize: fs, lineHeight: `${lh}px` }}>{o.k}</span>
                       <span className="font-mono font-bold" style={{ fontSize: fs - 1, lineHeight: `${lh}px`, color: '#FDE68A', textAlign: 'right' }}>{hrsOf(o)} h</span>
                     </React.Fragment>);
                 })}
@@ -493,8 +493,8 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
                 return <div style={{ fontSize: big ? 'clamp(22px, 1.7vw, 34px)' : 24, lineHeight: 1.1 }} className={`font-mono tabular-nums font-extrabold ${l.ok && !old ? '' : 'text-red-300'}`}>{l.ok && !old ? nf(l.total) : 'offline'}</div>; })()}
                 {/* 18-12-2026 (plant: "box bade karke working hour dikha do"): shift open → close, 30 min less (lunch) */}
                 {(() => { const sh = shiftOf(l.line) || SHIFT_PLANT; const m = (t) => { const x = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return x ? Number(x[1]) * 60 + Number(x[2]) : null; };
-                  const a = m(sh.start), b = m(sh.end); if (a == null || b == null || b <= a) return null; const w = (b - a - offMinOf(normShift(sh), a, b)) / 60;   /* 22-12-2026: lunch AND tea breaks of the Morning entry out (as its Working time) */
-                  return <span data-testid="tv-line-work" className="whitespace-nowrap font-mono font-bold text-sky-100" style={{ fontSize: big ? 'clamp(12px, 0.9vw, 16px)' : 12, opacity: 0.85 }} title={`Working hours: ${sh.start}–${sh.end}, lunch and tea breaks out`}>{Number.isInteger(w) ? w : w.toFixed(2).replace(/0$/, '')} h</span>; })()}
+                  const a = m(sh.start), b = m(sh.end); if (a == null || b == null || b <= a) return null; const w = (b - a - 30) / 60;
+                  return <span data-testid="tv-line-work" className="whitespace-nowrap font-mono font-bold text-sky-100" style={{ fontSize: big ? 'clamp(12px, 0.9vw, 16px)' : 12, opacity: 0.85 }} title={`Working hours: ${sh.start}–${sh.end}, 30 min less`}>{Number.isInteger(w) ? w : w.toFixed(1)} h</span>; })()}
                 </div>
               </div>
               {l.backup && String(l.backup.upTo || '').slice(0, 10) === data?.today && <div className="text-fs-11 font-bold text-red-300 leading-tight">offline{String(l.backup.upTo || '').slice(0, 10) === data?.today ? ` · data ${String(l.backup.upTo).slice(11, 16)}` : ''}</div>}

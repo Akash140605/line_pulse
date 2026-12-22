@@ -660,7 +660,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
       hourTarget={liveRow && hourTargets?.[liveRow.hour] != null ? Math.round(Number(hourTargets[liveRow.hour])) : runTarget && liveRow && hourPlan?.noTarget?.[liveRow.hour] ? (hourTargets?.[liveRow.hour] ?? null) : runTarget && liveRow ? Math.round((d.focusDate === todayStr() && liveRow.hour === serverNow().getHours()
         ? workSecInHour(ls.shift, liveRow.hour, serverNow().getHours() * 60 + serverNow().getMinutes()) : workSecInHour(ls.shift, liveRow.hour)) / runTarget) : null}
       avgCycle={realCycleSec(ls.shift, liveRun?.firstScan, liveRun?.lastScan, liveRun?.total) ?? analysis?.kpis?.avgActual} hours={d.summary?.hours} nowHour={liveRow?.hour}
-      active={d.liveActive} refreshing={d.loading} updated={fmtTime(d.lastUpdated)} focusDate={d.focusDate}
+      active={d.liveActive} refreshing={d.loading} updated={fmtTime(d.lastUpdated)} focusDate={d.focusDate} shiftText={ls.shift?.start && ls.shift?.end ? `${ls.shift.start}–${ls.shift.end}` : null}
       lunch={ls.shift?.lunchStart ? { from: ls.shift.lunchStart, to: ls.shift.lunchEnd, qty: lunchDay ? Object.values(lunchDay).reduce((x, y) => x + y, 0) : null } : null}
       intervalSec={refreshSec('dash')} paused={!offlineInfo && !d.live && !!d.focusDate && d.focusDate === d.latestDate} onResume={d.toggleLive} dayPlan={dayPlan1} hourTargets={hourTargets} hourNoTarget={hourPlan?.noTarget || null} offline={offlineInfo} modelCompany={modelCompany} />
   );

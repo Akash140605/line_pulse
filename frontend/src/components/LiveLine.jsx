@@ -12,6 +12,23 @@ import { savedUi } from '../hooks/useUiSettings';
 import { WEIGHT_SOURCE } from '../config/modelWeights';
 import { TARGET_GREY, ACH_GREEN, ACH_ORANGE, ACH_RED, ACH_ORANGE_FROM, NO_CYCLE, achColor, achText } from '../utils/achieve';
 
+
+// 22-12-2026: the date, weekday and plant clock of a one-line TV
+const WDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function OneLineClock({ day }) {
+  const [now, setNow] = useState(() => serverNow());
+  useEffect(() => { const t = setInterval(() => setNow(serverNow()), 1000); return () => clearInterval(t); }, []);
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(day || ''));
+  const wd = m ? WDAYS[new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay()] : '';
+  const p2 = (n) => String(n).padStart(2, '0'); const h = now.getHours();
+  return (
+    <div className="mr-2 flex flex-col items-end text-right leading-tight" data-testid="one-line-clock">
+      <b className="font-mono tabular-nums text-fs-24">{fmtDate(day)}</b>
+      <span className="text-fs-16 font-bold uppercase tracking-wide text-sky-100">{wd}</span>
+      <span className="font-mono tabular-nums text-fs-18 font-bold">{p2(h % 12 || 12)}:{p2(now.getMinutes())}:{p2(now.getSeconds())} {h < 12 ? 'AM' : 'PM'}</span>
+    </div>
+  );
+}
 import { ct1 } from '../utils/ct';
 /* ───────────── 3D (oblique-projection) helpers ─────────────
    x → right, y → depth (back/up-right), z → up. Front faces are axis-aligned, so text can sit on them. */
@@ -1724,6 +1741,9 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {/* 22-12-2026 (plant: "individual line pr bhi sb thk kro"): one line on a TV — no bar above it, so the date, weekday and
+              clock stand here, before the state (as the corner of the all-lines TV) */}
+          {tv && !compact && <OneLineClock day={focusDate} />}
           {/* 18-12-2026 (plant: "single line par bhi LIVE, TV aur normal ek jaisa"): one line shown big — the same blinking LIVE */}
           {!wall && !compact && !oldDay && !offline && active && !paused && liveState !== 'stop' && <LiveBadge size={tv ? 20 : 13} />}
           <span className={`inline-flex items-center gap-1.5 rounded-full ${tv ? 'px-4 py-1.5 text-fs-24' : `px-2.5 py-0.5 ${compact ? 'text-fs-12' : 'text-fs-13'}`} font-extrabold ${liveState ? '' : status[1]}`} style={liveState ? ST_STYLE[liveState] : undefined} data-testid="line-state" data-state={liveState || undefined}

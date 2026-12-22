@@ -91,19 +91,29 @@ export default function useDashboard({ idle = false } = {}) {
   }, [companyId]);
 
   // latest date with data (+ initial range / focus day)
+  // 22-12-2026 (plant: a line TV left on over night stayed on yesterday — "SNAPSHOT"): the latest day is read again every
+  // minute; a screen that was on the latest day follows to the new day by itself (a day picked by hand stays)
+  const latestRef = useRef(null);
   useEffect(() => {
     const c = new AbortController();
-    api.availableDates({ companyId, mmId }, { signal: c.signal })
+    const read = () => api.availableDates({ companyId, mmId }, { signal: c.signal })
       .then((dates) => {
         const latest = dates[0]?.date ?? null;
+        const prev = latestRef.current;
+        latestRef.current = latest;
         setLatestDate(latest);
         if (latest) {
-          setRange((r) => r ?? (() => { const g = sharedGet('range'); return g && g.start && g.end && g.start <= g.end ? g : { start: shiftDate(latest, -9), end: latest }; })());
-          setFocusDate((f) => f ?? latest);
+          setRange((r) => {
+            if (!r) { const g = sharedGet('range'); return g && g.start && g.end && g.start <= g.end ? g : { start: shiftDate(latest, -9), end: latest }; }
+            return prev && latest > prev && r.end === prev ? { start: r.start, end: latest } : r;
+          });
+          setFocusDate((f) => (!f || (prev && latest > prev && f === prev) ? latest : f));
         }
       })
       .catch(fail);
-    return () => c.abort();
+    read();
+    const id = setInterval(read, 60000);
+    return () => { clearInterval(id); c.abort(); };
   }, [companyId, mmId]);
 
   // range-level data

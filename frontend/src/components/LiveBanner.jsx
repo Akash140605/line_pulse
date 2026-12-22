@@ -19,15 +19,17 @@ const CSS = `
 ${P}.lp-newslive{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:.45em;flex-shrink:0;white-space:nowrap;
   background:linear-gradient(180deg,#FF3B3B 0%,#D90000 55%,#B00000 100%);color:#fff;font-weight:900;letter-spacing:.14em;text-transform:uppercase;
   line-height:1;border-radius:3px;padding:.38em .75em .38em .6em;border:1px solid rgba(255,255,255,.55);text-shadow:0 1px 1px rgba(0,0,0,.35);
-  animation:lpNewsGlow 1.4s ease-out infinite, lpNewsBlink 1.6s ease-in-out infinite !important}
+  animation:lpNewsGlow 1.6s ease-out infinite !important}   /* 22-12-2026 (plant: "live button or badiya kro"): the badge stays bright — no fade of the whole badge (it looked off on the TV); the dot pulses */
 ${P}.lp-newslive::after{content:'';position:absolute;top:0;bottom:0;left:-60%;width:45%;transform:skewX(-20deg);
   background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0));animation:lpNewsShine 2.2s ease-in-out infinite !important}
-${P}.lp-newslive i{position:relative;display:inline-block;width:.62em;height:.62em;border-radius:9999px;background:#fff;box-shadow:0 0 .5em #fff;animation:lpNewsDot .9s steps(1,end) infinite !important}
+${P}.lp-newslive i{position:relative;display:inline-block;width:.62em;height:.62em;border-radius:9999px;background:#fff;box-shadow:0 0 .5em #fff;animation:lpNewsDot 1.2s ease-in-out infinite !important}
 ${P}.lp-newslive i::after{content:'';position:absolute;inset:0;border-radius:9999px;border:2px solid #fff;animation:lpNewsRing .9s ease-out infinite !important}
 ${P}.lp-newslive.lp-paused{background:#64748B;border-color:#94A3B8;animation:none !important}
 ${P}.lp-newslive.lp-paused::after,${P}.lp-newslive.lp-paused i::after{display:none}
 ${P}.lp-newslive.lp-paused i{animation:none !important;opacity:.6;box-shadow:none}
-@keyframes lpNewsDot{0%{opacity:1}50%{opacity:.1}}
+${P}.lp-newslive.lp-live-big{border-radius:12px;letter-spacing:.12em;padding:0 .8em;border:2px solid rgba(255,255,255,.7);background:linear-gradient(180deg,#FF4D4D 0%,#E10600 50%,#A80000 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.18)}
+${P}.lp-newslive.lp-live-big i{width:.7em;height:.7em}
+@keyframes lpNewsDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.82)}}
 @keyframes lpNewsRing{0%{transform:scale(1);opacity:.9}100%{transform:scale(2.6);opacity:0}}
 @keyframes lpNewsShine{0%{left:-60%}55%,100%{left:130%}}
 @keyframes lpNewsBlink{0%,100%{opacity:1;filter:brightness(1)}45%{opacity:1;filter:brightness(1.15)}60%{opacity:.45;filter:brightness(.9)}75%{opacity:1}}
@@ -39,10 +41,10 @@ function ensureCss() {
 }
 
 /** the blinking red LIVE badge (grey "Paused" when the live update is paused) */
-export function LiveBadge({ paused = false, size = 12, style = null }) {
+export function LiveBadge({ paused = false, size = 12, style = null, big = false }) {
   ensureCss();
   return (
-    <span className={`lp-newslive ${paused ? 'lp-paused' : ''}`} style={{ fontSize: size, ...(style || {}) }} data-testid="news-live" role="status" aria-label={paused ? 'Paused' : 'Live'}>
+    <span className={`lp-newslive ${big ? 'lp-live-big' : ''} ${paused ? 'lp-paused' : ''}`} style={{ fontSize: size, ...(style || {}) }} data-testid="news-live" role="status" aria-label={paused ? 'Paused' : 'Live'}>
       <i aria-hidden />{paused ? 'Paused' : 'Live'}
     </span>
   );
@@ -73,12 +75,12 @@ export function HeaderTotalChip({ compact = false, only = null }) {
   // 18-12-2026 (plant: "isko bhi TV wale ke according"): Plan · Target · Actual · Achieved — equal boxes, label over a counting number
   const cells = [...(PLAN != null ? [['Plan', PLAN, 0, 'hdr-plan']] : []), ['Target', TGT, 0, 'hdr-target'], ['Actual', TOTAL, 0, 'hdr-actual'], ['Achieved', pct, 1, 'hdr-ach']];
   return (
-    <span data-testid="hdr-all-lines" className="lp-nopill" style={{ display: 'grid', gridTemplateColumns: `repeat(${cells.length}, minmax(${compact ? 80 : 104}px, 1fr))`, gap: 6, textTransform: 'none', letterSpacing: 'normal' }}>
+    <span data-testid="hdr-all-lines" className="lp-nopill" style={{ display: 'grid', gridTemplateColumns: `repeat(${cells.length}, minmax(${compact ? '80px' : 'clamp(74px, 6vw, 130px)'}, 1fr))`, gap: 6, textTransform: 'none', letterSpacing: 'normal' }}>
       {cells.map(([k, v, dec, id]) => (
-        <span key={k} data-testid={id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2px 10px', borderRadius: 8, color: '#fff',
+        <span key={k} data-testid={id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2px 8px', borderRadius: 8, color: '#fff',
           background: k === 'Achieved' && pc ? pc : 'rgba(255,255,255,.10)', border: `1px solid ${k === 'Achieved' && pc ? pc : 'rgba(255,255,255,.28)'}` }}>
           <span style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.9, letterSpacing: '.05em', textTransform: 'uppercase', lineHeight: 1.2 }}>{k}</span>
-          <b style={{ fontSize: compact ? 16 : 20, fontWeight: 800, fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>{v == null ? '—' : <Count value={v} dec={dec} suffix={dec ? '%' : ''} />}</b>
+          <b style={{ fontSize: compact ? 16 : 'clamp(17px, 1.3vw, 26px)', fontWeight: 800, fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>{v == null ? '—' : <Count value={v} dec={dec} suffix={dec ? '%' : ''} />}</b>
         </span>
       ))}
     </span>

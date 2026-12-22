@@ -164,7 +164,7 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
           </nav>)}
         </div>
         {/* 18-12-2026 (plant: "target actual bilkul center mein bada bada"): the live totals in the middle of the bar */}
-        {isLive && <div className="hidden min-w-0 flex-1 justify-center sm:flex" data-testid="live-hdr-totals"><HeaderTotalChip /></div>}
+        {isLive && <div className="hidden min-w-0 flex-1 sm:flex" style={{ justifyContent: 'safe center', overflow: 'hidden' }} data-testid="live-hdr-totals"><HeaderTotalChip /></div>}
         {/* 22-12-2026 (plant: "management login pr shift time … live bhi lga do"): the live page puts its lines' shifts and LIVE here */}
         {isLive && <div id="lp-header-live" className="hidden shrink-0 items-center gap-1.5 sm:flex" />}
         <div className="flex shrink-0 items-center gap-2">

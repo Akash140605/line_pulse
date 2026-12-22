@@ -1,6 +1,6 @@
 import { describeLoadError } from '../utils/offline';
 import { liveTitle, LiveBadge, HeaderTotal } from './LiveBanner';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fmtDate, LINE_COLOR, fs } from '../theme';
 import { ComposedChart, Bar, Cell, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, ReferenceLine } from 'recharts';
 import { Pause, Play, BarChart3 } from 'lucide-react';
@@ -155,6 +155,25 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   const [tvTot, setTvTot] = useState(null);
   const tvTgt = tvTot?.t ?? null, tvPlan = tvTot?.p ?? null;   // 18-12-2026: the lines' target so far (the sum of their cards' Today target)
   const headSlot = useHeaderSlot();   // the light filter row of the page header (wide screens)
+  // 22-12-2026 (plant: "full responsive, badi badi screens pr chal rhy hain"): the TV bar fits its width on every screen — when its
+  // pieces need more room than the bar has (a 16:9 TV, long numbers, 3 shifts), they are all drawn a little smaller (CSS zoom)
+  const tvBarRef = useRef(null);
+  useLayoutEffect(() => {
+    const b = tvBarRef.current; if (!b) return undefined;
+    const fit = () => {
+      b.style.setProperty('--tvz', '1');
+      for (let k = 0; k < 3; k += 1) {
+        const need = b.scrollWidth, have = b.clientWidth;
+        if (need <= have + 1) break;
+        const z = Number(b.style.getPropertyValue('--tvz')) || 1;
+        b.style.setProperty('--tvz', String(Math.max(0.6, z * ((have - 2) / need))));
+      }
+    };
+    fit();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fit()) : null;
+    ro?.observe(b);
+    return () => ro?.disconnect();
+  });
   const [hdrLive, setHdrLive] = useState(null);   // 22-12-2026: the navy bar's spot for the shifts and LIVE (Header.jsx #lp-header-live)
   useEffect(() => { setHdrLive(document.getElementById('lp-header-live')); }, []);
   const wide = useMediaQuery('(min-width: 1024px)');
@@ -370,30 +389,37 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             const m = (t) => { const x = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return x ? Number(x[1]) * 60 + Number(x[2]) : null; };
             const g = new Map();
             for (const l of lines) { const sh = shiftOf(l.line) || SHIFT_PLANT; const a2 = m(sh.start), b2 = m(sh.end); if (a2 == null || b2 == null || b2 <= a2) continue; const k = `${String(sh.start).slice(0, 5)}–${String(sh.end).slice(0, 5)}`; const o = g.get(k) || { k, w: (b2 - a2 - 30) / 60, ls: [] }; o.ls.push(l); g.set(k, o); }
-            return [...g.values()].map((o) => {
-              const who = o.ls.length === lines.length && lines.length > 1 ? 'All lines' : o.ls.map((l) => l.name.replace(/^Line\s*/i, 'L')).join(', ');
-              const hrs = Number.isInteger(o.w) ? o.w : o.w.toFixed(1);
-              return (
-                <span key={o.k} data-testid="hdr-line-shift" className="inline-flex flex-col justify-center whitespace-nowrap rounded-md px-2 leading-tight" style={{ height: 40, background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.25)', borderLeft: `4px solid ${o.ls.length === 1 ? COLORS[o.ls[0].line] : '#93C5FD'}`, color: '#fff' }} title={`${o.ls.map((l) => l.name).join(', ')}: shift ${o.k}, ${hrs} working hours (30 min lunch less)`}>
-                  <span className="text-fs-11 font-bold" style={{ color: '#BFD3EE' }}>{who} · shift · {hrs} h</span>
-                  <span className="font-mono text-fs-13 font-bold">{o.k}</span>
-                </span>);
-            });
+            // 22-12-2026 (plant: "management login pr overlap ho rha"): one box, a row per shift (most days 1–3 rows) — not a chip each
+            const G = [...g.values()];
+            if (!G.length) return null;
+            const one = G.length === 1;
+            return (
+              <span data-testid="hdr-line-shift" className="inline-flex flex-col justify-center whitespace-nowrap rounded-md px-2 leading-none" style={{ height: 44, gap: one ? 3 : 1, background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.25)', borderLeft: '4px solid #93C5FD', color: '#fff' }}
+                title={G.map((o) => `${o.ls.map((l) => l.name).join(', ')}: shift ${o.k}, ${Number.isInteger(o.w) ? o.w : o.w.toFixed(1)} working hours (30 min lunch less)`).join('\n')}>
+                {one && <span className="text-fs-11 font-bold" style={{ color: '#BFD3EE' }}>All lines · shift · {Number.isInteger(G[0].w) ? G[0].w : G[0].w.toFixed(1)} h</span>}
+                {G.map((o) => {
+                  const who = o.ls.map((l) => l.name.replace(/^Line\s*/i, 'L')).join(',');
+                  const hrs = Number.isInteger(o.w) ? o.w : o.w.toFixed(1);
+                  return one ? <span key={o.k} className="font-mono text-fs-13 font-bold">{o.k}</span> : (
+                    <span key={o.k} className="font-mono font-bold" style={{ fontSize: G.length > 2 ? 11 : 12, lineHeight: G.length > 2 ? '13px' : '16px' }}><span style={{ color: '#BFD3EE' }}>{who}</span> {o.k} <span style={{ color: '#BFD3EE' }}>{hrs}h</span></span>);
+                })}
+              </span>);
           })()}
-          <span role="button" tabIndex={0} onClick={() => setLive((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter') setLive((v) => !v); }} title={live ? 'Live — click to pause' : 'Paused — click to resume'} style={{ cursor: 'pointer', display: 'flex' }} data-testid="hdr-live">
-            <LiveBadge paused={!live || status !== 'live'} size={16} style={{ height: 40, padding: '0 .7em', borderRadius: 8, fontWeight: 900, letterSpacing: '.05em' }} />
+          <span style={{ display: 'flex' }} data-testid="hdr-live">
+            <LiveBadge big paused={!live || status !== 'live'} size={16} style={{ height: 40, padding: '0 .7em', fontWeight: 900, letterSpacing: '.05em' }} />
           </span>
         </>, hdrLive)}
       {(tv || !headSlot) && <style>{`
         /* 18-12-2026 (plant: "is patti ko Dixon blue background par"): the TV / all-lines bar navy in every TV look, white text */
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar{background:#0B2545!important;border-color:#0B2545!important;box-shadow:0 4px 14px rgba(11,37,69,.25)!important}
+        html body:not(#lp-n1):not(#lp-n2) .lp-tvbar > *{zoom:var(--tvz,1)}
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar *:not(.lp-newslive):not(.lp-newslive *):not([data-testid=tv-total-ach]){color:#fff!important}
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-tvbar-dim{color:#BFD3EE!important}
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar button[aria-pressed]{background:rgba(255,255,255,.10)!important;border-color:rgba(255,255,255,.35)!important}
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-linepill.lp-linepill.lp-linepill{background:#fff!important;color:#0B2545!important}
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-linepill2.lp-linepill2::before{background:#fff;color:#0B2545}
       `}</style>}
-      {(tv || !headSlot) && <div className={`lp-tvbar ${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex ${tv ? 'flex-nowrap' : 'flex-wrap'} items-center gap-x-4 gap-y-1`}>
+      {(tv || !headSlot) && <div ref={tvBarRef} className={`lp-tvbar ${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex ${tv ? 'flex-nowrap' : 'flex-wrap'} items-center gap-x-4 gap-y-1`}>
         {/* 18-12-2026 (plant: TV login bhi): the title of the screen and a blinking news-style LIVE */}
         <div className="flex shrink-0 items-center gap-2.5 pr-2" data-testid="tv-live-title">
           {/* 18-12-2026 (plant: "Dixon MES Assembly bold Dixon blue, Line 1 2 3 4 neeche") */}
@@ -453,8 +479,9 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             <div className="whitespace-nowrap font-mono font-extrabold tabular-nums" style={{ fontSize: tv ? 'clamp(14px, 1.05vw, 21px)' : 15 }} data-testid="tv-day">{fmtDate(data?.focus)}</div>
             {oldDay && <div className="mt-0.5 rounded bg-amber-500 px-2 py-0.5 text-fs-12 font-extrabold text-white" role="note">No scans today ({fmtDate(data?.today)})</div>}
           </div>
-          <span role="button" tabIndex={0} onClick={() => setLive((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter') setLive((v) => !v); }} title={live ? 'Live — click to pause' : 'Paused — click to resume'} style={{ cursor: 'pointer', display: 'flex', alignItems: 'stretch' }}>
-            <LiveBadge paused={!live || status !== 'live'} size={tv ? 'clamp(15px, 1.15vw, 23px)' : 15} style={{ height: '100%', padding: '0 .6em', borderRadius: 12, fontWeight: 900, letterSpacing: '.06em' }} />
+          {/* 22-12-2026 (plant: "yeh clickable na ho"): the LIVE only shows, it is no button */}
+          <span style={{ display: 'flex', alignItems: 'stretch' }} data-testid="tv-live">
+            <LiveBadge big paused={!live || status !== 'live'} size={tv ? 'clamp(15px, 1.15vw, 23px)' : 15} style={{ height: '100%', padding: '0 .6em', fontWeight: 900, letterSpacing: '.06em' }} />
           </span>
         </div>
       </div>}

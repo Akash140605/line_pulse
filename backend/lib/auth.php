@@ -23,11 +23,13 @@ require_once __DIR__ . '/seen.php';       // 09-12-2026: the PC & IP map (which 
 
 const AUTH_ROLES = ['admin', 'management', 'tv'];
 
-/** A TV login name: 2–20 lower-case letters, digits, - or _ . */
+/** A login name: 2–20 lower-case letters, digits, - or _ ; or a number (4–15 digits, e.g. an employee or phone no.);
+ *  or an e-mail address (23-12-2026, plant: "login create me mail bhi pdh jaye, sirf number bhi"). Always lower case. */
 function auth_tv_name(string $u): ?string
 {
     $u = strtolower(trim($u));
-    return preg_match('/^[a-z0-9_-]{2,20}$/', $u) ? $u : null;
+    if (preg_match('/^[a-z0-9_-]{2,20}$/', $u) || preg_match('/^[0-9]{4,15}$/', $u)) return $u;
+    return strlen($u) <= 60 && preg_match('/^[a-z0-9._%+-]{1,40}@[a-z0-9-]{1,30}(\.[a-z0-9-]{1,30})*\.[a-z]{2,10}$/', $u) ? $u : null;
 }
 const AUTH_TTL = 7 * 24 * 3600;          // a login lasts 7 days on that browser
 const AUTH_TTL_TV = 365 * 24 * 3600;     // 16-12-2026 (plant: "TV me ek bar login ho jaye to chalta rhy"): a TV login lasts a year (renewed every day it is on)

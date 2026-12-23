@@ -111,7 +111,9 @@ function LoginEditor({ u, taken, onClose, onSaved }) {
   const save = async () => {
     setErr('');
     const user = f.user.trim().toLowerCase();
-    if (isNew && !/^[a-z0-9_-]{2,20}$/.test(user)) { setErr('User ID: 2–20 small letters, digits, - or _'); return; }
+    // 23-12-2026 (plant): a name, a number (4–15 digits) or an e-mail address — as the server (auth_tv_name)
+    const okId = /^[a-z0-9_-]{2,20}$/.test(user) || /^[0-9]{4,15}$/.test(user) || (user.length <= 60 && /^[a-z0-9._%+-]{1,40}@[a-z0-9-]{1,30}(\.[a-z0-9-]{1,30})*\.[a-z]{2,10}$/.test(user));
+    if (isNew && !okId) { setErr('User ID: a name (2–20 small letters, digits, - or _), a number (4–15 digits) or an e-mail address'); return; }
     if (isNew && taken.includes(user)) { setErr(`"${user}" already exists.`); return; }
     if (isNew && !f.pass) { setErr('Give a password.'); return; }
     if (f.pass !== f.pass2) { setErr('The two passwords are not the same.'); return; }
@@ -133,7 +135,7 @@ function LoginEditor({ u, taken, onClose, onSaved }) {
           </div>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={row}>User ID<input className={inp} aria-label="User ID of the login" value={f.user} disabled={!isNew} onChange={(e) => set('user', e.target.value)} placeholder="e.g. line12" autoComplete="off" autoCapitalize="none" /></label>
+          <label className={row}>User ID<input className={inp} aria-label="User ID of the login" value={f.user} disabled={!isNew} onChange={(e) => set('user', e.target.value)} placeholder="e.g. line12 · 10234 · name@dixoninfo.com" autoComplete="off" autoCapitalize="none" /></label>
           <label className={row}>Name shown<input className={inp} aria-label="Name shown" value={f.display} onChange={(e) => set('display', e.target.value)} placeholder="e.g. Line 1 & 2" maxLength={40} /></label>
         </div>
         <div className={row}>Lines it sees<LinePick value={f.lines} onChange={(v) => set('lines', v)} label="Lines of the login" /></div>

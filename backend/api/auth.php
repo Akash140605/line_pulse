@@ -165,7 +165,7 @@ try {
     if ($action === 'user' || $action === 'userremove') {
         if ($me['role'] !== 'admin') auth_fail(403, 'Only the admin can do this.');
         $user = auth_tv_name((string)($body['user'] ?? ''));
-        if (!$user) store_fail(400, 'User ID: 2–20 letters, digits, - or _');
+        if (!$user) store_fail(400, 'User ID: a name (2–20 letters, digits, - or _), a number (4–15 digits) or an e-mail address');
         $cur = auth_data()['users'][$user] ?? null;
         if ($cur && ($cur['role'] ?? '') !== 'management') store_fail(400, 'This user ID belongs to an admin or TV login.');
         if ($action === 'userremove') {

@@ -7364,3 +7364,7 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 @media (min-width: 1024px) and (max-width: 1439.98px) { html body .lp-login .lp-login-hero .lp-wm-hero-row { } html body .lp-login .lp-login-hero .lp-wm-hero-row .lp-wm-wrap.lp-wm-stack { gap: 1vw !important; } }
 /* 23-12-2026: the machines row takes the room right of the logo; its zoom (--wmz) is set from that room in AuthGate */
 @media (min-width: 1024px) { html body .lp-login .lp-login-hero .lp-wm-hero-row { flex: 1 1 0; min-width: 0; } html body .lp-login .lp-login-hero .lp-wm-hero-row .lp-wm-wrap.lp-wm-stack { gap: 24px !important; } }
+/* 23-12-2026: login — the three machines one under the other on the right of the left side (as before), in the room beside the text */
+@media (min-width: 1024px) { html body .lp-login .lp-login-hero .lp-wm-hero-row.lp-wm-col { position: absolute; right: var(--wmr, 48px); top: 50%; transform: translateY(-50%); z-index: 6; flex: none; display: block; }
+  html body .lp-login .lp-login-hero .lp-wm-hero-row.lp-wm-col .lp-wm-wrap.lp-wm-stack { flex-direction: column !important; align-items: center; gap: 18px !important; } }
+@media (min-width: 1024px) { html body .lp-login .lp-login-hero .max-w-xl { max-width: var(--lptx, 36rem); } }

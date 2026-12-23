@@ -94,13 +94,28 @@ function LoginPage() {
   const BARS = [62, 78, 70, 88, 54, 92, 80, 96];
   // 26-11-2026: the hero follows the mouse a little (3D tilt); counters count up once
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  // 23-12-2026: the three machines are sized to the room beside the logo (and to the screen height) — never over the logo
+  // 23-12-2026 (plant: "jese pehle side se aa rhy the teeno washing machine wese hi aayen"): the three machines stand one under
+  // the other on the right of the left side, as before, sized to the room beside the text and to the height — when that
+  // room is too narrow (a small screen) they go in a row beside the logo. Never over the logo or the text.
   const wmRowRef = useRef(null);
+  const [wmSide, setWmSide] = useState(false);
   useLayoutEffect(() => {
     const el = wmRowRef.current; if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    const fit = () => { const hero = el.closest('.lp-login-hero'); const w = el.clientWidth, h = hero ? hero.clientHeight : window.innerHeight;
-      if (w > 0) el.style.setProperty('--wmz', String(Math.max(0.22, Math.min(1.1, w / 820, (h * 0.17) / 300)).toFixed(3))); };
-    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
+    const hero = el.closest('.lp-login-hero'); if (!hero) return undefined;
+    const fit = () => {
+      const cs = getComputedStyle(hero); const pr = parseFloat(cs.paddingRight) || 0, pl = parseFloat(cs.paddingLeft) || 0;
+      const inner = hero.clientWidth - pl - pr, h = hero.clientHeight;
+      // the text keeps its 576 px when there is room; on a narrower screen (a TV at 1280–1536) it gives up some width
+      // (not below 420 px) so the machines still stand on its right
+      const tw = inner - 576 - 32 >= 110 ? 576 : Math.max(420, inner - 32 - 140);
+      const room = inner - tw - 32;
+      const zSide = Math.min(1.1, room / 250, (h * 0.86) / 900);
+      if (zSide >= 0.4) { setWmSide(true); hero.style.setProperty('--lptx', `${tw}px`); el.style.setProperty('--wmz', zSide.toFixed(3)); el.style.setProperty('--wmr', `${pr}px`); return; }
+      setWmSide(false); hero.style.removeProperty('--lptx');
+      const w = el.parentElement ? el.parentElement.clientWidth - (el.previousElementSibling?.offsetWidth || 0) - 16 : el.clientWidth;
+      el.style.setProperty('--wmz', String(Math.max(0.22, Math.min(1.1, w / 820, (h * 0.17) / 300)).toFixed(3)));
+    };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(hero); return () => ro.disconnect();
   }, []);
   const onMove = (e) => { const r = e.currentTarget.getBoundingClientRect(); setTilt({ x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2 }); };
   const [cnt, setCnt] = useState(0);
@@ -119,12 +134,12 @@ function LoginPage() {
         {/* a 3D washing machine: the drum turns, the machine floats and turns with the mouse */}
         {/* 23-12-2026 (plant, 65" TV: "teeno machine dikhna chahiye", the machine sat on the Live chip): the logo on the left and
             the three machines in a row on its right, in the flow — never over the text — sized to the screen */}
-        <div className="relative z-10 flex items-start justify-between gap-4">
-          <div className="shrink-0">
+        <div className="z-10 flex items-start justify-between gap-4">
+          <div className="relative z-10 shrink-0">
             <DixonLogo white className="h-9" />
             <div className="lp-login-tagline mt-1.5">The Brand Behind Brands</div>
           </div>
-          <div ref={wmRowRef} className="lp-wm-hero-row" data-testid="login-wm-row"><WashingMachine /></div>
+          <div ref={wmRowRef} className={`lp-wm-hero-row ${wmSide ? 'lp-wm-col' : ''}`} data-testid="login-wm-row"><WashingMachine /></div>
         </div>
         <div className="relative z-10">
           <div className="lp-login-livechip inline-flex items-center gap-2.5 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-4 py-2 text-fs-16 font-extrabold uppercase tracking-wider text-emerald-200">

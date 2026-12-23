@@ -174,7 +174,10 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
       b.style.setProperty('--tvz', '1');
       // 22-12-2026 (plant: "top bar ka size change ho rha"): sized as if all four lines were in it — a login with two lines
       // gets the same size of boxes as one with four (the room of the missing chips is counted in). Measured once at zoom 1.
-      const have = b.clientWidth;
+      // 23-12-2026 (plant: "percentage zyada km hoti hai tb cut, bell ke piche ghus jata"): the room is what the bar's holder
+      // gives (in the navy header that is the space before the bell), not the bar's own width — the boxes keep it from shrinking
+      const P = b.parentElement;
+      const have = Math.min(b.clientWidth, P ? P.clientWidth - (parseFloat(getComputedStyle(P).paddingLeft) || 0) - (parseFloat(getComputedStyle(P).paddingRight) || 0) : b.clientWidth);
       const sw = b.style.width, sf = b.style.flex;
       b.style.width = 'max-content'; b.style.flex = 'none';
       const content = b.offsetWidth;
@@ -182,11 +185,11 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
       const chip = b.querySelector('[data-testid=tv-line-chip]')?.closest('button');
       const nCh = chip ? chip.parentElement.children.length : 4;
       const need = content + (chip && nCh < 4 ? (4 - nCh) * (chip.offsetWidth + 6) : 0);
-      if (need > have + 1) b.style.setProperty('--tvz', String(Math.max(0.6, (have - 12) / need)));
+      if (need > have - 8) b.style.setProperty('--tvz', String(Math.max(0.5, (have - 16) / need)));
     };
     fit();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fit()) : null;
-    ro?.observe(b);
+    ro?.observe(b); if (b.parentElement) ro?.observe(b.parentElement);
     return () => ro?.disconnect();
   });
   const [hdrLive, setHdrLive] = useState(null);   // 22-12-2026: the navy bar's spot for the shifts and LIVE (Header.jsx #lp-header-live)

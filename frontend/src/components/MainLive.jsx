@@ -185,7 +185,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
       const chip = b.querySelector('[data-testid=tv-line-chip]')?.closest('button');
       const nCh = chip ? chip.parentElement.children.length : 4;
       const need = content + (chip && nCh < 4 ? (4 - nCh) * (chip.offsetWidth + 6) : 0);
-      if (need > have - 8) b.style.setProperty('--tvz', String(Math.max(0.5, (have - 16) / need)));
+      if (need > have - 12) b.style.setProperty('--tvz', String(Math.max(0.3, (have - 30) / need)));
     };
     fit();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fit()) : null;

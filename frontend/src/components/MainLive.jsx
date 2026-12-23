@@ -462,7 +462,8 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         </div>
         {/* 18-12-2026 (plant: "total target aur actual bada bada"): the lines' target so far, the qty made and the achieved % */}
         {/* 18-12-2026 (plant: "Achieved likho, sab barabar space, target actual bada, animated"): four equal boxes, counting up */}
-        <div className="grid shrink-0 gap-2" style={{ marginLeft: big ? 'auto' : undefined, gridTemplateColumns: `repeat(${tvPlan != null ? 4 : 3}, minmax(${big ? 'clamp(84px, 6vw, 128px)' : '90px'}, auto))` }} data-testid="tv-totals">
+        {/* 23-12-2026 (plant, TV: "top bar pura bhra bhra aaye"): on the TV the totals and the line boxes share out the whole bar */}
+        <div className="grid shrink-0 gap-2" style={{ ...(big ? { flex: `${tvPlan != null ? 4 : 3} 1 0`, minWidth: 'max-content' } : {}), gridTemplateColumns: `repeat(${tvPlan != null ? 4 : 3}, minmax(${big ? 'clamp(84px, 6vw, 128px)' : '90px'}, ${big ? '1fr' : 'auto'}))` }} data-testid="tv-totals">
           {[...(tvPlan != null ? [['Plan', tvPlan, 'tv-total-plan', null]] : []), ['Target', tvTgt, 'tv-total-target', null], ['Actual', grand, 'tv-total-actual', null],
             ['Achieved', tvTgt > 0 ? (grand / tvTgt) * 100 : null, 'tv-total-ach', 'pct']].map(([k, v, id, kind]) => {
             const c = kind === 'pct' && v != null ? (v >= 100 ? '#16A34A' : v >= 85 ? '#D97706' : '#DC2626') : null;
@@ -477,13 +478,13 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
             );
           })}
         </div>
-        <div className={`flex ${big ? "flex-nowrap gap-1.5" : "flex-wrap gap-2"}`}>
+        <div className={`flex ${big ? "flex-nowrap gap-1.5" : "flex-wrap gap-2"}`} style={big ? { flex: `${Math.max(1, lines.length)} 1 0`, minWidth: 'max-content' } : undefined}>
           {lines.map((l) => (
             <button type="button" key={l.line} aria-pressed={sel.includes(String(l.line))} disabled={!canToggle} onClick={() => toggleLine(String(l.line))}
               title={!canToggle ? l.name : sel.includes(String(l.line)) ? `Hide ${l.name}` : `Show ${l.name}`}
               // 22-12-2026 (plant: "inme box ki formatting ek jese kro"): the line boxes look like the Plan / Target / Actual boxes
               className={`shrink-0 rounded-xl px-2 py-1 leading-none transition ${sel.includes(String(l.line)) ? '' : 'opacity-45 hover:opacity-80'}`}
-              style={{ background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.22)', minWidth: big ? 'clamp(84px, 6vw, 128px)' : 90 }}>
+              style={{ background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.22)', minWidth: big ? 'clamp(84px, 6vw, 128px)' : 90, ...(big ? { flex: '1 1 0' } : {}) }}>
               {/* 22-12-2026 (plant: "Line wale oval ke just niche qty aaye, har screen pe"): the line's name with its qty right under
                   it (one column, centred), the working hours beside them */}
               <div className="flex flex-col items-center whitespace-nowrap leading-none" data-testid="tv-line-chip">

@@ -109,10 +109,14 @@ function LoginPage() {
         <span aria-hidden className="lp-login-orb lp-login-orb2" />
         {DOTS.map((d, k) => <span key={k} aria-hidden className="lp-login-dot" style={{ left: `${d.l}%`, width: d.s, height: d.s, animationDuration: `${d.d}s`, animationDelay: `-${d.w}s` }} />)}
         {/* a 3D washing machine: the drum turns, the machine floats and turns with the mouse */}
-        <WashingMachine />
-        <div className="relative z-10">
-          <DixonLogo white className="h-9" />
-          <div className="lp-login-tagline mt-1.5">The Brand Behind Brands</div>
+        {/* 23-12-2026 (plant, 65" TV: "teeno machine dikhna chahiye", the machine sat on the Live chip): the logo on the left and
+            the three machines in a row on its right, in the flow — never over the text — sized to the screen */}
+        <div className="relative z-10 flex items-start justify-between gap-4">
+          <div className="shrink-0">
+            <DixonLogo white className="h-9" />
+            <div className="lp-login-tagline mt-1.5">The Brand Behind Brands</div>
+          </div>
+          <div className="lp-wm-hero-row" data-testid="login-wm-row"><WashingMachine /></div>
         </div>
         <div className="relative z-10">
           <div className="lp-login-livechip inline-flex items-center gap-2.5 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-4 py-2 text-fs-16 font-extrabold uppercase tracking-wider text-emerald-200">

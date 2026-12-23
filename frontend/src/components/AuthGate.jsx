@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import DixonLogo from './DixonLogo';
 import { LogOut, KeyRound, MapPin, ShieldCheck, ShieldAlert, Eye, EyeOff, X, User, Tv, UserPlus, Trash2, Radio, Gauge, ClipboardList, Wrench } from 'lucide-react';
@@ -94,6 +94,14 @@ function LoginPage() {
   const BARS = [62, 78, 70, 88, 54, 92, 80, 96];
   // 26-11-2026: the hero follows the mouse a little (3D tilt); counters count up once
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  // 23-12-2026: the three machines are sized to the room beside the logo (and to the screen height) — never over the logo
+  const wmRowRef = useRef(null);
+  useLayoutEffect(() => {
+    const el = wmRowRef.current; if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const fit = () => { const hero = el.closest('.lp-login-hero'); const w = el.clientWidth, h = hero ? hero.clientHeight : window.innerHeight;
+      if (w > 0) el.style.setProperty('--wmz', String(Math.max(0.22, Math.min(1.1, w / 820, (h * 0.17) / 300)).toFixed(3))); };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
+  }, []);
   const onMove = (e) => { const r = e.currentTarget.getBoundingClientRect(); setTilt({ x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2 }); };
   const [cnt, setCnt] = useState(0);
   useEffect(() => { let f = 0; const id = setInterval(() => { f += 1; setCnt(Math.min(1, f / 40)); if (f >= 40) clearInterval(id); }, 30); return () => clearInterval(id); }, []);
@@ -116,7 +124,7 @@ function LoginPage() {
             <DixonLogo white className="h-9" />
             <div className="lp-login-tagline mt-1.5">The Brand Behind Brands</div>
           </div>
-          <div className="lp-wm-hero-row" data-testid="login-wm-row"><WashingMachine /></div>
+          <div ref={wmRowRef} className="lp-wm-hero-row" data-testid="login-wm-row"><WashingMachine /></div>
         </div>
         <div className="relative z-10">
           <div className="lp-login-livechip inline-flex items-center gap-2.5 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-4 py-2 text-fs-16 font-extrabold uppercase tracking-wider text-emerald-200">

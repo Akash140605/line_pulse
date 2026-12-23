@@ -75,8 +75,8 @@ export const REPORTS = [
   },
   {
     // 25-11-2026: the plant's "Daily_Production_Lines" workbook — Summary (line · brand · model · qty) + every scan of each line
-    id: 'srl', name: 'Daily production — serial list (all scans)', src: 'ole', srl: true, maxDays: 7,
-    about: 'Summary of every line by brand and model (with line totals and all lines), and one sheet per line with every good scan: serial, carton, time, model code, component. Brand filter. Up to 7 days.',
+    id: 'srl', name: 'Daily production — serial list (all scans)', src: 'ole', srl: true, maxDays: 31,   // 23-12-2026 (plant: "all scans me 1 month ka download ho jaye")
+    about: 'Summary of every line by brand and model (with line totals and all lines), and one sheet per line with every good scan: serial, carton, time, model code, component. Brand filter. Up to 31 days (one month).',
     cols: [['line', 'Line', 12, 'text'], ['brand', 'Brand', 16, 'text'], ['model', 'Model', 26, 'textBold'], ['qty', 'Quantity', 11, 'int'], ['period', 'Period', 22, 'text']],
     rows: ({ B }) => (B?.lines || []).flatMap((l) => (l.total ? [...l.models.map((m) => ({ line: `Line ${l.line}`, brand: m.brand, model: m.model, qty: m.qty, period: B.period })), { line: `Line ${l.line} total`, brand: '', model: '', qty: l.total, period: B.period }] : [])).concat(B ? [{ line: 'ALL SELECTED LINES', brand: '', model: '', qty: B.total, period: B.period }] : []),
   },

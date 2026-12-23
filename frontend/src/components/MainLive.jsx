@@ -230,6 +230,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   const [updated, setUpdated] = useState('');
   const [pickHour, setPickHour] = useState(null);
   const busy = useRef(false);
+  const lastOkRef = useRef(Date.now());
   const settings = useAllLineSettings(LINE_IDS);   // shift + model targets of every line (shared on the server)
   // scans made during lunch, per line and clock hour (window_counts.php): shown in the lunch column, not in the next bar.
   // Read again every minute (they only change during lunch).
@@ -278,7 +279,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
       if (j?.error) throw new Error(j.error);
       if (want !== dayRef.current) { again.current = true; return; }   // the day changed meanwhile: this answer is not shown
       if (want && j) j.focus = want;
-      setData(j); setErr('');
+      setData(j); setErr(''); lastOkRef.current = Date.now();
       setUpdated(serverNow().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     } catch (e) {
       const m = String(e.message || e);
@@ -345,7 +346,9 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   const single = n === 1;
   // lines shown from the local backup (server offline) are an older day: not part of today's total
   const grand = lines.reduce((s, l) => s + (l.backup && (l.day || '') !== data?.today ? 0 : (l.total || 0)), 0);   // an offline line counts when its saved data is of today
-  const status = !data ? (err ? 'offline' : 'connecting') : err ? 'stale' : 'live';
+  // 23-12-2026 (plant: "LIVE 60 second pr hide hota, flicker"): one slow or failed read (a line taking long now and then) no
+  // longer turns LIVE into PAUSED for a moment — only when no read has come for 45 s
+  const status = !data ? (err ? 'offline' : 'connecting') : err && Date.now() - lastOkRef.current > 45_000 ? 'stale' : 'live';
 
   const hourRows = useMemo(() => {
     const by = {}; let lo = 24, hi = -1;

@@ -335,7 +335,8 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <b className="text-fs-15" style={{ color: '#1F3864' }}>Import preview · {pv.file}</b>
             <span className="text-fs-12 text-slate-500">{pv.n.all} people in the sheet · nothing is saved until you press Save</span>
-            <button type="button" onClick={() => setPv(null)} className="ml-auto grid h-8 w-8 place-items-center rounded-md hover:bg-slate-100" aria-label="Close preview"><X size={16} /></button>
+            <button type="button" disabled={busy} onClick={applyImport} className={`${btn} ml-auto border-transparent text-white disabled:opacity-50`} style={{ background: '#1F3864' }} data-testid="dp-apply-top">Save {pv.n.all} people{markLeft && pv.n.left ? ` · ${pv.n.left} left` : ''}</button>
+            <button type="button" onClick={() => setPv(null)} className="grid h-8 w-8 place-items-center rounded-md hover:bg-slate-100" aria-label="Close preview"><X size={16} /></button>
           </div>
           <div className="mb-2 flex flex-wrap gap-1.5">
             {[['all', `All · ${pv.n.all}`, '#F1F5F9', '#334155'], ['open', `Not placed · ${pv.n.open}`, '#FEE2E2', '#991B1B'],
@@ -350,18 +351,34 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
             </label>)}
         </section>
       ) : (
-        <section className={card}>
-          <div className="flex flex-wrap gap-1.5">
-            <button type="button" onClick={() => setFd('all')} className="rounded-md border px-2 py-1 text-fs-12 font-bold" style={fd === 'all' ? { background: '#1F3864', color: '#fff', borderColor: '#1F3864' } : { borderColor: '#CBD5E1', color: '#334155' }}>All · {working.length}</button>
-            {open.length > 0 && <button type="button" onClick={() => setFd('none')} className="rounded-md border px-2 py-1 text-fs-12 font-bold" style={fd === 'none' ? { background: '#991B1B', color: '#fff', borderColor: '#991B1B' } : { borderColor: '#FCA5A5', background: '#FEF2F2', color: '#991B1B' }}>Not placed · {open.length}</button>}
-            {depts.map((d) => {
-              const h = deptHeads(people, d.id).total; const plan = (d.qty || []).reduce((a, v) => a + (Number(v) || 0), 0);
-              const tone = !plan ? ['#E2E8F0', '#F8FAFC', '#334155'] : h === plan ? ['#86EFAC', '#F0FDF4', '#166534'] : h < plan ? ['#FCD34D', '#FFFBEB', '#92400E'] : ['#C4B5FD', '#F5F3FF', '#5B21B6'];
-              const on = fd === d.id;
-              return <button key={d.id} type="button" onClick={() => setFd(d.id)} title={plan ? `${h} people · plan ${plan}` : `${h} people`} className="rounded-md border px-2 py-1 text-fs-12 font-semibold" style={on ? { background: '#1F3864', color: '#fff', borderColor: '#1F3864' } : { borderColor: tone[0], background: tone[1], color: tone[2] }} data-testid={`dp-chip-${d.id}`}>{d.name} · {h}{plan ? `/${plan}` : ''}</button>;
-            })}
+        <section className={card} data-testid="dp-depts">
+          {/* 24-12-2026 (plant: "isko proper sahi se do"): every department as an even card — people / plan, a bar, the colour of the gap */}
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-fs-12 text-slate-600"><b className="text-fs-13 text-slate-800">Departments</b> · people / plan heads
+            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: '#16A34A' }} />as plan</span>
+            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: '#D97706' }} />short</span>
+            <span className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: '#7C3AED' }} />more</span></div>
+          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(178px, 1fr))' }}>
+            {(() => {
+              const planAll = depts.reduce((a, d) => a + (d.qty || []).reduce((x, v) => x + (Number(v) || 0), 0), 0);
+              const Card = ({ k, title, h, plan, onClick, on, red }) => {
+                const c = red ? '#B91C1C' : !plan ? '#64748B' : h === plan ? '#16A34A' : h < plan ? '#D97706' : '#7C3AED';
+                const pct = plan ? Math.min(100, (h / plan) * 100) : h ? 100 : 0;
+                return (
+                  <button key={k} type="button" onClick={onClick} title={plan ? `${title}: ${h} people · plan ${plan}` : `${title}: ${h} people`} data-testid={`dp-chip-${k}`}
+                    className="flex flex-col rounded-lg border px-2.5 py-1.5 text-left transition-colors" style={on ? { background: '#1F3864', borderColor: '#1F3864', color: '#fff' } : { background: red ? '#FEF2F2' : '#fff', borderColor: red ? '#FCA5A5' : '#E2E8F0' }}>
+                    <span className="lp-nopill truncate text-fs-12 font-bold" style={{ color: on ? "#fff" : red ? "#991B1B" : "#334155" }}>{title}</span>
+                    <span className="mt-0.5 flex items-baseline gap-1"><b className="font-mono text-fs-18" style={{ color: on ? '#fff' : c }}>{h}</b>{plan ? <span className="font-mono text-fs-12" style={{ color: on ? '#CBD5E1' : '#64748B' }}>/ {plan}</span> : null}
+                      {plan && h !== plan ? <span className="ml-auto font-mono text-fs-11 font-bold" style={{ color: on ? '#fff' : c }}>{h > plan ? '+' : ''}{h - plan}</span> : null}</span>
+                    <span className="mt-1 block h-1 w-full overflow-hidden rounded" style={{ background: on ? 'rgba(255,255,255,.25)' : '#F1F5F9' }}><span className="block h-full rounded" style={{ width: `${pct}%`, background: on ? '#fff' : c }} /></span>
+                  </button>);
+              };
+              return [
+                <Card key="all" k="all" title="All departments" h={working.length - open.length} plan={planAll} on={fd === 'all'} onClick={() => setFd('all')} />,
+                open.length > 0 ? <Card key="none" k="none" title="Not placed" h={open.length} plan={0} red on={fd === 'none'} onClick={() => setFd('none')} /> : null,
+                ...depts.map((d) => <Card key={d.id} k={d.id} title={d.name} h={deptHeads(people, d.id).total} plan={(d.qty || []).reduce((a, v) => a + (Number(v) || 0), 0)} on={fd === d.id} onClick={() => setFd(d.id)} />),
+              ];
+            })()}
           </div>
-          <div className="mt-1 text-fs-11 text-slate-500">people / plan heads — green: as plan · amber: short · violet: more than plan</div>
         </section>
       )}
 
@@ -422,13 +439,25 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
                     </td>
                   </tr>);
               })}
-              {!page.length && <tr><td colSpan={10} className="px-2 py-6 text-center text-fs-13 text-slate-500">{all.length || pv ? 'Nobody here.' : 'No people yet — press Import Excel and choose the attendance sheet (or Add person).'}</td></tr>}
+              {!page.length && <tr><td colSpan={10} className="px-2 py-8 text-center">
+                {all.length || pv ? <span className="text-fs-13 text-slate-500">Nobody here.</span> : (
+                  <div className="mx-auto flex max-w-md flex-col items-center gap-2" data-testid="dp-empty">
+                    <Users size={34} className="text-slate-300" />
+                    <div className="text-fs-15 font-bold text-slate-800">No people in the list yet</div>
+                    <div className="text-fs-13 text-slate-500">Take them from the attendance sheet already uploaded (or an Excel), place each in a department, save — or add one by hand.</div>
+                    <div className="mt-1 flex flex-wrap justify-center gap-2">
+                      <button type="button" onClick={() => goSub('upload')} className={`${btn} border-transparent text-white`} style={{ background: '#1F3864' }} data-testid="dp-empty-upload"><FileUp size={15} /> Upload sheet</button>
+                      <button type="button" onClick={() => setForm({ code: '', name: '', cat: 'Unskilled', bd: '' })} className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800`}><UserPlus size={15} /> Add person</button>
+                    </div>
+                  </div>)}
+              </td></tr>}
             </tbody>
           </table>
         </div>
         {shown.length > limit && <button type="button" onClick={() => setLimit((l) => l + PAGE)} className={`${btn} mt-2 border-slate-300 bg-white text-slate-700`}>Show {Math.min(PAGE, shown.length - limit)} more</button>}
         {pv && (
-          <div className="sticky bottom-0 mt-2 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white pt-2">
+          // 24-12-2026 (plant: "yeh chhip ja rha hai"): above the status bar at the foot of the screen, never behind it
+          <div className="sticky mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2" style={{ bottom: 44, zIndex: 30, boxShadow: '0 -4px 14px rgba(15,23,42,.12)' }} data-testid="dp-savebar">
             {pv.n.open > 0 ? <span className="inline-flex items-center gap-1 text-fs-13 font-bold text-red-700"><AlertTriangle size={14} /> {pv.n.open} not placed — choose their department (select many → Move), or save and place them later</span>
               : <span className="inline-flex items-center gap-1 text-fs-13 font-bold text-emerald-700"><CheckCircle2 size={14} /> everyone has a department</span>}
             <button type="button" onClick={() => setPv(null)} className={`${btn} ml-auto border-slate-300 bg-white text-slate-700`}>Cancel</button>

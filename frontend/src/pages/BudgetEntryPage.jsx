@@ -43,7 +43,7 @@ export default function BudgetEntryPage() {
   const month = date.slice(0, 7);
   useEffect(() => {
     let on = true;
-    api.budgetDepts(month).then((j) => { if (!on) return; setDepts(j?.depts?.length ? j.depts : BUDGET_SEED.depts.map((d) => ({ id: d.id, name: d.name, plant: d.plant, cats: d.cols.map((c) => c.label) }))); })
+    api.budgetDepts(month).then((j) => { if (!on) return; setDepts(j?.depts?.length ? j.depts : BUDGET_SEED.depts.map((d) => ({ id: d.id, name: d.name, plant: d.plant, cats: d.cols.map((c) => c.label), qty: d.cols.map((c) => Number(c.qty) || 0) }))); })
       .catch((e) => { if (on) { setDepts([]); setMsg({ ok: false, text: `Departments not read: ${e.message}` }); } });
     return () => { on = false; };
   }, [month]);

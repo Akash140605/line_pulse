@@ -133,7 +133,10 @@ export const SETUP_PAGE = { id: 'setup', label: 'Setup', icon: Settings2, color:
 let FOLDERS = FOLDER_DEFAULT;
 const groupOf = (id) => FOLDERS.find((f) => f.ids.includes(id))?.name || 'More';
 // 19-12-2026 (plant: "pehle 4 assembly line ka tab phir 2 ka"): the live pages first in their folder — all four lines, then Line 1 & 2
-const liveRank = (id) => (id === 'live' ? 0 : id === 'live2' ? 1 : 2);
+// 24-12-2026 (plant: "jese dashboard upar hain to download krne pr bhi dashboard ki row upar aaye"): after the live pages the
+// dashboards lead their folder (side menu and the access Excel alike)
+export const DASH_IDS = new Set(['dash', 'adash', 'pdash', 'qdash', 'capadash', 'rcadash', 'rwkdash', 'kpidash', 'bddash', 'escdash', 'entrydash', 'ole']);
+const liveRank = (id) => (id === 'live' ? 0 : id === 'live2' ? 1 : DASH_IDS.has(id) ? 2 : 3);
 const gi = (id) => { const k = FOLDERS.findIndex((f) => f.ids.includes(id)); return k < 0 ? FOLDERS.length : k; };
 const fi = (id) => { const f = FOLDERS.find((x) => x.ids.includes(id)); const k = f ? f.ids.indexOf(id) : -1; return k < 0 ? 999 : k; };   // place inside its folder
 
@@ -154,7 +157,7 @@ export const sideName = (id, label) => (/^live lines\s*\[(\d+)\]$/i.test(String(
 export function menuOrder(list, folders) {
   const F = folders?.length ? folders : FOLDER_DEFAULT;
   const g = (id) => { const k = F.findIndex((f) => f.ids.includes(id)); return k < 0 ? F.length : k; };
-  const lr = (id) => (id === 'live' ? 0 : id === 'live2' ? 1 : 2);
+  const lr = liveRank;
   const fx = (id) => { const f = F.find((x) => x.ids.includes(id)); const k = f ? f.ids.indexOf(id) : -1; return k < 0 ? 999 : k; };
   return list.map((p, i) => [p, i]).sort((x, y) => g(x[0].id) - g(y[0].id) || lr(x[0].id) - lr(y[0].id) || fx(x[0].id) - fx(y[0].id) || x[1] - y[1])
     .map(([p]) => ({ ...p, folder: F.find((f) => f.ids.includes(p.id))?.name || 'More', side: sideName(p.id, p.label) }));

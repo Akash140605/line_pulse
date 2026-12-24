@@ -135,11 +135,26 @@ export default function AccessMatrix({ ui, onActivity = null }) {
       { name: 'Reports', rows: s3, cols: [22, 14, 12, 40].map((x) => ({ width: x })), freezeRow: 4, headerRow: 4 },
     ]), `Login access ${dmy(today)}${pick.size ? ` (${list.length} logins)` : ''}.xlsx`);
   };
+  // 24-12-2026 (plant: "isko export ka option do … number na aaye"): the matrix as shown — pages then reports × the logins
+  const exportMatrix = () => {
+    const h = (l) => l.map((v) => ({ v, s: 'head' })); const t = (v) => ({ v: v ?? '', s: 'text' });
+    const sub = `Dixon MES · ${mcols.length} login${mcols.length === 1 ? '' : 's'}${pick.size ? ' (ticked)' : ''} · ${dmy(today)} · Fill = can enter / change · See = only see · ✓ = can download`;
+    const rowsX = [[{ v: 'Access matrix — page × login', s: 'title' }], [{ v: sub, s: 'subtitle' }], [],
+      h(['Page', ...mcols.map((a) => `${a.name} (${a.user})`), 'Logins']),
+      [t('Role'), ...mcols.map((a) => t(SHORT[a.roleId] || a.role)), t('')],
+      [t('Lines'), ...mcols.map((a) => t(a.lines)), t('')],
+      ...rowsShown.map((r) => [t(r.label), ...mcols.map((a) => { const c = cell(a, r.id); return t(c.lv === 'fill' ? 'Fill' : c.lv ? 'See' : ''); }), t(String(mcols.filter((a) => cell(a, r.id).lv).length))]),
+      ...(repsShown.length ? [[], h([`Reports (${repsShown.length})`, ...mcols.map((a) => a.name), 'Logins']),
+        ...repsShown.map((r) => [t(r), ...mcols.map((a) => t(a.reports.includes(r) ? '✓' : '')), t(String(mcols.filter((a) => a.reports.includes(r)).length))])] : [])];
+    const last = mcols.length + 2; const colL = (n) => { let x = ''; while (n > 0) { const m = (n - 1) % 26; x = String.fromCharCode(65 + m) + x; n = Math.floor((n - 1) / 26); } return x; };
+    downloadXlsx(buildXlsx([{ name: 'Matrix', rows: rowsX, cols: [{ width: 34 }, ...mcols.map(() => ({ width: 16 })), { width: 8 }], freezeRow: 4, headerRow: 4, merges: [`A1:${colL(last)}1`, `A2:${colL(last)}2`] }]),
+      `Access matrix ${dmy(today)}${pick.size ? ` (${mcols.length} logins)` : ''}.xlsx`);
+  };
   const allPicked = cols.length > 0 && cols.every((a) => pick.has(a.user));
   const period = PERIODS.find(([, , f, tt]) => f === from && tt === to)?.[0] || '';
   const Badge = ({ c }) => (!c.lv ? <span className="text-slate-300">·</span>
-    : <span className={`inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-0.5 text-fs-11 font-extrabold ${c.lv === 'fill' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-50 text-sky-800'}`} style={{ minWidth: 40 }} title={`${c.can}${c.opens ? ` · opened ${c.opens}×` : ''}`}>
-      {c.lv === 'fill' ? <Pencil size={10} /> : <Eye size={10} />}{c.opens ? c.opens : ''}</span>);
+    : <span className={`inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-0.5 text-fs-11 font-extrabold ${c.lv === 'fill' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-50 text-sky-800'}`} style={{ minWidth: 34 }} title={c.can}>
+      {c.lv === 'fill' ? <Pencil size={10} /> : <Eye size={10} />}</span>);
 
   const o = open && all.find((a) => a.user === open); const od = open ? D(open) : null;
   return (
@@ -161,7 +176,7 @@ export default function AccessMatrix({ ui, onActivity = null }) {
         <select value={role} onChange={(e) => setRole(e.target.value)} className={inp} aria-label="Role"><option value="all">All roles</option><option value="admin">Admin</option><option value="management">Management</option><option value="tv">TV</option></select>
         <label className="flex items-center gap-1 text-fs-12 font-semibold text-slate-600"><input type="checkbox" checked={offToo} onChange={(e) => setOffToo(e.target.checked)} /> show switched-off logins</label>
         <label className="flex items-center gap-1 text-fs-12 font-semibold text-slate-600"><input type="checkbox" checked={onlyUsed} onChange={(e) => setOnlyUsed(e.target.checked)} /> only pages opened in the period</label>
-        <span className="ml-auto flex items-center gap-2 text-fs-12 text-slate-600"><span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 font-bold text-emerald-800"><Pencil size={10} /> Fill / change</span><span className="inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 py-0.5 font-bold text-sky-800"><Eye size={10} /> See only</span>number = times opened</span>
+        <span className="ml-auto flex items-center gap-2 text-fs-12 text-slate-600"><span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 font-bold text-emerald-800"><Pencil size={10} /> Fill / change</span><span className="inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 py-0.5 font-bold text-sky-800"><Eye size={10} /> See only</span></span>
       </section>
 
       {/* what each login did */}
@@ -204,7 +219,10 @@ export default function AccessMatrix({ ui, onActivity = null }) {
 
       {/* the matrix */}
       <section className={card}>
-        <h3 className="mb-2 text-fs-15 font-extrabold" style={{ color: '#1F3864' }}>Page × login · {rowsShown.length} pages · {repsShown.length} reports · {mcols.length} logins{pick.size ? ' (ticked)' : ''}</h3>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <h3 className="text-fs-15 font-extrabold" style={{ color: '#1F3864' }}>Page × login · {rowsShown.length} pages · {repsShown.length} reports · {mcols.length} logins{pick.size ? ' (ticked)' : ''}</h3>
+          <button type="button" onClick={exportMatrix} disabled={!mcols.length} className={`${btn} ml-auto border-transparent text-white disabled:opacity-50`} style={{ background: '#1F3864' }} data-testid="am-export-matrix" data-lp-xl="keep"><Download size={14} /> Export matrix</button>
+        </div>
         <div className="overflow-auto" style={{ maxHeight: '70vh' }}>
           <table className="border-collapse text-fs-12" data-testid="am-matrix">
             <thead><tr>

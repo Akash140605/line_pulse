@@ -7372,6 +7372,6 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
    round status pills) stay round; the machine drawings of the login and the line animation keep their own shapes */
 body [class*="rounded"]:not([class*="rounded-full"]):not([class*="lp-wm"]):not(.lp-scene *):not([class*="lp-wm"] *),
 body [style*="border-radius"]:not([style*="9999"]):not([style*="50%"]):not([class*="lp-wm"]):not(.lp-scene *):not([class*="lp-wm"] *),
-body :is(.lp-newslive,.lp-addperf-btn,.lp-capa-card,.lp-dayplan,.lp-kbd,.lp-loop-box,.lp-mp-cochip,.lp-perfbox,.lp-qcard,.lp-qcard-del,.lp-qf,.lp-qstep,.lp-rtycard,.lp-seg,.lp-stcard,.lp-vcard,.lp-vrow,.lp-side-item,.lp-side-sub,.lp-mp-btn,.lp-mp-pop,.lp-mp-co,.lp-top-search,.lp-login-box,.lp-tvbar,.lp-qcard-st,.lp-capa-bar,.lp-flat,.lp-hm,.lp-tvt,.lp-adash,.lp-loop-side,.lp-dbar,.lp-dbar-fill),
+body :is(.lp-newslive,.lp-login-glow,.lp-login-form,.lp-addperf-btn,.lp-capa-card,.lp-dayplan,.lp-kbd,.lp-loop-box,.lp-mp-cochip,.lp-perfbox,.lp-qcard,.lp-qcard-del,.lp-qf,.lp-qstep,.lp-rtycard,.lp-seg,.lp-stcard,.lp-vcard,.lp-vrow,.lp-side-item,.lp-side-sub,.lp-mp-btn,.lp-mp-pop,.lp-mp-co,.lp-top-search,.lp-login-box,.lp-tvbar,.lp-qcard-st,.lp-capa-bar,.lp-flat,.lp-hm,.lp-tvt,.lp-adash,.lp-loop-side,.lp-dbar,.lp-dbar-fill),
 body :is(input,select,textarea):not([type=checkbox]):not([type=radio]),
 body button:not([class*="rounded-full"]):not([style*="9999"]):not([style*="50%"]):not([class*="lp-wm"]) { border-radius: 0 !important; }

@@ -469,9 +469,9 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           {/* 24-12-2026 (plant: "pura chokor me ache se"): a white rectangle the full height of the bar, the logo filling it, the
               tagline under it as wide as the logo (as the plant's other screens) */}
           <div className="lp-nopill lp-tvlogo flex shrink-0 flex-col justify-center bg-white" data-testid="tv-logo"
-            style={{ borderRadius: 4, padding: '.22em .7em .26em', fontSize: big ? 'clamp(17px, 1.35vw, 26px)' : 19, alignSelf: 'stretch', margin: '-2px 0' }}>
+            style={{ borderRadius: 0, padding: '.18em .6em .2em', fontSize: big ? 'clamp(17px, 1.35vw, 26px)' : 19, alignSelf: 'stretch', margin: '-2px 0' }}>
             <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'stretch', width: 'max-content' }}>
-              <img src={logoNavy} alt="Dixon" draggable={false} style={{ height: '1.45em', width: 'auto', maxWidth: 'none', display: 'block' }} />
+              <img src={logoNavy} alt="Dixon" draggable={false} style={{ height: '1.6em', width: 'auto', maxWidth: 'none', display: 'block' }} />
               <span className="lp-tvlogo-tag whitespace-nowrap font-semibold" style={{ color: '#1F3864', fontSize: '.6em', marginTop: '.2em', lineHeight: 1, letterSpacing: '.01em', paddingLeft: '.1em' }}>The brand behind brands</span>
             </span>
           </div>

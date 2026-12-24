@@ -185,9 +185,11 @@ function LoginPage() {
           </div>
           <div className="lp-login-glow">
           <form onSubmit={submit} aria-label="Login" className="lp-login-form rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-20px_rgba(31,56,100,.35)] sm:p-8">
-            <div className="mb-5 flex items-center gap-3">
-              <span className="grid h-11 w-11 place-items-center text-white shadow-md" style={{ borderRadius: 12, background: 'linear-gradient(135deg,#1F3864,#2E75B6)' }}><ShieldCheck size={22} aria-hidden /></span>
-              <div><h1 className="text-fs-24 font-extrabold leading-tight text-dixon-ink">Welcome back</h1><p className="text-fs-14 text-slate-600">Sign in to Dixon MES</p></div>
+            {/* 24-12-2026 (plant: "logo or sahi kro"): the Dixon logo heads the card, then Welcome back */}
+            <div className="mb-5 border-b border-slate-200 pb-4" data-testid="login-card-logo">
+              <DixonLogo className="block" style={{ height: 34 }} />
+              <div className="mt-0.5 text-fs-12 font-semibold" style={{ color: '#1F3864', letterSpacing: '.01em' }}>The brand behind brands</div>
+              <h1 className="mt-3 text-fs-24 font-extrabold leading-tight text-dixon-ink">Welcome back</h1><p className="text-fs-14 text-slate-600">Sign in to Dixon MES</p>
             </div>
             <label className="block text-fs-14 font-semibold text-slate-800" htmlFor="login-user">User ID</label>
             <div className="relative mt-1">

@@ -43,6 +43,32 @@ const TABS = [
   ['masters', 'Masters', Database],
 ];
 
+/**
+ * 24-12-2026 (plant: "admin setup setting ab easy kro … ui ux acha kro"): the sections in four groups on the left, each with one
+ * line of what it does, and a search over names and lines.
+ */
+const GROUPS = [
+  ['Logins & access', ['users', 'matrix', 'access', 'security', 'activity']],
+  ['Pages & menu', ['menu', 'mgmt', 'admin', 'oneview']],
+  ['Look & screens', ['look', 'refresh', 'notify']],
+  ['Masters', ['masters']],
+];
+const ABOUT = {
+  users: 'Create logins, set their lines, pages and password, switch a login off',
+  matrix: 'Who can open and fill which page, and what each login did — Excel',
+  access: 'Entry methods on / off, Live lines switches, print who may open what',
+  security: 'Only Dixon MES pages get data, blocked PCs, logins locked to PCs',
+  activity: 'Logins, failed logins, pages opened and every change, by date',
+  menu: 'Folders of the side menu and the order of the pages inside them',
+  mgmt: 'The pages management logins see (when a login has no own list)',
+  admin: 'The pages of the admin menu — switch off what the admin does not use',
+  oneview: 'What the Plant overview screen shows',
+  look: 'Name, logo text, colours and text size of the app',
+  refresh: 'How often the screens read new data',
+  notify: 'The bell and the welcome message',
+  masters: 'Models & cycle time, loss reasons, quality stations, shift & lunch, ₹ rates, OLE formulas',
+};
+
 /** Setup → Masters: every master list in one place (models, loss reasons & departments, quality stations, shift & lunch). */
 const MASTERS = [['models', 'Models · cycle time · lines'], ['reasons', 'Loss reasons & departments'], ['stations', 'Quality stations'], ['shift', 'Shift & lunch'], ['hpr', 'Loss ₹ & HPR'], ['ole', 'OLE formulas']];
 
@@ -368,6 +394,7 @@ export default function SetupPage() {
     return () => window.removeEventListener(OPEN_PAGE_EVENT, on);
   }, []);
   const [actUser, setActUser] = useState('');   // Activity log of one login (from Users & logins)
+  const [findQ, setFindQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [askReset, setAskReset] = useState(false);
@@ -444,16 +471,35 @@ export default function SetupPage() {
         {!loaded && <div className="basis-full text-fs-13 text-slate-600">Reading the saved setup…</div>}
       </section>
 
-      {/* tabs */}
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Setup sections">
-        {TABS.map(([k, l, Icon]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-fs-14 font-bold border ${tab === k ? 'bg-dixon-navy text-white border-dixon-navy' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`}>
-            <Icon size={16} /> {l}
-          </button>
-        ))}
-      </div>
-
+      {/* 24-12-2026: the sections in groups on the left (search on top), the section on the right */}
+      <div className="lp-setup-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 250px) minmax(0, 1fr)', gap: 12, alignItems: 'start' }}>
+        <nav className="lp-setup-nav border border-slate-200 bg-white" style={{ position: 'sticky', top: 8 }} aria-label="Setup sections" data-testid="setup-nav">
+          <div className="border-b border-slate-200 p-2">
+            <input value={findQ} onChange={(e) => setFindQ(e.target.value)} placeholder="Search settings…" aria-label="Search settings" data-testid="setup-search"
+              className="h-9 w-full border border-slate-300 bg-white px-2.5 text-fs-13" />
+          </div>
+          {GROUPS.map(([g, ids]) => {
+            const ql = findQ.trim().toLowerCase();
+            const list = ids.map((k) => TABS.find(([x]) => x === k)).filter(Boolean).filter(([k, l]) => !ql || `${l} ${ABOUT[k] || ''} ${g}`.toLowerCase().includes(ql));
+            if (!list.length) return null;
+            return (
+              <div key={g} className="border-b border-slate-100 py-1 last:border-b-0">
+                <div className="px-3 pb-1 pt-2 text-fs-11 font-extrabold uppercase tracking-wide text-slate-500">{g}</div>
+                {list.map(([k, l, Icon]) => (
+                  <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`setup-tab-${k}`}
+                    className="flex w-full items-start gap-2 px-3 py-2 text-left" style={tab === k ? { background: '#1F3864', color: '#fff' } : { color: '#1E293B' }}>
+                    <Icon size={16} className="mt-0.5 shrink-0" />
+                    <span className="min-w-0"><span className="block text-fs-14 font-bold leading-tight">{l}</span>
+                      <span className="block text-fs-11 font-medium leading-snug" style={{ color: tab === k ? '#CBD5E1' : '#64748B', textTransform: 'none' }}>{ABOUT[k]}</span></span>
+                  </button>))}
+              </div>);
+          })}
+        </nav>
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="border border-slate-200 bg-white px-4 py-2.5" data-testid="setup-title">
+            <div className="text-fs-18 font-extrabold" style={{ color: '#1F3864' }}>{TABS.find(([k]) => k === tab)?.[1]}</div>
+            <div className="text-fs-13 text-slate-600">{ABOUT[tab]}</div>
+          </div>
       {tab === 'users' && <UserManager onActivity={(u) => { setActUser(u); setTab('activity'); }} />}
       {tab === 'matrix' && <AccessMatrix ui={saved} onActivity={(u) => { setActUser(u); setTab('activity'); }} />}
       {tab === 'activity' && <ActivityLog user={actUser} onUser={setActUser} />}
@@ -643,6 +689,9 @@ export default function SetupPage() {
           </div>
         </div>
       )}
+        </div>
+      </div>
+      <style>{'@media (max-width: 900px){.lp-setup-grid{grid-template-columns:1fr!important}.lp-setup-nav{position:static!important}}'}</style>
     </div>
   );
 }

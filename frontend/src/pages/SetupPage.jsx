@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import DixonLogo from '../components/DixonLogo';
-import { ArrowUp, ArrowDown, Home, RotateCcw, Save, CheckCircle2, Lock, Eye, LayoutDashboard, Shield, Palette, Users, Database, FolderTree, Plus, Trash2, History, RefreshCw, Bell, ShieldCheck, KeyRound } from 'lucide-react';
+import { ArrowUp, ArrowDown, Home, RotateCcw, Save, CheckCircle2, Lock, Eye, LayoutDashboard, Shield, Palette, Users, Database, FolderTree, Plus, Trash2, History, RefreshCw, Bell, ShieldCheck, KeyRound, Grid3x3 } from 'lucide-react';
 import { api } from '../api';
 import { normReasons } from '../components/OleParts';
 import StationSetup from '../components/StationSetup';
@@ -12,6 +12,7 @@ import UserManager from '../components/UserManager';
 import NotifySetup from '../components/NotifySetup';
 import { OPEN_PAGE_EVENT } from '../components/NotificationBell';
 import ActivityLog from '../components/ActivityLog';
+import AccessMatrix from '../components/AccessMatrix';
 import SecurityPanel from '../components/SecurityPanel';
 import AccessPanel from '../components/AccessPanel';
 import { useAuth } from '../components/AuthGate';
@@ -29,6 +30,7 @@ import { MGMT_CATALOG, KPI_LIST, normalizeUi, mgmtPages, OLE_DEFAULT, FOLDER_IDS
 const TABS = [
   ['users', 'Users & logins', Users],
   ['activity', 'Activity log', History],   // 20-11-2026: who logged in and what each login did
+  ['matrix', 'Access matrix', Grid3x3],   // 24-12-2026: who can open / fill what, and what each did
   ['security', 'Security', ShieldCheck],   // 25-11-2026: only Dixon MES pages get data · blocked PCs · logins locked to their PCs · alerts
   ['access', 'Access & entry', KeyRound],   // 25-11-2026: who may open what (print) · entry methods on / off
   ['mgmt', 'Management view', Eye],
@@ -390,7 +392,7 @@ export default function SetupPage() {
     <div className="flex flex-col gap-3" aria-label="Setup">
       <StoreBadge />
       {/* header */}
-      <section className={`rounded-2xl border border-slate-200 bg-white shadow-sm px-5 py-4 flex-wrap items-center gap-x-4 gap-y-3 ${tab === 'users' || tab === 'masters' || tab === 'activity' || tab === 'security' || tab === 'access' ? 'hidden' : 'flex'}`}>
+      <section className={`rounded-2xl border border-slate-200 bg-white shadow-sm px-5 py-4 flex-wrap items-center gap-x-4 gap-y-3 ${tab === 'users' || tab === 'masters' || tab === 'activity' || tab === 'security' || tab === 'access' || tab === 'matrix' ? 'hidden' : 'flex'}`}>
         <div className="min-w-0 mr-auto">
           
         </div>
@@ -421,6 +423,7 @@ export default function SetupPage() {
       </div>
 
       {tab === 'users' && <UserManager onActivity={(u) => { setActUser(u); setTab('activity'); }} />}
+      {tab === 'matrix' && <AccessMatrix ui={saved} onActivity={(u) => { setActUser(u); setTab('activity'); }} />}
       {tab === 'activity' && <ActivityLog user={actUser} onUser={setActUser} />}
       {tab === 'security' && <SecurityPanel />}
       {tab === 'access' && <AccessPanel ui={saved} save={save} me={meAccess} />}

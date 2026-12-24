@@ -19,7 +19,7 @@ import { useAuth } from '../components/AuthGate';
 import ThemeEditor, { ThemeSample } from '../components/ThemeEditor';
 import { THEME_PRESETS } from '../utils/themeEngine';
 import { previewTheme } from '../utils/themeEngine';
-import { PAGES, SETUP_PAGE } from '../components/Sidebar';
+import { PAGES, SETUP_PAGE, sideName } from '../components/Sidebar';
 import useUiSettings from '../hooks/useUiSettings';
 import { MGMT_CATALOG, KPI_LIST, normalizeUi, mgmtPages, OLE_DEFAULT, FOLDER_IDS, FOLDER_DEFAULT, RETIRED_PAGES } from '../utils/uiSettings';
 
@@ -555,7 +555,8 @@ export default function SetupPage() {
                 <div key={p.id} className={`flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 ${p.on ? '' : 'bg-slate-50'}`}>
                   <Switch on={p.on} label={`Show ${c.label} to admin`} onChange={(v) => set((u) => { u.admin.pages[i].on = v; return u; })} />
                   <Icon size={17} className={p.on ? 'text-slate-800' : 'text-slate-400'} />
-                  <span className={`flex-1 text-fs-14 font-semibold ${p.on ? 'text-slate-900' : 'text-slate-500'}`}>{c.label}</span>
+                  {/* 24-12-2026: the name the side menu shows (Assembly Line 1, 2, 3 & 4 …) */}
+                  <span className={`flex-1 text-fs-14 font-semibold ${p.on ? 'text-slate-900' : 'text-slate-500'}`} title={c.label}>{/^live lines/i.test(c.label) ? sideName(p.id, c.label) : c.label}</span>
                   <Move i={i} n={ui.admin.pages.length} onMove={moveIn('admin')} name={c.label} />
                 </div>
               );

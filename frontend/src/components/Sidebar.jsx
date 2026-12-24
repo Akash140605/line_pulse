@@ -10,6 +10,7 @@ import { kpiSubs, KPI_PAGE_IDS } from '../utils/kpiCatalog';
 
 export const PAGES = [
   { id: 'overview', label: 'Plant overview', icon: LayoutDashboard, color: 'text-sky-300' },
+  { id: 'live', label: 'Live lines [4]', icon: Radio, color: 'text-sky-300' },   // 24-12-2026 (plant: "admin ko sare pages dikhao … assembly lines wala"): all four lines live, as the management menu
   { id: 'live2', label: 'Live lines [2]', icon: Radio, color: 'text-sky-300' },
   { id: 'dash', label: 'Dashboard', icon: LayoutGrid, color: 'text-sky-300' },
   { id: 'oleview', label: 'Plant Efficiency', icon: Gauge, color: 'text-sky-300' },

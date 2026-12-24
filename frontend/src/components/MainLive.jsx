@@ -201,7 +201,8 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
   // 30-11-2026: the day's assembly plan — the admin only, never on the TV (read with the day, then every minute)
   const role = useAuth()?.role;
   // 22-12-2026 (plant: "management login pr bhi tv jesa kr do bilkul same"): the TV bar on top and the cards with their heads
-  const tvLook = !tv && role === 'management';
+  // 24-12-2026 (plant: "jese tv me design hai wesa hi login pr bhi aaye"): the admin too — every login sees the TV bar in its header
+  const tvLook = !tv && (role === 'management' || role === 'admin');
   const big = tv || tvLook;
   // 22-12-2026 (plant: "double double topbar na aaye"): the management TV bar goes INTO the navy page header (one bar, not two)
   const inHdr = tvLook && wide && !!hdrLive;
@@ -409,6 +410,8 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
           {oldDay && !pickDay && <span className="rounded bg-amber-500 px-2 py-0.5 text-fs-12 font-extrabold text-white" role="note">No scans today ({fmtDate(data?.today)})</span>}
           {canPick && <DayPick day={pickDay} setDay={setPickDay} />}
         </div>, headSlot)}
+      {/* 24-12-2026: with the TV bar the admin keeps only its day picker in the filter row (an earlier day) */}
+      {!tv && tvLook && canPick && headSlot && createPortal(<div className="flex items-center gap-2" data-daypick><DayPick day={pickDay} setDay={setPickDay} /></div>, headSlot)}
       {/* 22-12-2026 (plant: "management login krne pr details missing hai jese shift time … live bhi lga do"): every line's shift
           (open – close, working hours less lunch) and the LIVE in the navy bar, as the TV bar shows them — every login */}
       {!tv && !tvLook && hdrLive && createPortal(

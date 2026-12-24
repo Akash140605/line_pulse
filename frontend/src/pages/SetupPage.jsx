@@ -303,6 +303,8 @@ function MenuFolders({ ui, set, setUi }) {
   const label = (id) => (PAGES.find((p) => p.id === id) || MGMT_CATALOG.find((p) => p.id === id) || (id === SETUP_PAGE.id ? SETUP_PAGE : null))?.label || id;
   const folderOf = (id) => F.findIndex((f) => f.ids.includes(id));
   const moveF = (i, d) => set((u) => { const a = u.folders; const j = i + d; [a[i], a[j]] = [a[j], a[i]]; return u; });
+  // 24-12-2026 (plant: "sb me same trh se aaye"): the order inside a folder — every login's side menu and the access Excel follow it
+  const moveIn2 = (fi0, id, d) => set((u) => { const ids = u.folders[fi0].ids.filter((x) => FOLDER_IDS.includes(x) && !RETIRED_PAGES.has(x)); const k = ids.indexOf(id); const j = k + d; if (k < 0 || j < 0 || j >= ids.length) return u; [ids[k], ids[j]] = [ids[j], ids[k]]; const rest = u.folders[fi0].ids.filter((x) => !ids.includes(x)); u.folders[fi0].ids = [...ids, ...rest]; return u; });
   const moveP = (id, to) => set((u) => { u.folders.forEach((f) => { f.ids = f.ids.filter((x) => x !== id); }); u.folders[to].ids.push(id); return u; });
   const drop = (i) => set((u) => { const gone = u.folders.splice(i, 1)[0]; u.folders[Math.max(0, i - 1)].ids.push(...gone.ids); return u; });
   const add = () => set((u) => { let n = u.folders.length + 1; while (u.folders.some((f) => f.name === `Folder ${n}`)) n += 1; u.folders.push({ name: `Folder ${n}`, ids: [] }); return u; });
@@ -332,19 +334,20 @@ function MenuFolders({ ui, set, setUi }) {
       <Card title="Pages" sub="Which folder each page is in, and who sees it">
         <div className="overflow-x-auto">
           <table className="w-full text-fs-14" aria-label="Pages in folders">
-            <thead><tr className="border-b-2 border-slate-300 text-left text-fs-12 text-slate-600"><th className="px-2 py-1.5">Page</th><th className="px-2">Folder</th><th className="px-2 text-center">Admin</th><th className="px-2 text-center">Management</th></tr></thead>
+            <thead><tr className="border-b-2 border-slate-300 text-left text-fs-12 text-slate-600"><th className="px-2 py-1.5">Order</th><th className="px-2 py-1.5">Page</th><th className="px-2">Folder</th><th className="px-2 text-center">Admin</th><th className="px-2 text-center">Management</th></tr></thead>
             <tbody>
-              {F.map((f, fi) => f.ids.filter((id) => FOLDER_IDS.includes(id) && !RETIRED_PAGES.has(id)).map((id, k) => {
+              {F.map((f, fi) => { const vis = f.ids.filter((id) => FOLDER_IDS.includes(id) && !RETIRED_PAGES.has(id)); return vis.map((id, k) => {
                 const a = aIdx(id), m = mIdx(id);
                 return (
                   <tr key={id} className={`border-b border-slate-100 ${k === 0 ? 'border-t-2 border-t-slate-200' : ''}`}>
-                    <td className="px-2 py-1.5 font-semibold text-slate-900">{label(id)}</td>
+                    <td className="px-2 py-1"><Move i={k} n={vis.length} onMove={(i0, d) => moveIn2(fi, id, d)} name={label(id)} /></td>
+                    <td className="px-2 py-1.5 font-semibold text-slate-900">{k === 0 && <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-fs-11 font-extrabold uppercase text-slate-600">{f.name}</span>}{label(id)}</td>
                     <td className="px-2"><select value={fi} onChange={(e) => moveP(id, Number(e.target.value))} aria-label={`Folder of ${label(id)}`} className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-fs-13 font-bold">{F.map((g, gj) => <option key={gj} value={gj}>{g.name}</option>)}</select></td>
                     <td className="px-2 text-center">{id === SETUP_PAGE.id ? <Lock size={15} className="mx-auto text-slate-500" aria-label="Setup — always for the administrator" /> : a >= 0 ? <Switch on={ui.admin.pages[a].on} label={`Show ${label(id)} to admin`} onChange={(v) => set((u) => { u.admin.pages[a].on = v; return u; })} /> : <span className="text-slate-400">—</span>}</td>
                     <td className="px-2 text-center">{m >= 0 ? <Switch on={ui.management.pages[m].on} label={`Show ${label(id)} to management`} onChange={(v) => set((u) => { u.management.pages[m].on = v; return u; })} /> : <span className="text-slate-400">—</span>}</td>
                   </tr>
                 );
-              }))}
+              }); })}
             </tbody>
           </table>
         </div>

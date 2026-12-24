@@ -135,6 +135,7 @@ const groupOf = (id) => FOLDERS.find((f) => f.ids.includes(id))?.name || 'More';
 // 19-12-2026 (plant: "pehle 4 assembly line ka tab phir 2 ka"): the live pages first in their folder — all four lines, then Line 1 & 2
 const liveRank = (id) => (id === 'live' ? 0 : id === 'live2' ? 1 : 2);
 const gi = (id) => { const k = FOLDERS.findIndex((f) => f.ids.includes(id)); return k < 0 ? FOLDERS.length : k; };
+const fi = (id) => { const f = FOLDERS.find((x) => x.ids.includes(id)); const k = f ? f.ids.indexOf(id) : -1; return k < 0 ? 999 : k; };   // place inside its folder
 
 const SIDE_NAME = { adash: ['Availability dashboard', 'Dashboard'], pdash: ['Performance dashboard', 'Dashboard'], qdash: ['Quality IPQC dashboard', 'Dashboard'],
     targetcheck: ['Target rule & check', 'Target check'], custprod: ['Customer production', 'Customer output'], linetargets: ['Line target method', 'Target method'], rejan: ['Rejection analysis', 'Rejections'],
@@ -154,7 +155,8 @@ export function menuOrder(list, folders) {
   const F = folders?.length ? folders : FOLDER_DEFAULT;
   const g = (id) => { const k = F.findIndex((f) => f.ids.includes(id)); return k < 0 ? F.length : k; };
   const lr = (id) => (id === 'live' ? 0 : id === 'live2' ? 1 : 2);
-  return list.map((p, i) => [p, i]).sort((x, y) => g(x[0].id) - g(y[0].id) || lr(x[0].id) - lr(y[0].id) || x[1] - y[1])
+  const fx = (id) => { const f = F.find((x) => x.ids.includes(id)); const k = f ? f.ids.indexOf(id) : -1; return k < 0 ? 999 : k; };
+  return list.map((p, i) => [p, i]).sort((x, y) => g(x[0].id) - g(y[0].id) || lr(x[0].id) - lr(y[0].id) || fx(x[0].id) - fx(y[0].id) || x[1] - y[1])
     .map(([p]) => ({ ...p, folder: F.find((f) => f.ids.includes(p.id))?.name || 'More', side: sideName(p.id, p.label) }));
 }
 /** the sidebar folder of a page label (the header shows it in the page's path) */
@@ -191,7 +193,9 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
   // every login: the pages folder by folder (the folder order of the admin), the saved order kept inside a folder
   // 14-12-2026 (plant: "KPI ke saare tab hata kar single tab"): the KPI pages live inside KPI Overview (KpiNav) — not in the menu
   const kpiTab = pagesIn.some((p) => p.id === 'kpiall');
-  const pages = pagesIn.filter((p) => !RETIRED_PAGES.has(p.id) && !(kpiTab && KPI_INSIDE.has(p.id))).map((p, i) => [p, i]).sort((x, y) => gi(x[0].id) - gi(y[0].id) || liveRank(x[0].id) - liveRank(y[0].id) || x[1] - y[1]).map(([p]) => p);
+  // 24-12-2026 (plant: "admin or management dono ek jese hi sb me same trh se aaye"): inside a folder the order of Setup → Menu
+  // folders — the same for every login (a page not in the folder list keeps its place after them)
+  const pages = pagesIn.filter((p) => !RETIRED_PAGES.has(p.id) && !(kpiTab && KPI_INSIDE.has(p.id))).map((p, i) => [p, i]).sort((x, y) => gi(x[0].id) - gi(y[0].id) || liveRank(x[0].id) - liveRank(y[0].id) || fi(x[0].id) - fi(y[0].id) || x[1] - y[1]).map(([p]) => p);
   const runs = pages.map((p) => groupOf(p.id)).filter((g, i, a) => i === 0 || a[i - 1] !== g);
   const grouped = pages.length > 7 && new Set(runs).size === runs.length;
   const bg = { background: 'rgb(var(--sidebar))' };   // sidebar colour of Setup → Theme (phones' bottom bar)

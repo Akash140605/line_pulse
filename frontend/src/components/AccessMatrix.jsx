@@ -5,6 +5,8 @@ import { serverToday } from '../utils/serverTime';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { accessOf } from './AccessPanel';
 import { kindOf, areaOf, KIND } from './ActivityLog';
+import { menuOrder, PAGES } from './Sidebar';
+import { REPORTS } from '../utils/reportDefs';
 
 /**
  * Setup → Access matrix (24-12-2026, admin; plant: "ek matrix do kisko kitna access hai or kon kya kya dekh skta hai kitna or
@@ -85,15 +87,19 @@ export default function AccessMatrix({ ui, onActivity = null }) {
   // 24-12-2026 (plant: "jisko select kren uska hi export ho"): ticked logins → the matrix and both Excel files show only them
   const mcols = pick.size ? cols.filter((a) => pick.has(a.user)) : cols;
   // ---- the pages: every page some login shown can open, in the admin's menu order
+  // 24-12-2026 (plant: "tab me jo name likha hai usi name se usi sequence me"): the pages as the side menu shows them — folder by
+  // folder, the menu's names (short inside their folder) — so the screen and the Excel read like the menu
   const rows = useMemo(() => {
     const seen = new Map();
     for (const a of all) for (const p of a.pages) if (!seen.has(p.id)) seen.set(p.id, p.label);
-    return [...seen.entries()].map(([id, label]) => ({ id, label }));
-  }, [all]);
+    const order = [...(ui?.admin?.pages || []).map((p) => p.id), ...PAGES.map((p) => p.id)];
+    const list = [...seen.entries()].map(([id, label]) => ({ id, label })).sort((x, y) => { const i = order.indexOf(x.id), j = order.indexOf(y.id); return (i < 0 ? 9e3 : i) - (j < 0 ? 9e3 : j); });
+    return menuOrder(list, ui?.folders).map((p) => ({ id: p.id, label: p.side, full: p.label, folder: p.folder }));
+  }, [all, ui]);
   const cell = (a, id) => { const p = a.pages.find((x) => x.id === id); return { lv: level(p?.can), can: p?.can || '', opens: D(a.user).pages[id] || 0 }; };
   const rowsShown = rows.filter((r) => mcols.some((a) => cell(a, r.id).lv) && (!onlyUsed || mcols.some((a) => cell(a, r.id).opens > 0)));
   // the reports (Reports page): every report some login shown can download
-  const reps = useMemo(() => [...new Set(all.flatMap((a) => a.reports))], [all]);
+  const reps = useMemo(() => { const u = new Set(all.flatMap((a) => a.reports)); const ord = REPORTS.map((r) => r.name); return [...u].sort((x, y) => ord.indexOf(x) - ord.indexOf(y)); }, [all]);   // the Reports page order
   const repsShown = reps.filter((r) => mcols.some((a) => a.reports.includes(r)));
 
   const excel = () => {
@@ -123,15 +129,18 @@ export default function AccessMatrix({ ui, onActivity = null }) {
     const sub = `Dixon MES · ${list.length} login${list.length === 1 ? '' : 's'} · ${dmy(today)}`;
     const s1 = [[{ v: 'Access of logins — pages and reports', s: 'title' }], [{ v: sub, s: 'subtitle' }], [],
       h(['#', 'Name', 'User ID', 'Role', 'Active', 'Lines', 'Fills entries', 'RCA department', 'Pages (total)', 'Pages it can fill', 'Pages it can fill — names', 'Pages see only — names', 'Reports (total)', 'Report names', 'Last login']),
-      ...list.map((a, k) => { const f = a.pages.filter((p) => level(p.can) === 'fill'); const sOnly = a.pages.filter((p) => level(p.can) !== 'fill');
+      ...list.map((a, k) => { const ord = (p) => { const i = rows.findIndex((r) => r.id === p.id); return i < 0 ? 9e3 : i; }; const nm = (p) => rows.find((r) => r.id === p.id)?.label || p.label;
+        const ps = [...a.pages].sort((x, y) => ord(x) - ord(y)).map((p) => ({ ...p, label: nm(p) }));
+        const f = ps.filter((p) => level(p.can) === 'fill'); const sOnly = ps.filter((p) => level(p.can) !== 'fill');
         return [i(k + 1), t(a.name), t(a.user), t(SHORT[a.roleId] || a.role), t(a.active ? 'Yes' : 'Off'), t(a.lines), t(a.fill), t(a.dept), i(a.pages.length), i(f.length), w(f.map((p) => p.label).join(', ')), w(sOnly.map((p) => p.label).join(', ')), i(a.reports.length), w(a.reports.join(', ')), t(dmyt(a.lastLogin))]; })];
-    const s2 = [[{ v: 'Page-wise list (one row per login and page)', s: 'title' }], [{ v: sub, s: 'subtitle' }], [], h(['Name', 'User ID', 'Role', 'Page', 'Access']),
-      ...list.flatMap((a) => a.pages.map((p) => [t(a.name), t(a.user), t(SHORT[a.roleId] || a.role), t(p.label), t(level(p.can) === 'fill' ? 'Fill / change' : 'See only')]))];
+    const s2 = [[{ v: 'Page-wise list (one row per login and page, in the side-menu order)', s: 'title' }], [{ v: sub, s: 'subtitle' }], [], h(['Name', 'User ID', 'Role', 'Folder', 'Page', 'Access']),
+      ...list.flatMap((a) => rows.filter((r) => a.pages.some((p) => p.id === r.id)).map((r) => { const p = a.pages.find((x) => x.id === r.id);
+        return [t(a.name), t(a.user), t(SHORT[a.roleId] || a.role), t(r.folder), t(r.label), level(p.can) === 'fill' ? { v: '✏ Fill', s: 'accFill' } : { v: '👁 See', s: 'accSee' }]; }))];
     const s3 = [[{ v: 'Report-wise list (one row per login and report)', s: 'title' }], [{ v: sub, s: 'subtitle' }], [], h(['Name', 'User ID', 'Role', 'Report']),
       ...list.flatMap((a) => a.reports.map((r) => [t(a.name), t(a.user), t(SHORT[a.roleId] || a.role), t(r)]))];
     downloadXlsx(buildXlsx([
       { name: 'Access', rows: s1, cols: [5, 22, 14, 12, 7, 18, 16, 14, 9, 9, 45, 60, 9, 60, 17].map((x) => ({ width: x })), freezeRow: 4, headerRow: 4, merges: ['A1:O1', 'A2:O2'], autoFilter: list.length ? `A4:O${4 + list.length}` : null },
-      { name: 'Pages', rows: s2, cols: [22, 14, 12, 34, 14].map((x) => ({ width: x })), freezeRow: 4, headerRow: 4 },
+      { name: 'Pages', rows: s2, cols: [22, 14, 12, 16, 34, 14].map((x) => ({ width: x })), freezeRow: 4, headerRow: 4 },
       { name: 'Reports', rows: s3, cols: [22, 14, 12, 40].map((x) => ({ width: x })), freezeRow: 4, headerRow: 4 },
     ]), `Login access ${dmy(today)}${pick.size ? ` (${list.length} logins)` : ''}.xlsx`);
   };
@@ -144,7 +153,8 @@ export default function AccessMatrix({ ui, onActivity = null }) {
       h(['Page', ...mcols.map((a) => `${a.name} (${a.user})`), 'Logins']),
       [{ v: 'Role', s: 'textBold' }, ...mcols.map((a) => C(SHORT[a.roleId] || a.role)), C('')],
       [{ v: 'Lines', s: 'textBold' }, ...mcols.map((a) => C(a.lines)), C('')],
-      ...rowsShown.map((r) => [t(r.label), ...mcols.map((a) => { const c = cell(a, r.id); return c.lv === 'fill' ? F : c.lv ? SE : C(''); }), C(String(mcols.filter((a) => cell(a, r.id).lv).length))]),
+      ...rowsShown.flatMap((r, k) => [...(k === 0 || rowsShown[k - 1].folder !== r.folder ? [[{ v: r.folder.toUpperCase(), s: 'totalLabel' }, ...mcols.map(() => ({ v: '', s: 'totalLabel' })), { v: '', s: 'totalLabel' }]] : []),
+        [t(`   ${r.label}`), ...mcols.map((a) => { const c = cell(a, r.id); return c.lv === 'fill' ? F : c.lv ? SE : C(''); }), C(String(mcols.filter((a) => cell(a, r.id).lv).length))]]),
       ...(repsShown.length ? [[], h([`Reports (${repsShown.length})`, ...mcols.map((a) => a.name), 'Logins']),
         ...repsShown.map((r) => [t(r), ...mcols.map((a) => (a.reports.includes(r) ? TK : C(''))), C(String(mcols.filter((a) => a.reports.includes(r)).length))])] : [])];
     const last = mcols.length + 2; const colL = (n) => { let x = ''; while (n > 0) { const m = (n - 1) % 26; x = String.fromCharCode(65 + m) + x; n = Math.floor((n - 1) / 26); } return x; };
@@ -234,13 +244,17 @@ export default function AccessMatrix({ ui, onActivity = null }) {
               <th className="sticky top-0 z-10 border-b-2 border-slate-300 bg-slate-100 px-2 text-center font-extrabold">Who</th>
             </tr></thead>
             <tbody>
-              {rowsShown.map((r) => { const nWho = mcols.filter((a) => cell(a, r.id).lv).length;
+              {rowsShown.map((r, k) => { const nWho = mcols.filter((a) => cell(a, r.id).lv).length;
+                const head = k === 0 || rowsShown[k - 1].folder !== r.folder;
                 return (
-                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
-                    <td className="sticky left-0 z-10 bg-white px-2 py-1 font-semibold">{r.label}</td>
+                  <React.Fragment key={r.id}>
+                  {head && <tr><td className="sticky left-0 z-10 px-2 py-1.5 text-fs-12 font-extrabold uppercase tracking-wide text-[#1F3864]" style={{ background: '#E8EEF7' }}>{r.folder}</td><td colSpan={mcols.length + 1} style={{ background: '#E8EEF7' }} /></tr>}
+                  <tr className="border-b border-slate-100 hover:bg-slate-50">
+                    <td className="sticky left-0 z-10 bg-white px-2 py-1 pl-4 font-semibold" title={r.full}>{r.label}</td>
                     {mcols.map((a) => <td key={a.user} className="px-1 py-1 text-center"><Badge c={cell(a, r.id)} /></td>)}
                     <td className="px-2 py-1 text-center font-mono text-slate-500">{nWho}</td>
-                  </tr>);
+                  </tr>
+                  </React.Fragment>);
               })}
               {repsShown.length > 0 && <tr><td className="sticky left-0 z-10 px-2 py-2 font-extrabold text-white" style={{ background: '#1F3864' }}>Reports ({repsShown.length})</td><td colSpan={mcols.length + 1} style={{ background: '#1F3864' }} /></tr>}
               {repsShown.map((r) => (

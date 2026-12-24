@@ -16,20 +16,22 @@ const UI_ADMIN_IDS = ['bddash', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bud
 // targets from the data of 01-08-2026 to 31-10-2026 (fixed window, 14-11-2026); 'to' => '' = up to today
 // Menu folders (19-11-2026, as the C8 MES): every page in one folder; the admin names / orders them (Setup → Menu folders)
 const UI_FOLDER_DEFAULT = [
-    ['name' => 'Overview', 'ids' => ['dash', 'overview', 'live', 'live2', 'summary', 'oleview', 'lossrs', 'uphcov', 'schedadh', 'firsthour', 'oleformula', 'olecal', 'olemonth', 'oledrill', 'ole']],
+    ['name' => 'Overview', 'ids' => ['dash', 'overview', 'live', 'live2', 'summary', 'oleview', 'lossrs', 'uphcov', 'schedadh', 'firsthour', 'custprod', 'oleformula', 'olecal', 'olemonth', 'oledrill', 'ole']],
     ['name' => 'Entry', 'ids' => ['daily', 'asmplan', 'lqentry', 'oleentry', 'qentry', 'qverify', 'kpientry', 'entrydash']],   // 20-11-2026: entry pages in their own folder
     ['name' => 'Availability', 'ids' => ['adash', 'olea', 'idleday', 'lossan', 'losses']],
     ['name' => 'Performance', 'ids' => ['pdash', 'olep', 'perfday', 'ctmodel', 'hourly', 'analysis', 'distribution', 'stdcycle', 'control', 'trends']],
     ['name' => 'Quality', 'ids' => ['qdash', 'oleq', 'rca', 'capadash', 'capaday', 'capatrack', 'capamonth', 'fpaaudit', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection']],
-    ['name' => 'KPI', 'ids' => ['kpiall', 'maint', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'kpisetup']],
+    ['name' => 'KPI', 'ids' => ['kpiall', 'kpidash', 'maint', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'kpisetup']],
     ['name' => 'Escalation', 'ids' => ['escdash', 'escsetup']],   // 18-12-2026: the escalation pages in their own folder   // 05-12-2026: the 38 KPIs of the plant's list, by area
     // 15-12-2026: the manpower pages in their own folder
     ['name' => 'Manpower', 'ids' => ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff']],
     ['name' => 'Budget', 'ids' => ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry']],   // 16-12-2026: Budget & Expenses — plan, supervisors' daily manpower, budget vs actual
-    ['name' => 'Traceability', 'ids' => ['trsup', 'trlive', 'station', 'scanst', 'trace', 'trsetup']],   // 10-12-2026: + Scan station (TEST)   // 08-12-2026: + Supervisor desk   // 08-12-2026: unit traceability
-    ['name' => 'Analysis', 'ids' => ['ai', 'pareto', 'models', 'explorer', 'universe']],
+    ['name' => 'Traceability', 'ids' => ['trsup', 'trlive', 'station', 'scanst', 'trace', 'serials', 'trsetup']],   // 10-12-2026: + Scan station (TEST)   // 08-12-2026: + Supervisor desk   // 08-12-2026: unit traceability
+    ['name' => 'Analysis', 'ids' => ['ai', 'pareto', 'models', 'explorer', 'universe', 'repcmp', 'formulas']],
     ['name' => 'Targets', 'ids' => ['master', 'linetargets', 'targetcheck', 'targets', 'methodplan']],
-    ['name' => 'Reports', 'ids' => ['kpidash', 'reports', 'custprod', 'serials', 'repcmp', 'formulas', 'setup', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'versions', 'mesroad', 'adminnotes', 'worklog']],
+    // 24-12-2026 (plant: "reports me bs reports rkho baki usse related tab me dalo"): Reports holds only Reports; system pages in "Admin"
+    ['name' => 'Reports', 'ids' => ['reports']],
+    ['name' => 'Admin', 'ids' => ['setup', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'versions', 'mesroad', 'adminnotes', 'worklog', 'appleads']],
 ];
 const UI_RULE_DEFAULT = ['from' => '2026-08-01', 'to' => '2026-10-31', 'add' => 3, 'cap' => 22, 'min' => 20, 'low' => 1];
 
@@ -232,6 +234,25 @@ function ui_folders($list, int $v = 2): array
             $src = $k >= 0 ? array_merge(array_slice($rest, 0, $k + 1), [['name' => 'Budget', 'ids' => $bd]], array_slice($rest, $k + 1)) : array_merge($rest, [['name' => 'Budget', 'ids' => $bd]]);
         }
     }
+    // 24-12-2026 (once, folders saved before): the Reports folder keeps only Reports — the others to their folders, the system
+    // pages into a new folder "Admin" after Reports
+    if (is_array($list) && $list && $v < 3) {
+        $move = ['kpidash' => 'kpi', 'custprod' => 'overview', 'serials' => 'traceability', 'repcmp' => 'analysis', 'formulas' => 'analysis'];
+        $src = array_values(array_map(fn($f) => is_array($f) ? ['name' => (string)($f['name'] ?? ''), 'ids' => array_values(is_array($f['ids'] ?? null) ? $f['ids'] : [])] : ['name' => '', 'ids' => []], $src));
+        $nm = fn($f) => strtolower(trim((string)$f['name']));
+        $ri = -1; foreach ($src as $i => $f) if ($nm($f) === 'reports') { $ri = $i; break; }
+        if ($ri >= 0) {
+            $moving = array_values(array_filter($src[$ri]['ids'], fn($id) => $id !== 'reports'));
+            $src[$ri]['ids'] = array_values(array_filter($src[$ri]['ids'], fn($id) => $id === 'reports'));
+            $ai = -1; foreach ($src as $i => $f) if ($nm($f) === 'admin') { $ai = $i; break; }
+            if ($ai < 0) { array_splice($src, $ri + 1, 0, [['name' => 'Admin', 'ids' => []]]); $ai = $ri + 1; }
+            foreach ($moving as $id) {
+                $to = $ai;
+                if (isset($move[$id])) foreach ($src as $i => $f) if ($nm($f) === $move[$id]) { $to = $i; break; }
+                $src[$to]['ids'][] = $id;
+            }
+        }
+    }
     $seen = []; $names = []; $out = [];
     foreach (array_slice(array_values($src), 0, 16) as $i => $f) {
         if (!is_array($f)) continue;
@@ -254,7 +275,7 @@ function ui_folders($list, int $v = 2): array
         $std = ''; foreach (UI_FOLDER_DEFAULT as $f) if (in_array($id, $f['ids'], true)) { $std = $f['name']; break; }
         $k = -1; foreach ($out as $i => $f) if ($f['name'] === $std) { $k = $i; break; }
         // 05-12-2026: the KPI pages get their own folder "KPI" in folders saved before it existed (when there is room)
-        if ($k < 0 && ($std === 'KPI' || $std === 'Traceability' || $std === 'Manpower' || $std === 'Budget' || $std === 'Escalation') && count($out) < 16) { $out[] = ['name' => $std, 'ids' => []]; $k = count($out) - 1; }   // 08-12-2026: Traceability too
+        if ($k < 0 && ($std === 'KPI' || $std === 'Traceability' || $std === 'Manpower' || $std === 'Budget' || $std === 'Escalation' || $std === 'Admin') && count($out) < 16) { $out[] = ['name' => $std, 'ids' => []]; $k = count($out) - 1; }   // 08-12-2026: Traceability too
         if ($k < 0) $k = $last;
         // 17-12-2026: a new page goes beside its neighbours of the standard folder (Daily CAPA dashboard before Daily CAPA)
         $at = -1;
@@ -301,7 +322,7 @@ function ui_clean(array $s): array
         ],
         'admin' => ['pages' => $apages],
         'mgmtV' => 2,
-        'folders' => ui_folders($s['folders'] ?? null, (int)($s['foldersV'] ?? 1)), 'foldersV' => 2,
+        'folders' => ui_folders($s['folders'] ?? null, (int)($s['foldersV'] ?? 1)), 'foldersV' => 3,
         'targetRule' => ui_rule($s['targetRule'] ?? null),
         'brand' => [
             'name' => ui_text($b['name'] ?? '', 24, 'DIXON'),

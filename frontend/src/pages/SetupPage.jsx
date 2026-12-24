@@ -368,6 +368,11 @@ export default function SetupPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [askReset, setAskReset] = useState(false);
+  // 24-12-2026 (plant: "jo page admin ne htaya or kisi or login me hai us time warning aaye or us login se bhi htana hai ysa tick aaye"):
+  // the logins, read on the Admin view tab, and the pages ticked "remove from those logins too"
+  const [logins, setLogins] = useState(null);
+  const [alsoOff, setAlsoOff] = useState(() => new Set());
+  useEffect(() => { if (tab === 'admin' && !logins) api.users().then((j) => setLogins(j.users || [])).catch(() => setLogins([])); }, [tab, logins]);
   const dirty = useMemo(() => JSON.stringify({ ...ui, updatedAt: null, updatedBy: null }) !== JSON.stringify({ ...saved, updatedAt: null, updatedBy: null }), [ui, saved]);
   // the server copy arrives after the first paint: take it while nothing was changed here yet
   useEffect(() => { if (!dirty) setUi(saved); }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -376,9 +381,33 @@ export default function SetupPage() {
   const mp = ui.management.pages;
   const ov = ui.management.oneView;
 
+  // pages the admin is switching off now (on in the saved setup) and the management logins that still have each
+  const holdersOf = (id) => (logins || []).filter((u) => u.role === 'management').map((u) => {
+    const own = Array.isArray(u.pages) && u.pages.length ? u.pages : null;
+    const has = own ? own.includes(id) : !!saved.management.pages.find((p) => p.id === id)?.on;
+    return has ? { user: u.user, name: u.display || u.user, via: own ? 'own' : 'view', u } : null;
+  }).filter(Boolean);
+  const turningOff = ui.admin.pages.filter((p) => !p.on && saved.admin.pages.find((x) => x.id === p.id)?.on && !RETIRED_PAGES.has(p.id))
+    .map((p) => ({ id: p.id, label: PAGES.find((x) => x.id === p.id)?.label || p.id, holders: holdersOf(p.id) })).filter((x) => x.holders.length);
   const doSave = async (action = 'save') => {
     setBusy(true); setMsg(null);
-    try { const n = await save(ui, action); setUi(n); setMsg({ ok: true, text: action === 'reset' ? 'The standard setup has been restored.' : 'Saved. All screens will apply the change within one minute, or immediately after a refresh.' }); }
+    try {
+      // the pages ticked "remove from the logins too": off in Management view (logins without their own list) and out of each own list
+      const off = action === 'save' ? turningOff.filter((x) => alsoOff.has(x.id)) : [];
+      let ui2 = ui;
+      if (off.some((x) => x.holders.some((h) => h.via === 'view'))) { ui2 = structuredClone(ui); for (const x of off) if (x.holders.some((h) => h.via === 'view')) { const mp0 = ui2.management.pages.find((p) => p.id === x.id); if (mp0) mp0.on = false; } ui2 = normalizeUi(ui2); }
+      const n = await save(ui2, action); setUi(n);
+      const users = new Map();
+      for (const x of off) for (const h of x.holders) if (h.via === 'own') { const cur = users.get(h.user) || { u: h.u, drop: new Set() }; cur.drop.add(x.id); users.set(h.user, cur); }
+      const done = [], kept = [];
+      for (const [id, { u, drop }] of users) {
+        const left = u.pages.filter((p) => !drop.has(p));
+        if (!left.length) { kept.push(u.display || id); continue; }   // an empty list would mean "the Management view pages": left as it is
+        await api.saveUser(id, { display: u.display, lines: u.lines || [], pages: left }); done.push(u.display || id);
+      }
+      if (off.length) { setLogins(null); setAlsoOff(new Set()); }
+      setMsg({ ok: true, text: action === 'reset' ? 'The standard setup has been restored.' : `Saved. All screens will apply the change within one minute, or immediately after a refresh.${done.length ? ` Removed from: ${done.join(', ')}.` : ''}${kept.length ? ` Not removed from ${kept.join(', ')} (it was their only page — change them in Users & logins).` : ''}` });
+    }
     catch (e) { setMsg({ ok: false, text: `Could not save: ${e.message}` }); }
     finally { setBusy(false); setAskReset(false); }
   };
@@ -504,7 +533,20 @@ export default function SetupPage() {
       )}
 
       {tab === 'admin' && (
-        <Card title="Admin pages">
+        <Card title="Admin pages" sub="Switch off the pages the admin does not use — the menu shows only what is on. Then press Save.">
+          {turningOff.length > 0 && (
+            <div className="mb-3 flex flex-col gap-2" data-testid="admin-off-warn">
+              {turningOff.map((x) => (
+                <div key={x.id} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900">
+                  <div className="font-bold">⚠ “{x.label}” is switched off for the admin, but {x.holders.length} other login{x.holders.length === 1 ? '' : 's'} still {x.holders.length === 1 ? 'has' : 'have'} it:</div>
+                  <div className="mt-0.5 text-fs-12">{x.holders.map((h) => `${h.name}${h.via === 'view' ? ' (Management view)' : ''}`).join(', ')}</div>
+                  <label className="mt-1 inline-flex items-center gap-2 font-bold">
+                    <input type="checkbox" checked={alsoOff.has(x.id)} onChange={(e) => setAlsoOff((s0) => { const n0 = new Set(s0); if (e.target.checked) n0.add(x.id); else n0.delete(x.id); return n0; })} data-testid={`admin-off-also-${x.id}`} />
+                    Remove it from these logins too{x.holders.some((h) => h.via === 'view') ? ' (and from Management view — every login using it)' : ''}
+                  </label>
+                </div>))}
+              <div className="text-fs-12 text-slate-600">Not ticked: only the admin menu changes; the other logins keep the page. Press <b>Save</b> to apply.</div>
+            </div>)}
           <div className="grid gap-2 md:grid-cols-2">
             {ui.admin.pages.map((p, i) => {
               if (RETIRED_PAGES.has(p.id)) return null;

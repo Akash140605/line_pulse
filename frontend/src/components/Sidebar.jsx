@@ -135,6 +135,27 @@ const groupOf = (id) => FOLDERS.find((f) => f.ids.includes(id))?.name || 'More';
 const liveRank = (id) => (id === 'live' ? 0 : id === 'live2' ? 1 : 2);
 const gi = (id) => { const k = FOLDERS.findIndex((f) => f.ids.includes(id)); return k < 0 ? FOLDERS.length : k; };
 
+const SIDE_NAME = { adash: ['Availability dashboard', 'Dashboard'], pdash: ['Performance dashboard', 'Dashboard'], qdash: ['Quality IPQC dashboard', 'Dashboard'],
+    targetcheck: ['Target rule & check', 'Target check'], custprod: ['Customer production', 'Customer output'], linetargets: ['Line target method', 'Target method'], rejan: ['Rejection analysis', 'Rejections'],
+    capaday: ['Daily CAPA — rework', 'Daily CAPA'], idleday: ['Daily CAPA — idle time', 'Daily CAPA'], perfday: ['Daily CAPA — performance loss', 'Daily CAPA'],   // 27-11-2026: the folder already says which
+    // 05-12-2026: in the KPI folder the area alone
+    kpiprod: ['KPI · Production', 'Production'], kpiline: ['KPI · Line performance', 'Line performance'], kpiqual: ['KPI · Quality', 'Quality'], kpitest: ['KPI · Testing & traceability', 'Testing & traceability'],
+    trsup: ['Supervisor desk', 'Supervisor desk'], trlive: ['Live line (traceability)', 'Live line'], trace: ['Traceability search', 'Search'], trsetup: ['Traceability setup', 'Setup'],
+    kpiman: ['KPI · Manpower', 'Manpower'], kpimnt: ['KPI · Maintenance', 'Maintenance'], kpisap: ['KPI · SAP / compliance', 'SAP / compliance'] };
+const inFolderName = (id, label) => { const x = SIDE_NAME[id]; return x && String(label).toLowerCase() === x[0].toLowerCase() ? x[1] : label; };
+/** the name a page carries in the side menu: short inside its folder, "Assembly Line 1, 2, 3 & 4 / 1 & 2" for the live pages */
+export const sideName = (id, label) => (/^live lines\s*\[(\d+)\]$/i.test(String(label).trim()) ? `Assembly Line ${/\[2\]/.test(label) ? '1 & 2' : '1, 2, 3 & 4'}` : inFolderName(id, label));
+/**
+ * 24-12-2026 (plant: "tab me jo name likha hai usi name se usi sequence me"): pages in the side-menu order — folder by folder
+ * (Setup → Menu folders), the live pages first in their folder, then the given order — with the folder and the menu name.
+ */
+export function menuOrder(list, folders) {
+  const F = folders?.length ? folders : FOLDER_DEFAULT;
+  const g = (id) => { const k = F.findIndex((f) => f.ids.includes(id)); return k < 0 ? F.length : k; };
+  const lr = (id) => (id === 'live' ? 0 : id === 'live2' ? 1 : 2);
+  return list.map((p, i) => [p, i]).sort((x, y) => g(x[0].id) - g(y[0].id) || lr(x[0].id) - lr(y[0].id) || x[1] - y[1])
+    .map(([p]) => ({ ...p, folder: F.find((f) => f.ids.includes(p.id))?.name || 'More', side: sideName(p.id, p.label) }));
+}
 /** the sidebar folder of a page label (the header shows it in the page's path) */
 export const pathOf = (label) => { const pg = [...PAGES, SETUP_PAGE].find((p) => p.label === label); return pg ? groupOf(pg.id) : ''; };
 /** parts of a long page the tree jumps to (as the MES: Overview → Summary · Lines · Trend · Availability · Performance · Quality) */
@@ -193,14 +214,7 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
   const tree0 = true;
   // 26-11-2026: inside its folder a page needs no folder word — "Availability dashboard" in AVAILABILITY is "Dashboard"
   // (the whole name stays on hover, in search and in Ctrl+K). A name the admin gave is shown as given.
-  const SIDE_NAME = { adash: ['Availability dashboard', 'Dashboard'], pdash: ['Performance dashboard', 'Dashboard'], qdash: ['Quality IPQC dashboard', 'Dashboard'],
-    targetcheck: ['Target rule & check', 'Target check'], custprod: ['Customer production', 'Customer output'], linetargets: ['Line target method', 'Target method'], rejan: ['Rejection analysis', 'Rejections'],
-    capaday: ['Daily CAPA — rework', 'Daily CAPA'], idleday: ['Daily CAPA — idle time', 'Daily CAPA'], perfday: ['Daily CAPA — performance loss', 'Daily CAPA'],   // 27-11-2026: the folder already says which
-    // 05-12-2026: in the KPI folder the area alone
-    kpiprod: ['KPI · Production', 'Production'], kpiline: ['KPI · Line performance', 'Line performance'], kpiqual: ['KPI · Quality', 'Quality'], kpitest: ['KPI · Testing & traceability', 'Testing & traceability'],
-    trsup: ['Supervisor desk', 'Supervisor desk'], trlive: ['Live line (traceability)', 'Live line'], trace: ['Traceability search', 'Search'], trsetup: ['Traceability setup', 'Setup'],
-    kpiman: ['KPI · Manpower', 'Manpower'], kpimnt: ['KPI · Maintenance', 'Maintenance'], kpisap: ['KPI · SAP / compliance', 'SAP / compliance'] };
-  const inFolder = (id, label) => { const x = SIDE_NAME[id]; return x && String(label).toLowerCase() === x[0].toLowerCase() ? x[1] : label; };
+  const inFolder = inFolderName;
   const item = ({ id, label, icon: Icon }, tree = true, folder = false) => {
     const active = page === id || (id === 'kpiall' && kpiTab && KPI_INSIDE.has(page));
     return (

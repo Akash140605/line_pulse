@@ -247,29 +247,34 @@ function apqBench(x, int) {
  * sees stays with Management view / Admin view.
  */
 export const FOLDER_DEFAULT = [
-  { name: 'Overview', ids: ['dash', 'overview', 'live', 'live2', 'summary', 'oleview', 'lossrs', 'uphcov', 'schedadh', 'firsthour', 'oleformula', 'olecal', 'olemonth', 'oledrill', 'ole'] },
+  { name: 'Overview', ids: ['dash', 'overview', 'live', 'live2', 'summary', 'oleview', 'lossrs', 'uphcov', 'schedadh', 'firsthour', 'custprod', 'oleformula', 'olecal', 'olemonth', 'oledrill', 'ole'] },
   // 20-11-2026: the entry pages in their own folder "Entry" (not under Availability)
   { name: 'Entry', ids: ['daily', 'asmplan', 'lqentry', 'oleentry', 'qentry', 'qverify', 'kpientry', 'entrydash'] },
   { name: 'Availability', ids: ['adash', 'olea', 'idleday', 'lossan', 'losses'] },
   { name: 'Performance', ids: ['pdash', 'olep', 'perfday', 'ctmodel', 'hourly', 'analysis', 'distribution', 'stdcycle', 'control', 'trends'] },
   { name: 'Quality', ids: ['qdash', 'oleq', 'rca', 'capadash', 'capaday', 'capatrack', 'capamonth', 'fpaaudit', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection'] },
-  { name: 'KPI', ids: ['kpiall', 'maint', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'kpisetup'] },
+  { name: 'KPI', ids: ['kpiall', 'kpidash', 'maint', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'kpisetup'] },
   // 18-12-2026 (plant: "escalation ko alag page banao"): the breakdown escalation pages in their own folder
   { name: 'Escalation', ids: ['escdash', 'escsetup'] },
   // 15-12-2026 (plant: "manpower ka ek main bana kar usme manpower se related daal do"): the manpower pages in their own folder
   { name: 'Manpower', ids: ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff'] },
   // 16-12-2026 (plant: "budget ka ek main tab bnao or uske sub tab"): Budget & Expenses in its own folder
   { name: 'Budget', ids: ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry'] },   // 05-12-2026: the 38 KPIs of the plant's list, by area
-  { name: 'Traceability', ids: ['trsup', 'trlive', 'station', 'scanst', 'trace', 'trsetup'] },   // 08-12-2026: unit traceability
-  { name: 'Analysis', ids: ['ai', 'pareto', 'models', 'explorer', 'universe'] },
+  { name: 'Traceability', ids: ['trsup', 'trlive', 'station', 'scanst', 'trace', 'serials', 'trsetup'] },   // 08-12-2026: unit traceability
+  { name: 'Analysis', ids: ['ai', 'pareto', 'models', 'explorer', 'universe', 'repcmp', 'formulas'] },
   { name: 'Targets', ids: ['master', 'linetargets', 'targetcheck', 'targets', 'methodplan'] },
-  { name: 'Reports', ids: ['kpidash', 'reports', 'custprod', 'serials', 'repcmp', 'formulas', 'setup', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'versions', 'mesroad', 'adminnotes', 'worklog', 'appleads'] },
+  // 24-12-2026 (plant: "reports me bs reports rkho baki usse related tab me dalo"): Reports holds only the Reports page; the
+  // system pages (remote access, PC map, versions, notes …) in their own folder "Admin"
+  { name: 'Reports', ids: ['reports'] },
+  { name: 'Admin', ids: ['setup', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'versions', 'mesroad', 'adminnotes', 'worklog', 'appleads'] },
 ];
+// 24-12-2026: where each page that left the Reports folder goes in folders saved before (foldersV < 3)
+const REPORTS_MOVE = { kpidash: 'KPI', custprod: 'Overview', serials: 'Traceability', repcmp: 'Analysis', formulas: 'Analysis' };
 export const FOLDER_IDS = [...new Set(FOLDER_DEFAULT.flatMap((f) => f.ids))];
 const MP_FOLDER = ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff'];
 const BD_FOLDER = ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry'];
 const ENTRY_IDS = ['daily', 'lqentry', 'oleentry', 'qentry', 'qverify', 'kpientry', 'entrydash'];
-export function normalizeFolders(list, v = 2) {
+export function normalizeFolders(list, v = 3) {
   let src = Array.isArray(list) && list.length ? list : FOLDER_DEFAULT;
   // 20-11-2026 (once, folders saved before): the entry pages move into a new folder "Entry" after the first folder
   if (src !== FOLDER_DEFAULT && !(v >= 2) && !src.some((f) => String(f?.name || '').trim().toLowerCase() === 'entry')) {
@@ -295,6 +300,21 @@ export function normalizeFolders(list, v = 2) {
     const k = rest.findIndex((f) => String(f?.name || '').trim().toLowerCase() === 'kpi');
     src = k >= 0 ? [...rest.slice(0, k + 1), { name: 'Escalation', ids: [...ESC] }, ...rest.slice(k + 1)] : [...rest, { name: 'Escalation', ids: [...ESC] }];
   }
+  // 24-12-2026 (once, folders saved before): the Reports folder keeps only Reports — the others to their folders, the system
+  // pages into a new folder "Admin" after Reports
+  if (src !== FOLDER_DEFAULT && !(v >= 3)) {
+    const isN = (f, n) => String(f?.name || '').trim().toLowerCase() === n.toLowerCase();
+    const ri = src.findIndex((f) => isN(f, 'reports'));
+    if (ri >= 0) {
+      const out0 = src.map((f) => ({ ...f, ids: [...(Array.isArray(f?.ids) ? f.ids : [])] }));
+      const moving = out0[ri].ids.filter((id) => id !== 'reports');
+      out0[ri].ids = out0[ri].ids.filter((id) => id === 'reports');
+      let adm = out0.find((f) => isN(f, 'admin'));
+      if (!adm) { adm = { name: 'Admin', ids: [] }; out0.splice(ri + 1, 0, adm); }
+      for (const id of moving) { const to = REPORTS_MOVE[id] && out0.find((f) => isN(f, REPORTS_MOVE[id])); (to || adm).ids.push(id); }
+      src = out0;
+    }
+  }
   const seen = new Set(), names = new Set(), out = [];
   for (const [i, f] of src.slice(0, 16).entries()) {
     let name = text(f?.name, 24, `Folder ${i + 1}`);   // a name left empty: "Folder N" (the folder and its pages stay)
@@ -310,7 +330,7 @@ export function normalizeFolders(list, v = 2) {
     const std = FOLDER_DEFAULT.find((f) => f.ids.includes(id))?.name;
     let f = out.find((x) => x.name === std);
     // 05-12-2026: the KPI pages get their own folder "KPI" in folders saved before it existed (when there is room)
-    if (!f && (std === 'KPI' || std === 'Traceability' || std === 'Manpower' || std === 'Budget' || std === 'Escalation') && out.length < 16) { f = { name: std, ids: [] }; out.push(f); }   // 08-12-2026: Traceability too
+    if (!f && (std === 'KPI' || std === 'Traceability' || std === 'Manpower' || std === 'Budget' || std === 'Escalation' || std === 'Admin') && out.length < 16) { f = { name: std, ids: [] }; out.push(f); }   // 08-12-2026: Traceability too
     // 17-12-2026: a new page goes beside its neighbours of the standard folder (Daily CAPA dashboard before Daily CAPA)
     const tgt = f || last;
     const sf = FOLDER_DEFAULT.find((x) => x.name === std);
@@ -364,7 +384,7 @@ export function normalizeUi(s = {}) {
     },
     admin: { pages: ap },
     mgmtV: 2,
-    folders: normalizeFolders(s.folders, Number(s.foldersV) || 1), foldersV: 2,
+    folders: normalizeFolders(s.folders, Number(s.foldersV) || 1), foldersV: 3,
     targetRule: normalizeRule(s.targetRule),
     brand: { name: text(b.name, 24, 'DIXON'), tagline: text(/line\s*pulse/i.test(String(b.tagline || '')) ? '' : b.tagline, 40, 'The Brand Behind Brands')   /* 30-11-2026: the old product name saved as the tagline gives way to Dixon's own */, color: BRAND_COLORS[b.color] ? b.color : 'navy' },
     theme: normalizeTheme(s.theme, b.color && b.color !== 'navy' ? BRAND_COLORS[b.color] : null),

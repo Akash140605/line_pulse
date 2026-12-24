@@ -1,16 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, Copy, Plus, Save, Trash2, Users } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Copy, Plus, Save, Trash2, UserCog, Users } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../components/AuthGate';
 import { serverToday } from '../utils/serverTime';
 import { BUDGET_SEED } from '../utils/budget';
 import { rowTime } from '../utils/budgetActual';
+import DeptPeople from '../components/DeptPeople';
+import { deptHeads, rowsFromPeople } from '../utils/deptPeople';
 
 /**
  * Manpower entry (16-12-2026, plant: "har department se har manpower, line start / ending time dalwana hai supervisor se"):
  * the supervisor of a department writes the day's people of each category with their start and end time — a category
  * whose people worked different times takes more rows. Normal hours (up to 8) and OT are worked out (lunch 13:00–13:30 out).
  * Saved per day and department (api/budget.php, action entry); Budget vs actual reads it live.
+ * 24-12-2026: a second tab "Department people" keeps who works in which department (Excel import with preview, by hand);
+ * the day's entry can be filled from the people of the department.
  */
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
 const inp = 'h-9 w-full rounded-md border border-slate-300 px-2 text-fs-14';
@@ -32,6 +36,9 @@ export default function BudgetEntryPage() {
   const [note, setNote] = useState('');
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [tab, setTab] = useState('entry');
+  const [people, setPeople] = useState({});
+  const [plog, setPlog] = useState([]);
 
   const month = date.slice(0, 7);
   useEffect(() => {
@@ -40,6 +47,7 @@ export default function BudgetEntryPage() {
       .catch((e) => { if (on) { setDepts([]); setMsg({ ok: false, text: `Departments not read: ${e.message}` }); } });
     return () => { on = false; };
   }, [month]);
+  useEffect(() => { api.budgetPeople().then((j) => { setPeople(j?.people || {}); setPlog(j?.log || []); }).catch(() => {}); }, []);
   const load = () => api.budgetEntries(addDay(date, -40), date).then((j) => setEntries(j?.entries || {})).catch((e) => setMsg({ ok: false, text: `Entries not read: ${e.message}` }));
   useEffect(() => { load(); }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   // the department of the login (its Department in Users) when it is one of the budget's
@@ -73,9 +81,21 @@ export default function BudgetEntryPage() {
   };
   if (!depts) return <div className="p-4 text-fs-13 text-slate-500">Loading…</div>;
   const doneToday = depts.filter((d) => entries[`${date}|${d.id}`]);
+  const ph = D ? deptHeads(people, D.id) : { total: 0, cats: {} };
+  const nOpen = Object.values(people).filter((p) => p.act !== false && (!p.bd || !depts.some((d) => d.id === p.bd))).length;
+  const tabBtn = (k, icon, label, extra) => (
+    <button type="button" onClick={() => { if (k !== tab && dirty && !window.confirm('Not saved — leave this entry?')) return; setTab(k); }} data-testid={`bde-tab-${k}`}
+      className="inline-flex h-10 items-center gap-1.5 rounded-lg border px-4 text-fs-14 font-bold" style={tab === k ? { background: '#1F3864', color: '#fff', borderColor: '#1F3864' } : { background: '#fff', color: '#334155', borderColor: '#CBD5E1' }}>
+      {icon}{label}{extra}</button>);
 
   return (
     <div className="flex flex-col gap-3 p-2" data-testid="bdentry">
+      <div className="flex flex-wrap gap-2">
+        {tabBtn('entry', <ClipboardList size={16} />, 'Daily entry')}
+        {tabBtn('people', <UserCog size={16} />, 'Department people', <span className="ml-1 rounded px-1.5 text-fs-12" style={{ background: tab === 'people' ? 'rgba(255,255,255,.2)' : '#F1F5F9' }}>{Object.values(people).filter((p) => p.act !== false).length}</span>)}
+        {nOpen > 0 && <span className="self-center rounded bg-red-100 px-2 py-1 text-fs-12 font-bold text-red-800">{nOpen} people without a department</span>}
+      </div>
+      {tab === 'people' ? <DeptPeople depts={depts} people={people} setPeople={setPeople} log={plog} setLog={setPlog} /> : (<>
       <section className={`${card} flex flex-wrap items-end gap-2`}>
         <div className="mr-2 flex items-center gap-2 text-fs-16 font-extrabold" style={{ color: '#1F3864' }}><Users size={18} /> Manpower entry</div>
         <label><span className={lbl}>Date</span>
@@ -98,7 +118,8 @@ export default function BudgetEntryPage() {
             <b className="text-fs-15" style={{ color: '#1F3864' }}>{D.name}</b>
             {saved ? <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-fs-12 font-bold text-emerald-800"><CheckCircle2 size={13} /> saved by {saved.by} · {String(saved.at).slice(11, 16)}</span> : <span className="rounded bg-amber-50 px-2 py-0.5 text-fs-12 font-bold text-amber-800">not written yet</span>}
             {dirty && <span className="rounded bg-amber-100 px-2 py-0.5 text-fs-12 font-bold text-amber-800">Not saved</span>}
-            {!saved && lastOf && <button type="button" onClick={() => { setRows(lastOf.rows.map((r) => ({ ...r, qty: String(r.qty) }))); setDirty(true); }} className="ml-auto inline-flex h-8 items-center gap-1 rounded-md border border-blue-300 bg-blue-50 px-2 text-fs-12 font-bold text-blue-800" data-testid="bde-copy"><Copy size={13} /> Same as {dmy(lastOf.date)}</button>}
+            {ph.total > 0 && <button type="button" onClick={() => { setRows(rowsFromPeople(people, D.id, D.cats, DEF)); setDirty(true); }} className="ml-auto inline-flex h-8 items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 text-fs-12 font-bold text-emerald-800" title={Object.entries(ph.cats).map(([c, v]) => `${c} ${v}`).join(' · ')} data-testid="bde-frompeople"><Users size={13} /> From people list · {ph.total}</button>}
+            {!saved && lastOf && <button type="button" onClick={() => { setRows(lastOf.rows.map((r) => ({ ...r, qty: String(r.qty) }))); setDirty(true); }} className={`${ph.total > 0 ? '' : 'ml-auto '}inline-flex h-8 items-center gap-1 rounded-md border border-blue-300 bg-blue-50 px-2 text-fs-12 font-bold text-blue-800`} data-testid="bde-copy"><Copy size={13} /> Same as {dmy(lastOf.date)}</button>}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse" style={{ minWidth: 760 }}>
@@ -135,6 +156,7 @@ export default function BudgetEntryPage() {
               {d.name}{e ? ` · ${q}` : ' · —'}</button>); })}
         </div>
       </section>
+      </>)}
     </div>
   );
 }

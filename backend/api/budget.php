@@ -19,6 +19,9 @@
  *                                          doj, [shift, in, out, total, status, ot] a day]); each upload adds a revision to the
  *                                          month: who joined, left, changed department, which punches changed (utils/attendance.js)
  * GET ?attp=YYYY-MM                     → { ok, dates, rows }   every person's punches of the month (page bdlive)
+ * GET ?people=1                         → { ok, people: { code: {...} }, log }   the people of every budget department (24-12-2026)
+ * POST { action: 'people', set: [{ code, …fields }], what } → keep / change people (merge by code; act false = left, never removed)
+ *                                          (admin, page Budget plan / Budget vs actual / Manpower entry; store budget_people)
  */
 declare(strict_types=1);
 ini_set('display_errors', '0');
@@ -58,8 +61,15 @@ if ($body === null) {
         ksort($months);
         $pick = null; foreach ($months as $k => $v) if ($k <= $m) $pick = $v;
         if ($pick === null && $months) $pick = reset($months);
-        $d = $pick ? array_map(fn($x) => ['id' => $x['id'], 'name' => $x['name'], 'plant' => $x['plant'] ?? '', 'cats' => array_values(array_map(fn($c) => (string)($c['label'] ?? ''), (array)($x['cols'] ?? [])))], (array)($pick['depts'] ?? [])) : null;
+        // 24-12-2026: with the head count of each category (no money) — the people list shows plan vs people
+        $d = $pick ? array_map(fn($x) => ['id' => $x['id'], 'name' => $x['name'], 'plant' => $x['plant'] ?? '', 'cats' => array_values(array_map(fn($c) => (string)($c['label'] ?? ''), (array)($x['cols'] ?? []))),
+            'qty' => array_values(array_map(fn($c) => is_numeric($c['qty'] ?? null) ? (float)$c['qty'] : 0, (array)($x['cols'] ?? [])))], (array)($pick['depts'] ?? [])) : null;
         echo json_encode(['ok' => true, 'month' => $pick['month'] ?? null, 'depts' => $d], JSON_UNESCAPED_UNICODE); exit;
+    }
+    if (isset($_GET['people'])) {   // 24-12-2026: the people of every budget department (names, no money)
+        if (!$canEntry && !$canLive) store_fail(403, 'This login cannot see the department people.');
+        $pp = store_read('budget_people');
+        echo json_encode(['ok' => true, 'people' => (object)($pp['people'] ?? []), 'log' => array_slice((array)($pp['log'] ?? []), -30), 'at' => $pp['at'] ?? null], JSON_UNESCAPED_UNICODE); exit;
     }
     if (!$canLive) store_fail(403, 'Only the admin (or a login with the page Budget vs actual) can see the budget.');
     if (isset($_GET['att'])) {   // 19-12-2026: the attendance sheet of a month
@@ -113,6 +123,40 @@ if ($act0 === 'entry') {   // one department's manpower of one day (supervisor) 
         return $d;
     });
     echo json_encode(['ok' => true, 'entry' => $d['entries'][$key] ?? null], JSON_UNESCAPED_UNICODE); exit;
+}
+if ($act0 === 'people') {   // 24-12-2026: keep / change the people of the departments (import of a sheet, a hand change)
+    if ((!$canEntry && !$canLive) || $role === 'tv' || $role === 'view') store_fail(403, 'This login cannot change the department people.');
+    $cut = fn($v, int $max) => mb_substr(trim(str_replace(["\r", "\n", "\t"], ' ', (string)$v)), 0, $max);
+    $set = (array)($body['set'] ?? []);
+    if (count($set) > 5000) store_fail(400, 'Too many people in one save (5000 at most).');
+    $F = ['name' => 80, 'company' => 80, 'dept' => 40, 'sub' => 40, 'desig' => 60, 'cadre' => 40, 'cat' => 30, 'doj' => 20];
+    $clean = [];
+    foreach ($set as $r) {
+        if (!is_array($r)) continue;
+        $code = $cut($r['code'] ?? '', 30);
+        if ($code === '' || !preg_match('/^[A-Za-z0-9_.\/-]{1,30}$/', $code)) continue;
+        $x = ['code' => $code];
+        foreach ($F as $k => $mx) if (array_key_exists($k, $r)) $x[$k] = $cut($r[$k], $mx);
+        if (array_key_exists('bd', $r)) { $bd = (string)$r['bd']; $x['bd'] = preg_match('/^[A-Za-z0-9_-]{1,30}$/', $bd) ? $bd : ''; }
+        if (array_key_exists('act', $r)) $x['act'] = (bool)$r['act'];
+        $clean[] = $x;
+    }
+    if (!$clean) store_fail(400, 'Nobody to keep (every row needs a PAYCODE).');
+    $what = $cut($body['what'] ?? 'change', 120);
+    $by = (string)($me['display'] ?? $who);
+    $d = store_update('budget_people', function (array $d) use ($clean, $what, $by, $who, $now) {
+        $P = is_array($d['people'] ?? null) ? $d['people'] : [];
+        $nNew = 0;
+        foreach ($clean as $x) {
+            $old = is_array($P[$x['code']] ?? null) ? $P[$x['code']] : null;
+            if (!$old) $nNew++;
+            $P[$x['code']] = array_merge($old ?: ['act' => true, 'bd' => ''], $x, ['by' => $by, 'at' => $now]);
+        }
+        $d['people'] = $P; $d['at'] = $now;
+        $d['log'] = array_slice(array_merge((array)($d['log'] ?? []), [['at' => $now, 'by' => $by, 'user' => $who, 'what' => $what, 'n' => count($clean), 'new' => $nNew]]), -200);
+        return $d;
+    });
+    echo json_encode(['ok' => true, 'people' => (object)$d['people'], 'log' => array_slice($d['log'], -30), 'at' => $d['at']], JSON_UNESCAPED_UNICODE); exit;
 }
 if ($act0 === 'rules') {   // 21-12-2026: the shift master (Zeustech Shift Mapping) and the HR wage rates — replaces them
     if (!$canPlan) store_fail(403, 'Only the admin or a login with the page Budget plan can change the rules.');

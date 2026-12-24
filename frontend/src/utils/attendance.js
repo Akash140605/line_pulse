@@ -98,7 +98,7 @@ export function deptsOfGroup(key, plan) {
 }
 
 /** the budget column of a category: in the group's departments, else any department, else the first column */
-function rateCol(cat, depts, plan) {
+export function rateCol(cat, depts, plan) {
   const lc = cat.toLowerCase();
   const find = (ds) => { for (const d of ds) { const c = (d.cols || []).find((x) => String(x.label).trim().toLowerCase() === lc && (n(x.wage) || n(x.otRate))); if (c) return c; } return null; };
   return find(depts) || find(plan?.depts || []) || plan?.depts?.[0]?.cols?.[0] || null;

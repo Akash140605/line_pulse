@@ -119,3 +119,47 @@ export function peopleSheetRows(master, depts) {
     DOJ: p.doj || '', 'BUDGET DEPARTMENT': nm[p.bd] || '', STATUS: p.act === false ? 'Left' : 'Working',
   }));
 }
+
+/**
+ * 24-12-2026 (plant: "jahan se attendance sheet upload krenge … sheets to di to bande to aa hi gye honge"): the people of an
+ * attendance sheet already uploaded (Budget vs actual → attendance, api ?attp) as an import list — the same preview follows.
+ */
+export function listFromAttendance(persons) {
+  const seen = new Set(); const out = [];
+  for (const p of persons || []) {
+    const code = String(p.c || '').trim(); if (!code || seen.has(code)) continue; seen.add(code);
+    out.push({ code, name: String(p.n || ''), company: String(p.co || ''), dept: String(p.d || '').toUpperCase(), sub: String(p.s || '').toUpperCase(), desig: String(p.g || ''), cadre: String(p.k || ''), cat: p.cat || 'Unskilled', doj: p.j || '', bdName: '' });
+  }
+  return out;
+}
+
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const payOf = (st) => (st === 'P-P' || st === 'MIS' ? 1 : st === 'P-A' || st === 'A-P' ? 0.5 : 0);
+/**
+ * 24-12-2026 (plant: "ek tab jisme calculation ho unke OT hour cost bagera"): every person of the month's punches with the
+ * department of the people list — paid days, OT hours, wage ₹ and OT ₹ at the budget rate of that department and category
+ * (rateFor(cat, bd) → { wage, wDiv, otRate, otDiv, otX } as the plan's columns).
+ */
+export function peopleCost(persons, master, rateFor) {
+  const rows = [];
+  for (const p of persons || []) {
+    const m = (master || {})[p.c] || null;
+    const bd = m?.bd || '';
+    const cat = m?.cat || p.cat || 'Unskilled';
+    const c = rateFor(cat, bd);
+    const dw = c && num(c.wDiv) ? num(c.wage) / num(c.wDiv) : 0;
+    const oh = c && num(c.otDiv) ? (num(c.otRate) / num(c.otDiv) / 8) * (num(c.otX) || 1) : 0;
+    let days = 0, ot = 0, pres = 0, abs = 0;
+    for (const v of Object.values(p.x || {})) { const st = v?.[4]; const pay = payOf(st); days += pay; ot += num(v?.[5]); if (pay > 0) pres += 1; if (st === 'A-A') abs += 1; }
+    const wage = days * dw, otRs = ot * oh;
+    rows.push({ code: p.c, name: m?.name || p.n, cat, bd, inList: !!m, days, pres, abs, ot, dayWage: dw, otHr: oh, wage, otRs, total: wage + otRs });
+  }
+  return rows;
+}
+
+/** every transfer kept with the people (newest first): { code, name, from, to, date, why, by, at } */
+export function transfersOf(master) {
+  const out = [];
+  for (const p of Object.values(master || {})) for (const m of Array.isArray(p?.moves) ? p.moves : []) out.push({ code: p.code, name: p.name, ...m });
+  return out.sort((a, b) => String(b.date || b.at).localeCompare(String(a.date || a.at)) || String(b.at).localeCompare(String(a.at)));
+}

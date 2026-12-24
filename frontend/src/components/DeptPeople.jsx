@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRightLeft, CheckCircle2, Download, FileUp, Pencil, Search, UserMinus, UserPlus, UserCheck, X } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Calculator, CheckCircle2, Database, Download, FileUp, History, Pencil, Search, UserMinus, UserPlus, UserCheck, Users, X } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
-import { readPeopleSheet, importPreview, importRecords, deptHeads, peopleSheetRows, PEOPLE_CATS } from '../utils/deptPeople';
+import { readPeopleSheet, importPreview, importRecords, deptHeads, peopleSheetRows, PEOPLE_CATS, listFromAttendance, peopleCost, transfersOf } from '../utils/deptPeople';
+import { unpackPersons, rateCol } from '../utils/attendance';
+import { planFor } from './useBudgetAtt';
+import { serverToday } from '../utils/serverTime';
 
 /**
  * Department people (24-12-2026, plant: "har department me jo jo hain unki details bhi to dalni pdhegi … upload kren sheet to apni
@@ -59,6 +62,107 @@ function PersonForm({ init, depts, onSave, onClose, busy }) {
   );
 }
 
+/** 24-12-2026 (plant: "agr koi people transfer krna ho ek department to dushre me"): move people with a date and a reason */
+function TransferForm({ list, depts, name, onSave, onClose, busy }) {
+  const [to, setTo] = useState('');
+  const [date, setDate] = useState(serverToday());
+  const [why, setWhy] = useState('');
+  const from = [...new Set(list.map((p) => name[p.bd] || 'not placed'))].join(', ');
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-4" style={{ background: 'rgba(15,23,42,.4)' }} onClick={onClose} role="dialog" aria-label="Transfer people">
+      <div className={`${card} w-full`} style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()} data-testid="dp-transfer">
+        <div className="mb-2 flex items-center gap-2"><ArrowRightLeft size={18} style={{ color: '#1F3864' }} /><b className="text-fs-16" style={{ color: '#1F3864' }}>Transfer {list.length === 1 ? `${list[0].name} (${list[0].code})` : `${list.length} people`}</b>
+          <button type="button" onClick={onClose} className="ml-auto grid h-8 w-8 place-items-center rounded-md hover:bg-slate-100" aria-label="Close"><X size={16} /></button></div>
+        <div className="mb-2 text-fs-13 text-slate-600">From: <b>{from}</b></div>
+        <label className="mb-2 block"><span className="block text-fs-11 font-bold uppercase text-slate-500">To department *</span><DeptSelect value={to} onChange={setTo} depts={depts} testid="dp-tr-to" /></label>
+        <div className="grid gap-2" style={{ gridTemplateColumns: '160px 1fr' }}>
+          <label><span className="block text-fs-11 font-bold uppercase text-slate-500">From date</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${inp} w-full`} data-testid="dp-tr-date" /></label>
+          <label><span className="block text-fs-11 font-bold uppercase text-slate-500">Reason</span><input value={why} maxLength={120} onChange={(e) => setWhy(e.target.value)} placeholder="e.g. Line-2 short of manpower" className={`${inp} w-full`} data-testid="dp-tr-why" /></label>
+        </div>
+        <div className="mt-3 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className={`${btn} border-slate-300 bg-white text-slate-700`}>Cancel</button>
+          <button type="button" disabled={!to || busy} onClick={() => onSave(to, date, why)} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: '#1F3864' }} data-testid="dp-tr-save"><ArrowRightLeft size={14} /> Transfer</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const nf0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
+const nf1 = (v) => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 });
+
+/** 24-12-2026 (plant: "ek tab jisme calculation ho unke OT hour cost bagera"): the month's punches × the people list × budget rates */
+function CostTab({ people, depts, name }) {
+  const [month, setMonth] = useState(serverToday().slice(0, 7));
+  const [months, setMonths] = useState([]);
+  const [persons, setPersons] = useState(null);
+  const [plan, setPlan] = useState(null);
+  const [err, setErr] = useState('');
+  const [by, setBy] = useState('dept');
+  const [fd, setFd] = useState('');
+  useEffect(() => { api.budgetAttMonths().then((j) => { const ms = j?.months || []; setMonths(ms); if (ms.length && !ms.includes(month)) setMonth(ms[ms.length - 1]); }).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setPersons(null); setErr('');
+    api.budgetAttP(month).then((j) => setPersons(unpackPersons(j.rows, j.dates))).catch((e) => { setPersons([]); setErr(e.message || String(e)); });
+    api.budget().then((j) => setPlan(planFor(j.doc || { months: {} }, month))).catch((e) => setErr(e.message || String(e)));
+  }, [month]);
+  const rateFor = (cat, bd) => { const d = (plan?.depts || []).find((x) => x.id === bd); return rateCol(cat, d ? [d] : [], plan); };
+  const rows = useMemo(() => (persons && plan ? peopleCost(persons, people, rateFor) : []), [persons, plan, people]); // eslint-disable-line react-hooks/exhaustive-deps
+  const D = useMemo(() => { const m = new Map(); for (const r of rows) { const k = r.bd || ''; const o = m.get(k) || { bd: k, n: 0, days: 0, ot: 0, wage: 0, otRs: 0 }; o.n += 1; o.days += r.days; o.ot += r.ot; o.wage += r.wage; o.otRs += r.otRs; m.set(k, o); } const ix = (bd) => { const i = depts.findIndex((d) => d.id === bd); return i < 0 ? 999 : i; }; return [...m.values()].sort((a, b) => ix(a.bd) - ix(b.bd)); }, [rows, depts]);
+  const T = rows.reduce((a, r) => ({ n: a.n + 1, days: a.days + r.days, ot: a.ot + r.ot, wage: a.wage + r.wage, otRs: a.otRs + r.otRs }), { n: 0, days: 0, ot: 0, wage: 0, otRs: 0 });
+  const nm = (bd) => (bd ? name[bd] || bd : 'Not placed');
+  const shown = rows.filter((r) => !fd || (r.bd || '') === (fd === '-' ? '' : fd)).sort((a, b) => b.total - a.total);
+  const excel = async () => {
+    const XLSX = await import('xlsx');
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(D.map((o) => ({ Department: nm(o.bd), People: o.n, 'Paid days': +o.days.toFixed(1), 'OT hours': +o.ot.toFixed(1), 'Wage ₹': Math.round(o.wage), 'OT ₹': Math.round(o.otRs), 'Total ₹': Math.round(o.wage + o.otRs) }))), 'By department');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(shown.map((r) => ({ PAYCODE: r.code, NAME: r.name, Department: nm(r.bd), Category: r.cat, Present: r.pres, Absent: r.abs, 'Paid days': +r.days.toFixed(1), 'OT hours': +r.ot.toFixed(1), 'Day wage ₹': +r.dayWage.toFixed(2), 'OT ₹ / h': +r.otHr.toFixed(2), 'Wage ₹': Math.round(r.wage), 'OT ₹': Math.round(r.otRs), 'Total ₹': Math.round(r.total) }))), 'By person');
+    XLSX.writeFile(wb, `OT and cost ${month}.xlsx`);
+  };
+  return (
+    <div className="flex flex-col gap-3" data-testid="dp-cost">
+      <section className={`${card} flex flex-wrap items-end gap-2`}>
+        <div className="mr-auto"><b className="text-fs-15" style={{ color: '#1F3864' }}>OT hours & cost</b>
+          <div className="text-fs-12 text-slate-500">The month's attendance (uploaded sheet) × each person's department in the list × the budget rate of that department and category.</div></div>
+        <label className="text-fs-11 font-bold uppercase text-slate-500">Month<select value={month} onChange={(e) => setMonth(e.target.value)} className={`${inp} block`} data-testid="dp-cost-month">{[...new Set([month, ...months])].sort().reverse().map((m) => <option key={m}>{m}</option>)}</select></label>
+        <div className="flex gap-1">{[['dept', 'By department'], ['person', 'By person']].map(([k, l]) => <button key={k} type="button" onClick={() => setBy(k)} className={`${btn} h-8 ${by === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l}</button>)}</div>
+        <button type="button" onClick={excel} disabled={!rows.length} data-lp-xl="keep" className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800 disabled:opacity-50`}><Download size={14} /> Export</button>
+      </section>
+      {err && <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{/403/.test(err) || /admin/i.test(err) ? 'The ₹ figures need a login with Budget vs actual (the budget rates).' : `Not read: ${err}`}</div>}
+      {persons && !persons.length && !err && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900">No attendance sheet uploaded for {month} yet (Budget vs actual → upload the attendance sheet).</div>}
+      {rows.length > 0 && (
+        <section className={card}>
+          <div className="mb-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+            {[['People', nf0(T.n)], ['Paid days', nf1(T.days)], ['OT hours', nf1(T.ot)], ['Wage ₹', nf0(T.wage)], ['OT ₹', nf0(T.otRs)], ['Total ₹', nf0(T.wage + T.otRs)]].map(([l, v]) => (
+              <div key={l} className="rounded-lg border border-slate-200 px-3 py-2"><div className="text-fs-11 font-bold uppercase text-slate-500">{l}</div><div className="font-mono text-fs-20 font-extrabold" style={{ color: '#1F3864' }}>{v}</div></div>))}
+          </div>
+          {by === 'dept' ? (
+            <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13" data-testid="dp-cost-dept">
+              <thead><tr>{['Department', 'People', 'Paid days', 'OT hours', 'Wage ₹', 'OT ₹', 'Total ₹'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+              <tbody>{D.map((o) => (
+                <tr key={o.bd || '-'} className={`border-b border-slate-100 hover:bg-slate-50 ${o.bd ? '' : 'text-red-700'}`} style={{ cursor: 'pointer' }} onClick={() => { setFd(o.bd || '-'); setBy('person'); }}>
+                  <td className="px-2 py-1.5 font-semibold">{nm(o.bd)}</td><td className="px-2 py-1.5 text-right font-mono">{o.n}</td><td className="px-2 py-1.5 text-right font-mono">{nf1(o.days)}</td>
+                  <td className="px-2 py-1.5 text-right font-mono font-bold">{nf1(o.ot)}</td><td className="px-2 py-1.5 text-right font-mono">{nf0(o.wage)}</td><td className="px-2 py-1.5 text-right font-mono">{nf0(o.otRs)}</td><td className="px-2 py-1.5 text-right font-mono font-extrabold">{nf0(o.wage + o.otRs)}</td>
+                </tr>))}</tbody>
+            </table><div className="mt-1 text-fs-11 text-slate-500">Click a department for its people · paid days: present 1, half day ½, punch missing 1 · not placed = not in the people list or no department yet (rate of the category in the budget)</div></div>
+          ) : (
+            <div className="overflow-x-auto">
+              <div className="mb-2 flex items-center gap-2"><select value={fd} onChange={(e) => setFd(e.target.value)} className={inp} aria-label="Department"><option value="">All departments</option><option value="-">Not placed</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select><span className="text-fs-12 text-slate-500">{shown.length} people</span></div>
+              <table className="w-full border-collapse text-fs-13" style={{ minWidth: 1000 }} data-testid="dp-cost-person">
+                <thead><tr>{['PAYCODE', 'Name', 'Department', 'Category', 'Present', 'Absent', 'Paid days', 'OT h', '₹ / day', 'OT ₹ / h', 'Wage ₹', 'OT ₹', 'Total ₹'].map((h, i) => <th key={h} className={`${th} ${i > 3 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+                <tbody>{shown.slice(0, 600).map((r) => (
+                  <tr key={r.code} className="border-b border-slate-100 hover:bg-slate-50">
+                    <td className="px-2 py-1 font-mono text-fs-12">{r.code}</td><td className="px-2 py-1 font-semibold">{r.name}</td><td className={`px-2 py-1 text-fs-12 ${r.bd ? '' : 'font-bold text-red-700'}`}>{nm(r.bd)}</td><td className="px-2 py-1 text-fs-12">{r.cat}</td>
+                    <td className="px-2 py-1 text-right font-mono">{r.pres}</td><td className="px-2 py-1 text-right font-mono">{r.abs}</td><td className="px-2 py-1 text-right font-mono">{nf1(r.days)}</td><td className="px-2 py-1 text-right font-mono font-bold">{nf1(r.ot)}</td>
+                    <td className="px-2 py-1 text-right font-mono">{nf0(r.dayWage)}</td><td className="px-2 py-1 text-right font-mono">{nf1(r.otHr)}</td><td className="px-2 py-1 text-right font-mono">{nf0(r.wage)}</td><td className="px-2 py-1 text-right font-mono">{nf0(r.otRs)}</td><td className="px-2 py-1 text-right font-mono font-extrabold">{nf0(r.total)}</td>
+                  </tr>))}</tbody>
+              </table>
+            </div>)}
+        </section>)}
+    </div>
+  );
+}
+
 export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
   const [q, setQ] = useState('');
   const [fd, setFd] = useState('all');
@@ -73,6 +177,11 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
   const [msg, setMsg] = useState(null);
   const [limit, setLimit] = useState(PAGE);
   const [grp, setGrp] = useState('');
+  const [sub, setSub] = useState('list');   // list · upload · moves · cost
+  const [tr, setTr] = useState(null);       // people to transfer
+  const [attMonths, setAttMonths] = useState([]);
+  const [attM, setAttM] = useState('');
+  useEffect(() => { api.budgetAttMonths().then((j) => { const ms = j?.months || []; setAttMonths(ms); setAttM(ms[ms.length - 1] || ''); }).catch(() => {}); }, []);
   const lastClick = useRef(-1);
   const fileRef = useRef(null);
   const name = useMemo(() => Object.fromEntries(depts.map((d) => [d.id, d.name])), [depts]);
@@ -100,9 +209,26 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
     try {
       const list = readPeopleSheet(await readSheetFile(f));
       const p = importPreview(list, people, depts);
-      setPv({ file: f.name, ...p }); setPvF(p.n.open ? 'open' : 'all'); setMarkLeft(true);
+      setPv({ file: f.name, ...p }); setPvF(p.n.open ? 'open' : 'all'); setMarkLeft(true); setSub('upload');
     } catch (e) { setMsg({ ok: false, text: `Sheet not read: ${e.message}` }); }
     if (fileRef.current) fileRef.current.value = '';
+  };
+  const moves = useMemo(() => transfersOf(people), [people]);
+  const goSub = (k) => { if (k === sub) return; if (pv && !window.confirm('Leave the import preview? Nothing of it is saved.')) return; setPv(null); setSub(k); };
+  const fromAttendance = async () => {
+    if (!attM) return;
+    setMsg({ ok: true, text: `Reading the attendance sheet of ${attM}…` });
+    try {
+      const j = await api.budgetAttP(attM);
+      const list = listFromAttendance(unpackPersons(j.rows, j.dates));
+      if (!list.length) throw new Error('nobody in that sheet');
+      const p = importPreview(list, people, depts);
+      setSub('upload'); setPv({ file: `attendance ${attM}`, ...p }); setPvF(p.n.open ? 'open' : 'all'); setMarkLeft(false); setMsg(null);
+    } catch (e) { setMsg({ ok: false, text: `Attendance not read: ${e.message}` }); }
+  };
+  const doTransfer = async (to, date, why) => {
+    const list = tr || [];
+    if (await save(list.map((p) => ({ code: p.code, bd: to, mdate: date, why })), `transfer ${list.length === 1 ? `${list[0].code} ${list[0].name}` : `${list.length} people`} → ${name[to]}${why ? ` (${why})` : ''} from ${date}`)) { setTr(null); setSel(new Set()); }
   };
   const pvSet = (codes, bd) => setPv((o) => ({ ...o, rows: o.rows.map((r) => (codes.has(r.code) ? { ...r, bd } : r)), n: { ...o.n, open: o.rows.filter((r) => !r.left && !(codes.has(r.code) ? bd : r.bd)).length } }));
   const applyImport = async () => {
@@ -153,17 +279,57 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
         {nLeft > 0 && <span className="rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-semibold text-slate-500">{nLeft} left</span>}
         <span className="ml-auto flex flex-wrap gap-2">
           <input ref={fileRef} type="file" accept=".xlsx,.csv,.txt" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} data-testid="dp-file" />
-          <button type="button" onClick={() => fileRef.current?.click()} className={`${btn} border-transparent text-white`} style={{ background: '#1F3864' }} data-testid="dp-import"><FileUp size={15} /> Import Excel</button>
           <button type="button" onClick={download} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="dp-download"><Download size={15} /> Download list</button>
-          <button type="button" onClick={() => setForm({ code: '', name: '', cat: 'Unskilled', bd: fd !== 'all' && fd !== 'none' ? fd : '' })} className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800`} data-testid="dp-add"><UserPlus size={15} /> Add person</button>
+          <button type="button" onClick={() => { goSub('list'); setForm({ code: '', name: '', cat: 'Unskilled', bd: fd !== 'all' && fd !== 'none' ? fd : '' }); }} className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800`} data-testid="dp-add"><UserPlus size={15} /> Add person</button>
         </span>
-        <div className="w-full text-fs-12 text-slate-500">Import the attendance sheet (or any Excel with PAYCODE and NAME). Everyone goes to their department by itself; a <b>BUDGET DEPARTMENT</b> column (as in the downloaded list) places people exactly. Whoever cannot be placed (e.g. Assembly → Line-1 or Line-2) waits in red for a department.</div>
+        {/* 24-12-2026 (plant: "transfer … attendance sheet upload ka tab … manual management … OT hour cost ki calculation"): four tabs */}
+        <div className="flex w-full flex-wrap gap-1.5 border-t border-slate-100 pt-2" role="tablist">
+          {[['list', <Users size={14} key="i" />, 'People · manual'], ['upload', <FileUp size={14} key="i" />, 'Upload sheet'], ['moves', <History size={14} key="i" />, 'Transfers'], ['cost', <Calculator size={14} key="i" />, 'OT & cost']].map(([k, ic, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={sub === k} onClick={() => goSub(k)} data-testid={`dp-sub-${k}`}
+              className={`${btn} h-9 ${sub === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{ic}{l}{k === 'moves' && moves.length ? <span className="ml-1 rounded px-1 text-fs-11" style={{ background: sub === k ? 'rgba(255,255,255,.2)' : '#F1F5F9' }}>{moves.length}</span> : null}</button>))}
+        </div>
       </section>
 
       {msg && <div className={`rounded-lg border px-3 py-2 text-fs-13 font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-900'}`} data-testid="dp-msg">{msg.text}</div>}
+      {tr && <TransferForm list={tr} depts={depts} name={name} busy={busy} onClose={() => setTr(null)} onSave={doTransfer} />}
       {form && <PersonForm init={form} depts={depts} busy={busy} onClose={() => setForm(null)}
         onSave={async (f) => { if (!form.code && people[f.code] && !window.confirm(`${f.code} is already in the list (${people[f.code].name}). Overwrite?`)) return; if (await save([{ ...f, act: true }], `${form.code ? 'edit' : 'add'} ${f.code} ${f.name} → ${name[f.bd] || 'not placed'}`)) setForm(null); }} />}
 
+      {sub === 'cost' && <CostTab people={people} depts={depts} name={name} />}
+      {sub === 'moves' && (
+        <section className={card} data-testid="dp-moves">
+          <div className="mb-2 flex items-center gap-2"><b className="text-fs-15" style={{ color: '#1F3864' }}>Transfers</b><span className="text-fs-12 text-slate-500">every department change of a person already in the list (newest first)</span></div>
+          <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13">
+            <thead><tr>{['From date', 'PAYCODE', 'Name', 'From', 'To', 'Reason', 'By', 'Done at'].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+            <tbody>{moves.length ? moves.slice(0, 500).map((m, i) => (
+              <tr key={i} className="border-b border-slate-100">
+                <td className="px-2 py-1 font-mono text-fs-12">{String(m.date || '').split('-').reverse().join('-')}</td><td className="px-2 py-1 font-mono text-fs-12">{m.code}</td><td className="px-2 py-1 font-semibold">{m.name}</td>
+                <td className="px-2 py-1 text-fs-12">{name[m.from] || m.from}</td><td className="px-2 py-1 text-fs-12 font-bold text-blue-800">{name[m.to] || m.to}</td><td className="px-2 py-1 text-fs-12 text-slate-600">{m.why || '—'}</td>
+                <td className="px-2 py-1 text-fs-12">{m.by}</td><td className="px-2 py-1 font-mono text-fs-11 text-slate-500">{String(m.at || '').slice(0, 16).replace('T', ' ')}</td>
+              </tr>)) : <tr><td colSpan={8} className="px-2 py-6 text-center text-slate-500">No transfer yet — People · manual → tick people (or the ⇄ button of a row) → Transfer.</td></tr>}</tbody>
+          </table></div>
+        </section>)}
+      {sub === 'upload' && !pv && (
+        <section className={card} data-testid="dp-upload">
+          <b className="text-fs-15" style={{ color: '#1F3864' }}>Upload the people</b>
+          <div className="mt-1 mb-3 text-fs-13 text-slate-600">Everyone of the sheet is checked first (preview): new, moved, changed, left — and goes to their department by itself. Whoever cannot be placed (e.g. Assembly → Line-1 or Line-2) waits in red: choose the department there (tick many → Move), then Save.</div>
+          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+            <div className="rounded-xl border border-slate-200 p-3">
+              <div className="mb-1 flex items-center gap-2 font-bold text-slate-800"><Database size={16} /> From the attendance sheet already uploaded</div>
+              <div className="mb-2 text-fs-12 text-slate-500">The sheet given in Budget vs actual → attendance (the people are already there).</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select value={attM} onChange={(e) => setAttM(e.target.value)} className={inp} aria-label="Attendance month" data-testid="dp-att-month">{attMonths.length ? [...attMonths].reverse().map((m) => <option key={m}>{m}</option>) : <option value="">no sheet uploaded</option>}</select>
+                <button type="button" disabled={!attM} onClick={fromAttendance} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: '#1F3864' }} data-testid="dp-from-att"><Users size={15} /> Check these people</button>
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-200 p-3">
+              <div className="mb-1 flex items-center gap-2 font-bold text-slate-800"><FileUp size={16} /> From an Excel file</div>
+              <div className="mb-2 text-fs-12 text-slate-500">The attendance muster, or any list with PAYCODE and NAME — a <b>BUDGET DEPARTMENT</b> column (as in Download list) places everyone exactly.</div>
+              <button type="button" onClick={() => fileRef.current?.click()} className={`${btn} border-transparent text-white`} style={{ background: '#1F3864' }} data-testid="dp-import"><FileUp size={15} /> Choose Excel</button>
+            </div>
+          </div>
+        </section>)}
+      {(sub === 'list' || (sub === 'upload' && pv)) && (<>
       {pv ? (
         <section className={`${card} border-blue-300`} data-testid="dp-preview">
           <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -215,6 +381,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
                 if (pv) { pvSet(sel, moveTo); setSel(new Set()); return; }
                 if (await save([...sel].map((code) => ({ code, bd: moveTo })), `move ${sel.size} → ${name[moveTo]}`)) setSel(new Set());
               }} className={`${btn} h-8 border-blue-300 bg-white text-blue-800 disabled:opacity-50`} data-testid="dp-move"><ArrowRightLeft size={14} /> Move</button>
+              {!pv && <button type="button" disabled={busy} onClick={() => setTr(all.filter((p) => sel.has(p.code)))} className={`${btn} h-8 border-[#1F3864] bg-[#1F3864] text-white`} data-testid="dp-bulktr"><ArrowRightLeft size={14} /> Transfer…</button>}
               {!pv && <button type="button" disabled={busy} onClick={async () => { if (!window.confirm(`Mark ${sel.size} people as left?`)) return; if (await save([...sel].map((code) => ({ code, act: false })), `${sel.size} marked left`)) setSel(new Set()); }} className={`${btn} h-8 border-red-300 bg-white text-red-700`} data-testid="dp-bulkleft"><UserMinus size={14} /> Left</button>}
             </span>)}
         </div>
@@ -248,6 +415,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
                     </td>
                     <td className="px-1 py-1 whitespace-nowrap">
                       {!pv && <>
+                        <button type="button" onClick={() => setTr([p])} disabled={left} className="inline-grid h-8 w-8 place-items-center rounded-md text-blue-700 hover:bg-blue-50 disabled:opacity-30" aria-label={`Transfer ${p.code}`} title="Transfer to another department" data-testid={`dp-tr-${p.code}`}><ArrowRightLeft size={14} /></button>
                         <button type="button" onClick={() => setForm({ ...p })} className="inline-grid h-8 w-8 place-items-center rounded-md text-slate-500 hover:bg-slate-100" aria-label={`Edit ${p.code}`}><Pencil size={14} /></button>
                         <button type="button" disabled={busy} onClick={() => save([{ code: p.code, act: left }], `${p.code} ${p.name} ${left ? 'working again' : 'left'}`)} className={`inline-grid h-8 w-8 place-items-center rounded-md ${left ? 'text-emerald-700 hover:bg-emerald-50' : 'text-slate-500 hover:bg-red-50 hover:text-red-700'}`} aria-label={left ? `${p.code} working again` : `Mark ${p.code} left`} title={left ? 'Working again' : 'Mark left'}>{left ? <UserCheck size={15} /> : <UserMinus size={15} />}</button>
                       </>}
@@ -268,7 +436,8 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
           </div>)}
       </section>
 
-      {!pv && log?.length > 0 && (
+      </>)}
+      {sub === 'list' && !pv && log?.length > 0 && (
         <section className={card}>
           <div className="mb-1 text-fs-12 font-extrabold text-slate-600">Changes</div>
           <div className="max-h-40 overflow-y-auto text-fs-12 text-slate-600">

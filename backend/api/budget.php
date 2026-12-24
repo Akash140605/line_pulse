@@ -139,6 +139,9 @@ if ($act0 === 'people') {   // 24-12-2026: keep / change the people of the depar
         foreach ($F as $k => $mx) if (array_key_exists($k, $r)) $x[$k] = $cut($r[$k], $mx);
         if (array_key_exists('bd', $r)) { $bd = (string)$r['bd']; $x['bd'] = preg_match('/^[A-Za-z0-9_-]{1,30}$/', $bd) ? $bd : ''; }
         if (array_key_exists('act', $r)) $x['act'] = (bool)$r['act'];
+        // 24-12-2026 (plant: "people transfer krna ho ek department se dushre me"): a department change keeps its date and reason
+        if (isset($r['mdate']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$r['mdate'])) $x['_mdate'] = (string)$r['mdate'];
+        if (isset($r['why'])) $x['_why'] = $cut($r['why'], 120);
         $clean[] = $x;
     }
     if (!$clean) store_fail(400, 'Nobody to keep (every row needs a PAYCODE).');
@@ -150,7 +153,15 @@ if ($act0 === 'people') {   // 24-12-2026: keep / change the people of the depar
         foreach ($clean as $x) {
             $old = is_array($P[$x['code']] ?? null) ? $P[$x['code']] : null;
             if (!$old) $nNew++;
-            $P[$x['code']] = array_merge($old ?: ['act' => true, 'bd' => ''], $x, ['by' => $by, 'at' => $now]);
+            $mdate = $x['_mdate'] ?? substr($now, 0, 10); $why = $x['_why'] ?? ''; unset($x['_mdate'], $x['_why']);
+            $rec = array_merge($old ?: ['act' => true, 'bd' => ''], $x, ['by' => $by, 'at' => $now]);
+            // a person already in the list who changes department: the transfer is kept with the person (last 30)
+            if ($old && array_key_exists('bd', $x) && (string)($old['bd'] ?? '') !== (string)$x['bd'] && (string)($old['bd'] ?? '') !== '') {
+                $mv = is_array($old['moves'] ?? null) ? $old['moves'] : [];
+                $mv[] = ['from' => (string)$old['bd'], 'to' => (string)$x['bd'], 'date' => $mdate, 'why' => $why, 'by' => $by, 'at' => $now];
+                $rec['moves'] = array_slice($mv, -30);
+            }
+            $P[$x['code']] = $rec;
         }
         $d['people'] = $P; $d['at'] = $now;
         $d['log'] = array_slice(array_merge((array)($d['log'] ?? []), [['at' => $now, 'by' => $by, 'user' => $who, 'what' => $what, 'n' => count($clean), 'new' => $nNew]]), -200);

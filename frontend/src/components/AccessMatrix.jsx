@@ -138,14 +138,15 @@ export default function AccessMatrix({ ui, onActivity = null }) {
   // 24-12-2026 (plant: "isko export ka option do … number na aaye"): the matrix as shown — pages then reports × the logins
   const exportMatrix = () => {
     const h = (l) => l.map((v) => ({ v, s: 'head' })); const t = (v) => ({ v: v ?? '', s: 'text' });
-    const sub = `Dixon MES · ${mcols.length} login${mcols.length === 1 ? '' : 's'}${pick.size ? ' (ticked)' : ''} · ${dmy(today)} · Fill = can enter / change · See = only see · ✓ = can download`;
+    const sub = `Dixon MES · ${mcols.length} login${mcols.length === 1 ? '' : 's'}${pick.size ? ' (ticked)' : ''} · ${dmy(today)} · ✏ Fill = can enter / change · 👁 See = only see · ✓ = can download the report`;
+    const F = { v: '✏ Fill', s: 'accFill' }, SE = { v: '👁 See', s: 'accSee' }, TK = { v: '✓', s: 'accTick' }, C = (v) => ({ v: v ?? '', s: 'center' });
     const rowsX = [[{ v: 'Access matrix — page × login', s: 'title' }], [{ v: sub, s: 'subtitle' }], [],
       h(['Page', ...mcols.map((a) => `${a.name} (${a.user})`), 'Logins']),
-      [t('Role'), ...mcols.map((a) => t(SHORT[a.roleId] || a.role)), t('')],
-      [t('Lines'), ...mcols.map((a) => t(a.lines)), t('')],
-      ...rowsShown.map((r) => [t(r.label), ...mcols.map((a) => { const c = cell(a, r.id); return t(c.lv === 'fill' ? 'Fill' : c.lv ? 'See' : ''); }), t(String(mcols.filter((a) => cell(a, r.id).lv).length))]),
+      [{ v: 'Role', s: 'textBold' }, ...mcols.map((a) => C(SHORT[a.roleId] || a.role)), C('')],
+      [{ v: 'Lines', s: 'textBold' }, ...mcols.map((a) => C(a.lines)), C('')],
+      ...rowsShown.map((r) => [t(r.label), ...mcols.map((a) => { const c = cell(a, r.id); return c.lv === 'fill' ? F : c.lv ? SE : C(''); }), C(String(mcols.filter((a) => cell(a, r.id).lv).length))]),
       ...(repsShown.length ? [[], h([`Reports (${repsShown.length})`, ...mcols.map((a) => a.name), 'Logins']),
-        ...repsShown.map((r) => [t(r), ...mcols.map((a) => t(a.reports.includes(r) ? '✓' : '')), t(String(mcols.filter((a) => a.reports.includes(r)).length))])] : [])];
+        ...repsShown.map((r) => [t(r), ...mcols.map((a) => (a.reports.includes(r) ? TK : C(''))), C(String(mcols.filter((a) => a.reports.includes(r)).length))])] : [])];
     const last = mcols.length + 2; const colL = (n) => { let x = ''; while (n > 0) { const m = (n - 1) % 26; x = String.fromCharCode(65 + m) + x; n = Math.floor((n - 1) / 26); } return x; };
     downloadXlsx(buildXlsx([{ name: 'Matrix', rows: rowsX, cols: [{ width: 34 }, ...mcols.map(() => ({ width: 16 })), { width: 8 }], freezeRow: 4, headerRow: 4, merges: [`A1:${colL(last)}1`, `A2:${colL(last)}2`] }]),
       `Access matrix ${dmy(today)}${pick.size ? ` (${mcols.length} logins)` : ''}.xlsx`);

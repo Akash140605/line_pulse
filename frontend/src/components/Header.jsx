@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { liveTitle, HeaderTotalChip } from './LiveBanner';
+import DixonLogo from './DixonLogo';
 import { createPortal } from 'react-dom';
 import { RefreshCw, Search } from 'lucide-react';
 import { PALETTE_EVENT } from './CommandPalette';
 import { UserMenu } from './AuthGate';
-import DixonLogo from './DixonLogo';
 import NotificationBell from './NotificationBell';
 import SecurityAlertWatch from './SecurityAlertWatch';
 import { pathOf } from './Sidebar';

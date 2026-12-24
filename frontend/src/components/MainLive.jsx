@@ -1,6 +1,6 @@
 import { describeLoadError } from '../utils/offline';
 import { liveTitle, LiveBadge, HeaderTotal } from './LiveBanner';
-import logoWhite from '../assets/dixon-logo-white.png';
+import logoNavy from '../assets/dixon-logo.png';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fmtDate, LINE_COLOR, fs } from '../theme';
 import { ComposedChart, Bar, Cell, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, ReferenceLine } from 'recharts';
@@ -459,13 +459,16 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
       `}</style>}
       {(tv || tvLook || !headSlot) && wrapBar(<div ref={tvBarRef} className={`lp-tvbar ${inHdr ? 'lp-tvbar--hdr ' : ''}${phone && !big ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex ${big ? 'flex-nowrap' : 'flex-wrap'} items-center gap-x-4 gap-y-1`}>
         {/* 18-12-2026 (plant: TV login bhi): the title of the screen and a blinking news-style LIVE */}
-        <div className="flex shrink-0 items-center gap-2.5 pr-2" data-testid="tv-live-title" style={inHdr ? { display: 'none' } : undefined}>
-          {/* 18-12-2026 (plant: "Dixon MES Assembly bold Dixon blue, Line 1 2 3 4 neeche") */}
-          <div className="shrink-0 leading-tight" data-testid="tv-title">
-            {/* 24-12-2026 (plant: "Dixon jo likha hai uski jgh pr logo lgao … clean tv pr bhi"): the Dixon logo, then MES Assembly */}
-            <div className="lp-nopill flex items-center whitespace-nowrap font-black" style={{ fontSize: big ? 'clamp(17px, 1.35vw, 26px)' : 19, letterSpacing: '.01em', gap: '.45em' }} aria-label="Dixon MES Assembly">
-              <img src={logoWhite} alt="Dixon" draggable={false} data-testid="tv-logo" style={{ height: '.92em', width: 'auto', maxWidth: 'none', display: 'block' }} />
-              <span>MES Assembly</span></div>
+        <div className="flex shrink-0 items-stretch gap-3 pr-2" data-testid="tv-live-title" style={inHdr ? { display: 'none' } : { alignSelf: 'stretch' }}>
+          {/* 24-12-2026 (plant: "wese hi white background me full height lekr logo"): the Dixon logo as in the side menu — a white
+              panel the full height of the bar, navy logo and the tagline; then MES Assembly and the lines on the navy */}
+          <div className="lp-nopill flex shrink-0 flex-col items-center justify-center bg-white" data-testid="tv-logo"
+            style={{ margin: '-6px 0 -6px -12px', borderRadius: '15px 0 0 15px', padding: big ? '0 clamp(12px, 1vw, 22px)' : '0 14px', fontSize: big ? 'clamp(17px, 1.35vw, 26px)' : 19 }}>
+            <img src={logoNavy} alt="Dixon" draggable={false} style={{ height: '1.15em', width: 'auto', maxWidth: 'none', display: 'block' }} />
+            <span className="whitespace-nowrap font-semibold" style={{ color: '#1F3864', fontSize: '.42em', marginTop: '.3em', letterSpacing: '.01em' }}>The Brand Behind Brands</span>
+          </div>
+          <div className="flex shrink-0 flex-col justify-center leading-tight" data-testid="tv-title">
+            <div className="lp-nopill whitespace-nowrap font-black" style={{ fontSize: big ? 'clamp(17px, 1.35vw, 26px)' : 19, letterSpacing: '.01em' }}>MES Assembly</div>
             <div className="lp-tvbar-dim whitespace-nowrap font-bold text-sky-100" style={{ fontSize: big ? 'clamp(12px, 0.9vw, 17px)' : 13 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS).replace(/^Dixon MES Assembly /, '')}</div>
           </div>
         </div>

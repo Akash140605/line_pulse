@@ -452,6 +452,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar{background:#0B2545!important;border-color:#0B2545!important;box-shadow:0 4px 14px rgba(11,37,69,.25)!important}
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar > *{zoom:var(--tvz,1)}
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar *:not(.lp-newslive):not(.lp-newslive *):not([data-testid=tv-total-ach]){color:#fff!important}
+        html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-tvlogo.lp-tvlogo .lp-tvlogo-tag.lp-tvlogo-tag{color:#1F3864!important}
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-tvbar-dim{color:#BFD3EE!important}
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar button[aria-pressed]{background:rgba(255,255,255,.10)!important;border-color:rgba(255,255,255,.35)!important}
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-linepill.lp-linepill.lp-linepill{background:#fff!important;color:#0B2545!important}
@@ -462,10 +463,10 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         <div className="flex shrink-0 items-stretch gap-3 pr-2" data-testid="tv-live-title" style={inHdr ? { display: 'none' } : { alignSelf: 'stretch' }}>
           {/* 24-12-2026 (plant: "wese hi white background me full height lekr logo"): the Dixon logo as in the side menu — a white
               panel the full height of the bar, navy logo and the tagline; then MES Assembly and the lines on the navy */}
-          <div className="lp-nopill flex shrink-0 flex-col items-center justify-center bg-white" data-testid="tv-logo"
-            style={{ margin: '-6px 0 -6px -12px', borderRadius: '15px 0 0 15px', padding: big ? '0 clamp(12px, 1vw, 22px)' : '0 14px', fontSize: big ? 'clamp(17px, 1.35vw, 26px)' : 19 }}>
-            <img src={logoNavy} alt="Dixon" draggable={false} style={{ height: '1.15em', width: 'auto', maxWidth: 'none', display: 'block' }} />
-            <span className="whitespace-nowrap font-semibold" style={{ color: '#1F3864', fontSize: '.42em', marginTop: '.3em', letterSpacing: '.01em' }}>The Brand Behind Brands</span>
+          <div className="lp-nopill lp-tvlogo flex shrink-0 flex-col items-center justify-center bg-white" data-testid="tv-logo"
+            style={{ borderRadius: 12, padding: big ? '.3em clamp(12px, 1vw, 22px)' : '.3em 14px', fontSize: big ? 'clamp(17px, 1.35vw, 26px)' : 19, boxShadow: '0 1px 3px rgba(0,0,0,.25)' }}>
+            <img src={logoNavy} alt="Dixon" draggable={false} style={{ height: '1.1em', width: 'auto', maxWidth: 'none', display: 'block' }} />
+            <span className="lp-tvlogo-tag whitespace-nowrap font-bold" style={{ color: '#1F3864', fontSize: '.44em', marginTop: '.28em', letterSpacing: '.02em', lineHeight: 1 }}>The Brand Behind Brands</span>
           </div>
           <div className="flex shrink-0 flex-col justify-center leading-tight" data-testid="tv-title">
             <div className="lp-nopill whitespace-nowrap font-black" style={{ fontSize: big ? 'clamp(17px, 1.35vw, 26px)' : 19, letterSpacing: '.01em' }}>MES Assembly</div>

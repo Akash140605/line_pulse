@@ -45,6 +45,7 @@ export default function AccessMatrix({ ui, onActivity = null }) {
   const [q, setQ] = useState('');
   const [onlyUsed, setOnlyUsed] = useState(false);
   const [open, setOpen] = useState(null);   // a login's details
+  const [pick, setPick] = useState(() => new Set());   // 24-12-2026: logins ticked for the access Excel
 
   useEffect(() => { api.users().then((j) => setUsers(j.users || [])).catch((x) => setErr(`Logins not read: ${x.message}`)); }, [n]);
   useEffect(() => {
@@ -79,7 +80,10 @@ export default function AccessMatrix({ ui, onActivity = null }) {
   const D = (id) => did[id] || { logins: 0, fails: 0, views: 0, changes: 0, refused: 0, downloads: 0, errors: 0, pages: {}, areas: {}, files: [], recent: [], lastSeen: null, ips: new Set() };
 
   const ql = q.trim().toLowerCase();
-  const cols = all.filter((a) => (offToo || a.active) && (role === 'all' || a.roleId === role) && (!ql || `${a.user} ${a.name}`.toLowerCase().includes(ql)));
+  const cols0 = all.filter((a) => (offToo || a.active) && (role === 'all' || a.roleId === role) && (!ql || `${a.user} ${a.name}`.toLowerCase().includes(ql)));
+  const cols = cols0;   // the table of logins: every login shown (ticks choose the matrix and the Excel)
+  // 24-12-2026 (plant: "jisko select kren uska hi export ho"): ticked logins → the matrix and both Excel files show only them
+  const mcols = pick.size ? cols.filter((a) => pick.has(a.user)) : cols;
   // ---- the pages: every page some login shown can open, in the admin's menu order
   const rows = useMemo(() => {
     const seen = new Map();
@@ -87,25 +91,51 @@ export default function AccessMatrix({ ui, onActivity = null }) {
     return [...seen.entries()].map(([id, label]) => ({ id, label }));
   }, [all]);
   const cell = (a, id) => { const p = a.pages.find((x) => x.id === id); return { lv: level(p?.can), can: p?.can || '', opens: D(a.user).pages[id] || 0 }; };
-  const rowsShown = rows.filter((r) => cols.some((a) => cell(a, r.id).lv) && (!onlyUsed || cols.some((a) => cell(a, r.id).opens > 0)));
+  const rowsShown = rows.filter((r) => mcols.some((a) => cell(a, r.id).lv) && (!onlyUsed || mcols.some((a) => cell(a, r.id).opens > 0)));
+  // the reports (Reports page): every report some login shown can download
+  const reps = useMemo(() => [...new Set(all.flatMap((a) => a.reports))], [all]);
+  const repsShown = reps.filter((r) => mcols.some((a) => a.reports.includes(r)));
 
   const excel = () => {
     const h = (l) => l.map((v) => ({ v, s: 'head' })); const t = (v) => ({ v: v ?? '', s: 'text' }); const i = (v) => ({ v: v ?? 0, s: 'int' }); const w = (v) => ({ v: v ?? '', s: 'wrap' });
+    const cols = mcols;
     const sub = `Dixon MES · activity ${dmy(from)} to ${dmy(to)} · ${cols.length} logins`;
     const s1 = [[{ v: 'Access matrix — who can do what, and what each did', s: 'title' }], [{ v: sub, s: 'subtitle' }], [],
-      h(['User ID', 'Name', 'Role', 'Active', 'Lines', 'Fills entries', 'RCA department', 'Pages it can open', 'Pages it can fill', 'Last login', 'Logins', 'Pages opened', 'Changes', 'Downloads', 'Refused', 'Failed logins', 'Last seen', 'Most opened pages', 'What it changed']),
+      h(['User ID', 'Name', 'Role', 'Active', 'Lines', 'Fills entries', 'RCA department', 'Pages it can open', 'Pages it can fill', 'Reports', 'Last login', 'Logins', 'Pages opened', 'Changes', 'Downloads', 'Refused', 'Failed logins', 'Last seen', 'Most opened pages', 'What it changed']),
       ...cols.map((a) => { const d = D(a.user); const top = Object.entries(d.pages).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([id, c]) => `${rows.find((r) => r.id === id)?.label || id} (${c})`).join(', ');
         const ar = Object.entries(d.areas).sort((x, y) => y[1] - x[1]).map(([k, c]) => `${k} (${c})`).join(', ');
-        return [t(a.user), t(a.name), t(SHORT[a.roleId] || a.role), t(a.active ? 'Yes' : 'Off'), t(a.lines), t(a.fill), t(a.dept), i(a.pages.length), i(a.pages.filter((p) => level(p.can) === 'fill').length), t(dmyt(a.lastLogin)), i(d.logins), i(d.views), i(d.changes), i(d.downloads), i(d.refused), i(d.fails), t(dmyt(d.lastSeen)), w(top), w(ar)]; })];
+        return [t(a.user), t(a.name), t(SHORT[a.roleId] || a.role), t(a.active ? 'Yes' : 'Off'), t(a.lines), t(a.fill), t(a.dept), i(a.pages.length), i(a.pages.filter((p) => level(p.can) === 'fill').length), i(a.reports.length), t(dmyt(a.lastLogin)), i(d.logins), i(d.views), i(d.changes), i(d.downloads), i(d.refused), i(d.fails), t(dmyt(d.lastSeen)), w(top), w(ar)]; })];
     const s2 = [[{ v: 'Page × login (F = fill / change · S = see · number = times opened in the period)', s: 'title' }], [{ v: sub, s: 'subtitle' }], [],
       h(['Page', ...cols.map((a) => `${a.name} (${a.user})`)]),
-      ...rowsShown.map((r) => [t(r.label), ...cols.map((a) => { const c = cell(a, r.id); return t(c.lv ? `${c.lv === 'fill' ? 'F' : 'S'}${c.opens ? ` · ${c.opens}` : ''}` : ''); })])];
+      ...rowsShown.map((r) => [t(r.label), ...cols.map((a) => { const c = cell(a, r.id); return t(c.lv ? `${c.lv === 'fill' ? 'F' : 'S'}${c.opens ? ` · ${c.opens}` : ''}` : ''); })]),
+      ...(repsShown.length ? [[], [{ v: `REPORTS (${repsShown.length}) — ✓ = can download`, s: 'head' }], ...repsShown.map((r) => [t(r), ...cols.map((a) => t(a.reports.includes(r) ? '✓' : ''))])] : [])];
     downloadXlsx(buildXlsx([
-      { name: 'By login', rows: s1, cols: [14, 22, 12, 7, 18, 16, 14, 9, 9, 17, 8, 9, 9, 9, 8, 8, 17, 50, 50].map((x) => ({ width: x })), freezeRow: 4, headerRow: 4, merges: ['A1:S1', 'A2:S2'] },
+      { name: 'By login', rows: s1, cols: [14, 22, 12, 7, 18, 16, 14, 9, 9, 8, 17, 8, 9, 9, 9, 8, 8, 17, 50, 50].map((x) => ({ width: x })), freezeRow: 4, headerRow: 4, merges: ['A1:T1', 'A2:T2'] },
       { name: 'Matrix', rows: s2, cols: [30, ...cols.map(() => ({}))].map((x, k) => ({ width: k ? 14 : 30 })), freezeRow: 4, headerRow: 4 },
     ]), `Access matrix ${from} to ${to}.xlsx`);
   };
 
+  // 24-12-2026 (plant: "name, kon se page ka or kitne report ka access … excel me export … checkbox ke sath jisski mai chahu"):
+  // the ticked logins (none ticked = all shown): name, role, lines, pages it can open (fill / see), reports it can download
+  const exportAccess = () => {
+    const list = cols.filter((a) => !pick.size || pick.has(a.user));
+    const h = (l) => l.map((v) => ({ v, s: 'head' })); const t = (v) => ({ v: v ?? '', s: 'text' }); const i = (v) => ({ v: v ?? 0, s: 'int' }); const w = (v) => ({ v: v ?? '', s: 'wrap' });
+    const sub = `Dixon MES · ${list.length} login${list.length === 1 ? '' : 's'} · ${dmy(today)}`;
+    const s1 = [[{ v: 'Access of logins — pages and reports', s: 'title' }], [{ v: sub, s: 'subtitle' }], [],
+      h(['#', 'Name', 'User ID', 'Role', 'Active', 'Lines', 'Fills entries', 'RCA department', 'Pages (total)', 'Pages it can fill', 'Pages it can fill — names', 'Pages see only — names', 'Reports (total)', 'Report names', 'Last login']),
+      ...list.map((a, k) => { const f = a.pages.filter((p) => level(p.can) === 'fill'); const sOnly = a.pages.filter((p) => level(p.can) !== 'fill');
+        return [i(k + 1), t(a.name), t(a.user), t(SHORT[a.roleId] || a.role), t(a.active ? 'Yes' : 'Off'), t(a.lines), t(a.fill), t(a.dept), i(a.pages.length), i(f.length), w(f.map((p) => p.label).join(', ')), w(sOnly.map((p) => p.label).join(', ')), i(a.reports.length), w(a.reports.join(', ')), t(dmyt(a.lastLogin))]; })];
+    const s2 = [[{ v: 'Page-wise list (one row per login and page)', s: 'title' }], [{ v: sub, s: 'subtitle' }], [], h(['Name', 'User ID', 'Role', 'Page', 'Access']),
+      ...list.flatMap((a) => a.pages.map((p) => [t(a.name), t(a.user), t(SHORT[a.roleId] || a.role), t(p.label), t(level(p.can) === 'fill' ? 'Fill / change' : 'See only')]))];
+    const s3 = [[{ v: 'Report-wise list (one row per login and report)', s: 'title' }], [{ v: sub, s: 'subtitle' }], [], h(['Name', 'User ID', 'Role', 'Report']),
+      ...list.flatMap((a) => a.reports.map((r) => [t(a.name), t(a.user), t(SHORT[a.roleId] || a.role), t(r)]))];
+    downloadXlsx(buildXlsx([
+      { name: 'Access', rows: s1, cols: [5, 22, 14, 12, 7, 18, 16, 14, 9, 9, 45, 60, 9, 60, 17].map((x) => ({ width: x })), freezeRow: 4, headerRow: 4, merges: ['A1:O1', 'A2:O2'], autoFilter: list.length ? `A4:O${4 + list.length}` : null },
+      { name: 'Pages', rows: s2, cols: [22, 14, 12, 34, 14].map((x) => ({ width: x })), freezeRow: 4, headerRow: 4 },
+      { name: 'Reports', rows: s3, cols: [22, 14, 12, 40].map((x) => ({ width: x })), freezeRow: 4, headerRow: 4 },
+    ]), `Login access ${dmy(today)}${pick.size ? ` (${list.length} logins)` : ''}.xlsx`);
+  };
+  const allPicked = cols.length > 0 && cols.every((a) => pick.has(a.user));
   const period = PERIODS.find(([, , f, tt]) => f === from && tt === to)?.[0] || '';
   const Badge = ({ c }) => (!c.lv ? <span className="text-slate-300">·</span>
     : <span className={`inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-0.5 text-fs-11 font-extrabold ${c.lv === 'fill' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-50 text-sky-800'}`} style={{ minWidth: 40 }} title={`${c.can}${c.opens ? ` · opened ${c.opens}×` : ''}`}>
@@ -121,7 +151,7 @@ export default function AccessMatrix({ ui, onActivity = null }) {
         <label className="text-fs-11 font-bold uppercase text-slate-500">From<input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className={`${inp} block`} /></label>
         <label className="text-fs-11 font-bold uppercase text-slate-500">To<input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} className={`${inp} block`} /></label>
         <button type="button" onClick={() => setN((x) => x + 1)} className={`${btn} border-slate-300 bg-white text-slate-700`} title="Read again"><RefreshCw size={14} className={busy ? 'animate-spin' : ''} /></button>
-        <button type="button" onClick={excel} disabled={!cols.length} className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800 disabled:opacity-50`} data-testid="am-excel"><Download size={14} /> Excel</button>
+        <button type="button" onClick={excel} disabled={!mcols.length} className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800 disabled:opacity-50`} data-testid="am-excel" data-lp-xl="keep"><Download size={14} /> Excel</button>
       </section>
       {err && <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
       {act?.truncated && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-12 text-amber-900">The period has more than 5000 events: login / change totals are complete, the page-open counts cover the newest 5000 — choose fewer days for exact counts.</div>}
@@ -136,20 +166,26 @@ export default function AccessMatrix({ ui, onActivity = null }) {
 
       {/* what each login did */}
       <section className={card}>
-        <h3 className="mb-2 text-fs-15 font-extrabold" style={{ color: '#1F3864' }}>Kisne kya kiya · {dmy(from)} – {dmy(to)}</h3>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <h3 className="text-fs-15 font-extrabold" style={{ color: '#1F3864' }}>Kisne kya kiya · {dmy(from)} – {dmy(to)}</h3>
+          <span className="ml-auto text-fs-12 text-slate-600">{pick.size ? `${pick.size} ticked` : 'tick logins (none ticked = all shown)'}</span>
+          <button type="button" onClick={exportAccess} disabled={!cols.length} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: '#1F3864' }} data-testid="am-export-access" data-lp-xl="keep"><Download size={14} /> Access Excel · name, pages, reports</button>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-fs-13" style={{ minWidth: 1100 }} data-testid="am-who">
-            <thead><tr className="bg-slate-100 text-left text-fs-12">{['Login', 'Role', 'Lines', 'Fills', 'Pages', 'Can fill', 'Logins', 'Opened', 'Changes', 'Downloads', 'Refused', 'Last seen', 'Most opened', ''].map((x) => <th key={x} className="border-b-2 border-slate-300 px-2 py-2 font-extrabold whitespace-nowrap">{x}</th>)}</tr></thead>
+            <thead><tr className="bg-slate-100 text-left text-fs-12"><th className="border-b-2 border-slate-300 px-2 py-2"><input type="checkbox" checked={allPicked} onChange={() => setPick(allPicked ? new Set() : new Set(cols.map((a) => a.user)))} aria-label="Tick all" /></th>{['Login', 'Role', 'Lines', 'Fills', 'Pages', 'Can fill', 'Reports', 'Logins', 'Opened', 'Changes', 'Downloads', 'Refused', 'Last seen', 'Most opened', ''].map((x) => <th key={x} className="border-b-2 border-slate-300 px-2 py-2 font-extrabold whitespace-nowrap">{x}</th>)}</tr></thead>
             <tbody>
               {cols.map((a) => { const d = D(a.user); const top = Object.entries(d.pages).sort((x, y) => y[1] - x[1]).slice(0, 3);
                 return (
-                  <tr key={a.user} className={`border-b border-slate-100 ${a.active ? '' : 'opacity-50'} hover:bg-slate-50`}>
+                  <tr key={a.user} className={`border-b border-slate-100 ${a.active ? '' : 'opacity-50'} ${pick.has(a.user) ? 'bg-blue-50' : 'hover:bg-slate-50'}`}>
+                    <td className="px-2 py-1.5"><input type="checkbox" checked={pick.has(a.user)} onChange={() => setPick((x) => { const nx = new Set(x); if (nx.has(a.user)) nx.delete(a.user); else nx.add(a.user); return nx; })} aria-label={`Tick ${a.user}`} data-testid="am-pick" /></td>
                     <td className="px-2 py-1.5"><b>{a.name}</b> <span className="font-mono text-fs-11 text-slate-500">{a.user}</span>{!a.active && <span className="ml-1 rounded bg-red-100 px-1 text-fs-11 font-bold text-red-700">OFF</span>}</td>
                     <td className="px-2 py-1.5 whitespace-nowrap">{SHORT[a.roleId] || a.role}</td>
                     <td className="px-2 py-1.5 text-fs-12">{a.lines}</td>
                     <td className="px-2 py-1.5 text-fs-12">{a.fill}{a.dept !== '—' ? ` · RCA ${a.dept}` : ''}</td>
                     <td className="px-2 py-1.5 text-right font-mono">{a.pages.length}</td>
                     <td className="px-2 py-1.5 text-right font-mono text-emerald-700">{a.pages.filter((p) => level(p.can) === 'fill').length}</td>
+                    <td className="px-2 py-1.5 text-right font-mono" title={a.reports.join(', ')}>{a.reports.length}</td>
                     <td className="px-2 py-1.5 text-right font-mono">{nf(d.logins)}</td>
                     <td className="px-2 py-1.5 text-right font-mono">{nf(d.views)}</td>
                     <td className="px-2 py-1.5 text-right font-mono font-bold text-blue-700">{nf(d.changes)}</td>
@@ -160,7 +196,7 @@ export default function AccessMatrix({ ui, onActivity = null }) {
                     <td className="px-2 py-1.5"><button type="button" onClick={() => setOpen(a.user)} className="rounded-md border border-slate-300 px-2 py-0.5 text-fs-12 font-bold text-slate-700 hover:bg-white" data-testid="am-detail">Details</button></td>
                   </tr>);
               })}
-              {!cols.length && <tr><td colSpan={14} className="px-2 py-6 text-center text-slate-500">{users ? 'No login matches.' : 'Reading the logins…'}</td></tr>}
+              {!cols.length && <tr><td colSpan={16} className="px-2 py-6 text-center text-slate-500">{users ? 'No login matches.' : 'Reading the logins…'}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -168,25 +204,32 @@ export default function AccessMatrix({ ui, onActivity = null }) {
 
       {/* the matrix */}
       <section className={card}>
-        <h3 className="mb-2 text-fs-15 font-extrabold" style={{ color: '#1F3864' }}>Page × login · {rowsShown.length} pages · {cols.length} logins</h3>
+        <h3 className="mb-2 text-fs-15 font-extrabold" style={{ color: '#1F3864' }}>Page × login · {rowsShown.length} pages · {repsShown.length} reports · {mcols.length} logins{pick.size ? ' (ticked)' : ''}</h3>
         <div className="overflow-auto" style={{ maxHeight: '70vh' }}>
           <table className="border-collapse text-fs-12" data-testid="am-matrix">
             <thead><tr>
               <th className="sticky left-0 top-0 z-20 border-b-2 border-slate-300 bg-slate-100 px-2 py-2 text-left font-extrabold" style={{ minWidth: 220 }}>Page</th>
-              {cols.map((a) => <th key={a.user} className="sticky top-0 z-10 border-b-2 border-slate-300 bg-slate-100 px-1 py-1.5 text-center align-bottom" style={{ minWidth: 76 }}>
+              {mcols.map((a) => <th key={a.user} className="sticky top-0 z-10 border-b-2 border-slate-300 bg-slate-100 px-1 py-1.5 text-center align-bottom" style={{ minWidth: 76 }}>
                 <button type="button" onClick={() => setOpen(a.user)} className="block w-full text-center hover:underline" title={`${a.name} · ${a.role} · ${a.lines}`}>
                   <span className="block truncate font-extrabold" style={{ maxWidth: 96, margin: '0 auto' }}>{a.name}</span><span className="block font-semibold text-slate-500" style={{ fontSize: 10 }}>{SHORT[a.roleId]}</span></button></th>)}
               <th className="sticky top-0 z-10 border-b-2 border-slate-300 bg-slate-100 px-2 text-center font-extrabold">Who</th>
             </tr></thead>
             <tbody>
-              {rowsShown.map((r) => { const nWho = cols.filter((a) => cell(a, r.id).lv).length;
+              {rowsShown.map((r) => { const nWho = mcols.filter((a) => cell(a, r.id).lv).length;
                 return (
                   <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
                     <td className="sticky left-0 z-10 bg-white px-2 py-1 font-semibold">{r.label}</td>
-                    {cols.map((a) => <td key={a.user} className="px-1 py-1 text-center"><Badge c={cell(a, r.id)} /></td>)}
+                    {mcols.map((a) => <td key={a.user} className="px-1 py-1 text-center"><Badge c={cell(a, r.id)} /></td>)}
                     <td className="px-2 py-1 text-center font-mono text-slate-500">{nWho}</td>
                   </tr>);
               })}
+              {repsShown.length > 0 && <tr><td className="sticky left-0 z-10 px-2 py-2 font-extrabold text-white" style={{ background: '#1F3864' }}>Reports ({repsShown.length})</td><td colSpan={mcols.length + 1} style={{ background: '#1F3864' }} /></tr>}
+              {repsShown.map((r) => (
+                <tr key={`r${r}`} className="border-b border-slate-100 hover:bg-slate-50" data-testid="am-reprow">
+                  <td className="sticky left-0 z-10 bg-white px-2 py-1 font-semibold">{r}</td>
+                  {mcols.map((a) => <td key={a.user} className="px-1 py-1 text-center">{a.reports.includes(r) ? <span className="inline-flex items-center justify-center rounded-md bg-violet-100 px-1.5 py-0.5 text-fs-11 font-extrabold text-violet-800" style={{ minWidth: 40 }} title="Can download">✓</span> : <span className="text-slate-300">·</span>}</td>)}
+                  <td className="px-2 py-1 text-center font-mono text-slate-500">{mcols.filter((a) => a.reports.includes(r)).length}</td>
+                </tr>))}
             </tbody>
           </table>
         </div>

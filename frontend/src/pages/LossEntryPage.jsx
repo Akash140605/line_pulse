@@ -883,7 +883,6 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
   const idle = models.length === 0;
   const dayModels = [...new Set(L.rows.flatMap((x) => x.models.map((m) => m.model)).filter(Boolean))];
   const dayMs = useMemo(() => L.rows.flatMap((x) => x.models || []), [L]);   // 07-12-2026: the model picker's "Today" group
-  const pickList = idle ? dayModels : models;
   const one = models.length === 1 ? models[0] : '';
   // 25-11-2026: a new row comes with a model already chosen — the hour's only model, else the one that lost the most time
   // (from the scans), else the one that made the most pieces; it can be changed
@@ -1256,10 +1255,11 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next
                         <ModelPicker label={`${title} ${i + 1} model`} value={row.model} onChange={(m) => setRow(key, i, 'model', m)} line={L.line} hour={r.models} day={dayMs}
                           className={`${cell} col-span-6 sm:col-span-1`} />
                       )) : F('mo', 'Model', !idle, (
-                      <select aria-label={`${title} ${i + 1} model`} value={row.model} onChange={(e) => (key === 'losses' ? pickLossModel(i, e.target.value) : setRow(key, i, 'model', e.target.value))} className={`${cell} col-span-6 sm:col-span-1 ${key === 'losses' && !idle && Number(row.min) > 0 && !row.model ? 'border-red-400' : ''}`}>
-                        <option value="">{idle ? 'No model ran' : 'Model…'}</option>
-                        {[...new Set([...pickList, ...(row.model && !pickList.includes(row.model) ? [row.model] : [])])].map((m) => <option key={m} value={m}>{m}</option>)}
-                      </select>
+                      // 24-12-2026 (plant: "loss entry me or model bhi select kr ske master se"): this hour's models first, then today's,
+                      // then every model of the line (MES list + model master) — search, company chips or scan the barcode
+                      <ModelPicker label={`${title} ${i + 1} model`} value={row.model} onChange={(m) => (key === 'losses' ? pickLossModel(i, m) : setRow(key, i, 'model', m))} line={L.line} hour={r.models} day={dayMs}
+                        placeholder={idle ? 'No model ran' : 'Model…'} noneLabel={idle ? 'No model ran' : '— no model —'} invalid={key === 'losses' && !idle && Number(row.min) > 0 && !row.model}
+                        className={`${cell} col-span-6 sm:col-span-1`} />
                       ))}
                       {perf && F('qt', 'Performance loss', true, (
                         // 22-12-2026 (plant: "reason ke pehle uska box aaye"): the minutes come first, from the scans, never typed

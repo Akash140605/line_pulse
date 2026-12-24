@@ -44,7 +44,8 @@ export function useModelOptions(line, hour = [], day = []) {
   return { opts, err };
 }
 
-export default function ModelPicker({ value = '', onChange, line, hour = [], day = [], label = 'Model', invalid = false, className = '', placeholder = 'Model…' }) {
+// 24-12-2026: noneLabel — a first choice that clears the model (Loss entry: "No model ran" in an idle hour, "Model…" otherwise)
+export default function ModelPicker({ value = '', onChange, line, hour = [], day = [], label = 'Model', invalid = false, className = '', placeholder = 'Model…', noneLabel = '' }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [co, setCo] = useState('');
@@ -143,6 +144,7 @@ export default function ModelPicker({ value = '', onChange, line, hour = [], day
             </div>
           )}
           <div ref={listRef} role="listbox" aria-label="Models" className="lp-mp-list">
+            {noneLabel && !q.trim() && <button type="button" role="option" aria-selected={!value} data-testid="mp-none" onClick={() => pick('', { via: 'none' })} className={`lp-mp-item ${!value ? 'is-cur' : ''}`}><span className="min-w-0 flex-1 truncate italic text-slate-600">{noneLabel}</span></button>}
             {list.length === 0 && <div className="px-3 py-4 text-center text-fs-13 text-slate-500">{q && looksLikeBarcode(q) ? 'Press Enter to look up this barcode' : err && !opts.length ? 'Model list could not be read — type the model name' : 'No model matches'}</div>}
             {list.map((o, i) => (
               <div key={o.model}>

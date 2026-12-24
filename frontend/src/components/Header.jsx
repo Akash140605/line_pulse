@@ -149,7 +149,7 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
         <div className={isLive ? "min-w-0 shrink-0" : "min-w-0 flex-1"}>
           {/* 17-12-2026 (plant: "under development andar top par likho"): pages still being built carry a tag beside the title */}
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className={`lp-top-title ${isLive ? 'shrink-0 whitespace-nowrap' : 'truncate'} text-fs-18 font-bold text-dixon-ink`} title={name} style={isLive ? { fontSize: 'clamp(15px, 1.3vw, 20px)' } : undefined}>{isLive ? 'Dixon MES Assembly' : base === 'Plant Efficiency' && plants.length === 1 ? <><span style={{ marginRight: 14 }}>{plants[0]}</span>Plant Efficiency (PE) — Assembly Lines</> : name}</h1>
+            <h1 className={`lp-top-title ${isLive ? 'shrink-0 whitespace-nowrap' : 'truncate'} text-fs-18 font-bold text-dixon-ink`} title={name} style={isLive ? { fontSize: 'clamp(15px, 1.3vw, 20px)' } : undefined}>{isLive ? <span className="inline-flex items-center" style={{ gap: '.5em' }} aria-label="Dixon MES Assembly"><DixonLogo white className="block" style={{ height: '.92em' }} />MES Assembly</span> : base === 'Plant Efficiency' && plants.length === 1 ? <><span style={{ marginRight: 14 }}>{plants[0]}</span>Plant Efficiency (PE) — Assembly Lines</> : name}</h1>
             {/* 22-12-2026: the LIVE now sits in the live page's own row (every login), beside the shifts */}
             {(devOn || DEV_TITLES.has(base.trim().toLowerCase())) && <span data-testid="dev-tag" className="shrink-0 rounded-full bg-[#FFEB9C] px-2 py-px text-[11px] font-extrabold text-[#9C5700]">Under development</span>}
           </div>

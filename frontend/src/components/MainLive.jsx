@@ -1,5 +1,6 @@
 import { describeLoadError } from '../utils/offline';
 import { liveTitle, LiveBadge, HeaderTotal } from './LiveBanner';
+import logoWhite from '../assets/dixon-logo-white.png';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fmtDate, LINE_COLOR, fs } from '../theme';
 import { ComposedChart, Bar, Cell, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, ReferenceLine } from 'recharts';
@@ -461,8 +462,10 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         <div className="flex shrink-0 items-center gap-2.5 pr-2" data-testid="tv-live-title" style={inHdr ? { display: 'none' } : undefined}>
           {/* 18-12-2026 (plant: "Dixon MES Assembly bold Dixon blue, Line 1 2 3 4 neeche") */}
           <div className="shrink-0 leading-tight" data-testid="tv-title">
-            <div className="lp-nopill whitespace-nowrap font-black" style={{ fontSize: big ? 'clamp(17px, 1.35vw, 26px)' : 19, letterSpacing: '.01em' }}
-              >Dixon MES Assembly</div>
+            {/* 24-12-2026 (plant: "Dixon jo likha hai uski jgh pr logo lgao … clean tv pr bhi"): the Dixon logo, then MES Assembly */}
+            <div className="lp-nopill flex items-center whitespace-nowrap font-black" style={{ fontSize: big ? 'clamp(17px, 1.35vw, 26px)' : 19, letterSpacing: '.01em', gap: '.45em' }} aria-label="Dixon MES Assembly">
+              <img src={logoWhite} alt="Dixon" draggable={false} data-testid="tv-logo" style={{ height: '.92em', width: 'auto', maxWidth: 'none', display: 'block' }} />
+              <span>MES Assembly</span></div>
             <div className="lp-tvbar-dim whitespace-nowrap font-bold text-sky-100" style={{ fontSize: big ? 'clamp(12px, 0.9vw, 17px)' : 13 }}>{liveTitle(lines.length ? lines.map((l) => l.line) : LINE_IDS).replace(/^Dixon MES Assembly /, '')}</div>
           </div>
         </div>

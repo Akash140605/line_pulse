@@ -8,7 +8,7 @@
  *   department  of the person on THAT day (a transfer with a date moves the cost from that day on)
  * A day sheet (the same muster, one or a few days) merges into the month; a month sheet replaces it.
  */
-import { catOf } from './attendance';
+import { catOf, deptsOfGroup } from './attendance';
 
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const up = (v) => String(v ?? '').trim().toUpperCase();
@@ -127,7 +127,7 @@ export function cellCost(p, date, master, rateFor) {
   const pay = payOf(st);
   const ot = v ? n(v[5]) : 0;
   const { dw, oh } = ratesOf(rateFor ? rateFor(cat, bd) : null);
-  return { code: p.c, name: m?.name || p.n, bd, cat, st, pay, normal: pay * SHIFT_HRS, ot, wage: pay * dw, otRs: ot * oh, total: pay * dw + ot * oh, inList: !!m, v };
+  return { code: p.c, name: m?.name || p.n, bd, auto: m?.auto || '', cat, st, pay, normal: pay * SHIFT_HRS, ot, wage: pay * dw, otRs: ot * oh, total: pay * dw + ot * oh, inList: !!m && !m.auto, v };
 }
 
 const zero = () => ({ n: 0, pres: 0, abs: 0, off: 0, pay: 0, normal: 0, ot: 0, otP: 0, wage: 0, otRs: 0, total: 0 });
@@ -159,3 +159,42 @@ export function monthByDept(persons, dates, master, rateFor) {
   }
   return { depts, days, T };
 }
+
+/**
+ * 25-12-2026 (plant: "tumhare pass format bhi tha woh department se mapping hogi jo bachenge"): people of the sheet who are not
+ * in the people list get their budget department from the sheet's DEPT · SUB-DEPT —
+ *   1. learned: every list person of that same sheet group sits in one department → that one
+ *   2. rule: the group's name matches exactly one budget department (MOULDING · PRODUCTION → Moulding Production …)
+ * whoever is left (APPLIANS · ASSEMBLY could be any line) is "to place": grouped by sheet group, with the departments to pick.
+ * → { eff: master + the auto ones ({ auto: 'learned' | 'rule' }), auto: [{ code, bd, how }], open: [{ key, dept, sub, people[], options[] }] }
+ */
+export function autoPlace(persons, master, depts) {
+  const M = master || {};
+  const ids = new Set((depts || []).map((d) => d.id));
+  const learned = {};
+  for (const m of Object.values(M)) {
+    if (m.act === false || !m.bd || !ids.has(m.bd)) continue;
+    const k = `${up(m.dept)}|${up(m.sub)}`; (learned[k] || (learned[k] = new Set())).add(m.bd);
+  }
+  const eff = { ...M }; const auto = []; const open = new Map();
+  for (const p of persons || []) {
+    const m = M[p.c];
+    if (m && m.bd && ids.has(m.bd)) continue;
+    const key = `${up(p.d)}|${up(p.s)}`;
+    const L = learned[key];
+    let bd = '', how = '';
+    if (L && L.size === 1) { bd = [...L][0]; how = 'learned'; }
+    else {
+      const opts = groupOptions(key, depts);
+      if (opts.length === 1) { bd = opts[0]; how = 'rule'; }
+    }
+    const base = { code: p.c, name: m?.name || p.n, company: p.co || '', dept: up(p.d), sub: up(p.s), desig: p.g || '', cadre: p.k || '', cat: m?.cat || p.cat || 'Unskilled', doj: p.j || '', act: true };
+    if (bd) { eff[p.c] = { ...(m || base), bd, auto: how }; auto.push({ code: p.c, bd, how, rec: base }); continue; }
+    const g = open.get(key) || open.set(key, { key, dept: up(p.d) || '—', sub: up(p.s) || '—', people: [], options: L ? [...L] : groupOptions(key, depts) }).get(key);
+    g.people.push(base);
+  }
+  return { eff, auto, open: [...open.values()].sort((a, b) => b.people.length - a.people.length) };
+}
+
+/** the departments a sheet group could be (by the name rules of the budget) */
+export function groupOptions(key, depts) { return deptsOfGroup(key, { depts }).map((d) => d.id); }

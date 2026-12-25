@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deptOn, attFromPersons, packRegister, mergeDays, setCell, dayRegister, monthByDept, payOf } from '../src/utils/attRegister';
+import { autoPlace, deptOn, attFromPersons, packRegister, mergeDays, setCell, dayRegister, monthByDept, payOf } from '../src/utils/attRegister';
 
 // 25-12-2026 (plant: "daily ka attendence register manage krenge for costing ot normal hours and departmental cost")
 const master = {
@@ -55,5 +55,14 @@ describe('attendance register', () => {
     expect(a.groups['APPLIANS|ASSEMBLY'].days['2026-12-10'].Unskilled.ot).toBe(3);
     const k = packRegister(persons, '2026-12');
     expect(k.rows[1][9]).toEqual([null, ['G', '', '', '', 'P-A', 0]]);
+  });
+  it('people not in the list: learned group, name rule, else to place', () => {
+    const depts = [{ id: 'L1', name: 'Line-1' }, { id: 'L2', name: 'Line-2' }, { id: 'MP', name: 'Moulding Production' }, { id: 'HK', name: 'House Keeping' }];
+    const M = { K1: { code: 'K1', bd: 'HK', dept: 'APPLIANS', sub: 'HOUSE KEEPING', act: true } };
+    const ps = [{ c: 'N1', n: 'a', d: 'MOULDING', s: 'PRODUCTION', x: {} }, { c: 'N2', n: 'b', d: 'APPLIANS', s: 'ASSEMBLY', x: {} }, { c: 'N3', n: 'c', d: 'APPLIANS', s: 'HOUSE KEEPING', x: {} }, { c: 'K1', n: 'k', d: 'APPLIANS', s: 'HOUSE KEEPING', x: {} }];
+    const r = autoPlace(ps, M, depts);
+    expect(r.auto.map((x) => [x.code, x.bd, x.how])).toEqual([['N1', 'MP', 'rule'], ['N3', 'HK', 'learned']]);
+    expect(r.open.length).toBe(1); expect(r.open[0].options).toEqual(['L1', 'L2']); expect(r.open[0].people[0].code).toBe('N2');
+    expect(r.eff.N1.bd).toBe('MP'); expect(r.eff.K1.auto).toBeUndefined();
   });
 });

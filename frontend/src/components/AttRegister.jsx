@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Download, FileUp, Grid3x3, Building2, Save, Undo2, Search } from 'lucide-react';
+import { CalendarDays, Download, FileUp, Grid3x3, Building2, Save, Undo2, Search, MapPin, CheckCircle2, Wand2, ChevronDown, ChevronRight } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
 import { parseMuster, unpackPersons, rateCol } from '../utils/attendance';
 import { planFor } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
-import { STATUSES, ST_LABEL, ST_SHORT, mergeDays, setCell, packRegister, dayRegister, monthByDept, SHIFT_HRS } from '../utils/attRegister';
+import { autoPlace, STATUSES, ST_LABEL, ST_SHORT, mergeDays, setCell, packRegister, dayRegister, monthByDept, SHIFT_HRS } from '../utils/attRegister';
 
 /**
  * Attendance register (25-12-2026, plant: "jahan hm attendence sheet or daily ka attendence register manage krenge for costing
@@ -29,7 +29,7 @@ const wd = (d) => WD[new Date(`${d}T00:00:00`).getDay()];
 const daysOfMonth = (m, upto) => { const out = []; const [y, mo] = m.split('-').map(Number); const last = new Date(y, mo, 0).getDate(); for (let i = 1; i <= last; i += 1) { const d = `${m}-${String(i).padStart(2, '0')}`; if (!upto || d <= upto) out.push(d); } return out; };
 const METRIC = { total: ['Total ₹', nf0], ot: ['OT hours', nf1], normal: ['Normal hours', nf1], pres: ['Present', nf0] };
 
-export default function AttRegister({ people, depts, name }) {
+export default function AttRegister({ people: master, depts, name, onSavePeople }) {
   const today = serverToday();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [months, setMonths] = useState([]);
@@ -54,7 +54,7 @@ export default function AttRegister({ people, depts, name }) {
   useEffect(() => { api.budgetAttMonths().then((j) => { const ms = j?.months || []; setMonths(ms); }).catch(() => {}); }, []);
   const load = (m) => api.budgetAttP(m).then((j) => unpackPersons(j.rows, j.dates)).catch(() => []);
   useEffect(() => {
-    setSaved(null); setDraft(null); setInfo(null);
+    setSaved(null); setDraft(null); setInfo(null); setPicks({}); setTick(new Set());
     load(month).then((ps) => {
       setSaved(ps);
       const ds = [...new Set(ps.flatMap((p) => Object.keys(p.x || {})))].sort();
@@ -64,6 +64,36 @@ export default function AttRegister({ people, depts, name }) {
   }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const persons = draft || saved || [];
+  // 25-12-2026: people not in the list placed from the sheet's DEPT · SUB-DEPT; the rest picked here (group or person)
+  const [picks, setPicks] = useState({});
+  const [openG, setOpenG] = useState({});
+  const [showMap, setShowMap] = useState(true);
+  const [showAuto, setShowAuto] = useState(false);
+  const AP = useMemo(() => autoPlace(persons, master, depts), [persons, master, depts]);
+  const people = useMemo(() => {
+    const e = { ...AP.eff };
+    for (const g of AP.open) for (const r of g.people) if (picks[r.code]) e[r.code] = { ...r, bd: picks[r.code], auto: 'picked' };
+    for (const a of AP.auto) if (picks[a.code]) e[a.code] = { ...e[a.code], bd: picks[a.code], auto: 'picked' };
+    return e;
+  }, [AP, picks]);
+  const nOpen = AP.open.reduce((t, g) => t + g.people.filter((r) => !picks[r.code]).length, 0);
+  const nPicked = Object.keys(picks).length;
+  const placeGroup = (g, bd) => setPicks((o) => { const n = { ...o }; for (const r of g.people) { if (bd) n[r.code] = bd; else delete n[r.code]; } return n; });
+  const pick1 = (code, bd) => setPicks((o) => { const n = { ...o }; if (bd) n[code] = bd; else delete n[code]; return n; });
+  const [pBusy, setPBusy] = useState(false);
+  const [tick, setTick] = useState(new Set());
+  const [bulkTo, setBulkTo] = useState('');
+  const placeTicked = (bd) => { if (!bd) return; setPicks((o) => { const n = { ...o }; for (const c of tick) n[c] = bd; return n; }); setTick(new Set()); setBulkTo(''); };
+  const savePlaces = async () => {
+    const set = [];
+    for (const a of AP.auto) set.push({ ...a.rec, bd: picks[a.code] || a.bd, ...(master[a.code] ? { act: true } : {}) });
+    for (const g of AP.open) for (const r of g.people) if (picks[r.code]) set.push({ ...r, bd: picks[r.code] });
+    if (!set.length || !onSavePeople) return;
+    setPBusy(true);
+    const ok = await onSavePeople(set, `attendance register: ${set.length} people placed in departments (${AP.auto.length} from the sheet, ${nPicked} picked)`);
+    setPBusy(false);
+    if (ok) { setPicks({}); setMsg({ ok: true, text: `${set.length} people saved to the people list with their department — the next sheets place them by themselves.` }); }
+  };
   const rateFor = (cat, bd) => { if (!plan) return null; const d = (plan.depts || []).find((x) => x.id === bd); return rateCol(cat, d ? [d] : [], plan); };
   const nm = (bd) => (bd ? name[bd] || bd : 'Not placed');
   const ix = (bd) => { const i = depts.findIndex((d) => d.id === bd); return i < 0 ? 999 : i; };
@@ -75,7 +105,7 @@ export default function AttRegister({ people, depts, name }) {
   const qq = q.trim().toLowerCase();
   const match = (code, nmv) => !qq || String(code).toLowerCase().includes(qq) || String(nmv || '').toLowerCase().includes(qq);
   const dayRows = (DR?.rows || []).filter((r) => (!fd || (r.bd || '-') === fd) && match(r.code, r.name)
-    && (!stF || (stF === 'pres' ? r.pay > 0 : stF === 'abs' ? r.st === 'A-A' : stF === 'ot' ? r.ot > 0 : stF === 'none' ? !r.st : true)))
+    && (!stF || (stF === 'pres' ? r.pay > 0 : stF === 'abs' ? r.st === 'A-A' : stF === 'ot' ? r.ot > 0 : stF === 'none' ? !r.st : stF === 'np' ? !r.bd : true)))
     .sort((a, b) => ix(a.bd) - ix(b.bd) || String(a.name).localeCompare(String(b.name)));
   const dayDepts = DR ? [...DR.D.entries()].sort((a, b) => ix(a[0]) - ix(b[0])) : [];
 
@@ -164,6 +194,83 @@ export default function AttRegister({ people, depts, name }) {
         </div>
       )}
 
+
+      {persons.length > 0 && (
+        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }} data-testid="ar-steps">
+          {[
+            [1, 'Attendance sheet', `${dataDays.length} day${dataDays.length === 1 ? '' : 's'} · ${persons.length} people${dataDays.length ? ` · last ${dmy(dataDays[dataDays.length - 1]).slice(0, 5)}` : ''}`, true, null],
+            [2, 'Departments', nOpen ? `${nOpen} people still to place` : `all placed${AP.auto.length ? ` · ${AP.auto.length} from the sheet` : ''}`, !nOpen, () => setShowMap(true)],
+            [3, 'Check the day & save', draft ? 'changes not saved' : 'saved', !draft, () => setView('day')],
+          ].map(([k, t, d, ok, go]) => (
+            <button key={k} type="button" onClick={go || undefined} className="flex items-center gap-3 border bg-white px-3 py-2 text-left" style={{ borderColor: ok ? '#BBF7D0' : '#FCD34D', background: ok ? '#F0FDF4' : '#FFFBEB', cursor: go ? 'pointer' : 'default' }}>
+              <span className="grid h-8 w-8 shrink-0 place-items-center font-extrabold text-white" style={{ background: ok ? '#16A34A' : '#D97706' }}>{ok ? <CheckCircle2 size={16} /> : k}</span>
+              <span><b className="block text-fs-14" style={{ color: NAVY }}>{t}</b><span className="text-fs-12 text-slate-600" style={{ textTransform: 'none' }}>{d}</span></span>
+            </button>))}
+        </div>
+      )}
+
+      {persons.length > 0 && (AP.open.length > 0 || AP.auto.length > 0) && showMap && (
+        <section className={`${card} lp-nopill`} style={{ borderColor: nOpen ? '#FCD34D' : '#BBF7D0' }} data-testid="ar-map">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <MapPin size={18} style={{ color: NAVY }} />
+            <b className="text-fs-15" style={{ color: NAVY }}>Department mapping</b>
+            <span className="text-fs-12 text-slate-600" style={{ textTransform: 'none' }}>People of the sheet who are not in the people list — placed by the sheet's DEPT · SUB-DEPT; pick the rest once, saved to the list for every next sheet.</span>
+            <button type="button" onClick={() => setShowMap(false)} className="ml-auto text-fs-12 font-bold text-slate-500 hover:underline">Hide</button>
+          </div>
+          {AP.auto.length > 0 && (
+            <div className="mb-2 border border-emerald-200 bg-emerald-50 px-3 py-2 text-fs-13 text-emerald-900">
+              <button type="button" onClick={() => setShowAuto((v) => !v)} className="inline-flex items-center gap-1 font-bold" data-testid="ar-auto-toggle">{showAuto ? <ChevronDown size={14} /> : <ChevronRight size={14} />}<Wand2 size={14} /> {AP.auto.length} placed from the sheet automatically</button>
+              <span className="ml-2">{Object.entries(AP.auto.reduce((o, a) => { const k = picks[a.code] || a.bd; o[k] = (o[k] || 0) + 1; return o; }, {})).map(([bd, k]) => `${nm(bd)} ${k}`).join(' · ')}</span>
+              {showAuto && (
+                <div className="mt-2 grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))' }}>
+                  {AP.auto.map((a) => (
+                    <div key={a.code} className="flex items-center gap-2 bg-white px-2 py-1">
+                      <span className="min-w-0 flex-1 truncate text-fs-12"><b>{a.rec.name}</b> <span className="font-mono text-slate-500">{a.code}</span><br /><span className="text-slate-500">{a.rec.dept} · {a.rec.sub} · {a.how === 'learned' ? 'as the list' : 'by name'}</span></span>
+                      <select value={picks[a.code] || a.bd} onChange={(e) => pick1(a.code, e.target.value === a.bd ? '' : e.target.value)} className={`${inp} h-8`} style={{ width: 170 }} aria-label={`Department ${a.code}`}>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+                    </div>))}
+                </div>)}
+            </div>)}
+          {AP.open.length > 0 && (
+            <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13" data-testid="ar-open">
+              <thead><tr>{['Sheet DEPT · SUB-DEPT', 'People', 'Budget department', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+              <tbody>{AP.open.map((g) => {
+                const vals = new Set(g.people.map((r) => picks[r.code] || ''));
+                const one = vals.size === 1 ? [...vals][0] : '';
+                const left = g.people.filter((r) => !picks[r.code]).length;
+                return (
+                  <React.Fragment key={g.key}>
+                    <tr className="border-b border-slate-100" style={{ background: left ? '#FFFBEB' : '#F0FDF4' }}>
+                      <td className="px-2 py-1.5"><b>{g.dept} · {g.sub}</b>{g.options.length > 1 && <div className="text-fs-11 text-slate-500">could be {g.options.map(nm).join(', ')}</div>}</td>
+                      <td className="px-2 py-1.5 font-mono">{g.people.length}{left && left < g.people.length ? <span className="text-fs-11 text-amber-700"> · {left} left</span> : null}</td>
+                      <td className="px-2 py-1.5">
+                        <select value={one} onChange={(e) => placeGroup(g, e.target.value)} className={`${inp} w-full`} style={{ minWidth: 220, borderColor: one ? '#16A34A' : '#F59E0B' }} aria-label={`Department of ${g.key}`} data-testid={`ar-g-${g.key}`}>
+                          <option value="">{vals.size > 1 ? '— mixed (per person) —' : `— place all ${g.people.length} in —`}</option>
+                          {g.options.length > 0 && <optgroup label="Suggested">{g.options.map((id) => <option key={`s${id}`} value={id}>{nm(id)}</option>)}</optgroup>}
+                          <optgroup label="All departments">{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</optgroup>
+                        </select></td>
+                      <td className="px-2 py-1.5 text-right"><button type="button" onClick={() => setOpenG((o) => ({ ...o, [g.key]: !o[g.key] }))} className="inline-flex items-center gap-1 text-fs-12 font-bold" style={{ color: NAVY }} data-testid={`ar-gx-${g.key}`}>{openG[g.key] ? <ChevronDown size={14} /> : <ChevronRight size={14} />} per person</button></td>
+                    </tr>
+                    {openG[g.key] && (
+                      <tr><td colSpan={4} className="bg-slate-50 px-2 py-2"><div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))' }}>
+                        {g.people.map((r) => (
+                          <div key={r.code} className="flex items-center gap-2 bg-white px-2 py-1">
+                            <span className="min-w-0 flex-1 truncate text-fs-12"><b>{r.name}</b> <span className="font-mono text-slate-500">{r.code}</span><br /><span className="text-slate-500">{r.desig || r.cat}</span></span>
+                            <select value={picks[r.code] || ''} onChange={(e) => pick1(r.code, e.target.value)} className={`${inp} h-8`} style={{ width: 170, borderColor: picks[r.code] ? '#16A34A' : '#F59E0B' }} aria-label={`Department ${r.code}`} data-testid={`ar-p-${r.code}`}>
+                              <option value="">— choose —</option>{g.options.map((id) => <option key={`s${id}`} value={id}>{nm(id)}</option>)}<option disabled>──────────</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+                          </div>))}
+                      </div></td></tr>)}
+                  </React.Fragment>); })}</tbody>
+            </table></div>)}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="mr-auto text-fs-12 text-slate-600" style={{ textTransform: 'none' }}>{nOpen ? <><b className="text-amber-700">{nOpen} still to place</b> — their cost shows under "Not placed" till then.</> : <b className="text-emerald-700">Everyone has a department.</b>} The costing below already uses these choices.</span>
+            <button type="button" onClick={savePlaces} disabled={pBusy || (!AP.auto.length && !nPicked)} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: NAVY }} data-testid="ar-map-save"><Save size={14} /> Save to people list ({AP.auto.length + nPicked})</button>
+          </div>
+        </section>
+      )}
+      {persons.length > 0 && (AP.open.length > 0 || AP.auto.length > 0) && !showMap && (
+        <button type="button" onClick={() => setShowMap(true)} className={`${btn} self-start border-amber-300 bg-amber-50 text-amber-900`}><MapPin size={14} /> Department mapping{nOpen ? ` · ${nOpen} to place` : ''}</button>
+      )}
+
       <div className="flex flex-wrap gap-1" role="tablist">
         {[['day', <CalendarDays size={14} key="i" />, 'Day register'], ['grid', <Grid3x3 size={14} key="i" />, 'Month grid'], ['dept', <Building2 size={14} key="i" />, 'Department × day']].map(([k, ic, l]) => (
           <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} data-testid={`ar-v-${k}`}
@@ -189,7 +296,7 @@ export default function AttRegister({ people, depts, name }) {
             <thead><tr>{['Department', 'On roll', 'Present', 'Absent', 'Off', 'Normal h', 'OT h', 'OT people', 'Wage ₹', 'OT ₹', 'Total ₹'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
             <tbody>{dayDepts.map(([bd, o]) => (
               <tr key={bd || '-'} onClick={() => setFd(fd === (bd || '-') ? '' : (bd || '-'))} style={{ cursor: 'pointer', background: fd === (bd || '-') ? '#EEF2FF' : undefined }} className={`border-b border-slate-100 hover:bg-slate-50 ${bd ? '' : 'text-red-700'}`}>
-                <td className="px-2 py-1.5 font-semibold">{nm(bd)}</td>{[o.n, o.pres, o.abs, o.off].map((v, i) => <td key={i} className="px-2 py-1.5 text-right font-mono">{nf0(v)}</td>)}
+                <td className="lp-nopill px-2 py-1.5 font-semibold">{nm(bd)}</td>{[o.n, o.pres, o.abs, o.off].map((v, i) => <td key={i} className="px-2 py-1.5 text-right font-mono">{nf0(v)}</td>)}
                 <td className="px-2 py-1.5 text-right font-mono">{nf1(o.normal)}</td><td className="px-2 py-1.5 text-right font-mono font-bold">{nf1(o.ot)}</td><td className="px-2 py-1.5 text-right font-mono">{o.otP}</td>
                 <td className="px-2 py-1.5 text-right font-mono">{rs(o.wage)}</td><td className="px-2 py-1.5 text-right font-mono">{rs(o.otRs)}</td><td className="px-2 py-1.5 text-right font-mono font-extrabold">{rs(o.total)}</td>
               </tr>))}
@@ -204,17 +311,31 @@ export default function AttRegister({ people, depts, name }) {
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <div className="relative" style={{ width: 280 }}><Search size={14} className="absolute left-2 top-2.5 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code or name" className={`${inp} w-full pl-7`} data-testid="ar-q" /></div>
             <select value={fd} onChange={(e) => setFd(e.target.value)} className={inp} aria-label="Department" data-testid="ar-fd"><option value="">All departments</option><option value="-">Not placed</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-            <div className="flex gap-1">{[['', 'All'], ['pres', 'Present'], ['abs', 'Absent'], ['ot', 'OT'], ['none', 'Not marked']].map(([k, l]) => (
+            <div className="flex gap-1">{[['', 'All'], ['pres', 'Present'], ['abs', 'Absent'], ['ot', 'OT'], ['none', 'Not marked'], ['np', `Not placed${DR.rows.filter((r) => !r.bd).length ? ` (${DR.rows.filter((r) => !r.bd).length})` : ''}`]].map(([k, l]) => (
               <button key={k} type="button" onClick={() => setStF(k)} className={`${btn} h-8 ${stF === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l}</button>))}</div>
             <label className="flex items-center gap-1 text-fs-12 font-semibold text-slate-600"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} data-testid="ar-all" /> people of the list not on the sheet too</label>
             <span className="ml-auto text-fs-12 text-slate-500">{dayRows.length} shown</span>
           </div>
+          {(tick.size > 0 || nPicked > 0) && (
+            <div className="mb-2 flex flex-wrap items-center gap-2 border px-3 py-2" style={{ borderColor: NAVY, background: '#EEF2FF' }} data-testid="ar-place-bar">
+              {tick.size > 0 && <><b className="text-fs-13" style={{ color: NAVY }}>Place {tick.size} ticked in</b>
+                <select value={bulkTo} onChange={(e) => placeTicked(e.target.value)} className={inp} style={{ minWidth: 220 }} aria-label="Place ticked in" data-testid="ar-bulk-to"><option value="">— choose department —</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+                <button type="button" onClick={() => setTick(new Set())} className="text-fs-12 font-bold text-slate-500 hover:underline">clear ticks</button></>}
+              {nPicked > 0 && <span className="ml-auto flex items-center gap-2 text-fs-13"><b style={{ color: NAVY }}>{nPicked} placed here, not saved yet</b>
+                <button type="button" onClick={() => setPicks({})} className={`${btn} h-8 border-slate-300 bg-white text-slate-700`}>Undo</button>
+                <button type="button" onClick={savePlaces} disabled={pBusy} className={`${btn} h-8 border-transparent text-white disabled:opacity-50`} style={{ background: NAVY }} data-testid="ar-place-save"><Save size={14} /> Save departments</button></span>}
+            </div>)}
           <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13" style={{ minWidth: 1180 }} data-testid="ar-day">
-            <thead><tr>{['PAYCODE', 'Name', 'Department', 'Category', 'Shift', 'In', 'Out', 'Worked', 'Status', 'Normal h', 'OT h', 'Wage ₹', 'OT ₹', 'Total ₹'].map((h, i) => <th key={h} className={`${th} ${i > 8 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+            <thead><tr><th className={th} style={{ width: 30 }}><input type="checkbox" aria-label="Tick all not in the list" checked={tick.size > 0 && dayRows.filter((r) => !r.inList).every((r) => tick.has(r.code))} onChange={(e) => setTick(e.target.checked ? new Set(dayRows.filter((r) => !r.inList).map((r) => r.code)) : new Set())} data-testid="ar-tick-all" /></th>{['PAYCODE', 'Name', 'Department', 'Category', 'Shift', 'In', 'Out', 'Worked', 'Status', 'Normal h', 'OT h', 'Wage ₹', 'OT ₹', 'Total ₹'].map((h, i) => <th key={h} className={`${th} ${i > 8 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
             <tbody>{dayRows.slice(0, 800).map((r) => { const c = ST_COL[r.st]; return (
               <tr key={r.code} className="border-b border-slate-100 hover:bg-slate-50">
+                <td className="px-2 py-1">{!r.inList && <input type="checkbox" checked={tick.has(r.code)} onChange={() => setTick((o) => { const n = new Set(o); if (n.has(r.code)) n.delete(r.code); else n.add(r.code); return n; })} aria-label={`Tick ${r.code}`} data-testid={`ar-tick-${r.code}`} />}</td>
                 <td className="px-2 py-1 font-mono text-fs-12">{r.code}</td><td className="px-2 py-1 font-semibold">{r.name}</td>
-                <td className={`px-2 py-1 text-fs-12 ${r.bd ? '' : 'font-bold text-red-700'}`}>{nm(r.bd)}</td><td className="px-2 py-1 text-fs-12">{r.cat}</td>
+                <td className="lp-nopill px-2 py-1 text-fs-12">{r.inList ? nm(r.bd) : (
+                  <select value={r.bd || ''} onChange={(e) => pick1(r.code, e.target.value)} aria-label={`Department ${r.code}`} data-testid={`ar-d-${r.code}`}
+                    className="h-8 w-full rounded border px-1 text-fs-12 font-bold" style={{ minWidth: 170, background: r.bd ? (picks[r.code] ? '#EEF2FF' : '#ECFDF5') : '#FEF2F2', color: r.bd ? NAVY : '#991B1B', borderColor: r.bd ? '#CBD5E1' : '#FCA5A5' }}
+                    title={r.bd ? (picks[r.code] ? 'Placed here — save departments to keep it' : 'Placed from the sheet\'s DEPT · SUB-DEPT — not in the people list yet') : 'Not placed — choose the department'}>
+                    <option value="">Not placed — choose</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>)}</td><td className="px-2 py-1 text-fs-12">{r.cat}</td>
                 <td className="px-2 py-1 font-mono text-fs-12">{r.v?.[0] || ''}</td><td className="px-2 py-1 font-mono text-fs-12">{r.v?.[1] || ''}</td><td className="px-2 py-1 font-mono text-fs-12">{r.v?.[2] || ''}</td><td className="px-2 py-1 font-mono text-fs-12">{r.v?.[3] || ''}</td>
                 <td className="px-2 py-1"><select value={r.st} onChange={(e) => edit(r.code, { st: e.target.value })} aria-label={`Status ${r.code}`} data-testid={`ar-st-${r.code}`}
                   className="h-8 rounded border px-1 text-fs-12 font-bold" style={{ background: c ? c[0] : '#fff', color: c ? c[1] : '#64748B', borderColor: '#CBD5E1' }}>
@@ -268,7 +389,7 @@ export default function AttRegister({ people, depts, name }) {
                 <th className={`${th} text-right`} style={{ position: 'sticky', top: 0, zIndex: 2 }}>Month</th></tr></thead>
               <tbody>{[...MD.depts.entries()].sort((a, b) => ix(a[0]) - ix(b[0])).map(([bd, o]) => (
                 <tr key={bd || '-'} className={`border-b border-slate-100 hover:bg-slate-50 ${bd ? '' : 'text-red-700'}`}>
-                  <td className="whitespace-nowrap bg-white px-2 py-1 font-semibold" style={{ position: 'sticky', left: 0, zIndex: 1 }}>{nm(bd)}</td>
+                  <td className="lp-nopill whitespace-nowrap bg-white px-2 py-1 font-semibold" style={{ position: 'sticky', left: 0, zIndex: 1 }}>{nm(bd)}</td>
                   {dataDays.map((d) => <td key={d} onClick={() => { setDate(d); setFd(bd || '-'); setView('day'); }} className="cursor-pointer px-2 py-1 text-right font-mono">{o.days[d] ? fmt(o.days[d][metric]) : ''}</td>)}
                   <td className="px-2 py-1 text-right font-mono font-extrabold">{fmt(o.t[metric])}</td></tr>))}
                 <tr className="font-extrabold" style={{ background: '#F8FAFC' }}><td className="px-2 py-1" style={{ position: 'sticky', left: 0, background: '#F8FAFC' }}>Total</td>

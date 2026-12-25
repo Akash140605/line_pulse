@@ -297,7 +297,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
       {form && <PersonForm init={form} depts={depts} busy={busy} onClose={() => setForm(null)}
         onSave={async (f) => { if (!form.code && people[f.code] && !window.confirm(`${f.code} is already in the list (${people[f.code].name}). Overwrite?`)) return; if (await save([{ ...f, act: true }], `${form.code ? 'edit' : 'add'} ${f.code} ${f.name} → ${name[f.bd] || 'not placed'}`)) setForm(null); }} />}
 
-      {sub === 'register' && <AttRegister people={people} depts={depts} name={name} />}
+      {sub === 'register' && <AttRegister people={people} depts={depts} name={name} onSavePeople={save} />}
       {sub === 'cost' && <CostTab people={people} depts={depts} name={name} />}
       {sub === 'moves' && (
         <section className={card} data-testid="dp-moves">

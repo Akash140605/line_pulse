@@ -33,7 +33,7 @@ import { addDays } from '../utils/mainFilter';
 import { serverToday } from '../utils/serverTime';
 import ReworkImport from '../components/ReworkImport';
 import { useAuth } from '../components/AuthGate';
-import { oleDayLines, normEntry, pct, modelTimeOfHour, stationsFor, offLabels, hr1, okFrom, watchFrom, splitHourTarget, isNoRun, scanHourTargets } from '../utils/ole';
+import { isModelChange, oleDayLines, normEntry, pct, modelTimeOfHour, stationsFor, offLabels, hr1, okFrom, watchFrom, splitHourTarget, isNoRun, scanHourTargets } from '../utils/ole';
 import { isDismantleDefect } from '../utils/kpiStages';
 import { gridFromRows, gridEntries, gridProblems } from '../utils/reworkGrid';
 import { rcaSuggest } from '../utils/rcaBook';
@@ -864,7 +864,10 @@ const PART = {
  * Quality mode: rejection and rework rows (station, model, defect, pieces). Quick-reason chips, "Copy", "Save & next".
  * Empty rows are not saved; the part of the hour the other page fills is kept as it is.
  */
-function HourDialog({ vf = null, autoNo = false, L, r, date, reasons, prev, next, onClose, onSaved, nowMin = null, lastScanHour = null, inline = false, mode = 'loss', target = null, scans: given, scanFail: givenFail = false, onDirty = null, onManyHours = null, em = {}, dayCyc = null }) {
+function HourDialog({ vf = null, autoNo = false, L, r, date, reasons: reasons0, prev, next, onClose, onSaved, nowMin = null, lastScanHour = null, inline = false, mode = 'loss', target = null, scans: given, scanFail: givenFail = false, onDirty = null, onManyHours = null, em = {}, dayCyc = null }) {
+  // 25-12-2026 (plant: "model change agr koi breakdown me fill kare to aaye, isko performance loss me fill kiya jaye"): the model-change
+  // reasons of the loss list are in the Performance loss list too (first); written under Breakdown they still count as performance loss
+  const reasons = useMemo(() => { const R0 = reasons0 || {}; const perf = R0.perf || []; const mc = (R0.loss || []).filter((x) => isModelChange(x.reason) && !perf.some((y) => y.reason === x.reason)); return mc.length ? { ...R0, perf: [...mc, ...perf] } : R0; }, [reasons0]);
   const [fitRef, fitH] = useFitHeight(inline);   // 24-11-2026: the form fills the screen; only its middle scrolls
   const QM = mode === 'quality';
   const freeText = useFreeText();

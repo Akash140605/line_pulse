@@ -72,12 +72,12 @@ export default function ScanStationPage() {
   const loadToday = useCallback(async () => { try { setT(await api.scanStation({ line, what: 'today', day: serverToday() })); } catch { /* next time */ } }, [line]);
   useEffect(() => { setM(null); setModel(null); setSess(null); setPick(null); setCounts({ ok: 0, rej: 0 }); setBanner({ tone: 'info', text: 'Choose a model and press Enter.' }); loadModels(); loadToday(); }, [loadModels, loadToday]);
   // the last model of the line comes back
-  useEffect(() => { if (!M || model) return; const id = Number(lsGet(`lp.scan.model${line}`, 0)); const m = M.models.find((x) => x.mmId === id); if (m) { setPick(m.mmId); use(m); } }, [M]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!M || model) return; const id = Number(lsGet(`lp.scan.model${line}`, 0)); const m = (M.models || []).find((x) => x.mmId === id); if (m) { setPick(m.mmId); use(m); } }, [M]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = useMemo(() => {
     if (!M) return [];
     const k = q.trim().toLowerCase();
-    return M.models.filter((m) => (!co || String(m.companyId) === co) && (!k || m.model.toLowerCase().includes(k) || m.code.toLowerCase().includes(k)));
+    return (M.models || []).filter((m) => (!co || String(m.companyId) === co) && (!k || m.model.toLowerCase().includes(k) || m.code.toLowerCase().includes(k)));
   }, [M, co, q]);
 
   function use(m) {
@@ -130,8 +130,8 @@ export default function ScanStationPage() {
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [edit, model, loadModels, loadToday]);
 
-  const company = M?.companies.find((c) => String(c.companyId) === co);
-  const pickM = M?.models.find((m) => m.mmId === pick) || null;
+  const company = (M?.companies || []).find((c) => String(c.companyId) === co);
+  const pickM = (M?.models || []).find((m) => m.mmId === pick) || null;
   const rulesOf = model || pickM;
 
   return (
@@ -248,7 +248,7 @@ export default function ScanStationPage() {
 
       <div className="flex flex-wrap gap-x-4 border-t border-slate-300 px-3 py-1 text-fs-12 text-slate-600">
         <span>{station}</span><span style={{ color: online ? '#15803D' : '#B91C1C' }}>Line {line}: {online == null ? '…' : online ? 'online' : 'offline'}</span>
-        <span>{M ? `${M.models.length} models (${M.source})` : ''}</span><span>Saving to: TEST database ({M?.db || '…'})</span>
+        <span>{M ? `${(M.models || []).length} models (${M.source})` : ''}</span><span>Saving to: TEST database ({M?.db || '…'})</span>
         <span>TEST: scans are not counted by the dashboard. Duplicates are also checked against the line (read only). Nothing is written to the line database.</span>
       </div>
 

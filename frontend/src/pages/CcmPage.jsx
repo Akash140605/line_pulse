@@ -445,7 +445,7 @@ function ModelTab({ D, A, B, aName, bName, edit, models, partsById, matName, set
           {grps.length > 0 && cB.total > 0 && (
             <div className="mt-3" data-testid="ccm-groups"><b className="text-fs-13" style={{ color: NAVY }}>By group</b>
               <div className="mt-1 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
-                {grps.map(([gname, val]) => (
+                {grps.filter(([, val]) => val > 0.005).map(([gname, val]) => (
                   <div key={gname} className="border border-slate-200 px-2 py-1.5"><div className="flex justify-between text-fs-12"><span className="font-semibold">{gname}</span><span className="text-slate-500">{((val / cB.total) * 100).toFixed(1)}%</span></div>
                     <div className="font-mono text-fs-14 font-bold">{rs(val)}</div><div className="mt-1 h-1.5 bg-slate-100"><div className="h-1.5" style={{ width: `${Math.min(100, (val / cB.total) * 100)}%`, background: NAVY }} /></div></div>))}
               </div></div>)}

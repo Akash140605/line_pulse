@@ -484,7 +484,7 @@ export function isPerfLoss(x, stop = false) {
   if (isModelChange(x.reason)) return true;
   return !stop && !!x.model && CFG.lossIn !== 'avail';
 }
-export const freeModelChange = (i) => (i.kind === 'loss' || i.kind === 'stop') && isModelChange(i.reason) && i.value != null && Number(i.value) <= MODEL_CHANGE_FREE_MIN;
+export const freeModelChange = (i) => (i.kind === 'loss' || i.kind === 'stop' || i.kind === 'perf') && isModelChange(i.reason) && i.value != null && Number(i.value) <= MODEL_CHANGE_FREE_MIN;
 export const needsRca = (i) => i.kind !== 'stop' && !(i.date && i.date < RCA_FROM) && !freeModelChange(i);
 
 /**

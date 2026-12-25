@@ -54,7 +54,10 @@ describe('model change of 10 min or less: no RCA', () => {
     const mc = [{ date: '2026-12-17', byLine: { 1: { rows: [row(9, 10, [], [{ reason: 'Model Change', min: 8 }, { reason: 'Material short', min: 5 }])] } } }];
     expect(capaPoints({ days: mc, kind: 'idle', ids: ['1'] }).points.map((p) => p.reason)).toEqual(['Material short']);
     const mc2 = [{ date: '2026-12-17', byLine: { 1: { rows: [row(9, 10, [], [{ reason: 'Model change', min: 7 }]), row(10, 10, [], [{ reason: 'Model change', min: 6 }])] } } }];
-    expect(capaPoints({ days: mc2, kind: 'idle', ids: ['1'] }).points.map((p) => [p.reason, p.value])).toEqual([['Model change', 13]]);
+    // 25-12-2026: model change is a performance loss — on the Performance sheet, not idle time
+    expect(capaPoints({ days: mc, kind: 'perf', ids: ['1'] }).points.map((p) => p.reason)).toEqual([]);
+    expect(capaPoints({ days: mc2, kind: 'perf', ids: ['1'] }).points.map((p) => [p.reason, p.value])).toEqual([['Model change', 13]]);
+    expect(capaPoints({ days: mc2, kind: 'idle', ids: ['1'] }).points).toEqual([]);
     expect(needsRca({ date: '2026-12-17', kind: 'loss', reason: 'Model Change', value: 10 })).toBe(false);
     expect(needsRca({ date: '2026-12-17', kind: 'loss', reason: 'Model Change', value: 11 })).toBe(true);
   });

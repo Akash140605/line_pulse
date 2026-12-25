@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { Clock, Timer, AlertTriangle, Gauge as GaugeIcon, Target, Package, PackageX, CheckCircle2, RotateCcw, TrendingDown, Activity } from 'lucide-react';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, hm, okFrom, watchFrom, normEntry, planTargetOf, goodOf, oleConfig, inQtyOf } from '../utils/ole';
+import { isPerfLoss, oleRange, oleSum, hm, okFrom, watchFrom, normEntry, planTargetOf, goodOf, oleConfig, inQtyOf } from '../utils/ole';
 import { LINE_COLOR, nf, dmy, useOleLines, groupNameOf, useOleData, band, inkOf, plantOf, plantsText, companyOf, CompanyCell } from '../components/OleParts';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { useHeaderSlot } from './CleanDashboardPage';
@@ -344,6 +344,7 @@ function figures(R, IDS) {
       const e = r.e || normEntry(r.entry);
       for (const x of [...e.stops, ...e.losses]) {
         const min = Number(x.min) || 0; if (!min) continue;
+        if (isPerfLoss(x, e.stops.includes(x))) continue;   // 25-12-2026: model change is in Performance
         lr.stops += 1; stops += 1; lr.idle += min;
         const k = x.reason || 'Not given';
         lr.top.set(k, (lr.top.get(k) || 0) + min);

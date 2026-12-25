@@ -12,14 +12,14 @@ const HPR = { rate: 65, otFrom: '18:00', otX: 2 };
 const SHIFT = { start: '09:00', end: '21:00', lunchStart: '13:00', lunchEnd: '13:30', breaks: [] };
 const E = (losses = [], stops = [], rejects = [], note = '') => ({ losses, stops, rejects, rework: [], note, updatedBy: 'sup1', updatedAt: '2026-10-05 10:00:00' });
 const entries = {
-  '2026-10-05|1|9': E([{ reason: 'Motor Shortage', dept: 'Kitting Store', min: 20, model: 'WT70', part: 'Motor' }, { reason: 'Model Change', dept: 'Prod', min: 10 }], [], [], 'motor late'),
+  '2026-10-05|1|9': E([{ reason: 'Motor Shortage', dept: 'Kitting Store', min: 20, model: 'WT70', part: 'Motor' }, { reason: 'Productivity Issue', dept: 'Prod', min: 10 }], [], [], 'motor late'),
   '2026-10-05|1|18': E([{ reason: 'Motor Shortage', dept: 'Kitting Store', min: 15 }]),
   '2026-10-06|2|11': E([{ reason: 'Barcode / XML scan error', dept: 'IT', min: 40 }], [{ reason: 'Meeting / training', dept: 'Prod', min: 10 }], [{ reason: 'Scratch', dept: 'Moulding QA', qty: 3 }]),
-  '2026-10-12|3|10': E([{ reason: 'Model Change', dept: 'Production', min: 5 }]),   // old department name
+  '2026-10-12|3|10': E([{ reason: 'Productivity Issue', dept: 'Production', min: 5 }]),   // old department name
   '2026-09-28|1|9': E([{ reason: 'Motor Shortage', dept: 'Kitting Store', min: 30 }]),   // previous period
 };
 const setups = { '2026-10-05|1': { mp: 96 }, '2026-10-06|2': { mp: 100 } };
-const reasons = { loss: [{ reason: 'Model Change', dept: 'Prod', owner: 'Ajay Kumar' }, { reason: 'Motor Shortage', dept: 'Kitting Store', owner: 'Arvind Pandey' }], stop: [], reject: [], rework: [] };
+const reasons = { loss: [{ reason: 'Productivity Issue', dept: 'Prod', owner: 'Ajay Kumar' }, { reason: 'Motor Shortage', dept: 'Kitting Store', owner: 'Arvind Pandey' }], stop: [], reject: [], rework: [] };
 const rca = { '2026-10-05|1|loss|Motor Shortage': { status: 'closed', rootCause: 'Vendor late' }, '2026-10-06|2|loss|Barcode / XML scan error': { status: 'submitted' } };
 const facts = buildFacts({ entries, start: '2026-09-28', end: '2026-10-31', setups, rca, reasons, hpr: HPR });
 const oct = (fs) => fs.filter((f) => f.date >= '2026-10-01');
@@ -29,12 +29,12 @@ describe('facts', () => {
     const f = oct(facts);
     expect(f.map((x) => [x.date, x.line, x.hour, x.kind, x.reason, x.dept, x.value])).toEqual([
       ['2026-10-05', '1', 9, 'loss', 'Motor Shortage', 'Kitting Store', 20],
-      ['2026-10-05', '1', 9, 'loss', 'Model Change', 'Prod', 10],
+      ['2026-10-05', '1', 9, 'loss', 'Productivity Issue', 'Prod', 10],
       ['2026-10-05', '1', 18, 'loss', 'Motor Shortage', 'Kitting Store', 15],
       ['2026-10-06', '2', 11, 'loss', 'Barcode / XML scan error', 'IT', 40],
       ['2026-10-06', '2', 11, 'stop', 'Meeting / training', 'Prod', 10],
       ['2026-10-06', '2', 11, 'reject', 'Scratch', 'Moulding QA', 3],
-      ['2026-10-12', '3', 10, 'loss', 'Model Change', 'Prod', 5],
+      ['2026-10-12', '3', 10, 'loss', 'Productivity Issue', 'Prod', 5],
     ]);
     expect(f[0].owner).toBe('Arvind Pandey');
     expect(f[0].rs).toBe(65 * (20 / 60) * 96);
@@ -171,7 +171,7 @@ describe('production: lost time against the target (HPR way)', () => {
     const f = buildFacts({ entries: Object.fromEntries(Object.entries(entries).filter(([k]) => k.startsWith('2026-10-05|1'))), start: '2026-10-05', end: '2026-10-05', setups, hpr: HPR, lost: g.byHour });
     const lost9 = (60 / 187) * 37;
     expect(f.find((x) => x.reason === 'Motor Shortage' && x.hour === 9).hpr).toBeCloseTo(lost9 * (20 / 30), 6);
-    expect(f.find((x) => x.reason === 'Model Change').hpr).toBeCloseTo(lost9 * (10 / 30), 6);
+    expect(f.find((x) => x.reason === 'Productivity Issue').hpr).toBeCloseTo(lost9 * (10 / 30), 6);
     const nw = f.filter((x) => x.pseudo);
     expect(nw.map((x) => [x.hour, x.dept])).toEqual([[12, NOT_WRITTEN]]);
     expect(mv(nw[0], 'count')).toBe(0);
@@ -212,3 +212,10 @@ describe('RCA start day (23-11-2026)', () => {
   });
 });
 
+describe('model change is a performance loss in the drill (25-12-2026)', () => {
+  it('its own kind, under Performance loss and all time losses, not idle time', () => {
+    const ent = { '2026-10-05|1|9': { losses: [{ reason: 'Model Change', dept: 'Prod', min: 12 }, { reason: 'Motor Shortage', dept: 'Kitting Store', min: 8 }] } };
+    const f = buildFacts({ entries: ent, reasons: { loss: [], stop: [], reject: [], rework: [] } });
+    expect(f.map((x) => [x.reason, x.kind])).toEqual([['Model Change', 'perf'], ['Motor Shortage', 'loss']]);
+  });
+});

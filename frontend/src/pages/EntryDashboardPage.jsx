@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { Download, CheckCircle2, Clock, PencilLine, Sunrise } from 'lucide-react';
-import { oleDayLines, modelTimeOfHour } from '../utils/ole';
+import { isPerfLoss, oleDayLines, modelTimeOfHour } from '../utils/ole';
 import { lineDayStatus, sumStatus, pendingList, noLossHour, lostWhole } from '../utils/entryStatus';
 import { setEntryJump } from '../utils/entryJump';
 import { useAllLineSettings } from '../hooks/useLineSettings';
@@ -20,6 +20,8 @@ import { useSharedState } from '../utils/sharedFilter';
 const card = 'rounded-md border border-slate-300 bg-white shadow-sm';
 const TABS = [
   { k: 'loss', label: 'Loss', unit: 'min', num: 'min', what: 'Reason', color: '#DC2626' },
+  // 25-12-2026 (plant: "model change … performance loss me"): model change (and a model loss when the admin counts it in P) apart from Loss
+  { k: 'perf', label: 'Performance loss', unit: 'min', num: 'min', what: 'Reason', color: '#D97706' },
   { k: 'rej', label: 'Rejection', unit: 'qty', num: 'qty', what: 'Defect', color: '#F97316' },
   { k: 'rwk', label: 'Rework', unit: 'qty', num: 'qty', what: 'Defect', color: '#2563EB' },
 ];
@@ -30,15 +32,15 @@ const atTxt = (s) => (s ? `${dmy(String(s).slice(0, 10))} ${String(s).slice(11, 
 
 /** the entries of the period as flat rows, one per written row */
 function flatten(entries, ids) {
-  const out = { loss: [], rej: [], rwk: [] };
+  const out = { loss: [], perf: [], rej: [], rwk: [] };
   let hours = 0;
   for (const [key, e] of Object.entries(entries || {})) {
     const [date, line, hour] = key.split('|');
     if (!ids.includes(String(line))) continue;
     const base = { date, line: String(line), hour: Number(hour), by: e.updatedBy || '', at: e.updatedAt || '', note: e.note || '' };
     let any = false;
-    for (const x of e.stops || []) { out.loss.push({ ...base, kind: 'Planned stop', model: x.model || '', reason: x.reason || '', dept: x.dept || '', v: Number(x.min) || 0, part: '' }); any = true; }
-    for (const x of e.losses || []) { out.loss.push({ ...base, kind: 'Unplanned loss', model: x.model || '', reason: x.reason || '', dept: x.dept || '', v: Number(x.min) || 0, part: x.part || '' }); any = true; }
+    for (const x of e.stops || []) { out[isPerfLoss(x, true) ? 'perf' : 'loss'].push({ ...base, kind: 'Planned stop', model: x.model || '', reason: x.reason || '', dept: x.dept || '', v: Number(x.min) || 0, part: '' }); any = true; }
+    for (const x of e.losses || []) { out[isPerfLoss(x) ? 'perf' : 'loss'].push({ ...base, kind: 'Unplanned loss', model: x.model || '', reason: x.reason || '', dept: x.dept || '', v: Number(x.min) || 0, part: x.part || '' }); any = true; }
     for (const x of e.rejects || []) { out.rej.push({ ...base, station: x.station || '', model: x.model || '', reason: x.reason || '', dept: x.dept || '', v: Number(x.qty) || 0 }); any = true; }
     for (const x of e.rework || []) { out.rwk.push({ ...base, station: x.station || '', model: x.model || '', reason: x.reason || '', dept: x.dept || '', v: Number(x.qty) || 0 }); any = true; }
     if (any) hours += 1;
@@ -322,12 +324,12 @@ export default function EntryDashboardPage({ onOpen = null, canOpen = [] }) {
   const settings = useAllLineSettings(IDS);
   const F = useMemo(() => flatten(D.ent.entries, IDS), [D.ent.entries, IDS]);
   // 20-11-2026: no separate rejection any more — its tab and box show only when old rejection entries are in the period
-  const TB = TABS.filter((x) => x.k !== 'rej' || F.rej.length > 0);
+  const TB = TABS.filter((x) => (x.k !== 'rej' || F.rej.length > 0) && (x.k !== 'perf' || F.perf.length > 0));
   const tk = TB.some((x) => x.k === tab) ? tab : 'loss';
   const t = TB.find((x) => x.k === tk);
   const rows = F[tk];
   const total = (k) => F[k].reduce((a, r) => a + r.v, 0);
-  const last = [...F.loss, ...F.rej, ...F.rwk].reduce((b, r) => (r.at && (!b || r.at > b.at) ? r : b), null);
+  const last = [...F.loss, ...F.perf, ...F.rej, ...F.rwk].reduce((b, r) => (r.at && (!b || r.at > b.at) ? r : b), null);
   const kind = periodKind(range, today);
   const periodText = `${{ today: 'Today', yesterday: 'Yesterday', day: 'Day', week: 'Week', month: 'Month', range: 'Range' }[kind]} · ${range.start === range.end ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`}`;
   const group = groupNameOf(IDS);
@@ -335,13 +337,13 @@ export default function EntryDashboardPage({ onOpen = null, canOpen = [] }) {
   const excel = () => {
     const sheet = (x) => {
       const L = F[x.k];
-      const cols = x.k === 'loss'
+      const cols = x.unit === 'min'
         ? [['Date', 12], ['Line', 8], ['Hour', 9], ['Model', 24], ['Reason', 28], ['Department', 18], ['Minutes', 10], ['Part', 18], ['Note', 30], ['Entered by', 16], ['Entered at', 17]]
         : [['Date', 12], ['Line', 8], ['Hour', 9], ['Station', 16], ['Model', 24], ['Defect', 28], ['Department', 18], ['Qty', 10], ['Note', 30], ['Entered by', 16], ['Entered at', 17]];
       const head = cols.map(([h]) => ({ v: h, s: 'head' }));
       const body = L.map((r) => [{ v: dmy(r.date), s: 'center' }, { v: `Line ${r.line}`, s: 'center' }, { v: `${p2(r.hour)}-${p2(r.hour + 1)}`, s: 'center' },
-        ...(x.k === 'loss' ? [] : [{ v: r.station, s: 'text' }]), { v: r.model, s: 'textBold' }, { v: r.reason, s: 'text' }, { v: r.dept, s: 'text' }, { v: r.v, s: 'int' },
-        ...(x.k === 'loss' ? [{ v: r.part, s: 'text' }] : []), { v: r.note, s: 'text' }, { v: r.by || '', s: 'text' }, { v: r.at ? atTxt(r.at) : '', s: 'center' }]);   // 07-12-2026: who wrote it
+        ...(x.unit === 'min' ? [] : [{ v: r.station, s: 'text' }]), { v: r.model, s: 'textBold' }, { v: r.reason, s: 'text' }, { v: r.dept, s: 'text' }, { v: r.v, s: 'int' },
+        ...(x.unit === 'min' ? [{ v: r.part, s: 'text' }] : []), { v: r.note, s: 'text' }, { v: r.by || '', s: 'text' }, { v: r.at ? atTxt(r.at) : '', s: 'center' }]);   // 07-12-2026: who wrote it
       const tot = cols.map((c, i) => (i === 0 ? { v: 'Total', s: 'totalLabel' } : c[0] === 'Minutes' || c[0] === 'Qty' ? { v: total(x.k), s: 'totalInt' } : null));
       return { name: x.label, cols: cols.map(([, w]) => ({ width: w })), rows: [head, ...body, tot], freezeRow: 1, headerRow: 1 };
     };
@@ -369,15 +371,16 @@ export default function EntryDashboardPage({ onOpen = null, canOpen = [] }) {
 
       <section className={`${card} overflow-hidden`} aria-label="Entries of the period">
         <div className="flex flex-wrap items-center gap-2 bg-dixon-navy px-4 py-2.5 text-white">
-          <h2 className="lp-caps min-w-0 flex-1 text-fs-18 font-extrabold tracking-wide sm:text-fs-22" style={{ minWidth: 'min(100%, 260px)' }}>{group} · Loss{F.rej.length ? ', rejection' : ''} & rework entries</h2>
+          <h2 className="lp-caps min-w-0 flex-1 text-fs-18 font-extrabold tracking-wide sm:text-fs-22" style={{ minWidth: 'min(100%, 260px)' }}>{group} · Loss{F.perf.length ? ', performance loss' : ''}{F.rej.length ? ', rejection' : ''} & rework entries</h2>
           <span className="rounded border border-white/40 bg-white/10 px-3 py-1 text-fs-14 font-bold">{periodText}</span>
-          <button type="button" onClick={excel} disabled={!F.loss.length && !F.rej.length && !F.rwk.length}
+          <button type="button" onClick={excel} disabled={!F.loss.length && !F.perf.length && !F.rej.length && !F.rwk.length}
             className="inline-flex items-center gap-1.5 rounded border border-white/40 bg-white px-3 py-1 text-fs-14 font-bold text-dixon-navy hover:bg-blue-50 disabled:opacity-50"><Download size={15} aria-hidden />Excel</button>
         </div>
-        <div className={`grid grid-cols-2 gap-px bg-slate-200 ${F.rej.length ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
+        <div className="grid gap-px bg-slate-200" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
           <Kpi label="Loss" color={TABS[0].color} value={hrsTxt(total('loss'))} sub={ent(F.loss.length)} />
-          {F.rej.length > 0 && <Kpi label="Rejection" color={TABS[1].color} value={`${nf(total('rej'))} qty`} sub={ent(F.rej.length)} />}
-          <Kpi label="Rework" color={TABS[2].color} value={`${nf(total('rwk'))} qty`} sub={ent(F.rwk.length)} />
+          {F.perf.length > 0 && <Kpi label="Performance loss" color={TABS[1].color} value={hrsTxt(total('perf'))} sub={`${ent(F.perf.length)} · model change`} />}
+          {F.rej.length > 0 && <Kpi label="Rejection" color={TABS[2].color} value={`${nf(total('rej'))} qty`} sub={ent(F.rej.length)} />}
+          <Kpi label="Rework" color={TABS[3].color} value={`${nf(total('rwk'))} qty`} sub={ent(F.rwk.length)} />
           <Kpi label="Hours filled" value={nf(F.hours)} sub="hours with an entry" />
           <Kpi label="Last entry" value={last ? `${last.by || '—'}` : '—'} sub={last ? atTxt(last.at) : 'nothing written'} />
         </div>
@@ -405,7 +408,7 @@ export default function EntryDashboardPage({ onOpen = null, canOpen = [] }) {
             <table className="w-full text-fs-14" aria-label={`${t.label} entries table`}>
               <thead className="sticky top-0 z-10">
                 <tr className="bg-[#e3ecf8] text-left text-fs-12 text-dixon-navy">
-                  {['Date', 'Line', 'Hour', ...(tk === 'loss' ? [] : ['Station']), 'Model', t.what, 'Department', tk === 'loss' ? 'Minutes' : 'Qty', 'Entered by'].map((h) => (
+                  {['Date', 'Line', 'Hour', ...(t.unit === 'min' ? [] : ['Station']), 'Model', t.what, 'Department', t.unit === 'min' ? 'Minutes' : 'Qty', 'Entered by'].map((h) => (
                     <th key={h} className={`whitespace-nowrap border-b border-slate-300 px-3 py-2 font-extrabold ${h === 'Minutes' || h === 'Qty' ? 'text-right' : ''}`}>{h}</th>
                   ))}
                 </tr>
@@ -416,11 +419,11 @@ export default function EntryDashboardPage({ onOpen = null, canOpen = [] }) {
                     <td className="whitespace-nowrap px-3 py-1.5 font-mono">{dmy(r.date)}</td>
                     <td className="whitespace-nowrap px-3 font-bold">Line {r.line}</td>
                     <td className="whitespace-nowrap px-3 font-mono">{p2(r.hour)}–{p2(r.hour + 1)}</td>
-                    {tk !== 'loss' && <td className="whitespace-nowrap px-3">{r.station || '—'}</td>}
+                    {t.unit !== 'min' && <td className="whitespace-nowrap px-3">{r.station || '—'}</td>}
                     <td className="px-3 font-mono font-semibold">{r.model || '—'}</td>
                     <td className="px-3 font-semibold text-slate-900">{r.reason || '—'}{r.part && <span className="block text-fs-12 font-normal text-slate-500">Part: {r.part}</span>}{r.note && <span className="block text-fs-12 font-normal text-slate-500">Note: {r.note}</span>}</td>
                     <td className="px-3">{r.dept || '—'}</td>
-                    <td className="whitespace-nowrap px-3 text-right font-mono font-extrabold tabular-nums">{tk === 'loss' ? `${nf(r.v)}′` : nf(r.v)}</td>
+                    <td className="whitespace-nowrap px-3 text-right font-mono font-extrabold tabular-nums">{t.unit === 'min' ? `${nf(r.v)}′` : nf(r.v)}</td>
                     {/* 07-12-2026: who wrote the hour, and when */}
                     <td className="whitespace-nowrap px-3" data-testid="ed-by"><span className="font-semibold text-slate-900">{r.by || '—'}</span>{r.at && <span className="block font-mono text-fs-12 text-slate-500">{atTxt(r.at)}</span>}</td>
                   </tr>
@@ -428,8 +431,8 @@ export default function EntryDashboardPage({ onOpen = null, canOpen = [] }) {
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-slate-300 bg-slate-50 font-bold">
-                  <td className="px-3 py-2" colSpan={tk === 'loss' ? 6 : 7}>Total · {ent(rows.length)}</td>
-                  <td className="whitespace-nowrap px-3 text-right font-mono">{tk === 'loss' ? hrsTxt(total(tk)) : nf(total(tk))}</td>
+                  <td className="px-3 py-2" colSpan={t.unit === 'min' ? 6 : 7}>Total · {ent(rows.length)}</td>
+                  <td className="whitespace-nowrap px-3 text-right font-mono">{t.unit === 'min' ? hrsTxt(total(tk)) : nf(total(tk))}</td>
                   <td />
                 </tr>
               </tfoot>

@@ -14,7 +14,7 @@
  *          an hour that is short and has no reason gives a "Reason not written" row. Needs the production of the lines.
  *   count  number of entered rows
  */
-import { normEntry, RCA_FROM } from './ole';
+import { isPerfLoss, normEntry, RCA_FROM } from './ole';
 import { lossRs, deptName } from './lossan';
 import { hprHours } from './hpr';
 import { shiftOfDay, closeAtLastScan, SHIFT_PLANT } from './shift';
@@ -31,13 +31,14 @@ export const addDays = (ds, n) => { const d = parse(ds); d.setDate(d.getDate() +
 export const daysIn = (a, b) => Math.round((parse(b) - parse(a)) / 86400000) + 1;
 
 export const NOT_WRITTEN = 'Reason not written';
-export const KIND_LABEL = { loss: 'Idle time', stop: 'Idle time', reject: 'Rejection', rework: 'Rework', unwritten: NOT_WRITTEN };
+export const KIND_LABEL = { loss: 'Idle time', stop: 'Idle time', perf: 'Performance loss', reject: 'Rejection', rework: 'Rework', unwritten: NOT_WRITTEN };
 const TIME_KINDS = ['loss', 'stop'];
 
 /** What to analyse: the loss types of the page. `unit` of value; `kinds` of the facts it takes. */
 export const TYPES = [
   { id: 'loss', label: 'Idle time', unit: 'min', kinds: ['loss', 'stop'] },   // rows saved as planned stops are idle time too
-  { id: 'time', label: 'All time losses', unit: 'min', kinds: ['loss', 'stop', 'unwritten'] },
+  { id: 'perf', label: 'Performance loss', unit: 'min', kinds: ['perf'] },   // 25-12-2026: model change (and model loss when counted in P)
+  { id: 'time', label: 'All time losses', unit: 'min', kinds: ['loss', 'stop', 'perf', 'unwritten'] },
   { id: 'reject', label: 'Rejection', unit: 'qty', kinds: ['reject'] },
   { id: 'rework', label: 'Rework', unit: 'qty', kinds: ['rework'] },
 ];
@@ -99,10 +100,11 @@ export function buildFacts({ entries = {}, start = '', end = '', ids = null, set
         const value = Number(x[num]) || 0;
         if (value <= 0) continue;
         const reason = tidy(x.reason) || 'Not given';
-        const rk = `${date}|${line}|${kind}|${reason}`;
+        const rk = `${date}|${line}|${kind}|${reason}`;   // the RCA key keeps the row's saved kind
+        const kindShown = (kind === 'loss' || kind === 'stop') && isPerfLoss(x, kind === 'stop') ? 'perf' : kind;
         const rec = rca?.[rk] || null;
         const f = {
-          id: `${key}|${kind}|${n++}`, date, line: String(line), hour, kind, unit: num === 'min' ? 'min' : 'qty',
+          id: `${key}|${kind}|${n++}`, date, line: String(line), hour, kind: kindShown, unit: num === 'min' ? 'min' : 'qty',
           reason, dept: deptOfRow(x, kind, deptName), owner: tidy(x.owner) || ownerOfReason(kind, reason), model: tidy(x.model), part: tidy(x.part),
           station: tidy(x.station), cat: x.cat || '', brand: tidy(x.brand), cause: tidy(x.cause), action: tidy(x.action), dismantle: Number(x.dismantle) || 0, value, mp: mp == null || mp === '' ? null : Number(mp),
           rs: num === 'min' ? lossRs(value, mp, hour, hpr) : null, hpr: null,

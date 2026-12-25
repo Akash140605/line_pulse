@@ -3,7 +3,7 @@
  * Daily CAPA dashboard count the same points). kind 'rework': rework + rejection (pcs) · 'idle': loss + stop minutes ·
  * 'perf': performance loss minutes (loss rows of type perf, 22-12-2026).
  */
-import { normEntry, freeModelChange } from './ole';
+import { isPerfLoss, normEntry, freeModelChange } from './ole';
 import { deptName } from './lossan';
 import { deptOfRow } from './deptRules';
 
@@ -16,9 +16,10 @@ export function topOf(rows, kind, limit = TOP) {
   for (const r of rows || []) {
     const e = r.e || normEntry(r.entry);
     // 22-12-2026 (plant: "Performance loss ka bhi daily capa bna do"): a loss row of type 'perf' is its own sheet, not idle time
-    const isPerf = (x) => x?.type === 'perf';
-    const lists = kind === 'perf' ? [[(e.losses || []).filter(isPerf), 'perf', 'min']]
-      : kind === 'idle' ? [[(e.losses || []).filter((x) => !isPerf(x)), 'loss', 'min'], [e.stops, 'stop', 'min']] : [[e.rework, 'rework', 'qty'], [e.rejects, 'reject', 'qty']];   // idle time = stoppage + loss minutes (as the Availability pages)
+    // 25-12-2026: a model change (loss or planned stop) is on the performance sheet too, not idle time
+    const isPerf = (x) => x?.type === 'perf' || isPerfLoss(x);
+    const lists = kind === 'perf' ? [[[...(e.losses || []).filter(isPerf), ...(e.stops || []).filter((x) => isPerfLoss(x, true))], 'perf', 'min']]
+      : kind === 'idle' ? [[(e.losses || []).filter((x) => !isPerf(x)), 'loss', 'min'], [(e.stops || []).filter((x) => !isPerfLoss(x, true)), 'stop', 'min']] : [[e.rework, 'rework', 'qty'], [e.rejects, 'reject', 'qty']];   // idle time = stoppage + loss minutes (as the Availability pages)
     for (const [list, k, num] of lists) {
       for (const x of list || []) {
         const v = Number(x[num]) || 0; if (!(v > 0)) continue;

@@ -11,6 +11,9 @@
  *          kind mould: wt g × (1 + scrap %) of material mat at its ₹/kg + proc ₹ a piece (moulding conversion)
  *          kind bop  : bought out — price in cur (INR / USD …) × fx (+ proc ₹ a piece: freight, duty …)
  *          kind other: price ₹ a piece
+ *          (bop / other: + loss % (attrition) + adder % (freight, duty, sourcing) on the price)
+ *          kind assy : a sub-assembly (a PCBA …) — sub [{part, qty}] + smt, tht, test ₹ a piece (+ proc)
+ *   ohd    price build-up % — matOh, mfgOh, sga, profit, freight
  *   boms   {model id of the Model master: {rows: [{part, qty}], extra: ₹ a set, note}}
  *   vers   rate versions — the rates and part prices kept on a day [{id, name, at, by, mats:{id:rate}, fx:{}, parts:{id:{...}}}]
  *          the comparison takes two of them (or now) and splits the change of every model by material, currency and part
@@ -29,7 +32,8 @@ require_once __DIR__ . '/../lib/clock.php';
 $body = store_begin();
 $who = (string)($me['user'] ?? 'admin');
 $now = ems_now();
-const CCM_DEF = ['mats' => [], 'fx' => [], 'parts' => [], 'boms' => [], 'vers' => [], 'log' => []];
+const CCM_DEF = ['mats' => [], 'fx' => [], 'parts' => [], 'boms' => [], 'ohd' => [], 'vers' => [], 'log' => []];
+const CCM_SNAP = ['price', 'cur', 'proc', 'wt', 'scrap', 'mat', 'loss', 'adder', 'smt', 'tht', 'test'];
 
 function ccm_t($v, int $max): string { return mb_substr(trim(preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)$v) ?? ''), 0, $max); }
 function ccm_n($v, float $max = 10000000): float { return is_numeric($v) && (float)$v >= 0 && (float)$v <= $max ? round((float)$v, 4) : 0.0; }
@@ -49,13 +53,24 @@ function ccm_clean(array $in): array
     $parts = [];
     foreach (array_slice((array)($in['parts'] ?? []), 0, 5000) as $p) {
         if (!is_array($p)) continue; $name = ccm_t($p['name'] ?? '', 80); if ($name === '') continue;
-        $kind = in_array($p['kind'] ?? '', ['mould', 'bop', 'other'], true) ? $p['kind'] : 'other';
+        $kind = in_array($p['kind'] ?? '', ['mould', 'bop', 'other', 'assy'], true) ? $p['kind'] : 'other';
         $parts[] = ['id' => ccm_id($p['id'] ?? ''), 'code' => ccm_t($p['code'] ?? '', 40), 'name' => $name, 'kind' => $kind,
             'mat' => in_array((string)($p['mat'] ?? ''), $mid, true) ? (string)$p['mat'] : '', 'wt' => ccm_n($p['wt'] ?? 0, 100000),
             'scrap' => ccm_n($p['scrap'] ?? 0, 100), 'proc' => ccm_n($p['proc'] ?? 0, 1000000), 'price' => ccm_n($p['price'] ?? 0, 10000000),
-            'cur' => ccm_cur($p['cur'] ?? 'INR'), 'note' => ccm_t($p['note'] ?? '', 120)];
+            'cur' => ccm_cur($p['cur'] ?? 'INR'), 'note' => ccm_t($p['note'] ?? '', 120),
+            'loss' => ccm_n($p['loss'] ?? 0, 100), 'adder' => ccm_n($p['adder'] ?? 0, 300),
+            'smt' => ccm_n($p['smt'] ?? 0, 1000000), 'tht' => ccm_n($p['tht'] ?? 0, 1000000), 'test' => ccm_n($p['test'] ?? 0, 1000000), 'sub' => is_array($p['sub'] ?? null) ? $p['sub'] : []];
     }
     $pid = array_flip(array_column($parts, 'id'));
+    foreach ($parts as &$p) {   // a sub-assembly's parts: only parts of the list, never itself
+        $sub = [];
+        if ($p['kind'] === 'assy') foreach (array_slice($p['sub'], 0, 400) as $r) {
+            if (!is_array($r) || !isset($pid[(string)($r['part'] ?? '')]) || (string)$r['part'] === $p['id']) continue;
+            $q = ccm_n($r['qty'] ?? 0, 100000); if ($q > 0) $sub[] = ['part' => (string)$r['part'], 'qty' => $q];
+        }
+        $p['sub'] = $sub;
+    }
+    unset($p);
     $boms = [];
     foreach ((array)($in['boms'] ?? []) as $k => $b) {
         if (!is_array($b) || count($boms) >= 3000 || !preg_match('/^[A-Za-z0-9_-]{1,40}$/', (string)$k)) continue;
@@ -68,10 +83,12 @@ function ccm_clean(array $in): array
         $extra = ccm_n($b['extra'] ?? 0, 1000000);
         if ($rows || $extra > 0) $boms[(string)$k] = ['rows' => $rows, 'extra' => $extra, 'note' => ccm_t($b['note'] ?? '', 120)];
     }
-    return ['mats' => $mats, 'fx' => $fx, 'parts' => $parts, 'boms' => (object)$boms];
+    $ohd = [];
+    foreach (['matOh', 'mfgOh', 'sga', 'profit', 'freight'] as $k) $ohd[$k] = ccm_n(($in['ohd'] ?? [])[$k] ?? 0, 500);
+    return ['mats' => $mats, 'fx' => (object)$fx, 'parts' => $parts, 'boms' => (object)$boms, 'ohd' => $ohd];
 }
 
-function ccm_doc(array $d): array { $d += CCM_DEF; if (is_array($d['boms']) && !$d['boms']) $d['boms'] = (object)[]; return $d; }
+function ccm_doc(array $d): array { $d += CCM_DEF; foreach (['boms', 'fx', 'ohd'] as $k) if (is_array($d[$k]) && !$d[$k]) $d[$k] = (object)[]; return $d; }
 $send = function (array $d) { echo json_encode(['ok' => true, 'doc' => ccm_doc($d)], JSON_UNESCAPED_UNICODE); exit; };
 $log = function (array $d, string $what) use ($who, $now) { $l = (array)($d['log'] ?? []); array_unshift($l, ['at' => $now, 'by' => $who, 'what' => mb_substr($what, 0, 160)]); $d['log'] = array_slice($l, 0, 60); return $d; };
 
@@ -90,7 +107,7 @@ if ($act === 'version') {
         $v = ['id' => 'v' . bin2hex(random_bytes(4)), 'name' => $name, 'at' => $now, 'by' => $who,
               'mats' => (object)array_column((array)$d['mats'], 'rate', 'id'), 'fx' => (object)(array)$d['fx'], 'parts' => (object)[]];
         $pp = [];
-        foreach ((array)$d['parts'] as $p) $pp[$p['id']] = ['price' => $p['price'], 'cur' => $p['cur'], 'proc' => $p['proc'], 'wt' => $p['wt'], 'scrap' => $p['scrap'], 'mat' => $p['mat']];
+        foreach ((array)$d['parts'] as $p) { $x = []; foreach (CCM_SNAP as $k) if (array_key_exists($k, $p)) $x[$k] = $p[$k]; $pp[$p['id']] = $x; }
         $v['parts'] = (object)$pp;
         $l = (array)$d['vers']; $l[] = $v; $d['vers'] = array_slice($l, -60);
         return $log($d, "rate version \"$name\" kept");

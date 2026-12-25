@@ -49,3 +49,45 @@ describe('CCM cost', () => {
     expect(r.bad.length).toBe(1);
   });
 });
+
+import { fromCostingWorkbook, buildUp } from '../src/utils/ccm';
+describe('CCM sub-assembly (PCBA) and the PCB workbooks', () => {
+  const parts = [
+    { id: 'pcb', name: 'PCB', kind: 'other', price: 195 },
+    { id: 'mcu', name: 'MCU', kind: 'bop', price: 6, cur: 'USD', loss: 0.5, adder: 5 },
+    { id: 'pcba', name: 'PCBA', kind: 'assy', sub: [{ part: 'pcb', qty: 1 }, { part: 'mcu', qty: 2 }], smt: 100, tht: 20, test: 10 },
+    { id: 'tub', name: 'Tub', kind: 'mould', mat: 'pp', wt: 1000, scrap: 0 },
+  ];
+  const d2 = { mats: [{ id: 'pp', name: 'PP', rate: 100 }], fx: { USD: 85 }, parts };
+  const by = Object.fromEntries(parts.map((p) => [p.id, p]));
+  it('a sub-assembly: components × qty + SMT + THT + test', () => {
+    const c = partCost(parts[2], ratesNow(d2), by);
+    expect(c.bop).toBeCloseTo(195 + 2 * 6 * 85 * 1.055); expect(c.conv).toBe(130);
+    expect(c.byCur.USD).toBeCloseTo(2 * 6 * 85 * 1.055);
+  });
+  it('its change splits into the component drivers', () => {
+    const A = ratesOf({ id: 'v', name: 'v', fx: { USD: 80 }, parts: { mcu: { price: 5.5, adder: 3 }, pcba: { smt: 90 } } }, d2);
+    const v = variance({ rows: [{ part: 'pcba', qty: 1 }, { part: 'tub', qty: 1 }] }, by, A, ratesNow(d2), { pp: 'PP' });
+    expect(v.drivers.reduce((t, x) => t + x.v, 0)).toBeCloseTo(v.d);
+    expect(v.drivers.find((x) => x.key === 'proc').v).toBeCloseTo(10);
+  });
+  it('price build-up', () => {
+    const b = buildUp({ rm: 100, bop: 100, proc: 50, conv: 50, extra: 0 }, { matOh: 2, mfgOh: 10, sga: 5, profit: 8, freight: 1 });
+    expect(b.mat).toBe(200); expect(b.matOh).toBe(4); expect(b.mfgOh).toBe(10);
+    expect(b.exw).toBeCloseTo((314 * 1.05) * 1.08); expect(b.price).toBeCloseTo(b.exw * 1.01);
+  });
+  it('a PCBA workbook BOM sheet', () => {
+    const sheets = [
+      { name: '03 Costing Summary', rows: [['2  Components - price x quantity', '1000'], ['3  Component attrition & overage', '5'], ['4  Inbound freight, duty & sourcing premium', '30'], ['6  SMT line (print, place, reflow, AOI)', '90'], ['9  THT, selective / wave', '20'], ['10  Test, programming & inspection', '10']] },
+      { name: '04 Assembly Specification', rows: [['Assembly part number', 'PCBA-1'], ['Description', 'Control PCBA']] },
+      { name: '05 Commercial Inputs', rows: [['Currency', 'Rate to costing currency'], ['INR', '1'], ['USD', '84.5']] },
+      { name: '06 BOM Costing', rows: [['Line', 'Designators', 'Description', 'Manufacturer part no.', 'Category', 'Mount', 'Package class', 'Qty / board', 'Pins', 'Unit price (quote ccy)', 'Price ccy', 'Price source', 'Loss % override'],
+        ['1', 'U1', 'MCU', 'MCU-1', 'IC', 'SMT', 'QFP', '1', '100', '6.2', 'USD', 'Distributor', ''], ['2', 'R', 'Resistors', 'R-0402', 'Passive', 'SMT', '0402', '80', '2', '0.12', 'INR', 'Distributor', '0.02']] },
+    ];
+    const r = fromCostingWorkbook(sheets);
+    expect(r.kind).toBe('pcba'); expect(r.assy.code).toBe('PCBA-1'); expect(r.fx.USD).toBe(84.5);
+    expect(r.parts.map((p) => [p.code, p.cur, p.loss])).toEqual([['MCU-1', 'USD', 0.5], ['R-0402', 'INR', 2]]);
+    expect(r.sub).toEqual([{ code: 'MCU-1', qty: 1 }, { code: 'R-0402', qty: 80 }]);
+    expect(r.conv).toEqual({ smt: 90, tht: 20, test: 10, proc: 0 }); expect(r.adder).toBe(3);
+  });
+});

@@ -40,7 +40,11 @@ export default function HvirPage() {
   const [d, setD] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [view, setView] = useState('tests');   // tests = one column per test (value + result) · raw = every DB column
+  const [view, setView] = useState('tests');
+  // 25-12-2026 (plant: "isme unique data kyu nhi aa rha"): the tester keeps one row a panel and writes every retest over it; our
+  // copy keeps each test, so a panel tested 6 times is 6 rows. Unique = the last test of each panel (line + code), with how many tests
+  const [uniq, setUniq] = useState(() => { try { return localStorage.getItem('hvirUniq') !== '0'; } catch { return true; } });
+  const pickUniq = (v) => { setUniq(v); try { localStorage.setItem('hvirUniq', v ? '1' : '0'); } catch { /* private */ } };   // tests = one column per test (value + result) · raw = every DB column
   const [auto, setAuto] = useState(true);
   // 11-12-2026 (plant: "timing, fail analysis, live TV screen — tab bna dena"): the page's tabs
   const [tab, setTab] = useState('overview');
@@ -81,6 +85,14 @@ export default function HvirPage() {
   const cols = d?.cols || [];
   const shownCols = cols;
   const ci = useMemo(() => Object.fromEntries(cols.map((c, i) => [c, i])), [cols]);
+  const U = useMemo(() => {
+    const times = new Map(); const out = [];
+    const key = (r) => `${String(r[ci.AssyLine] ?? '').trim()}|${String(r[ci.PanelCode] ?? '').trim()}`;
+    for (const r of rows) { const k = key(r); const t = times.get(k); if (t) { t.n += 1; if (isFail(r[ci.FinalResult])) t.fail += 1; t.first = r[ci.TestDateTime]; continue; } times.set(k, { n: 1, fail: isFail(r[ci.FinalResult]) ? 1 : 0, first: r[ci.TestDateTime] }); out.push(r); }
+    return { rows: out, times, key };
+  }, [rows, ci]);
+  const tRows = uniq ? U.rows : rows;
+  const nRetest = rows.length - U.rows.length;
   // 11-12-2026: retests and panels need the tester's own serial; with the model-only code (auto serial) a retest cannot be told apart
   const realSerial = useMemo(() => ci.PanelCode != null && rows.some((r) => parseHvirCode(r[ci.PanelCode]).ok), [rows, ci]);
   const lines = useMemo(() => [...new Set([...(d?.lastByLine || []), ...(S?.byLine || [])].map((x) => String(x.k)).filter((x) => x && x !== 'null'))].sort(), [S, d]);
@@ -270,20 +282,23 @@ export default function HvirPage() {
         <div className={`${card} flex flex-col gap-2 p-3`}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-fs-13">
             <b className="whitespace-nowrap text-[#1F3864]">Tests{f.all ? ' · all dates' : ''}</b>
-            <span className="text-slate-500">{nf(rows.length)} shown{S && S.total > rows.length ? ` of ${nf(S.total)} (newest first — narrow the dates for all)` : ''}</span>
+            <span className="text-slate-500">{uniq ? <>{nf(U.rows.length)} unique panels · {nf(rows.length)} tests{nRetest > 0 ? ` (${nf(nRetest)} retests)` : ''}</> : `${nf(rows.length)} tests`} shown{S && S.total > rows.length ? ` of ${nf(S.total)} (newest first — narrow the dates for all)` : ''}</span>
+            <span className="inline-flex shrink-0 overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Rows">
+              {[[true, 'Unique panels'], [false, 'Every test']].map(([k, l]) => <button key={l} type="button" aria-pressed={uniq === k} onClick={() => pickUniq(k)} data-testid={`hvir-uniq-${k ? 'on' : 'off'}`} className={`h-7 whitespace-nowrap px-2.5 text-fs-12 font-bold ${uniq === k ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700'}`}>{l}</button>)}
+            </span>
             <span className="ml-auto inline-flex shrink-0 overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Table view">
               {[['tests', 'By test'], ['raw', 'All DB columns']].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={`h-7 whitespace-nowrap px-2.5 text-fs-12 font-bold ${view === k ? 'bg-slate-700 text-white' : 'bg-white text-slate-700'}`}>{l}</button>)}
             </span>
           </div>
-          {view === 'tests' ? <TestTable rows={rows} ci={ci} busy={busy} serialOn={serialOn} /> : (
+          {view === 'tests' ? <TestTable rows={tRows} ci={ci} busy={busy} serialOn={serialOn} U={uniq ? U : null} /> : (
           <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 600 }}>
             <table className="w-full border-collapse text-fs-13" aria-label="HVIR tests">
               <thead><tr>{shownCols.map((c) => <th key={c} className="whitespace-nowrap border-b border-slate-300 bg-[#EEF2F8] px-2 py-1.5 text-left text-fs-12 font-extrabold text-[#1F3864]" style={{ position: 'sticky', top: 0 }}>{c}</th>)}</tr></thead>
               <tbody>
-                {rows.slice(0, 2000).map((r, i) => (
+                {tRows.slice(0, 2000).map((r, i) => (
                   <tr key={i} className={`border-b border-slate-100 ${isFail(r[ci.FinalResult]) ? 'bg-red-50/60' : i % 2 ? 'bg-slate-50/60' : ''}`}>
                     {shownCols.map((c) => { const v = r[ci[c]]; return (
-                      <td key={c} className={`whitespace-nowrap px-2 py-1 ${/Result$/.test(c) ? (isFail(v) ? 'font-extrabold text-red-700' : isPass(v) ? 'font-bold text-emerald-700' : '') : c === 'PanelCode' ? 'font-mono text-fs-12 font-semibold' : ''}`}>{fmt(v)}</td>); })}
+                      <td key={c} className={`whitespace-nowrap px-2 py-1 ${/Result$/.test(c) ? (isFail(v) ? 'font-extrabold text-red-700' : isPass(v) ? 'font-bold text-emerald-700' : '') : c === 'PanelCode' ? 'font-mono text-fs-12 font-semibold' : ''}`}>{fmt(v)}{c === 'PanelCode' && uniq && <TimesBadge t={U.times.get(U.key(r))} />}</td>); })}
                   </tr>
                 ))}
                 {!rows.length && <tr><td colSpan={shownCols.length || 1} className="px-3 py-3 text-slate-500">{busy ? 'Reading the HVIR database…' : 'No test in these filters.'}</td></tr>}
@@ -300,7 +315,13 @@ export default function HvirPage() {
 }
 
 /** one column per test: its reading and its Pass / Fail, the panel's final result first */
-function TestTable({ rows, ci, busy, serialOn }) {
+/** how many times a panel was tested (unique view) */
+function TimesBadge({ t }) {
+  if (!t || t.n < 2) return null;
+  return <span className="ml-1.5 px-1 text-[11px] font-extrabold" style={{ background: t.fail ? '#FEE2E2' : '#FEF3C7', color: t.fail ? '#991B1B' : '#92400E' }} title={`Tested ${t.n} times${t.fail ? ` (${t.fail} failed)` : ''} — first ${fmt(t.first)}`} data-testid="hvir-times">×{t.n}</span>;
+}
+
+function TestTable({ rows, ci, busy, serialOn, U }) {
   const get = (r, c) => (ci[c] == null ? null : r[ci[c]]);
   const chipOf = (v) => (isFail(v) ? <span className="rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-extrabold text-white">FAIL</span> : isPass(v) ? <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-800">Pass</span> : <span className="text-slate-400">—</span>);
   const cell = (r, vals, res) => (
@@ -317,7 +338,7 @@ function TestTable({ rows, ci, busy, serialOn }) {
           {rows.slice(0, 2000).map((r, i) => (
             <tr key={i} className={`border-b border-slate-100 ${i % 2 ? 'bg-slate-50/60' : ''}`}>
               <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{fmt(get(r, 'TestDateTime')).replace(/^(\d{4})-(\d{2})-(\d{2}) /, '$3-$2-$1 ')}</td>
-              <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12 font-semibold">{fmt(get(r, 'PanelCode'))}</td>
+              <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12 font-semibold">{fmt(get(r, 'PanelCode'))}{U && <TimesBadge t={U.times.get(U.key(r))} />}</td>
               {serialOn && (() => { const p0 = hvirSerialOf(get(r, 'PanelCode'), get(r, 'AssyLine'), fmt(get(r, 'TestDateTime')), get(r, 'SerialNo') ?? get(r, 'AutoSerialNo'))   /* 12-12-2026: the serial stored in our copy first */; const p = get(r, 'ModelName') ? { ...p0, model: get(r, 'ModelName'), full: get(r, 'FullCode') || p0.full } : p0   /* 12-12-2026: the model of a barcode (our copy) */; return (<>
                 <td className="whitespace-nowrap px-2 py-1 font-semibold">{p.model}</td>
                 <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{p.ok ? <span title={`line ${p.line} · ${p.date}`}>{p.serial} <span className="text-slate-500">· {p.date}</span></span>

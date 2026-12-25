@@ -404,7 +404,12 @@ export const api = {
   budget: () => get('budget.php', {}, { noCache: true }),   // 16-12-2026: Budget & Expenses (admin)
   budgetPost: (body) => post('budget.php', {}, body),
   budgetDepts: (month) => get('budget.php', { depts: month }, { noCache: true }),   // 16-12-2026: departments of the month (no money)
-  budgetPeople: () => get('budget.php', { people: 1 }, { noCache: true }),   // 24-12-2026: the people of every budget department
+  budgetPeople: () => get('budget.php', { people: 1 }, { noCache: true }),
+  // 25-12-2026: CCM — material cost of the models (admin)
+  ccm: () => get('ccm.php', {}, { noCache: true }),
+  saveCcm: (doc, what) => post('ccm.php', {}, { action: 'save', doc, what }),
+  ccmVersion: (name) => post('ccm.php', {}, { action: 'version', name }),
+  ccmDelVersion: (id) => post('ccm.php', {}, { action: 'delversion', id }),   // 24-12-2026: the people of every budget department
   budgetEntries: (from, to) => get('budget.php', { entries: 1, from, to }, { noCache: true }),
   budgetAtt: (month) => get('budget.php', { att: month }, { noCache: true }),   // 19-12-2026: the attendance sheet of a month (head counts)
   budgetAttSave: (month, att, file, persons, pdates) => post('budget.php', {}, { action: 'att', month, att, file, persons, pdates }),

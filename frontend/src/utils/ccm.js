@@ -213,3 +213,66 @@ export function fromCostingWorkbook(sheets) {
   }
   return { kind: null, note: 'Not a PCB / PCBA costing workbook (no "BOM Costing" or "Board Specification" sheet).' };
 }
+
+/* ── 25-12-2026 (plant: "isko or upgrade kro SAWM ke according"): the semi-automatic washing machine ── */
+export const GROUPS = ['Plastic parts', 'Motors', 'Electricals', 'Mechanical / drive', 'Glass', 'PCBA / electronics', 'Packing', 'Hardware', 'Other'];
+/** the cost group of a part: its own, else by its type */
+export const grpOf = (p) => p?.grp || (p?.kind === 'mould' ? 'Plastic parts' : p?.kind === 'assy' ? 'PCBA / electronics' : 'Other');
+/** a model's cost by group (top-level rows) → [[group, ₹]] largest first */
+export function byGroup(bom, by, R) {
+  const g = {};
+  for (const r of bom?.rows || []) { const p = by[r.part]; if (!p) continue; const c = partCost(p, R, by); g[grpOf(p)] = (g[grpOf(p)] || 0) + c.total * n(r.qty); }
+  if (n(bom?.extra)) g['Other ₹ a set'] = n(bom.extra);
+  return Object.entries(g).sort((a, b) => b[1] - a[1]);
+}
+/** "7.5 Kg" / "7.5" / "7.5KG" → 7.5 (the washing capacity of the Model master) */
+export const capacityKg = (m) => { const x = /(\d+(?:\.\d+)?)/.exec(String(m?.capacity ?? '')); const v = x ? Number(x[1]) : 0; return v > 0 && v < 50 ? v : 0; };
+
+/**
+ * The standard parts of a semi-automatic washing machine (twin tub) — a starting list to fill with weights and prices.
+ * [code, name, kind, group, material name, qty in a machine]
+ */
+export const SAWM_TEMPLATE = [
+  ['SAWM-CAB', 'Outer cabinet / body', 'mould', 'Plastic parts', 'PP', 1],
+  ['SAWM-WTUB', 'Wash tub', 'mould', 'Plastic parts', 'PP', 1],
+  ['SAWM-STUB', 'Spin tub (inner basket)', 'mould', 'Plastic parts', 'PP', 1],
+  ['SAWM-SBASE', 'Spin tub base / cover', 'mould', 'Plastic parts', 'PP', 1],
+  ['SAWM-PULS', 'Pulsator', 'mould', 'Plastic parts', 'PP', 1],
+  ['SAWM-TOP', 'Top cover / frame', 'mould', 'Plastic parts', 'PP', 1],
+  ['SAWM-LIDW', 'Lid – wash side', 'mould', 'Plastic parts', 'PP', 1],
+  ['SAWM-LIDS', 'Lid – spin side', 'mould', 'Plastic parts', 'PP', 1],
+  ['SAWM-BASE', 'Base / bottom stand', 'mould', 'Plastic parts', 'PP', 1],
+  ['SAWM-FILT', 'Lint filter', 'mould', 'Plastic parts', 'PP', 1],
+  ['SAWM-CPNL', 'Control panel', 'mould', 'Plastic parts', 'ABS', 1],
+  ['SAWM-KNOB', 'Knobs (set)', 'mould', 'Plastic parts', 'ABS', 1],
+  ['SAWM-GLASS', 'Toughened glass lid', 'other', 'Glass', '', 0],
+  ['SAWM-WMOT', 'Wash motor', 'bop', 'Motors', '', 1],
+  ['SAWM-SMOT', 'Spin motor', 'bop', 'Motors', '', 1],
+  ['SAWM-WTMR', 'Wash timer', 'bop', 'Electricals', '', 1],
+  ['SAWM-STMR', 'Spin timer', 'bop', 'Electricals', '', 1],
+  ['SAWM-CAP', 'Motor capacitor', 'bop', 'Electricals', '', 2],
+  ['SAWM-SAFE', 'Spin lid safety switch / brake', 'bop', 'Electricals', '', 1],
+  ['SAWM-HARN', 'Wiring harness', 'bop', 'Electricals', '', 1],
+  ['SAWM-CORD', 'Power cord with plug', 'bop', 'Electricals', '', 1],
+  ['SAWM-GEAR', 'Gearbox / pulley & belt', 'bop', 'Mechanical / drive', '', 1],
+  ['SAWM-DRAIN', 'Drain valve / selector', 'bop', 'Mechanical / drive', '', 1],
+  ['SAWM-SEAL', 'Bearing & seal set', 'bop', 'Mechanical / drive', '', 1],
+  ['SAWM-HOSE', 'Inlet & drain hose', 'bop', 'Hardware', '', 1],
+  ['SAWM-SPRG', 'Springs, dampers & rubber parts', 'bop', 'Hardware', '', 1],
+  ['SAWM-SCRW', 'Screws & fasteners (set)', 'bop', 'Hardware', '', 1],
+  ['SAWM-CTN', 'Carton box', 'bop', 'Packing', '', 1],
+  ['SAWM-EPS', 'EPS / thermocol set', 'bop', 'Packing', '', 1],
+  ['SAWM-BAG', 'Poly bag, tape & straps', 'bop', 'Packing', '', 1],
+  ['SAWM-MAN', 'Manual, labels & warranty card', 'bop', 'Packing', '', 1],
+];
+/** the template parts into a doc (the missing ones only) → { ids: {code: id}, added } — mk makes an id */
+export function addTemplate(doc, mk) {
+  const ids = {}; let added = 0;
+  const matId = (nm) => (doc.mats || []).find((m) => m.name.trim().toLowerCase() === nm.toLowerCase())?.id || '';
+  for (const [code, name, kind, grp, mat] of SAWM_TEMPLATE) {
+    let p = (doc.parts || []).find((x) => x.code === code);
+    if (!p) { p = { id: mk(), code, name, kind, grp, mat: kind === 'mould' ? matId(mat) : '', wt: 0, scrap: kind === 'mould' ? 3 : 0, proc: 0, price: 0, cur: 'INR', loss: 0, adder: 0 }; doc.parts.push(p); added += 1; }
+    ids[code] = p.id;
+  }
+  return { ids, added };
+}

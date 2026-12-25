@@ -91,3 +91,22 @@ describe('CCM sub-assembly (PCBA) and the PCB workbooks', () => {
     expect(r.conv).toEqual({ smt: 90, tht: 20, test: 10, proc: 0 }); expect(r.adder).toBe(3);
   });
 });
+
+import { byGroup, capacityKg, addTemplate, SAWM_TEMPLATE, grpOf } from '../src/utils/ccm';
+describe('CCM for SAWM', () => {
+  it('capacity of the model master', () => { expect([capacityKg({ capacity: '7.5 Kg' }), capacityKg({ capacity: '8KG' }), capacityKg({ capacity: '' })]).toEqual([7.5, 8, 0]); });
+  it('the template adds its parts once, plastics on PP / ABS', () => {
+    const d = { mats: [{ id: 'pp', name: 'PP' }, { id: 'abs', name: 'ABS' }], parts: [] };
+    let k = 0; const r = addTemplate(d, () => `i${k++}`);
+    expect(r.added).toBe(SAWM_TEMPLATE.length);
+    expect(d.parts.find((p) => p.code === 'SAWM-CPNL').mat).toBe('abs');
+    expect(addTemplate(d, () => 'z').added).toBe(0);
+  });
+  it('cost by group', () => {
+    const parts = [{ id: 'a', name: 'Tub', kind: 'mould', mat: 'pp', wt: 1000 }, { id: 'b', name: 'Motor', kind: 'bop', price: 500, grp: 'Motors' }];
+    const by = Object.fromEntries(parts.map((p) => [p.id, p]));
+    const R = ratesNow({ mats: [{ id: 'pp', name: 'PP', rate: 100 }], parts });
+    expect(byGroup({ rows: [{ part: 'a', qty: 1 }, { part: 'b', qty: 2 }], extra: 10 }, by, R)).toEqual([['Motors', 1000], ['Plastic parts', 100], ['Other ₹ a set', 10]]);
+    expect(grpOf({ kind: 'assy' })).toBe('PCBA / electronics');
+  });
+});

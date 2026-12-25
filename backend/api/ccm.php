@@ -4,7 +4,7 @@
  * hai, kuch molding parts hm bnate hain, cost change hoti rehti hai, motor ki cost dollar me hoti hai, to variance aata
  * rhega RM ki cost ka … model master tumhare pass hai, hme cost ke liye bnana hai jisme hm PP cost ya jo bhi cost hain
  * woh fill kre or hme pura mil jaye … admin pr hi rkhna").
- * The material cost of every model (store 'ccm'), admin only:
+ * The material cost of every model (store 'ccm'), the admin or a management login with the page 'ccm':
  *   mats   raw materials  [{id, name, rate}]                         ₹ a kg (PP, ABS, HIPS …)
  *   fx     currencies     {USD: 85.6, EUR: …}                         ₹ for 1 unit
  *   parts  part list      [{id, code, name, kind, mat, wt, scrap, proc, price, cur, note}]
@@ -25,7 +25,11 @@
 declare(strict_types=1);
 ini_set('display_errors', '0');
 require_once __DIR__ . '/../lib/auth.php';
-$me = auth_guard('admin');
+// 25-12-2026 (plant: "ccm ki ek id bnao jisme bss ccm related"): the admin, or a management login given the page CCM
+$me = auth_guard('view', true);
+if (PHP_SAPI !== 'cli' && ($me['role'] ?? '') !== 'admin' && !(($me['role'] ?? '') === 'management' && in_array('ccm', array_map('strval', (array)($me['pages'] ?? [])), true))) {
+    auth_fail(403, 'Only the admin or a login with the page CCM · Cost comparison can open the costing.');
+}
 require_once __DIR__ . '/../lib/store.php';
 require_once __DIR__ . '/../lib/clock.php';
 
@@ -57,7 +61,7 @@ function ccm_clean(array $in): array
         $parts[] = ['id' => ccm_id($p['id'] ?? ''), 'code' => ccm_t($p['code'] ?? '', 40), 'name' => $name, 'kind' => $kind,
             'mat' => in_array((string)($p['mat'] ?? ''), $mid, true) ? (string)$p['mat'] : '', 'wt' => ccm_n($p['wt'] ?? 0, 100000),
             'scrap' => ccm_n($p['scrap'] ?? 0, 100), 'proc' => ccm_n($p['proc'] ?? 0, 1000000), 'price' => ccm_n($p['price'] ?? 0, 10000000),
-            'cur' => ccm_cur($p['cur'] ?? 'INR'), 'note' => ccm_t($p['note'] ?? '', 120),
+            'cur' => ccm_cur($p['cur'] ?? 'INR'), 'note' => ccm_t($p['note'] ?? '', 120), 'grp' => ccm_t($p['grp'] ?? '', 30),
             'loss' => ccm_n($p['loss'] ?? 0, 100), 'adder' => ccm_n($p['adder'] ?? 0, 300),
             'smt' => ccm_n($p['smt'] ?? 0, 1000000), 'tht' => ccm_n($p['tht'] ?? 0, 1000000), 'test' => ccm_n($p['test'] ?? 0, 1000000), 'sub' => is_array($p['sub'] ?? null) ? $p['sub'] : []];
     }

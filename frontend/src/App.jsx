@@ -1157,6 +1157,7 @@ function ManagementView() {
               {page === 'bdmodel' && <Suspense fallback={PAGE_FALLBACK}><BudgetModelPage /></Suspense>}
               {page === 'bdrules' && <Suspense fallback={PAGE_FALLBACK}><BudgetRulesPage /></Suspense>}
               {page === 'bdentry' && <Suspense fallback={PAGE_FALLBACK}><BudgetEntryPage /></Suspense>}
+              {page === 'ccm' && <Suspense fallback={PAGE_FALLBACK}><CcmPage /></Suspense>}
               {page === 'kpiall' && <Suspense fallback={PAGE_FALLBACK}><KpiOverviewPage /></Suspense>}
               {page === 'firsthour' && <FirstHourPage />}
               {KPI_PAGE_IDS.includes(page) && (page === 'kpimnt' ? <MaintKpiPage /> : <KpiGroupPage key={page} page={page} />)}

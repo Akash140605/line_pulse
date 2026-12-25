@@ -263,6 +263,8 @@ export const PRESETS = [
   // 19-12-2026 (plant: "budget wale ke liye login bna do jisme bs budget wala dikhe"): only the Budget pages — Budget vs actual
   // (with the attendance sheet upload), Budget plan (read) and Manpower entry
   { label: 'Budget only', user: 'budget', display: 'Budget', lines: [], oleEdit: false, pages: ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry'] },
+  // 25-12-2026 (plant: "ccm ki ek id bnao jisme bss ccm related"): only CCM · Cost comparison
+  { label: 'CCM only (costing)', user: 'ccm', display: 'CCM', lines: [], oleEdit: false, pages: ['ccm'] },
   { label: 'Management (loss analysis)', user: 'management', display: 'Management', lines: [], oleEdit: false, pages: ['lossan', 'rejan', 'rwkan', 'dash', 'oleview', 'olecal', 'losses', 'rca'] },
   { label: 'Line 1 & 2', user: 'line12', display: 'Line 1 & 2', lines: ['1', '2'], oleEdit: true },
   { label: 'Line 3 & 4', user: 'line34', display: 'Line 3 & 4', lines: ['3', '4'], oleEdit: true },

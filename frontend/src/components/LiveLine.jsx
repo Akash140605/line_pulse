@@ -679,7 +679,7 @@ const NO_TGT = ACTUAL;   // pieces of a model without a target: the colour of an
  * 30-11-2026: the day's assembly plan after the hour bars (admin only, never on the TV): the plan of the line, the pieces
  * made, the dashed mark of what should be made by this time, and made ÷ should-be as the %.
  */
-function DayPlanBar({ p, small: small0 = false }) {
+function DayPlanBar({ p, small: small0 = false, strip = false }) {
   const nfI = (v) => Number(v || 0).toLocaleString('en-IN');
   // 02-12-2026 (plant: "Today plan is cut off" on the four-line wall): the box takes the height of the hour bars — when that is
   // short, everything in it is set smaller so the rows, the bar and the % all show
@@ -696,6 +696,18 @@ function DayPlanBar({ p, small: small0 = false }) {
   const tiny = boxH > 0 && boxH < 112;
   const ultra = boxH > 0 && boxH < 92;   // zoomed in further: the bar goes too (the rows and the % stay)   // a very short card (browser zoomed in): the rows tighter, the day % only in the tooltip
   // 02-12-2026 (plant: "when a line has no plan, say No plan on Line 3 — whichever line"): no Assembly plan for this line today
+  // 26-12-2026 (phones): a narrow card puts the plan under the hour bars as one slim row — the bars get the whole width
+  // (the whole day without swiping) instead of sharing it with a 176 px box
+  if (strip && p.none) {
+    return (
+      <div data-testid="day-plan-none" className="lp-dayplan lp-dayplan-strip shrink-0" title={`No Assembly plan for Line ${p.line} today (Assembly plan page)`}>
+        <div className="lp-dps-top">
+          <span className="lp-dps-cap">Today plan</span>
+          <span className="rounded-md border border-dashed border-slate-400 px-2 py-0.5 text-fs-12 font-extrabold text-slate-500">No plan on Line {p.line}</span>
+        </div>
+      </div>
+    );
+  }
   if (p.none) {
     return (
       <div ref={boxRef} data-testid="day-plan-none" className={`lp-dayplan shrink-0 flex flex-col items-center ${small ? 'px-1.5 py-1' : 'px-2 py-1.5'}`} style={{ width: small ? 150 : 176 }}
@@ -730,6 +742,25 @@ function DayPlanBar({ p, small: small0 = false }) {
       <span className="font-mono font-extrabold tabular-nums whitespace-nowrap" style={{ color: color || '#334155', fontSize: tiny ? 14 : small ? 16 : 19, lineHeight: tiny ? '14px' : small ? '18px' : '22px' }}>{nfI(v)}</span>
     </div>
   );
+  if (strip) {
+    const cell = (label, v, color, tid) => (
+      <span className="lp-dps-cell" data-testid={tid}><i>{label}</i><b className="font-mono tabular-nums" style={{ color: color || '#334155' }}>{nfI(v)}</b></span>
+    );
+    return (
+      <div data-testid="day-plan" className="lp-dayplan lp-dayplan-strip shrink-0"
+        title={`Assembly plan of the day: ${nfI(p.plan)} qty${showNow ? ` · target so far: ${nfI(p.should)}` : ''} · made ${nfI(p.made)} (${diff >= 0 ? `${nfI(diff)} ahead` : `${nfI(-diff)} behind`}) · ${nfI(p.left)} to go`}>
+        <div className="lp-dps-top">
+          <span className="lp-dps-cap">Today plan</span>
+          <span className="lp-dps-pct font-mono tabular-nums" data-testid="day-plan-pct" style={{ color: band === 'ok' ? '#059669' : band === 'mid' ? '#B45309' : '#DC2626', background: band === 'ok' ? '#16A34A1F' : band === 'mid' ? '#F59E0B26' : '#DC26261A' }}>{pct}% <i>{showNow ? 'of target' : 'achieved'}</i></span>
+        </div>
+        <div className="lp-dps-row">
+          {cell('Plan', p.plan, null, 'day-plan-plan')}
+          {showNow && cell('Target', p.should, NOW_C, 'day-plan-now')}
+          {cell('Actual', p.made, col, 'day-plan-made')}
+        </div>
+      </div>
+    );
+  }
   // 02-12-2026 (plant: "as before — the vertical bar graph" on the two-line cards): a tall box shows Plan · Target · Actual as
   // three standing bars (numbers on top); a short box (the four-line wall, zoomed in) keeps the rows
   if (p.bars ? !ultra : !small) {   // Live lines [2] (p.bars): always the standing bars, whatever the height
@@ -827,6 +858,17 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
   // room per hour (measured): with little room the target number goes inside its grey bar and the no-target bar is thinner
   const boxRef = useRef(null);
   const [box, setBox] = useState({ w: 0, h: 0, tv: false, fs: 1 });
+  // 26-12-2026 (phones): the width of the whole block (bars + Today plan) — under 440 px the plan goes below the bars
+  const wrapRef = useRef(null);
+  const [wrapW, setWrapW] = useState(0);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const on = () => setWrapW((o) => (Math.abs(o - el.clientWidth) < 1 ? o : el.clientWidth));
+    on();
+    const ro = new ResizeObserver(on); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => {
     const el = boxRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
@@ -857,7 +899,8 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
   const slotW = box.w ? (box.w - gapsW) / Math.max(1, units) : 80;   // equal shares (the line's TV)
   // the room an hour needs for its numbers side by side (17-11-2026): target + made + no-cycle-time bars > target + made >
   // one bar > an hour still to come. Cards share their width by this need, so the hours with three numbers get the room.
-  const minW = (r) => (isFut(r) ? (small ? 20 : 24) : !hourTargets ? 30 : tg(r.hour) == null ? 34 : splitOf(r) ? 76 : 52);
+  // 26-12-2026: the hour after lunch is named "13:30" — five characters need more room than "14" (it was cut on a phone)
+  const minW = (r) => Math.max(String(r.label).includes(':') ? 46 : 0, isFut(r) ? (small ? 20 : 24) : !hourTargets ? 30 : tg(r.hour) == null ? 34 : splitOf(r) ? 76 : 52);
   const LUNCH_W = 28;
   const needW = rows.reduce((a, r) => a + minW(r), 0) + (lunchShown ? LUNCH_W : 0) + gapsW;
   const kNeed = box.w ? (box.w - gapsW) / Math.max(1, needW - gapsW) : 1;
@@ -907,9 +950,10 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
   // a soft edge on the side that has more hours, so it reads as "swipe for more" (not as cut-off numbers)
   const fade = scroll ? `linear-gradient(to right, ${edge.l ? 'transparent 0, #000 10px' : '#000 0'}, ${edge.r ? '#000 calc(100% - 14px), transparent 100%' : '#000 100%'})` : undefined;
 
+  const stack = !!dayPlan && !box.tv && wrapW > 0 && wrapW < 440;
   return (
-    <div className="h-full min-h-0 flex gap-2">
-    <div className="h-full min-h-0 min-w-0 flex-1 flex flex-col">
+    <div ref={wrapRef} className={`h-full min-h-0 flex ${stack ? 'flex-col gap-1.5' : 'gap-2'}`} data-stack={stack ? '1' : undefined}>
+    <div className={`${stack ? '' : 'h-full '}min-h-0 min-w-0 flex-1 flex flex-col`} style={stack ? { minHeight: 132 } : undefined}>
       <div className="lp-hp-head flex items-center justify-between gap-2 mb-1 shrink-0">
         <div className={`${small ? 'text-fs-13' : 'text-fs-12'} shrink-0 font-bold uppercase tracking-wide text-sky-100 cursor-help whitespace-nowrap`} title={hint || undefined}>{'Hourly Production'}</div>
         {hourTargets && (
@@ -1137,7 +1181,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
         </div>
       </div>
     </div>
-    {dayPlan && <DayPlanBar p={dayPlan} small={small} />}
+    {dayPlan && <DayPlanBar p={dayPlan} small={small} strip={stack} />}
     </div>
   );
 }
@@ -1674,7 +1718,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
         {['', 'Target', 'Actual', 'Achieved'].map((h, i) => <span key={`h${i}`} className={`lp-tvt-h lp-tvt-fh bg-white/10 border-b border-white/15 text-sky-100 ${i ? 'lp-tvt-c' : ''}`}>{h}</span>)}
         {rows.map(([lab, t, a, c, hint], r) => (
           <React.Fragment key={lab}>
-            <span title={hint} data-testid={r === 2 ? 'cycle-row' : undefined} role={r === 2 && openCyc ? 'button' : undefined} tabIndex={r === 2 && openCyc ? 0 : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} onKeyDown={r === 2 && openCyc ? (e) => e.key === 'Enter' && openCyc() : undefined} className={`lp-tvt-lab lp-tvt-fl text-sky-100 ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={r === 2 ? { cursor: openCyc ? 'pointer' : undefined, lineHeight: 1.05, whiteSpace: 'nowrap', fontSize: '0.88em' } : undefined}>{r === 2 ? <span style={{ whiteSpace: 'nowrap' }}>Model<br />cycle time</span> : lab === 'UPPH' && upph?.mp ? <span className="flex flex-col leading-none" data-testid="upph-mp"><span>UPPH</span><span style={{ fontSize: '0.72em', fontWeight: 700, opacity: 0.8, marginTop: 2, textTransform: 'none', whiteSpace: 'nowrap' }}>M/P {Math.round(upph.mp)}{upph.manual ? '' : upph.frozen ? ' frozen' : ' std.'}</span></span> : lab}</span>
+            <span title={hint} data-testid={r === 2 ? 'cycle-row' : undefined} role={r === 2 && openCyc ? 'button' : undefined} tabIndex={r === 2 && openCyc ? 0 : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} onKeyDown={r === 2 && openCyc ? (e) => e.key === 'Enter' && openCyc() : undefined} className={`lp-tvt-lab lp-tvt-fl text-sky-100 ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={r === 2 ? { cursor: openCyc ? 'pointer' : undefined, lineHeight: 1.05, whiteSpace: 'nowrap', fontSize: '0.88em' } : undefined}>{r === 2 ? <span style={{ whiteSpace: 'nowrap' }}>Model<br />cycle time</span> : lab === 'UPPH' && upph?.mp ? <span className="flex flex-col leading-none" data-testid="upph-mp"><span>UPPH</span><span style={{ fontSize: 'max(0.72em, 8.5px)', fontWeight: 700, opacity: 0.85, marginTop: 1, textTransform: 'none', whiteSpace: 'nowrap' }}>M/P {Math.round(upph.mp)}{upph.manual ? '' : upph.frozen ? ' frozen' : ' std.'}</span></span> : lab}</span>
             <span title={hint} className={`lp-tvt-c lp-tvt-t lp-tvt-ft font-mono tabular-nums text-sky-300 ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={{ '--n': String(t).length }} data-testid={r === 0 ? 'tv-today-target' : undefined}>{t}</span>
             <span title={hint} onClick={r === 2 && openCyc ? openCyc : undefined} className={`lp-tvt-c lp-tvt-a lp-tvt-fa font-mono tabular-nums text-white ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={{ '--n': String(a).length, cursor: r === 2 && openCyc ? 'pointer' : undefined, textDecoration: r === 2 && openCyc && cyc > 0 ? 'underline dotted' : undefined, textUnderlineOffset: 4 }}>{a}</span>
             <span title={hint} className={`lp-tvt-c ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="lp-tvt-ft font-mono font-bold text-sky-100">—</span> : pill(c)}</span>
@@ -1726,7 +1770,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
       style={accent ? { borderTop: `4px solid ${accent}` } : undefined}>
       <style>{STYLE}</style>
       {/* 30-11-2026: noHead — the page's strip above names the line, its day, hour and state; the card starts with its numbers (kept when the line is offline / paused / on an old day) */}
-      <div style={noHead && !offline && !oldDay && !(paused && onResume) ? { display: 'none' } : undefined} className={`flex flex-nowrap items-center justify-between gap-x-3 gap-y-1 shrink-0 ${compact ? (wall && !tvWall ? 'px-3 pt-1' : 'px-3 pt-2') : tv ? 'px-5 pt-3 pb-1' : 'px-5 pt-4'}`}>
+      <div style={noHead && !offline && !oldDay && !(paused && onResume) ? { display: 'none' } : undefined} className={`${!compact && !tv ? 'lp-ll-head ' : ''}flex flex-nowrap items-center justify-between gap-x-3 gap-y-1 shrink-0 ${compact ? (wall && !tvWall ? 'px-3 pt-1' : 'px-3 pt-2') : tv ? 'px-5 pt-3 pb-1' : 'px-5 pt-4'}`}>
         {/* 30-11-2026: the page's wall card — name, date and hour on ONE line (the strip above already names the lines) */}
         {/* 18-12-2026 (plant: "isko ek line mein karo"): name, date and hour on one line everywhere (TV too) */}
         <div className="min-w-0 flex flex-1 flex-nowrap items-center gap-x-3 gap-y-0.5">
@@ -1842,7 +1886,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
                     {rows.map(([lab, t, a, c, hint, sub], r) => (
                       <React.Fragment key={lab}>
                         <span title={hint} data-testid={r === 2 ? 'cycle-row' : undefined} role={r === 2 && openCyc ? 'button' : undefined} tabIndex={r === 2 && openCyc ? 0 : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} onKeyDown={r === 2 && openCyc ? (e) => e.key === 'Enter' && openCyc() : undefined}
-                          className={`flex items-center px-1.5 font-extrabold uppercase tracking-wide text-sky-100 ${r === 2 ? 'leading-tight' : 'leading-none whitespace-nowrap'} ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={{ ...fz(r === 2 ? hz * 0.86 : hz * 1.05), cursor: r === 2 && openCyc ? 'pointer' : undefined }}>{r === 2 ? <span style={{ whiteSpace: 'nowrap' }}>Model<br />cycle time</span> : lab === 'UPPH' && upph?.mp ? <span className="flex flex-col leading-none" data-testid="upph-mp"><span>UPPH</span><span style={{ fontSize: '0.72em', fontWeight: 700, opacity: 0.8, marginTop: 2, textTransform: 'none', whiteSpace: 'nowrap' }}>M/P {Math.round(upph.mp)}{upph.manual ? '' : upph.frozen ? ' frozen' : ' std.'}</span></span> : lab}</span>
+                          className={`flex items-center px-1.5 font-extrabold uppercase tracking-wide text-sky-100 ${r === 2 ? 'leading-tight' : 'leading-none whitespace-nowrap'} ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={{ ...fz(r === 2 ? hz * 0.86 : hz * 1.05), cursor: r === 2 && openCyc ? 'pointer' : undefined }}>{r === 2 ? <span style={{ whiteSpace: 'nowrap' }}>Model<br />cycle time</span> : lab === 'UPPH' && upph?.mp ? <span className="flex flex-col leading-none" data-testid="upph-mp"><span>UPPH</span><span style={{ fontSize: 'max(0.72em, 8.5px)', fontWeight: 700, opacity: 0.85, marginTop: 1, textTransform: 'none', whiteSpace: 'nowrap' }}>M/P {Math.round(upph.mp)}{upph.manual ? '' : upph.frozen ? ' frozen' : ' std.'}</span></span> : lab}</span>
                         <span title={hint} className={`flex items-center justify-center font-mono font-bold tabular-nums leading-none text-sky-100 whitespace-nowrap ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={fz(vz * 0.92)}>{sub ? <span className="flex items-baseline gap-1 leading-none" title="Target so far / target of the whole hour"><span>{t}</span><span data-testid="hour-full-target" className="font-bold text-slate-300" style={fz(Math.max(10, vz * 0.58))}>{sub}</span></span> : t}</span>
                         <span title={hint} data-testid={r === 2 ? 'cycle-actual' : undefined} onClick={r === 2 && openCyc ? openCyc : undefined} className={`flex items-center justify-center font-mono font-extrabold tabular-nums leading-none text-white whitespace-nowrap ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`} style={{ ...fz(vz), cursor: r === 2 && openCyc ? 'pointer' : undefined, textDecoration: r === 2 && openCyc && cyc > 0 ? 'underline dotted' : undefined, textUnderlineOffset: 4 }}>{a}</span>
                         <span title={hint} className={`flex items-center justify-center ${r < rows.length - 1 ? 'border-b border-white/10' : ''}`}>{c == null ? <span className="font-mono font-bold text-sky-100" style={fz(vz * 0.8)}>—</span> : pill(c)}</span>
@@ -1872,12 +1916,12 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
             <div className="lp-ll-scenebox relative rounded-lg bg-gradient-to-b from-blue-800/70 to-blue-950 border border-white/10 overflow-hidden aspect-[950/274] self-center">
               <Scene uid={uid} compact lite active={running} hourQty={hourShown} cartons={cartons} flashKey={last.key} deltaN={last.n} onDone={removeCarton} model={model} company={company} loaded={shown} />
               {model && (
-                <span className={`absolute left-2 top-1 max-w-[94%] break-words rounded bg-black/75 px-1.5 py-0.5 ${`${company || ''}${model}`.length > 28 ? 'text-fs-12' : 'text-fs-13'} leading-tight font-extrabold text-white`} title={[company, model].filter(Boolean).join(' · ')}>
-                  {company && <span className="text-slate-300">{company} · </span>}<span className="font-mono">{wrapCode(model)}</span>
+                <span className={`lp-scene-chip absolute left-2 top-1 max-w-[94%] break-words rounded bg-black/75 px-1.5 py-0.5 ${`${company || ''}${model}`.length > 28 ? 'text-fs-12' : 'text-fs-13'} leading-tight font-extrabold text-white`} title={[company, model].filter(Boolean).join(' · ')}>
+                  {company && <span className="lp-scene-chip-co text-slate-300">{company} · </span>}<span className="font-mono">{wrapCode(model)}</span>
                 </span>
               )}
             </div>
-            <div className="grid grid-cols-4 sm:grid-cols-2 gap-1 content-center">{tiles}</div>
+            <div className="lp-ll-tiles grid grid-cols-4 sm:grid-cols-2 gap-1 content-center">{tiles}</div>
           </div>
           <div className="flex-1 rounded-lg bg-white/[.07] border border-white/10 p-1.5 min-w-0 min-h-[150px]">
             <HourBars dayPlan={dayPlanX} hours={hours} nowHour={barsHour ?? nowHour} hourModels={hourModels} lunch={lunch} targetPph={null} hint={H.bars} hourTargets={hourTargets} hourNoTarget={hourNoTarget} small std />

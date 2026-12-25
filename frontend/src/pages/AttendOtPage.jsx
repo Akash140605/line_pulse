@@ -189,12 +189,13 @@ export default function AttendOtPage({ mode = 'absent' }) {
         <div className="flex flex-wrap items-end gap-3">
           <Icon size={20} className="mb-2 text-[#1F3864]" aria-hidden />
           <label className="text-fs-12 font-bold text-slate-600">Date<input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="mt-0.5 block h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Entry date" /></label>
-          <div className="flex-1 text-fs-12 text-slate-500">{isOt ? `Line estimate from the scans: everyone present × OT from ${otFrom} to the line's last scan — none under 45 min, then to the nearest half hour (the shift rules) · ₹ ${rateL(ALL[0]).ot}/h OT, ₹ ${rateL(ALL[0]).n}/h normal${rateL(ALL[0]).std ? ' (budget Unskilled rate)' : ''}` : 'Absenteeism = (planned − present) ÷ planned headcount × 100'} · target {target != null ? `${target}%` : '—'} (lower is better)</div>
+          {/* 26-12-2026 phones: the note takes its own row under the date (it was a 50 px column, one word a line) */}
+          <div className="text-fs-12 text-slate-500" style={{ flex: '1 1 260px', minWidth: 0 }}>{isOt ? `Line estimate from the scans: everyone present × OT from ${otFrom} to the line's last scan — none under 45 min, then to the nearest half hour (the shift rules) · ₹ ${rateL(ALL[0]).ot}/h OT, ₹ ${rateL(ALL[0]).n}/h normal${rateL(ALL[0]).std ? ' (budget Unskilled rate)' : ''}` : 'Absenteeism = (planned − present) ÷ planned headcount × 100'} · target {target != null ? `${target}%` : '—'} (lower is better)</div>
           {canFill && <button type="button" onClick={save} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }} data-testid="att-save"><Save size={15} /> Save {dmy(date)}</button>}
         </div>
         {msg && <p role="status" className="mt-1 text-fs-12 font-semibold text-emerald-700">{msg}</p>}
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full border-collapse" style={{ minWidth: isOt ? 760 : 560 }}>
+          <table className="w-full border-collapse" style={{ minWidth: isOt ? 900 : 700 }}>
             <thead><tr>{(isOt ? ['Line', 'Present', 'Normal man-h', 'OT people', 'OT hours / person', 'OT man-h', 'OT %', 'OT ₹', 'From'] : ['Line', 'Std manpower', 'Planned headcount', 'Present', 'Absent', 'Absent %', 'From']).map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
             <tbody>{ALL.map((l) => { const f = form[l] || {}; const std = stdMpOf(cost, l);
               const v = isOt ? (num(f.normalHrs) > 0 ? ((num(f.otHrs) || 0) / num(f.normalHrs)) * 100 : null) : (num(f.planned) > 0 && num(f.present) != null ? (Math.max(0, num(f.planned) - num(f.present)) / num(f.planned)) * 100 : null);
@@ -215,7 +216,7 @@ export default function AttendOtPage({ mode = 'absent' }) {
                   </>}
                   <td className={`${td} text-right font-mono font-bold`} style={{ color: tone(v) }} data-testid={`att-v-${l}`}>{pcT(v)}</td>
                   {isOt && <td className={`${td} text-right font-mono font-bold`} data-testid={`att-rs-${l}`} title={`${f1(num(f.otHrs))} OT man-h × ₹ ${rateL(l).ot}/h`}>{num(f.otHrs) > 0 ? rs(num(f.otHrs) * rateL(l).ot) : '—'}</td>}
-                  <td className={`${td} text-fs-11 text-slate-500`}>{f.src || '—'}</td>
+                  <td className={`${td} text-fs-11 text-slate-500`} style={{ minWidth: 190 }}>{f.src || '—'}</td>
                 </tr>); })}</tbody>
           </table>
         </div>

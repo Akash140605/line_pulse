@@ -2,6 +2,7 @@ import { FilterShell } from '../components/HeaderBar';
 import { useSharedState } from '../utils/sharedFilter';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLastScans } from '../hooks/useLastScans';
+import useMediaQuery from '../hooks/useMediaQuery';
 import { createPortal } from 'react-dom';
 import { Clock, Timer, AlertTriangle, Gauge as GaugeIcon, Target, Package, PackageX, CheckCircle2, RotateCcw, TrendingDown, Activity } from 'lucide-react';
 import { useAllLineSettings } from '../hooks/useLineSettings';
@@ -81,6 +82,8 @@ export function niceTop(max, time = false) {
 }
 const axisMin = (v) => (v >= 120 ? `${+(v / 60).toFixed(v % 60 ? 1 : 0)} h` : `${+v.toFixed(v < 10 && v % 1 ? 1 : 0)} min`);
 export function Pareto({ rows, fmt = nf, unit = '', color = STEEL, empty, time = false, onPick = null, startAll = false }) {
+  // 26-12-2026 phones: the standing chart is drawn 720 px wide — on a 390 px screen its numbers were 5 px high; the lying list reads well there
+  const narrow = useMediaQuery('(max-width: 639px)');
   const [all, setAll] = useState(startAll);   // 30-11-2026: startAll — the whole list from the start (a card that scrolls inside)   // 27-11-2026: View all (was the top 10 only)
   const nPos = rows.filter((r) => r.value > 0).length;
   const top = rows.filter((r) => r.value > 0).slice(0, all ? undefined : 10);
@@ -99,7 +102,7 @@ export function Pareto({ rows, fmt = nf, unit = '', color = STEEL, empty, time =
   const H = B + 22 + 12 * Math.max(1, ...lab.map((l) => l.length));
   const i80h = u.findIndex((r) => r.cum >= 80), vitalH = i80h >= 0 ? i80h + 1 : u.length;
   // 26-11-2026: names that do not fit under a bar (long model codes) — the Pareto lies down: name · bar · value · cumulative %
-  if (onPick || all || u.some((r) => String(r.label).split(/\s+/).some((w) => w.length > per + 1)) || lab.some((l) => l.length > 3)) {
+  if (narrow || onPick || all || u.some((r) => String(r.label).split(/\s+/).some((w) => w.length > per + 1)) || lab.some((l) => l.length > 3)) {
     const hi = Math.max(...u.map((r) => r.value));
     return (
       <div>

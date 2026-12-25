@@ -96,9 +96,9 @@ function AiPanel({ S, period }) {
     <section className="flex min-w-0 flex-col overflow-hidden rounded-xl bg-white shadow-sm" style={{ border: '1px solid #BFD3EE' }} data-testid="ai-ask">
       <div className="flex items-center gap-2 px-3 py-2 text-white" style={{ background: 'linear-gradient(90deg,#0B2545,#1F4E8C)' }}>
         <Sparkles size={16} aria-hidden />
-        <b className="text-fs-14">Dixon AI summary</b>
-        <span className="text-fs-11" style={{ opacity: 0.8 }}>plant's own model · from these numbers only</span>
-        <button type="button" disabled={busy} onClick={() => run(SUMMARY_Q, false)} className="ml-auto rounded-md px-2 py-0.5 text-fs-12 font-bold disabled:opacity-50" style={{ background: 'rgba(255,255,255,.15)', border: '1px solid rgba(255,255,255,.35)' }}>{busy ? 'Writing…' : 'Rewrite'}</button>
+        <b className="shrink-0 text-fs-14">Dixon AI summary</b>
+        <span className="min-w-0 flex-1 truncate text-fs-11" style={{ opacity: 0.8 }}>plant's own model · from these numbers only</span>
+        <button type="button" disabled={busy} onClick={() => run(SUMMARY_Q, false)} className="ml-auto shrink-0 rounded-md px-2 py-0.5 text-fs-12 font-bold disabled:opacity-50" style={{ background: 'rgba(255,255,255,.15)', border: '1px solid rgba(255,255,255,.35)' }}>{busy ? 'Writing…' : 'Rewrite'}</button>
       </div>
       <div className="flex flex-col gap-2 p-3" style={{ maxHeight: 360, overflowY: 'auto' }}>
         {!sum && <div className="flex items-center gap-2 text-fs-13 font-semibold" style={{ color: '#1F4E8C' }} data-testid="ai-writing"><span className="dxai-pulse" />Dixon AI is reading the numbers… (10–40 s)</div>}
@@ -270,7 +270,7 @@ export default function DixonAiLines() {
         </div>
       </div>
       {!S ? <p className="rounded-xl bg-white py-8 text-center text-fs-14 text-slate-500">Reading the numbers…</p> : (<>
-        <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }} data-testid="ai-tiles">
+        <div className="lp-ai-tiles grid gap-2" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }} data-testid="ai-tiles">
           {tiles.map(([k, v, c]) => (
             <div key={k} className="flex flex-col items-center justify-center rounded-lg bg-white px-1 py-1.5 shadow-sm" style={{ border: '1px solid #CBD5E1', borderTop: `3px solid ${c}` }}>
               <span className="text-fs-10 font-bold uppercase text-slate-500" style={{ whiteSpace: 'nowrap' }}>{k}</span>
@@ -278,7 +278,7 @@ export default function DixonAiLines() {
             </div>))}
         </div>
 
-        <div className="grid gap-2.5" style={{ gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr)', alignItems: 'start' }}>
+        <div className="lp-stack-ph grid gap-2.5" style={{ gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr)', alignItems: 'start' }}>
           <div className="flex min-w-0 flex-col gap-2.5">
             <section className="overflow-hidden rounded-xl bg-white shadow-sm" style={{ border: '1px solid #CBD5E1' }} data-testid="ai-findings">
               {F.verdict && (
@@ -289,7 +289,7 @@ export default function DixonAiLines() {
                     <div className="text-fs-13 text-slate-700">{F.verdict.text}</div>
                   </div>
                 </div>)}
-              <div className="grid gap-x-3" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
+              <div className="lp-ai-2 grid gap-x-3" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
                 {F.points.map((p) => (
                   <div key={p.key} className="flex items-start gap-2 px-3 py-2" style={{ borderBottom: '1px solid #EEF2F7' }}>
                     <span style={{ width: 9, height: 9, borderRadius: '50%', background: TONE[p.tone][0], marginTop: 5, flexShrink: 0 }} />
@@ -346,7 +346,7 @@ export default function DixonAiLines() {
                   </tbody>
                 </table>
               </Card>)}
-            <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+            <div className="lp-ai-3 grid gap-2.5" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
               <Card title="Top stop reasons"><BarList rows={S.reasons.slice(0, 5).map((r) => ({ k: r.name, v: r.min, sub: `L${(r.lines || []).join(',')}` }))} unit=" min" empty="No idle time written." /></Card>
               <Card title="Top defects"><BarList rows={S.defects.slice(0, 5).map((r) => ({ k: r.name, v: r.qty, sub: `L${[...r.lines].sort().join(',')}` }))} unit=" pcs" color="#B45309" empty="No rework written." /></Card>
               <Card title="Slowest models"><BarList rows={S.slow.slice(0, 5).map((m) => ({ k: m.model, v: m.lostMin, sub: `L${m.line} · ${m.act ? m.act.toFixed(1) : '—'}/${m.std ? m.std.toFixed(1) : '—'} s` }))} unit=" min" color="#7C3AED" empty="No model slower than standard." /></Card>

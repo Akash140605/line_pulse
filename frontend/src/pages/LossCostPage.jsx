@@ -358,7 +358,7 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
               <button type="button" data-testid="lc-tree-all" onClick={() => setTreeOpen((o) => (o === 'all' ? new Set() : 'all'))} className="ml-auto text-fs-13 font-bold text-blue-800 hover:underline">{treeOpen === 'all' ? 'Close all' : 'Open all'}</button>
             </div>
             {/* 02-12-2026 (plant: "take the gap out, the three side by side"): Availability · Performance · Quality in three columns */}
-            <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }} data-testid="lc-tree-table">
+            <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }} data-testid="lc-tree-table">
               {X.tree.map((K) => {
                 const color = C[K.key]; const u = (q) => (K.unit === 'min' ? hrs(q) : `${nf(q)} qty`);
                 const more = treeMore.has(K.key); const rows = more ? K.rows : K.rows.slice(0, 8);

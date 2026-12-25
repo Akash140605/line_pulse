@@ -5,7 +5,11 @@ import DixonLogo, { DixonMark } from './DixonLogo';
 import CommandPalette from './CommandPalette';
 import { KPI_INSIDE } from './KpiNav';
 import { FOLDER_DEFAULT, RETIRED_PAGES } from '../utils/uiSettings';
-import { BadgeIndianRupee, IndianRupee, UserCheck, GraduationCap, History, NotebookPen, Smartphone, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon, UserX, Clock3 } from 'lucide-react';
+import { Pin, Check, BadgeIndianRupee, IndianRupee, UserCheck, GraduationCap, History, NotebookPen, Smartphone, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon, UserX, Clock3 } from 'lucide-react';
+import { notePage, forgetPage } from '../utils/backNav';
+import { revealTabsSoon } from '../utils/appShell';
+import { tabsFor, tabNames, toggleTab, pushRecent, loadTabs, saveTabs, loadRecent, saveRecent, TAB_MAX } from '../utils/phoneTabs';
+import { InstallAppButton } from './InstallAppDialog';
 import { kpiSubs, KPI_PAGE_IDS } from '../utils/kpiCatalog';
 
 export const PAGES = [
@@ -189,8 +193,6 @@ const jump = (id) => {
   return !!el;
 };
 const OPEN_KEY = 'ems.side.closed';
-// a short name for the phone's bottom bar: "Plant overview" → "Overview", "OLE calendar" → "Calendar", "Plant Efficiency" → "Efficiency"
-const short = (label) => { const w = String(label).split(' ').filter(Boolean); const k = w.length > 1 && w[1] !== '&' && /^(OLE|Plant|Line|Loss|Model|Target|Daily|Cycle)$/i.test(w[0]) ? w[1] : w[0]; return k.charAt(0).toUpperCase() + k.slice(1); };
 
 export default function Sidebar({ page, onChange, focusDate, loading, pages: pagesIn = PAGES, brand = null, sections = false, folders = null }) {
   if (folders?.length) FOLDERS = folders;
@@ -209,6 +211,18 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
   const [q, setQ] = useState('');
   const [sheet, setSheet] = useState(false);   // 25-11-2026: phones — the full menu
   useEffect(() => { setSheet(false); }, [page]);
+  // 26-12-2026 (plant: "mobile pr mobile app ke according puri design"): the phone's bottom bar is each person's own four
+  // pages (Menu → Edit bar), Menu keeps the pages opened last, and Back shows the page before (utils/backNav.js)
+  const [chosen, setChosen] = useState(loadTabs);     // null = the first four of the menu
+  const [recent, setRecent] = useState(loadRecent);
+  const [edit, setEdit] = useState(false);
+  useEffect(() => { setRecent((r) => { const n = pushRecent(r, page); saveRecent(n); return n; }); revealTabsSoon(); }, [page]);
+  useEffect(() => { if (!sheet) setEdit(false); }, [sheet]);
+  // models made today without a cycle time (MissingCycleWatch): on a phone a badge on Menu and a line in the Menu, not a floating pill
+  const [mc, setMc] = useState(() => (typeof window !== 'undefined' && Number(window.__lpMcCount)) || 0);
+  useEffect(() => { const f = (e) => setMc(Number(e.detail) || 0); window.addEventListener('ems:mc-count', f); return () => window.removeEventListener('ems:mc-count', f); }, []);
+  useEffect(() => { notePage(page, pagesIn.map((p) => p.id), onChange); });
+  useEffect(() => () => forgetPage(), []);
   // groups the user folded (remembered in this browser); every group is open at first, the open page's group always
   const [closed, setClosed] = useState(() => { try { return JSON.parse(localStorage.getItem(OPEN_KEY) || '[]'); } catch { return []; } });
   const toggle = (g) => setClosed((c) => { const n = c.includes(g) ? c.filter((x) => x !== g) : [...c, g]; try { localStorage.setItem(OPEN_KEY, JSON.stringify(n)); } catch { /* blocked */ } return n; });
@@ -335,59 +349,126 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
 
       {/* 25-11-2026: Ctrl+K command palette — every page of this login, by name */}
       <CommandPalette pages={pages} page={page} onChange={onChange} folderOf={groupOf} />
-      {/* 25-11-2026 phones: a short bottom bar — four pages (the open page always among them) and Menu, which opens every page
-          folder by folder with a search (the long scrolling strip of 49 pages is gone) */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 flex pb-[env(safe-area-inset-bottom)] bg-dixon-navy border-t border-t-white/10 text-white" style={bg} aria-label="Pages (phone)">
-        {(() => {
-          const first = pages.slice(0, 4);
-          const cur = pages.find((p) => p.id === page);
-          const quick = cur && !first.some((p) => p.id === page) ? [...first.slice(0, 3), cur] : first;
-          return quick.map(({ id, label, icon: Icon, color }) => {
-            const active = page === id;
-            return (
-              <button key={id} type="button" title={label} aria-label={label} aria-current={active ? 'page' : undefined} onClick={() => { setSheet(false); onChange(id); }}
-                className={`min-w-0 flex-1 flex flex-col items-center gap-0.5 py-2 text-fs-12 font-semibold ${active ? 'bg-white/15' : 'text-slate-300'}`}>
-                <Icon size={18} className={active ? color : ''} />
-                <span className="w-full truncate px-1 text-center">{short(label)}</span>
+      {/* 25-11-2026 phones: a short bottom bar — four pages and Menu, which opens every page folder by folder with a search
+          26-12-2026: the four pages are the person's own (Menu → Edit bar), every tab has its own short name, the open
+          tab carries a pill; a tap on the open tab goes back to the top of the page */}
+      {(() => {
+        const tabs = tabsFor(pages, chosen);
+        const names = tabNames(tabs);
+        const inTabs = tabs.some((p) => p.id === page || (p.id === 'kpiall' && kpiTab && KPI_INSIDE.has(page)));
+        const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(8); } catch { /* no motor */ } };
+        const openTab = (id, active) => {
+          setSheet(false);
+          if (active) { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch { window.scrollTo(0, 0); } return; }
+          buzz(); onChange(id);
+        };
+        const pick = (ids) => { setChosen(ids && ids.length ? ids : null); saveTabs(ids); };
+        const startEdit = () => { setEdit(true); setQ(''); try { document.querySelector('.lp-msheet-list')?.scrollTo(0, 0); } catch { /* old browser */ } };
+        const recentPages = recent.map((id) => pagesIn.find((p) => p.id === id)).filter((p) => p && p.id !== page && !RETIRED_PAGES.has(p.id)).slice(0, 6);
+        const list = tabs.map((p) => p.id);   // the bar as it is now (the chosen pages this login has, else the first four)
+        return (
+          <>
+            <nav className="lp-tabbar md:hidden fixed bottom-0 inset-x-0 z-40 flex bg-dixon-navy text-white" style={bg} aria-label="Pages (phone)" data-testid="phone-tabs">
+              {tabs.map(({ id, label, icon: Icon, color }, i) => {
+                const active = !sheet && (page === id || (id === 'kpiall' && kpiTab && KPI_INSIDE.has(page)));
+                return (
+                  <button key={id} type="button" title={label} aria-label={label} aria-current={active ? 'page' : undefined} onClick={() => openTab(id, active)} className="lp-tab">
+                    <span className="lp-tab-ic" aria-hidden><Icon size={19} className={active ? color : ''} /></span>
+                    <span className="lp-tab-t">{names[i]}</span>
+                  </button>
+                );
+              })}
+              <button type="button" aria-label="Menu — all pages" aria-expanded={sheet} data-testid="mobile-menu" onClick={() => { buzz(); setSheet((v) => !v); }}
+                className={`lp-tab${sheet || !inTabs ? ' is-on' : ''}`}>
+                <span className="lp-tab-ic" aria-hidden>{sheet ? <X size={19} /> : <Menu size={19} />}{mc > 0 && !sheet && <i className="lp-tab-badge" data-testid="menu-badge">{mc}</i>}</span>
+                <span className="lp-tab-t">{sheet ? 'Close' : 'Menu'}</span>
               </button>
-            );
-          });
-        })()}
-        <button type="button" aria-label="Menu — all pages" aria-expanded={sheet} data-testid="mobile-menu" onClick={() => setSheet((v) => !v)}
-          className={`min-w-0 flex-1 flex flex-col items-center gap-0.5 py-2 text-fs-12 font-semibold ${sheet ? 'bg-white/15' : 'text-slate-300'}`}>
-          {sheet ? <X size={18} /> : <Menu size={18} />}
-          <span>{sheet ? 'Close' : 'Menu'}</span>
-        </button>
-      </nav>
-      {sheet && (
-        <div className="md:hidden fixed inset-x-0 top-0 flex flex-col bg-white" style={{ bottom: 'calc(56px + env(safe-area-inset-bottom))', zIndex: 2000 }} role="dialog" aria-label="All pages">
-          <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-2">
-            <label className="flex flex-1 items-center gap-2 rounded-md border border-slate-300 px-2.5 py-2 focus-within:border-[#2E75B6]">
-              <Search size={15} className="shrink-0 text-slate-500" />
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pages" aria-label="Search pages" className="min-w-0 flex-1 bg-transparent text-fs-15 outline-none" />
-            </label>
-            <button type="button" onClick={() => setSheet(false)} aria-label="Close the menu" className="grid h-10 w-10 place-items-center rounded-md border border-slate-300 text-slate-700"><X size={18} /></button>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-            {(found ? [{ g: found.length ? 'Found' : `No page called “${q}”`, items: found }] : secs).map(({ g, items }) => (
-              <section key={g} className="mt-3" aria-label={`Pages: ${g}`}>
-                <h3 className="lp-caps mb-1.5 text-fs-12 font-extrabold tracking-wide text-slate-500">{g}</h3>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {items.map(({ id, label, icon: Icon }) => {
-                    const active = page === id;
-                    return (
-                      <button key={id} type="button" aria-current={active ? 'page' : undefined} onClick={() => { setSheet(false); setQ(''); onChange(id); }}
-                        style={{ minHeight: 44 }} className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-fs-14 font-semibold ${active ? 'border-dixon-navy bg-dixon-navy text-white' : 'border-slate-200 bg-slate-50 text-slate-800'}`}>
-                        <Icon size={16} className="shrink-0" /><span className="min-w-0 leading-tight">{label}</span>
-                      </button>
-                    );
-                  })}
+            </nav>
+            {sheet && (
+              <div className="lp-msheet md:hidden fixed inset-x-0 top-0 flex flex-col bg-white" style={{ bottom: 'calc(var(--lp-tabbar-h, 58px) + env(safe-area-inset-bottom))', zIndex: 2000 }} role="dialog" aria-label="All pages">
+                <div className="lp-msheet-head flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-2">
+                  <label className="flex flex-1 items-center gap-2 rounded-full border border-slate-300 bg-slate-50 px-3 py-2 focus-within:border-[#2E75B6] focus-within:bg-white">
+                    <Search size={16} className="shrink-0 text-slate-500" />
+                    <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pages" aria-label="Search pages" className="min-w-0 flex-1 bg-transparent text-fs-16 outline-none" style={{ fontSize: 16 }} />
+                  </label>
+                  <button type="button" data-back-close onClick={() => setSheet(false)} aria-label="Close the menu" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-slate-300 text-slate-700"><X size={18} /></button>
                 </div>
-              </section>
-            ))}
-          </div>
-        </div>
-      )}
+                <div className="lp-msheet-list min-h-0 flex-1 overflow-y-auto px-3 pb-4" style={{ overscrollBehavior: 'contain' }}>
+                  {edit && (
+                    <div className="lp-msheet-edit" role="group" aria-label="Pages of the bottom bar" data-testid="tabs-edit">
+                      <div className="flex items-center gap-2">
+                        <b className="min-w-0 flex-1 text-fs-15 text-[#0F2554]">Bottom bar · {list.length} of {TAB_MAX} pages</b>
+                        <button type="button" className="lp-msheet-btn" onClick={() => pick(null)} data-testid="tabs-reset">Reset</button>
+                        <button type="button" className="lp-msheet-btn is-main" onClick={() => setEdit(false)} data-testid="tabs-done">Done</button>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {tabs.map((p, i) => (
+                          <button key={p.id} type="button" className="lp-msheet-chip is-on" onClick={() => pick(list.filter((x) => x !== p.id))} aria-label={`Take ${p.label} off the bar`}>
+                            <span className="lp-msheet-no">{i + 1}</span><span className="min-w-0 truncate">{names[i]}</span><X size={14} aria-hidden />
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-1.5 text-fs-13 text-slate-600">{list.length >= TAB_MAX ? 'The bar is full. Tap a chosen page to take it off, then tap another page below.' : 'Tap a page below to put it on the bar.'}</p>
+                    </div>
+                  )}
+                  {!edit && !found && mc > 0 && (
+                    <button type="button" className="lp-msheet-note" data-testid="menu-mc" onClick={() => { setSheet(false); setTimeout(() => { try { document.querySelector('[data-testid="missing-cycle-pill"]')?.click(); } catch { /* gone */ } }, 60); }}>
+                      <b>{mc} {mc === 1 ? 'model' : 'models'} made today without a cycle time</b><span>Add it ›</span>
+                    </button>
+                  )}
+                  {!edit && !found && (
+                    <section className="mt-3" aria-label="Pages opened last" data-testid="menu-recent">
+                      <div className="mb-1.5 flex items-center gap-2">
+                        <h3 className="lp-caps min-w-0 flex-1 text-fs-12 font-extrabold tracking-wide text-slate-500">{recentPages.length ? 'Recent' : 'Bottom bar'}</h3>
+                        <button type="button" className="lp-msheet-link" onClick={startEdit} data-testid="tabs-edit-open"><Pin size={14} aria-hidden /> Edit bottom bar</button>
+                      </div>
+                      {recentPages.length > 0 && (
+                        <div className="lp-msheet-row">
+                          {recentPages.map(({ id, label, icon: Icon }) => (
+                            <button key={id} type="button" className="lp-msheet-chip" onClick={() => { setSheet(false); setQ(''); onChange(id); }}>
+                              <Icon size={15} className="shrink-0" aria-hidden /><span className="whitespace-nowrap">{label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  )}
+                  {(found ? [{ g: found.length ? 'Found' : `No page called “${q}”`, items: found }] : secs).map(({ g, items }) => (
+                    <section key={g} className="mt-3" aria-label={`Pages: ${g}`}>
+                      <h3 className="lp-caps mb-1.5 text-fs-12 font-extrabold tracking-wide text-slate-500">{g}</h3>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {items.map(({ id, label, icon: Icon }) => {
+                          const active = page === id;
+                          const no = list.indexOf(id);
+                          if (edit) return (
+                            <button key={id} type="button" aria-pressed={no >= 0} disabled={no < 0 && list.length >= TAB_MAX} onClick={() => { const n = toggleTab(list, id); if (n) pick(n); }}
+                              style={{ minHeight: 44 }} className={`lp-msheet-tile${no >= 0 ? ' is-picked' : ''}`}>
+                              <Icon size={16} className="shrink-0" /><span className="min-w-0 flex-1 leading-tight">{label}</span>
+                              {no >= 0 ? <span className="lp-msheet-no">{no + 1}</span> : <Pin size={14} className="shrink-0 opacity-40" aria-hidden />}
+                            </button>
+                          );
+                          return (
+                            <button key={id} type="button" aria-current={active ? 'page' : undefined} onClick={() => { setSheet(false); setQ(''); if (!active) onChange(id); }}
+                              style={{ minHeight: 44 }} className={`lp-msheet-tile${active ? ' is-on' : ''}`}>
+                              <Icon size={16} className="shrink-0" /><span className="min-w-0 flex-1 leading-tight">{label}</span>
+                              {active && <Check size={15} className="shrink-0" aria-hidden />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
+                  {!edit && !found && (
+                    <div className="lp-msheet-foot mt-4 flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+                      <InstallAppButton className="lp-msheet-btn" label="Install as an app" />
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        );
+      })()}
     </>
   );
 }

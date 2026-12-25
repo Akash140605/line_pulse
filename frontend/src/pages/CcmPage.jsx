@@ -128,7 +128,7 @@ function RatesTab({ D, A, aName, edit, vers, delVersion, live0, setMsg }) {
   useEffect(() => { if (!live) getLive(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const useLive = () => { if (!live?.rates) return; let k = 0; edit((x) => { for (const c of Object.keys(x.fx)) if (live.rates[c]) { x.fx[c] = live.rates[c]; k += 1; } }); setMsg({ ok: true, text: `Live rates put in (${Object.keys(D.fx).filter((c) => live.rates[c]).map((c) => `${c} ₹${live.rates[c]}`).join(', ')}) — press Save.` }); };
   return (
-    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))' }}>
+    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))' }}>
       <section className={card} data-testid="ccm-mats">
         <div className="mb-2 flex items-center gap-2"><b className="mr-auto text-fs-14" style={{ color: NAVY }}>Raw materials · ₹ a kg</b>
           <button type="button" onClick={() => edit((x) => { x.mats.push({ id: uid(), name: '', rate: 0 }); })} className={`${btn} h-8 border-slate-300 bg-white text-slate-700`} data-testid="ccm-mat-add"><Plus size={14} /> Material</button></div>

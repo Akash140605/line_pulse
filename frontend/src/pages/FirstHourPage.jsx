@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { FileSpreadsheet, Sunrise } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
 import { PageLoader } from '../components/Loader';
@@ -26,6 +26,16 @@ const td = 'border-b border-slate-100 px-3 py-2 whitespace-nowrap';
 // 02-12-2026 (plant: "take the Total out"): no 08–10 total column per line
 const SHOW_TOTAL = false;
 const SHOW_TILES = false;
+
+/** 26-12-2026: the month calendar keeps readable day boxes (132 px) and scrolls sideways on a narrow screen — it opens at today */
+function CalScroll({ children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current; const t = el?.querySelector('[data-today="1"]');
+    if (el && t && el.scrollWidth > el.clientWidth + 4) el.scrollLeft = Math.max(0, t.offsetLeft - (el.clientWidth - t.offsetWidth) / 2);
+  }, []);
+  return <div ref={ref} className="overflow-x-auto" data-testid="fh-cal-scroll">{children}</div>;
+}
 
 export default function FirstHourPage() {
   const today = serverToday();
@@ -137,7 +147,8 @@ export default function FirstHourPage() {
                     {H.map(([h, label]) => <span key={h} className="inline-flex items-center gap-1.5 text-fs-13 font-bold"><i className="inline-block h-3.5 w-3.5 rounded" style={{ background: HC[h].bg, border: `1px solid ${HC[h].bd}` }} />{label}</span>)}
                     {H.some(([h]) => h === 9) && <span className="inline-flex items-center gap-3 text-fs-13 font-bold" data-testid="fh-cal-key"><span className="inline-flex items-center gap-1.5"><i className="inline-block h-3.5 w-3.5 rounded" style={{ background: '#C6EFCE', border: '1px solid #7BC88F' }} />FHP ≥ target</span><span className="inline-flex items-center gap-1.5"><i className="inline-block h-3.5 w-3.5 rounded" style={{ background: '#FFC7CE', border: '1px solid #F19AA6' }} />FHP below target</span></span>}
                   </div>
-                  <div className="grid" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
+                  <CalScroll>
+                  <div className="grid" style={{ gridTemplateColumns: `repeat(7, minmax(${IDS.length > 1 ? 132 : 96}px, 1fr))` }}>
                     {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w, i) => <div key={w} className={`border-b border-r border-slate-300 bg-slate-100 py-1.5 text-center text-fs-13 font-extrabold uppercase tracking-wide ${i === 6 ? 'text-red-700' : 'text-slate-700'}`}>{w}</div>)}
                     {cells.map((d, i) => {
                       if (!d) return <div key={`e${i}`} className="border-b border-r border-slate-200 bg-slate-50/60" />;
@@ -145,7 +156,7 @@ export default function FirstHourPage() {
                       const any = inR && IDS.some((l) => H.some(([h]) => val(d, l, h) > 0));
                       const sun = wdOf(d) === 6; const isToday = d === today;
                       return (
-                        <div key={d} data-testid={any ? 'fh-cal-day' : undefined} className="relative border-b border-r border-slate-200 px-1.5 pb-1.5 pt-1" style={{ minHeight: 60, background: isToday ? '#FFFBEB' : !inR ? '#F8FAFC' : '#fff', boxShadow: isToday ? 'inset 0 0 0 2px #C9821A' : undefined }}>
+                        <div key={d} data-testid={any ? 'fh-cal-day' : undefined} data-today={isToday ? '1' : undefined} className="relative border-b border-r border-slate-200 px-1.5 pb-1.5 pt-1" style={{ minHeight: 60, background: isToday ? '#FFFBEB' : !inR ? '#F8FAFC' : '#fff', boxShadow: isToday ? 'inset 0 0 0 2px #C9821A' : undefined }}>
                           <div className="flex items-baseline justify-between">
                             <span className={`text-fs-15 font-extrabold leading-none ${sun ? 'text-red-700' : inR ? 'text-slate-800' : 'text-slate-300'}`}>{Number(d.slice(8))}</span>
                             {isToday && <span className="rounded px-1.5 text-fs-11 font-extrabold text-white" style={{ background: "#C9821A" }}>TODAY</span>}
@@ -154,7 +165,7 @@ export default function FirstHourPage() {
                           {/* 18-12-2026 (plant): the boxes named — Pre Start (before 09:00) and FHP (09–10) */}
                           {any && <div className="mt-0.5 flex items-center gap-1" data-testid="fh-cal-heads">
                             {IDS.length > 1 && <span className="w-5 shrink-0" />}
-                            {H.map(([h]) => <div key={h} className="flex-1 truncate text-center font-extrabold uppercase leading-tight" style={{ fontSize: 10.5, letterSpacing: '.03em', color: HC[h].fg, flexGrow: h === 9 ? 1.4 : 1 }}>{h === 9 ? 'FHP' : 'Pre Start'}</div>)}
+                            {H.map(([h]) => <div key={h} className="min-w-0 flex-1 text-center font-extrabold uppercase" style={{ fontSize: 11, lineHeight: 1.05, letterSpacing: '.02em', color: HC[h].fg, flexGrow: h === 9 ? 1.4 : 1 }}>{h === 9 ? 'FHP' : 'Pre Start'}</div>)}
                           </div>}
                           {any && IDS.map((l) => (
                             <div key={l} className="mt-0.5">
@@ -164,13 +175,14 @@ export default function FirstHourPage() {
                                 {H.map(([h]) => { const q = val(d, l, h); const t = h === 9 ? TG[d]?.[l] ?? null : null;
                                   const c = t ? (q >= t ? { bg: '#C6EFCE', bd: '#7BC88F', fg: '#006100' } : { bg: '#FFC7CE', bd: '#F19AA6', fg: '#9C0006' }) : HC[h];
                                   return <div key={h} data-testid={h === 9 ? 'fh-cal-fhp' : undefined} data-met={t ? String(q >= t) : undefined} className="flex flex-1 items-baseline justify-center gap-1 rounded text-center font-mono font-extrabold tabular-nums" style={{ background: c.bg, border: `1px solid ${c.bd}`, color: c.fg, fontSize: h === 9 ? 15 : 13, lineHeight: '20px', flexGrow: h === 9 ? 1.4 : 1 }} title={`Line ${l} · ${H.find(([x]) => x === h)[1]}${t ? ` · target ${nf(t)}` : ''}`}>
-                                    {nf(q)}{t ? <span style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.8 }}>/{nf(t)}</span> : null}</div>; })}
+                                    {nf(q)}{t ? <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.8 }}>/{nf(t)}</span> : null}</div>; })}
                               </div>
                               
                             </div>))}
                         </div>);
                     })}
                   </div>
+                  </CalScroll>
                 </section>);
             });
           })()}

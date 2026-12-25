@@ -64,7 +64,7 @@ function Ring({ pct, size = 60, stroke = 6, label = 'health' }) {
         {pct != null && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={col} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${(c * pct) / 100} ${c}`} />}
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-        <b className="font-mono font-extrabold tabular-nums" style={{ fontSize: size * 0.25, color: pct == null ? '#94A3B8' : '#0F172A' }}>{pct == null ? '—' : `${pct}%`}</b>
+        <b className="font-mono font-extrabold tabular-nums" style={{ fontSize: Math.max(11, size * 0.25), color: pct == null ? '#94A3B8' : '#0F172A' }}>{pct == null ? '—' : `${pct}%`}</b>
         {size >= 56 && <span className="mt-0.5 font-semibold text-slate-400" style={{ fontSize: 9, textTransform: 'none' }}>{label}</span>}
       </span>
     </span>
@@ -237,9 +237,9 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
         </span>
         {/* 15-12-2026 (plant: "meter samajh nahi aa raha"): the health as words — % on target, how many of how many, a split bar */}
         {(() => { const n = counts.good + counts.watch + counts.bad; return (
-          <span className="flex shrink-0 flex-col items-end rounded-lg px-2 py-1 leading-none" style={{ background: 'rgba(255,255,255,.14)', width: 64 }} title="KPIs with a target and data: on target (near counts half)" data-testid="kpia-gauge">
+          <span className="flex shrink-0 flex-col items-end rounded-lg px-2 py-1 leading-none" style={{ background: 'rgba(255,255,255,.14)', minWidth: 64 }} title="KPIs with a target and data: on target (near counts half)" data-testid="kpia-gauge">
             <b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 19 }}>{score == null ? '—' : `${score}%`}</b>
-            <span className="mt-0.5 whitespace-nowrap font-semibold" style={{ fontSize: 10, color: 'rgba(255,255,255,.9)' }}>{n ? `${counts.good}/${n} on target` : 'no data'}</span>
+            <span className="mt-0.5 whitespace-nowrap font-semibold" style={{ fontSize: 11, color: 'rgba(255,255,255,.9)' }}>{n ? `${counts.good}/${n} on target` : 'no data'}</span>
             {n > 0 && <span className="mt-1 flex w-full overflow-hidden rounded-full" style={{ height: 5, gap: 1, background: 'rgba(255,255,255,.25)' }} aria-hidden>
               {counts.good > 0 && <span style={{ flex: counts.good, background: '#4ADE80' }} />}{counts.watch > 0 && <span style={{ flex: counts.watch, background: '#FBBF24' }} />}{counts.bad > 0 && <span style={{ flex: counts.bad, background: '#F87171' }} />}
             </span>}
@@ -574,7 +574,7 @@ export default function KpiOverviewPage() {
           <section className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border bg-white px-3 py-1 shadow-sm" style={{ borderColor: '#E2E8F0' }} aria-label="All KPIs">
             <span className="flex flex-col items-center rounded-lg px-2 py-0.5 leading-none" style={{ background: allScore == null ? '#F1F5F9' : allScore >= 80 ? '#DCFCE7' : allScore >= 50 ? '#FEF3C7' : '#FEE2E2' }} title="KPIs on target (near counts half)">
               <b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 20, color: allScore == null ? '#475569' : allScore >= 80 ? '#15803D' : allScore >= 50 ? '#B45309' : '#B91C1C' }}>{allScore == null ? '—' : `${allScore}%`}</b>
-              <span className="font-semibold text-slate-600" style={{ fontSize: 10 }}>on target</span>
+              <span className="font-semibold text-slate-600" style={{ fontSize: 11 }}>on target</span>
             </span>
             <div className="min-w-0 leading-tight">
               <h2 className="font-extrabold text-slate-900" style={{ fontSize: 17, textTransform: 'none' }}>Assembly Lines KPIs <span className="ml-1 text-fs-12 font-semibold text-slate-500">{group} · {periodText} · {tot.all} KPIs in 7 areas</span></h2>

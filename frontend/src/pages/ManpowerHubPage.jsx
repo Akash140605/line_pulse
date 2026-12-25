@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, useState } from 'react';
+import { lazy } from '../utils/lazyRetry';   // 26-12-2026: a page file that did not come is asked again
 import { Gauge, UserCheck, GraduationCap, UserX, Clock, IndianRupee } from 'lucide-react';
 import { PageLoader } from '../components/Loader';
 

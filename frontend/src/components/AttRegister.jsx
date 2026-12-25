@@ -222,7 +222,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople 
               <button type="button" onClick={() => setShowAuto((v) => !v)} className="inline-flex items-center gap-1 font-bold" data-testid="ar-auto-toggle">{showAuto ? <ChevronDown size={14} /> : <ChevronRight size={14} />}<Wand2 size={14} /> {AP.auto.length} placed from the sheet automatically</button>
               <span className="ml-2">{Object.entries(AP.auto.reduce((o, a) => { const k = picks[a.code] || a.bd; o[k] = (o[k] || 0) + 1; return o; }, {})).map(([bd, k]) => `${nm(bd)} ${k}`).join(' · ')}</span>
               {showAuto && (
-                <div className="mt-2 grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))' }}>
+                <div className="mt-2 grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(330px, 100%), 1fr))' }}>
                   {AP.auto.map((a) => (
                     <div key={a.code} className="flex items-center gap-2 bg-white px-2 py-1">
                       <span className="min-w-0 flex-1 truncate text-fs-12"><b>{a.rec.name}</b> <span className="font-mono text-slate-500">{a.code}</span><br /><span className="text-slate-500">{a.rec.dept} · {a.rec.sub} · {a.how === 'learned' ? 'as the list' : 'by name'}</span></span>
@@ -251,7 +251,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople 
                       <td className="px-2 py-1.5 text-right"><button type="button" onClick={() => setOpenG((o) => ({ ...o, [g.key]: !o[g.key] }))} className="inline-flex items-center gap-1 text-fs-12 font-bold" style={{ color: NAVY }} data-testid={`ar-gx-${g.key}`}>{openG[g.key] ? <ChevronDown size={14} /> : <ChevronRight size={14} />} per person</button></td>
                     </tr>
                     {openG[g.key] && (
-                      <tr><td colSpan={4} className="bg-slate-50 px-2 py-2"><div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))' }}>
+                      <tr><td colSpan={4} className="bg-slate-50 px-2 py-2"><div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(330px, 100%), 1fr))' }}>
                         {g.people.map((r) => (
                           <div key={r.code} className="flex items-center gap-2 bg-white px-2 py-1">
                             <span className="min-w-0 flex-1 truncate text-fs-12"><b>{r.name}</b> <span className="font-mono text-slate-500">{r.code}</span><br /><span className="text-slate-500">{r.desig || r.cat}</span></span>

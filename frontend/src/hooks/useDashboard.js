@@ -79,14 +79,14 @@ export default function useDashboard({ idle = false } = {}) {
   // companies (once)
   useEffect(() => {
     const c = new AbortController();
-    api.companies({ signal: c.signal }).then(setCompanies).catch(fail);
+    api.companies({ signal: c.signal }).then((j) => setCompanies(Array.isArray(j) ? j : [])).catch(fail);   // 26-12-2026: an answer that is not a list never breaks the page
     return () => c.abort();
   }, []);
 
   // models for the selected company
   useEffect(() => {
     const c = new AbortController();
-    api.models(companyId, { signal: c.signal }).then(setModels).catch(fail);
+    api.models(companyId, { signal: c.signal }).then((j) => setModels(Array.isArray(j) ? j : [])).catch(fail);
     return () => c.abort();
   }, [companyId]);
 

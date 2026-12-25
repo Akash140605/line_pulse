@@ -1308,3 +1308,198 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 .lp-fac .lp-fac-lf { display: none; }
 .lp-fac .lp-fac-ls { display: inline; }
 @container (min-width: 320px) { .lp-fac .lp-fac-lf { display: inline; } .lp-fac .lp-fac-ls { display: none; } }
+/* r666-begin */
+/* ======================================================================================================================
+   26-12-2026 — EVERY SCREEN SIZE + THE PHONE AS AN APP, round 2 (plant: "sare cache or sb check kro ui ux overlapping
+   text font formatting on every resolution tv tab mobile … mobile pr mobile app ke according puri design end to end")
+   Found with the screen audit (every page at 360 / 390 / 768 / 1024 / 1366 / 1920 px and the TV wall at 720p, 1080p, 4K).
+   ====================================================================================================================== */
+:root { --lp-tabbar-h: 58px; }
+
+/* ── the smallest text is never under 11 px (phones scale the text ×0.9: 11 px labels were 9.9 px) ── */
+.text-fs-10 { font-size: max(11px, calc(11px * var(--fs, 1))); }
+.text-fs-11 { font-size: max(11px, calc(11.5px * var(--fs, 1))); }
+.text-fs-12 { font-size: max(11px, calc(12.5px * var(--fs, 1))); }
+.text-fs-13 { font-size: max(11.5px, calc(13px * var(--fs, 1))); }
+.lp-mes main :is(.text-\[9px\], .text-\[10px\], .text-\[10\.5px\], .text-fs-9):not(.lp-tv-bg *):not(svg *) { font-size: max(11px, calc(11px * var(--fs, 1))) !important; }
+
+/* the tiles' captions keep 11 px on a phone too (they were 10.3 / 9.9 px there) */
+.lp-tile > div:first-child { font-size: max(11px, calc(11.5px * var(--fs, 1))) !important; }
+.lp-pbi .lp-tile > div:first-child { font-size: max(11px, calc(11px * var(--fs, 1))) !important; }
+/* small labels that were 9.5–10.5 px on every screen */
+.lp-side-tag { font-size: 11px !important; letter-spacing: .015em !important; }
+.lp-stbadge, .lp-rtypill { font-size: 11px; }
+
+/* ── the phone's bottom bar: four own pages and Menu; the open tab carries a pill ── */
+.lp-tabbar { min-height: var(--lp-tabbar-h); padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
+  border-top: 1px solid rgba(255,255,255,.14); box-shadow: 0 -6px 18px rgba(15,37,84,.22); }
+.lp-tab { position: relative; min-width: 0; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 2px 6px;
+  color: rgba(255,255,255,.74); font-size: 11px; line-height: 1.15; font-weight: 600; letter-spacing: .01em; -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; }
+.lp-tab .lp-tab-ic { position: relative; display: grid; place-items: center; width: 54px; height: 28px; border-radius: 9999px; transition: background-color .18s ease, transform .12s ease; }
+.lp-tab .lp-tab-t { display: block; max-width: 100%; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-tab[aria-current="page"], .lp-tab.is-on { color: #fff; font-weight: 800; }
+.lp-tab[aria-current="page"] .lp-tab-ic, .lp-tab.is-on .lp-tab-ic { background: rgba(255,255,255,.2); }
+.lp-tab:active .lp-tab-ic { transform: scale(.9); background: rgba(255,255,255,.28); }
+.lp-tab:focus-visible { outline: 2px solid #7DD3FC; outline-offset: -3px; border-radius: 10px; }
+.lp-tab-badge { position: absolute; top: -3px; right: 6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9999px; background: #F59E0B; color: #1F2937; font: 800 11px/17px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px rgb(var(--sidebar, 15 37 84)); }
+@media (prefers-reduced-motion: reduce) { .lp-tab .lp-tab-ic { transition: none; } }
+
+/* ── the phone's Menu: search, the pages opened last, every page by folder, "Edit bottom bar" ── */
+.lp-msheet { animation: lpSheetUp .2s ease-out both; }
+@keyframes lpSheetUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lp-msheet { animation: none; } }
+.lp-msheet-head { padding-top: calc(8px + env(safe-area-inset-top)); }
+.lp-msheet-row { display: flex; gap: 6px; overflow-x: auto; padding: 1px 1px 4px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.lp-msheet-row::-webkit-scrollbar { display: none; }
+.lp-msheet-chip { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; max-width: 100%; min-height: 36px; padding: 0 12px; border-radius: 9999px; border: 1px solid #CBD5E1; background: #fff; color: #0F172A; font-size: 13px; font-weight: 700; }
+.lp-msheet-chip.is-on { border-color: #1F3864; background: #EAF0FA; color: #0F2554; padding-left: 4px; }
+.lp-msheet-no { display: inline-grid; place-items: center; flex: 0 0 auto; width: 22px; height: 22px; border-radius: 9999px; background: #1F3864; color: #fff; font: 800 12px/1 system-ui, sans-serif; }
+.lp-msheet-tile { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border-radius: 12px; border: 1px solid #E2E8F0; background: #F8FAFC; color: #1E293B; text-align: left; font-size: 14px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
+.lp-msheet-tile:active { background: #E2E8F0; }
+.lp-msheet-tile.is-on { border-color: #1F3864; background: #1F3864; color: #fff; }
+.lp-msheet-tile.is-picked { border-color: #1F3864; background: #EAF0FA; color: #0F2554; }
+.lp-msheet-tile:disabled { opacity: .45; }
+.lp-msheet-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 9999px; border: 1px solid #CBD5E1; background: #fff; color: #1F3864; font-size: 14px; font-weight: 700; }
+.lp-msheet-btn.is-main { border-color: #1F3864; background: #1F3864; color: #fff; }
+.lp-msheet-link { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; min-height: 32px !important; padding: 0 10px; border-radius: 9999px; background: #EAF0FA; color: #1F3864; font-size: 12.5px; font-weight: 800; }
+.lp-msheet-foot:empty { display: none; }
+.lp-msheet-edit { position: sticky; top: 0; z-index: 2; margin: 0 -12px; padding: 10px 12px; background: #fff; border-bottom: 1px solid #E2E8F0; box-shadow: 0 6px 12px -10px rgba(15,37,84,.4); }
+.lp-msheet-note { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid #F59E0B; background: #FFFBEB; color: #78350F; text-align: left; font-size: 13px; }
+.lp-msheet-note b { min-width: 0; flex: 1 1 auto; font-weight: 700; }
+.lp-msheet-note span { flex: 0 0 auto; font-weight: 800; white-space: nowrap; }
+
+/* ── live line card on a narrow screen: the Today plan as a slim row under the hour bars; a tile's small line wraps ── */
+.lp-dayplan-strip { display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 9px 12px 8px; }
+.lp-dps-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lp-dps-cap { white-space: nowrap; font-size: 11px; font-weight: 800; line-height: 1; letter-spacing: .07em; text-transform: uppercase; color: #5B6B82; }
+.lp-dps-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.lp-dps-cell { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.lp-dps-cell i { font-style: normal; font-size: 11.5px; font-weight: 700; color: #64748B; }
+.lp-dps-cell b { font-size: 16px; font-weight: 800; line-height: 1.1; }
+.lp-dps-pct { border-radius: 9999px; padding: 1px 9px; font-size: 13px; font-weight: 800; line-height: 1.5; white-space: nowrap; }
+.lp-dps-pct i { font-style: normal; font-family: var(--font-sans, inherit); font-size: 11px; font-weight: 700; }
+@media (max-width: 639px) {
+  .lp-ll-tiles > div > .truncate:not(.font-mono) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.15; }
+}
+
+/* the running model's name on the line picture: white on its dark chip (the light look turned the text dark — dark on dark) */
+html body .lp-ll-scenebox > .lp-scene-chip, html body .lp-ll-scenebox > .lp-scene-chip * { color: #fff !important; }
+html body .lp-ll-scenebox > .lp-scene-chip .lp-scene-chip-co { color: #CBD5E1 !important; }
+
+/* ── "No network" note (utils/appShell.js) ── */
+.lp-netnote { position: fixed; z-index: 96; left: 50%; top: calc(env(safe-area-inset-top) + 58px); transform: translateX(-50%); max-width: calc(100vw - 24px); padding: 7px 14px; border-radius: 9999px;
+  background: #7F1D1D; color: #fff; font: 700 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 20px rgba(15,23,42,.35); animation: lpFade .15s ease-out both; pointer-events: none; }
+.lp-netnote.is-ok { background: #166534; }
+@media print { .lp-netnote, .lp-tabbar { display: none !important; } }
+
+/* ── tablets and other touch screens (not phones): controls a finger can hit ── */
+@media (pointer: coarse) and (min-width: 768px) {
+  .lp-top-row button, .lp-top-row a { min-height: 38px; min-width: 38px; }
+  .lp-top-strip button, .lp-top-strip select, .lp-top-strip input:not([type=checkbox]):not([type=radio]) { min-height: 36px; }
+  main button:not(table *):not(.lp-tight):not(.lp-hsep):not(svg *), main select:not(table *), main input:not([type=checkbox]):not([type=radio]):not([type=range]):not(table *) { min-height: 34px; }
+  [data-mc="chip"] { --hit: 1; }
+  [data-mc="chip"]::after { content: ''; position: absolute; inset: -10px -6px; }
+  .lp-welcome button { min-width: 36px; min-height: 36px; }
+}
+
+/* ── 768–1023 px (a tablet held upright): the four account buttons go into the ⋮ menu, as on a phone — the bar ran off the screen ── */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .lp-user .lp-user-tools { display: none !important; }
+  .lp-user .lp-user-more { display: inline-grid !important; place-items: center; min-width: 36px !important; min-height: 36px !important; }
+}
+
+/* ── Reports under 1024 px: a report is a card — name, category · format · frequency, View / Download (the six-column table
+   squeezed the name to one word a line and, on a phone, hid the buttons off-screen); two cards a row on a tablet ── */
+@media (max-width: 1023px) {
+  table.lp-rep, table.lp-rep tbody { display: block; width: 100%; }
+  table.lp-rep colgroup, table.lp-rep thead { display: none; }
+  table.lp-rep tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; align-content: start; gap: 5px 10px; padding: 11px 12px; border-bottom: 1px solid #E2E8F0; }
+  table.lp-rep td { display: block; border: 0 !important; padding: 0 !important; background: transparent !important; white-space: normal !important; text-align: left !important; }
+  table.lp-rep td:first-child:not([colspan]) { display: none; }
+  table.lp-rep td[colspan] { grid-column: 1 / -1; }
+  table.lp-rep tr:has(> td[colspan]) { padding: 8px 12px; background: #F1F5F9; }
+  table.lp-rep td:nth-child(2) { grid-column: 1 / -1; font-size: 15px; line-height: 1.25; }
+  table.lp-rep td:nth-child(3), table.lp-rep td:nth-child(5) { font-size: 12.5px; color: #475569; }
+  table.lp-rep td:nth-child(6) { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 4px; align-self: end; }
+  table.lp-rep td:nth-child(6) > button { flex: 1 1 0; justify-content: center; height: 40px !important; margin: 0 !important; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  table.lp-rep tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  table.lp-rep tr { grid-template-rows: auto auto 1fr; border-right: 1px solid #E2E8F0; }
+  table.lp-rep tr:has(> td[colspan]) { grid-column: 1 / -1; grid-template-rows: auto; }
+}
+
+/* ── tablets: twelve Dixon AI tiles in two rows of six; the five yield tiles of FPY / RTY three in a row (their numbers ran over) ── */
+@media (min-width: 768px) and (max-width: 1279px) { .lp-ai-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; } }
+@media (min-width: 768px) and (max-width: 1023px) { .lp-q-yields { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+
+/* ── Scan station: under 1100 px its two panes go one under the other (the right pane was 260 px: tiles and chips on each other) ── */
+@media (max-width: 1099px) {
+  .lp-scan-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@media (max-width: 767px) {
+  .lp-scan-steps > div { height: 46px !important; font-size: 14px !important; line-height: 1.1; text-align: center; padding: 0 4px; }
+  .lp-scan-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .lp-scan-lists { grid-template-columns: minmax(0, 1fr) !important; }
+  .lp-scan-input { font-size: 22px !important; }
+}
+/* ── Availability dashboard at 1280–1535 px: the line table's last column was cut — more room for it, and it may scroll ── */
+@media (min-width: 1280px) and (max-width: 1535px) {
+  .lp-adash { grid-template-columns: minmax(0, 4fr) minmax(0, 2.6fr) minmax(0, 5.8fr) !important; }
+  .lp-adash .lp-ad-lines table th, .lp-adash .lp-ad-lines table td { padding: 5px 5px !important; }
+}
+@media (min-width: 1280px) { .lp-adash .lp-ad-lines > div { overflow-x: auto !important; } }
+/* ── the bottom status bar under 1024 px: the plant's name gave way to the cycle-time pill that sat on it ── */
+@media (min-width: 768px) and (max-width: 1023px) { .lp-status > div:nth-child(2) { visibility: hidden; } }
+
+@media (max-width: 767px) {
+  /* the cycle-time pill no longer floats over the page (it covered Save buttons): Menu carries its count */
+  [data-mc="chip"] { display: none !important; }
+  /* the welcome note sits just above the bar now (the pill it had to clear is gone), as a rounded snackbar */
+  .lp-welcome { top: auto !important; left: 8px !important; right: 8px !important; width: auto !important; bottom: calc(var(--lp-tabbar-h) + 10px + env(safe-area-inset-bottom)) !important; border-radius: 16px !important; }
+  /* the TV-style totals bar of the live pages is for wide screens — the phone has its own line cards on top */
+  main .lp-tvbar { display: none !important; }
+  /* notches and rounded corners (the installed app draws under the status bar) */
+  .lp-top-row { padding-top: calc(6px + env(safe-area-inset-top)) !important; padding-left: max(12px, env(safe-area-inset-left)) !important; padding-right: max(12px, env(safe-area-inset-right)) !important; }
+  .lp-main { padding-left: max(8px, env(safe-area-inset-left)) !important; padding-right: max(8px, env(safe-area-inset-right)) !important; }
+  /* "Under development" took the title's room ("Daily C…"): a short tag on a phone */
+  .lp-top-row [data-testid="dev-tag"] { font-size: 0 !important; padding: 2px 7px !important; }
+  .lp-top-row [data-testid="dev-tag"]::after { content: 'Dev'; font-size: 11px; }
+  /* Overall + Line 1–4 + refresh in one row without a cut chip */
+  .lp-top-strip .lp-seg > button { padding: 0 10px !important; font-size: 13.5px !important; }
+  /* the budget pages' six tabs: whole names in a sideways row (they were one letter each) */
+  .lp-bdtabs { display: flex !important; gap: 6px !important; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .lp-bdtabs::-webkit-scrollbar { display: none; }
+  .lp-bdtabs > button { flex: 0 0 auto !important; height: 40px !important; padding: 0 14px !important; border-radius: 9999px !important; font-size: 13.5px !important; white-space: nowrap; }
+  .lp-bdtabs > button .truncate { overflow: visible; text-overflow: clip; }
+  /* a wide table shows a thin bar under it: there is more to the side (Android; iOS shows its own while scrolling) */
+  main .overflow-x-auto::-webkit-scrollbar, main .overflow-auto::-webkit-scrollbar { height: 4px; width: 4px; }
+  main .overflow-x-auto::-webkit-scrollbar-thumb, main .overflow-auto::-webkit-scrollbar-thumb { background: #94A3B8; border-radius: 9999px; }
+  main .overflow-x-auto::-webkit-scrollbar-track, main .overflow-auto::-webkit-scrollbar-track { background: #E8EDF4; border-radius: 9999px; }
+  /* 3D model view: the two button groups sat on each other; a finger on the picture could not scroll the page */
+  .lp3-hud { max-width: calc(100% - 24px); }
+  .lp3-hud-r { top: 90px !important; right: auto !important; left: 12px; }
+  .lp3-stage { touch-action: pan-y !important; }
+  /* one line's own card: its name and hour on the first row, LIVE · RUNNING · last update under it (they sat on each other) */
+  .lp-ll-head { flex-wrap: wrap !important; row-gap: 6px !important; }
+  .lp-ll-head > div:first-child { flex: 1 1 100% !important; }
+  /* Dixon AI: nine tiles in one row and three lists side by side do not fit a phone */
+  .lp-ai-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .lp-ai-3, .lp-ai-2 { grid-template-columns: minmax(0, 1fr) !important; }
+  /* a table wider than its card and without a scroller of its own was cut at the screen's edge: its card scrolls sideways */
+  main :is(section, div):has(> table):not(.overflow-x-auto):not(.overflow-auto) { overflow-x: auto; }
+  /* Plant Efficiency: P&L · UPH · UPPH · Manpower two by two ("MANPOWER" and "₹ 7,588 loss" were cut in four narrow boxes) */
+  .lp-pli { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  /* one line's Target / Actual / Achieved table: its head never under 11 px; "Model cycle time" may break after any word */
+  main .lp-tvt .lp-tvt-fh { font-size: max(11px, calc(min(17px, 3.1cqw) * var(--fs-tv, 1))) !important; }
+  main .lp-tvt .lp-tvt-lab span { white-space: normal !important; }
+  /* two fixed columns side by side (260 px + 420 px) become one under the other */
+  .lp-stack-ph { grid-template-columns: minmax(0, 1fr) !important; }
+  /* small things a finger must hit: "How it is worked out" lines, tick boxes */
+  main details > summary { padding-top: 8px; padding-bottom: 8px; }
+  main input[type="checkbox"], main input[type="radio"] { width: 18px; height: 18px; flex-shrink: 0; }
+  /* a tap never flashes grey and never waits for a double tap; a pressed button dims for a moment instead */
+  button, a, [role="button"], [role="tab"], summary, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  main button:active:not(:disabled), .lp-msheet button:active:not(:disabled) { opacity: .78; }
+}
+/* r666-end */

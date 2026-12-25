@@ -209,7 +209,7 @@ export default function MpKpiPage() {
           </div>
         </section>
 
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}>
           <DayBars title="Units per paid man-hour (with OT)" rows={byDay} val={(r) => r.upmh} fmt={(x) => x.toFixed(2)} color="#2563EB" unit="qty / man-h" testid="mpk-day-upmh" />
           <DayBars title="Labour cost per unit (₹)" rows={byDay} val={(r) => r.perUnit} fmt={(x) => x.toFixed(1)} color="#C2410C" testid="mpk-day-cost" />
           <DayBars title="OT share of man-hours (%)" rows={byDay} val={(r) => (r.otShare == null ? null : r.otShare * 100)} fmt={(x) => x.toFixed(1)} color="#7C3AED" testid="mpk-day-ot" />

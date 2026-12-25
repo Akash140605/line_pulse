@@ -252,13 +252,13 @@ export default function ModelUniversePage() {
             {!L.plates.length ? <p className="py-10 text-center text-fs-14 text-slate-500">No model matches the filters.</p> : (
               <div ref={stage} className="lp3-stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { up(); setHover(null); }}
                 onClick={() => { if (!drag.current?.moved) setPin(null); }} role="img" aria-label="3D view of companies and models">
-                <div className="lp3-hud" style={{ top: 12, left: 12 }}>
+                <div className="lp3-hud lp3-hud-l" style={{ top: 12, left: 12 }}>
                   <button type="button" className={`lp3-btn${height === 'qty' ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); setHeight('qty'); }}>Height: Qty</button>
                   <button type="button" className={`lp3-btn${height === 'std' ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); setHeight('std'); }}>Height: Cycle time</button>
                   <button type="button" className={`lp3-btn${color === 'cycle' ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); setColor('cycle'); }}>Colour: Cycle</button>
                   <button type="button" className={`lp3-btn${color === 'company' ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); setColor('company'); }}><Layers size={14} aria-hidden />Company</button>
                 </div>
-                <div className="lp3-hud" style={{ top: 12, right: 12 }}>
+                <div className="lp3-hud lp3-hud-r" style={{ top: 12, right: 12 }}>
                   <button type="button" className="lp3-btn" onClick={(e) => { e.stopPropagation(); setView((v) => ({ ...v, z: Math.min(2.2, v.z * 1.15) })); }} aria-label="Zoom in"><ZoomIn size={15} /></button>
                   <button type="button" className="lp3-btn" onClick={(e) => { e.stopPropagation(); setView((v) => ({ ...v, z: Math.max(0.3, v.z / 1.15) })); }} aria-label="Zoom out"><ZoomOut size={15} /></button>
                   <button type="button" className={`lp3-btn${spin ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); setSpin((s) => !s); }}>{spin ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}Turn</button>

@@ -118,7 +118,7 @@ export default function QualityPage({ onOpen = null, isAdmin = false }) {
       {!R ? <PageLoader label="Reading the lines" sub="Rejections, FPY and RTY" /> : (
         <>
           {/* the period in five boxes (19-11-2026: short, one row) */}
-          <section className="grid grid-cols-2 gap-2 md:grid-cols-5" aria-label="Yields of the period">
+          <section className="lp-q-yields grid grid-cols-2 gap-2 md:grid-cols-5" aria-label="Yields of the period">
             <Big name="FPY" value={Q.fpy} target={qs.fpyTarget / 100} sub={`${nf(Q.qty - Q.rej - Q.rwk)} of ${nf(Q.qty)} right first time`} help="(input − rejected − reworked) ÷ input" />
             <Big name="RTY" value={Q.rty} target={qs.rtyTarget / 100} sub={`${inRty.length} stages`} help={`product of the stage FPYs: ${inRty.map((st) => st.label).join(' × ')}`} />
             <Big name="Final yield" value={Q.finalYield} sub={`Good ${nf(Q.qty - Q.rej)} of ${nf(Q.qty)}`} help="(input − rejected) ÷ input — the Quality of OLE" />

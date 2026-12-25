@@ -122,7 +122,8 @@ export default function CapaVerifyPage({ isAdmin = true }) {
         <button type="button" onClick={() => setTick((t) => t + 1)} className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-100"><RefreshCw size={15} />Refresh</button>
       </HeaderBar>
 
-      <div className="lp-kpis grid gap-2" style={{ gridTemplateColumns: 'repeat(5,minmax(0,1fr))' }}>
+      {/* 26-12-2026: five tiles in one 390 px row cut their names ("Effectiv") — as many in a row as fit whole (128 px each) */}
+      <div className="lp-kpis grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))' }}>
         <Tile k="all" name="Actions written" value={T.all} tone="text-slate-900" />
         <Tile k="toverify" name="To verify" value={T.toverify} tone={T.toverify ? 'text-blue-800' : 'text-slate-900'} />
         <Tile k="due" name="Verification due" value={T.due} tone={T.due ? 'text-red-700' : 'text-slate-900'} />

@@ -159,6 +159,12 @@ export default function MissingCycleWatch({ onOpenMaster = null }) {
     fresh.forEach((m) => seen.add(m.key));
     try { localStorage.setItem(k, JSON.stringify([...seen])); } catch { /* private mode */ }
   }, [shown.map((m) => m.key).join(','), today]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 26-12-2026 phones: no pill floating over the page — the Menu tab carries the count and Menu opens this list (Sidebar.jsx)
+  useEffect(() => {
+    const tell = (n) => { try { window.__lpMcCount = n; window.dispatchEvent(new CustomEvent('ems:mc-count', { detail: n })); } catch { /* old browser */ } };
+    tell(panel ? 0 : shown.length);
+    return () => tell(0);
+  }, [shown.length, panel]);
   if (!shown.length) return null;
   const inBar = typeof window !== 'undefined' && window.innerWidth >= 768 && document.body.classList.contains('lp-has-status');
   const later = (k) => { const s = new Set(hide); s.add(k); setHide(s); writeHide(today, s); if (open === k) setOpen(null); };

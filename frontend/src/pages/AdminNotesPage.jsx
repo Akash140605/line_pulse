@@ -12,7 +12,7 @@ import { notesShown, NOTE_CATS } from '../utils/adminNotes';
 const card = 'rounded-xl border border-slate-200 bg-white shadow-sm';
 const CSS = `
 .an-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
-.an-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+.an-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); }
 .an-pin { border-left: 4px solid #F2B705 !important; }
 @media print { .an-noprint { display: none !important } .an-grid { display: block } .an-grid > * { break-inside: avoid; margin-bottom: 10px } }
 `;

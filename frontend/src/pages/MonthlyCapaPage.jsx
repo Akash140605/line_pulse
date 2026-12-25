@@ -223,7 +223,7 @@ export default function MonthlyCapaPage() {
             <div key={k} className={card}><span className="block text-fs-11 font-bold uppercase text-slate-500">{k}</span><b className="font-mono text-fs-20 text-[#1F3864]">{v}</b></div>))}
         </div>
 
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))' }}>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))' }}>
           <div className={card}>
             <b className="mb-2 block text-fs-14 text-[#1F3864]">Line-wise monthly RTY</b>
             <table className="w-full border-collapse"><thead><tr>{[M.unit === 'week' ? 'Week' : 'Month', 'Line', 'Production', 'RTY'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
@@ -247,7 +247,7 @@ export default function MonthlyCapaPage() {
                 <tbody>{S.top.map((t) => <CapaRow key={t.key} t={t} cat={S.cat} months={M.months} canEdit={canEdit} onSaved={loadEdits} />)}</tbody></table>
             </div>
             <b className="mt-4 block text-fs-13 text-[#1F3864]">Pareto and top {S.top.length}</b>
-            <div className="mt-4 grid gap-3" style={{ gridTemplateColumns: 'minmax(260px, 1fr) minmax(420px, 2fr)' }}>
+            <div className="lp-stack-ph mt-4 grid gap-3" style={{ gridTemplateColumns: 'minmax(260px, 1fr) minmax(420px, 2fr)' }}>
               <table className="w-full border-collapse self-start"><thead><tr>{['Defect', 'Qty', 'Share', 'Cum.'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
                 <tbody>{[...S.pareto, ...(S.others ? [S.others] : [])].map((p) => <tr key={p.defect}><td className={td}>{p.defect}</td><td className={`${td} text-right font-mono`}>{nf(p.qty)}</td><td className={`${td} text-right font-mono`}>{pc1(p.share)}</td><td className={`${td} text-right font-mono text-slate-500`}>{pc0(p.cum)}</td></tr>)}</tbody></table>
               <table className="w-full border-collapse self-start"><thead><tr>{['#', 'Top defect', 'Qty', ...M.months.map((m) => m.short), 'Main root cause', 'Main action', 'Worst line'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>

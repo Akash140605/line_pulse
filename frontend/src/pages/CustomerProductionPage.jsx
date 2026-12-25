@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, ReferenceLine } from 'recharts';
+import ChartScroll from '../components/ChartScroll';
 import { Download, ChevronRight, ChevronDown } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
 import { PageLoader } from '../components/Loader';
@@ -124,7 +125,8 @@ export default function CustomerProductionPage() {
                   {C.lines.map((l) => <span key={l.line} className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: LINE_COLOR[l.line] || NAVY }} />Line {l.line}</span>)}
                 </div>
               )}
-              <div style={{ height: 250 }}>
+              {/* 26-12-2026: a month of bars on a phone printed "6.6k6.6k6.7k" over each other — every bar keeps 30 px, the chart scrolls */}
+              <ChartScroll height={250} need={44 + daily.length * 38}>
                 {!daily.length ? <p className="grid h-full place-items-center text-fs-13 font-semibold text-slate-500">No production in this period.</p> : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={daily} margin={{ top: 20, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%" style={{ cursor: 'pointer' }}
@@ -155,7 +157,7 @@ export default function CustomerProductionPage() {
                     </BarChart>
                   </ResponsiveContainer>
                 )}
-              </div>
+              </ChartScroll>
               {idle.length > 0 && <p className="mt-1 text-fs-12 text-slate-500">No production on: {idle.map((d) => d.slice(8)).join(', ')}</p>}
             </section>
             )}

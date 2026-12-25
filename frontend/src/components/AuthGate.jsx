@@ -515,7 +515,7 @@ export function UserMenu({ top = false }) {
         </button>
       </div>
       {more && createPortal(
-        <div className="fixed inset-0 z-[80]" onClick={() => setMore(false)}>
+        <div className="fixed inset-0 z-[80]" onClick={() => setMore(false)} data-back-box>
           <div className="absolute right-2 top-14 w-64 overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-800 shadow-2xl" onClick={(e) => e.stopPropagation()} role="menu" data-testid="user-more-menu">
             <div className="border-b border-slate-100 bg-[#F3F7FC] px-3 py-2"><b className="block truncate text-fs-14 text-[#1F3864]">{name}</b><span className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">{roleTag}</span></div>
             {me.role !== 'tv' && <button type="button" role="menuitem" className="block w-full px-3 py-2.5 text-left text-fs-13 font-semibold hover:bg-slate-50" onClick={() => { setMore(false); setPic(true); }}>Change my picture</button>}

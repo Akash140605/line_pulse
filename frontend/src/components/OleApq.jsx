@@ -55,13 +55,13 @@ export function PlInline({ pl }) {
   const big = { fontSize: 18, fontWeight: 800, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' };
   const cell = (k, label, body) => (
     <span key={k} data-testid={`pli-${k}`} title={k === 'uph' || k === 'upph' ? `${label}: actual / target` : label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', background: '#fff', border: '1px solid #D4D4D4', borderRadius: 6, padding: '3px 8px', textAlign: 'center' }}>
-      <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: '#5B6B7F' }}>{label}</span>
+      <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.04em', textTransform: 'uppercase', color: '#5B6B7F' }}>{label}</span>
       <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4 }}>{body}</span>
     </span>
   );
   const t = (v) => <span style={{ fontSize: 12.5, fontWeight: 600, color: '#666', fontVariantNumeric: 'tabular-nums' }}>/ {v}</span>;
   return (
-    <span className="lp-nopill min-w-0 flex-1" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }} data-testid="line-pl-inline">
+    <span className="lp-nopill lp-pli min-w-0 flex-1" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }} data-testid="line-pl-inline">
       {cell('pl', 'P&L', <b style={big}><PlText v={pl.total} short /></b>)}
       {cell('uph', 'UPH', <><b style={{ ...big, color: tone(pl.tgtUph, pl.achUph) }}>{n0(pl.achUph)}</b>{t(n0(pl.tgtUph))}</>)}
       {cell('upph', 'UPPH', <><b style={{ ...big, color: tone(pl.tgtUpph, pl.achUpph) }}>{n2(pl.achUpph)}</b>{t(n2(pl.tgtUpph))}</>)}

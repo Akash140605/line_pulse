@@ -1,4 +1,5 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy } from '../utils/lazyRetry';   // 26-12-2026: a page file that did not come is asked again
 import { UserCog, ScanLine, ClipboardList, BookOpen, Plus, Trash2, Save, Copy, RotateCcw, CheckCircle2, AlertTriangle, Printer } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../components/AuthGate';

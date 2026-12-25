@@ -86,7 +86,7 @@ export default function LabourCostPage() {
           {[['Labour cost / unit', rs(L.total.perUnit), '#C2410C'], ['Labour cost', rs(L.total.cost, 0), '#1F3864'], ['Qty', nf(L.total.qty), '#1F3864'], ['Man-hours', f1(L.total.mh), '#1F3864'], ['Units / man-hour', L.total.upmh == null ? '—' : L.total.upmh.toFixed(2), '#15803D'], ['OT share', L.total.otShare == null ? '—' : `${(L.total.otShare * 100).toFixed(1)}%`, '#B45309']].map(([k, v, c]) => (
             <div key={k} className={card}><span className={lbl}>{k}</span><b className="font-mono text-fs-20" style={{ color: c }}>{v}</b></div>))}
         </div>
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))' }}>
           <div className={card}>
             <b className="mb-2 block text-fs-14 text-[#1F3864]">Line wise</b>
             <table className="w-full border-collapse"><thead><tr>{['Line', 'Qty', 'Man-h', 'Cost', '₹ / unit'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>

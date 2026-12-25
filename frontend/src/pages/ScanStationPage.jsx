@@ -201,7 +201,7 @@ export default function ScanStationPage() {
           </div>
           {tab === 'scan' ? (
             <div className="flex flex-col gap-2 p-3" onClick={(e) => { if (!['INPUT', 'SELECT', 'BUTTON', 'TEXTAREA'].includes(e.target.tagName)) scanRef.current?.focus(); }}>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="lp-scan-steps grid grid-cols-3 gap-2">
                 {STEPS.filter(([n]) => n > 1 || !model || model.panel).map(([n, t]) => {
                   const st = !sess ? 'wait' : sess.step === n ? 'now' : sess.step > n ? 'done' : 'wait';
                   return <div key={n} className="flex h-14 items-center justify-center rounded font-extrabold text-white" style={{ fontSize: 21, background: st === 'now' ? BLUE : st === 'done' ? '#16A34A' : '#94A3B8' }} data-testid={`scan-step-${n}`} data-state={st}>{n}&nbsp; {t}</div>;
@@ -220,12 +220,12 @@ export default function ScanStationPage() {
                 <div>Model&nbsp;&nbsp; {sess?.component || '—'}</div><div>Serial&nbsp; {sess?.product || '—'}</div>
                 <div>Carton&nbsp; {sess?.cartons?.join(', ') || '—'}</div><div>Session: {counts.ok} OK · {counts.rej} rejected</div>
               </div>
-              <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
+              <div className="lp-scan-tiles grid gap-2" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
                 {[['PACKED TODAY', nf(T?.packed), '#16A34A', '✅'], ['REJECTED TODAY', nf(T?.rejected), '#DC2626', '❌'], ['SESSION OK / REJ', `${counts.ok} / ${counts.rej}`, '#0F172A', '🔄'], ['MODELS TODAY', nf(T?.byModel?.length), BLUE, '📦'], ['LAST PIECE', T?.last ? hhmm(T.last.t) : '—', '#0F172A', '✔']].map(([k, v, c, i]) => (
                   <div key={k} className="rounded border border-slate-200 bg-white p-2 shadow-sm"><div className="text-fs-12 font-bold text-slate-500">{k}</div><div className="flex items-end justify-between"><span className="font-extrabold" style={{ color: c, fontSize: 24 }}>{v}</span><span aria-hidden style={{ fontSize: 22 }}>{i}</span></div></div>
                 ))}
               </div>
-              <div className="grid gap-2" style={{ gridTemplateColumns: '1fr 220px' }}>
+              <div className="lp-scan-lists grid gap-2" style={{ gridTemplateColumns: '1fr 220px' }}>
                 <div className="min-w-0">
                   <div className="text-fs-12 font-bold text-slate-600">Recent scans (this line, TEST)</div>
                   <div className="overflow-auto rounded border border-slate-300" style={{ maxHeight: 260 }}>

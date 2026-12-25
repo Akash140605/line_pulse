@@ -31,7 +31,8 @@ export default function EscalationSetupPage() {
   const canEdit = useAuth()?.role === 'admin';   // 21-12-2026: a management login given this page sees it; only the admin changes it
   const [motion, setMotion] = useState(() => { try { return localStorage.getItem('esc3dStill') !== '1'; } catch { return true; } });
   const flipMotion = () => setMotion((m) => { try { localStorage.setItem('esc3dStill', m ? '1' : '0'); } catch { /* private mode */ } return !m; });
-  const load = () => api.escMatrix().then((j) => { setCfg(j); setTypes(clone(j.types)); setErr(''); }).catch((e) => setErr(e.message || 'Could not read the matrix'));
+  // 26-12-2026: an answer without the matrix said "undefined is not valid JSON" — a plain message instead
+  const load = () => api.escMatrix().then((j) => { if (!j || !j.types) throw new Error('Could not read the escalation matrix — press Refresh'); setCfg(j); setTypes(clone(j.types)); setErr(''); }).catch((e) => setErr(e.message || 'Could not read the matrix'));
   useEffect(() => { load(); }, []);
   const own = cfg && (line === '0' || hasOwnMatrix(cfg, line));
   const levels = useMemo(() => (cfg ? matrixFor(cfg, line) : []), [cfg, line]);

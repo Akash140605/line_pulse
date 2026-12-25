@@ -289,12 +289,13 @@ function FtyTable({ rows, rtyT, target }) {
       {!days.length ? <Empty /> : (
         <div className="max-h-[560px] overflow-auto">
           {/* fixed widths (as the sheet): the whole table fits a 1366 px screen; a long header word breaks like in Excel */}
-          <table className="lp-navy-head w-full table-fixed border-collapse tabular-nums" style={{ minWidth: 1080 }} aria-label="Stage wise FPY and RTY table">
+          {/* 26-12-2026: "Dismantle" and "Total prod." ran over their columns at 1080 px (phones, tablets, 1366 px): a little wider */}
+          <table className="lp-navy-head w-full table-fixed border-collapse tabular-nums" style={{ minWidth: 1180 }} aria-label="Stage wise FPY and RTY table">
             <colgroup>
-              <col style={{ width: '7%' }} /><col style={{ width: '6.5%' }} /><col style={{ width: '5%' }} /><col style={{ width: '5%' }} /><col style={{ width: '4.7%' }} /><col style={{ width: '5.3%' }} />
-              {STAGE_SHORT.map((h) => <col key={`c${h}`} style={{ width: '4.3%' }} />)}
-              {STAGE_SHORT.map((h) => <col key={`f${h}`} style={{ width: '5.05%' }} />)}
-              <col style={{ width: '5.1%' }} /><col style={{ width: '5.3%' }} />
+              <col style={{ width: '7%' }} /><col style={{ width: '6.3%' }} /><col style={{ width: '5.2%' }} /><col style={{ width: '5.4%' }} /><col style={{ width: '4.7%' }} /><col style={{ width: '6%' }} />
+              {STAGE_SHORT.map((h) => <col key={`c${h}`} style={{ width: '4.15%' }} />)}
+              {STAGE_SHORT.map((h) => <col key={`f${h}`} style={{ width: '5%' }} />)}
+              <col style={{ width: '5.1%' }} /><col style={{ width: '5.4%' }} />
             </colgroup>
             <thead className="sticky top-0 z-10">
               <tr style={{ background: NAVY }}>
@@ -381,7 +382,7 @@ function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
                 <div className="mt-1 flex items-baseline gap-1 text-fs-12 font-semibold text-slate-500" data-testid={`qd-stage-tgt-${i}`}>Target <b className="font-mono text-slate-800">{+(stT(i) * 100).toFixed(2)}%</b></div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5"><span className="text-fs-11 font-bold uppercase text-slate-500">Actual</span><span className={`font-mono text-fs-24 font-extrabold leading-none tabular-nums ${tone(a.fpy[i], stT(i))}`}>{ypc(a.fpy[i])}</span>{isWorst && <span className="lp-stbadge ml-auto">Weakest</span>}</div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" title={`${Math.round(share * 100)}% of all the defects`}><div className="h-full rounded-full" style={{ width: `${a.stages[i] ? Math.max(4, share * 100) : 0}%`, background: a.stages[i] ? '#F87171' : '#CBD5E1' }} /></div>
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-fs-12 text-slate-600"><span className="whitespace-nowrap" data-testid={`qd-stage-qty-${i}`} title={totalDef && a.stages[i] ? `${Math.round(share * 100)}% of all the defects` : undefined}><b className={a.stages[i] ? 'text-red-700' : 'text-slate-700'}>{nf(a.stages[i])}</b> defect <span className="text-slate-500">of {nf(a.qty)} qty</span></span><span className="ml-auto whitespace-nowrap font-bold text-blue-700">Details ›</span></div>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-fs-12 text-slate-600"><span className="min-w-0" data-testid={`qd-stage-qty-${i}`} title={totalDef && a.stages[i] ? `${Math.round(share * 100)}% of all the defects` : undefined}><span className="whitespace-nowrap"><b className={a.stages[i] ? 'text-red-700' : 'text-slate-700'}>{nf(a.stages[i])}</b> defect</span> <span className="whitespace-nowrap text-slate-500">of {nf(a.qty)} qty</span></span><span className="ml-auto whitespace-nowrap font-bold text-blue-700">Details ›</span></div>
               </button>
               <div className="lp-starrow grid place-items-center" aria-hidden="true"><ChevronRight size={18} /></div>
             </React.Fragment>

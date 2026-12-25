@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { lazy } from '../utils/lazyRetry';   // 26-12-2026: a page file that did not come is asked again
 import { Wrench, Gauge, CalendarCheck2, Package, Settings2 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../components/AuthGate';

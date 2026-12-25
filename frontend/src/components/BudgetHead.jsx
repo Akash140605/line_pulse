@@ -20,7 +20,8 @@ export const BUDGET_TABS = [
 export default function BudgetHead({ page, month, months, setMonth, extra = null, info = null }) {
   return (
     <section className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm" data-testid="budget-head">
-      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${BUDGET_TABS.length}, minmax(0, 1fr))` }} role="tablist" aria-label="Budget pages">
+      {/* 26-12-2026 phones: six tabs in a 390 px row were one letter each ("D… B… P…") — a sideways row of whole names there (lp-bdtabs) */}
+      <div className="lp-bdtabs grid gap-1.5" style={{ gridTemplateColumns: `repeat(${BUDGET_TABS.length}, minmax(0, 1fr))` }} role="tablist" aria-label="Budget pages">
         {BUDGET_TABS.map(([id, label, Icon]) => {
           const on = page === id;
           return (

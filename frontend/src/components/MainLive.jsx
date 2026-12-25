@@ -461,7 +461,7 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-linepill.lp-linepill.lp-linepill{background:#fff!important;color:#0B2545!important}
         html body:not(#lp-n1):not(#lp-n2) .lp-tvbar .lp-linepill2.lp-linepill2::before{background:#fff;color:#0B2545}
       `}</style>}
-      {(tv || tvLook || !headSlot) && wrapBar(<div ref={tvBarRef} className={`lp-tvbar ${inHdr ? 'lp-tvbar--hdr ' : ''}${phone && !big ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex ${big ? 'flex-nowrap' : 'flex-wrap'} items-center gap-x-4 gap-y-1`}>
+      {(tv || tvLook || !headSlot) && wrapBar(<div ref={tvBarRef} className={`lp-tvbar ${inHdr ? 'lp-tvbar--hdr ' : ''}${phone && !tv ? 'hidden ' : ''}shrink-0 rounded-2xl border border-dixon-navy bg-dixon-navy text-white shadow-md px-3 py-1.5 flex ${big ? 'flex-nowrap' : 'flex-wrap'} items-center gap-x-4 gap-y-1`}>
         {/* 18-12-2026 (plant: TV login bhi): the title of the screen and a blinking news-style LIVE */}
         <div className="flex shrink-0 items-stretch gap-3 pr-2" data-testid="tv-live-title" style={inHdr ? { display: 'none' } : { alignSelf: 'stretch' }}>
           {/* 24-12-2026 (plant: "wese hi white background me full height lekr logo"): the Dixon logo as in the side menu — a white

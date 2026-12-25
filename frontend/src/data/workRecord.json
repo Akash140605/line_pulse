@@ -4192,5 +4192,1052 @@
     "t": "the tunnel is not thrown away during a DNS outage (waits for DNS, same link), a new one only after 5 min down (was 3)"
    }
   ]
+ },
+ {
+  "id": "6bd6ee8",
+  "at": "2026-12-18 12:08",
+  "rel": "r579",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "FHP against its target (green / red, small target), plan + target / actual in the live header and TV bar, Dixon MES Assembly title"
+   }
+  ]
+ },
+ {
+  "id": "3638b2f",
+  "at": "2026-12-18 12:13",
+  "rel": "r580",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "TV bar on Dixon blue, shift times on the cards, header without date-hour"
+   }
+  ]
+ },
+ {
+  "id": "30feb4b",
+  "at": "2026-12-18 12:17",
+  "rel": "r581",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "TV totals in four equal boxes with Achieved and count-up, sidebar polish (no dot), PE title gap"
+   }
+  ]
+ },
+ {
+  "id": "4400b07",
+  "at": "2026-12-18 12:19",
+  "rel": "r582",
+  "items": [
+   {
+    "k": "change",
+    "a": "Hourly analysis",
+    "t": "CLOSED in red after the shift, one-line card head, no info sign on Hourly Production"
+   }
+  ]
+ },
+ {
+  "id": "5e9af6e",
+  "at": "2026-12-18 12:22",
+  "rel": "r583",
+  "items": [
+   {
+    "k": "new",
+    "a": "Maintenance & manpower",
+    "t": "Escalation as its own menu folder (out of KPI), under development, no 'admin · no login yet' in the chart"
+   }
+  ]
+ },
+ {
+  "id": "2de1fa6",
+  "at": "2026-12-18 12:32",
+  "rel": "r584",
+  "items": [
+   {
+    "k": "change",
+    "a": "Screens & design",
+    "t": "Dixon AI — line by line analysis (yesterday / month / range) with summary popups; one-row legend; hour and % centred"
+   }
+  ]
+ },
+ {
+  "id": "39d0472",
+  "at": "2026-12-18 12:34",
+  "rel": "r585",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "live header totals as on the TV — Plan · Target · Actual · Achieved boxes counting up"
+   }
+  ]
+ },
+ {
+  "id": "54c3f8e",
+  "at": "2026-12-18 12:56",
+  "rel": "r586",
+  "items": [
+   {
+    "k": "change",
+    "a": "KPI",
+    "t": "Dixon AI in numbers — yesterday by default: KPI tiles, line by line table, hour by hour vs plan, top idle reasons / defects / slow models"
+   }
+  ]
+ },
+ {
+  "id": "b3ba4b5",
+  "at": "2026-12-18 14:07",
+  "rel": "r587",
+  "items": [
+   {
+    "k": "change",
+    "a": "Server & setup",
+    "t": "Dixon AI ask box + local LLM endpoint (ai.php, Ollama on .111; .162 forwards)"
+   }
+  ]
+ },
+ {
+  "id": "fac5e30",
+  "at": "2026-12-18 15:06",
+  "rel": "r588",
+  "items": [
+   {
+    "k": "change",
+    "a": "Screens & design",
+    "t": "Dixon AI single view — verdict, ranked findings, action points, auto AI summary, compact lines/hours, bar lists"
+   }
+  ]
+ },
+ {
+  "id": "7b20772",
+  "at": "2026-12-19 03:54",
+  "rel": "r589",
+  "items": [
+   {
+    "k": "change",
+    "a": "OLE & dashboards",
+    "t": "Dixon AI — line-wise OLE, PE only for all lines (table, findings, AI prompt)"
+   }
+  ]
+ },
+ {
+  "id": "aa2d48a",
+  "at": "2026-12-19 04:14",
+  "rel": "r590",
+  "items": [
+   {
+    "k": "change",
+    "a": "Maintenance & manpower",
+    "t": "escalation matrix by assembly line — Assembly Line 1–4 tabs + title, assembly chain (operator/line leader → line supervisor → production engineer, maintenance beside), multi-box levels join, Line stop"
+   }
+  ]
+ },
+ {
+  "id": "425b1f0",
+  "at": "2026-12-19 05:38",
+  "rel": "r591",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "Budget vs actual from the attendance sheet (upload HR muster → head counts, actual ₹ vs budget by department, day by day, Excel) + Budget only login preset"
+   }
+  ]
+ },
+ {
+  "id": "a7c2b2e",
+  "at": "2026-12-19 05:52",
+  "rel": "r592",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "Budget vs attendance UI — hero with budget used bar, KPI bars, day chart with budget line, over/saved ranking, category split, sortable table with budget-used bars, drag-drop upload"
+   }
+  ]
+ },
+ {
+  "id": "05c944c",
+  "at": "2026-12-19 06:11",
+  "rel": "r593",
+  "items": [
+   {
+    "k": "new",
+    "a": "Maintenance & manpower",
+    "t": "attendance — People & punches tab (dept-wise people, day chips, punch card), revision history (joined/left/moved/punches changed), cleaner day chart, absent over working days, clear department day table (weekly-off OT)"
+   }
+  ]
+ },
+ {
+  "id": "568e800",
+  "at": "2026-12-19 06:22",
+  "rel": "r594",
+  "items": [
+   {
+    "k": "new",
+    "a": "Screens & design",
+    "t": "attendance — an opened department's day table scrolls inside, the department table keeps its width"
+   }
+  ]
+ },
+ {
+  "id": "37bb43d",
+  "at": "2026-12-19 06:26",
+  "rel": "r595",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "Budget only login — pages in its own order, opens on Budget vs actual; a login with the page Budget plan can save the plan"
+   }
+  ]
+ },
+ {
+  "id": "cb928c3",
+  "at": "2026-12-19 06:57",
+  "rel": "r598",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "budget charts drawn at their real width — text at real size (12–13 px), taller charts, Paretos two a row, money axis in lakh"
+   }
+  ]
+ },
+ {
+  "id": "3be82ed",
+  "at": "2026-12-19 07:05",
+  "rel": "r599",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Budget dashboard — department filter as a dropdown (tick boxes, search, over/under per department, clear)"
+   }
+  ]
+ },
+ {
+  "id": "4fccdd5",
+  "at": "2026-12-19 07:59",
+  "rel": "r600",
+  "items": [
+   {
+    "k": "change",
+    "a": "Screens & design",
+    "t": "sidebar — Assembly Line 1, 2, 3 & 4 first, then Assembly Line 1 & 2, in their folder"
+   }
+  ]
+ },
+ {
+  "id": "71bf43a",
+  "at": "2026-12-19 11:56",
+  "rel": "r601",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Budget → Model cost — line ₹ an hour (budget department, else manpower × wage), Std / Actual ₹ a unit by master / actual cycle, plan vs actual qty and ₹ by model, idle cost, Paretos, Excel"
+   }
+  ]
+ },
+ {
+  "id": "8c81016",
+  "at": "2026-12-21 04:01",
+  "rel": "r602",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Model master & cycle",
+    "t": "Model master — the current master on every day (by-date revisions off: old PCS/HR rows such as 20.57 s no longer come back for past days); an inactive row never hides the active one"
+   }
+  ]
+ },
+ {
+  "id": "6145a29",
+  "at": "2026-12-21 04:37",
+  "rel": "r603",
+  "items": [
+   {
+    "k": "change",
+    "a": "Loss & P&L",
+    "t": "HPR report — run-time hour targets (idle minutes out) adding up to the Plant Efficiency Plan Target Qty; Excel model targets over the run seconds"
+   }
+  ]
+ },
+ {
+  "id": "f4c5056",
+  "at": "2026-12-21 09:04",
+  "rel": "r604",
+  "items": [
+   {
+    "k": "new",
+    "a": "Maintenance & manpower",
+    "t": "Escalation matrix as its own page for a login (view only, admin edits)"
+   }
+  ]
+ },
+ {
+  "id": "d7e402f",
+  "at": "2026-12-21 09:20",
+  "rel": "r605",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Model cost — plant std manpower for lines without a budget dept, + support depts option, day by day, by customer"
+   }
+  ]
+ },
+ {
+  "id": "eb6ebd3",
+  "at": "2026-12-21 12:37",
+  "rel": "r606",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Budget › Shift & wage rules — Zeustech shift master, punch → P-P / ½ / OT rules checked on the sheet, HR wages"
+   }
+  ]
+ },
+ {
+  "id": "1d20fd4",
+  "at": "2026-12-21 17:24",
+  "rel": "r607",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "Budget vs actual as the budget sheet (dept × category × qty / hrs / OT / wages / OT ₹), HR basic → CTC on the rules tab"
+   }
+  ]
+ },
+ {
+  "id": "5bde72e",
+  "at": "2026-12-21 17:31",
+  "rel": "r608",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Budget vs actual from every punch by the shift rules (status + OT), rules vs sheet with the days that differ"
+   }
+  ]
+ },
+ {
+  "id": "e147aed",
+  "at": "2026-12-22 04:05",
+  "rel": "r609",
+  "items": [
+   {
+    "k": "new",
+    "a": "Maintenance & manpower",
+    "t": "C8 shift master (18 codes of the attendance sheet) in the rules, no OT for coming early"
+   }
+  ]
+ },
+ {
+  "id": "61c1d47",
+  "at": "2026-12-22 04:15",
+  "rel": "r610",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "Overtime / Absenteeism from the attendance sheet by the shift rules (department-wise vs budget); line OT estimate by the rules at budget rates"
+   }
+  ]
+ },
+ {
+  "id": "7c419d2",
+  "at": "2026-12-22 04:28",
+  "rel": "r611",
+  "items": [
+   {
+    "k": "new",
+    "a": "Live lines & TV",
+    "t": "TV bar — date then a bar-high LIVE in the corner; live page header shows the lines' shift and LIVE for every login"
+   }
+  ]
+ },
+ {
+  "id": "055a824",
+  "at": "2026-12-22 06:02",
+  "rel": "r612",
+  "items": [
+   {
+    "k": "change",
+    "a": "Hourly analysis",
+    "t": "hourly chart legend — no 'extra hr', 'Pre start' with a capital P"
+   }
+  ]
+ },
+ {
+  "id": "ff75d1c",
+  "at": "2026-12-22 07:10",
+  "rel": "r613",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "This hour target = the hour's bar target (every model by its share); TV manpower = Morning entry first"
+   }
+  ]
+ },
+ {
+  "id": "1aefcd5",
+  "at": "2026-12-22 07:54",
+  "rel": "r614",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "TV bar — each line's qty right under its Line oval, working hours beside"
+   }
+  ]
+ },
+ {
+  "id": "068fdca",
+  "at": "2026-12-22 08:00",
+  "rel": "r615",
+  "items": [
+   {
+    "k": "change",
+    "a": "Screens & design",
+    "t": "during lunch, an hour with only lunch scans is not 'this hour' yet; Time lost with one decimal"
+   }
+  ]
+ },
+ {
+  "id": "299ce0d",
+  "at": "2026-12-22 08:27",
+  "rel": "r616",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "management header — shifts in one box, totals fit (safe centre); LIVE brighter, not a button; TV bar fits its width on every screen"
+   }
+  ]
+ },
+ {
+  "id": "6a708e3",
+  "at": "2026-12-22 08:56",
+  "rel": "r617",
+  "items": [
+   {
+    "k": "change",
+    "a": "Loss & P&L",
+    "t": "Loss entry — Breakdown / Performance loss per row (perf minutes from the scans, its own reason list); header shift box as a table"
+   }
+  ]
+ },
+ {
+  "id": "f6ea427",
+  "at": "2026-12-22 09:06",
+  "rel": "r618",
+  "items": [
+   {
+    "k": "change",
+    "a": "CAPA & RCA",
+    "t": "Daily CAPA — performance loss (own sheet + dashboard, RCA kind perf); Loss entry perf card redesigned (minutes before the reason)"
+   }
+  ]
+ },
+ {
+  "id": "ea70ef7",
+  "at": "2026-12-22 09:14",
+  "rel": "r619",
+  "items": [
+   {
+    "k": "change",
+    "a": "Loss & P&L",
+    "t": "Loss entry — no Quick add on losses/stops, Add performance loss beside Add loss, department compulsory on every loss row"
+   }
+  ]
+ },
+ {
+  "id": "b71aac3",
+  "at": "2026-12-22 09:20",
+  "rel": "r620",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "line cards without the date (it is on top); TV corner date · weekday · clock; RUNNING pill always round"
+   }
+  ]
+ },
+ {
+  "id": "7c5367f",
+  "at": "2026-12-22 09:22",
+  "rel": "r621",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "no clock on the line cards (TV and wall); the top corner keeps date, weekday and time"
+   }
+  ]
+ },
+ {
+  "id": "3c711a1",
+  "at": "2026-12-22 09:46",
+  "rel": "r622",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "management login live wall as the TV — navy TV bar on top (totals, line chips, date/day/clock, LIVE), cards with their heads"
+   }
+  ]
+ },
+ {
+  "id": "ed96674",
+  "at": "2026-12-22 10:09",
+  "rel": "r623",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "management live — the TV bar inside the navy header (one top bar), fits by zoom"
+   }
+  ]
+ },
+ {
+  "id": "ae556a5",
+  "at": "2026-12-22 10:20",
+  "rel": "r624",
+  "items": [
+   {
+    "k": "change",
+    "a": "Screens & design",
+    "t": "top bar — line boxes formatted as the total boxes, totals | lines centred, same size with 2 or 4 lines"
+   }
+  ]
+ },
+ {
+  "id": "4782655",
+  "at": "2026-12-22 10:26",
+  "rel": "r625",
+  "items": [
+   {
+    "k": "new",
+    "a": "Live lines & TV",
+    "t": "one-line TV — date, weekday and clock in the head, shift shown; the latest day read every minute so a screen left on follows to the new day"
+   }
+  ]
+ },
+ {
+  "id": "3367f54",
+  "at": "2026-12-22 11:00",
+  "rel": "r626",
+  "items": [
+   {
+    "k": "change",
+    "a": "Model master & cycle",
+    "t": "model cycle time — runs added up unrounded (matches the sum by hand); the CT drill reads up to 16 hours"
+   }
+  ]
+ },
+ {
+  "id": "c84fcc8",
+  "at": "2026-12-22 12:18",
+  "rel": "r627",
+  "items": [
+   {
+    "k": "change",
+    "a": "Plan & targets",
+    "t": "working hours on the line boxes and the shift box = Morning entry (lunch and tea breaks out), as its Working time"
+   }
+  ]
+ },
+ {
+  "id": "4b184c8",
+  "at": "2026-12-22 12:20",
+  "rel": "r628",
+  "items": [
+   {
+    "k": "change",
+    "a": "Screens & design",
+    "t": "back to the r626 line boxes (working hours without the tea break), as asked"
+   }
+  ]
+ },
+ {
+  "id": "ff806f1",
+  "at": "2026-12-23 15:16",
+  "rel": "r629",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "login — the three machines in a row beside the logo (65\" TV, never over the text); TV top bar boxes fill the whole bar"
+   }
+  ]
+ },
+ {
+  "id": "a25aaf4",
+  "at": "2026-12-23 15:29",
+  "rel": "r630",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Login & users",
+    "t": "login logo back (images inlined in the build), the three machines sized to the room beside the logo (no overlap 1024–3840)"
+   }
+  ]
+ },
+ {
+  "id": "110983a",
+  "at": "2026-12-23 16:01",
+  "rel": "r631",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "serial list (all scans) up to 31 days; LIVE stays LIVE on one slow read (PAUSED only after 45 s without a read)"
+   }
+  ]
+ },
+ {
+  "id": "74849e4",
+  "at": "2026-12-23 16:21",
+  "rel": "r632",
+  "items": [
+   {
+    "k": "change",
+    "a": "Login & users",
+    "t": "a login's user ID may also be a number (4–15 digits) or an e-mail address"
+   }
+  ]
+ },
+ {
+  "id": "93eeede",
+  "at": "2026-12-23 16:33",
+  "rel": "r633",
+  "items": [
+   {
+    "k": "change",
+    "a": "Screens & design",
+    "t": "management header bar fits the room before the bell (never under it, whatever the numbers)"
+   }
+  ]
+ },
+ {
+  "id": "a8875ce",
+  "at": "2026-12-23 16:51",
+  "rel": "r634",
+  "items": [
+   {
+    "k": "change",
+    "a": "Login & users",
+    "t": "login — the three machines one under the other on the right side again (as before), sized to the room beside the text; a row beside the logo only on small screens"
+   }
+  ]
+ },
+ {
+  "id": "d6b1182",
+  "at": "2026-12-23 16:54",
+  "rel": "r635",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "management header bar may shrink further (narrow windows) so LIVE never goes under the bell"
+   }
+  ]
+ },
+ {
+  "id": "77ff471",
+  "at": "2026-12-24 11:26",
+  "rel": "r636",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "Manpower entry — Department people tab: Excel import with preview (new / moved / left / not placed), each person placed in a budget department (sheet column, kept, rule), manual add / edit / move / mark left, download list; daily entry fills from the people list"
+   }
+  ]
+ },
+ {
+  "id": "e564202",
+  "at": "2026-12-24 12:34",
+  "rel": "r637",
+  "items": [
+   {
+    "k": "change",
+    "a": "Loss & P&L",
+    "t": "Loss entry — model of a loss / stop row from the model picker (this hour, today, every model of the line: MES list + model master; search, company, barcode)"
+   }
+  ]
+ },
+ {
+  "id": "16bcef4",
+  "at": "2026-12-24 13:01",
+  "rel": "r638",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "TV bar and live header — Dixon logo in place of the word Dixon (logo + MES Assembly)"
+   }
+  ]
+ },
+ {
+  "id": "24e3511",
+  "at": "2026-12-24 13:10",
+  "rel": "r639",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "TV bar — Dixon logo on a white panel the full height of the bar (as the side menu), MES Assembly beside it"
+   }
+  ]
+ },
+ {
+  "id": "f047adf",
+  "at": "2026-12-24 13:53",
+  "rel": "r640",
+  "items": [
+   {
+    "k": "new",
+    "a": "OLE & dashboards",
+    "t": "Setup → Access matrix — every login side by side: role, lines, fill or see per page (page × login matrix with opens), what each did in the period (logins, pages opened, changes, downloads, refused), details drawer, Excel"
+   }
+  ]
+ },
+ {
+  "id": "cd2d7c6",
+  "at": "2026-12-24 14:05",
+  "rel": "r641",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "TV logo as a white card with the tagline (no cut corner); Access matrix — tick logins, Reports column and report rows, Access Excel (name, pages, reports) of the ticked logins, Excel buttons always shown here"
+   }
+  ]
+ },
+ {
+  "id": "b02c811",
+  "at": "2026-12-24 14:48",
+  "rel": "r642",
+  "items": [
+   {
+    "k": "change",
+    "a": "Login & users",
+    "t": "Access matrix — no open counts in the cells, Export matrix button (pages + reports × the ticked logins: Fill / See / ✓)"
+   }
+  ]
+ },
+ {
+  "id": "7ba8384",
+  "at": "2026-12-24 14:53",
+  "rel": "r643",
+  "items": [
+   {
+    "k": "change",
+    "a": "OLE & dashboards",
+    "t": "Access matrix Excel — ✏ Fill (teal), 👁 See (blue), ✓ report (violet) cells"
+   }
+  ]
+ },
+ {
+  "id": "34248bf",
+  "at": "2026-12-24 15:17",
+  "rel": "r644",
+  "items": [
+   {
+    "k": "new",
+    "a": "Traceability & stations",
+    "t": "Reports folder holds only Reports (KPI dashboard → KPI, Customer production → Overview, Serial → Traceability, Report compare / Formulas → Analysis, system pages → new folder Admin; one-time move of saved folders, foldersV 3); Access matrix + Excel in the side-menu order and names with folder headin"
+   }
+  ]
+ },
+ {
+  "id": "a244b7f",
+  "at": "2026-12-24 15:26",
+  "rel": "r645",
+  "items": [
+   {
+    "k": "new",
+    "a": "Live lines & TV",
+    "t": "admin gets Live lines [4] (Assembly Line 1, 2, 3 & 4) as a page; Admin view lists the live pages by their menu names, Live lines [4] beside [2]"
+   }
+  ]
+ },
+ {
+  "id": "7fb7b69",
+  "at": "2026-12-24 15:53",
+  "rel": "r646",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "TV logo — white rectangle the full height of the bar, logo filling it, tagline 'The brand behind brands' under it"
+   }
+  ]
+ },
+ {
+  "id": "2413853",
+  "at": "2026-12-24 15:58",
+  "rel": "r647",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "live header (logged-in pages) — MES Assembly only, no Dixon logo beside the side-menu logo"
+   }
+  ]
+ },
+ {
+  "id": "3d413b7",
+  "at": "2026-12-24 16:09",
+  "rel": "r648",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "the admin's live page too shows the TV bar in its header (date · weekday · clock · LIVE as the TV), its day picker kept in the filter row"
+   }
+  ]
+ },
+ {
+  "id": "487fa30",
+  "at": "2026-12-24 16:15",
+  "rel": "r649",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "Department people — tabs People · manual / Upload sheet (from the attendance already uploaded, or an Excel) / Transfers (department change with date and reason, kept with the person) / OT & cost (month's punches × people list × budget rates, by department and by person, Excel)"
+   }
+  ]
+ },
+ {
+  "id": "a23da2e",
+  "at": "2026-12-24 16:52",
+  "rel": "r650",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "Department people — the import Save bar above the status bar (and a Save at the top of the preview), departments as even cards (people / plan, bar, gap), empty list with Upload sheet / Add person, plan heads also without a saved budget"
+   }
+  ]
+ },
+ {
+  "id": "3b19041",
+  "at": "2026-12-24 17:11",
+  "rel": "r651",
+  "items": [
+   {
+    "k": "new",
+    "a": "Login & users",
+    "t": "one page order for every login — the side menu (admin and management) and the access Excel follow Setup → Menu folders inside each folder; Menu folders → Pages gets up / down to set it"
+   }
+  ]
+ },
+ {
+  "id": "c4302f2",
+  "at": "2026-12-24 17:20",
+  "rel": "r652",
+  "items": [
+   {
+    "k": "change",
+    "a": "Login & users",
+    "t": "Setup in groups (Logins & access · Pages & menu · Look & screens · Masters) on the left with a line of what each does, search, title of the open section; sharp corners (0 radius) across the app — circles and round status pills stay"
+   }
+  ]
+ },
+ {
+  "id": "cab3b7e",
+  "at": "2026-12-24 17:26",
+  "rel": "r653",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "login card headed by the Dixon logo and tagline (no shield), login card sharp; TV logo larger in its white rectangle"
+   }
+  ]
+ },
+ {
+  "id": "a102e9a",
+  "at": "2026-12-24 17:43",
+  "rel": "r654",
+  "items": [
+   {
+    "k": "change",
+    "a": "Live lines & TV",
+    "t": "dashboards lead their folder after the live pages — side menu and access Excel alike"
+   }
+  ]
+ },
+ {
+  "id": "2b80edf",
+  "at": "2026-12-25 09:42",
+  "rel": "r655",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "Manpower entry → Attendance register — day sheet / month sheet upload, day correction (status, OT), normal h, OT, ₹ by department of the day, month grid, department × day"
+   }
+  ]
+ },
+ {
+  "id": "6a79a18",
+  "at": "2026-12-25 09:49",
+  "rel": "r656",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "attendance register — department mapping (learned from the list, name rule, rest by group / person / ticked), place anyone not placed right in the day register, save to the people list"
+   }
+  ]
+ },
+ {
+  "id": "95e749b",
+  "at": "2026-12-25 10:01",
+  "rel": "r657",
+  "items": [
+   {
+    "k": "new",
+    "a": "HVIR",
+    "t": "HVIR tests — Unique panels (last test of each line + panel code, ×N tests badge) / Every test"
+   }
+  ]
+ },
+ {
+  "id": "ab7b045",
+  "at": "2026-12-25 13:53",
+  "rel": "r658",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Hourly analysis",
+    "t": "soft corners back (square-corner rule removed); Hourly Production key never over the title; line tile loss row no overlap"
+   }
+  ]
+ },
+ {
+  "id": "efdd0ad",
+  "at": "2026-12-25 16:06",
+  "rel": "r659",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "CCM · Cost comparison (admin) — RM ₹/kg, currencies, parts (moulded / bought out / other), model BOM from the Model master, rate versions, variance split by material / currency / price / weight"
+   }
+  ]
+ },
+ {
+  "id": "4c73fd9",
+  "at": "2026-12-25 16:29",
+  "rel": "r660",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "CCM — sub-assemblies (PCBA: components + SMT / THT / test ₹), loss & adder %, price build-up (OH, SG&A, profit, freight), Bare PCB / PCBA costing workbook import"
+   }
+  ]
+ },
+ {
+  "id": "f0acf87",
+  "at": "2026-12-25 17:14",
+  "rel": "r661",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "CCM for SAWM — part groups, SAWM standard parts / model template, cost by group, ₹ a kg of capacity, copy BOM to like models, capacity filter; CCM-only login (management with the page ccm)"
+   }
+  ]
+ },
+ {
+  "id": "cb17719",
+  "at": "2026-12-25 17:28",
+  "rel": "r662",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "model change minutes are a performance loss (loss or planned stop, old days too); CCM — live currency rate (hourly, auto option), CCM in its own folder"
+   }
+  ]
+ },
+ {
+  "id": "aacc208",
+  "at": "2026-12-25 17:38",
+  "rel": "r663",
+  "items": [
+   {
+    "k": "change",
+    "a": "Loss & P&L",
+    "t": "Loss entry — model-change reasons in the Performance loss list too (under Breakdown they still count as performance loss)"
+   }
+  ]
+ },
+ {
+  "id": "03f58e7",
+  "at": "2026-12-25 17:47",
+  "rel": "r664",
+  "items": [
+   {
+    "k": "new",
+    "a": "CAPA & RCA",
+    "t": "model change out of Loss / idle everywhere — Entry dashboard Performance loss tab, Loss analysis type, Daily CAPA performance sheet, availability focus"
+   }
+  ]
+ },
+ {
+  "id": "785b49f",
+  "at": "2026-12-25 21:39",
+  "rel": "r665",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Budget & costing",
+    "t": "test pass fixes — Scan station safe when the models list is missing, CCM groups without cost hidden"
+   }
+  ]
+ },
+ {
+  "id": "r666",
+  "at": "2026-12-25 23:56",
+  "rel": "r666",
+  "items": [
+   {
+    "k": "new",
+    "a": "Mobile app",
+    "t": "Phone as an app, round 2 — the bottom bar holds each person's own four pages (Menu → Edit bottom bar) with a name of its own on every tab, Menu keeps the pages opened last, and the Back button shows the page before / closes an open box instead of leaving the dashboard"
+   },
+   {
+    "k": "change",
+    "a": "Mobile app",
+    "t": "Live cards on a phone: the whole day's hour bars with the Today plan in a slim row under them; Reports as cards with View / Download; First hour calendar opens at today and scrolls; Pareto charts as readable lists; budget tabs with whole names"
+   },
+   {
+    "k": "fix",
+    "a": "Screens & design",
+    "t": "Every page checked at 360 / 390 / 768 / 1024 / 1366 / 1920 px and the TV wall at 720p / 1080p / 4K: text on text, cut text and tables cut at the screen's edge put right (Quality dashboard, CAPA verification, Monthly CAPA, Dixon AI, Scan station, 3D model view, Availability dashboard, OT / Absenteeism, account buttons on a tablet); no text under 11 px on a phone"
+   },
+   {
+    "k": "fix",
+    "a": "Server & setup",
+    "t": "Cache check: a page file that did not come is asked again (and the screen reloads once when a new build is on the server); sw.js and manifest.json always asked fresh; 'Share this PC's location' was refused by the server's own Permissions-Policy header (geolocation allowed for this site now); a 'No network' note when the Wi-Fi is gone"
+   }
+  ]
  }
 ]

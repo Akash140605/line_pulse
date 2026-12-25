@@ -9,6 +9,7 @@
  */
 import { setDevTag } from '../components/Header';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy } from '../utils/lazyRetry';
 import { createPortal } from 'react-dom';
 import { Save, Printer, FileSpreadsheet, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import HeaderBar, { fieldCls } from '../components/HeaderBar';
@@ -343,7 +344,7 @@ function CmEntry({ i, t, r, k, can, miss, set, setCm, setWhy, addWhy, dropWhy, d
 }
 
 // 17-12-2026 (plant: "Daily CAPA mein ek tab de do dashboard ka, proper charts, Daily CAPA wale page pe hi upar"): Sheet · Dashboard
-const CapaDashboardPage = React.lazy(() => import('./CapaDashboardPage'));
+const CapaDashboardPage = lazy(() => import('./CapaDashboardPage'));
 export default function DailyCapaPage(props) {
   // 17-12-2026 (plant: "dashboard by default khule, dashboard aage ho, under development bhi likh do"): Dashboard first and open
   const [tab, setTab] = useState(() => { try { return sessionStorage.getItem('lp:capa-open') ? 'sheet' : 'dash'; } catch { return 'dash'; } });   // a point sent here to be filled opens the sheet
@@ -738,7 +739,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
                     </div>
                   </div>
                   {/* 01-12-2026: photos before (the defect as found) and after (the correction done) — kept with the RCA, printed on its CAPA form */}
-                  <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }} data-testid="capa-photos">
+                  <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }} data-testid="capa-photos">
                     {[['before', 'Before — the defect as found', 'No photo yet — add the photo of the defect'], ['after', 'After — the correction done', 'No photo yet — add the photo after the action']].map(([tag, ttl, none]) => (
                       <Evidence key={tag} testid={`capa-ev-${tag}`} title={ttl} empty={none} max={5} canEdit={can}
                         list={(r.evidence || []).filter((e) => (e.tag || 'before') === tag)}

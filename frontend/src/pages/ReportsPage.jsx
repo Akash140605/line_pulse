@@ -274,7 +274,9 @@ export default function ReportsPage() {
           {cats.map((c) => { const n = c === 'All' ? LIST.length : LIST.filter((r) => (META[r.id]?.[0] || 'Other') === c).length; return <button key={c} type="button" role="tab" aria-selected={cat === c} onClick={() => setCat(c)} className={`rounded border px-2 py-0.5 text-fs-13 font-bold ${cat === c ? 'border-[#1F4E79] bg-[#DDEBF7] text-[#1F3864]' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>{c} {n}</button>; })}
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-fs-14" data-testid="rep-list">
+          {/* 26-12-2026 phones: a report is a card (name, category · format · frequency, View / Download) — the 6-column table
+              squeezed the name to one word a line and hid the buttons off-screen (lp-rep in the CSS) */}
+          <table className="lp-rep w-full border-collapse text-fs-14" data-testid="rep-list">
             <colgroup><col style={{ width: 44 }} /><col /><col style={{ width: 140 }} /><col style={{ width: 130 }} /><col style={{ width: 140 }} /><col style={{ width: 290 }} /></colgroup>
             <thead><tr><th className={`${th2} w-10 text-center`}>#</th><th className={th2}>Report</th><th className={th2}>Category</th><th className={th2}>Format</th><th className={th2}>Frequency</th><th className={`${th2} text-right`}>Actions</th></tr></thead>
             <tbody>

@@ -147,7 +147,7 @@ export default function RoadmapTracker({ items, today, meta, onSave, onActions, 
               {months.map((m) => <th key={m.label} colSpan={m.n} className="text-center text-fs-11 font-extrabold" style={{ background: '#F1F4F8', border: bd, color: '#0B2A55', height: 20 }}>{m.n >= 3 ? m.label : ''}</th>)}
             </tr>
             <tr>{days.map((d) => (
-              <th key={d} className="p-0 text-center font-mono font-bold" style={{ fontSize: 10, background: d === today ? '#C62828' : '#F1F4F8', color: d === today ? '#fff' : isHoliday(d) ? '#C62828' : '#334155', border: '1px solid #CBD2DC', height: 20 }}
+              <th key={d} className="p-0 text-center font-mono font-bold" style={{ fontSize: 11, letterSpacing: '-0.02em', background: d === today ? '#C62828' : '#F1F4F8', color: d === today ? '#fff' : isHoliday(d) ? '#C62828' : '#334155', border: '1px solid #CBD2DC', height: 20 }}
                 title={`${dMy(d)}${isSunday(d) ? ' · Sunday' : ''}${isHoliday(d) ? ' · holiday' : ''}`}>{d.slice(8)}</th>))}</tr>
           </thead>
           <tbody>

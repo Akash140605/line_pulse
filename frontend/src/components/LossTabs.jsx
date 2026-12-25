@@ -121,7 +121,8 @@ export function UphTab({ X }) {
           </tbody>
         </table>
       </div>
-      <div className={`rounded-lg border px-3 py-2 text-fs-13 ${missing.length ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`} data-testid="lc-uph-missing">
+      {/* 26-12-2026: a month without targets listed 80 line-days — a wall of text; the box now keeps six lines and scrolls inside */}
+      <div className={`rounded-lg border px-3 py-2 text-fs-13 ${missing.length ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`} style={{ maxHeight: 132, overflowY: 'auto' }} data-testid="lc-uph-missing">
         {missing.length ? <><b>UPH not covered ({missing.length} line-days):</b> {missing.map((m) => `${dmy(m.date)} Line ${m.line} — ${nf(m.qty)} qty, ${m.why}`).join(' · ')}</> : <b>Every line-day with production has a UPH.</b>}
       </div>
       {dates.length > 0 && (

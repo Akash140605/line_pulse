@@ -1,5 +1,6 @@
 import React from 'react';
 import { notePageError, currentPage } from '../utils/activityTrack';
+import { isChunkError } from '../utils/lazyRetry';
 
 /**
  * A crash in one page must never blank the whole dashboard.
@@ -22,6 +23,17 @@ export default class ErrorBoundary extends React.Component {
   };
   render() {
     if (!this.state.err) return this.props.children;
+    // 26-12-2026: the page's file did not come (network, or a new build) — a plain message; Retry loads it afresh
+    if (isChunkError(this.state.err)) return (
+      <div className="col-span-12 rounded-xl border-2 border-amber-200 bg-amber-50 px-4 py-3 text-fs-14 text-amber-900" role="alert" data-testid="page-load-error">
+        <div className="mb-1 text-fs-16 font-extrabold">This page did not load</div>
+        <div className="mb-2">{String(this.state.err?.message || this.state.err)}</div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => this.setState({ err: null, info: null })} className="rounded-lg bg-amber-200 px-3 py-1.5 font-bold hover:bg-amber-300">Retry</button>
+          <button type="button" onClick={() => window.location.reload()} className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold hover:bg-amber-100">Reload the screen</button>
+        </div>
+      </div>
+    );
     return (
       <div className="col-span-12 bg-red-50 border-2 border-red-200 rounded-xl px-4 py-3 text-fs-14 text-red-800" role="alert" data-testid="page-error">
         <div className="font-extrabold text-fs-16 mb-1">An error occurred on this page</div>

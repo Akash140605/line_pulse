@@ -1,5 +1,6 @@
 import HeaderBar, { segGroup, segBtn, HeaderActions, FilterShell } from './components/HeaderBar';
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy } from './utils/lazyRetry';   // 26-12-2026: a page file that did not come is asked again
 import MesDrawer from './components/MesDrawer';
 import useMediaQuery from './hooks/useMediaQuery';
 import { X, Maximize2 } from 'lucide-react';

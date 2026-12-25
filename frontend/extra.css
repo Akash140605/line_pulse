@@ -1297,10 +1297,14 @@ table[aria-label="Model-wise target vs actual"] th:first-child, table[aria-label
 @media (min-width: 1024px) { html body .lp-login .lp-login-hero .lp-wm-hero-row.lp-wm-col { position: absolute; right: var(--wmr, 48px); top: 50%; transform: translateY(-50%); z-index: 6; flex: none; display: block; }
   html body .lp-login .lp-login-hero .lp-wm-hero-row.lp-wm-col .lp-wm-wrap.lp-wm-stack { flex-direction: column !important; align-items: center; gap: 18px !important; } }
 @media (min-width: 1024px) { html body .lp-login .lp-login-hero .max-w-xl { max-width: var(--lptx, 36rem); } }
-/* 24-12-2026 (plant: "sharp corner 0 radius clean look"): every box, card, button and input square — circles (dots, avatars,
-   round status pills) stay round; the machine drawings of the login and the line animation keep their own shapes */
-body [class*="rounded"]:not([class*="rounded-full"]):not([class*="lp-wm"]):not(.lp-scene *):not([class*="lp-wm"] *),
-body [style*="border-radius"]:not([style*="9999"]):not([style*="50%"]):not([class*="lp-wm"]):not(.lp-scene *):not([class*="lp-wm"] *),
-body :is(.lp-newslive,.lp-login-glow,.lp-login-form,.lp-addperf-btn,.lp-capa-card,.lp-dayplan,.lp-kbd,.lp-loop-box,.lp-mp-cochip,.lp-perfbox,.lp-qcard,.lp-qcard-del,.lp-qf,.lp-qstep,.lp-rtycard,.lp-seg,.lp-stcard,.lp-vcard,.lp-vrow,.lp-side-item,.lp-side-sub,.lp-mp-btn,.lp-mp-pop,.lp-mp-co,.lp-top-search,.lp-login-box,.lp-tvbar,.lp-qcard-st,.lp-capa-bar,.lp-flat,.lp-hm,.lp-tvt,.lp-adash,.lp-loop-side,.lp-dbar,.lp-dbar-fill),
-body :is(input,select,textarea):not([type=checkbox]):not([type=radio]),
-body button:not([class*="rounded-full"]):not([style*="9999"]):not([style*="50%"]):not([class*="lp-wm"]) { border-radius: 0 !important; }
+
+/* 25-12-2026 (plant: "yeh over laptop kr rha hai … jo pehle sb halka sa curv tha wese kro"): the square-corner rule of 24-12 is
+   gone — boxes have their soft corners back. Hourly Production: the colour key never runs over the title — a narrow card drops
+   Pre start, then the key, then Lunch. A line tile's loss row says the whole "Availability Loss" only where the % and ₹ fit beside it. */
+.lp-hp-head { container-type: inline-size; }
+@container (max-width: 640px) { .lp-hp-legend .lp-hp-pre { display: none !important; } }
+@container (max-width: 540px) { .lp-hp-legend [data-testid="bar-colour-key"] { display: none !important; } }
+@container (max-width: 330px) { .lp-hp-legend .lp-hp-lunch { display: none !important; } }
+.lp-fac .lp-fac-lf { display: none; }
+.lp-fac .lp-fac-ls { display: inline; }
+@container (min-width: 320px) { .lp-fac .lp-fac-lf { display: inline; } .lp-fac .lp-fac-ls { display: none; } }

@@ -102,7 +102,7 @@ export function Factor({ k = null, name, value, formula, rows, lossName, loss, w
       <div className={`mt-auto flex items-center justify-between gap-3 border-t ${HAIR} ${STRIP} ${compact ? 'px-2.5 py-1.5 text-mes-body' : 'lp-apq-foot px-3 text-[calc(16px*var(--fs,1))] xl:px-3.5'}`}>
         {compact
           // 26-11-2026: a narrow line tile says "Loss" (the tile is already named) — the whole name from 210 px (index.css)
-          ? <span className="min-w-0 whitespace-nowrap font-semibold leading-tight text-[#111]"><span className="lp-fac-lf">{lossName}</span><span className="lp-fac-ls">Loss</span></span>
+          ? <span className="min-w-0 truncate whitespace-nowrap font-semibold leading-tight text-[#111]"><span className="lp-fac-lf">{lossName}</span><span className="lp-fac-ls">Loss</span></span>
           : <span className="min-w-0 break-words font-semibold leading-tight text-[#111]">{lossName}</span>}
         {/* 18-12-2026 (plant: "percent ke saath hi ₹ mein, ek hi line mein"): the loss % and its ₹ (red loss, green profit) */}
         <span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-[#111]">{pc1(loss)}{pl !== undefined && <span data-testid={`fac-pl-${k}`}> · <PlText v={pl} short={compact} word={!compact} /></span>}</span>

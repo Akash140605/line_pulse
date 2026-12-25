@@ -910,21 +910,21 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
   return (
     <div className="h-full min-h-0 flex gap-2">
     <div className="h-full min-h-0 min-w-0 flex-1 flex flex-col">
-      <div className="flex items-center justify-between mb-1 shrink-0">
+      <div className="lp-hp-head flex items-center justify-between gap-2 mb-1 shrink-0">
         <div className={`${small ? 'text-fs-13' : 'text-fs-12'} shrink-0 font-bold uppercase tracking-wide text-sky-100 cursor-help whitespace-nowrap`} title={hint || undefined}>{'Hourly Production'}</div>
         {hourTargets && (
-          <div className={`flex min-w-0 flex-nowrap items-center justify-end whitespace-nowrap ${small ? 'gap-x-2 text-fs-12 lp-legend-sm' : 'gap-x-3 text-fs-12'} font-bold text-sky-100`} aria-label="Legend">
+          <div className={`lp-hp-legend flex min-w-0 flex-nowrap items-center justify-end overflow-hidden whitespace-nowrap ${small ? 'gap-x-2 text-fs-12 lp-legend-sm' : 'gap-x-3 text-fs-12'} font-bold text-sky-100`} aria-label="Legend">
             {/* 30-11-2026: what the bar colours mean, small, beside the legend (the big cards only) */}
             {/* 18-12-2026 (plant: "actual ke colour ki range bhi dikhao"): on every card, the small ones too */}
             {std && <span data-testid="bar-colour-key" className="inline-flex flex-nowrap items-center gap-x-1.5 font-semibold text-slate-300" style={{ fontSize: small ? 10 : 11, textTransform: 'none' }}>
-              {[[ACH_GREEN, '100%+'], [ACH_ORANGE, `${ACH_ORANGE_FROM}–99%`], [ACH_RED, `<${ACH_ORANGE_FROM}%`], [PRE_C.bar, 'Pre start']].map(([c, t]) => <span key={t} className="inline-flex items-center gap-1 whitespace-nowrap"><i className="inline-block rounded-sm" style={{ width: 8, height: 8, background: c }} aria-hidden />{t}</span>)}
+              {[[ACH_GREEN, '100%+'], [ACH_ORANGE, `${ACH_ORANGE_FROM}–99%`], [ACH_RED, `<${ACH_ORANGE_FROM}%`], [PRE_C.bar, 'Pre start']].map(([c, t]) => <span key={t} className={`inline-flex items-center gap-1 whitespace-nowrap ${t === 'Pre start' ? 'lp-hp-pre' : ''}`}><i className="inline-block rounded-sm" style={{ width: 8, height: 8, background: c }} aria-hidden />{t}</span>)}
             </span>}
             <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: TGTc }} aria-hidden />Target</span>
             {std ? null : std
               ? <span className="inline-flex items-center gap-1.5" title={`Actual: green when the target is met, orange ${ACH_ORANGE_FROM}–99 %, red below ${ACH_ORANGE_FROM} %`}><span className="inline-flex gap-px" aria-hidden><i className="inline-block h-3 w-1.5" style={{ background: ACH_GREEN, borderRadius: "2px 0 0 2px" }} /><i className="inline-block h-3 w-1.5" style={{ background: ACH_ORANGE }} /><i className="inline-block h-3 w-1.5" style={{ background: ACH_RED, borderRadius: "0 2px 2px 0" }} /></span>Actual</span>
               : <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: MET }} aria-hidden />Actual</span>}
             {anyNt && <span className="inline-flex items-center gap-1.5" title={std ? 'Qty of a model without a cycle time (not in the Model master): light blue on top of the actual bar, not counted against the target' : 'Qty of a model without a cycle time (not in the Model master): their own light-blue bar, not counted against the target'}><i className="inline-block h-3 w-4 rounded-sm" style={{ background: std ? NO_CYCLE : NO_TGT }} aria-hidden />{small ? 'No CT' : 'No cycle time'}</span>}
-            <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: 'repeating-linear-gradient(45deg, rgba(203,213,225,.45) 0 3px, transparent 3px 6px)' }} aria-hidden />Lunch</span>
+            <span className="lp-hp-lunch inline-flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-sm" style={{ background: 'repeating-linear-gradient(45deg, rgba(203,213,225,.45) 0 3px, transparent 3px 6px)' }} aria-hidden />Lunch</span>
           </div>
         )}
       </div>

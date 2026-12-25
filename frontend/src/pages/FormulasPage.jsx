@@ -295,8 +295,8 @@ export default function FormulasPage({ takt = null, outlier = null, minQty = nul
   const pMode = cfg.pMode || 'run';
   const fill = (t) => String(t)
     .replace('OLE_AEND', `from the shift open (Morning entry) ${cfg.aEnd === 'shiftEnd' ? 'up to the shift close.' : 'up to its last scan (to the minute)'}; lunch and tea breaks are not planned time.`)
-    .replace('OLE_PLOSS', cfg.lossIn === 'avail' ? 'off (admin choice: model loss counts in Availability)' : 'minutes entered on Loss entry against a model')
-    .replace('OLE_ALOSS', `${cfg.lossIn === 'avail' ? 'every minute entered on Loss entry' : 'minutes entered on Loss entry without a model (line stood)'}${cfg.aLoss === 'unplanned' ? ' (old planned stops come off the time first)' : ' + planned stops'}${cfg.aIdle === 'idle' ? ' + hours without scans and nothing written' : ''}`)
+    .replace('OLE_PLOSS', cfg.lossIn === 'avail' ? 'model change minutes (Loss entry: loss or planned stop) — other model loss counts in Availability (admin choice)' : 'model change minutes + minutes entered on Loss entry against a model')
+    .replace('OLE_ALOSS', `${cfg.lossIn === 'avail' ? 'every minute entered on Loss entry except model change (in Performance)' : 'minutes entered on Loss entry without a model (line stood), model change not counted (in Performance)'}${cfg.aLoss === 'unplanned' ? ' (old planned stops come off the time first)' : ' + planned stops'}${cfg.aIdle === 'idle' ? ' + hours without scans and nothing written' : ''}`)
     .replace('OLE_RUN', cfg.aLoss === 'unplanned' ? 'total time − planned stop − loss' : 'total time − loss')
     .replace('OLE_A', cfg.aLoss === 'unplanned' ? 'run time ÷ (total time − planned stop)' : 'run time ÷ total time')
     .replace('OLE_PNOTE', pMode === 'run' ? 'Admin choice "Actual ÷ target of run time": a stop lowers only Availability, Performance shows only slow running.' : pMode === 'plan' ? 'Admin choice "Actual ÷ shift plan": a stop lowers Availability and Performance both.' : 'Admin choice "Std time ÷ run time" (only the share of the time of the qty with a target cycle).')

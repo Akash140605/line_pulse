@@ -110,3 +110,23 @@ describe('CCM for SAWM', () => {
     expect(grpOf({ kind: 'assy' })).toBe('PCBA / electronics');
   });
 });
+
+import { isPerfLoss } from '../src/utils/ole';
+describe('model change is a performance loss (25-12-2026)', () => {
+  it('loss or planned stop, with or without a model', () => {
+    expect(isPerfLoss({ reason: 'Model Change', min: 20 })).toBe(true);
+    expect(isPerfLoss({ reason: 'Planned model changeover', min: 20 }, true)).toBe(true);
+    expect(isPerfLoss({ reason: 'Motor Shortage', min: 20 })).toBe(false);
+    expect(isPerfLoss({ reason: 'Tea break', min: 10 }, true)).toBe(false);
+  });
+});
+
+import { normalizeFolders } from '../src/utils/uiSettings';
+describe('CCM in its own folder', () => {
+  it('moved out of Budget into "CCM" right after it', () => {
+    const f = normalizeFolders([{ name: 'Overview', ids: ['dash'] }, { name: 'Budget', ids: ['bddash', 'ccm'] }, { name: 'Admin', ids: ['setup'] }], 3);
+    expect(f.find((x) => x.name === 'Budget').ids.includes('ccm')).toBe(false);
+    const i = f.findIndex((x) => x.name === 'CCM');
+    expect(f[i].ids).toEqual(['ccm']); expect(f[i - 1].name).toBe('Budget');
+  });
+});

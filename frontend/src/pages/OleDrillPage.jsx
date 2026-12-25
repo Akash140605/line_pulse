@@ -3,7 +3,7 @@ import { useSharedState } from '../utils/sharedFilter';
 import { ChevronRight } from 'lucide-react';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, hm, okFrom, watchFrom, oleConfig } from '../utils/ole';
+import { isPerfLoss, oleRange, oleSum, hm, okFrom, watchFrom, oleConfig } from '../utils/ole';
 import { LINE_COLOR, nf, dmy, p2, useOleLines, useOleData, groupNameOf, plantsText } from '../components/OleParts';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { takeOleDrill } from '../utils/drillLink';
@@ -32,15 +32,14 @@ function reasonsOf(f, rows) {
   const m = new Map();
   const add = (k, dept, v) => { if (!(v > 0)) return; const o = m.get(k) || { k, dept, v: 0, n: 0 }; o.v += v; o.n += 1; m.set(k, o); };
   let written = 0, speed = 0;
-  const modelInA = oleConfig().lossIn === 'avail';   // admin choice: model loss counts in Availability
   for (const r of rows) {
     const e = r.e || {};
     if (f === 'A') {
-      for (const x of e.stops || []) add(x.reason || 'Not given', x.dept, x.min);
-      for (const x of e.losses || []) if (!x.model || modelInA) add(x.reason || 'Not given', x.dept, x.min);
+      for (const x of e.stops || []) if (!isPerfLoss(x, true)) add(x.reason || 'Not given', x.dept, x.min);
+      for (const x of e.losses || []) if (!isPerfLoss(x)) add(x.reason || 'Not given', x.dept, x.min);
       if (r.idleAuto > 0) add('No scans, nothing written', '', r.idleAuto);
     } else if (f === 'P') {
-      for (const x of e.losses || []) if (x.model && !modelInA) { add(x.reason || 'Not given', x.dept, x.min); written += x.min; }
+      for (const x of [...(e.stops || []).filter((y) => isPerfLoss(y, true)), ...(e.losses || []).filter((y) => isPerfLoss(y))]) { add(x.reason || 'Not given', x.dept, x.min); written += x.min; }
       speed += r.speedMin || 0;
     } else {
       for (const x of e.rejects || []) add(`${x.reason || 'Not given'}${x.station ? ` · ${x.station}` : ''}`, x.dept, x.qty);

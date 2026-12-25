@@ -408,6 +408,7 @@ export const api = {
   // 25-12-2026: CCM — material cost of the models (admin)
   ccm: () => get('ccm.php', {}, { noCache: true }),
   saveCcm: (doc, what) => post('ccm.php', {}, { action: 'save', doc, what }),
+  ccmFx: (force) => get('ccm.php', { fx: 1, ...(force ? { force: 1 } : {}) }, { noCache: true }),   // live currency rates
   ccmVersion: (name) => post('ccm.php', {}, { action: 'version', name }),
   ccmDelVersion: (id) => post('ccm.php', {}, { action: 'delversion', id }),   // 24-12-2026: the people of every budget department
   budgetEntries: (from, to) => get('budget.php', { entries: 1, from, to }, { noCache: true }),

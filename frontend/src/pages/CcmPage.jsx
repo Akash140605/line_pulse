@@ -105,7 +105,7 @@ export default function CcmPage() {
             className={`${btn} h-8 ${tab === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l}</button>))}
       </div>
 
-      {tab === 'rates' && <RatesTab D={D} A={A} aName={vName(aId)} edit={edit} vers={vers} delVersion={delVersion} />}
+      {tab === 'rates' && <RatesTab D={D} A={A} aName={vName(aId)} edit={edit} vers={vers} delVersion={delVersion} live0={doc?.fxLive || null} setMsg={setMsg} />}
       {tab === 'parts' && <PartsTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} used={used} matName={matName} setMsg={setMsg} partsById={partsById} put={(x) => setDraft(x)} />}
       {tab === 'model' && <ModelTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} models={models} partsById={partsById} matName={matName} setMsg={setMsg} put={(x) => setDraft(x)} />}
       {tab === 'cmp' && <CmpTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} models={models} partsById={partsById} matName={matName} go={(id) => { setTab('model'); window.__ccmPick = id; }} />}
@@ -114,8 +114,19 @@ export default function CcmPage() {
 }
 
 /* ───────── Rates ───────── */
-function RatesTab({ D, A, aName, edit, vers, delVersion }) {
+function RatesTab({ D, A, aName, edit, vers, delVersion, live0, setMsg }) {
   const [cur, setCur] = useState('');
+  // 25-12-2026 (plant: "usd ko live uthao"): the live rate from the internet (server side, an hour old at most)
+  const [live, setLive] = useState(live0);
+  const [lBusy, setLBusy] = useState(false);
+  const getLive = async (force) => {
+    setLBusy(true);
+    try { const j = await api.ccmFx(force); if (j.live) setLive(j.live); else setMsg({ ok: false, text: j.error || 'The live rate could not be read.' }); }
+    catch (e) { setMsg({ ok: false, text: `Live rate: ${String(e.message || e)}` }); }
+    setLBusy(false);
+  };
+  useEffect(() => { if (!live) getLive(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const useLive = () => { if (!live?.rates) return; let k = 0; edit((x) => { for (const c of Object.keys(x.fx)) if (live.rates[c]) { x.fx[c] = live.rates[c]; k += 1; } }); setMsg({ ok: true, text: `Live rates put in (${Object.keys(D.fx).filter((c) => live.rates[c]).map((c) => `${c} ₹${live.rates[c]}`).join(', ')}) — press Save.` }); };
   return (
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))' }}>
       <section className={card} data-testid="ccm-mats">
@@ -140,14 +151,21 @@ function RatesTab({ D, A, aName, edit, vers, delVersion }) {
             <input value={cur} onChange={(e) => setCur(e.target.value.toUpperCase().slice(0, 3))} placeholder="EUR" className={`${inp} w-20`} aria-label="New currency" />
             <button type="button" disabled={!/^[A-Z]{3}$/.test(cur) || cur === 'INR'} onClick={() => { edit((x) => { x.fx[cur] = x.fx[cur] || 0; }); setCur(''); }} className={`${btn} h-8 border-slate-300 bg-white text-slate-700 disabled:opacity-40`}><Plus size={14} /> Add</button></div>
           <table className="w-full border-collapse text-fs-13">
-            <thead><tr>{['Currency', '₹ now', `in ${aName}`, 'Change', ''].map((h, i) => <th key={i} className={`${th} ${i && i < 4 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
-            <tbody>{Object.entries(D.fx).map(([c, v]) => { const a = A.fx[c]; const d = a ? (Number(v) - a) / a : null; return (
+            <thead><tr>{['Currency', '₹ now', 'Live', `in ${aName}`, 'Change', ''].map((h, i) => <th key={i} className={`${th} ${i && i < 5 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+            <tbody>{Object.entries(D.fx).map(([c, v]) => { const a = A.fx[c]; const d = a ? (Number(v) - a) / a : null; const lv = live?.rates?.[c]; return (
               <tr key={c} className="border-b border-slate-100"><td className="px-2 py-1 font-bold">{c}</td>
                 <td className="px-1 py-1 text-right"><input type="number" min={0} step={0.01} value={v || ''} placeholder="0" onChange={(e) => edit((x) => { x.fx[c] = num(e.target.value); })} className={`${inp} w-24 text-right font-mono font-bold`} aria-label={`₹ for 1 ${c}`} data-testid={`ccm-fx-${c}`} /></td>
+                <td className="px-2 py-1 text-right font-mono font-bold" style={{ color: '#047857' }} data-testid={`ccm-live-${c}`}>{lv ? nf(lv, 4) : '—'}</td>
                 <td className="px-2 py-1 text-right font-mono text-slate-500">{a ? nf(a) : '—'}</td>
                 <td className="px-2 py-1 text-right font-mono font-bold" style={{ color: d == null ? '#94A3B8' : tone(d) }}>{pc(d)}</td>
                 <td className="px-1 py-1"><button type="button" aria-label={`Remove ${c}`} onClick={() => edit((x) => { delete x.fx[c]; })} className="text-slate-400 hover:text-red-600"><Trash2 size={15} /></button></td></tr>); })}</tbody>
           </table>
+          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 text-fs-12">
+            <label className="flex items-center gap-1.5 font-bold" style={{ color: NAVY }}><input type="checkbox" checked={!!D.fxAuto} onChange={(e) => edit((x) => { x.fxAuto = e.target.checked; if (e.target.checked && live?.rates) for (const c of Object.keys(x.fx)) if (live.rates[c]) x.fx[c] = live.rates[c]; })} data-testid="ccm-fx-auto" /> Always the live rate (updated every hour)</label>
+            <button type="button" onClick={useLive} disabled={!live?.rates || D.fxAuto} className={`${btn} h-8 border-emerald-300 bg-emerald-50 text-emerald-800 disabled:opacity-40`} data-testid="ccm-fx-use">Use live rate now</button>
+            <button type="button" onClick={() => getLive(true)} disabled={lBusy} className={`${btn} h-8 border-slate-300 bg-white text-slate-700 disabled:opacity-40`}>{lBusy ? 'Reading …' : 'Refresh live'}</button>
+            <span className="text-slate-500" style={{ textTransform: 'none' }}>{live?.rates ? `Live: ${live.src} · read ${String(live.at || '').slice(0, 16)}${live.upd ? ` · rate of ${live.upd.replace(/ \+0000$/, ' UTC')}` : ''}${live.stale ? ' · could not refresh, last rate shown' : ''}` : lBusy ? 'Reading the live rate …' : 'Live rate not read yet'}</span>
+          </div>
         </section>
         <section className={card} data-testid="ccm-ohd">
           <b className="text-fs-14" style={{ color: NAVY }}>Overhead & profit · price build-up</b>

@@ -9,7 +9,7 @@ import { TARGET_GREY, ACH_GREEN, achColor } from '../utils/achieve';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
 import { modelHours } from '../utils/factorDash';
-import { oleRange, oleSum, lossSummary, qualityOf, hm, hm2, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, runTargetOf, normEntry, goodOf, inQtyOf, fitHours, fx } from '../utils/ole';
+import { isPerfLoss, oleRange, oleSum, lossSummary, qualityOf, hm, hm2, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, runTargetOf, normEntry, goodOf, inQtyOf, fitHours, fx } from '../utils/ole';
 import { deptOfRow } from '../utils/deptRules';
 import { openOleDrill, openOleFocus } from '../utils/drillLink';
 import { LINE_COLOR, DEFAULT_QUALITY, nf, dmy, p2, useOleLines, groupNameOf, useOleData, Gauge, band, plantOf, plantsText, companyOf, CompanyCell } from '../components/OleParts';
@@ -420,7 +420,7 @@ function entriesOf(R, ids, unit, perfOnly = false) {
     const e = r.e || normEntry(r.entry);
     const list = unit === 'min' ? [...e.stops, ...e.losses.map((x) => ({ ...x, loss: true }))] : [...e.rejects.map((x) => ({ ...x, kind: 'Rejection' })), ...e.rework.map((x) => ({ ...x, kind: 'Rework' }))];
     list.forEach((x, i) => {
-      if (perfOnly && !(x.loss && x.model && oleConfig().lossIn !== 'avail')) return;
+      if (perfOnly && !isPerfLoss(x, !x.loss)) return;
       out.push({ key: `${d.date}|${l}|${r.hour}|${i}`, date: d.date, line: String(l), hour: r.hour, note: e.note || '', ...x, n: unit === 'min' ? x.min : x.qty });
     });
   }
@@ -1075,7 +1075,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           </div>
           <FactorBanner name="Performance" value={T.P} />
           <div className="grid gap-3">
-            {modelInP && <QTable title="Performance Loss Reasons" rows={perfRows} cols={C.down} expand={expandOf('perfLoss')} empty="No performance loss written for this period." onAll={() => setWin({ kind: 'perfLoss' })} onRow={drill('perfLoss')} />}
+            {(modelInP || perfRows.length > 0) && <QTable title="Performance Loss Reasons" rows={perfRows} cols={C.down} expand={expandOf('perfLoss')} empty="No performance loss written for this period." onAll={() => setWin({ kind: 'perfLoss' })} onRow={drill('perfLoss')} />}
             <QTable title="Cycle Time vs Standard" rows={perf} cols={C.perf} empty="No model with a std cycle in this period." onAll={() => setWin({ kind: 'perf' })} onRow={(r) => setWin({ kind: 'model', row: r })} />
           </div>
           <FactorBanner name="Quality" value={T.Q} />
@@ -1235,7 +1235,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           })()}
           {/* a factor (19-11-2026): its tables in the side drawer; the full page only from the drawer's foot */}
           {win && win.kind === 'factor' && (() => {
-            const F = { A: ['Availability', T.A, [['down', 'Idle Time by Reason'], ['lineLoss', 'Idle Time by Line']]], P: ['Performance', T.P, [...(modelInP ? [['perfLoss', 'Performance Loss by Reason']] : []), ['perf', 'Cycle Time vs Standard']]], Q: ['Quality', T.Q, [['defects', 'Rework by Defect'], ['lineRej', 'Rework by Line'], ['modelRej', 'Rework by Model']]] }[win.f];
+            const F = { A: ['Availability', T.A, [['down', 'Idle Time by Reason'], ['lineLoss', 'Idle Time by Line']]], P: ['Performance', T.P, [...(modelInP || perfRows.length ? [['perfLoss', 'Performance Loss by Reason']] : []), ['perf', 'Cycle Time vs Standard']]], Q: ['Quality', T.Q, [['defects', 'Rework by Defect'], ['lineRej', 'Rework by Line'], ['modelRej', 'Rework by Model']]] }[win.f];
             return (
               <MesDrawer title={`${F[0]} ${pc1(F[1])}`} sub={`${allView ? plantsText(IDS) : group} · ${periodText}`} icon={ListTree} backIcon onClose={() => setWin(null)} label={`${F[0]} details`} backdropLabel="Close details" width={92} fit
                 footer={focusOk(win.f) ? <button type="button" onClick={() => { setWin(null); openFocus(win.f); }} className="rounded-[2px] bg-[#2E75B6] px-3 py-1 text-mes-body font-semibold text-white hover:bg-[#1F4E79]">Open the {F[0]} page ›</button> : null}>

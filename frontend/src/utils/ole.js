@@ -89,7 +89,7 @@ export function lossSummary(rows, stationList = null) {
     for (const [list, f, num, kind0] of [[e.stops, 'lossMin', 'min', 'Idle time'], [e.losses, 'lossMin', 'min', 'Idle time'],   // minutes entered: idle time, or performance loss when written against a model
       [e.rejects, 'rejQty', 'qty', 'Rejection'], [e.rework, 'rwQty', 'qty', 'Rework']]) {
       for (const x of list) {
-        const kind = list === e.losses && x.model && CFG.lossIn !== 'avail' ? 'Performance loss' : kind0;
+        const kind = (list === e.losses || list === e.stops) && isPerfLoss(x, list === e.stops) ? 'Performance loss' : kind0;
         add(dept, deptOfRow(x, kind), f, x[num]);
         add(model, x.model || 'Model not given', f, x[num]);
         const k = `${kind}|${x.reason || 'Not given'}`;
@@ -302,15 +302,17 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
     const e = normEntry(raw);
     // every minute written is idle time (lunch and tea breaks are already out of the total time);
     // admin option "Old planned stop not loss": rows saved as planned stops come off the time instead
-    const stopMin = CFG.aLoss === 'unplanned' ? Math.min(totalMin, e.stopMin) : 0;
+    const mcStop = e.stops.reduce((a, x) => a + (isPerfLoss(x, true) ? x.min : 0), 0);   // a model change written as a planned stop: performance
+    const stopMin = CFG.aLoss === 'unplanned' ? Math.min(totalMin, e.stopMin - mcStop) : 0;
     const plannedMin = totalMin - stopMin;
     // (18-11-2026) a loss written against a MODEL is that model running below its std: performance loss — it stays in the
     // run time, so it lowers Performance (with the slow running), not Availability. A loss without a model (no model ran:
     // the line stood) is idle time and lowers Availability.
     // admin option "Model loss: Availability loss" keeps the older rule (every written minute is idle time)
-    const perfLossMin = CFG.lossIn === 'avail' ? 0 : e.losses.reduce((a, x) => a + (x.model ? x.min : 0), 0);
-    const idleLoss = e.lossMin - perfLossMin;
-    const lossW = Math.min(plannedMin, CFG.aLoss === 'unplanned' ? idleLoss : e.stopMin + idleLoss);
+    const perfLoss = e.losses.reduce((a, x) => a + (isPerfLoss(x) ? x.min : 0), 0);
+    const perfLossMin = perfLoss + mcStop;
+    const idleLoss = e.lossMin - perfLoss;
+    const lossW = Math.min(plannedMin, CFG.aLoss === 'unplanned' ? idleLoss : e.stopMin - mcStop + idleLoss);
     const hr = byHour[h];
     // manpower sync: the std cycle follows the people on the line (factor 1 = as in the master)
     const models = (hr?.models || []).map((m) => { const sd = targetOf(targets, m.mmId); return { ...m, std: sd && mpFactor !== 1 ? sd / mpFactor : sd }; });
@@ -470,6 +472,18 @@ export const setRcaFrom = (d) => { RCA_FROM = d || ''; };   // tests
 // of 10 min or less is normal work — no RCA, no Daily CAPA point (more than 10 min: RCA as any loss)
 export const MODEL_CHANGE_FREE_MIN = 10;
 export const isModelChange = (reason) => /model\s*[-_]?\s*chang/i.test(String(reason || ''));
+/**
+ * 25-12-2026 (plant: "model change wala loss jo hai woh performance me chla jaye, purana bhi ysa hi kr do"): a loss / stop row
+ * that is a performance loss (the line was running — it stays in the run time and lowers Performance, not Availability):
+ *   every model change (Model Change, Planned model changeover, Model change ramp-up …), loss or planned stop, whatever the setting;
+ *   a loss written against a model, when the admin chose "Loss written against a model: Performance loss".
+ * Worked out when the figures are read, so the days already entered follow it too.
+ */
+export function isPerfLoss(x, stop = false) {
+  if (!x) return false;
+  if (isModelChange(x.reason)) return true;
+  return !stop && !!x.model && CFG.lossIn !== 'avail';
+}
 export const freeModelChange = (i) => (i.kind === 'loss' || i.kind === 'stop') && isModelChange(i.reason) && i.value != null && Number(i.value) <= MODEL_CHANGE_FREE_MIN;
 export const needsRca = (i) => i.kind !== 'stop' && !(i.date && i.date < RCA_FROM) && !freeModelChange(i);
 

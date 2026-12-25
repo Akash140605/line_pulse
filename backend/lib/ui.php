@@ -25,7 +25,8 @@ const UI_FOLDER_DEFAULT = [
     ['name' => 'Escalation', 'ids' => ['escdash', 'escsetup']],   // 18-12-2026: the escalation pages in their own folder   // 05-12-2026: the 38 KPIs of the plant's list, by area
     // 15-12-2026: the manpower pages in their own folder
     ['name' => 'Manpower', 'ids' => ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff']],
-    ['name' => 'Budget', 'ids' => ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry', 'ccm']],   // 16-12-2026: Budget & Expenses — plan, supervisors' daily manpower, budget vs actual
+    ['name' => 'Budget', 'ids' => ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry']],
+    ['name' => 'CCM', 'ids' => ['ccm']],   // 25-12-2026 (plant: "CCM ko budget me mt dalo or ccm me rkho"): its own folder   // 16-12-2026: Budget & Expenses — plan, supervisors' daily manpower, budget vs actual
     ['name' => 'Traceability', 'ids' => ['trsup', 'trlive', 'station', 'scanst', 'trace', 'serials', 'trsetup']],   // 10-12-2026: + Scan station (TEST)   // 08-12-2026: + Supervisor desk   // 08-12-2026: unit traceability
     ['name' => 'Analysis', 'ids' => ['ai', 'pareto', 'models', 'explorer', 'universe', 'repcmp', 'formulas']],
     ['name' => 'Targets', 'ids' => ['master', 'linetargets', 'targetcheck', 'targets', 'methodplan']],
@@ -268,14 +269,18 @@ function ui_folders($list, int $v = 2): array
         $out[] = ['name' => $name, 'ids' => $ids];
     }
     if (!$out) return UI_FOLDER_DEFAULT;
+    // 25-12-2026: CCM only in its own folder "CCM" (made after Budget when missing)
+    foreach ($out as $i => $f) if (strcasecmp($f['name'], 'CCM') !== 0 && in_array('ccm', $f['ids'], true)) { $out[$i]['ids'] = array_values(array_diff($f['ids'], ['ccm'])); unset($seen['ccm']); }
+    $hasC = false; foreach ($out as $f) if (strcasecmp($f['name'], 'CCM') === 0) $hasC = true;
+    if (!$hasC && count($out) < 16) { $b = -1; foreach ($out as $i => $f) if (strcasecmp($f['name'], 'Budget') === 0) $b = $i; array_splice($out, $b >= 0 ? $b + 1 : count($out), 0, [['name' => 'CCM', 'ids' => []]]); }
     // a page in no folder: into its standard folder when that name is kept, else the last folder
-    $last = count($out) - 1;   // the admin's last folder (not the KPI folder added below)
+    $last = count($out) - 1; while ($last > 0 && strcasecmp($out[$last]['name'], 'CCM') === 0) $last--;   // the admin's last folder (never CCM) (not the KPI folder added below)
     foreach ($all as $id) {
         if (isset($seen[$id])) continue;
         $std = ''; foreach (UI_FOLDER_DEFAULT as $f) if (in_array($id, $f['ids'], true)) { $std = $f['name']; break; }
         $k = -1; foreach ($out as $i => $f) if ($f['name'] === $std) { $k = $i; break; }
         // 05-12-2026: the KPI pages get their own folder "KPI" in folders saved before it existed (when there is room)
-        if ($k < 0 && ($std === 'KPI' || $std === 'Traceability' || $std === 'Manpower' || $std === 'Budget' || $std === 'Escalation' || $std === 'Admin') && count($out) < 16) { $out[] = ['name' => $std, 'ids' => []]; $k = count($out) - 1; }   // 08-12-2026: Traceability too
+        if ($k < 0 && ($std === 'CCM' || $std === 'KPI' || $std === 'Traceability' || $std === 'Manpower' || $std === 'Budget' || $std === 'Escalation' || $std === 'Admin') && count($out) < 16) { $out[] = ['name' => $std, 'ids' => []]; $k = count($out) - 1; }   // 08-12-2026: Traceability too
         if ($k < 0) $k = $last;
         // 17-12-2026: a new page goes beside its neighbours of the standard folder (Daily CAPA dashboard before Daily CAPA)
         $at = -1;

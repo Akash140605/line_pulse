@@ -260,7 +260,8 @@ export const FOLDER_DEFAULT = [
   // 15-12-2026 (plant: "manpower ka ek main bana kar usme manpower se related daal do"): the manpower pages in their own folder
   { name: 'Manpower', ids: ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff'] },
   // 16-12-2026 (plant: "budget ka ek main tab bnao or uske sub tab"): Budget & Expenses in its own folder
-  { name: 'Budget', ids: ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry', 'ccm'] },   // 05-12-2026: the 38 KPIs of the plant's list, by area
+  { name: 'Budget', ids: ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry'] },
+  { name: 'CCM', ids: ['ccm'] },   // 25-12-2026 (plant: "CCM ko budget me mt dalo or ccm me rkho"): its own folder   // 05-12-2026: the 38 KPIs of the plant's list, by area
   { name: 'Traceability', ids: ['trsup', 'trlive', 'station', 'scanst', 'trace', 'serials', 'trsetup'] },   // 08-12-2026: unit traceability
   { name: 'Analysis', ids: ['ai', 'pareto', 'models', 'explorer', 'universe', 'repcmp', 'formulas'] },
   { name: 'Targets', ids: ['master', 'linetargets', 'targetcheck', 'targets', 'methodplan'] },
@@ -325,13 +326,16 @@ export function normalizeFolders(list, v = 3) {
     out.push({ name, ids });
   }
   if (!out.length) return structuredClone(FOLDER_DEFAULT);
+  // 25-12-2026: CCM only in its own folder "CCM" (made after Budget when missing)
+  for (const f of out) if (f.name.toLowerCase() !== 'ccm' && f.ids.includes('ccm')) { f.ids = f.ids.filter((id) => id !== 'ccm'); seen.delete('ccm'); }
+  if (!out.some((f) => f.name.toLowerCase() === 'ccm') && out.length < 16) { const b = out.findIndex((f) => f.name.toLowerCase() === 'budget'); out.splice(b >= 0 ? b + 1 : out.length, 0, { name: 'CCM', ids: [] }); }
   // a page in no folder (new page, or a saved list from before): into its standard folder when that name is kept, else the last folder
-  const last = out[out.length - 1];   // the admin's last folder (not the KPI folder added below)
+  const last = [...out].reverse().find((f) => f.name.toLowerCase() !== 'ccm') || out[out.length - 1];   // the admin's last folder (never CCM) (not the KPI folder added below)
   for (const id of FOLDER_IDS) if (!seen.has(id)) {
     const std = FOLDER_DEFAULT.find((f) => f.ids.includes(id))?.name;
     let f = out.find((x) => x.name === std);
     // 05-12-2026: the KPI pages get their own folder "KPI" in folders saved before it existed (when there is room)
-    if (!f && (std === 'KPI' || std === 'Traceability' || std === 'Manpower' || std === 'Budget' || std === 'Escalation' || std === 'Admin') && out.length < 16) { f = { name: std, ids: [] }; out.push(f); }   // 08-12-2026: Traceability too
+    if (!f && (std === 'CCM' || std === 'KPI' || std === 'Traceability' || std === 'Manpower' || std === 'Budget' || std === 'Escalation' || std === 'Admin') && out.length < 16) { f = { name: std, ids: [] }; out.push(f); }   // 08-12-2026: Traceability too
     // 17-12-2026: a new page goes beside its neighbours of the standard folder (Daily CAPA dashboard before Daily CAPA)
     const tgt = f || last;
     const sf = FOLDER_DEFAULT.find((x) => x.name === std);

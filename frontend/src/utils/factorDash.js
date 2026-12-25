@@ -6,7 +6,7 @@ import { targetOf } from './targets';
  *   R   = oleRange(...) of the period · ids = the lines shown
  * → plain objects, no React (tests/factorDash.calc.test.js)
  */
-import { oleSum, normEntry, modelPerf, planTargetOf, oleConfig, goodOf, scanCycleOf, hourPlanShares, inQtyOf } from './ole';
+import { isPerfLoss, oleSum, normEntry, modelPerf, planTargetOf, oleConfig, goodOf, scanCycleOf, hourPlanShares, inQtyOf } from './ole';
 import { deptOfRow } from './deptRules';
 
 const ranT = (t) => !!t && ((t.plannedMin || 0) > 0 || (t.qty || 0) > 0);
@@ -43,6 +43,7 @@ export function availDash(R, ids0) {
     const e = r.e || normEntry(r.entry);
     for (const x of [...e.stops, ...e.losses]) {
       const min = Number(x.min) || 0; if (!min) continue;
+      if (isPerfLoss(x, e.stops.includes(x))) continue;   // 25-12-2026: a model change (or a model loss, admin's choice) is in Performance
       const L = lines[l]; stops += 1; written += min; L.stops += 1; L.written += min;
       const k = x.reason || 'Not given', dk = deptOfRow(x, 'stop');
       add(L.reasons, k, min); add(L.depts, dk, min);
@@ -92,7 +93,7 @@ export function perfDash(R, ids0) {
     const e = r.e || normEntry(r.entry);
     for (const x of e.losses || []) {
       const min = Number(x.min) || 0;
-      if (!min || !x.model || oleConfig().lossIn === 'avail') continue;   // written against a model = performance loss (admin's choice)
+      if (!min || !isPerfLoss(x)) continue;   // a performance loss: a model change, or written against a model (admin's choice)
       const k = x.reason || 'Not given';
       const w = why.get(k) || { name: k, min: 0, n: 0, models: new Map(), lines: new Set() };
       w.min += min; w.n += 1; w.lines.add(l); add(w.models, x.model, min); why.set(k, w);

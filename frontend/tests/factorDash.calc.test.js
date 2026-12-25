@@ -13,7 +13,7 @@ const hour = (hour, { idle = 0, qty = 0, std = 20, model = 'WT70', plan = 0, los
 const day = (date, lines) => ({ date, byLine: Object.fromEntries(Object.entries(lines).map(([l, rows]) => [l, { rows, total: oleSum(rows) }])) });
 const R = { days: [
   day('2026-11-24', { 1: [hour(9, { idle: 30, qty: 90, plan: 90, losses: [{ reason: 'Motor shortage', dept: 'Stores', model: 'WT70', min: 30 }] }), hour(10, { qty: 150, plan: 180 })],
-    2: [hour(9, { qty: 180, plan: 180 }), hour(10, { idle: 10, qty: 100, plan: 150, losses: [{ reason: 'Model change', dept: 'Prod', min: 10 }] })] }),
+    2: [hour(9, { qty: 180, plan: 180 }), hour(10, { idle: 10, qty: 100, plan: 150, losses: [{ reason: 'Panel shortage', dept: 'Prod', min: 10 }] })] }),
   day('2026-11-25', { 1: [hour(9, { qty: 180, plan: 180 })], 2: [] }),
 ] };
 
@@ -25,12 +25,12 @@ describe('availability dashboard', () => {
     expect([A.total.stops, A.total.written, A.total.avg, A.total.notWritten]).toEqual([2, 40, 20, 0]);
   });
   it('reasons and departments most minutes first, with the model they were written on', () => {
-    expect(A.reasons.map((r) => [r.name, r.min, r.lines])).toEqual([['Motor shortage', 30, ['1']], ['Model change', 10, ['2']]]);
+    expect(A.reasons.map((r) => [r.name, r.min, r.lines])).toEqual([['Motor shortage', 30, ['1']], ['Panel shortage', 10, ['2']]]);
     expect(A.reasons[0].models).toEqual([{ name: 'WT70', min: 30 }]);
-    expect(A.depts.map((d) => [d.name, d.min, d.top])).toEqual([['Stores', 30, 'Motor shortage'], ['Prod', 10, 'Model change']]);
+    expect(A.depts.map((d) => [d.name, d.min, d.top])).toEqual([['Stores', 30, 'Motor shortage'], ['Prod', 10, 'Panel shortage']]);
   });
   it('line by line, day by day and line × hour', () => {
-    expect(A.lines.map((l) => [l.line, l.idle, l.stops, l.topReason])).toEqual([['1', 30, 1, 'Motor shortage'], ['2', 10, 1, 'Model change']]);
+    expect(A.lines.map((l) => [l.line, l.idle, l.stops, l.topReason])).toEqual([['1', 30, 1, 'Motor shortage'], ['2', 10, 1, 'Panel shortage']]);
     expect(A.days.map((d) => d.date)).toEqual(['2026-11-24', '2026-11-25']);
     expect(A.days[1].by['2']).toBeNull();   // line 2 did not run on the 25th
     expect(A.heat.find((h) => h.line === '1').by).toEqual({ 9: 30 });

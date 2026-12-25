@@ -17,7 +17,8 @@
  *   boms   {model id of the Model master: {rows: [{part, qty}], extra: ₹ a set, note}}
  *   vers   rate versions — the rates and part prices kept on a day [{id, name, at, by, mats:{id:rate}, fx:{}, parts:{id:{...}}}]
  *          the comparison takes two of them (or now) and splits the change of every model by material, currency and part
- * GET                                → { ok, doc }
+ * GET                                → { ok, doc }   (fxAuto on: the currencies take the live rate, refreshed hourly)
+ * GET ?fx=1                          → { ok, live: {at, upd, src, rates: {USD: ₹ …}} }   25-12-2026 (plant: "usd ko live uthao")
  * POST { action:'save', doc }        → mats, fx, parts, boms replaced (the versions stay)
  * POST { action:'version', name }    → the rates and prices of now kept as a version
  * POST { action:'delversion', id }   → a version removed
@@ -89,14 +90,48 @@ function ccm_clean(array $in): array
     }
     $ohd = [];
     foreach (['matOh', 'mfgOh', 'sga', 'profit', 'freight'] as $k) $ohd[$k] = ccm_n(($in['ohd'] ?? [])[$k] ?? 0, 500);
-    return ['mats' => $mats, 'fx' => (object)$fx, 'parts' => $parts, 'boms' => (object)$boms, 'ohd' => $ohd];
+    return ['fxAuto' => !empty($in['fxAuto']), 'mats' => $mats, 'fx' => (object)$fx, 'parts' => $parts, 'boms' => (object)$boms, 'ohd' => $ohd];
+}
+
+/** the live currency rates (₹ for 1 unit), from open.er-api.com, kept an hour in store 'ccm_fx' → array | null */
+function ccm_live_fx(bool $force = false): ?array
+{
+    $c = store_read('ccm_fx', []);
+    if (!$force && !empty($c['rates']) && time() - (int)($c['ts'] ?? 0) < 3600) return $c;
+    $get = function (string $url): ?string {
+        if (!function_exists('curl_init')) { $r = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 8]])); return $r === false ? null : $r; }
+        $h = curl_init($url);
+        curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_FOLLOWLOCATION => true]);
+        $r = curl_exec($h); $ok = $r !== false && curl_getinfo($h, CURLINFO_HTTP_CODE) === 200; curl_close($h);
+        return $ok ? (string)$r : null;
+    };
+    $raw = $get('https://open.er-api.com/v6/latest/USD') ?? $get('http://open.er-api.com/v6/latest/USD');
+    $j = $raw ? json_decode($raw, true) : null;
+    $inr = (float)($j['rates']['INR'] ?? 0);
+    if (!is_array($j) || ($j['result'] ?? '') !== 'success' || $inr <= 0) return !empty($c['rates']) ? $c + ['stale' => true] : null;
+    $rates = [];
+    foreach (['USD', 'EUR', 'CNY', 'JPY', 'GBP', 'KRW', 'THB', 'SGD', 'AED', 'HKD', 'TWD', 'MYR', 'VND'] as $k) { $v = (float)($j['rates'][$k] ?? 0); if ($v > 0) $rates[$k] = round($inr / $v, 4); }
+    $c = ['ts' => time(), 'at' => ems_now(), 'upd' => (string)($j['time_last_update_utc'] ?? ''), 'src' => 'open.er-api.com (ExchangeRate-API)', 'rates' => $rates];
+    store_update('ccm_fx', fn() => $c, []);
+    return $c;
 }
 
 function ccm_doc(array $d): array { $d += CCM_DEF; foreach (['boms', 'fx', 'ohd'] as $k) if (is_array($d[$k]) && !$d[$k]) $d[$k] = (object)[]; return $d; }
 $send = function (array $d) { echo json_encode(['ok' => true, 'doc' => ccm_doc($d)], JSON_UNESCAPED_UNICODE); exit; };
 $log = function (array $d, string $what) use ($who, $now) { $l = (array)($d['log'] ?? []); array_unshift($l, ['at' => $now, 'by' => $who, 'what' => mb_substr($what, 0, 160)]); $d['log'] = array_slice($l, 0, 60); return $d; };
 
-if ($body === null) $send(store_read('ccm', CCM_DEF));
+if ($body === null && isset($_GET['fx'])) { $l = ccm_live_fx(!empty($_GET['force'])); echo json_encode(['ok' => (bool)$l, 'live' => $l, 'error' => $l ? null : 'The live rate could not be read (no internet on the server?)'], JSON_UNESCAPED_UNICODE); exit; }
+if ($body === null) {
+    $d = store_read('ccm', CCM_DEF);
+    if (!empty($d['fxAuto'])) {   // the currencies follow the live rate (an hour old at most)
+        $l = ccm_live_fx();
+        $fx = (array)($d['fx'] ?? []); $ch = false;
+        foreach ($fx as $k => $v) if (isset($l['rates'][$k]) && abs((float)$v - $l['rates'][$k]) > 0.00005) { $fx[$k] = $l['rates'][$k]; $ch = true; }
+        if ($ch) $d = store_update('ccm', function (array $x) use ($l) { foreach ((array)($x['fx'] ?? []) as $k => $v) if (isset($l['rates'][$k])) $x['fx'][$k] = $l['rates'][$k]; $x['fxAt'] = $l['at']; return $x; }, CCM_DEF);
+        if ($l) $d['fxLive'] = $l;
+    }
+    $send($d);
+}
 $act = (string)($body['action'] ?? '');
 if ($act === 'save') {
     $c = ccm_clean(is_array($body['doc'] ?? null) ? $body['doc'] : store_fail(400, 'doc missing'));

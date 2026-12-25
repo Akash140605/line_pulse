@@ -8,7 +8,7 @@ import { KpiPanel, StageFpyHost } from '../components/OleApq';
 import { PageLoader } from '../components/Loader';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, lossSummary, normEntry, modelTimeOfHour, okFrom, watchFrom, hm, oleConfig, planTargetOf, goodOf, hm2, inQtyOf, fx } from '../utils/ole';
+import { isPerfLoss, oleRange, oleSum, lossSummary, normEntry, modelTimeOfHour, okFrom, watchFrom, hm, oleConfig, planTargetOf, goodOf, hm2, inQtyOf, fx } from '../utils/ole';
 import { api } from '../api';
 import { LINE_COLOR, nf, dmy, useOleLines, groupNameOf, useOleData, band, bandInk, inkOf, companyOf, NoAnswer } from '../components/OleParts';
 import { useHeaderSlot } from './CleanDashboardPage';
@@ -200,7 +200,7 @@ export function DayDrawer({ date, day, ids, info, losses, onClose, co = null, ba
                 <div className="mb-1 text-fs-14 font-extrabold text-slate-800">Losses entered for this hour</div>
                 {(() => {
                   const list = scope.flatMap((l) => { const r = day?.byLine[l]?.rows.find((x) => x.hour === hour); const e = r?.e || normEntry(r?.entry); return [
-                    ...e.stops.map((x) => [l, 'Idle time', x.reason, x.dept, `${x.min} min`]), ...e.losses.map((x) => [l, x.model && oleConfig().lossIn !== 'avail' ? 'Performance loss' : 'Idle time', x.reason, x.dept, `${x.min} min`]),
+                    ...e.stops.map((x) => [l, isPerfLoss(x, true) ? 'Performance loss' : 'Idle time', x.reason, x.dept, `${x.min} min`]), ...e.losses.map((x) => [l, isPerfLoss(x) ? 'Performance loss' : 'Idle time', x.reason, x.dept, `${x.min} min`]),
                     ...e.rejects.map((x) => [l, 'Rejection', x.reason, x.dept, `${x.qty} qty`]), ...e.rework.map((x) => [l, 'Rework', x.reason, x.dept, `${x.qty} qty`])]; });
                   return !list.length ? <p className="text-fs-13 text-slate-500">Nothing entered</p> : (
                     <ul className="flex flex-col gap-1">{list.map((x, i) => <li key={i} className="flex justify-between gap-2 rounded bg-slate-50 px-2 py-1 text-fs-13"><span><b>{x[1]}</b> · {x[2] || 'Not given'}{x[3] ? <span className="text-slate-500"> · {x[3]}</span> : null}{ids.length > 1 ? <span className="text-slate-500"> · Line {x[0]}</span> : null}</span><span className="font-mono font-bold">{x[4]}</span></li>)}</ul>

@@ -1,0 +1,161 @@
+/**
+ * Attendance register (25-12-2026, plant: "jahan hm attendence sheet or daily ka attendence register manage krenge for costing
+ * ot normal hours and departmental cost").
+ * The month's punches (the uploaded muster, store budget_attp_YYYYMM) kept as a register a day can be corrected in:
+ *   a day cell  [shift, in, out, total, status, ot]   status P-P · P-A · A-P · A-A · MIS · OFF
+ *   paid day    P-P 1 · P-A / A-P ½ · MIS 1 · else 0          normal hours = paid day × shift hours (8)
+ *   ₹           paid day × day wage + OT h × OT rate an hour, the rates of the person's budget department and category
+ *   department  of the person on THAT day (a transfer with a date moves the cost from that day on)
+ * A day sheet (the same muster, one or a few days) merges into the month; a month sheet replaces it.
+ */
+import { catOf } from './attendance';
+
+const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const up = (v) => String(v ?? '').trim().toUpperCase();
+export const STATUSES = ['P-P', 'P-A', 'A-P', 'MIS', 'A-A', 'OFF'];
+export const ST_LABEL = { 'P-P': 'Present', 'P-A': 'Half (2nd ½ absent)', 'A-P': 'Half (1st ½ absent)', MIS: 'Punch missing', 'A-A': 'Absent', OFF: 'Weekly off' };
+export const ST_SHORT = { 'P-P': 'P', 'P-A': '½', 'A-P': '½', MIS: 'M', 'A-A': 'A', OFF: 'O' };
+export const payOf = (st) => (st === 'P-P' || st === 'MIS' ? 1 : st === 'P-A' || st === 'A-P' ? 0.5 : 0);
+export const SHIFT_HRS = 8;
+const hrsOf = (v) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v ?? '').trim()); return m ? Number(m[1]) + Number(m[2]) / 60 : 0; };
+
+/** the budget department of a list person on a date: the transfer in force that day, else the department now */
+export function deptOn(m, date) {
+  if (!m) return '';
+  const mv = (Array.isArray(m.moves) ? m.moves : []).filter((x) => x && x.date).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  if (!mv.length || !date) return m.bd || '';
+  let bd = null;
+  for (const x of mv) if (String(x.date) <= date) bd = x.to;
+  if (bd != null) return bd || '';
+  return mv[0].from || '';
+}
+
+/** persons → the head counts the server keeps with the month (same as parseMuster makes from the sheet) */
+export function attFromPersons(persons, month) {
+  const groups = {}; const dates = new Set();
+  for (const p of persons || []) {
+    const dept = up(p.d) || '—', sub = up(p.s) || '—';
+    const cat = p.cat || catOf(p.co, p.k);
+    const key = `${dept}|${sub}`;
+    const g = groups[key] || (groups[key] = { dept, sub, heads: 0, cats: {}, days: {} });
+    g.heads += 1; g.cats[cat] = (g.cats[cat] || 0) + 1;
+    for (const [date, v] of Object.entries(p.x || {})) {
+      if (!v || (month && date.slice(0, 7) !== month)) continue;
+      const st = up(v[4]); if (!st) continue;
+      dates.add(date);
+      const day = g.days[date] || (g.days[date] = {});
+      const o = day[cat] || (day[cat] = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 });
+      if (st === 'P-P') o.p += 1;
+      else if (st === 'P-A' || st === 'A-P') { o.p += 0.5; o.a += 0.5; }
+      else if (st === 'MIS') { o.p += 1; o.mis += 1; }
+      else if (st === 'OFF') { o.off += 1; if (n(v[5]) > 0) o.wo += 1; }
+      else o.a += 1;
+      o.hrs += hrsOf(v[3]); o.ot += n(v[5]);
+    }
+  }
+  const ds = [...dates].sort();
+  return { month: month || (ds.length ? ds[ds.length - 1].slice(0, 7) : null), from: ds[0] || null, to: ds[ds.length - 1] || null, dates: ds, people: (persons || []).length, groups };
+}
+
+/** pack for the server: dates of the month and one row a person */
+export function packRegister(persons, month) {
+  const att = attFromPersons(persons, month);
+  const ds = att.dates;
+  const rows = (persons || []).map((p) => [p.c, p.n, p.co, p.d, p.s, p.g, p.k, p.cat || catOf(p.co, p.k), p.j, ds.map((d) => p.x?.[d] || null)]);
+  return { att, rows, dates: ds };
+}
+
+/**
+ * a day sheet into the month: the days it has replace those days, every other day stays; new people join.
+ * → { persons, days[], added, changed, same }
+ */
+export function mergeDays(old, inc, month) {
+  const map = new Map((old || []).map((p) => [p.c, { ...p, x: { ...(p.x || {}) } }]));
+  const days = new Set();
+  let added = 0, changed = 0, same = 0;
+  for (const p of inc || []) {
+    const ex = Object.entries(p.x || {}).filter(([d]) => !month || d.slice(0, 7) === month);
+    ex.forEach(([d]) => days.add(d));
+    let o = map.get(p.c);
+    if (!o) { o = { ...p, x: {} }; map.set(p.c, o); added += 1; }
+    else Object.assign(o, { n: p.n || o.n, co: p.co || o.co, d: p.d || o.d, s: p.s || o.s, g: p.g || o.g, k: p.k || o.k, cat: p.cat || o.cat, j: p.j || o.j });
+    for (const [d, v] of ex) {
+      const a = o.x[d];
+      if (a && a[4] === v[4] && n(a[5]) === n(v[5]) && a[1] === v[1] && a[2] === v[2]) same += 1; else if (a) changed += 1;
+      o.x[d] = v;
+    }
+  }
+  return { persons: [...map.values()], days: [...days].sort(), added, changed, same };
+}
+
+/** one cell changed by hand (status / OT / in / out); a list person not in the sheet is added from the list */
+export function setCell(persons, code, date, patch, master) {
+  let hit = false;
+  const out = (persons || []).map((p) => {
+    if (p.c !== code) return p;
+    hit = true;
+    const v = [...(p.x?.[date] || ['', '', '', '', '', 0])];
+    if ('st' in patch) { v[4] = patch.st; if (patch.st === 'A-A') v[5] = 0; }   // absent: no OT
+    if ('ot' in patch) v[5] = Math.max(0, Math.min(24, n(patch.ot)));
+    if ('in' in patch) v[1] = patch.in;
+    if ('out' in patch) v[2] = patch.out;
+    const x = { ...(p.x || {}) };
+    if (!v[4]) delete x[date]; else x[date] = v;
+    return { ...p, x };
+  });
+  if (!hit) {
+    const m = (master || {})[code];
+    if (!m || !patch.st) return out;
+    out.push({ c: code, n: m.name, co: m.company || '', d: m.dept || '', s: m.sub || '', g: m.desig || '', k: m.cadre || '', cat: m.cat || 'Unskilled', j: m.doj || '',
+      x: { [date]: ['', patch.in || '', patch.out || '', '', patch.st, Math.max(0, n(patch.ot))] } });
+  }
+  return out;
+}
+
+/** the rates of a category in a department → { dw: ₹ a paid day, oh: ₹ an OT hour } */
+export function ratesOf(c) {
+  return { dw: c && n(c.wDiv) ? n(c.wage) / n(c.wDiv) : 0, oh: c && n(c.otDiv) ? (n(c.otRate) / n(c.otDiv) / 8) * (n(c.otX) || 1) : 0 };
+}
+
+/** a person on a day: paid, normal h, OT h, ₹ — department of that day */
+export function cellCost(p, date, master, rateFor) {
+  const v = p.x?.[date];
+  const m = (master || {})[p.c] || null;
+  const bd = deptOn(m, date);
+  const cat = m?.cat || p.cat || 'Unskilled';
+  const st = v ? up(v[4]) : '';
+  const pay = payOf(st);
+  const ot = v ? n(v[5]) : 0;
+  const { dw, oh } = ratesOf(rateFor ? rateFor(cat, bd) : null);
+  return { code: p.c, name: m?.name || p.n, bd, cat, st, pay, normal: pay * SHIFT_HRS, ot, wage: pay * dw, otRs: ot * oh, total: pay * dw + ot * oh, inList: !!m, v };
+}
+
+const zero = () => ({ n: 0, pres: 0, abs: 0, off: 0, pay: 0, normal: 0, ot: 0, otP: 0, wage: 0, otRs: 0, total: 0 });
+const addC = (o, c) => { o.n += 1; if (c.pay > 0) o.pres += 1; if (c.st === 'A-A') o.abs += 1; if (c.st === 'OFF') o.off += 1; o.pay += c.pay; o.normal += c.normal; o.ot += c.ot; if (c.ot > 0) o.otP += 1; o.wage += c.wage; o.otRs += c.otRs; o.total += c.total; return o; };
+
+/** a day: every person's row (on the rolls that day, or every list person with `all`) and the totals by department */
+export function dayRegister(persons, date, master, rateFor, { all = false } = {}) {
+  const rows = [];
+  const seen = new Set();
+  for (const p of persons || []) { seen.add(p.c); if (p.x?.[date] || all) rows.push(cellCost(p, date, master, rateFor)); }
+  if (all) for (const m of Object.values(master || {})) if (m.act !== false && !seen.has(m.code)) rows.push(cellCost({ c: m.code, n: m.name, cat: m.cat, x: {} }, date, master, rateFor));
+  const D = new Map(); const T = zero();
+  for (const r of rows) { if (!r.st) continue; const k = r.bd || ''; addC(D.get(k) || D.set(k, zero()).get(k), r); addC(T, r); }
+  return { rows, D, T };
+}
+
+/** the month by department × day: { depts: Map(bd → { days: { date: totals }, t: totals }), days: { date: totals }, T } */
+export function monthByDept(persons, dates, master, rateFor) {
+  const depts = new Map(); const days = {}; const T = zero();
+  for (const p of persons || []) {
+    for (const d of dates || []) {
+      if (!p.x?.[d]) continue;
+      const c = cellCost(p, d, master, rateFor);
+      const k = c.bd || '';
+      const o = depts.get(k) || depts.set(k, { days: {}, t: zero() }).get(k);
+      addC(o.days[d] || (o.days[d] = zero()), c); addC(o.t, c);
+      addC(days[d] || (days[d] = zero()), c); addC(T, c);
+    }
+  }
+  return { depts, days, T };
+}

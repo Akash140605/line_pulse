@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRightLeft, Calculator, CheckCircle2, Database, Download, FileUp, History, Pencil, Search, UserMinus, UserPlus, UserCheck, Users, X } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Calculator, CalendarDays, CheckCircle2, Database, Download, FileUp, History, Pencil, Search, UserMinus, UserPlus, UserCheck, Users, X } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
 import { readPeopleSheet, importPreview, importRecords, deptHeads, peopleSheetRows, PEOPLE_CATS, listFromAttendance, peopleCost, transfersOf } from '../utils/deptPeople';
 import { unpackPersons, rateCol } from '../utils/attendance';
 import { planFor } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
+import AttRegister from './AttRegister';
 
 /**
  * Department people (24-12-2026, plant: "har department me jo jo hain unki details bhi to dalni pdhegi … upload kren sheet to apni
@@ -115,7 +116,7 @@ function CostTab({ people, depts, name }) {
   const excel = async () => {
     const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(D.map((o) => ({ Department: nm(o.bd), People: o.n, 'Paid days': +o.days.toFixed(1), 'OT hours': +o.ot.toFixed(1), 'Wage ₹': Math.round(o.wage), 'OT ₹': Math.round(o.otRs), 'Total ₹': Math.round(o.wage + o.otRs) }))), 'By department');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(D.map((o) => ({ Department: nm(o.bd), People: o.n, 'Paid days': +o.days.toFixed(1), 'Normal h': +(o.days * 8).toFixed(1), 'OT hours': +o.ot.toFixed(1), 'Wage ₹': Math.round(o.wage), 'OT ₹': Math.round(o.otRs), 'Total ₹': Math.round(o.wage + o.otRs) }))), 'By department');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(shown.map((r) => ({ PAYCODE: r.code, NAME: r.name, Department: nm(r.bd), Category: r.cat, Present: r.pres, Absent: r.abs, 'Paid days': +r.days.toFixed(1), 'OT hours': +r.ot.toFixed(1), 'Day wage ₹': +r.dayWage.toFixed(2), 'OT ₹ / h': +r.otHr.toFixed(2), 'Wage ₹': Math.round(r.wage), 'OT ₹': Math.round(r.otRs), 'Total ₹': Math.round(r.total) }))), 'By person');
     XLSX.writeFile(wb, `OT and cost ${month}.xlsx`);
   };
@@ -138,10 +139,11 @@ function CostTab({ people, depts, name }) {
           </div>
           {by === 'dept' ? (
             <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13" data-testid="dp-cost-dept">
-              <thead><tr>{['Department', 'People', 'Paid days', 'OT hours', 'Wage ₹', 'OT ₹', 'Total ₹'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+              <thead><tr>{['Department', 'People', 'Paid days', 'Normal h', 'OT hours', 'Wage ₹', 'OT ₹', 'Total ₹'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
               <tbody>{D.map((o) => (
                 <tr key={o.bd || '-'} className={`border-b border-slate-100 hover:bg-slate-50 ${o.bd ? '' : 'text-red-700'}`} style={{ cursor: 'pointer' }} onClick={() => { setFd(o.bd || '-'); setBy('person'); }}>
                   <td className="px-2 py-1.5 font-semibold">{nm(o.bd)}</td><td className="px-2 py-1.5 text-right font-mono">{o.n}</td><td className="px-2 py-1.5 text-right font-mono">{nf1(o.days)}</td>
+                  <td className="px-2 py-1.5 text-right font-mono">{nf1(o.days * 8)}</td>
                   <td className="px-2 py-1.5 text-right font-mono font-bold">{nf1(o.ot)}</td><td className="px-2 py-1.5 text-right font-mono">{nf0(o.wage)}</td><td className="px-2 py-1.5 text-right font-mono">{nf0(o.otRs)}</td><td className="px-2 py-1.5 text-right font-mono font-extrabold">{nf0(o.wage + o.otRs)}</td>
                 </tr>))}</tbody>
             </table><div className="mt-1 text-fs-11 text-slate-500">Click a department for its people · paid days: present 1, half day ½, punch missing 1 · not placed = not in the people list or no department yet (rate of the category in the budget)</div></div>
@@ -284,7 +286,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
         </span>
         {/* 24-12-2026 (plant: "transfer … attendance sheet upload ka tab … manual management … OT hour cost ki calculation"): four tabs */}
         <div className="flex w-full flex-wrap gap-1.5 border-t border-slate-100 pt-2" role="tablist">
-          {[['list', <Users size={14} key="i" />, 'People · manual'], ['upload', <FileUp size={14} key="i" />, 'Upload sheet'], ['moves', <History size={14} key="i" />, 'Transfers'], ['cost', <Calculator size={14} key="i" />, 'OT & cost']].map(([k, ic, l]) => (
+          {[['list', <Users size={14} key="i" />, 'People · manual'], ['upload', <FileUp size={14} key="i" />, 'Upload sheet'], ['moves', <History size={14} key="i" />, 'Transfers'], ['register', <CalendarDays size={14} key="i" />, 'Attendance register'], ['cost', <Calculator size={14} key="i" />, 'OT & cost']].map(([k, ic, l]) => (
             <button key={k} type="button" role="tab" aria-selected={sub === k} onClick={() => goSub(k)} data-testid={`dp-sub-${k}`}
               className={`${btn} h-9 ${sub === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{ic}{l}{k === 'moves' && moves.length ? <span className="ml-1 rounded px-1 text-fs-11" style={{ background: sub === k ? 'rgba(255,255,255,.2)' : '#F1F5F9' }}>{moves.length}</span> : null}</button>))}
         </div>
@@ -295,6 +297,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
       {form && <PersonForm init={form} depts={depts} busy={busy} onClose={() => setForm(null)}
         onSave={async (f) => { if (!form.code && people[f.code] && !window.confirm(`${f.code} is already in the list (${people[f.code].name}). Overwrite?`)) return; if (await save([{ ...f, act: true }], `${form.code ? 'edit' : 'add'} ${f.code} ${f.name} → ${name[f.bd] || 'not placed'}`)) setForm(null); }} />}
 
+      {sub === 'register' && <AttRegister people={people} depts={depts} name={name} />}
       {sub === 'cost' && <CostTab people={people} depts={depts} name={name} />}
       {sub === 'moves' && (
         <section className={card} data-testid="dp-moves">

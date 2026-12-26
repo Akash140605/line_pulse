@@ -423,6 +423,7 @@ export const api = {
   budgetRules: () => get('budget.php', { rules: 1 }, { noCache: true }),   // 21-12-2026: shift master + HR wages
   budgetMis: (month) => get('budget.php', { mis: month }, { noCache: true }),   // 26-12-2026: HR's MIS — BASIC / scheme of every person, HR's days of the month
   budgetMisSave: (body) => post('budget.php', {}, { action: 'mis', ...body }),
+  budgetMisPerson: (body) => post('budget.php', {}, { action: 'misp', ...body }),
   budgetRulesSave: (body) => post('budget.php', {}, { action: 'rules', ...body }),
   budgetAttP: (month) => get('budget.php', { attp: month }, { noCache: true }),   // 19-12-2026: every person's punches of a month
   capaMonth: () => get('capa_month.php', {}, { noCache: true }),   // 14-12-2026: Monthly CAPA text written over the RCA's

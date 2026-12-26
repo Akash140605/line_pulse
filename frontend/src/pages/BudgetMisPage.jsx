@@ -3,11 +3,12 @@ import { Download, Upload, AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import { api } from '../api';
 import useBudgetAtt from '../components/useBudgetAtt';
 import { misOf } from '../components/useMis';
+import Popup from '../components/Popup';
 import BudgetHead from '../components/BudgetHead';
 import { readWorkbook } from '../utils/sheetRead';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { monthLabel, rupee } from '../utils/budget';
-import { parseMis, misModel, misSums, misSheets, misFile, misDiff, misMoney, lastFullDay } from '../utils/mis';
+import { parseMis, misModel, misSums, misSheets, misFile, misDiff, misMoney, lastFullDay, MIS_DEPTS } from '../utils/mis';
 
 /**
  * The MIS (26-12-2026, plant: "yeh mis isi format me hum bhi generate karenge"): HR's monthly workbook made here up to any day. HR's own
@@ -25,6 +26,26 @@ const Tile = ({ label, value, sub, color = NAVY }) => (
     {sub && <div className="text-fs-12 text-slate-500">{sub}</div>}
   </div>);
 
+/** the pay of one person: BASIC, DA, HRA, CON, scheme, MIS department (26-12-2026: a new person needs no file of HR) */
+function PayPopup({ r, dim, onClose, onSaved }) {
+  const [v, setV] = useState({ b: r.b, da: r.da, hra: r.hra, con: r.con, tl: r.tl, dept: r.de[r.de.length - 1] });
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const day = misMoney(v, 1, 0, dim).net, ot = misMoney(v, 0, 1, dim).net; const cls = 'h-10 w-full rounded-md border border-slate-300 px-2 text-fs-15 font-bold';
+  const save = async () => { setBusy(true); setErr(''); try { const j = await api.budgetMisPerson({ key: r.key, code: r.code, n: r.n, co: r.co, ...v }); onSaved(r.key, j.person); } catch (e) { setErr(e.message || String(e)); setBusy(false); } };
+  return (
+    <Popup onClose={onClose} label="Pay of a person" width={480}>
+      <b className="block text-fs-16" style={{ color: NAVY }}>{r.n}</b><div className="text-fs-12 text-slate-500">{r.code} · {r.co}</div>
+      <div className="mt-3 grid gap-2" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+        {[['b', 'BASIC ₹ a month'], ['da', 'DA'], ['hra', 'HRA'], ['con', 'CON']].map(([k, l]) => <label key={k} className="text-fs-12 font-bold text-slate-600">{l}<input type="number" min="0" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value === '' ? '' : Number(e.target.value) })} className={cls} data-testid={`pay-${k}`} /></label>)}
+        <label className="text-fs-12 font-bold text-slate-600">Charges<select value={v.tl} onChange={(e) => setV({ ...v, tl: Number(e.target.value) })} className={cls}><option value={0}>Contractor (ESIC, EPF, 4% / 2%)</option><option value={1}>Team Lease (3.5%)</option></select></label>
+        <label className="text-fs-12 font-bold text-slate-600">MIS department<select value={v.dept} onChange={(e) => setV({ ...v, dept: e.target.value })} className={cls}>{[...new Set([v.dept, ...MIS_DEPTS])].map((x) => <option key={x}>{x}</option>)}</select></label>
+      </div>
+      <div className="mt-2 text-fs-13 text-slate-700">A day <b>{rupee(day)}</b> · an OT hour <b>{rupee(ot)}</b> (with charges)</div>
+      {err && <div className="mt-2 text-fs-13 font-semibold" style={{ color: RED }}>Not saved: {err}</div>}
+      <div className="mt-4 flex justify-end gap-2"><button type="button" onClick={onClose} className="h-10 rounded-md border border-slate-300 bg-white px-4 text-fs-14 font-bold text-slate-700">Cancel</button><button type="button" disabled={busy || !(Number(v.b) > 0)} onClick={save} className="h-10 rounded-md px-5 text-fs-14 font-bold text-white disabled:opacity-50" style={{ background: GREEN }} data-testid="pay-save">{busy ? 'Saving…' : 'Save'}</button></div>
+    </Popup>);
+}
+
 export default function BudgetMisPage() {
   const D = useBudgetAtt({ sheet: true });
   const [toS, setTo] = useState(null);
@@ -35,6 +56,7 @@ export default function BudgetMisPage() {
   const [open, setOpen] = useState('');
   const [q, setQ] = useState('');
   const fileRef = useRef(null);
+  const [pay, setPay] = useState(null);
   const mis = D.mis;
   const M = useMemo(() => (mis && D.raw && D.people ? misModel({ month: D.month, persons: D.raw, people: D.people, mis }) : null), [mis, D.raw, D.people, D.month]);
   const full = useMemo(() => Math.max(lastFullDay(D.raw, D.month), M?.hrTo || 0), [D.raw, D.month, M]);
@@ -72,13 +94,14 @@ export default function BudgetMisPage() {
     return M.rows.map((r) => { const d = r.w.slice(0, to).reduce((a, b) => a + b, 0), o = r.o.slice(0, to).reduce((a, b) => a + b, 0); return { r, d, o, m: misMoney(r, d, o, M.dim) }; })
       .filter((x) => (x.d || x.o) && (!s || `${x.r.n} ${x.r.code} ${x.r.de[to - 1]} ${x.r.co}`.toLowerCase().includes(s))).sort((a, b) => b.m.net - a.m.net);
   }, [M, to, open, q]);
+  const paySaved = (k, person) => { D.setMis({ ...mis, master: { ...mis.master, [k]: person } }); setMsg({ t: `Saved: ${person.n} — BASIC ${rupee(person.b)}.` }); setPay(null); };
   const VIEW = { net: ['Wages + OT ₹', 'Summary'], otE: ['OT ₹', 'Department wise ot'], mp: ['People', 'MANPOWER DETAILS'], ot: ['OT hours', ''] };
   const names = S ? S.names.filter((x) => S.dept[x]) : []; const days = Array.from({ length: to }, (_, i) => i);
   const th = { background: NAVY, color: '#fff', whiteSpace: 'nowrap' }, stick = { position: 'sticky', left: 0, zIndex: 1 };
 
   return (
     <div className="flex flex-col gap-3 p-2" data-testid="bdmis">
-      <BudgetHead page="bdmis" month={D.month} months={D.months} setMonth={D.setMonth} info={M ? `${M.rows.length} people · HR's MIS to ${M.hrTo || '—'}-${mm}, attendance to ${attTo || '—'}-${mm}` : null}
+      <BudgetHead page="bdmis" month={D.month} months={D.months} setMonth={D.setMonth} info={M ? `${M.rows.length} people · attendance to ${attTo || '—'}-${mm}` : null}
         extra={<>
           <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={(e) => pick(e.target.files?.[0])} aria-label="MIS file" data-testid="mis-file" />
           <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold disabled:opacity-50" style={{ color: NAVY }} data-testid="mis-up"><Upload size={14} /> Upload HR's MIS</button>
@@ -112,7 +135,7 @@ export default function BudgetMisPage() {
           <Tile label="Service charges" value={rupee(S.sw + S.so + S.tl)} sub={`contractors ${rupee(S.sw + S.so)} · Team Lease ${rupee(S.tl)}`} color="#475569" />
           <Tile label="CTC of the month" value={rupee(S.ctc)} sub={`÷ ${to} × ${M.dim} days, as the MIS`} color={RED} />
         </div>
-        {fresh.length > 0 && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900" data-testid="mis-new"><b>{fresh.length} people are not in HR's MIS yet</b> — taken at the basic wage of their cadre: {fresh.slice(0, 12).map((r) => `${r.n} (${r.code})`).join(', ')}{fresh.length > 12 ? ' …' : ''}</div>}
+        {fresh.length > 0 && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900" data-testid="mis-new"><b>{fresh.length} people have no BASIC filled yet</b> — taken at the basic wage of their cadre. <span className="mt-1.5 flex flex-wrap gap-1.5">{fresh.map((r) => <button key={r.key} type="button" onClick={() => setPay(r)} className="rounded-md border border-amber-400 bg-white px-2 py-1 text-fs-12 font-bold" style={{ color: NAVY }}>{r.n} ({r.code}) · fill BASIC</button>)}</span></div>}
         <section className={card}>
           <div className="mb-2 flex flex-wrap items-center gap-2"><b className="text-fs-15" style={{ color: NAVY }}>Department by day</b>
             <span className="ml-auto inline-flex flex-wrap overflow-hidden rounded-lg border border-slate-300">{Object.entries(VIEW).map(([k, [l]]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className="h-8 px-3 text-fs-12 font-bold" style={view === k ? { background: NAVY, color: '#fff' } : { background: '#fff', color: '#334155' }}>{l}</button>)}</span></div>
@@ -130,11 +153,12 @@ export default function BudgetMisPage() {
             {open === 'people' && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, code, department" className="h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Find a person" />}
           </div>
           {open === 'people' && <div className="mt-2" style={{ overflow: 'auto', maxHeight: 520 }}><table className="w-full border-collapse text-fs-12"><thead style={{ position: 'sticky', top: 0, zIndex: 2 }}><tr>{['Name', 'Department', 'Gross', 'Days', 'OT h', 'Earn wages', 'OT earn', 'ESIC', 'EPF', 'S. charges', 'Net CTC'].map((h, k) => <th key={h} className={`px-2 py-1.5 ${k > 1 ? 'text-right' : 'text-left'}`} style={th}>{h}</th>)}</tr></thead>
-            <tbody>{people.map(({ r, d, o, m }, k) => <tr key={r.key} style={{ background: k % 2 ? '#F8FAFC' : '#fff', borderTop: '1px solid #EEF2F7' }}><td className="px-2 py-1"><b>{r.n}</b><div className="text-fs-11 text-slate-500">{r.code} · {r.co}</div></td><td className="lp-nopill px-2 py-1">{r.de[to - 1]}</td>{[r.b + r.da + r.hra + r.con].map((v) => <td key="g" className="px-2 py-1 text-right tabular-nums">{i0(v)}</td>)}<td className="px-2 py-1 text-right tabular-nums">{f1(d)}</td><td className="px-2 py-1 text-right tabular-nums">{f1(o)}</td>{[m.earn, m.otE, m.esic, m.epf, m.sw + m.so + m.tl].map((v, z) => <td key={z} className="px-2 py-1 text-right tabular-nums">{i0(v)}</td>)}<td className="px-2 py-1 text-right font-bold tabular-nums">{i0(m.net)}</td></tr>)}</tbody></table></div>}
+            <tbody>{people.map(({ r, d, o, m }, k) => <tr key={r.key} onClick={() => setPay(r)} title="Change the BASIC" className="cursor-pointer hover:bg-sky-50" style={{ background: k % 2 ? '#F8FAFC' : '#fff', borderTop: '1px solid #EEF2F7' }} data-testid="mis-person"><td className="px-2 py-1"><b style={{ color: '#1D4ED8' }}>{r.n}</b><div className="text-fs-11 text-slate-500">{r.code} · {r.co}</div></td><td className="lp-nopill px-2 py-1">{r.de[to - 1]}</td>{[r.b + r.da + r.hra + r.con].map((v) => <td key="g" className="px-2 py-1 text-right tabular-nums">{i0(v)}</td>)}<td className="px-2 py-1 text-right tabular-nums">{f1(d)}</td><td className="px-2 py-1 text-right tabular-nums">{f1(o)}</td>{[m.earn, m.otE, m.esic, m.epf, m.sw + m.so + m.tl].map((v, z) => <td key={z} className="px-2 py-1 text-right tabular-nums">{i0(v)}</td>)}<td className="px-2 py-1 text-right font-bold tabular-nums">{i0(m.net)}</td></tr>)}</tbody></table></div>}
           {open === 'diff' && <div className="mt-2" style={{ overflow: 'auto', maxHeight: 520 }}><p className="mb-1 text-fs-12 text-slate-600">HR's figures are the ones used. Together they are {rupee(diff.reduce((t, x) => t + x.rs, 0))} more than the sheet alone would give.</p><table className="w-full border-collapse text-fs-12"><thead style={{ position: 'sticky', top: 0 }}><tr>{['Day', 'Name', 'Department', 'In', 'Out', 'Sheet status', 'Day: sheet → HR', 'OT h: sheet → HR', '₹'].map((h, k) => <th key={h} className={`px-2 py-1.5 ${k > 5 ? 'text-right' : 'text-left'}`} style={th}>{h}</th>)}</tr></thead>
             <tbody>{diff.slice(0, 400).map((x, k) => <tr key={`${x.code}|${x.d}`} style={{ background: k % 2 ? '#F8FAFC' : '#fff', borderTop: '1px solid #EEF2F7' }}><td className="px-2 py-1 tabular-nums">{String(x.d).padStart(2, '0')}-{mm}</td><td className="px-2 py-1"><b>{x.n}</b> <span className="text-slate-500">{x.code}</span></td><td className="lp-nopill px-2 py-1">{x.dept}</td><td className="px-2 py-1">{x.in || '—'}</td><td className="px-2 py-1">{x.out || '—'}</td><td className="px-2 py-1">{x.st}</td><td className="px-2 py-1 text-right tabular-nums">{x.att[0]} → <b>{x.hr[0]}</b></td><td className="px-2 py-1 text-right tabular-nums">{f1(x.att[1])} → <b>{f1(x.hr[1])}</b></td><td className="px-2 py-1 text-right font-bold tabular-nums" style={{ color: x.rs > 0 ? RED : GREEN }}>{x.rs > 0 ? '+' : ''}{i0(x.rs)}</td></tr>)}</tbody></table></div>}
         </section>
-        <p className="px-1 text-fs-12 text-slate-500">Wages = gross ÷ {M.dim} (days of the month) × days. OT = gross ÷ 30 ÷ 8 × OT hours × 2, in every month. Contractors: ESIC 3.25%, EPF 13%, service charges 4% of wages and 2% of OT. Team Lease: 3.5%. A half day or a missing punch counts as a day, an OFF on a week day counts, a Sunday only when worked.</p>
+        {pay && <PayPopup r={pay} dim={M.dim} onClose={() => setPay(null)} onSaved={paySaved} />}
+        <p className="px-1 text-fs-12 text-slate-500">Upload the attendance sheet and the MIS is ready to its last full day; HR's file is not needed again. Click a person to change the BASIC. Wages = gross ÷ {M.dim} (days of the month) × days. OT = gross ÷ 30 ÷ 8 × OT hours × 2, in every month. Contractors: ESIC 3.25%, EPF 13%, service charges 4% of wages and 2% of OT. Team Lease: 3.5%. A half day or a missing punch counts as a day, an OFF on a week day counts, a Sunday only when worked.</p>
       </>)}
     </div>
   );

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseMis, misModel, misSums, misMoney, misDay, misPersons, misSheets, misFile, lastFullDay } from '../src/utils/mis';
+import { parseMis, misModel, misSums, misMoney, misDay, misOt, misPersons, misSheets, misFile, lastFullDay } from '../src/utils/mis';
 import { placePersons, attOfPersons, attVsBudget } from '../src/utils/attendance';
 
 // invented people, December 2026 (Sundays 6, 13, 20, 27)
@@ -43,6 +43,9 @@ describe("HR's MIS (26-12-2026)", () => {
     const M = misModel({ month: '2026-12', persons: att, people, mis }); const s = misSheets(M, 4);
     expect(s.map((x) => x.name)).toEqual(['Summary', 'Department wise ot', 'MANPOWER DETAILS', 'MIS']); expect(misFile('2026-12', 4)).toBe('4-Mis Dec-2026.xlsx');
     const r = s[3].rows[5]; expect(r[52].f).toBe('SUM(N6:AY6)-AR6-AJ6-AB6-T6'); expect(r[90].f).toBe('M6/F6/H6*CG6*2'); expect(s[3].rows[4][97].v).toBe('Net CTC');
+  });
+  it('one evening punch of a day shift is the OUT, with its OT; a morning punch gives none', () => {
+    expect([misOt(['G84', '19:31', '', '', 'MIS', 0]), misOt(['G84', '08:32', '', '', 'MIS', 0]), misOt(['C86', '19:32', '', '', 'MIS', 0]), misOt(pd('P-P', 2.5))]).toEqual([2, 0, 0, 2.5]);
   });
   it('the last full day leaves the running day out', () => {
     expect(lastFullDay([{ x: { '2026-12-24': pd('P-P'), '2026-12-25': pd('MIS') } }], '2026-12')).toBe(24);

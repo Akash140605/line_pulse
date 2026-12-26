@@ -10,7 +10,7 @@
  *   contractor: ESIC 3.25 % of both + EPF 13 % (without HRA) + S. charges 4 % of wages, 2 % of OT · Team Lease: S. charges 3.5 % of both
  */
 import { colName } from './xlsxWriter';
-import { wageClassOf, WAGE_SEED } from './shiftRules';
+import { wageClassOf, WAGE_SEED, SHIFT_SEED, shiftLine, toMin } from './shiftRules';
 
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const up = (v) => String(v ?? '').trim().toUpperCase();
@@ -85,6 +85,19 @@ export function misDay(v, sunday) {
   return pun && (sunday || st === 'HD') ? 1 : 0;
 }
 
+/**
+ * the OT hours of a day as the MIS: the sheet's own. A missing punch has none in the sheet, but HR reads one evening punch of a day shift
+ * as the OUT and gives its OT (22-24 Dec 2026: 19:31 on G84 → 2 h) — found on the 22-, 23- and 24-Mis against the punches
+ */
+const SHIFTS = new Map(SHIFT_SEED.map((s) => [s.code, s]));
+export function misOt(v) {
+  if (!v) return 0;
+  const ot = n(v[5]); if (ot || up(v[4]) !== 'MIS') return ot;
+  const s = SHIFTS.get(up(v[0])), a = toMin(v[1]), b = toMin(v[2]); if (!s || (a != null) === (b != null)) return 0;
+  const L = shiftLine(s), t = a ?? b; if (L.E > 1440 || t <= (L.S + L.E) / 2) return 0;   // a morning punch is the IN; a night shift is not read
+  const after = t - L.E; return after >= (s.otAfter ?? 45) ? Math.floor((after + 15) / 30) / 2 : 0;
+}
+
 const TL_CO = /TEAM\s*LEASE|PAWAN\s*HANS/i;
 const most = (m) => [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
 const onDay = (m, date) => {   // the budget department of a person on a day (a transfer from its date)
@@ -115,11 +128,11 @@ export function misModel({ month, persons, people, mis }) {
   for (const key of new Set([...Object.keys(H?.people || {}), ...byAtt.keys()])) {
     const h = H?.people?.[key] || null, p = byAtt.get(key) || null, m = master[key] || null, l = byList.get(key) || null;
     const rt = m || { b: WAGE_SEED.find((x) => x.cat === wageClassOf(l?.cat || p?.cat, p?.k || l?.cadre))?.month || WAGE_SEED[0].month, da: 0, hra: 0, con: 0, tl: TL_CO.test(p?.co || l?.company || '') ? 1 : 0 };
-    const w = [], o = [], off = [], de = []; let last = '', lastBd = l ? onDay(l, dd(month, hrTo || 1)) : '';
+    const w = [], o = [], off = [], de = []; let last = h ? '' : m?.dept || '', lastBd = l ? onDay(l, dd(month, hrTo || 1)) : '';
     for (let d = 1; d <= dim; d += 1) {
       const date = dd(month, d), sun = isSun(month, d), v = p?.x?.[date];
       if (h && d <= hrTo) { w.push(n(h.w[d - 1])); o.push(n(h.o[d - 1])); const x = (h.dp || []).filter(([f]) => f <= d).pop(); last = x ? x[1] : last || h.dp?.[0]?.[1] || ''; }
-      else { w.push(misDay(v, sun)); o.push(v ? n(v[5]) : 0); const bd = l ? onDay(l, date) : ''; if (!last || (bd && bd !== lastBd)) last = misOf(bd) || last || m?.dept || ''; lastBd = bd || lastBd; }
+      else { w.push(misDay(v, sun)); o.push(misOt(v)); const bd = l ? onDay(l, date) : ''; if (!last || (bd && bd !== lastBd)) last = misOf(bd) || last || m?.dept || ''; lastBd = bd || lastBd; }
       off.push(sun && v && ['OFF', 'WO', 'WOFF'].includes(up(v[4])) ? 1 : 0); de.push(last || m?.dept || misOf(l?.bd) || 'Not placed');
     }
     if (!w.some(Boolean) && !o.some(Boolean)) continue;
@@ -154,7 +167,7 @@ export function misSums(M, to) {
 export function misDiff(M, persons) {
   const by = new Map((persons || []).map((p) => [normCode(p.c), p])); const out = [];
   for (const r of M.rows) for (let d = 1; d <= M.hrTo; d += 1) {
-    const v = by.get(r.key)?.x?.[dd(M.month, d)]; const a = misDay(v, isSun(M.month, d)), o = v ? n(v[5]) : 0;
+    const v = by.get(r.key)?.x?.[dd(M.month, d)]; const a = misDay(v, isSun(M.month, d)), o = misOt(v);
     if (a !== r.w[d - 1] || Math.abs(o - r.o[d - 1]) > 0.01) { const y = misMoney(r, r.w[d - 1] - a, r.o[d - 1] - o, M.dim); out.push({ code: r.code, n: r.n, dept: r.de[d - 1], d, st: v ? v[4] : '—', in: v?.[1] || '', out: v?.[2] || '', hr: [r.w[d - 1], r.o[d - 1]], att: [a, o], rs: y.net }); }
   }
   return out.sort((x, y) => Math.abs(y.rs) - Math.abs(x.rs));

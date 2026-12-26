@@ -47,9 +47,9 @@ export default function BudgetHead({ page, month, months, setMonth, extra = null
           const on = page === id;
           return (
             <button key={id} type="button" role="tab" aria-selected={on} onClick={() => !on && openPage(id)} data-testid={`bdtab-${id}`}
-              className="flex h-12 items-center justify-center gap-2 rounded-lg px-2 text-fs-15 font-extrabold"
+              className="flex h-12 items-center justify-center gap-1.5 rounded-lg px-1.5 text-fs-14 font-extrabold"
               style={on ? { background: 'linear-gradient(120deg,#0B2545,#1F4E8C)', color: '#fff', boxShadow: '0 2px 6px rgba(11,37,69,.25)' } : { background: '#F1F5FA', color: NAVY, border: '1px solid #DCE3EC' }}>
-              <Icon size={18} aria-hidden /> <span className="truncate">{label}</span>
+              <Icon size={17} aria-hidden style={{ flexShrink: 0 }} /> <span style={{ lineHeight: 1.1 }}>{label}</span>
             </button>);
         })}
       </div>

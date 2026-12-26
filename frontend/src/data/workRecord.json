@@ -5527,5 +5527,27 @@
     "t": "Actual ₹ of all budget pages as HR's MIS once it is uploaded: wages = gross ÷ days of the month × days, OT = gross ÷ 30 ÷ 8 × hours × 2, with ESIC, EPF and service charges, every person at their own BASIC"
    }
   ]
+ },
+ {
+  "id": "r681",
+  "at": "2026-12-26 18:45",
+  "rel": "r681",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "MIS: the BASIC / DA / HRA / CON, scheme and MIS department of a person filled or changed in the app (click the name) — a new person needs no file of HR, the MIS follows the uploaded attendance by itself"
+   },
+   {
+    "k": "fix",
+    "a": "Budget & costing",
+    "t": "Whole names on the tabs of the budget pages"
+   },
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "MIS checked against HR's 22-, 23- and 24-Mis (the same to the paisa). One evening punch of a day shift counts as the OUT with its OT, as HR reads it"
+   }
+  ]
  }
 ]

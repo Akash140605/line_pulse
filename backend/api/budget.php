@@ -31,6 +31,7 @@
  * GET ?mis=YYYY-MM                      → { ok, master, month }   HR's MIS (26-12-2026): BASIC / scheme / department of every person (store budget_mis)
  *                                          and HR's own days and OT hours of the month (store budget_mis_YYYYMM) (page bdlive)
  * POST { action: 'mis', month, to, people, file, total } → keep an uploaded MIS (admin / page bdlive): the month replaced, the master merged by code
+ * POST { action: 'misp', key, b, da, hra, con, tl, dept, n, code, co } → one person's pay in the MIS master (a new person, a changed BASIC)
  * GET ?people=1                         → { ok, people: { code: {...} }, log }   the people of every budget department (24-12-2026)
  * POST { action: 'people', set: [{ code, …fields }], what } → keep / change people (merge by code; act false = left, never removed)
  *                                          fields: name, company, dept, sub, desig, cadre, cat, doj, pd (26-12-2026: the plant's own department name), bd, act
@@ -287,6 +288,26 @@ if ($act0 === 'people') {   // 24-12-2026: keep / change the people of the depar
         return $d;
     });
     echo json_encode(['ok' => true, 'people' => (object)$d['people'], 'log' => array_slice($d['log'], -30), 'at' => $d['at']], JSON_UNESCAPED_UNICODE); exit;
+}
+if ($act0 === 'misp') {   // 26-12-2026 (plant: "hum apne aap banayenge MIS"): the BASIC of one person, filled in the app
+    if (!$canLive || $role === 'tv' || $role === 'view') store_fail(403, 'This login cannot change the MIS.');
+    $k = (string)($body['key'] ?? '');
+    if (!preg_match('/^[A-Za-z0-9_.\/-]{1,30}$/', $k)) store_fail(400, 'Paycode missing');
+    $cut = fn($v, int $max) => mb_substr(trim(str_replace(["\r", "\n", "\t"], ' ', (string)$v)), 0, $max);
+    $r = [];
+    foreach (['b', 'da', 'hra', 'con'] as $f) { $v = $body[$f] ?? 0; if (!is_numeric($v) || $v < 0 || $v > 1e6) store_fail(400, 'The amounts must be 0 or more'); $r[$f] = round((float)$v, 2); }
+    if ($r['b'] <= 0) store_fail(400, 'BASIC is needed');
+    $r['tl'] = !empty($body['tl']) ? 1 : 0; $r['dept'] = $cut($body['dept'] ?? '', 40);
+    $new = ['code' => $cut($body['code'] ?? $k, 30), 'n' => $cut($body['n'] ?? '', 80), 'co' => $cut($body['co'] ?? '', 80), 'gen' => '', 'plant' => 'C-8'];
+    $by = (string)($me['display'] ?? $who);
+    $x = store_update('budget_mis', function (array $d) use ($k, $r, $new, $by, $now) {
+        $d['people'] = is_array($d['people'] ?? null) ? $d['people'] : [];
+        $old = is_array($d['people'][$k] ?? null) ? $d['people'][$k] : null;
+        $d['people'][$k] = array_merge($old ?: $new, $r, ['by' => $by, 'at' => $now]);
+        $d['log'] = array_slice(array_merge((array)($d['log'] ?? []), [['at' => $now, 'by' => $by, 'key' => $k, 'old' => $old ? array_intersect_key($old, $r) : null, 'new' => $r]]), -300);
+        return $d;
+    });
+    echo json_encode(['ok' => true, 'person' => $x['people'][$k]], JSON_UNESCAPED_UNICODE); exit;
 }
 if ($act0 === 'mis') {   // 26-12-2026: HR's MIS workbook, read on the page
     if (!$canLive || $role === 'tv' || $role === 'view') store_fail(403, 'This login cannot upload the MIS.');

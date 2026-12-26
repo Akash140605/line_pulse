@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseMis, misModel, misSums, misMoney, misDay, misOt, misPersons, misSheets, misFile, lastFullDay } from '../src/utils/mis';
+import { parseMis, misModel, misSums, misMoney, misDay, misDiff, misOt, misPersons, misSheets, misFile, lastFullDay } from '../src/utils/mis';
 import { placePersons, attOfPersons, attVsBudget } from '../src/utils/attendance';
 
 // invented people, December 2026 (Sundays 6, 13, 20, 27)
@@ -31,9 +31,11 @@ describe("HR's MIS (26-12-2026)", () => {
     expect([misDay(pd('P-A'), false), misDay(pd('MIS'), false), misDay(pd('A-A', 0, '', ''), false)]).toEqual([1, 1, 0]);
     expect([misDay(pd('OFF', 0, '', ''), false), misDay(pd('OFF', 0, '', ''), true), misDay(pd('OFF', 8), true), misDay(pd('A-A', 8), true)]).toEqual([1, 0, 1, 1]);
   });
-  it("HR's days first, the attendance sheet after them; the budget pages give the same total", () => {
+  it("the attendance sheet by the rules only; HR's hand changes apart; the budget pages give the same total", () => {
     const M = misModel({ month: '2026-12', persons: att, people, mis }); const S = misSums(M, 4);
-    const want = misMoney({ b: 13134 }, 4, 2, 31).net + misMoney({ b: 15000, hra: 8000, tl: 1 }, 1, 3, 31).net + misMoney({ b: 14727 }, 1, 2, 31).net;
+    const want = misMoney({ b: 13134 }, 4, 1, 31).net + misMoney({ b: 14727 }, 1, 2, 31).net;
+    const D = misDiff(M, att); expect(D.map((x) => [x.code, x.d, x.att, x.hr]).sort()).toEqual([['000101', 1, [1, 1], [1, 2]], ['102', 1, [0, 0], [1, 3]]]);
+    expect(misSums(M, 2).net + D.reduce((t, x) => t + x.rs, 0)).toBeCloseTo(misMoney({ b: 13134 }, 2, 2, 31).net + misMoney({ b: 15000, hra: 8000, tl: 1 }, 1, 3, 31).net, 4);   // ours + HR's changes = HR's MIS
     expect(S.net).toBeCloseTo(want, 4); expect(S.day.reduce((t, d) => t + d.net, 0)).toBeCloseTo(want, 4); expect(M.rows.find((r) => r.key === '103').isNew).toBe(true);
     const plan = { depts: [{ id: 'a', name: 'Line-1', cols: [] }] };
     const A = { dates: ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'], people: 2, groups: {} };

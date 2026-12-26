@@ -5549,5 +5549,22 @@
     "t": "MIS checked against HR's 22-, 23- and 24-Mis (the same to the paisa). One evening punch of a day shift counts as the OUT with its OT, as HR reads it"
    }
   ]
+ },
+ {
+  "id": "r682",
+  "at": "2026-12-26 19:30",
+  "rel": "r682",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "The MIS and the budget pages take the attendance sheet by the formulas only; what HR changed by hand is no longer in our figures"
+   },
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "MIS: tab HR changes (our MIS + HR's hand changes = HR's MIS, day by day and person by person, with Excel) and tab Formulas (every step with its Excel column, one person's real numbers and the total; what counts as a day; OT hours)"
+   }
+  ]
  }
 ]

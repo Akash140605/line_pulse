@@ -225,7 +225,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <b className="text-fs-15" style={{ color: NAVY }}>Check: shift rules vs the sheet's own OT</b>
                 <span className="text-fs-13">OT <b>{i0(d.otSheet)} h</b> in the sheet → <b>{i0(d.otRules)} h</b> by the rules <b style={{ color: dOt > 0 ? RED : GREEN }}>({sign(dOt)}{f1(Math.abs(dOt))} h)</b></span>
-                {mis ? <span className="text-fs-13">Actual ₹ as HR's MIS{mis.month ? ` (HR's own figures to ${mis.month.to}-${month.slice(5)}, then the attendance sheet)` : ''}</span> : <span className="text-fs-13">Actual <b>{lakh(RS.t.actualIn)}</b> → <b>{lakh(RR.t.actualIn)}</b> <b style={{ color: dRs > 0 ? RED : GREEN }}>({sign(dRs)}{lakh(Math.abs(dRs))})</b></span>}
+                {mis ? <span className="text-fs-13">Actual ₹ by the MIS formulas on the attendance sheet (Budget → MIS → Formulas)</span> : <span className="text-fs-13">Actual <b>{lakh(RS.t.actualIn)}</b> → <b>{lakh(RR.t.actualIn)}</b> <b style={{ color: dRs > 0 ? RED : GREEN }}>({sign(dRs)}{lakh(Math.abs(dRs))})</b></span>}
                 <span className="text-fs-13">Status as the sheet on <b>{d.days ? ((d.stSame / d.days) * 100).toFixed(1) : 0}%</b> of {i0(d.days)} person-days · <b>{i0(d.rows.length)}</b> days differ</span>
                 <button type="button" onClick={() => setShowCh((v) => !v)} className="ml-auto h-8 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold" style={{ color: NAVY }}>{showCh ? 'Hide the days' : 'Show the days that differ'}</button>
               </div>

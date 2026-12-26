@@ -77,7 +77,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet' }) {
     <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm" data-testid="bd-sheet">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <b className="text-fs-16" style={{ color: NAVY }}>As the budget sheet — budget vs actual</b>
-        <span className="text-fs-12 text-slate-500">{plan?.title || 'Budget sheet'} · budget = a working day of the sheet × {S.WD} working days · actual = {src === 'mis' ? "as HR's MIS" : src === 'rules' ? 'every punch by the shift rules' : 'the attendance sheet\'s status / OT'}</span>
+        <span className="text-fs-12 text-slate-500">{plan?.title || 'Budget sheet'} · budget = a working day of the sheet × {S.WD} working days · actual = {src === 'mis' ? 'the attendance by the MIS formulas' : src === 'rules' ? 'every punch by the shift rules' : 'the attendance sheet\'s status / OT'}</span>
         <span className="ml-auto flex gap-2">
           <button type="button" onClick={() => { setAll((v) => !v); setOpen(new Set()); }} className="h-8 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold" style={{ color: NAVY }}>{all ? 'Close all' : 'Open all'}</button>
           <button type="button" onClick={excel} className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-fs-12 font-bold text-white" style={{ background: GREEN }}><Download size={14} aria-hidden /> Excel (sheet format)</button>
@@ -165,7 +165,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet' }) {
           </tbody>
         </table>
       </div>
-      <div className="mt-1.5 text-fs-11 text-slate-500">Click a department for its sheet rows (Qty, normal hrs, OT hrs, wages, OT) by column. Budget: the sheet's figures of a day (qty × wage ÷ days, qty × OT hrs × OT rate ÷ days ÷ 8 × 1 or 2) × the working days. {src === 'mis' ? "Actual: as HR's MIS (every person's own BASIC, days and OT)." : "Actual: present days × the HR day wage of each person's cadre, OT hours × its OT hour (× 2), as Shift & wage rules."} The attendance sheet has one ASSEMBLY group for both lines, so Line-1 and Line-2 are one row (and so on for the other line-wise departments the sheet does not split).</div>
+      <div className="mt-1.5 text-fs-11 text-slate-500">Click a department for its sheet rows (Qty, normal hrs, OT hrs, wages, OT) by column. Budget: the sheet's figures of a day (qty × wage ÷ days, qty × OT hrs × OT rate ÷ days ÷ 8 × 1 or 2) × the working days. {src === 'mis' ? "Actual: the attendance sheet by the MIS formulas, every person at their own BASIC." : "Actual: present days × the HR day wage of each person's cadre, OT hours × its OT hour (× 2), as Shift & wage rules."} The attendance sheet has one ASSEMBLY group for both lines, so Line-1 and Line-2 are one row (and so on for the other line-wise departments the sheet does not split).</div>
     </section>
   );
 }

@@ -2,8 +2,9 @@
  * HR's MIS (26-12-2026, plant: "24-Mis Dec-2026.xlsx … yeh mis isi format me hum bhi generate karenge"): the month's wages + OT of every
  * person as the plant's MIS workbook works them out, and the same workbook written again up to any day.
  *   the MIS gives per person: BASIC / DA / HRA / CON (not the rate card: some people have their own), the scheme (contractor or
- *   Team Lease), the department of every day, and HR's own days and OT hours of the days it covers. Those days are taken as HR has them;
- *   the days after it come from the attendance sheet by the MIS's own rules, found on its 24 days (10,000 person-days):
+ *   Team Lease), the department of every day, and HR's own days and OT hours of the days it covers. 26-12-2026 (plant: "jo HR ne manual change kiya hai
+ *   woh nahi karna, usko alag se dikhao"): the MIS here is the attendance sheet by the rules only; HR's hand changes are only shown
+ *   (misDiff). The rules, found on HR's 24 days (10,000 person-days):
  *     a day = P-P, P-A, A-P or MIS (a half day is a full day) · OFF on a week day = 1 (the Sunday was worked) · a Sunday = 1 only when worked
  *     OT    = the sheet's OT hours
  *   Earn wages = gross ÷ days of the month × days · OT earn = gross ÷ 30 ÷ 8 × OT h × 2
@@ -115,7 +116,8 @@ export function lastFullDay(persons, month) {
 /**
  * the month's MIS: every person of HR's MIS and of the attendance sheet, day by day
  *   mis = { master: { code: {…} }, month: { to, people: { code: { w, o, dp } }, … } | null } (store budget_mis, budget_mis_YYYYMM)
- *   → { month, dim, to, hrTo, rows: [{ key, code, …rates, w[], o[], off[], de[], isNew }], }
+ *   → { month, dim, hrTo, rows: [{ key, code, …rates, w[], o[] (the sheet by the rules), hw[], ho[] (HR's, null after hrTo), off[], de[], isNew }],
+ *       hrOnly: rows with nothing in the sheet }
  */
 export function misModel({ month, persons, people, mis }) {
   const dim = daysIn(month), H = mis?.month || null, hrTo = H?.to || 0, master = mis?.master || {};
@@ -124,21 +126,22 @@ export function misModel({ month, persons, people, mis }) {
   const a = {}, b = {};
   for (const [k, m] of Object.entries(master)) { const bd = byList.get(k)?.bd; if (bd && m.dept) { (a[bd] = a[bd] || new Map()).set(m.dept, (a[bd].get(m.dept) || 0) + 1); (b[m.dept] = b[m.dept] || new Map()).set(bd, (b[m.dept].get(bd) || 0) + 1); } }
   const misOf = (bd) => (a[bd] ? most(a[bd]) : ''), bdOf = (de) => (b[de] ? most(b[de]) : '');
-  const rows = [];
+  const rows = [], hrOnly = [];
   for (const key of new Set([...Object.keys(H?.people || {}), ...byAtt.keys()])) {
     const h = H?.people?.[key] || null, p = byAtt.get(key) || null, m = master[key] || null, l = byList.get(key) || null;
     const rt = m || { b: WAGE_SEED.find((x) => x.cat === wageClassOf(l?.cat || p?.cat, p?.k || l?.cadre))?.month || WAGE_SEED[0].month, da: 0, hra: 0, con: 0, tl: TL_CO.test(p?.co || l?.company || '') ? 1 : 0 };
-    const w = [], o = [], off = [], de = []; let last = h ? '' : m?.dept || '', lastBd = l ? onDay(l, dd(month, hrTo || 1)) : '';
+    const w = [], o = [], off = [], de = [], hw = [], ho = []; let last = h ? '' : m?.dept || '', lastBd = l ? onDay(l, dd(month, hrTo || 1)) : '';
     for (let d = 1; d <= dim; d += 1) {
       const date = dd(month, d), sun = isSun(month, d), v = p?.x?.[date];
-      if (h && d <= hrTo) { w.push(n(h.w[d - 1])); o.push(n(h.o[d - 1])); const x = (h.dp || []).filter(([f]) => f <= d).pop(); last = x ? x[1] : last || h.dp?.[0]?.[1] || ''; }
-      else { w.push(misDay(v, sun)); o.push(misOt(v)); const bd = l ? onDay(l, date) : ''; if (!last || (bd && bd !== lastBd)) last = misOf(bd) || last || m?.dept || ''; lastBd = bd || lastBd; }
+      w.push(misDay(v, sun)); o.push(misOt(v)); hw.push(d <= hrTo ? n(h?.w[d - 1]) : null); ho.push(d <= hrTo ? n(h?.o[d - 1]) : null);
+      if (h && d <= hrTo) { const x = (h.dp || []).filter(([f]) => f <= d).pop(); last = x ? x[1] : last || h.dp?.[0]?.[1] || ''; }
+      else { const bd = l ? onDay(l, date) : ''; if (!last || (bd && bd !== lastBd)) last = misOf(bd) || last || m?.dept || ''; lastBd = bd || lastBd; }
       off.push(sun && v && ['OFF', 'WO', 'WOFF'].includes(up(v[4])) ? 1 : 0); de.push(last || m?.dept || misOf(l?.bd) || 'Not placed');
     }
-    if (!w.some(Boolean) && !o.some(Boolean)) continue;
-    rows.push({ key, code: m?.code || p?.c || key, n: m?.n || p?.n || '', co: m?.co || p?.co || '', gen: m?.gen || '', plant: m?.plant || 'C-8', b: n(rt.b), da: n(rt.da), hra: n(rt.hra), con: n(rt.con), tl: rt.tl ? 1 : 0, isNew: !m, noAtt: !p, bd: l?.bd || bdOf(last), w, o, off, de });
+    const mine = w.some(Boolean) || o.some(Boolean); if (!mine && !hw.some(Boolean) && !ho.some(Boolean)) continue;
+    (mine ? rows : hrOnly).push({ key, code: m?.code || p?.c || key, n: m?.n || p?.n || '', co: m?.co || p?.co || '', gen: m?.gen || '', plant: m?.plant || 'C-8', b: n(rt.b), da: n(rt.da), hra: n(rt.hra), con: n(rt.con), tl: rt.tl ? 1 : 0, isNew: !m, noAtt: !p, bd: l?.bd || bdOf(last), w, o, hw, ho, off, de });
   }
-  return { month, dim, hrTo, rows };
+  return { month, dim, hrTo, rows, hrOnly };
 }
 
 export const MIS_DEPTS = ['LINE-1', 'LINE-2', 'DEO', 'Rework', 'Sup Store', 'Sup Log', 'Logistics', 'App Store', 'App Maintenance', 'App QA', 'Assembly', 'Mould Changer/Supervisor', 'MOULDING', 'CUTTER', 'Mould QA', 'Mould Store', 'TOOL ROOM', 'Mould Maintenance', 'Hr Admin', 'PANTRY', 'HOUSE KEEPING', 'IQC', 'Painter', 'T& D', 'HRD', 'Driver', 'Safety', 'Moulding deo'];
@@ -163,33 +166,41 @@ export function misSums(M, to) {
   return { ...t, ctc: to ? (t.net / to) * M.dim : 0, dept, day: day.slice(0, to), names };
 }
 
-/** where HR's MIS and the attendance sheet differ on the days of the MIS: [{ code, n, d, what, hr, att }] */
+/**
+ * HR's hand changes: where HR's MIS has another day or OT than the attendance sheet by the rules, on the days HR's MIS covers —
+ * [{ code, n, dept, d, st, in, out, tl, hr: [day, OT], att: [day, OT], rs }]; together they are HR's total − ours of those days
+ */
 export function misDiff(M, persons) {
   const by = new Map((persons || []).map((p) => [normCode(p.c), p])); const out = [];
-  for (const r of M.rows) for (let d = 1; d <= M.hrTo; d += 1) {
-    const v = by.get(r.key)?.x?.[dd(M.month, d)]; const a = misDay(v, isSun(M.month, d)), o = misOt(v);
-    if (a !== r.w[d - 1] || Math.abs(o - r.o[d - 1]) > 0.01) { const y = misMoney(r, r.w[d - 1] - a, r.o[d - 1] - o, M.dim); out.push({ code: r.code, n: r.n, dept: r.de[d - 1], d, st: v ? v[4] : '—', in: v?.[1] || '', out: v?.[2] || '', hr: [r.w[d - 1], r.o[d - 1]], att: [a, o], rs: y.net }); }
+  for (const r of [...M.rows, ...(M.hrOnly || [])]) for (let d = 1; d <= M.hrTo; d += 1) {
+    const a = r.w[d - 1], o = r.o[d - 1], b = r.hw[d - 1], q = r.ho[d - 1];
+    if (a !== b || Math.abs(o - q) > 0.01) { const v = by.get(r.key)?.x?.[dd(M.month, d)]; out.push({ code: r.code, n: r.n, dept: r.de[d - 1], d, tl: r.tl, st: v ? v[4] : '—', in: v?.[1] || '', out: v?.[2] || '', hr: [b, q], att: [a, o], rs: misMoney(r, b - a, q - o, M.dim).net }); }
   }
-  return out.sort((x, y) => Math.abs(y.rs) - Math.abs(x.rs));
+  return out.sort((x, y) => Math.abs(y.rs) - Math.abs(x.rs) || x.d - y.d);
+}
+/** how every day of the sheet was counted: [{ st, sun, day, n, ot }] up to a day */
+export function misCounts(M, persons, to) {
+  const m = new Map();
+  for (const p of persons || []) for (let d = 1; d <= to; d += 1) {
+    const v = p.x?.[dd(M.month, d)]; if (!v) continue; const sun = isSun(M.month, d), a = misDay(v, sun), k = `${up(v[4])}|${sun ? 1 : 0}|${a}`;
+    const o = m.get(k) || { st: up(v[4]), sun, day: a, n: 0, ot: 0 }; o.n += 1; o.ot += misOt(v); m.set(k, o);
+  }
+  return [...m.values()].sort((x, y) => Number(x.sun) - Number(y.sun) || y.n - x.n);
 }
 
 /**
  * the people of the attendance sheet with every day's ₹ as the MIS (p.mc[date] = { w, o }) and the OT hours the MIS counts, so every
- * budget page gives the MIS's total. Somebody only in HR's MIS comes in as one more person. Without an MIS: the people unchanged.
+ * budget page gives the MIS's total. Without an MIS: the people unchanged.
  */
 export function misPersons(persons, { month, people, mis }) {
   if (!persons || !mis?.master || !Object.keys(mis.master).length || !persons.length) return persons;
-  const M = misModel({ month, persons, people, mis }); const by = new Map(M.rows.map((r) => [r.key, r])); const used = new Set();
+  const M = misModel({ month, persons, people, mis }); const by = new Map(M.rows.map((r) => [r.key, r]));
   const cost = (r) => { const w1 = misMoney(r, 1, 0, M.dim).w, o1 = misMoney(r, 0, 1, M.dim).o; const mc = {}; r.w.forEach((a, i) => { if (a || r.o[i]) mc[dd(month, i + 1)] = { w: a * w1, o: r.o[i] * o1 }; }); return mc; };
-  const seen = new Set(persons.flatMap((p) => Object.keys(p.x || {})));
-  const out = persons.map((p) => {
-    const r = by.get(normCode(p.c)); if (!r) return { ...p, mc: {} }; used.add(r.key);
+  return persons.map((p) => {
+    const r = by.get(normCode(p.c)); if (!r) return { ...p, mc: {} };
     const x = {}; for (const [d, v] of Object.entries(p.x || {})) { const o = r.o[Number(d.slice(8)) - 1]; x[d] = o === n(v[5]) ? v : [...v.slice(0, 5), o]; }
-    const mc = cost(r); for (const d of Object.keys(mc)) if (!x[d] && seen.has(d)) x[d] = ['', '', '', '', 'P-P', r.o[Number(d.slice(8)) - 1]];
-    return { ...p, x, mc, bdx: r.bd };
+    return { ...p, x, mc: cost(r), bdx: r.bd };
   });
-  for (const r of M.rows) if (!used.has(r.key)) { const mc = cost(r); out.push({ c: r.code, n: r.n, co: r.co, d: '—', s: '—', g: '', k: '', cat: r.tl ? 'Team Lease' : 'Unskilled', j: '', bdx: r.bd, mc, x: Object.fromEntries(Object.keys(mc).filter((d) => seen.has(d)).map((d) => [d, ['', '', '', '', 'P-P', r.o[Number(d.slice(8)) - 1]]])) }); }
-  return out;
 }
 
 /* ── the workbook, as HR's file: Summary · Department wise ot · MANPOWER DETAILS · MIS ─────────────────────────────────────────── */

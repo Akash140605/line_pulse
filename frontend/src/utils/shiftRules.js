@@ -204,7 +204,7 @@ export function rulesAtt(att, persons, shifts = SHIFT_SEED, opts = {}) {
   for (const p of persons) {
     const key = `${p.d}|${p.s}`; const cat = p.cat;
     const g = groups[key] || (groups[key] = { dept: p.d, sub: p.s, heads: 0, cats: {}, days: {} });
-    g.heads += 1; g.cats[cat] = (g.cats[cat] || 0) + 1;
+    if (!p.part) { g.heads += 1; g.cats[cat] = (g.cats[cat] || 0) + 1; }   // a person moved in the month: one head
     for (const [date, v] of Object.entries(p.x || {})) {
       const [code, tin, tout, , st0, ot0] = v; const st = String(st0 || '').toUpperCase(); const otS = Number(ot0) || 0;
       const sh = shiftOf.get(code || '');
@@ -226,7 +226,7 @@ export function rulesAtt(att, persons, shifts = SHIFT_SEED, opts = {}) {
       if (!sh) diff.noShift = (diff.noShift || 0) + 1;
       diff.otSheet += otS; diff.otRules += ot; if (ot > otS) diff.otUp += ot - otS; else diff.otDown += otS - ot;
       if (Math.abs(ot - otS) > 1e-6 || (rs !== st && !(offDay && rs === 'OFF')))
-        diff.rows.push({ c: p.c, n: p.n, d: p.d, s: p.s, cat, date, shift: code, in: tin, out: tout, sheet: [st, otS], rules: [rs, ot] });
+        diff.rows.push({ c: p.c, n: p.n, d: p.d, s: p.dn || p.s, cat, date, shift: code, in: tin, out: tout, sheet: [st, otS], rules: [rs, ot] });
     }
   }
   diff.rows.sort((a, b) => Math.abs(b.rules[1] - b.sheet[1]) - Math.abs(a.rules[1] - a.sheet[1]));

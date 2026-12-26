@@ -405,6 +405,10 @@ export const api = {
   budget: () => get('budget.php', {}, { noCache: true }),   // 16-12-2026: Budget & Expenses (admin)
   budgetPost: (body) => post('budget.php', {}, body),
   budgetDepts: (month) => get('budget.php', { depts: month }, { noCache: true }),   // 16-12-2026: departments of the month (no money)
+  budgetMy: () => get('budget.php', { my: 1 }, { noCache: true }),   // 26-12-2026: the departments of this login
+  budgetMine: (month) => get('budget.php', { mine: month }, { noCache: true }),
+  budgetFlow: () => get('budget.php', { flow: 1 }, { noCache: true }),
+  budgetAccess: () => get('budget.php', { access: 1 }, { noCache: true }),
   budgetPeople: () => get('budget.php', { people: 1 }, { noCache: true }),
   // 25-12-2026: CCM — material cost of the models (admin)
   ccm: () => get('ccm.php', {}, { noCache: true }),

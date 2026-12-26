@@ -41,8 +41,7 @@ export default function BudgetLivePage() {
   const [open, setOpen] = useState(null);
   const [err, setErr] = useState('');
   // 19-12-2026: the actual from the attendance sheet (uploaded) or from the supervisors' day entries
-  const [src, setSrc] = useState(() => { try { return localStorage.getItem('bdSrc') || 'att'; } catch { return 'att'; } });
-  const pickSrc = (v) => { setSrc(v); try { localStorage.setItem('bdSrc', v); } catch { /* private mode */ } };
+  const src = 'att';   // 26-12-2026 (plant): the attendance sheet only — the supervisors' daily entry is closed
   const from = `${month}-01`, to = [endOf(month), today].sort()[0];
   const load = () => {
     api.budget().then((j) => setDoc(j.doc || { months: {} })).catch((e) => { setDoc({ months: {} }); setErr(e.message); });
@@ -72,9 +71,6 @@ export default function BudgetLivePage() {
   return (
     <div className="flex flex-col gap-3 p-2" data-testid="bdlive">
       <BudgetHead page="bdlive" month={month} months={months} setMonth={setMonth} extra={<>
-        <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Actual from">
-          {[['att', 'Attendance sheet'], ['entry', 'Supervisor entries']].map(([k, l]) => <button key={k} type="button" aria-pressed={src === k} onClick={() => pickSrc(k)} className="h-9 px-3 text-fs-13 font-bold" style={src === k ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={`bd-src-${k}`}>{l}</button>)}
-        </span>
         {src === 'entry' && <><button type="button" onClick={load} className="inline-flex h-9 items-center gap-1 rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700"><RefreshCw size={14} /> Refresh</button>
         <button type="button" onClick={excel} data-lp-xl="keep" className="inline-flex h-9 items-center gap-1 rounded-md px-3 text-fs-13 font-bold text-white" style={{ background: '#107C41' }}><Download size={14} /> Excel</button></>}
       </>} />

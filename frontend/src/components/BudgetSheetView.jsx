@@ -120,7 +120,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet' }) {
                 <React.Fragment key={r.key}>
                   <tr onClick={() => toggle(r.key)} className="cursor-pointer" style={{ background: on ? '#F1F5FB' : '#fff', borderTop: '2px solid #CBD5E1' }}>
                     <td className="px-2 py-1.5 text-fs-13 font-bold text-slate-500">{r.sl}</td>
-                    <td className="px-2 py-1.5 text-fs-13 font-extrabold" style={{ color: NAVY }}><span className="inline-flex items-center gap-1">{on ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}{r.name}</span>
+                    <td className="lp-nopill px-2 py-1.5 text-fs-13 font-extrabold" style={{ color: NAVY }}><span className="inline-flex items-center gap-1">{on ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}{r.name}</span>
                       <div className="text-fs-11 font-normal text-slate-500">{r.none ? <b style={{ color: AMBER }}>nobody of the attendance sheet in this department · </b> : null}{f1(r.tA.q)} of {f1(r.tB.q)} people a day · OT {i0(r.tA.ot)} of {i0(r.tB.ot)} h</div></td>
                     {r.B.map((b, i) => (<React.Fragment key={i}>
                       <td className={`${cellB} border-l border-slate-200`}>{b.wage + b.otRs ? i0(b.wage + b.otRs) : '—'}</td>

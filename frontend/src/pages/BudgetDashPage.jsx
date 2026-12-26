@@ -25,12 +25,13 @@ const clean = (name) => name.replace(/Line-1 \+ Line-2/, 'Line 1 + 2').replace(/
 /** Pareto: bars high to low, the running % as a line, the 80 % mark */
 export function Pareto({ title, sub, items, unit = '', color = NAVY, money = false, onPick, people = false }) {
   const list = items.filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
-  // departments: 12 bars + Others; people: the top 15 only (an Others bar of hundreds would flatten them), % still of all
-  const cap = people ? 15 : 12;
+  // departments: every one; people: the top 15 only (an Others bar of hundreds would flatten them), % still of all
+  const cap = people ? 15 : 30;   // 26-12-2026 (plant): all 24 departments, no Others bar
   const top = list.slice(0, cap); const rest = list.slice(cap).reduce((s, x) => s + x.v, 0);
   const data = rest > 0 && !people ? [...top, { name: `Others (${list.length - cap})`, v: rest, other: true }] : top;
   const total = list.reduce((s, x) => s + x.v, 0);
-  const [ref, W] = useBoxWidth(640);
+  const [ref, W0] = useBoxWidth(640);
+  const W = Math.max(W0, people ? 0 : data.length * 40 + 104);   // a narrow screen: the chart scrolls sideways
   const H = 360, P = { l: 58, r: 46, t: 24, b: 96 };
   const n = data.length || 1; const step = (W - P.l - P.r) / n; const bw = Math.min(48, step * 0.66);
   const max = Math.max(1, ...data.map((d) => d.v)) * 1.1;
@@ -46,7 +47,7 @@ export function Pareto({ title, sub, items, unit = '', color = NAVY, money = fal
       <div className="flex flex-wrap items-baseline gap-2"><b className="text-fs-16" style={{ color: NAVY }}>{title}</b><span className="text-fs-12 text-slate-500">{sub}</span>
         {data.length > 1 && <span className="ml-auto rounded-full px-2 py-0.5 text-fs-11 font-bold" style={{ background: '#EEF4FC', color: NAVY }}>{people && list.length > cap ? `top ${cap} of ${list.length} · ${pts[pts.length - 1][2].toFixed(0)}% of the total` : `${vital} of ${list.length} make 80%`}</span>}</div>
       {!data.length ? <p className="py-10 text-center text-fs-13 text-slate-500">Nothing to show.</p> : (
-        <div ref={ref} style={{ width: '100%' }}>
+        <div ref={ref} style={{ width: '100%', overflowX: 'auto' }}>
         <svg width={W} height={H} style={{ display: 'block' }} role="img" aria-label={title}>
           {[0, 0.25, 0.5, 0.75, 1].map((k) => <g key={k}><line x1={P.l} x2={W - P.r} y1={y(k * max)} y2={y(k * max)} stroke="#EEF2F7" /><text x={P.l - 8} y={y(k * max) + 4} textAnchor="end" fontSize="12" fill="#64748B">{fmt(k * max)}</text></g>)}
           {[0, 50, 80, 100].map((p) => <text key={p} x={W - P.r + 6} y={yp(p) + 4} fontSize="12" fontWeight={p === 80 ? 800 : 400} fill={p === 80 ? AMBER : '#64748B'}>{p}%</text>)}
@@ -149,8 +150,26 @@ function Tile({ label, value, sub, color = NAVY, bar }) {
   );
 }
 
+/** 26-12-2026 (plant: "24 department dikhao, alag alag"): every department of the plan on a card, in the plan's order */
+function DeptGrid({ rows, onPick }) {
+  const list = [...rows].sort((a, b) => a.sl - b.sl);
+  return (
+    <section className={card} data-testid="bd-deptgrid">
+      <div className="mb-2 flex flex-wrap items-baseline gap-2"><b className="text-fs-16" style={{ color: NAVY }}>Departments</b><span className="text-fs-12 text-slate-500">{list.filter((r) => r.inBudget).length} departments of the plan · click one to open it · <b style={{ color: GREEN }}>within</b> / <b style={{ color: RED }}>over</b> the budget</span></div>
+      <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 235px), 1fr))' }}>
+        {list.map((r) => { const u = r.budget ? r.actual / r.budget : 0; const c = !r.inBudget ? '#D97706' : u > 1 ? RED : GREEN; return (
+          <button key={r.key} type="button" onClick={() => onPick(r.key)} className="lp-nopill rounded-lg border border-slate-200 bg-white px-3 py-2 text-left hover:bg-sky-50" style={{ borderLeft: `4px solid ${c}` }} data-testid="bd-deptcard">
+            <span className="block truncate text-fs-14 font-extrabold" style={{ color: NAVY }} title={r.name}>{r.name}</span>
+            <span className="mt-0.5 flex items-baseline justify-between gap-2"><b className="text-fs-17 tabular-nums" style={{ color: c }}>{lakh(r.actual)}</b><span className="text-fs-12 text-slate-500">{r.inBudget ? `of ${lakh(r.budget)}` : 'no budget'}</span></span>
+            <span className="my-1 block"><Bar v={Math.min(u, 1.5)} max={1.5} color={c} h={6} /></span>
+            <span className="flex justify-between text-fs-12 text-slate-600"><span>{f1(r.avgP)} / {i0(r.planHc)} people</span><span>OT {i0(r.a.ot)} h</span><span style={{ color: r.absPct > 20 ? RED : undefined }}>{r.absPct.toFixed(0)}% abs</span></span>
+          </button>); })}
+      </div>
+    </section>);
+}
+
 export default function BudgetDashPage() {
-  const D = useBudgetAtt({ withPersons: true });
+  const D = useBudgetAtt();
   const [pick, setPick] = useState([]);   // the budget rows (keys) picked; none = all
   const R = D.R;
   const rows = useMemo(() => (!R ? [] : !pick.length ? R.rows : R.rows.filter((r) => pick.includes(r.key))), [R, pick]);
@@ -180,7 +199,7 @@ export default function BudgetDashPage() {
   if (D.loading) return <div className="flex flex-col gap-3 p-2" data-testid="bddash">{head}<div className="p-4 text-fs-13 text-slate-500">Reading…</div></div>;
   if (!R) return (
     <div className="flex flex-col gap-3 p-2" data-testid="bddash">{head}
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-center text-fs-14 text-amber-900">No attendance sheet for this month yet. <button type="button" onClick={() => openPage('bdlive')} className="ml-2 rounded-md px-3 py-1.5 font-bold text-white" style={{ background: NAVY }}>Upload it</button></div>
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-center text-fs-14 text-amber-900">No attendance sheet for this month yet. <button type="button" onClick={() => openPage('bdentry')} className="ml-2 rounded-md px-3 py-1.5 font-bold text-white" style={{ background: NAVY }}>Upload it</button></div>
     </div>);
   const over = S.variance > 0; const used = S.budget ? S.actualIn / S.budget : 0;
   const topOt = [...people].sort((a, b) => b.S.ot - a.S.ot).slice(0, 10);
@@ -215,8 +234,10 @@ export default function BudgetDashPage() {
         </section>
       </div>
 
+      {!one && <DeptGrid rows={rows} onPick={(k) => setPick([k])} />}
+
       {!one ? (
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 600px), 1fr))' }}>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <Pareto title="Over budget ₹ — by department" sub="departments over their budget · click a bar to open it" money color={RED} onPick={(d) => setPick([d.key])} items={rows.filter((r) => r.inBudget && r.variance > 0).map((r) => ({ key: r.key, name: clean(r.name), v: r.variance }))} />
           <Pareto title="Actual cost ₹ — by department" sub="wages + OT" money color={NAVY} onPick={(d) => setPick([d.key])} items={rows.map((r) => ({ key: r.key, name: clean(r.name), v: r.actual }))} />
           <Pareto title="OT hours — by department" sub="all days of the sheet" unit=" h" color="#7C3AED" onPick={(d) => setPick([d.key])} items={rows.map((r) => ({ key: r.key, name: clean(r.name), v: r.a.ot }))} />
@@ -242,13 +263,13 @@ export default function BudgetDashPage() {
           <b className="text-fs-14" style={{ color: NAVY }}>Most OT — people</b>
           {!people.length ? <p className="py-3 text-fs-12 text-slate-500">Upload the sheet again to keep every person's punches.</p> : (
             <table className="mt-1 w-full text-fs-12"><tbody>{topOt.map((o, i) => (
-              <tr key={o.p.c} style={{ borderTop: '1px solid #EEF2F7' }}><td className="py-1 text-slate-400">{i + 1}</td><td className="py-1"><b>{o.p.n}</b><div className="text-fs-11 text-slate-500">{o.p.s} · {o.p.c}</div></td><td className="py-1 text-right font-bold tabular-nums" style={{ color: '#7C3AED' }}>{f1(o.S.ot)} h</td><td className="py-1 text-right tabular-nums">₹{i0(o.S.rs)}</td></tr>))}</tbody></table>)}
+              <tr key={o.p.c} style={{ borderTop: '1px solid #EEF2F7' }}><td className="py-1 text-slate-400">{i + 1}</td><td className="py-1"><b>{o.p.n}</b><div className="lp-nopill text-fs-11 text-slate-500">{o.p.dn || o.p.s} · {o.p.c}</div></td><td className="py-1 text-right font-bold tabular-nums" style={{ color: '#7C3AED' }}>{f1(o.S.ot)} h</td><td className="py-1 text-right tabular-nums">₹{i0(o.S.rs)}</td></tr>))}</tbody></table>)}
         </section>
         <section className={card}>
           <b className="text-fs-14" style={{ color: NAVY }}>Most absent — people</b>
           {!people.length ? <p className="py-3 text-fs-12 text-slate-500">Upload the sheet again to keep every person's punches.</p> : (
             <table className="mt-1 w-full text-fs-12"><tbody>{topAbs.map((o, i) => (
-              <tr key={o.p.c} style={{ borderTop: '1px solid #EEF2F7' }}><td className="py-1 text-slate-400">{i + 1}</td><td className="py-1"><b>{o.p.n}</b><div className="text-fs-11 text-slate-500">{o.p.s} · {o.p.c}</div></td><td className="py-1 text-right font-bold tabular-nums" style={{ color: AMBER }}>{f1(o.S.aW)} / {o.S.due}</td><td className="py-1 text-right tabular-nums">{o.S.absPct.toFixed(0)}%</td></tr>))}</tbody></table>)}
+              <tr key={o.p.c} style={{ borderTop: '1px solid #EEF2F7' }}><td className="py-1 text-slate-400">{i + 1}</td><td className="py-1"><b>{o.p.n}</b><div className="lp-nopill text-fs-11 text-slate-500">{o.p.dn || o.p.s} · {o.p.c}</div></td><td className="py-1 text-right font-bold tabular-nums" style={{ color: AMBER }}>{f1(o.S.aW)} / {o.S.due}</td><td className="py-1 text-right tabular-nums">{o.S.absPct.toFixed(0)}%</td></tr>))}</tbody></table>)}
         </section>
       </div>
     </div>

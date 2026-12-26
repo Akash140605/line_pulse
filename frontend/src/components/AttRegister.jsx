@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Download, FileUp, Grid3x3, Building2, Save, Undo2, Search, MapPin, CheckCircle2, Wand2, ChevronDown, ChevronRight } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
+import { deptCalc } from '../utils/budget';
 import { parseMuster, unpackPersons, rateCol } from '../utils/attendance';
 import { planFor } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
@@ -29,7 +30,7 @@ const wd = (d) => WD[new Date(`${d}T00:00:00`).getDay()];
 const daysOfMonth = (m, upto) => { const out = []; const [y, mo] = m.split('-').map(Number); const last = new Date(y, mo, 0).getDate(); for (let i = 1; i <= last; i += 1) { const d = `${m}-${String(i).padStart(2, '0')}`; if (!upto || d <= upto) out.push(d); } return out; };
 const METRIC = { total: ['Total ₹', nf0], ot: ['OT hours', nf1], normal: ['Normal hours', nf1], pres: ['Present', nf0] };
 
-export default function AttRegister({ people: master, depts, name, onSavePeople }) {
+export default function AttRegister({ people: master, depts, name, onSavePeople, onDate }) {
   const today = serverToday();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [months, setMonths] = useState([]);
@@ -51,6 +52,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople 
   const fileRef = useRef(null);
   const kindRef = useRef('day');
 
+  useEffect(() => { onDate?.(date); }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api.budgetAttMonths().then((j) => { const ms = j?.months || []; setMonths(ms); }).catch(() => {}); }, []);
   const load = (m) => api.budgetAttP(m).then((j) => unpackPersons(j.rows, j.dates)).catch(() => []);
   useEffect(() => {
@@ -107,7 +109,15 @@ export default function AttRegister({ people: master, depts, name, onSavePeople 
   const dayRows = (DR?.rows || []).filter((r) => (!fd || (r.bd || '-') === fd) && match(r.code, r.name)
     && (!stF || (stF === 'pres' ? r.pay > 0 : stF === 'abs' ? r.st === 'A-A' : stF === 'ot' ? r.ot > 0 : stF === 'none' ? !r.st : stF === 'np' ? !r.bd : true)))
     .sort((a, b) => ix(a.bd) - ix(b.bd) || String(a.name).localeCompare(String(b.name)));
-  const dayDepts = DR ? [...DR.D.entries()].sort((a, b) => ix(a[0]) - ix(b[0])) : [];
+  // 26-12-2026 (plant: "on roll, present, absent kya hai — plan ke according"): every department of the plan, with its plan beside the day
+  const inList = useMemo(() => { const m = {}; for (const p of Object.values(master || {})) if (p.act !== false && p.bd) m[p.bd] = (m[p.bd] || 0) + 1; return m; }, [master]);
+  const planOf = useMemo(() => { const m = {}; for (const d of depts) { const pd = (plan?.depts || []).find((x) => x.id === d.id); const c = pd ? deptCalc(pd, plan) : null;
+    m[d.id] = { q: c ? c.hc : (d.qty || []).reduce((a, v) => a + (Number(v) || 0), 0), ot: pd ? (pd.cols || []).reduce((a, x) => a + (Number(x.qty) || 0) * (Number(x.ot) || 0), 0) : null, rs: c ? c.wageDay + c.otDay : null }; } return m; }, [depts, plan]);
+  const Z = { n: 0, pres: 0, abs: 0, off: 0, pay: 0, normal: 0, ot: 0, otP: 0, wage: 0, otRs: 0, total: 0 };
+  const dayDepts = DR ? [...depts.map((d) => [d.id, DR.D.get(d.id) || Z]), ...[...DR.D.entries()].filter(([k]) => !depts.some((d) => d.id === k))] : [];
+  const PT = Object.values(planOf).reduce((a, p) => ({ q: a.q + p.q, ot: a.ot + (p.ot || 0), rs: a.rs + (p.rs || 0) }), { q: 0, ot: 0, rs: 0 });
+  const workDay = DR ? DR.T.pres >= 0.3 * PT.q : false;   // a Sunday / holiday has no plan
+  const gap = (v) => (Math.abs(v) < 0.5 ? '0' : `${v > 0 ? '+' : '−'}${nf0(Math.abs(v))}`);
 
   const edit = (code, patch) => { setDraft(setCell(persons, code, date, patch, people)); if (!draft) { setWhy('edit'); setInfo(null); } };
   const nEdits = useMemo(() => {
@@ -154,7 +164,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople 
     const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
     if (DR) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayDepts.map(([bd, o]) => ({ Department: nm(bd), 'On roll': o.n, Present: o.pres, Absent: o.abs, Off: o.off, 'Paid days': o.pay, 'Normal h': +o.normal.toFixed(1), 'OT h': +o.ot.toFixed(1), 'OT people': o.otP, 'Wage ₹': Math.round(o.wage), 'OT ₹': Math.round(o.otRs), 'Total ₹': Math.round(o.total) }))), `Departments ${dmy(date).slice(0, 5)}`);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayDepts.map(([bd, o]) => ({ Department: nm(bd), Plan: workDay ? planOf[bd]?.q ?? '' : '', 'On roll': o.n, Present: o.pres, Absent: o.abs, Off: o.off, 'Paid days': o.pay, 'Normal h': +o.normal.toFixed(1), 'OT h': +o.ot.toFixed(1), 'OT people': o.otP, 'Wage ₹': Math.round(o.wage), 'OT ₹': Math.round(o.otRs), 'Total ₹': Math.round(o.total), 'Budget ₹': workDay && planOf[bd]?.rs != null ? Math.round(planOf[bd].rs) : '' }))), `Departments ${dmy(date).slice(0, 5)}`);
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayRows.map((r) => ({ PAYCODE: r.code, Name: r.name, Department: nm(r.bd), Category: r.cat, Shift: r.v?.[0] || '', In: r.v?.[1] || '', Out: r.v?.[2] || '', Worked: r.v?.[3] || '', Status: r.st, 'Normal h': r.normal, 'OT h': r.ot, 'Wage ₹': Math.round(r.wage), 'OT ₹': Math.round(r.otRs), 'Total ₹': Math.round(r.total) }))), `Register ${dmy(date).slice(0, 5)}`);
     }
     const M = MD || monthByDept(persons, dataDays, people, rateFor);
@@ -289,22 +299,23 @@ export default function AttRegister({ people: master, depts, name, onSavePeople 
             <div className="text-fs-12 text-slate-500">Normal hours = paid day × {SHIFT_HRS} h · paid day: P 1, ½ day ½, punch missing 1 · ₹ = the budget rate of the person's department that day</div>
           </div>
           <div className="mb-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
-            <Tile l="On roll" v={nf0(DR.T.n)} /><Tile l="Present" v={nf0(DR.T.pres)} tone="#166534" /><Tile l="Absent" v={nf0(DR.T.abs)} tone="#991B1B" />
-            <Tile l="Normal h" v={nf1(DR.T.normal)} /><Tile l="OT h" v={nf1(DR.T.ot)} tone="#B45309" /><Tile l="Wage ₹" v={rs(DR.T.wage)} /><Tile l="OT ₹" v={rs(DR.T.otRs)} /><Tile l="Total ₹" v={rs(DR.T.total)} />
+            <Tile l="Plan people" v={workDay ? nf0(PT.q) : '—'} /><Tile l="Present" v={nf0(DR.T.pres)} tone="#166534" /><Tile l="Present vs plan" v={workDay ? gap(DR.T.pres - PT.q) : '—'} tone={DR.T.pres > PT.q ? '#7C3AED' : '#B45309'} /><Tile l="Absent" v={nf0(DR.T.abs)} tone="#991B1B" /><Tile l="On roll (in the sheet)" v={nf0(DR.T.n)} />
+            <Tile l="OT h / plan" v={`${nf0(DR.T.ot)}${workDay && plan ? ` / ${nf0(PT.ot)}` : ''}`} tone={workDay && plan && DR.T.ot > PT.ot ? '#B91C1C' : '#B45309'} /><Tile l="Cost ₹" v={rs(DR.T.total)} /><Tile l="Budget of the day ₹" v={workDay && plan ? rs(PT.rs) : '—'} /><Tile l="Over / under ₹" v={workDay && plan ? gap(DR.T.total - PT.rs) : '—'} tone={DR.T.total > PT.rs ? '#B91C1C' : '#15803D'} />
           </div>
           <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13" data-testid="ar-day-dept">
-            <thead><tr>{['Department', 'On roll', 'Present', 'Absent', 'Off', 'Normal h', 'OT h', 'OT people', 'Wage ₹', 'OT ₹', 'Total ₹'].map((h, i) => <th key={h} className={`${th} ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
-            <tbody>{dayDepts.map(([bd, o]) => (
-              <tr key={bd || '-'} onClick={() => setFd(fd === (bd || '-') ? '' : (bd || '-'))} style={{ cursor: 'pointer', background: fd === (bd || '-') ? '#EEF2FF' : undefined }} className={`border-b border-slate-100 hover:bg-slate-50 ${bd ? '' : 'text-red-700'}`}>
-                <td className="lp-nopill px-2 py-1.5 font-semibold">{nm(bd)}</td>{[o.n, o.pres, o.abs, o.off].map((v, i) => <td key={i} className="px-2 py-1.5 text-right font-mono">{nf0(v)}</td>)}
-                <td className="px-2 py-1.5 text-right font-mono">{nf1(o.normal)}</td><td className="px-2 py-1.5 text-right font-mono font-bold">{nf1(o.ot)}</td><td className="px-2 py-1.5 text-right font-mono">{o.otP}</td>
-                <td className="px-2 py-1.5 text-right font-mono">{rs(o.wage)}</td><td className="px-2 py-1.5 text-right font-mono">{rs(o.otRs)}</td><td className="px-2 py-1.5 text-right font-mono font-extrabold">{rs(o.total)}</td>
-              </tr>))}
-              <tr className="font-extrabold" style={{ background: '#F8FAFC' }}><td className="px-2 py-1.5">Total</td>{[DR.T.n, DR.T.pres, DR.T.abs, DR.T.off].map((v, i) => <td key={i} className="px-2 py-1.5 text-right font-mono">{nf0(v)}</td>)}
-                <td className="px-2 py-1.5 text-right font-mono">{nf1(DR.T.normal)}</td><td className="px-2 py-1.5 text-right font-mono">{nf1(DR.T.ot)}</td><td className="px-2 py-1.5 text-right font-mono">{DR.T.otP}</td>
-                <td className="px-2 py-1.5 text-right font-mono">{rs(DR.T.wage)}</td><td className="px-2 py-1.5 text-right font-mono">{rs(DR.T.otRs)}</td><td className="px-2 py-1.5 text-right font-mono">{rs(DR.T.total)}</td></tr>
+            <thead><tr>{[['Department', ''], ['Plan', 'People of the budget plan'], ['In list', 'People of the department in the people list'], ['On roll', 'Marked in the attendance sheet on this day'], ['Present', 'Came: P, half day, punch missing'], ['vs plan', 'Present − plan'], ['Absent', ''], ['Off', 'Weekly off'], ['Normal h', ''], ['OT h', ''], ['OT plan', ''], ['Wage ₹', ''], ['OT ₹', ''], ['Total ₹', ''], ['Budget ₹', 'Budget of one working day'], ['Over / under ₹', '']].map(([h, tip], i) => <th key={h} title={tip} className={`${th} ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+            <tbody>{[...dayDepts, ['=', DR.T]].map(([bd, o]) => { const all1 = bd === '='; const p = all1 ? PT : planOf[bd]; const w = workDay && p; const dv = w ? o.pres - p.q : null; const dr = w && plan ? o.total - p.rs : null; const N = 'px-2 py-1.5 text-right font-mono'; return (
+              <tr key={bd || '-'} onClick={() => !all1 && setFd(fd === (bd || '-') ? '' : (bd || '-'))} style={{ cursor: all1 ? 'default' : 'pointer', background: all1 ? '#E8EEF7' : fd === (bd || '-') ? '#EEF2FF' : undefined }} className={`border-b border-slate-100 ${all1 ? 'font-extrabold' : 'hover:bg-slate-50'} ${bd ? '' : 'text-red-700'}`}>
+                <td className="lp-nopill px-2 py-1.5 font-semibold">{all1 ? 'Total' : nm(bd)}</td>
+                <td className={N}>{w ? nf0(p.q) : '—'}</td><td className={`${N} text-slate-500`}>{all1 ? nf0(Object.values(inList).reduce((a, v) => a + v, 0)) : nf0(inList[bd])}</td><td className={N}>{nf0(o.n)}</td><td className={`${N} font-bold`} style={{ color: '#166534' }}>{nf0(o.pres)}</td>
+                <td className={`${N} font-bold`} style={{ color: dv == null || !dv ? '#64748B' : dv > 0 ? '#7C3AED' : '#B45309' }}>{dv == null ? '—' : gap(dv)}</td>
+                <td className={N} style={{ color: o.abs ? '#991B1B' : '#94A3B8' }}>{nf0(o.abs)}</td><td className={`${N} text-slate-500`}>{nf0(o.off)}</td><td className={N}>{nf1(o.normal)}</td>
+                <td className={`${N} font-bold`} style={{ color: w && p.ot != null && o.ot > p.ot ? '#B91C1C' : undefined }}>{nf1(o.ot)}</td><td className={`${N} text-slate-500`}>{w && p.ot != null ? nf0(p.ot) : '—'}</td>
+                <td className={N}>{rs(o.wage)}</td><td className={N}>{rs(o.otRs)}</td><td className={`${N} font-extrabold`}>{rs(o.total)}</td><td className={`${N} text-slate-600`}>{w && plan ? rs(p.rs) : '—'}</td>
+                <td className={`${N} font-extrabold`} style={{ color: dr == null ? '#94A3B8' : dr > 0 ? '#B91C1C' : '#15803D' }}>{dr == null ? '—' : gap(dr)}</td>
+              </tr>); })}
             </tbody>
-          </table><div className="mt-1 text-fs-11 text-slate-500">Click a department to see only its people below.</div></div>
+          </table><div className="mt-1 text-fs-11 text-slate-500">Plan = budget plan of a working day · On roll = marked in the sheet that day · Present = came (punch missing counts) · a Sunday / holiday has no plan. Click a department to see its people below.</div></div>
         </section>
 
         <section className={card}>

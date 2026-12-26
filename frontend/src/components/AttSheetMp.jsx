@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
-import { attVsBudget, unpackPersons, sheetView } from '../utils/attendance';
+import { attVsBudget, attOfPersons, placePersons, unpackPersons, sheetView } from '../utils/attendance';
 import { planFor } from './useBudgetAtt';
 import { rulesAtt, SHIFT_SEED } from '../utils/shiftRules';
 
@@ -23,9 +23,11 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
   const [shifts, setShifts] = useState(SHIFT_SEED);
   const [data, setData] = useState(undefined);   // [{ month, att, persons }]
   const [src, setSrc] = useState('rules');
+  const [ppl, setPpl] = useState(null);   // the people list: every person in its own department (26-12-2026)
   const months = useMemo(() => monthsOf(from, to), [from, to]);
   useEffect(() => {
     api.budget().then((j) => setDoc(j.doc || { months: {} })).catch(() => setDoc({ months: {} }));
+    api.budgetPeople().then((j) => setPpl(j?.people || {})).catch(() => setPpl({}));
     api.budgetRules().then((j) => { if (j?.rules?.shifts?.length) setShifts(j.rules.shifts); }).catch(() => {});
   }, []);
   useEffect(() => {
@@ -37,21 +39,22 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
   }, [months.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const M = useMemo(() => {
-    if (!data || !doc) return null;
+    if (!data || !doc || !ppl) return null;
+    const plan = planFor(doc, to.slice(0, 7));
     if (!data.length) return { none: true };
     const merge = (useRules) => {
       const groups = {}; const dates = new Set(); let people = 0;
       for (const x of data) {
-        const RA = useRules && x.persons.length ? rulesAtt(x.att, x.persons, shifts) : null;
-        const att = RA ? RA.att : x.att; people = Math.max(people, att.people || 0);
+        const ps = x.persons.length ? placePersons(x.persons, ppl, plan) : [];
+        const RA = useRules && ps.length ? rulesAtt(x.att, ps, shifts) : null;
+        const att = RA ? RA.att : ps.length ? attOfPersons(x.att, ps) : x.att; people = Math.max(people, att.people || 0);
         for (const [k, g] of Object.entries(att.groups)) {
           const G = groups[k] || (groups[k] = { ...g, days: {} }); G.heads = Math.max(G.heads, g.heads);
           for (const [d, v] of Object.entries(g.days)) if (d >= from && d <= to) { G.days[d] = v; dates.add(d); }
         }
       }
-      return { month: to.slice(0, 7), people, groups, dates: [...dates].sort() };
+      return { month: to.slice(0, 7), people, groups, dates: [...dates].sort(), placed: data.some((x) => x.persons.length) };
     };
-    const plan = planFor(doc, to.slice(0, 7));
     const hasP = data.some((x) => x.persons.length);
     const A = merge(src === 'rules' && hasP);
     if (!A.dates.length) return { none: true, empty: true };
@@ -70,7 +73,7 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
       return { ...d, otPct: d.p ? (d.ot / (d.p * hrs)) * 100 : null, absPct: d.work && d.p + wa ? (wa / (d.p + wa)) * 100 : null };
     });
     return { R, rows: rows.sort((x, y) => (isOt ? y.a.ot - x.a.ot : y.absPct - x.absPct)), T, days, WD: R.workDays.length, plan, hasP, people: A.people, from: A.dates[0], to: A.dates[A.dates.length - 1] };
-  }, [data, doc, shifts, src, from, to, isOt]);
+  }, [data, doc, ppl, shifts, src, from, to, isOt]);
 
   const tone = (v) => (v == null || target == null ? NAVY : v <= target ? GREEN : v <= target * 1.5 ? AMBER : RED);
   const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
@@ -84,7 +87,7 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
     </div>
   );
   if (!M) return <section className={card}>{head}<div className="p-2 text-fs-13 text-slate-500">Reading the attendance sheet…</div></section>;
-  if (M.none) return <section className={card}>{head}<div className="p-2 text-fs-13 text-slate-500">No attendance sheet for {from} – {to}. Upload it in Budget › Budget vs actual.</div></section>;
+  if (M.none) return <section className={card}>{head}<div className="p-2 text-fs-13 text-slate-500">No attendance sheet for {from} – {to}. Upload it in Budget › Attendance & people.</div></section>;
   const T = M.T; const maxDay = Math.max(target || 0, ...M.days.filter((d) => d.work).map((d) => (isOt ? d.otPct : d.absPct) || 0), 1);   // off days (all hours OT) stay off the scale
 
   const tiles = isOt ? [
@@ -122,7 +125,7 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
             const v = r.inBudget && r.bOtRs != null ? r.a.otRs - r.bOtRs : null;
             return (
               <tr key={r.key} style={{ background: i % 2 ? '#FAFBFC' : '#fff', borderTop: '1px solid #EEF2F7' }}>
-                <td className="px-2 py-1.5"><b style={{ color: NAVY }}>{r.name}</b>{!r.inBudget && <span className="ml-1 text-fs-11 text-slate-500">(not in the budget)</span>}</td>
+                <td className="px-2 py-1.5"><b className="lp-nopill" style={{ color: NAVY }}>{r.name}</b>{!r.inBudget && <span className="ml-1 text-fs-11 text-slate-500">(not in the budget)</span>}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums">{i0(r.heads)}</td>
                 {isOt ? <>
                   <td className="px-2 py-1.5 text-right tabular-nums">{f1(r.avgP)}</td>

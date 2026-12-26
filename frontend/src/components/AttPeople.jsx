@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, X } from 'lucide-react';
 import { api } from '../api';
 import { openPage } from './useBudgetAtt';
@@ -29,13 +30,13 @@ function Chip({ s, title, size = 20, muted = false }) {
 
 /** the punch card of one person */
 function PunchCard({ p, S, dates, workSet, onClose }) {
-  return (
-    <div role="dialog" aria-label={`Punches of ${p.n}`} className="fixed inset-0 flex items-start justify-center overflow-y-auto p-4" style={{ background: 'rgba(15,23,42,.45)', zIndex: 60 }} onClick={onClose}>
+  return createPortal(
+    <div role="dialog" aria-label={`Punches of ${p.n}`} className="fixed inset-0 flex items-start justify-center overflow-y-auto p-4" style={{ background: 'rgba(15,23,42,.45)', zIndex: 1000 }} onClick={onClose}>
       <div className="w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()} data-testid="att-punchcard">
         <div className="flex items-start gap-3 px-4 py-3 text-white" style={{ background: 'linear-gradient(120deg,#0B2545,#1F4E8C)' }}>
           <div className="min-w-0 flex-1">
             <div className="text-fs-18 font-extrabold">{p.n} <span className="text-fs-13 font-bold" style={{ opacity: 0.8 }}>· {p.c}</span></div>
-            <div className="text-fs-12" style={{ opacity: 0.9 }}>{p.s} ({p.d}) · {p.g} · {p.k} → {p.cat} · {p.co}{p.j ? ` · joined ${p.j}` : ''}</div>
+            <div className="text-fs-12" style={{ opacity: 0.9 }}>{p.dn || `${p.s} (${p.d})`}{p.hr ? ` · HR ${p.hr}` : ''} · {p.g} · {p.k} → {p.cat} · {p.co}{p.j ? ` · joined ${p.j}` : ''}</div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1" style={{ background: 'rgba(255,255,255,.15)' }}><X size={18} /></button>
         </div>
@@ -69,7 +70,7 @@ function PunchCard({ p, S, dates, workSet, onClose }) {
           <div className="mt-2 text-fs-11 text-slate-500">₹ a day = pay of the day (P-P 1, half day ½, MIS 1) × day wage ₹{i0(S.dayWage)} ({p.cat}) + OT h × ₹{f1(S.otHr)} an OT hour · amber hours = present, less than 8 h · grey row = not a working day</div>
         </div>
       </div>
-    </div>
+    </div>, document.body
   );
 }
 
@@ -100,14 +101,14 @@ export function AttPeople({ month, draftPersons, R, plan }) {
     <div className="flex flex-col items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-6 text-center text-amber-900" data-testid="att-nopunch">
       <b className="text-fs-16">Punches of every person are not kept for this month yet</b>
       <span className="text-fs-13">{err || 'This month\'s sheet was uploaded before the punches were kept. Upload the same attendance sheet once more — every person, every day\'s IN / OUT / status / OT then shows here.'}</span>
-      <button type="button" onClick={() => openPage('bdlive')} className="mt-1 rounded-lg px-4 py-2 text-fs-14 font-bold text-white" style={{ background: NAVY }}>Upload the attendance sheet</button>
+      <button type="button" onClick={() => openPage('bdentry')} className="mt-1 rounded-lg px-4 py-2 text-fs-14 font-bold text-white" style={{ background: NAVY }}>Upload the attendance sheet</button>
     </div>);
   const ql = q.trim().toLowerCase();
   const pass = (o) => (!ql || o.p.n.toLowerCase().includes(ql) || o.p.c.toLowerCase().includes(ql))
     && (!dept || o.row === dept)
     && (flt === 'all' || (flt === 'abs' && o.p.x[last]?.[4] === 'A-A') || (flt === 'mis' && o.S.mis > 0) || (flt === 'high' && o.S.absPct > 20) || (flt === 'ot' && o.S.ot >= 40) || (flt === 'zero' && o.S.p === 0));
   const shown = P.filter(pass);
-  const groups = R.rows.map((r) => ({ key: r.key, name: r.name, list: shown.filter((o) => o.row === r.key) })).filter((g) => g.list.length);
+  const groups = [...R.rows].sort((a, b) => (a.sl || 0) - (b.sl || 0)).map((r) => ({ key: r.key, name: r.name, list: shown.filter((o) => o.row === r.key) })).filter((g) => g.list.length);
   const expandAll = !!ql || flt !== 'all' || !!dept;
   const flip = (k) => setOpenG((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const cnt = (f) => P.filter(f).length;
@@ -143,7 +144,7 @@ export function AttPeople({ month, draftPersons, R, plan }) {
           <div key={g.key} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <button type="button" onClick={() => flip(g.key)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left" style={{ background: on ? 'linear-gradient(90deg,#EEF4FC,#fff)' : '#fff', borderLeft: `4px solid ${NAVY}` }} aria-expanded={on}>
               <span className="text-fs-12" style={{ color: NAVY }}>{on ? '▾' : '▸'}</span>
-              <b className="text-fs-14" style={{ color: NAVY }}>{g.name}</b>
+              <b className="lp-nopill text-fs-14" style={{ color: NAVY }}>{g.name}</b>
               <span className="rounded-full px-2 text-fs-12 font-bold" style={{ background: '#E2E8F0', color: '#334155' }}>{g.list.length} people</span>
               <span className="text-fs-12 font-semibold" style={{ color: GREEN }}>{pr} present on {dmy(last)}</span>
               {ab > 0 && <span className="text-fs-12 font-semibold" style={{ color: RED }}>{ab} absent</span>}

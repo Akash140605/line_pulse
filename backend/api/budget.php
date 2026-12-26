@@ -9,7 +9,16 @@
  * GET                                   → { ok, doc: { months: { 'YYYY-MM': {...} }, log: [...] } }   (admin / page bdlive)
  * GET ?depts=YYYY-MM                    → { ok, month, depts: [{ id, name, plant, cats }] }   (no money; page bdentry)
  * GET ?entries=1&from&to                → { ok, entries: { 'date|dept': { date, dept, deptName, rows: [{ cat, qty, start, end }], note, by, at } } }
- * POST { action: 'entry', date, dept, deptName, rows, note }  → a department's manpower of a day (supervisor; store 'budget_daily')
+ * 26-12-2026 — the department flow (lib/deptflow.php): the sheet is uploaded in one place, a department sees its own people
+ * GET ?my=1                             → { ok, mgr, depts: [ids], waiting }   what this login looks after (any login)
+ * GET ?mine=YYYY-MM                     → { ok, dates, people, reqs, checks, depts, at }   its people and their days (no money)
+ * GET ?flow=1                           → { ok, reqs, checks }   every transfer and checked day (admin / budget login)
+ * GET ?access=1                         → { ok, users }   departments of the logins (admin)
+ * POST { action: 'access', user, depts }                  → the departments of a login (admin)
+ * POST { action: 'treq', codes, to, date, why }           → ask for a transfer (moved when the other department receives it; at once only by one login of both)
+ * POST { action: 'tdo', id, do: accept|reject|cancel }    → answer it
+ * POST { action: 'check', date, dept, on, note }          → the department checked its day (note: what is wrong)
+ * POST { action: 'entry' }              → closed since 26-12-2026 (the daily manpower entry)
  * POST { action: 'save', month, data }   → keep one month (whole month replaced)
  * POST { action: 'delete', month }       → remove one month
  * GET ?att=YYYY-MM                      → { ok, att }   the attendance sheet of the month as head counts (page bdlive)
@@ -30,6 +39,7 @@ require_once __DIR__ . '/../lib/auth.php';
 $me = auth_guard('view', true);
 require_once __DIR__ . '/../lib/store.php';
 require_once __DIR__ . '/../lib/clock.php';
+require_once __DIR__ . '/../lib/deptflow.php';
 
 $body = store_begin();
 header('Content-Type: application/json; charset=utf-8');
@@ -45,8 +55,34 @@ $isAdmin = $role === 'admin' || PHP_SAPI === 'cli';
 $canPlan = $isAdmin || ($role === 'management' && in_array('budget', $pages, true));
 $canLive = $canPlan || ($role === 'management' && in_array('bdlive', $pages, true));
 $canEntry = $isAdmin || ($role === 'management' && (in_array('bdentry', $pages, true) || in_array('bdlive', $pages, true)));
+$isMgr = $isAdmin || $canLive;   // 26-12-2026: sees every department and uploads the sheet
+$myDepts = $role === 'management' ? df_depts(store_read('budget_access'), (string)($me['user'] ?? '')) : [];
 $ymd = '/^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/';
 if ($body === null) {
+    if (isset($_GET['my'])) {   // 26-12-2026: does this login look after departments (its menu asks)
+        $n = 0;
+        if ($isMgr || $myDepts) foreach ((array)(store_read('budget_flow')['req'] ?? []) as $r) if (is_array($r) && df_may($r, 'accept', $isMgr ? null : $myDepts)) $n++;
+        echo json_encode(['ok' => true, 'mgr' => $isMgr, 'admin' => $isAdmin, 'depts' => $myDepts, 'waiting' => $n], JSON_UNESCAPED_UNICODE); exit;
+    }
+    if (isset($_GET['mine'])) {   // 26-12-2026: the people of its departments and their days
+        if (!$myDepts) store_fail(403, 'No department is given to this login. The admin gives it in Attendance & people → Users & departments.');
+        $m = (string)$_GET['mine'];
+        if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $m)) store_fail(400, 'mine must be YYYY-MM');
+        $a = store_read('budget_attp_' . str_replace('-', '', $m)); $dates = array_values(array_map('strval', (array)($a['dates'] ?? [])));
+        $f = store_read('budget_flow');
+        $ck = array_filter((array)($f['checks'] ?? []), fn($k) => substr((string)$k, 0, 7) === $m && in_array(substr((string)$k, 11), $myDepts, true), ARRAY_FILTER_USE_KEY);
+        echo json_encode(['ok' => true, 'depts' => $myDepts, 'dates' => $dates, 'at' => $a['at'] ?? null, 'people' => df_people((array)(store_read('budget_people')['people'] ?? []), (array)($a['rows'] ?? []), $dates, $myDepts, substr(ems_now(), 0, 10)),
+            'reqs' => df_reqs((array)($f['req'] ?? []), $myDepts), 'checks' => (object)$ck], JSON_UNESCAPED_UNICODE); exit;
+    }
+    if (isset($_GET['flow'])) {
+        if (!$isMgr) store_fail(403, 'Only the admin or the budget login sees every department.');
+        $f = store_read('budget_flow');
+        echo json_encode(['ok' => true, 'reqs' => df_reqs((array)($f['req'] ?? []), null), 'checks' => (object)($f['checks'] ?? [])], JSON_UNESCAPED_UNICODE); exit;
+    }
+    if (isset($_GET['access'])) {
+        if (!$isAdmin) store_fail(403, 'Only the admin sees the departments of the logins.');
+        echo json_encode(['ok' => true, 'users' => (object)(store_read('budget_access')['users'] ?? [])], JSON_UNESCAPED_UNICODE); exit;
+    }
     if (isset($_GET['entries'])) {   // the daily manpower entries of a period
         if (!$canEntry) store_fail(403, 'This login cannot see the manpower entries.');
         $from = (string)($_GET['from'] ?? ''); $to = (string)($_GET['to'] ?? '');
@@ -56,7 +92,7 @@ if ($body === null) {
         echo json_encode(['ok' => true, 'entries' => (object)$out], JSON_UNESCAPED_UNICODE); exit;
     }
     if (isset($_GET['depts'])) {   // the departments of the month in force (names and categories, no money) — for the entry page
-        if (!$canEntry) store_fail(403, 'This login cannot see the departments.');
+        if (!$canEntry && !$myDepts) store_fail(403, 'This login cannot see the departments.');
         $m = (string)$_GET['depts'];
         $months = (array)(store_read('budget')['months'] ?? []);
         ksort($months);
@@ -68,7 +104,7 @@ if ($body === null) {
         echo json_encode(['ok' => true, 'month' => $pick['month'] ?? null, 'depts' => $d], JSON_UNESCAPED_UNICODE); exit;
     }
     if (isset($_GET['people'])) {   // 24-12-2026: the people of every budget department (names, no money)
-        if (!$canEntry && !$canLive) store_fail(403, 'This login cannot see the department people.');
+        if (!$isMgr) store_fail(403, 'This login sees only the people of its own departments.');   // 26-12-2026
         $pp = store_read('budget_people');
         echo json_encode(['ok' => true, 'people' => (object)($pp['people'] ?? []), 'log' => array_slice((array)($pp['log'] ?? []), -30), 'at' => $pp['at'] ?? null], JSON_UNESCAPED_UNICODE); exit;
     }
@@ -98,35 +134,105 @@ if ($body === null) {
 $who = (string)($me['user'] ?? 'admin');
 $now = ems_now();
 $act0 = (string)($body['action'] ?? '');
-if ($act0 === 'entry') {   // one department's manpower of one day (supervisor) — replaces that day's entry of the department
-    if (!$canEntry || $role === 'tv' || $role === 'view') store_fail(403, 'This login cannot write the manpower entry.');
-    $date = (string)($body['date'] ?? '');
-    if (!preg_match($ymd, $date)) store_fail(400, 'Date needed');
-    if ($date > substr($now, 0, 10)) store_fail(400, 'A day to come cannot be written.');
-    $dept = (string)($body['dept'] ?? '');
-    if (!preg_match('/^[A-Za-z0-9_-]{1,30}$/', $dept)) store_fail(400, 'Department needed');
-    $tm = fn($v) => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string)$v) ? (string)$v : '';
-    $rows = [];
-    foreach (array_slice((array)($body['rows'] ?? []), 0, 40) as $r) {
-        if (!is_array($r)) continue;
-        $q = is_numeric($r['qty'] ?? null) ? max(0, min(2000, (int)$r['qty'])) : 0;
-        $cat = mb_substr(trim((string)($r['cat'] ?? '')), 0, 40);
-        $st = $tm($r['start'] ?? ''); $en = $tm($r['end'] ?? '');
-        if ($q > 0 && ($st === '' || $en === '')) store_fail(400, "Start and end time needed for $cat");
-        if ($q > 0 || $cat !== '') $rows[] = ['cat' => $cat, 'qty' => $q, 'start' => $st, 'end' => $en];
-    }
-    $rec = ['date' => $date, 'dept' => $dept, 'deptName' => mb_substr(trim((string)($body['deptName'] ?? '')), 0, 120), 'rows' => $rows,
-        'note' => mb_substr(trim(str_replace(["\r", "\n"], ' ', (string)($body['note'] ?? ''))), 0, 300), 'by' => (string)($me['display'] ?? $who), 'user' => $who, 'at' => $now];
-    $key = "$date|$dept";
-    $d = store_update('budget_daily', function (array $d) use ($key, $rec, $rows) {
-        $d['entries'] = is_array($d['entries'] ?? null) ? $d['entries'] : [];
-        if ($rows) $d['entries'][$key] = $rec; else unset($d['entries'][$key]);
+if ($act0 === 'entry') store_fail(410, 'The daily manpower entry is closed: the attendance sheet is uploaded in one place (Attendance & people). Reload the page.');   // 26-12-2026
+if ($act0 === 'access') {   // 26-12-2026: which departments a login looks after (admin)
+    if (!$isAdmin) store_fail(403, 'Only the admin gives departments to a login.');
+    $u = trim((string)($body['user'] ?? ''));
+    if ($u === '' || mb_strlen($u) > 60 || preg_match('/[\x00-\x1F<>]/u', $u)) store_fail(400, 'Login needed');
+    $ds = df_ids($body['depts'] ?? []);
+    $d = store_update('budget_access', function (array $d) use ($u, $ds, $who, $now) {
+        $d['users'] = is_array($d['users'] ?? null) ? $d['users'] : [];
+        if ($ds) $d['users'][$u] = ['depts' => $ds, 'by' => $who, 'at' => $now]; else unset($d['users'][$u]);
+        $d['log'] = array_slice(array_merge((array)($d['log'] ?? []), [['at' => $now, 'by' => $who, 'user' => $u, 'depts' => $ds]]), -200);
         return $d;
     });
-    echo json_encode(['ok' => true, 'entry' => $d['entries'][$key] ?? null], JSON_UNESCAPED_UNICODE); exit;
+    echo json_encode(['ok' => true, 'users' => (object)$d['users']], JSON_UNESCAPED_UNICODE); exit;
+}
+if (in_array($act0, ['treq', 'tdo', 'check'], true)) {   // 26-12-2026: the department flow — a transfer asked for / answered, a day checked
+    if (!$isMgr && !$myDepts) store_fail(403, 'No department is given to this login. The admin gives it in Attendance & people → Users & departments.');
+    $mine = $isMgr ? null : $myDepts;
+    $has = fn(string $b) => $mine === null || in_array($b, $mine, true);
+    $by = (string)($me['display'] ?? $who); $today = substr($now, 0, 10);
+    $cut = fn($v, int $max) => mb_substr(trim(str_replace(["\r", "\n", "\t"], ' ', (string)$v)), 0, $max);
+    if ($act0 === 'check') {
+        $date = (string)($body['date'] ?? ''); $dept = (string)($body['dept'] ?? '');
+        if (!preg_match($ymd, $date) || $date > $today) store_fail(400, 'Day not right');
+        if (!preg_match(DF_ID, $dept) || !$has($dept)) store_fail(403, 'This department is not given to this login.');
+        $on = !empty($body['on']); $note = $cut($body['note'] ?? '', 300);
+        store_update('budget_flow', function (array $d) use ($date, $dept, $on, $note, $by, $who, $now, $today) {
+            $C = is_array($d['checks'] ?? null) ? $d['checks'] : [];
+            $old = date('Y-m-d', strtotime($today . ' -400 days'));
+            $C = array_filter($C, fn($k) => substr((string)$k, 0, 10) >= $old, ARRAY_FILTER_USE_KEY);
+            if ($on) $C["$date|$dept"] = ['by' => $by, 'user' => $who, 'at' => $now, 'note' => $note]; else unset($C["$date|$dept"]);
+            $d['checks'] = $C; return $d;
+        });
+    } elseif ($act0 === 'treq') {
+        $to = (string)($body['to'] ?? ''); $date = (string)($body['date'] ?? $today); $why = $cut($body['why'] ?? '', 120);
+        $codes = array_values(array_unique(array_filter(array_map('strval', array_slice((array)($body['codes'] ?? []), 0, 500)), fn($c) => (bool)preg_match('/^[A-Za-z0-9_.\/-]{1,30}$/', $c))));
+        if (!$codes || !preg_match(DF_ID, $to)) store_fail(400, 'People and the new department are needed');
+        if (!preg_match($ymd, $date) || $date > $today || $date < date('Y-m-d', strtotime($today . ' -31 days'))) store_fail(400, 'The date must be today or in the last 31 days');
+        $P = (array)(store_read('budget_people')['people'] ?? []); $byFrom = [];
+        foreach ($codes as $c) {
+            $p = $P[$c] ?? null;
+            if (!is_array($p) || ($p['act'] ?? true) === false) store_fail(400, "$c is not in the people list");
+            $f = (string)($p['bd'] ?? '');
+            if (!$has($f)) store_fail(403, "$c is not in a department of this login.");
+            if ($f === $to) store_fail(400, "$c is already in that department");
+            $byFrom[$f][] = $c;
+        }
+        // 26-12-2026 (plant: "jis department me jayega wahan receive bhi karna padega"): every transfer is received by the other
+        // department — also one the admin / budget login makes; only a login that looks after both moves at once
+        if ($mine !== null && $has($to)) {
+            store_update('budget_people', function (array $d) use ($codes, $to, $date, $why, $by, $who, $now) {
+                [$d['people'], $done] = df_move((array)($d['people'] ?? []), $codes, null, $to, $date, $why, $by, $now);
+                $d['at'] = $now;
+                $d['log'] = array_slice(array_merge((array)($d['log'] ?? []), [['at' => $now, 'by' => $by, 'user' => $who, 'what' => 'transfer ' . count($done) . ' → ' . $to . ($why !== '' ? " ($why)" : ''), 'n' => count($done), 'new' => 0]]), -200);
+                return $d;
+            });
+        } else {
+            try {
+                store_update('budget_flow', function (array $d) use ($byFrom, $P, $to, $date, $why, $by, $who, $now) {
+                    $R = is_array($d['req'] ?? null) ? $d['req'] : [];
+                    foreach ($R as $r) if (($r['status'] ?? '') === 'wait') foreach ($byFrom as $cs) if ($x = array_intersect($cs, (array)($r['codes'] ?? []))) throw new InvalidArgumentException(reset($x) . ' already has a transfer waiting');
+                    foreach ($byFrom as $f => $cs) {
+                        $id = bin2hex(random_bytes(6));
+                        $R[$id] = ['id' => $id, 'codes' => $cs, 'names' => array_map(fn($c) => (string)($P[$c]['name'] ?? ''), $cs), 'from' => (string)$f, 'to' => $to, 'date' => $date, 'why' => $why, 'by' => $by, 'user' => $who, 'at' => $now, 'status' => 'wait'];
+                    }
+                    if (count($R) > DF_REQ_MAX) { uasort($R, fn($a, $b) => strcmp((string)$a['at'], (string)$b['at'])); $R = array_slice($R, -DF_REQ_MAX, null, true); }
+                    $d['req'] = $R; return $d;
+                });
+            } catch (InvalidArgumentException $e) { store_fail(400, $e->getMessage()); }
+        }
+    } else {   // tdo: accept · reject · cancel
+        $id = (string)($body['id'] ?? ''); $do = (string)($body['do'] ?? ''); $note = $cut($body['note'] ?? '', 120);
+        if (!in_array($do, ['accept', 'reject', 'cancel'], true)) store_fail(400, 'accept, reject or cancel');
+        $R = null;
+        $setSt = function (string $st, int $n = 0) use ($id, $do, $mine, $by, $who, $now, $note, &$R) {
+            store_update('budget_flow', function (array $d) use ($id, $do, $mine, $by, $who, $now, $note, $st, $n, &$R) {
+                $r = $d['req'][$id] ?? null;
+                if ($st !== 'wait' && $n === 0 && (!is_array($r) || !df_may($r, $do, $mine))) throw new InvalidArgumentException('This transfer is already answered, or it is not for this login. Reload.');
+                $R = $r;
+                $d['req'][$id] = $st === 'wait' ? array_diff_key(array_merge($r, ['status' => 'wait']), ['doneBy' => 1, 'doneAt' => 1, 'note' => 1]) : array_merge($r, ['status' => $st, 'doneBy' => $by, 'doneUser' => $who, 'doneAt' => $now, 'note' => $note] + ($n ? ['moved' => $n] : []));
+                return $d;
+            });
+        };
+        try { $setSt(['accept' => 'done', 'reject' => 'no', 'cancel' => 'off'][$do]); }   // taken first, so two answers at once cannot both count
+        catch (InvalidArgumentException $e) { store_fail(409, $e->getMessage()); }
+        if ($do === 'accept') {
+            try {
+                store_update('budget_people', function (array $d) use ($R, $by, $who, $now) {
+                    [$d['people'], $done] = df_move((array)($d['people'] ?? []), (array)$R['codes'], (string)$R['from'], (string)$R['to'], (string)$R['date'], (string)$R['why'], $R['by'] . ' → ' . $by, $now);
+                    $d['at'] = $now;
+                    $d['log'] = array_slice(array_merge((array)($d['log'] ?? []), [['at' => $now, 'by' => $by, 'user' => $who, 'what' => 'transfer accepted: ' . count($done) . ' ' . $R['from'] . ' → ' . $R['to'], 'n' => count($done), 'new' => 0]]), -200);
+                    return $d;
+                });
+            } catch (Throwable $e) { $setSt('wait'); throw $e; }
+        }
+    }
+    echo json_encode(['ok' => true, 'reqs' => df_reqs((array)(store_read('budget_flow')['req'] ?? []), $mine)], JSON_UNESCAPED_UNICODE); exit;
 }
 if ($act0 === 'people') {   // 24-12-2026: keep / change the people of the departments (import of a sheet, a hand change)
-    if ((!$canEntry && !$canLive) || $role === 'tv' || $role === 'view') store_fail(403, 'This login cannot change the department people.');
+    if (!$isMgr) store_fail(403, 'This login cannot change the department people.');
     $cut = fn($v, int $max) => mb_substr(trim(str_replace(["\r", "\n", "\t"], ' ', (string)$v)), 0, $max);
     $set = (array)($body['set'] ?? []);
     if (count($set) > 5000) store_fail(400, 'Too many people in one save (5000 at most).');

@@ -50,7 +50,7 @@ function ShiftLine({ s, lateCut, lateEx, punch }) {
 }
 
 export default function BudgetRulesPage() {
-  const D = useBudgetAtt({ withPersons: true });
+  const D = useBudgetAtt();
   const me = useAuth() || {};
   const canSave = me.role === 'admin' || (me.role === 'management' && (me.pages || []).includes('budget'));
   const [saved, setSaved] = useState(undefined);

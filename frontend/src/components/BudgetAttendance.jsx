@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
-import { parseMuster, attVsBudget, packPersons, unpackPersons } from '../utils/attendance';
+import { parseMuster, attVsBudget, attOfPersons, placePersons, packPersons, unpackPersons } from '../utils/attendance';
 import { rulesAtt, SHIFT_SEED } from '../utils/shiftRules';
 import { monthLabel, lakh } from '../utils/budget';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
@@ -82,13 +82,14 @@ export function DayChart({ daily, height = 300 }) {
 
 const CAT_COL = { Unskilled: '#1F4E8C', Semiskilled: '#0891B2', Skilled: '#7C3AED', 'Team Lease': '#D97706' };
 
-export default function BudgetAttendance({ month, plan, canUpload = true, onMonth }) {
+export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = true, onMonth }) {
+  const canUpload = false && canUpload0;   // 26-12-2026 (plant: "ek jagah se attendance sheet upload hogi"): only in Attendance & people
   const [att, setAtt] = useState(undefined);   // undefined = loading, null = none
   const [draft, setDraft] = useState(null);    // { att, file } read, not saved yet
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [open, setOpen] = useState(null);
-  const [sort, setSort] = useState('var');
+  const [sort, setSort] = useState('sl');
   const [drag, setDrag] = useState(false);
   const fileRef = useRef(null);
   useEffect(() => { setAtt(undefined); setDraft((d) => (d && d.att.month === month ? d : null)); api.budgetAtt(month).then((j) => setAtt(j?.att || null)).catch((e) => { setAtt(null); setMsg(e.message || String(e)); }); }, [month]);
@@ -101,10 +102,12 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
   const [shifts, setShifts] = useState(SHIFT_SEED);
   useEffect(() => { api.budgetRules().then((j) => { if (j?.rules?.shifts?.length) setShifts(j.rules.shifts); }).catch(() => {}); }, []);
   useEffect(() => { setSavedP(null); api.budgetAttP(month).then((j) => setSavedP(unpackPersons(j.rows, j.dates))).catch(() => setSavedP([])); }, [month, att]);
-  const persons = draft?.att?.persons || savedP;
+  const [people, setPeople] = useState(null);   // 26-12-2026: every person in the department of the people list
+  useEffect(() => { api.budgetPeople().then((j) => setPeople(j?.people || {})).catch(() => setPeople({})); }, []);
+  const persons = useMemo(() => (savedP && people && plan ? placePersons(savedP, people, plan) : null), [savedP, people, plan]);
   const RA = useMemo(() => (shown && persons?.length ? rulesAtt(shown, persons, shifts) : null), [shown, persons, shifts]);
-  const RS = useMemo(() => (shown ? attVsBudget(shown, plan) : null), [shown, plan]);
-  const RR = useMemo(() => (RA ? attVsBudget(RA.att, plan) : null), [RA, plan]);
+  const RS = useMemo(() => (shown && persons ? attVsBudget(persons.length ? attOfPersons(shown, persons) : shown, plan) : null), [shown, plan, persons]);
+  const RR = useMemo(() => (RA ? attVsBudget({ ...RA.att, placed: true }, plan) : null), [RA, plan]);
   const R = src === 'rules' && RR ? RR : RS;
   const [showCh, setShowCh] = useState(false);
 
@@ -126,21 +129,21 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
   const excel = () => {
     const H = (v) => ({ v, s: 'hprHead' }), C = (v) => ({ v: v ?? '', s: 'hprText' }), N = (v) => ({ v: Math.round(Number(v) || 0), s: 'int' }), D = (v) => ({ v: Number((Number(v) || 0).toFixed(1)), s: 'dec1' });
     downloadXlsx(buildXlsx([
-      { name: 'Departments', freezeRow: 1, cols: [34, 30, 10, 12, 10, 10, 12, 12, 14, 14, 14, 14, 14].map((width) => ({ width })),
-        rows: [['Budget department', 'Sheet group', 'People', 'Avg present', 'Plan people', 'Absent %', 'OT h', 'OT h budget', 'Wages ₹', 'OT ₹', 'Actual ₹', 'Budget ₹', 'Over / under ₹'].map(H),
-          ...R.rows.map((r) => [C(r.inBudget ? r.name : `${r.name} — not in budget`), C(r.sheet.join(', ')), N(r.heads), D(r.avgP), N(r.planHc), D(r.absPct), N(r.a.ot), N(r.otBudget), N(r.a.wage), N(r.a.otRs), N(r.actual), N(r.budget), r.inBudget ? N(r.variance) : C('—')])] },
+      { name: 'Departments', freezeRow: 1, cols: [44, 8, 10, 12, 10, 10, 12, 12, 14, 14, 14, 14, 14].map((width) => ({ width })),
+        rows: [['Budget department', 'Sl. No.', 'People', 'Avg present', 'Plan people', 'Absent %', 'OT h', 'OT h budget', 'Wages ₹', 'OT ₹', 'Actual ₹', 'Budget ₹', 'Over / under ₹'].map(H),
+          ...R.rows.map((r) => [C(r.inBudget ? r.name : `${r.name} — not in budget`), N(r.sl), N(r.heads), D(r.avgP), N(r.planHc), D(r.absPct), N(r.a.ot), N(r.otBudget), N(r.a.wage), N(r.a.otRs), N(r.actual), N(r.budget), r.inBudget ? N(r.variance) : C('—')])] },
       { name: 'Day by day', freezeRow: 1, cols: [12, 6, 10, 10, 14, 14].map((width) => ({ width })),
         rows: [['Date', 'Day', 'Present', 'OT h', 'Actual ₹', 'Budget ₹'].map(H), ...R.daily.map((d) => [C(d.date), C(d.work ? wd(d.date) : `${wd(d.date)} (off)`), D(d.p), N(d.ot), N(d.rs), N(d.budget)])] },
     ]), `Budget_vs_attendance_${monthLabel(shown.month || month)}.xlsx`);
   };
 
-  if (att === undefined) return <div className="p-3 text-fs-13 text-slate-500">Reading the attendance sheet…</div>;
+  if (att === undefined || (att && !persons)) return <div className="p-3 text-fs-13 text-slate-500">Reading the attendance sheet…</div>;
   const t = R?.t;
   const over = t && t.variance > 0;
   const missing = R ? (plan?.depts || []).filter((d) => !R.rows.some((r) => r.depts.includes(d))) : [];
   const used = t && t.budget ? t.actualIn / t.budget : 0;
   const inRows = R ? R.rows.filter((r) => r.inBudget) : [];
-  const sorted = [...inRows].sort((a, b) => (sort === 'var' ? b.variance - a.variance : sort === 'actual' ? b.actual - a.actual : sort === 'abs' ? b.absPct - a.absPct : a.name.localeCompare(b.name)));
+  const sorted = [...inRows].sort((a, b) => (sort === 'sl' ? a.sl - b.sl : sort === 'var' ? b.variance - a.variance : sort === 'actual' ? b.actual - a.actual : sort === 'abs' ? b.absPct - a.absPct : a.name.localeCompare(b.name)));
   const outRows = R ? R.rows.filter((r) => !r.inBudget) : [];
   const overs = [...inRows].filter((r) => r.variance > 0).sort((a, b) => b.variance - a.variance).slice(0, 4);
   const saves = [...inRows].filter((r) => r.variance < 0).sort((a, b) => a.variance - b.variance).slice(0, 4);
@@ -163,6 +166,7 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
             {[['rules', 'Punches × shift rules'], ['sheet', 'Sheet status / OT']].map(([k, l]) => <button key={k} type="button" aria-pressed={src === k} disabled={k === 'rules' && !RR} onClick={() => pickSrc(k)} className="h-8 px-2.5 text-fs-12 font-bold disabled:opacity-50" style={src === k && (k === 'sheet' || RR) ? { background: '#fff', color: NAVY } : { background: 'transparent', color: '#fff' }}>{l}{k === 'rules' && !RR ? (persons === null ? ' …' : ' (no punches)') : ''}</button>)}
           </span>}
           <span className="ml-auto flex flex-wrap gap-1.5">
+            {canUpload0 && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page: 'bdentry' } }))} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold" style={{ background: '#fff', color: NAVY }} data-testid="bd-att-go"><Upload size={14} /> Upload in Attendance & people</button>}
             {canUpload && !draft && <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold" style={{ background: '#fff', color: NAVY }}><Upload size={14} /> {shown ? 'Upload new sheet' : 'Upload attendance sheet'}</button>}
             {draft && <button type="button" disabled={busy} onClick={save} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold text-white disabled:opacity-60" style={{ background: GREEN }} data-testid="bd-att-save">{busy ? 'Saving…' : `Save for ${monthLabel(draft.att.month)}`}</button>}
             {draft && <button type="button" onClick={() => setDraft(null)} className="inline-flex h-9 items-center gap-1 rounded-lg px-3 text-fs-13 font-bold" style={{ background: 'rgba(255,255,255,.14)', border: '1px solid rgba(255,255,255,.35)' }}><X size={14} /> Cancel</button>}
@@ -189,10 +193,8 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
           </div>
         ) : (
           <div className="px-4 pb-4 pt-2">
-            <button type="button" disabled={!canUpload} onClick={() => fileRef.current?.click()} className="flex w-full flex-col items-center gap-1 rounded-xl px-4 py-8 text-center" style={{ border: '2px dashed rgba(255,255,255,.5)', background: 'rgba(255,255,255,.06)' }}>
-              <Upload size={26} aria-hidden />
-              <b className="text-fs-15">Drop the month's attendance sheet here, or click to choose it</b>
-              <span className="text-fs-12" style={{ opacity: 0.85 }}>HR muster .xlsx — PAYCODE, NAME, COMPANY, DEPT, SUB-DEPT, CADRE and for every day DATE, STATUS, TOTAL, OT. Only head counts are kept, no names.</span>
+            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page: 'bdentry' } }))} className="flex w-full flex-col items-center gap-1 rounded-xl px-4 py-8 text-center" style={{ border: '2px dashed rgba(255,255,255,.5)', background: 'rgba(255,255,255,.06)' }}>
+              <Upload size={26} aria-hidden /><b className="text-fs-15">No attendance sheet for this month — upload it in Attendance & people</b>
             </button>
           </div>
         )}
@@ -280,7 +282,7 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
             <b className="text-fs-14" style={{ color: NAVY }}>Department by department</b>
             <span className="text-fs-11 text-slate-500">click a row for its categories and days</span>
             <span className="ml-auto inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Sort">
-              {[['var', 'Over / under'], ['actual', 'Actual ₹'], ['abs', 'Absent %'], ['name', 'Name']].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)} className="h-8 px-2.5 text-fs-12 font-bold" style={sort === k ? { background: NAVY, color: '#fff' } : { background: '#fff', color: '#334155' }}>{l}</button>)}
+              {[['sl', 'Plan order'], ['var', 'Over / under'], ['actual', 'Actual ₹'], ['abs', 'Absent %'], ['name', 'Name']].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)} className="h-8 px-2.5 text-fs-12 font-bold" style={sort === k ? { background: NAVY, color: '#fff' } : { background: '#fff', color: '#334155' }}>{l}</button>)}
             </span>
           </div>
           <div className="overflow-x-auto">
@@ -292,7 +294,7 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
                   return (
                     <React.Fragment key={r.key}>
                       <tr className="cursor-pointer hover:bg-sky-50" style={{ background: on ? '#EFF6FF' : !r.inBudget ? '#FFFBEB' : i % 2 ? '#FAFBFC' : '#fff' }} onClick={() => setOpen(on ? null : r.key)}>
-                        <td className={td} style={{ borderLeft: `4px solid ${!r.inBudget ? '#F59E0B' : ov ? RED : GREEN}` }}><b>{r.name}</b>{!r.inBudget && <span className="ml-1 rounded px-1 text-fs-11 font-bold" style={{ background: '#FEF3C7', color: '#92400E' }}>not in budget</span>}<div className="text-fs-11 text-slate-500">{r.sheet.join(' + ')} · {i0(r.heads)} people</div></td>
+                        <td className={td} style={{ borderLeft: `4px solid ${!r.inBudget ? '#F59E0B' : ov ? RED : GREEN}` }}><b className="lp-nopill">{r.name}</b>{!r.inBudget && <span className="ml-1 rounded px-1 text-fs-11 font-bold" style={{ background: '#FEF3C7', color: '#92400E' }}>not in budget</span>}<div className="text-fs-11 text-slate-500">{i0(r.heads)} people</div></td>
                         <td className={`${td} text-right tabular-nums`} style={{ color: r.inBudget && r.avgP > r.planHc ? RED : undefined }}>{f1(r.avgP)} / {r.inBudget ? i0(r.planHc) : '—'}</td>
                         <td className={`${td} text-right tabular-nums`}><span className="rounded px-1.5 py-0.5 font-bold" style={{ background: r.absPct > 20 ? '#FEE2E2' : r.absPct > 10 ? '#FEF3C7' : '#DCFCE7', color: r.absPct > 20 ? RED : r.absPct > 10 ? '#92400E' : GREEN }}>{r.absPct.toFixed(1)}</span></td>
                         <td className={`${td} text-right tabular-nums`} style={{ color: r.inBudget && r.a.ot > r.otBudget ? RED : undefined }}>{i0(r.a.ot)} / {r.inBudget ? i0(r.otBudget) : '—'}</td>
@@ -327,7 +329,7 @@ export default function BudgetAttendance({ month, plan, canUpload = true, onMont
                             </div>
                           </div>
                           </div>
-                          <div className="mt-1 text-fs-11 text-slate-500">{r.inBudget ? `Budget a working day ₹${i0(r.bDay)} · plan ${i0(r.planHc)} people, ${i0(r.planOtDay)} OT h a day` : 'No budget department for this group — its ₹ is shown but not in the totals.'}</div>
+                          <div className="mt-1 text-fs-11 text-slate-500">{r.inBudget ? `Budget a working day ₹${i0(r.bDay)} · plan ${i0(r.planHc)} people, ${i0(r.planOtDay)} OT h a day` : 'People with no department in the people list — place them in Attendance & people → People.'}</div>
                         </td></tr>
                       )}
                     </React.Fragment>

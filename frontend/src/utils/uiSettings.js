@@ -107,7 +107,7 @@ export const MGMT_CATALOG = [
   { id: 'bdmodel', label: 'Model cost', icon: Boxes, color: 'text-sky-300', kind: 'main', about: 'Model-wise cost: every line\'s ₹ an hour (budget, else manpower × wage rate) × the Model master cycle time = Std ₹/unit, against the actual cycle time — plan vs actual qty and ₹ model by model, the idle / loss cost of the lines.' },
   { id: 'bdrules', label: 'Shift & wage rules', icon: Clock3, color: 'text-sky-300', kind: 'main', about: 'The shift master (Zeustech Shift Mapping), how a day\'s punches become full day / half day / absent and OT hours, checked against the attendance sheet; HR wage rates a day / hour / OT hour.' },   // 21-12-2026
   { id: 'bdlive', label: 'Budget vs actual', icon: IndianRupee, color: 'text-sky-300', kind: 'main', about: 'Live: every department\'s budget of the month against the manpower its supervisor wrote day by day — head count, man-hours, OT hours, ₹, which departments have not written today.' },
-  { id: 'bdentry', label: 'Manpower entry', icon: IndianRupee, color: 'text-sky-300', kind: 'main', about: 'The supervisor of each department writes the day\'s manpower: people of each category with their start and end time (normal hours and OT worked out).' },
+  { id: 'bdentry', label: 'Attendance & people', icon: IndianRupee, color: 'text-sky-300', kind: 'main', about: 'The one place the attendance sheet is uploaded; the people of every department, transfers, OT and cost, and which login looks after which department. A department login sees only its own people, day by day (26-12-2026).' },
   { id: 'ccm', label: 'CCM · Cost comparison', icon: IndianRupee, color: 'text-emerald-300', kind: 'main', about: 'Material cost of every model: raw material ₹/kg, currencies, parts and sub-assemblies (PCBA), the BOM of each model and what changed the cost (25-12-2026). Give it to a login only for costing.' },
   { id: 'kpiman', label: 'KPI · Manpower', icon: ClipboardList, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 24–29: units per man-hour, man per station, skill compliance, absenteeism, OT % and labour cost per unit — with the manpower entries.' },
   { id: 'kpimnt', label: 'KPI · Maintenance', icon: Wrench, color: 'text-sky-300', kind: 'main', about: 'KPI Sr 30–35: breakdown %, breakdown reasons, MTBF, MTTR, PM % / overdue and critical spares — with the breakdown ticket, PM and spare count entries.' },
@@ -446,7 +446,7 @@ export function msForLogin(pages) {
   return pages.includes('mpstation') || pages.some((p) => !MS_ONE_JOB.has(p));
 }
 /** the settings with Man / Station switched on in the Management view (a login without its own page list) */
-export const withMs = (ui) => ({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => (p.id === 'mpstation' ? { ...p, on: true } : p)) } });
+export const withMs = (ui, ids = ['mpstation']) => ({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => (ids.includes(p.id) ? { ...p, on: true } : p)) } });
 
 export function mgmtPages(ui) {
   return ui.management.pages.filter((p) => p.on && !RETIRED_PAGES.has(p.id)).map((p) => { const c = MGMT_CATALOG.find((x) => x.id === p.id); return { ...c, label: p.label || c.label }; });

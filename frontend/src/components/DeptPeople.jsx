@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRightLeft, Calculator, CalendarDays, CheckCircle2, ClipboardPaste, Database, Download, FileUp, History, Pencil, Search, UserMinus, UserPlus, UserCheck, Users, X } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Calculator, CalendarDays, CheckCircle2, ClipboardPaste, Database, Download, FileUp, History, Pencil, Search, ShieldCheck, UserMinus, UserPlus, UserCheck, Users, X } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile, parseDelimited } from '../utils/sheetRead';
 import { readPeopleSheet, importPreview, importRecords, deptHeads, peopleSheetRows, PEOPLE_CATS, listFromAttendance, peopleCost, transfersOf, plantDepts, payCode } from '../utils/deptPeople';
@@ -7,6 +7,8 @@ import { unpackPersons, rateCol } from '../utils/attendance';
 import { planFor } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
 import AttRegister from './AttRegister';
+import { CheckBar, DeptAccess, TransferAsk, TransferRequests } from './DeptFlow';
+import { ConfirmPopup } from './Popup';
 
 /**
  * Department people (24-12-2026, plant: "har department me jo jo hain unki details bhi to dalni pdhegi … upload kren sheet to apni
@@ -64,37 +66,11 @@ function PersonForm({ init, depts, onSave, onClose, busy }) {
         <label><span className="block text-fs-11 font-bold uppercase text-slate-500">Category</span>
           <select value={f.cat || 'Unskilled'} onChange={(e) => set('cat', e.target.value)} className={`${inp} w-full`}>{PEOPLE_CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
         <label style={{ gridColumn: 'span 2' }}><span className="block text-fs-11 font-bold uppercase text-slate-500">Budget department</span>
-          <DeptSelect value={f.bd} onChange={(v) => set('bd', v)} depts={depts} options={fam} testid="dp-f-bd" /></label>
+          <DeptSelect value={f.bd} disabled={!isNew && !!init.bd} onChange={(v) => set('bd', v)} depts={depts} options={fam} testid="dp-f-bd" />{!isNew && init.bd ? <span className="block text-fs-11 text-slate-500">Another department: use Transfer (⇄)</span> : null}</label>
       </div>
       <div className="mt-2 flex justify-end gap-2">
         <button type="button" onClick={onClose} className={`${btn} border-slate-300 bg-white text-slate-700`}>Cancel</button>
         <button type="button" disabled={!ok || busy} onClick={() => onSave({ ...f, code: code6, name: String(f.name).trim() })} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: '#1F3864' }} data-testid="dp-f-save">Save person</button>
-      </div>
-    </div>
-  );
-}
-
-/** 24-12-2026 (plant: "agr koi people transfer krna ho ek department to dushre me"): move people with a date and a reason */
-function TransferForm({ list, depts, name, onSave, onClose, busy }) {
-  const [to, setTo] = useState('');
-  const [date, setDate] = useState(serverToday());
-  const [why, setWhy] = useState('');
-  const from = [...new Set(list.map((p) => name[p.bd] || 'not placed'))].join(', ');
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4" style={{ background: 'rgba(15,23,42,.4)' }} onClick={onClose} role="dialog" aria-label="Transfer people">
-      <div className={`${card} w-full`} style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()} data-testid="dp-transfer">
-        <div className="mb-2 flex items-center gap-2"><ArrowRightLeft size={18} style={{ color: '#1F3864' }} /><b className="text-fs-16" style={{ color: '#1F3864' }}>Transfer {list.length === 1 ? `${list[0].name} (${list[0].code})` : `${list.length} people`}</b>
-          <button type="button" onClick={onClose} className="ml-auto grid h-8 w-8 place-items-center rounded-md hover:bg-slate-100" aria-label="Close"><X size={16} /></button></div>
-        <div className="mb-2 text-fs-13 text-slate-600">From: <b>{from}</b></div>
-        <label className="mb-2 block"><span className="block text-fs-11 font-bold uppercase text-slate-500">To department *</span><DeptSelect value={to} onChange={setTo} depts={depts} testid="dp-tr-to" /></label>
-        <div className="grid gap-2" style={{ gridTemplateColumns: '160px 1fr' }}>
-          <label><span className="block text-fs-11 font-bold uppercase text-slate-500">From date</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${inp} w-full`} data-testid="dp-tr-date" /></label>
-          <label><span className="block text-fs-11 font-bold uppercase text-slate-500">Reason</span><input value={why} maxLength={120} onChange={(e) => setWhy(e.target.value)} placeholder="e.g. Line-2 short of manpower" className={`${inp} w-full`} data-testid="dp-tr-why" /></label>
-        </div>
-        <div className="mt-3 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={`${btn} border-slate-300 bg-white text-slate-700`}>Cancel</button>
-          <button type="button" disabled={!to || busy} onClick={() => onSave(to, date, why)} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: '#1F3864' }} data-testid="dp-tr-save"><ArrowRightLeft size={14} /> Transfer</button>
-        </div>
       </div>
     </div>
   );
@@ -176,7 +152,12 @@ function CostTab({ people, depts, name }) {
   );
 }
 
-export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
+export default function DeptPeople({ depts, people, setPeople, log, setLog, admin = false, readPeople = () => {} }) {
+  // 26-12-2026: the departments' part — transfer requests and the days they checked
+  const [flow, setFlow] = useState({ reqs: [], checks: {} });
+  const [regDay, setRegDay] = useState('');
+  useEffect(() => { api.budgetFlow().then((j) => setFlow({ reqs: j.reqs || [], checks: j.checks || {} })).catch(() => {}); }, []);
+  const waiting = flow.reqs.filter((r) => r.status === 'wait').length;
   const [q, setQ] = useState('');
   const [fd, setFd] = useState('all');
   const [showLeft, setShowLeft] = useState(false);
@@ -190,7 +171,8 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
   const [msg, setMsg] = useState(null);
   const [limit, setLimit] = useState(PAGE);
   const [grp, setGrp] = useState('');
-  const [sub, setSub] = useState('list');   // list · upload · moves · cost
+  const [sub, setSub] = useState('register');   // register · list · moves · access · cost · upload (26-12-2026: opens on the attendance)
+  const [cf, setCf] = useState(null);       // the yes / no popup
   const [tr, setTr] = useState(null);       // people to transfer
   const [attMonths, setAttMonths] = useState([]);
   const [attM, setAttM] = useState('');
@@ -252,10 +234,17 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
       setSub('upload'); setPv({ file: `attendance ${attM}`, ...p }); setPvF(p.n.open ? 'open' : 'all'); setMarkLeft(false); setMsg(null);
     } catch (e) { setMsg({ ok: false, text: `Attendance not read: ${e.message}` }); }
   };
-  const doTransfer = async (to, date, why) => {
-    const list = tr || [];
-    if (await save(list.map((p) => ({ code: p.code, bd: to, mdate: date, why })), `transfer ${list.length === 1 ? `${list[0].code} ${list[0].name}` : `${list.length} people`} → ${name[to]}${why ? ` (${why})` : ''} from ${date}`)) { setTr(null); setSel(new Set()); }
+  // 26-12-2026 (plant: "jis department me jayega wahan receive bhi karna padega"): a placed person changes department only by a
+  // transfer the other department receives; somebody not placed yet is placed at once
+  const askTransfer = (list, to = '') => setTr({ list: list.map((p) => ({ code: p.code, name: p.name, now: name[p.bd] ? p.bd : '' })), to });
+  const placeOrAsk = (list, to) => {
+    const placed = list.filter((p) => name[p.bd]);
+    if (placed.length) { askTransfer(list, to); return; }
+    save(list.map((p) => ({ code: p.code, bd: to })), `${list.length === 1 ? `${list[0].code} ${list[0].name}` : `${list.length} people`} → ${name[to] || 'not placed'}`).then((ok) => { if (ok) setSel(new Set()); });
   };
+  const askLeft = (list, back = false) => setCf({ title: back ? 'Working again?' : 'Mark as LEFT?', tone: back ? '' : 'red', ok: back ? 'Yes, working' : 'Yes, left',
+    text: `${list.slice(0, 6).map((p) => `${p.name} (${p.code})`).join(', ')}${list.length > 6 ? ` +${list.length - 6}` : ''} ${back ? 'will be in the department again.' : `ha${list.length === 1 ? 's' : 've'} left the company? They go out of the department (nothing is deleted; "show left" brings them back).`}`,
+    onOk: async () => { if (await save(list.map((p) => ({ code: p.code, act: back })), list.length === 1 ? `${list[0].code} ${list[0].name} ${back ? 'working again' : 'left'}` : `${list.length} people ${back ? 'working again' : 'marked left'}`)) setSel(new Set()); } });
   const pvSet = (codes, bd) => setPv((o) => ({ ...o, rows: o.rows.map((r) => (codes.has(r.code) ? { ...r, bd } : r)), n: { ...o.n, open: o.rows.filter((r) => !r.left && !(codes.has(r.code) ? bd : r.bd)).length } }));
   const applyImport = async () => {
     const set = importRecords(pv, markLeft);
@@ -312,7 +301,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
   return (
     <div className="flex flex-col gap-3" data-testid="deptpeople">
       <section className={`${card} flex flex-wrap items-center gap-2`}>
-        <b className="text-fs-15" style={{ color: '#1F3864' }}>Department people</b>
+        <b className="text-fs-15" style={{ color: '#1F3864' }}>Attendance & people</b>
         <span className="rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-bold text-slate-700" data-testid="dp-working">{working.length} working</span>
         {open.length > 0 && <button type="button" onClick={() => { if (pv && !window.confirm('Leave the import preview? Nothing of it is saved.')) return; setPv(null); setSub('list'); setFd('none'); }} title="Show the people who have no department yet" className="inline-flex items-center gap-1 rounded bg-red-100 px-2 py-0.5 text-fs-12 font-bold text-red-800" data-testid="dp-open"><AlertTriangle size={12} /> {open.length} not placed</button>}
         {nLeft > 0 && <span className="rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-semibold text-slate-500">{nLeft} left</span>}
@@ -323,18 +312,21 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
         </span>
         {/* 24-12-2026 (plant: "transfer … attendance sheet upload ka tab … manual management … OT hour cost ki calculation"): four tabs */}
         <div className="flex w-full flex-wrap gap-1.5 border-t border-slate-100 pt-2" role="tablist">
-          {[['list', <Users size={14} key="i" />, 'People · manual'], ['upload', <FileUp size={14} key="i" />, 'Upload sheet'], ['moves', <History size={14} key="i" />, 'Transfers'], ['register', <CalendarDays size={14} key="i" />, 'Attendance register'], ['cost', <Calculator size={14} key="i" />, 'OT & cost']].map(([k, ic, l]) => (
+          {[['register', <CalendarDays size={14} key="i" />, 'Attendance'], ['list', <Users size={14} key="i" />, 'People'], ['moves', <History size={14} key="i" />, 'Transfers'], ...(admin ? [['access', <ShieldCheck size={14} key="i" />, 'Users & departments']] : []), ['cost', <Calculator size={14} key="i" />, 'OT & cost'], ['upload', <FileUp size={14} key="i" />, 'Upload people list']].map(([k, ic, l]) => (
             <button key={k} type="button" role="tab" aria-selected={sub === k} onClick={() => goSub(k)} data-testid={`dp-sub-${k}`}
-              className={`${btn} h-9 ${sub === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{ic}{l}{k === 'moves' && moves.length ? <span className="ml-1 rounded px-1 text-fs-11" style={{ background: sub === k ? 'rgba(255,255,255,.2)' : '#F1F5F9' }}>{moves.length}</span> : null}</button>))}
+              className={`${btn} h-9 ${sub === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{ic}{l}{k === 'moves' && waiting ? <span className="ml-1 rounded bg-red-600 px-1.5 text-fs-11 text-white" data-testid="dp-waiting">{waiting}</span> : null}</button>))}
         </div>
       </section>
 
       {msg && <div className={`rounded-lg border px-3 py-2 text-fs-13 font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-900'}`} data-testid="dp-msg">{msg.text}</div>}
-      {tr && <TransferForm list={tr} depts={depts} name={name} busy={busy} onClose={() => setTr(null)} onSave={doTransfer} />}
+      <ConfirmPopup ask={cf} onClose={() => setCf(null)} />
+      {tr && <TransferAsk people={tr.list} to0={tr.to} depts={depts} onClose={() => setTr(null)} onDone={(j, once, to) => { setTr(null); setSel(new Set()); setFlow((o) => ({ ...o, reqs: j.reqs || [] })); setMsg({ ok: true, text: `Request sent to ${to} — they move when that department receives them (Transfers)` }); }} />}
       {form && <PersonForm init={form} depts={depts} busy={busy} onClose={() => setForm(null)}
         onSave={async (f) => { if (!form.code && people[f.code] && !window.confirm(`${f.code} is already in the list (${people[f.code].name}). Overwrite?`)) return; if (await save([{ ...f, act: true }], `${form.code ? 'edit' : 'add'} ${f.code} ${f.name} → ${name[f.bd] || 'not placed'}`)) setForm(null); }} />}
 
-      {sub === 'register' && <AttRegister people={people} depts={depts} name={name} onSavePeople={save} />}
+      {sub === 'register' && <><CheckBar date={regDay} depts={depts} checks={flow.checks} /><AttRegister people={people} depts={depts} name={name} onSavePeople={save} onDate={setRegDay} /></>}
+      {sub === 'access' && admin && <DeptAccess depts={depts} />}
+      {sub === 'moves' && <TransferRequests reqs={flow.reqs} depts={depts} onChange={(r, moved) => { setFlow((o) => ({ ...o, reqs: r })); if (moved) readPeople(); }} onMsg={setMsg} />}
       {sub === 'cost' && <CostTab people={people} depts={depts} name={name} />}
       {sub === 'moves' && (
         <section className={card} data-testid="dp-moves">
@@ -346,7 +338,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
                 <td className="px-2 py-1 font-mono text-fs-12">{String(m.date || '').split('-').reverse().join('-')}</td><td className="px-2 py-1 font-mono text-fs-12">{m.code}</td><td className="px-2 py-1 font-semibold">{m.name}</td>
                 <td className="px-2 py-1 text-fs-12">{name[m.from] || m.from}</td><td className="px-2 py-1 text-fs-12 font-bold text-blue-800">{name[m.to] || m.to}</td><td className="px-2 py-1 text-fs-12 text-slate-600">{m.why || '—'}</td>
                 <td className="px-2 py-1 text-fs-12">{m.by}</td><td className="px-2 py-1 font-mono text-fs-11 text-slate-500">{String(m.at || '').slice(0, 16).replace('T', ' ')}</td>
-              </tr>)) : <tr><td colSpan={8} className="px-2 py-6 text-center text-slate-500">No transfer yet — People · manual → tick people (or the ⇄ button of a row) → Transfer.</td></tr>}</tbody>
+              </tr>)) : <tr><td colSpan={8} className="px-2 py-6 text-center text-slate-500">No transfer yet — People → tick people (or the ⇄ button of a row) → Transfer.</td></tr>}</tbody>
           </table></div>
         </section>)}
       {sub === 'upload' && !pv && (
@@ -446,10 +438,10 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
               <span style={{ width: 220 }}><DeptSelect value={moveTo} onChange={setMoveTo} depts={depts} options={selFam} testid="dp-moveto" /></span>
               <button type="button" disabled={!moveTo || busy} onClick={async () => {
                 if (pv) { pvSet(sel, moveTo); setSel(new Set()); return; }
-                if (await save([...sel].map((code) => ({ code, bd: moveTo })), `move ${sel.size} → ${name[moveTo]}`)) setSel(new Set());
+                placeOrAsk(all.filter((p) => sel.has(p.code)), moveTo);
               }} className={`${btn} h-8 border-blue-300 bg-white text-blue-800 disabled:opacity-50`} data-testid="dp-move"><ArrowRightLeft size={14} /> Move</button>
-              {!pv && <button type="button" disabled={busy} onClick={() => setTr(all.filter((p) => sel.has(p.code)))} className={`${btn} h-8 border-[#1F3864] bg-[#1F3864] text-white`} data-testid="dp-bulktr"><ArrowRightLeft size={14} /> Transfer…</button>}
-              {!pv && <button type="button" disabled={busy} onClick={async () => { if (!window.confirm(`Mark ${sel.size} people as left?`)) return; if (await save([...sel].map((code) => ({ code, act: false })), `${sel.size} marked left`)) setSel(new Set()); }} className={`${btn} h-8 border-red-300 bg-white text-red-700`} data-testid="dp-bulkleft"><UserMinus size={14} /> Left</button>}
+              {!pv && <button type="button" disabled={busy} onClick={() => askTransfer(all.filter((p) => sel.has(p.code)))} className={`${btn} h-8 border-[#1F3864] bg-[#1F3864] text-white`} data-testid="dp-bulktr"><ArrowRightLeft size={14} /> Transfer…</button>}
+              {!pv && <button type="button" disabled={busy} onClick={() => askLeft(all.filter((p) => sel.has(p.code)))} className={`${btn} h-8 border-red-300 bg-white text-red-700`} data-testid="dp-bulkleft"><UserMinus size={14} /> Left</button>}
             </span>)}
         </div>
         <div className="overflow-x-auto">
@@ -469,11 +461,11 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
                     <td className="px-2 py-1 text-fs-12">{p.cat}</td>
                     <td className="px-2 py-1 text-fs-12 text-slate-600">{p.company}</td>
                     <td className="px-2 py-1 text-fs-12 text-slate-600">{p.desig}</td>
-                    <td className="px-2 py-1 text-fs-12 text-slate-600">{p.pd ? <b className="block text-slate-800" data-testid={`dp-pd-${p.code}`}>{p.pd}</b> : null}{[p.dept, p.sub].filter(Boolean).join(' · ')}</td>
+                    <td className="lp-nopill px-2 py-1 text-fs-12 text-slate-600">{p.pd ? <b className="lp-nopill block text-slate-800" data-testid={`dp-pd-${p.code}`}>{p.pd}</b> : null}{[p.dept, p.sub].filter(Boolean).join(' · ')}</td>
                     <td className="px-2 py-1" style={{ width: 250 }}>
                       {pv ? <div><DeptSelect value={p.bd} onChange={(v) => pvSet(new Set([p.code]), v)} depts={depts} options={p.options} disabled={p.left} testid={`dp-pvbd-${p.code}`} />
                         {p.bd && p.how && <span className="text-fs-11 text-slate-400">{HOW[p.how]}{p.status === 'moved' && p.prevBd ? ` · was ${name[p.prevBd] || p.prevBd}` : ''}</span>}</div>
-                        : <DeptSelect value={name[p.bd] ? p.bd : ''} disabled={busy || left} onChange={(v) => save([{ code: p.code, bd: v }], `${p.code} ${p.name} → ${name[v] || 'not placed'}`)} depts={depts} options={name[p.bd] ? undefined : famOf(p.pd)} testid={`dp-bd-${p.code}`} />}
+                        : <DeptSelect value={name[p.bd] ? p.bd : ''} disabled={busy || left} onChange={(v) => { if (v) placeOrAsk([p], v); }} depts={depts} options={name[p.bd] ? undefined : famOf(p.pd)} testid={`dp-bd-${p.code}`} />}
                     </td>
                     <td className="px-2 py-1 whitespace-nowrap">
                       {pv ? <span className="rounded px-2 py-0.5 text-fs-11 font-bold" style={{ background: ST[p.status][1], color: ST[p.status][2] }}>{ST[p.status][0]}</span>
@@ -482,9 +474,9 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
                     </td>
                     <td className="px-1 py-1 whitespace-nowrap">
                       {!pv && <>
-                        <button type="button" onClick={() => setTr([p])} disabled={left} className="inline-grid h-8 w-8 place-items-center rounded-md text-blue-700 hover:bg-blue-50 disabled:opacity-30" aria-label={`Transfer ${p.code}`} title="Transfer to another department" data-testid={`dp-tr-${p.code}`}><ArrowRightLeft size={14} /></button>
+                        <button type="button" onClick={() => askTransfer([p])} disabled={left} className="inline-grid h-8 w-8 place-items-center rounded-md text-blue-700 hover:bg-blue-50 disabled:opacity-30" aria-label={`Transfer ${p.code}`} title="Transfer to another department" data-testid={`dp-tr-${p.code}`}><ArrowRightLeft size={14} /></button>
                         <button type="button" onClick={() => setForm({ ...p })} className="inline-grid h-8 w-8 place-items-center rounded-md text-slate-500 hover:bg-slate-100" aria-label={`Edit ${p.code}`}><Pencil size={14} /></button>
-                        <button type="button" disabled={busy} onClick={() => save([{ code: p.code, act: left }], `${p.code} ${p.name} ${left ? 'working again' : 'left'}`)} className={`inline-grid h-8 w-8 place-items-center rounded-md ${left ? 'text-emerald-700 hover:bg-emerald-50' : 'text-slate-500 hover:bg-red-50 hover:text-red-700'}`} aria-label={left ? `${p.code} working again` : `Mark ${p.code} left`} title={left ? 'Working again' : 'Mark left'}>{left ? <UserCheck size={15} /> : <UserMinus size={15} />}</button>
+                        <button type="button" disabled={busy} onClick={() => askLeft([p], left)} className={`inline-grid h-8 w-8 place-items-center rounded-md ${left ? 'text-emerald-700 hover:bg-emerald-50' : 'text-slate-500 hover:bg-red-50 hover:text-red-700'}`} aria-label={left ? `${p.code} working again` : `Mark ${p.code} left`} title={left ? 'Working again' : 'Mark left'}>{left ? <UserCheck size={15} /> : <UserMinus size={15} />}</button>
                       </>}
                     </td>
                   </tr>);

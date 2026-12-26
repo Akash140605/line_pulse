@@ -76,6 +76,51 @@ export function parseMuster(rows) {
   return { month: ds.length ? ds[ds.length - 1].slice(0, 7) : null, from: ds[0] || null, to: ds[ds.length - 1] || null, dates: ds, people, groups, persons };
 }
 
+/**
+ * 26-12-2026 (plant: "24 department alag alag dikhao, ab mapping sahi ho gayi"): the people of the sheet in their OWN budget
+ * department — the people list says it (Attendance & people), on the day (a transfer moves the cost from its date), not HR's
+ * DEPT · SUB-DEPT, which could only say "Line-1 + Line-2". A person moved in the month is in two parts (counted as a head in
+ * the last one). Somebody not in the list goes by HR's group when that is one department, else "Not placed".
+ * → persons with d = '@<department id>', s = '', hr = HR's group, cat of the people list
+ */
+const onDay = (m, date) => {
+  const mv = (Array.isArray(m?.moves) ? m.moves : []).filter((x) => x && x.date).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  if (!mv.length) return m?.bd || '';
+  let bd = null; for (const x of mv) if (String(x.date) <= date) bd = x.to;
+  return bd != null ? bd || '' : mv[0].from || '';
+};
+export function placePersons(persons, people, plan) {
+  const ids = new Set((plan?.depts || []).map((d) => d.id)); const out = [];
+  for (const p of persons || []) {
+    const m = (people || {})[p.c]; const rule = deptsOfGroup(`${p.d}|${p.s}`, plan);
+    const fall = rule.length === 1 ? rule[0].id : '';
+    const of = (d) => { const b = m ? onDay(m, d) : ''; return ids.has(b) ? b : fall; };
+    const base = { ...p, hr: `${p.d} · ${p.s}`, cat: m?.cat || p.cat };
+    const parts = new Map();
+    for (const [d, v] of Object.entries(p.x || {})) { const b = of(d); if (!parts.has(b)) parts.set(b, {}); parts.get(b)[d] = v; }
+    if (!parts.size) parts.set(ids.has(m?.bd) ? m.bd : fall, {});
+    const last = [...parts].sort((a, b) => Object.keys(a[1]).sort().pop()?.localeCompare(Object.keys(b[1]).sort().pop() || '') || 0).pop()[0];
+    for (const [b, x] of parts) out.push({ ...base, d: `@${b}`, s: '', x, dn: (plan?.depts || []).find((d) => d.id === b)?.name || 'Not placed', part: b !== last });
+  }
+  return out;
+}
+/** the month's sheet as head counts of the budget departments (the same shape as the sheet's own groups) */
+export function attOfPersons(att, persons) {
+  const groups = {};
+  for (const p of persons) {
+    const key = `${p.d}|${p.s}`; const g = groups[key] || (groups[key] = { dept: p.d, sub: p.s, heads: 0, cats: {}, days: {} });
+    if (!p.part) { g.heads += 1; g.cats[p.cat] = (g.cats[p.cat] || 0) + 1; }
+    for (const [date, v] of Object.entries(p.x || {})) {
+      const st = up(v[4]); if (!st) continue;
+      const day = g.days[date] || (g.days[date] = {}); const o = day[p.cat] || (day[p.cat] = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 });
+      if (st === 'P-P') o.p += 1; else if (st === 'P-A' || st === 'A-P') { o.p += 0.5; o.a += 0.5; } else if (st === 'MIS') { o.p += 1; o.mis += 1; }
+      else if (st === 'OFF' || st === 'WO' || st === 'WOFF') { o.off += 1; if (n(v[5]) > 0) o.wo += 1; } else o.a += 1;
+      o.hrs += hrsOf(v[3]); o.ot += n(v[5]);
+    }
+  }
+  return { ...att, groups, placed: true };
+}
+
 /** the budget departments of a sheet group (by name; the plant's budget sheet names) */
 const RULES = [
   [/^APPLIANS\|ASSEMBLY$/, /^line[\s-]*\d/i],
@@ -93,6 +138,7 @@ const RULES = [
   [/\|DATA ENTRY$/, /\bdeo\b|data entry/i],
 ];
 export function deptsOfGroup(key, plan) {
+  if (key.startsWith('@')) { const id = key.slice(1).split('|')[0]; return (plan?.depts || []).filter((d) => d.id === id); }   // placed by the people list
   const r = RULES.find(([g]) => g.test(key));
   return r ? (plan?.depts || []).filter((d) => r[1].test(d.name)) : [];
 }
@@ -125,6 +171,8 @@ export function attVsBudget(att, plan) {
     const bk = depts.length ? depts.map((d) => d.id).sort().join(',') : `sheet:${key}`;
     const o = buckets.get(bk) || { key: bk, depts, groups: [] }; o.groups.push(g); buckets.set(bk, o);
   }
+  // every department of the plan has its row, also one nobody came to (26-12-2026: all 24)
+  if (att.placed) for (const d of plan?.depts || []) if (!buckets.has(d.id)) buckets.set(d.id, { key: d.id, depts: [d], groups: [] });
   const rows = [...buckets.values()].map(({ key, depts, groups }) => {
     const xs = depts.map((d) => deptCalc(d, plan));
     const bDay = xs.reduce((s, x) => s + x.wageDay + x.otDay, 0);
@@ -151,8 +199,8 @@ export function attVsBudget(att, plan) {
     const actual = a.wage + a.otRs;
     const budget = bDay * workDays.length;
     const pW = workDays.reduce((s, d) => s + (byDay[d]?.p || 0), 0);
-    const name = depts.length ? depts.map((d) => d.name).join(' + ') : `${groups[0].sub} (${groups[0].dept})`;
-    return { key, name, sheet: groups.map((g) => `${g.dept} · ${g.sub}`), heads, depts, inBudget: depts.length > 0, planHc, planOtDay, bDay, a, actual, budget,
+    const name = depts.length ? depts.map((d) => d.name).join(' + ') : att.placed ? 'Not placed' : `${groups[0].sub} (${groups[0].dept})`;
+    return { key, name, sl: depts.length ? Math.min(...depts.map((d) => plan.depts.indexOf(d))) + 1 : 999, sheet: groups.map((g) => `${g.dept} · ${g.sub}`), heads, depts, inBudget: depts.length > 0, planHc, planOtDay, bDay, a, actual, budget,
       variance: depts.length ? actual - budget : null, avgP: workDays.length ? pW / workDays.length : 0,
       absPct: wp + wa ? (wa / (wp + wa)) * 100 : 0, wp, wa, otBudget: planOtDay * workDays.length, cats, byDay };
   }).sort((x, y) => Number(y.inBudget) - Number(x.inBudget) || y.actual - x.actual);

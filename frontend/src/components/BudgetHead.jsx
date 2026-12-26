@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart3, Boxes, History, IndianRupee, LayoutDashboard, Upload, Users, Clock3 } from 'lucide-react';
+import { BarChart3, Boxes, History, IndianRupee, LayoutDashboard, Upload, Users, Clock3, CalendarDays } from 'lucide-react';
 import { monthLabel } from '../utils/budget';
 import { openPage } from './useBudgetAtt';
 
@@ -9,6 +9,7 @@ import { openPage } from './useBudgetAtt';
  */
 const NAVY = '#1F3864';
 export const BUDGET_TABS = [
+  ['bdentry', 'Attendance', CalendarDays],   // 26-12-2026: the flow starts here — upload the sheet, people, transfers
   ['bddash', 'Dashboard', LayoutDashboard],
   ['bdlive', 'Budget vs actual', IndianRupee],
   ['bdpeople', 'People & punches', Users],
@@ -38,7 +39,7 @@ export default function BudgetHead({ page, month, months, setMonth, extra = null
         {info && <span className="text-fs-12 text-slate-600">{info}</span>}
         <span className="ml-auto flex flex-wrap items-center gap-1.5">
           {extra}
-          {page !== 'bdlive' && setMonth && <button type="button" onClick={() => openPage('bdlive')} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold" style={{ color: NAVY }}><Upload size={14} /> Upload sheet</button>}
+          {setMonth && <button type="button" onClick={() => openPage('bdentry')} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold" style={{ color: NAVY }}><Upload size={14} /> Upload sheet</button>}
           {setMonth && <select value={month} onChange={(e) => setMonth(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13 font-bold" aria-label="Month">{months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select>}
         </span>
       </div>

@@ -5354,5 +5354,42 @@
     "t": "Man / Station for every login: each management / line login has the page in its menu, fills the people per station and edits the stations of its own lines — nothing to tick. Not the logins made for one job (KPI only, Budget only, CCM only) and the TV"
    }
   ]
+ },
+ {
+  "id": "r672",
+  "at": "2026-12-26 13:15",
+  "rel": "r672",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Attendance & people (was Manpower entry): the daily entry by hand is gone — the attendance sheet is uploaded in this one place, Budget vs actual reads it (its own upload button leads here)"
+   },
+   {
+    "k": "new",
+    "a": "Login & users",
+    "t": "Users & departments: the admin ticks one or more departments for a login. That login gets the page in its menu and sees only those people, day by day: present, absent, in / out, OT, the month so far — no ₹. It marks the day as checked and writes what is wrong; the admin / budget login sees which departments checked"
+   },
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "Transfers are received: a transfer is a request (to which department, from which day, why); the people move only when the other department presses Receive. It can refuse, the sender can take it back; the admin / budget login can receive for a department"
+   },
+   {
+    "k": "fix",
+    "a": "Budget & costing",
+    "t": "Popups stand in the middle of the screen (the transfer popup stuck to the top of the page, out of sight); marking a person as left asks first; Line-1 / Line-2 in the people list are written plain like the other departments"
+   },
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "All 24 departments apart on every budget page (Dashboard, Budget vs actual, People & punches, OT, Absenteeism): each person of the attendance sheet counts in the department the people list gives — on the day, so a transfer moves the cost from its date — instead of HR's group (Line-1 + Line-2 were one row). Dashboard: a card for every department, the Pareto charts show all of them; Budget vs actual in the plan's order; one tab row that starts with Attendance"
+   },
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Attendance, day register: the plan beside every department — plan people, present vs plan, OT against its plan, cost against the budget of the day, over / under; all 24 departments always shown; what On roll / Present mean is written under the table"
+   }
+  ]
  }
 ]

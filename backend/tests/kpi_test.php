@@ -65,6 +65,8 @@ $cur = [['line' => 1, 'code' => 'A', 'name' => 'a'], ['line' => 2, 'code' => 'A'
 $l1 = fn(int $l) => $l === 1;
 ok('a login changes the stations of its line, the others stay', kpi_stations_merge($cur, [['line' => 1, 'code' => 'B', 'name' => 'n']], $l1) === [$cur[1], $cur[2], ['line' => 1, 'code' => 'B', 'name' => 'n']]);
 ok('another line / no line / an empty list is refused', throws(fn() => kpi_stations_merge($cur, [['line' => 2, 'code' => 'B']], $l1)) !== '' && throws(fn() => kpi_stations_merge($cur, [['code' => 'B']], $l1)) !== '' && throws(fn() => kpi_stations_merge($cur, [], $l1)) !== '');
+ok('Man / Station: every management login, with or without its own page list', kpi_ms_login('management', []) && kpi_ms_login('management', ['daily', 'live']) && kpi_ms_login('management', ['mpstation']) && kpi_ms_login('management', ['budget', 'mpstation']));
+ok('not the TV, KPI only, Budget only, CCM only', !kpi_ms_login('tv', []) && !kpi_ms_login('management', ['kpionly', 'kpiall', 'mpstation']) && !kpi_ms_login('management', ['bdlive', 'budget', 'bdentry']) && !kpi_ms_login('management', ['ccm']));
 $m = fn(string $s, int $a) => ['date' => '2026-12-26', 'line' => 1, 'station' => $s, 'actual' => $a];
 $p1 = kpi_deploy_put([], [$m('A', 1), $m('B', 2)], '2026-12-26'); $p2 = kpi_deploy_put($p1, [$m('A', 3), $m('C', 1)], '2026-12-26');
 ok('one save for all stations; saved again the same station is changed, not doubled', count($p1) === 2 && count($p2) === 3 && array_keys($p1) === array_slice(array_keys($p2), 0, 2) && $p2[array_key_first($p1)]['actual'] === 3, $p2);

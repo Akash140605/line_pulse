@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Printer, Save, KeyRound, ToggleLeft, CheckSquare, Square } from 'lucide-react';
 import { api } from '../api';
-import { mgmtPages, adminPages, reportsAllowed, ENTRY_METHODS, normalizeEntry, LIVE_SWITCHES, normalizeLive } from '../utils/uiSettings';
+import { mgmtPages, msForLogin, withMs, adminPages, reportsAllowed, ENTRY_METHODS, normalizeEntry, LIVE_SWITCHES, normalizeLive } from '../utils/uiSettings';
 import { PAGES, SETUP_PAGE } from './Sidebar';
 import { REPORTS } from '../utils/reportDefs';
 
@@ -26,9 +26,10 @@ export function accessOf(u, ui, locks = {}) {
   if (role === 'admin') pages = adminPages(ui, PAGES, SETUP_PAGE).map((p) => ({ id: p.id, label: p.label, can: ENTRY_PAGES.has(p.id) || p.id === 'rca' || p.id === 'setup' ? 'Fill / change' : 'See' }));
   else if (role === 'tv') pages = [{ id: 'live', label: 'Live lines (TV animation)', can: 'See' }];
   else {
-    const own = Array.isArray(u.pages) && u.pages.length ? u.pages : null;
-    const base = own ? mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }) : mgmtPages(ui);
-    pages = base.map((p) => ({ id: p.id, label: p.label, can: ENTRY_PAGES.has(p.id) ? (u.oleEdit ? 'Fill' : 'See only') : p.id === 'rca' ? (u.dept ? `Write RCA of ${u.dept}` : 'See only') : 'See' }));
+    const own1 = Array.isArray(u.pages) && u.pages.length ? u.pages : null;
+    const own = own1 && msForLogin(own1) ? [...own1, 'mpstation'] : own1;   // 26-12-2026: Man / Station for every login
+    const base = own ? mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }) : mgmtPages(withMs(ui));
+    pages = base.map((p) => ({ id: p.id, label: p.label, can: p.id === 'mpstation' && msForLogin(own1) ? 'Fill' : ENTRY_PAGES.has(p.id) ? (u.oleEdit ? 'Fill' : 'See only') : p.id === 'rca' ? (u.dept ? `Write RCA of ${u.dept}` : 'See only') : 'See' }));
     linePages = adminPages(ui, PAGES, SETUP_PAGE).filter((p) => p.id !== 'setup').map((p) => p.label);
   }
   const seesReports = role === 'admin' || pages.some((p) => p.id === 'reports');

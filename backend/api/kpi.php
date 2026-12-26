@@ -43,15 +43,16 @@ function kpi_own_pages(?array $me): array
 function kpi_may_fill(?array $me, bool $isAdmin, string $coll): bool
 {
     if ($isAdmin) return true;
+    if ($coll === 'deploy' && $me && kpi_ms_login((string)($me['role'] ?? ''), array_map('strval', (array)($me['pages'] ?? [])))) return true;   // 26-12-2026: every login
     if (!$me || ($me['role'] ?? '') !== 'management' || empty($me['oleEdit'])) return false;
     return kpi_pages_fill(kpi_own_pages($me), $coll);   // the KPI page, its work page (08-12-2026), Man / Station for deploy (26-12-2026)
 }
 
-/** 26-12-2026: may this login change the station list (names, standard manpower) of its lines — fill right + the page Man / Station ticked for it by name */
+/** 26-12-2026: may this login change the station list (names, standard manpower) of its lines — every login that gets Man / Station */
 function kpi_may_stations(?array $me, bool $isAdmin): bool
 {
     if ($isAdmin) return true;
-    return $me && ($me['role'] ?? '') === 'management' && !empty($me['oleEdit']) && in_array('mpstation', array_map('strval', (array)($me['pages'] ?? [])), true);
+    return $me && kpi_ms_login((string)($me['role'] ?? ''), array_map('strval', (array)($me['pages'] ?? [])));
 }
 
 const KPI_MNT_MASTERS = ['machines', 'pmplan', 'spareparts'];

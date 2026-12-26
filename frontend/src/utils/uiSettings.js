@@ -435,6 +435,19 @@ export function normalizeEntry(e) {
 }
 
 /** Sidebar entries of the management login, in the admin's order, with the admin's names. */
+/**
+ * 26-12-2026 (plant: "sare ID ko access de do man station ka"): every management / line login gets the page Man / Station —
+ * not the ones made for one job only (KPI only, Budget only, CCM only). The server has the same rule (lib/kpi.php kpi_ms_login).
+ */
+const MS_ONE_JOB = new Set(['ccm', 'bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry']);
+export function msForLogin(pages) {
+  if (!pages?.length) return true;
+  if (pages.includes('kpionly')) return false;
+  return pages.includes('mpstation') || pages.some((p) => !MS_ONE_JOB.has(p));
+}
+/** the settings with Man / Station switched on in the Management view (a login without its own page list) */
+export const withMs = (ui) => ({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => (p.id === 'mpstation' ? { ...p, on: true } : p)) } });
+
 export function mgmtPages(ui) {
   return ui.management.pages.filter((p) => p.on && !RETIRED_PAGES.has(p.id)).map((p) => { const c = MGMT_CATALOG.find((x) => x.id === p.id); return { ...c, label: p.label || c.label }; });
 }

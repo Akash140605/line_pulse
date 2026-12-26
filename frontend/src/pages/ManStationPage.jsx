@@ -161,7 +161,7 @@ export default function ManStationPage() {
       {msg && <div role="status" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-fs-12 font-semibold text-slate-700">{msg}</div>}
 
       {tab === 'entry' && (<>
-        {K.can && !canFill && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900" data-testid="mps-readonly"><b>This login can only see Man / Station.</b> To edit: the admin opens Users & logins → this login → tick "Can fill the entries" and the page "Man / Station". Then log in again.</div>}
+        {K.can && !canFill && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900" data-testid="mps-readonly"><b>This login can only see Man / Station.</b> It is made for one job (KPI / TV). To edit, use a line or management login.</div>}
         {!st.length && <div className={card}><b className="text-fs-14 text-[#1F3864]">No station is set up for Line {line}</b><span className="block text-fs-13 text-slate-600">{canSt ? 'Open "Stations" and add the stations with their standard manpower.' : 'The admin adds the stations (Stations & std manpower).'}</span></div>}
         {st.length > 0 && (() => {
           const zonesAll = [...new Set(st.map((x) => x.zone || ''))];

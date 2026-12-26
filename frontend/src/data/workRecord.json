@@ -5342,5 +5342,17 @@
     "t": "Man / Station: the Save bar was half hidden behind the bar at the foot of the screen (and behind the menu on a phone) — it stands above it now"
    }
   ]
+ },
+ {
+  "id": "r671",
+  "at": "2026-12-26 11:55",
+  "rel": "r671",
+  "items": [
+   {
+    "k": "change",
+    "a": "Login & users",
+    "t": "Man / Station for every login: each management / line login has the page in its menu, fills the people per station and edits the stations of its own lines — nothing to tick. Not the logins made for one job (KPI only, Budget only, CCM only) and the TV"
+   }
+  ]
  }
 ]

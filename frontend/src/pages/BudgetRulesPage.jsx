@@ -4,6 +4,9 @@ import { api } from '../api';
 import useBudgetAtt from '../components/useBudgetAtt';
 import BudgetHead from '../components/BudgetHead';
 import { useAuth } from '../components/AuthGate';
+import MisExample from '../components/MisExample';
+import { daysIn, misMoney } from '../utils/mis';
+import { monthLabel } from '../utils/budget';
 import useBoxWidth from '../hooks/useBoxWidth';
 import { SHIFT_SEED, WAGE_SEED, RULE_DEFAULTS, evalPunch, parseShiftCsv, shiftLine, wageRow, checkCode, hm, dur, toMin } from '../utils/shiftRules';
 
@@ -12,7 +15,7 @@ const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
 const th = 'px-2 py-2 text-fs-12 font-bold whitespace-nowrap';
 const inr = (v) => `₹${Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
 const inr0 = (v) => `₹${Math.round(Number(v) || 0).toLocaleString('en-IN')}`;
-const ST = { 'P-P': ['Full day', GREEN, '1 day'], 'P-A': ['Left early', AMBER, '½ day'], 'A-P': ['Came late', AMBER, '½ day'], 'A-A': ['Absent', RED, '0'], MIS: ['Miss punch', '#7C3AED', 'till HR fixes'], OFF: ['Off day', '#475569', 'OT only'] };
+const ST = { 'P-P': ['Full day', GREEN, '1 day'], 'P-A': ['Left early', AMBER, '1 day'], 'A-P': ['Came late', AMBER, '1 day'], 'A-A': ['Absent', RED, '0'], MIS: ['Miss punch', '#7C3AED', '1 day'], OFF: ['Off day', '#475569', '1 day + OT when worked'] };
 
 /** the shift on a time line: punch-in window, late excuse / cut, breaks, half and full day, the OT zone */
 function ShiftLine({ s, lateCut, lateEx, punch }) {
@@ -39,7 +42,7 @@ function ShiftLine({ s, lateCut, lateEx, punch }) {
         {L.breaks.map(([lab, a, b]) => <rect key={lab} x={x(a)} y={Y} width={Math.max(2, x(b) - x(a))} height={H} fill="#F59E0B"><title>{lab} {hm(a)} – {hm(b)} (not counted)</title></rect>)}
         <rect x={x(ot)} y={Y} width={Math.max(0, x(to) - x(ot))} height={H} fill="#BBF7D0" rx="3"><title>OT counts from {hm(ot)}</title></rect>
         <rect x={x(L.E)} y={Y} width={x(ot) - x(L.E)} height={H} fill="#F1F5F9"><title>No OT under {s.otAfter} min</title></rect>
-        {[[L.S - (s.inStart || 0), 'punch-in opens', '#1D4ED8', 14], [L.S, 'start', NAVY, 30], [L.S + lateCut, `late > ${lateCut}m = ½`, AMBER, 14], [hd, 'half day', AMBER, 46], [fd, 'full day', GREEN, 30], [L.E, 'end', NAVY, 14], [ot, 'OT from', GREEN, 46]].map(([t, lab, col, yy]) => (
+        {[[L.S - (s.inStart || 0), 'punch-in opens', '#1D4ED8', 14], [L.S, 'start', NAVY, 30], [L.S + lateCut, `late > ${lateCut} min`, AMBER, 46], [hd, 'half day', AMBER, 46], [fd, 'full day', GREEN, 30], [L.E, 'end', NAVY, 14], [ot, 'OT from', GREEN, 46]].map(([t, lab, col, yy]) => (
           <g key={lab}><line x1={x(t)} x2={x(t)} y1={yy + 4} y2={Y + H} stroke={col} strokeWidth="1.5" strokeDasharray="3 2" /><text x={x(t)} y={yy} textAnchor="middle" fontSize="11.5" fontWeight="700" fill={col}>{lab} {hm(t)}</text></g>))}
         {punch && punch.i != null && <g><circle cx={x(punch.i)} cy={Y + H + 36} r="6" fill={TEAL} /><text x={x(punch.i) + 9} y={Y + H + 40} fontSize="11.5" fontWeight="700" fill={TEAL}>in</text></g>}
         {punch && punch.o != null && <g><circle cx={x(punch.o)} cy={Y + H + 36} r="6" fill={RED} /><text x={x(punch.o) + 9} y={Y + H + 40} fontSize="11.5" fontWeight="700" fill={RED}>out</text></g>}
@@ -56,15 +59,14 @@ export default function BudgetRulesPage() {
   const [saved, setSaved] = useState(undefined);
   const [shifts, setShifts] = useState(SHIFT_SEED);
   const [wages, setWages] = useState(WAGE_SEED);
-  const [days, setDays] = useState(RULE_DEFAULTS.days);
-  const [otX, setOtX] = useState(RULE_DEFAULTS.otX);
+  const days = RULE_DEFAULTS.days, otX = RULE_DEFAULTS.otX;   // fixed: OT ÷ 30 ÷ 8 × 2 in every month
   const [file, setFile] = useState('Shift_Mapping (Zeustech) · built in');
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState('');
   const [code, setCode] = useState('G84');   // the shift most of the C8 sheet works
   const [q, setQ] = useState('');
   const [pin, setPin] = useState('08:50');
-  const [pout, setPout] = useState('18:20');
+  const [pout, setPout] = useState('19:31');
   const [off, setOff] = useState(false);
   const lateCut = RULE_DEFAULTS.lateCut, lateEx = RULE_DEFAULTS.lateEx;
 
@@ -73,14 +75,15 @@ export default function BudgetRulesPage() {
       const r = j?.rules; setSaved(r || null);
       if (r?.shifts?.length) setShifts(r.shifts);
       if (r?.wages?.length) setWages(r.wages);
-      if (r?.days) setDays(r.days); if (r?.otX) setOtX(r.otX);
       if (r?.file) setFile(`${r.file} · saved ${r.at || ''} by ${r.by || ''}`);
     }).catch(() => setSaved(null));
   }, []);
 
   const s = shifts.find((x) => x.code === code) || shifts[0];
   const res = useMemo(() => (s ? evalPunch(s, toMin(pin), toMin(pout), { off, lateCut, lateEx }) : null), [s, pin, pout, off, lateCut, lateEx]);
-  const W = wages.map((w) => wageRow(w, days, otX, D.plan?.pct || {}));
+  // 26-12-2026: as the MIS — wages ÷ the days of the month, OT always ÷ 30 ÷ 8 × 2
+  const dim = daysIn(D.month);
+  const W = wages.map((w) => { const x = wageRow(w, 30, 2, D.plan?.pct || {}); return { ...x, day: x.ctc / dim, hr: x.ctc / dim / 8, tlDay: misMoney({ b: w.month, tl: 1 }, 1, 0, dim).net, tlOt: misMoney({ b: w.month, tl: 1 }, 0, 1, dim).net }; });
   const wOf = (cat) => W.find((w) => w.cat.toLowerCase().startsWith(String(cat || '').toLowerCase().slice(0, 4))) || W[0];
   const budCols = useMemo(() => {   // the budget plan's rate of each category (the Line-1 department, else the first with it)
     const m = {}; for (const d of D.plan?.depts || []) for (const c of d.cols || []) if (!m[c.label] && Number(c.wage)) m[c.label] = c; return m;
@@ -105,7 +108,7 @@ export default function BudgetRulesPage() {
   }, [D.persons, shifts]);
 
   const shown = shifts.filter((x) => !q || `${x.code} ${x.loc} ${x.type}`.toLowerCase().includes(q.toLowerCase()));
-  const pay = res && wOf('Unskilled') ? (res.status === 'P-P' ? 1 : res.status === 'P-A' || res.status === 'A-P' || res.status === 'MIS' ? (res.status === 'MIS' ? 1 : 0.5) : 0) : 0;
+  const pay = res && res.status !== 'A-A' && (toMin(pin) != null || toMin(pout) != null) ? 1 : 0;   // the MIS: any punched day but an A-A is a day
 
   return (
     <div className="flex flex-col gap-3 p-2" data-testid="bdrules">
@@ -115,11 +118,7 @@ export default function BudgetRulesPage() {
       <section className={card}>
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <IndianRupee size={18} style={{ color: NAVY }} aria-hidden /><b className="text-fs-16" style={{ color: NAVY }}>HR wage rates</b>
-          <span className="text-fs-12 text-slate-500">HR basic a month → paid = basic + PF {D.plan?.pct?.pf ?? 13}% + ESI {D.plan?.pct?.esi ?? 3.25}% + S.Charge {D.plan?.pct?.scW ?? 4}% · OT on basic + ESI + S.Charge {D.plan?.pct?.scOt ?? 2}% · ÷ {days} days · ÷ 8 h · OT × {otX} (as the budget's Salary sheet)</span>
-          <span className="ml-auto flex items-center gap-2 text-fs-12 text-slate-600">
-            <label className="flex items-center gap-1">Days <input type="number" min="20" max="31" value={days} disabled={!canSave} onChange={(e) => { setDays(Number(e.target.value) || 30); setDirty(true); }} className="h-8 w-16 rounded border border-slate-300 px-1 text-right" /></label>
-            <label className="flex items-center gap-1">OT × <input type="number" min="1" max="3" step="0.5" value={otX} disabled={!canSave} onChange={(e) => { setOtX(Number(e.target.value) || 2); setDirty(true); }} className="h-8 w-14 rounded border border-slate-300 px-1 text-right" /></label>
-          </span>
+          <span className="text-fs-12 text-slate-500">HR basic a month → paid = basic + PF {D.plan?.pct?.pf ?? 13}% + ESI {D.plan?.pct?.esi ?? 3.25}% + S.Charge {D.plan?.pct?.scW ?? 4}% · OT on basic + ESI + S.Charge {D.plan?.pct?.scOt ?? 2}% · wages ÷ {dim} (days of {monthLabel(D.month)}) · OT ÷ 30 ÷ 8 × 2, in every month</span>
         </div>
         <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))' }}>
           {W.map((w, k) => {
@@ -141,12 +140,15 @@ export default function BudgetRulesPage() {
                   <div><div className="text-slate-500">an hour</div><b className="tabular-nums">{inr(w.hr)}</b></div>
                   <div><div className="text-slate-500">OT hour</div><b className="tabular-nums" style={{ color: GREEN }}>{inr(w.otHr)}</b></div>
                 </div>
+                <div className="mt-1 text-fs-12 text-slate-600">Team Lease (3.5%): a day <b className="tabular-nums">{inr(w.tlDay)}</b> · OT hour <b className="tabular-nums">{inr(w.tlOt)}</b></div>
                 {b ? <div className="mt-1.5 rounded bg-slate-50 px-2 py-1 text-fs-11 text-slate-600">Budget plan {D.plan?.month}: wage {inr0(b.wage)} · OT on {inr0(b.otRate)} × {b.otX || 1}{Math.abs(Number(b.wage) - w.ctc) < 2 && Math.abs(Number(b.otRate) - w.otBase) < 2 ? <span className="font-bold" style={{ color: GREEN }}> · same as HR ✓</span> : <span className="font-bold" style={{ color: AMBER }}> · HR gives {inr0(w.ctc)} / {inr0(w.otBase)}</span>}</div> : null}
               </div>
             );
           })}
         </div>
       </section>
+
+      <MisExample wages={wages} dim={dim} monthName={monthLabel(D.month)} shifts={shifts} code={code} setCode={setCode} pin={pin} setPin={setPin} pout={pout} setPout={setPout} off={off} setOff={setOff} />
 
       {/* shift master */}
       <section className={card}>
@@ -199,9 +201,9 @@ export default function BudgetRulesPage() {
               <li><b>Full day (P-P)</b>: worked ≥ {dur(s.fdHrs)} and came within {lateCut} min of the start (up to {lateEx} min is excused; {lateEx}–{lateCut} min is a late mark only).</li>
               <li><b>Half day</b>: worked ≥ {dur(s.hdHrs)} — <b>P-A</b> when the person left early, <b>A-P</b> when they came more than {lateCut} min late. Under {dur(s.hdHrs)} = <b>A-A</b>.</li>
               <li><b>OT</b>: only once the person stays {dur(s.otAfter)} or more after {hm(s.end)}; then all the time after the end counts, to the nearest half hour (stays 1:10 → 1 h, 1:20 → 1.5 h). Coming early is not OT (the sheet never pays it).</li>
-              <li><b>Off day / holiday</b>: no day's pay; every worked hour is OT, down to the half hour.</li>
-              <li><b>Miss punch (MIS)</b>: in without out — counted present till HR corrects it.</li>
-              <li><b>Pay</b>: P-P = 1 day, P-A / A-P = ½ day, A-A = 0, + OT hours × OT rate ({wOf('Unskilled').cat}: {inr(wOf('Unskilled').day)} a day, {inr(wOf('Unskilled').otHr)} an OT hour).</li>
+              <li><b>Weekly off</b>: on a week day it is paid as 1 day, a Sunday only when worked. Every hour worked on it is OT, down to the half hour.</li>
+              <li><b>Miss punch (MIS)</b>: 1 day. One evening punch of a day shift is read as the OUT and gets its OT.</li>
+              <li><b>Pay</b>, as the MIS: P-P, P-A, A-P and MIS = 1 day, A-A = 0, + OT hours × OT rate ({wOf('Unskilled').cat}: {inr(wOf('Unskilled').day)} a day, {inr(wOf('Unskilled').otHr)} an OT hour).</li>
             </ol>
             <div className="rounded-lg border border-slate-200 p-3" style={{ background: '#F8FAFC' }}>
               <div className="mb-2 flex flex-wrap items-center gap-2 text-fs-13 font-bold" style={{ color: NAVY }}>
@@ -247,7 +249,7 @@ export default function BudgetRulesPage() {
                   </tr>);
               })}</tbody>
             </table>
-            <div className="mt-1.5 text-fs-12 text-slate-500">The sheet's codes (G84, C82 …) are another plant's shift names than this master (A12, A13 …); for a code not in the master the start that fits its punches best is shown. Days the sheet marks with OT but no punch-in rule (off days, holidays) are left out of the check.</div>
+            <div className="mt-1.5 text-fs-12 text-slate-500">For a code not in the master the start that fits its punches best is shown. Days the sheet marks with OT but no punch-in rule (off days, holidays) are left out of the check.</div>
           </div>
         )}
       </section>

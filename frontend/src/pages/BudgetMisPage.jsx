@@ -8,7 +8,7 @@ import BudgetHead from '../components/BudgetHead';
 import { readWorkbook } from '../utils/sheetRead';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { monthLabel, rupee } from '../utils/budget';
-import { normCode, parseMis, misModel, misSums, misSheets, misFile, misDiff, misCounts, misMoney, lastFullDay, MIS_DEPTS } from '../utils/mis';
+import { normCode, parseMis, misModel, misSums, misSheets, misFile, misDiff, misCounts, misSay, misMoney, lastFullDay, MIS_DEPTS } from '../utils/mis';
 
 /**
  * The MIS (26-12-2026, plant: "yeh mis isi format me hum bhi generate karenge"): HR's monthly workbook made here up to any day. HR's own
@@ -51,44 +51,47 @@ const Head = ({ list, left = 1 }) => <thead style={{ position: 'sticky', top: 0,
 const zebra = (k) => ({ background: k % 2 ? '#F8FAFC' : '#fff', borderTop: '1px solid #EEF2F7' });
 
 /** what HR changed by hand: our MIS → HR's MIS, day by day, then every change (26-12-2026: shown, not used) */
-function HrTab({ M, diff, mm, raw, month }) {
+function HrTab({ M, diff: all, mm, raw, month, from, to: to0 }) {
+  const to = Math.min(to0, M.hrTo); const diff = useMemo(() => all.filter((x) => x.d >= from && x.d <= to), [all, from, to]);
   const [day, setDay] = useState(0);
-  const mine = useMemo(() => (M.hrTo ? misSums(M, M.hrTo).net : 0), [M]);
+  const mine = useMemo(() => (to >= from ? misSums(M, to, from).net : 0), [M, to, from]); const span = from === to ? `${to}` : `${from}–${to}`;
   const sum = diff.reduce((t, x) => t + x.rs, 0);
-  const days = useMemo(() => { const m = new Map(); for (const x of diff) { const o = m.get(x.d) || { d: x.d, n: 0, day: 0, ot: 0, rs: 0, g: new Map() }; o.n += 1; o.day += x.hr[0] - x.att[0]; o.ot += x.hr[1] - x.att[1]; o.rs += x.rs; const w = [x.att[0] !== x.hr[0] ? `day ${x.att[0]} → ${x.hr[0]}` : '', x.att[1] !== x.hr[1] ? `OT ${f1(x.att[1])} → ${f1(x.hr[1])} h` : ''].filter(Boolean).join(', '); o.g.set(w, (o.g.get(w) || 0) + 1); m.set(x.d, o); } return [...m.values()].sort((a, b) => a.d - b.d); }, [diff]);
-  const list = day ? diff.filter((x) => x.d === day) : diff;
+  const days = useMemo(() => { const m = new Map(); for (const x of diff) { const o = m.get(x.d) || { d: x.d, n: 0, day: 0, ot: 0, rs: 0, g: new Map() }; o.n += 1; o.day += x.hr[0] - x.att[0]; o.ot += x.hr[1] - x.att[1]; o.rs += x.rs; const w = misSay(x).say; o.g.set(w, (o.g.get(w) || 0) + 1); m.set(x.d, o); } return [...m.values()].sort((a, b) => a.d - b.d); }, [diff]);
+  const list = day && days.some((o) => o.d === day) ? diff.filter((x) => x.d === day) : diff;
   if (!M.hrTo) return <section className={card}>HR's MIS of {monthLabel(month)} is not uploaded, so there is nothing to compare.</section>;
+  if (to < from) return <section className={card} data-testid="mis-hr-none">HR's MIS is only to the {M.hrTo}-{mm}. Take a From date up to that day to compare.</section>;
   const sg = (v, f = i0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${f(Math.abs(v))}`;
   const excel = () => { const H = (v) => ({ v, s: 'hprHead' }), C = (v) => ({ v, s: 'hprText' }), N = (v) => ({ v, s: 'dec1' });
-    downloadXlsx(buildXlsx([{ name: 'HR changes', freezeRow: 1, cols: [8, 12, 26, 22, 9, 9, 10, 10, 10, 10, 10, 12].map((width) => ({ width })), rows: [['Date', 'Paycode', 'Name', 'Department', 'In', 'Out', 'Status', 'Day: ours', 'Day: HR', 'OT: ours', 'OT: HR', '₹'].map(H), ...list.map((x) => [C(`${String(x.d).padStart(2, '0')}-${mm}`), C(x.code), C(x.n), C(x.dept), C(x.in), C(x.out), C(x.st), N(x.att[0]), N(x.hr[0]), N(x.att[1]), N(x.hr[1]), { v: Math.round(x.rs), s: 'int' }])] }]), `HR_changes_${month}.xlsx`); };
+    downloadXlsx(buildXlsx([{ name: 'HR changes', freezeRow: 1, cols: [8, 12, 26, 22, 9, 9, 10, 24, 24, 10, 10, 12].map((width) => ({ width })), rows: [['Date', 'Paycode', 'Name', 'Department', 'In', 'Out', 'Status', 'By the attendance', 'HR wrote', 'OT: ours', 'OT: HR', '₹'].map(H), ...list.map((x) => [C(`${String(x.d).padStart(2, '0')}-${mm}`), C(x.code), C(x.n), C(x.dept), C(x.in), C(x.out), C(x.st), C(misSay(x).from), C(misSay(x).to), N(x.att[1]), N(x.hr[1]), { v: Math.round(x.rs), s: 'int' }])] }]), `HR_changes_${month}_${from}-${to}.xlsx`); };
   return (
     <section className={card} data-testid="mis-hr">
-      <b className="text-fs-16" style={{ color: NAVY }}>What HR changed by hand, 1–{M.hrTo} {monthLabel(month)}</b>
+      <b className="text-fs-16" style={{ color: NAVY }}>What HR changed by hand, {span} {monthLabel(month)}</b>
       <div className="text-fs-13 text-slate-600">These changes are not in our MIS. Our MIS is the attendance sheet by the rules.</div>
+      <div className="mt-1 text-fs-13 text-slate-700"><b>Present → Absent</b>: the punches are there, HR wrote absent. <b>Absent → Present</b>: no punch, HR wrote present. <b>OT 2 h → 3 h</b>: the punches give 2 h, HR wrote 3 h.</div>
       <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))' }} data-testid="mis-hr-tiles">
-        <Tile label={`Our MIS 1–${M.hrTo}`} value={rupee(mine)} sub="attendance + formulas" />
+        <Tile label={`Our MIS ${span}`} value={rupee(mine)} sub="attendance + formulas" />
         <Tile label="HR's hand changes" value={`${sum >= 0 ? '+' : '−'} ${rupee(Math.abs(sum))}`} sub={`${i0(diff.length)} person-days`} color={AMBER} />
-        <Tile label={`HR's MIS 1–${M.hrTo}`} value={rupee(mine + sum)} sub="the two together" color={GREEN} />
+        <Tile label={`HR's MIS ${span}`} value={rupee(mine + sum)} sub="the two together" color={GREEN} />
       </div>
       <b className="mt-3 block text-fs-14" style={{ color: NAVY }}>Day by day — click a day for its people</b>
-      <div className="mt-1" style={{ overflowX: 'auto' }}><table className="w-full border-collapse text-fs-12"><Head list={['Day', 'Most changes', 'People', 'Days', 'OT h', '₹']} left={2} />
-        <tbody>{days.map((o, k) => <tr key={o.d} onClick={() => setDay(day === o.d ? 0 : o.d)} className="cursor-pointer hover:bg-sky-50" style={{ ...zebra(k), ...(day === o.d ? { background: '#DBEAFE' } : {}) }}><td className="px-2 py-1 font-bold tabular-nums" style={{ color: '#1D4ED8', whiteSpace: 'nowrap' }}>{String(o.d).padStart(2, '0')}-{mm}</td><td className="px-2 py-1">{[...o.g.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([w, c]) => `${w} (${c})`).join(' · ')}</td><td className="px-2 py-1 text-right tabular-nums">{o.n}</td><td className="px-2 py-1 text-right tabular-nums">{sg(o.day)}</td><td className="px-2 py-1 text-right tabular-nums">{sg(o.ot, f1)}</td><td className="px-2 py-1 text-right font-bold tabular-nums" style={{ color: o.rs > 0 ? RED : GREEN }}>{sg(o.rs)}</td></tr>)}</tbody></table></div>
+      <div className="mt-1" style={{ overflowX: 'auto' }}><table className="w-full border-collapse text-fs-12"><Head list={['Day', 'What HR did', 'People', 'Paid days', 'OT hours', '₹']} left={2} />
+        <tbody>{days.map((o, k) => <tr key={o.d} onClick={() => setDay(day === o.d ? 0 : o.d)} className="cursor-pointer hover:bg-sky-50" style={{ ...zebra(k), ...(day === o.d ? { background: '#DBEAFE' } : {}) }}><td className="px-2 py-1 font-bold tabular-nums" style={{ color: '#1D4ED8', whiteSpace: 'nowrap' }}>{String(o.d).padStart(2, '0')}-{mm}</td><td className="px-2 py-1">{[...o.g.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([w, c]) => <span key={w} className="inline-block" style={{ whiteSpace: 'nowrap', marginRight: 16 }}>{w}: <b>{c}</b></span>)}{o.g.size > 4 ? <span className="text-slate-500">+ {o.g.size - 4} more</span> : null}</td><td className="px-2 py-1 text-right tabular-nums">{o.n}</td><td className="px-2 py-1 text-right tabular-nums">{sg(o.day)}</td><td className="px-2 py-1 text-right tabular-nums">{sg(o.ot, f1)}</td><td className="px-2 py-1 text-right font-bold tabular-nums" style={{ color: o.rs > 0 ? RED : GREEN }}>{sg(o.rs)}</td></tr>)}</tbody></table></div>
       <div className="mt-3 flex flex-wrap items-center gap-2"><b className="text-fs-14" style={{ color: NAVY }}>{day ? `${String(day).padStart(2, '0')}-${mm}: ` : 'Every change: '}{i0(list.length)}</b>{day ? <button type="button" onClick={() => setDay(0)} className="h-8 rounded-md border border-slate-300 bg-white px-3 text-fs-12 font-bold" style={{ color: NAVY }}>All days</button> : null}
         <button type="button" onClick={excel} data-lp-xl="keep" className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-fs-13 font-bold text-white" style={{ background: GREEN }}><Download size={14} /> Excel</button></div>
-      <div className="mt-1" style={{ overflow: 'auto', maxHeight: 520 }}><table className="w-full border-collapse text-fs-12" data-testid="mis-hr-list"><Head list={['Day', 'Name', 'Department', 'In', 'Out', 'Status', 'Day: ours → HR', 'OT: ours → HR', '₹']} left={6} />
-        <tbody>{list.slice(0, 500).map((x, k) => <tr key={`${x.code}|${x.d}`} style={zebra(k)}><td className="px-2 py-1 tabular-nums" style={{ whiteSpace: 'nowrap' }}>{String(x.d).padStart(2, '0')}-{mm}</td><td className="px-2 py-1"><b>{x.n}</b> <span className="text-slate-500">{x.code}</span></td><td className="lp-nopill px-2 py-1">{x.dept}</td><td className="px-2 py-1">{x.in || '—'}</td><td className="px-2 py-1">{x.out || '—'}</td><td className="px-2 py-1">{x.st}</td><td className="px-2 py-1 text-right tabular-nums">{x.att[0]} → <b style={{ color: x.att[0] !== x.hr[0] ? RED : undefined }}>{x.hr[0]}</b></td><td className="px-2 py-1 text-right tabular-nums">{f1(x.att[1])} → <b style={{ color: x.att[1] !== x.hr[1] ? RED : undefined }}>{f1(x.hr[1])}</b></td><td className="px-2 py-1 text-right font-bold tabular-nums" style={{ color: x.rs > 0 ? RED : GREEN }}>{sg(x.rs)}</td></tr>)}</tbody></table></div>
+      <div className="mt-1" style={{ overflow: 'auto', maxHeight: 520 }}><table className="w-full border-collapse text-fs-12" data-testid="mis-hr-list"><Head list={['Day', 'Name', 'Department', 'In', 'Out', 'By the attendance', 'HR wrote', '₹']} left={7} />
+        <tbody>{list.slice(0, 500).map((x, k) => <tr key={`${x.code}|${x.d}`} style={zebra(k)}><td className="px-2 py-1 tabular-nums" style={{ whiteSpace: 'nowrap' }}>{String(x.d).padStart(2, '0')}-{mm}</td><td className="px-2 py-1"><b>{x.n}</b> <span className="text-slate-500">{x.code}</span></td><td className="lp-nopill px-2 py-1">{x.dept}</td><td className="px-2 py-1">{x.in || '—'}</td><td className="px-2 py-1">{x.out || '—'}</td><td className="px-2 py-1">{misSay(x).from}</td><td className="px-2 py-1 font-bold" style={{ color: AMBER }}>{misSay(x).to}</td><td className="px-2 py-1 text-right font-bold tabular-nums" style={{ color: x.rs > 0 ? RED : GREEN }}>{sg(x.rs)}</td></tr>)}</tbody></table></div>
       {!raw?.length && <div className="text-fs-12 text-slate-500">The attendance sheet of this month has no punches.</div>}
     </section>);
 }
 
 const ST_TXT = { 'P-P': 'Full day', 'P-A': 'Half day (left early)', 'A-P': 'Half day (came late)', MIS: 'Miss punch', OFF: 'Weekly off', 'A-A': 'Absent' };
 /** how the MIS is worked out: every step as its formula, with one person's numbers and the plant's total */
-function CalcTab({ M, S, to, mm, raw, who, setWho }) {
+function CalcTab({ M, S, from, to, mm, raw, who, setWho }) {
   const list = useMemo(() => [...M.rows].sort((a, b) => a.n.localeCompare(b.n)), [M]);
-  const r = M.rows.find((x) => x.key === who) || M.rows.reduce((a, x) => { const v = x.o.slice(0, to).reduce((p, c) => p + c, 0); return !a || v > a.v ? { v, x } : a; }, null)?.x;
-  const counts = useMemo(() => misCounts(M, raw, to), [M, raw, to]);
+  const r = M.rows.find((x) => x.key === who) || M.rows.reduce((a, x) => { const v = x.o.slice(from - 1, to).reduce((p, c) => p + c, 0); return !a || v > a.v ? { v, x } : a; }, null)?.x;
+  const counts = useMemo(() => misCounts(M, raw, to, from), [M, raw, to, from]);
   if (!r) return null;
-  const d = r.w.slice(0, to).reduce((a, b) => a + b, 0), o = r.o.slice(0, to).reduce((a, b) => a + b, 0), m = misMoney(r, d, o, M.dim), g = r.b + r.da + r.hra + r.con;
+  const nD = to - from + 1, d = r.w.slice(from - 1, to).reduce((a, b) => a + b, 0), o = r.o.slice(from - 1, to).reduce((a, b) => a + b, 0), m = misMoney(r, d, o, M.dim), g = r.b + r.da + r.hra + r.con;
   const e = m.earn, x = m.otE, z = (v) => i0(v); const T = S;
   const steps = [
     ['Gross', 'M', 'BASIC + DA + HRA + CON', `${z(r.b)} + ${z(r.da)} + ${z(r.hra)} + ${z(r.con)}`, g, null],
@@ -105,11 +108,11 @@ function CalcTab({ M, S, to, mm, raw, who, setWho }) {
     <section className={card} data-testid="mis-calc">
       <div className="flex flex-wrap items-center gap-2"><b className="text-fs-16" style={{ color: NAVY }}>1 · The money, step by step</b>
         <label className="ml-auto flex items-center gap-1 text-fs-13 font-bold text-slate-600">Person <select value={r.key} onChange={(ev) => setWho(ev.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13 font-bold" style={{ maxWidth: 240 }} data-testid="calc-who">{list.map((p) => <option key={p.key} value={p.key}>{p.n} · {p.code}</option>)}</select></label></div>
-      <div className="text-fs-13 text-slate-600"><b>{r.n}</b> · {r.co} · {r.tl ? 'Team Lease scheme' : 'contractor scheme'} · 01 to {String(to).padStart(2, "0")}-{mm}: <b>{f1(d)}</b> days, <b>{f1(o)}</b> OT hours</div>
+      <div className="text-fs-13 text-slate-600"><b>{r.n}</b> · {r.co} · {r.tl ? 'Team Lease scheme' : 'contractor scheme'} · {String(from).padStart(2, "0")} to {String(to).padStart(2, "0")}-{mm}: <b>{f1(d)}</b> days, <b>{f1(o)}</b> OT hours</div>
       <div className="mt-2" style={{ overflowX: 'auto' }}><table className="w-full border-collapse text-fs-13"><Head list={['Step', 'Excel col.', 'Formula', 'With the numbers', `${r.n.split(' ')[0]} ₹`, 'All people ₹']} left={4} />
         <tbody>{steps.map(([a, col, f, w, v, t], k) => <tr key={a} style={zebra(k)}><td className="px-2 py-1.5 font-bold" style={{ color: NAVY, whiteSpace: 'nowrap' }}>{a}</td><td className="px-2 py-1.5 font-mono text-slate-500">{col}</td><td className="px-2 py-1.5">{f}</td><td className="px-2 py-1.5 tabular-nums text-slate-700" style={{ whiteSpace: 'nowrap' }}>{w}</td><td className="px-2 py-1.5 text-right font-bold tabular-nums">{z(v)}</td><td className="px-2 py-1.5 text-right tabular-nums">{t == null ? '' : z(t)}</td></tr>)}
           <tr style={{ background: '#E8EEF6', borderTop: `2px solid ${NAVY}` }}><td className="px-2 py-2 font-extrabold" style={{ color: NAVY }}>Net CTC</td><td className="px-2 py-2 font-mono text-slate-500">CT</td><td className="px-2 py-2" colSpan={2}>Gross earn + ESIC + EPF + S. charges</td><td className="px-2 py-2 text-right font-extrabold tabular-nums" style={{ color: NAVY }}>{z(m.net)}</td><td className="px-2 py-2 text-right font-extrabold tabular-nums" style={{ color: NAVY }} data-testid="calc-total">{z(T.net)}</td></tr>
-          <tr style={{ borderTop: '1px solid #EEF2F7' }}><td className="px-2 py-1.5 font-bold" style={{ color: NAVY }}>CTC of the month</td><td className="px-2 py-1.5 font-mono text-slate-500">Summary B3</td><td className="px-2 py-1.5">Net CTC of everybody ÷ {to} × {M.dim}</td><td className="px-2 py-1.5 tabular-nums text-slate-700" style={{ whiteSpace: 'nowrap' }}>{z(T.net)} ÷ {to} × {M.dim}</td><td /><td className="px-2 py-1.5 text-right font-bold tabular-nums">{z(T.ctc)}</td></tr></tbody></table></div>
+          <tr style={{ borderTop: '1px solid #EEF2F7' }}><td className="px-2 py-1.5 font-bold" style={{ color: NAVY }}>CTC of the month</td><td className="px-2 py-1.5 font-mono text-slate-500">Summary B3</td><td className="px-2 py-1.5">Net CTC of everybody ÷ {nD} days × {M.dim}</td><td className="px-2 py-1.5 tabular-nums text-slate-700" style={{ whiteSpace: 'nowrap' }}>{z(T.net)} ÷ {nD} × {M.dim}</td><td /><td className="px-2 py-1.5 text-right font-bold tabular-nums">{z(T.ctc)}</td></tr></tbody></table></div>
     </section>
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))' }}>
       <section className={card}>
@@ -121,7 +124,7 @@ function CalcTab({ M, S, to, mm, raw, who, setWho }) {
       <section className={card}>
         <b className="text-fs-16" style={{ color: NAVY }}>3 · OT hours</b>
         <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-fs-13 text-slate-700">
-          <li>The OT hours are the OT column of the attendance sheet: <b>{f1(S.otH)} h</b> from the 1 to the {to}.</li>
+          <li>The OT hours are the OT column of the attendance sheet: <b>{f1(S.otH)} h</b> from the {from} to the {to}.</li>
           <li>The sheet gives OT from 45 min after the shift end, to the nearest half hour. G84 ends 17:30: out 19:31 = 2:01 after = <b>2 h</b>.</li>
           <li>On a weekly off or a Sunday every worked hour is OT, less the lunch.</li>
           <li>Miss punch: one evening punch of a day shift is read as the OUT and gets its OT. One morning punch counts the day, without OT.</li>
@@ -129,15 +132,14 @@ function CalcTab({ M, S, to, mm, raw, who, setWho }) {
         </ul>
         <b className="mt-3 block text-fs-14" style={{ color: NAVY }}>{r.n}: day by day</b>
         <div className="mt-1" style={{ overflow: 'auto', maxHeight: 300 }}><table className="w-full border-collapse text-fs-12"><Head list={['Day', 'Shift', 'In', 'Out', 'Status', 'Day', 'OT h', '₹']} left={5} />
-          <tbody>{r.w.slice(0, to).map((a, i) => { const p = raw.find((q) => normCode(q.c) === r.key); const v = p?.x?.[`${M.month}-${String(i + 1).padStart(2, '0')}`] || []; return <tr key={i} style={zebra(i)}><td className="px-2 py-1 tabular-nums">{String(i + 1).padStart(2, '0')}-{mm}</td><td className="px-2 py-1">{v[0] || '—'}</td><td className="px-2 py-1">{v[1] || '—'}</td><td className="px-2 py-1">{v[2] || '—'}</td><td className="px-2 py-1">{v[4] || '—'}</td><td className="px-2 py-1 text-right tabular-nums">{a}</td><td className="px-2 py-1 text-right tabular-nums">{f1(r.o[i])}</td><td className="px-2 py-1 text-right font-bold tabular-nums">{i0(misMoney(r, a, r.o[i], M.dim).net)}</td></tr>; })}</tbody></table></div>
+          <tbody>{r.w.slice(from - 1, to).map((a, i0_) => { const i = i0_ + from - 1; const p = raw.find((q) => normCode(q.c) === r.key); const v = p?.x?.[`${M.month}-${String(i + 1).padStart(2, '0')}`] || []; return <tr key={i} style={zebra(i)}><td className="px-2 py-1 tabular-nums">{String(i + 1).padStart(2, '0')}-{mm}</td><td className="px-2 py-1">{v[0] || '—'}</td><td className="px-2 py-1">{v[1] || '—'}</td><td className="px-2 py-1">{v[2] || '—'}</td><td className="px-2 py-1">{v[4] || '—'}</td><td className="px-2 py-1 text-right tabular-nums">{a}</td><td className="px-2 py-1 text-right tabular-nums">{f1(r.o[i])}</td><td className="px-2 py-1 text-right font-bold tabular-nums">{i0(misMoney(r, a, r.o[i], M.dim).net)}</td></tr>; })}</tbody></table></div>
       </section>
     </div>
   </>);
 }
 
 export default function BudgetMisPage() {
-  const D = useBudgetAtt({ sheet: true });
-  const [toS, setTo] = useState(null);
+  const D = useBudgetAtt({ sheet: true, ranged: true });
   const [view, setView] = useState('net');
   const [draft, setDraft] = useState(null);   // a read MIS, not saved yet
   const [busy, setBusy] = useState(false);
@@ -152,8 +154,8 @@ export default function BudgetMisPage() {
   const [tab, setTab] = useState('mis');
   const [who, setWho] = useState('');
   const attTo = D.att?.to ? Number(D.att.to.slice(8)) : 0; const maxTo = attTo;
-  const to = Math.min(toS?.month === D.month ? toS.d : full, maxTo) || 0;
-  const S = useMemo(() => (M && to ? misSums(M, to) : null), [M, to]);
+  const to = Math.min(D.range ? Number(D.range.to.slice(8)) : full, maxTo) || 0, from = D.range ? Number(D.range.from.slice(8)) : 1; const ok = to >= from;   // 26-12-2026: From – To, the same range as the other budget pages
+  const S = useMemo(() => (M && to && ok ? misSums(M, to, from) : null), [M, to, from, ok]);
   const diff = useMemo(() => (M && D.raw?.length ? misDiff(M, D.raw) : []), [M, D.raw]);
   const fresh = useMemo(() => (M ? M.rows.filter((r) => r.isNew) : []), [M]);
   const mm = D.month.slice(5);
@@ -173,26 +175,26 @@ export default function BudgetMisPage() {
       const people = Object.fromEntries(Object.entries(draft.people).map(([k, { net, ...p }]) => [k, p]));   // eslint-disable-line no-unused-vars
       const j = await api.budgetMisSave({ month: draft.month, to: draft.to, file: draft.file, total: draft.total, people });
       if (draft.month !== D.month) D.setMonth(draft.month); else D.setMis(misOf(j));
-      setTo(null); setMsg({ t: `Saved: ${draft.file} — ${Object.keys(people).length} people, to ${draft.to}-${draft.month.slice(5)}.` }); setDraft(null);
+      setMsg({ t: `Saved: ${draft.file} — ${Object.keys(people).length} people, to ${draft.to}-${draft.month.slice(5)}.` }); setDraft(null);
     } catch (e) { setMsg({ bad: true, t: `Not saved: ${e.message || e}` }); }
     setBusy(false);
   };
-  const excel = () => { setBusy(true); setTimeout(() => { try { downloadXlsx(buildXlsx(misSheets(M, to)), misFile(D.month, to)); } catch (e) { setMsg({ bad: true, t: `Excel not made: ${e.message || e}` }); } setBusy(false); }, 30); };
+  const excel = () => { setBusy(true); setTimeout(() => { try { downloadXlsx(buildXlsx(misSheets(M, to, from)), misFile(D.month, to, from)); } catch (e) { setMsg({ bad: true, t: `Excel not made: ${e.message || e}` }); } setBusy(false); }, 30); };
 
   const people = useMemo(() => {
     if (!M || !to || open !== 'people') return [];
     const s = q.trim().toLowerCase();
-    return M.rows.map((r) => { const d = r.w.slice(0, to).reduce((a, b) => a + b, 0), o = r.o.slice(0, to).reduce((a, b) => a + b, 0); return { r, d, o, m: misMoney(r, d, o, M.dim) }; })
+    return M.rows.map((r) => { const d = r.w.slice(from - 1, to).reduce((a, b) => a + b, 0), o = r.o.slice(from - 1, to).reduce((a, b) => a + b, 0); return { r, d, o, m: misMoney(r, d, o, M.dim) }; })
       .filter((x) => (x.d || x.o) && (!s || `${x.r.n} ${x.r.code} ${x.r.de[to - 1]} ${x.r.co}`.toLowerCase().includes(s))).sort((a, b) => b.m.net - a.m.net);
-  }, [M, to, open, q]);
+  }, [M, to, from, open, q]);
   const paySaved = (k, person) => { D.setMis({ ...mis, master: { ...mis.master, [k]: person } }); setMsg({ t: `Saved: ${person.n} — BASIC ${rupee(person.b)}.` }); setPay(null); };
   const VIEW = { net: ['Wages + OT ₹', 'Summary'], otE: ['OT ₹', 'Department wise ot'], mp: ['People', 'MANPOWER DETAILS'], ot: ['OT hours', ''] };
-  const names = S ? S.names.filter((x) => S.dept[x]) : []; const days = Array.from({ length: to }, (_, i) => i);
+  const names = S ? S.names.filter((x) => S.dept[x]) : []; const days = Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => i + from - 1);
   const th = { background: NAVY, color: '#fff', whiteSpace: 'nowrap' }, stick = { position: 'sticky', left: 0, zIndex: 1 };
 
   return (
     <div className="flex flex-col gap-3 p-2" data-testid="bdmis">
-      <BudgetHead page="bdmis" month={D.month} months={D.months} setMonth={D.setMonth} info={M ? `${M.rows.length} people · attendance to ${attTo || '—'}-${mm}` : null}
+      <BudgetHead page="bdmis" month={D.month} months={D.months} setMonth={D.setMonth} range={D.range} setRange={D.setRange} last={full ? `${D.month}-${String(full).padStart(2, '0')}` : null} info={M ? `${M.rows.length} people · attendance to ${attTo || '—'}-${mm}` : null}
         extra={<>
           <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={(e) => pick(e.target.files?.[0])} aria-label="MIS file" data-testid="mis-file" />
           <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold disabled:opacity-50" style={{ color: NAVY }} data-testid="mis-up"><Upload size={14} /> Upload HR's MIS</button>
@@ -211,25 +213,25 @@ export default function BudgetMisPage() {
       {(D.loading || mis === undefined) && !draft && <div className="p-4 text-fs-13 text-slate-500">Reading…</div>}
       {!D.loading && mis === null && !draft && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-center text-fs-14 text-amber-900" data-testid="mis-none">HR's MIS is not uploaded yet. Upload the latest one once (for example 24-Mis Dec-2026.xlsx): it brings every person's BASIC and department. After that the MIS is made here every day from the attendance sheet.</div>)}
+      {M && !ok && <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-center text-fs-14 text-amber-900" data-testid="mis-range-none">No attendance in these days: the sheet is to the {maxTo}-{mm}. <button type="button" onClick={() => D.setRange(null)} className="ml-2 rounded-md px-3 py-1.5 font-bold text-white" style={{ background: NAVY }}>Full month</button></div>}
       {S && <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }} role="tablist" aria-label="MIS">
-        {[['mis', 'MIS'], ['hr', `HR changes (${i0(diff.length)})`], ['calc', 'Formulas']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="h-11 rounded-lg px-1 text-fs-14 font-extrabold" style={tab === k ? { background: NAVY, color: '#fff' } : { background: '#fff', color: NAVY, border: '1px solid #CBD5E1' }} data-testid={`mis-tab-${k}`}>{l}</button>)}
+        {[['mis', 'MIS'], ['hr', `HR changes (${i0(diff.filter((x) => x.d >= from && x.d <= to).length)})`], ['calc', 'Formulas']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="h-11 rounded-lg px-1 text-fs-14 font-extrabold" style={tab === k ? { background: NAVY, color: '#fff' } : { background: '#fff', color: NAVY, border: '1px solid #CBD5E1' }} data-testid={`mis-tab-${k}`}>{l}</button>)}
       </div>}
-      {S && tab === 'hr' && <HrTab M={M} S={S} diff={diff} mm={mm} raw={D.raw} month={D.month} />}
-      {S && tab === 'calc' && <CalcTab M={M} S={S} to={to} mm={mm} raw={D.raw} who={who} setWho={setWho} />}
+      {S && tab === 'hr' && <HrTab M={M} S={S} diff={diff} mm={mm} raw={D.raw} month={D.month} from={from} to={to} />}
+      {S && tab === 'calc' && <CalcTab M={M} S={S} from={from} to={to} mm={mm} raw={D.raw} who={who} setWho={setWho} />}
       {S && tab === 'mis' && (<>
         <section className={`${card} flex flex-wrap items-center gap-2`}>
-          <b className="text-fs-15" style={{ color: NAVY }}>MIS up to</b>
-          <select value={to} onChange={(e) => setTo({ month: D.month, d: Number(e.target.value) })} className="h-9 rounded-md border border-slate-300 px-2 text-fs-14 font-bold" aria-label="Up to day" data-testid="mis-to">{Array.from({ length: maxTo }, (_, i) => i + 1).reverse().map((d) => <option key={d} value={d}>{String(d).padStart(2, '0')}-{mm}</option>)}</select>
+          <b className="text-fs-15" style={{ color: NAVY }} data-testid="mis-span">MIS {String(from).padStart(2, '0')}-{mm} to {String(to).padStart(2, '0')}-{mm}</b>
           <span className="text-fs-13 text-slate-600">From the attendance sheet by the MIS rules, no hand changes{to > full ? ' · the last day is still running (punch-outs missing)' : ''}</span>
           <button type="button" disabled={busy} onClick={excel} className="ml-auto inline-flex h-10 items-center gap-1.5 rounded-md px-4 text-fs-14 font-bold text-white disabled:opacity-50" style={{ background: GREEN }} data-testid="mis-excel" data-lp-xl="keep"><Download size={16} /> {busy ? 'Making…' : 'Excel (HR format)'}</button>
         </section>
         <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))' }} data-testid="mis-tiles">
-          <Tile label={`Net CTC 1–${to}`} value={rupee(S.net)} sub={`${i0(S.people)} people`} />
+          <Tile label={`Net CTC ${from === to ? to : `${from}–${to}`}`} value={rupee(S.net)} sub={`${i0(S.people)} people`} />
           <Tile label="Wages (with charges)" value={rupee(S.w)} sub={`${i0(S.manDays)} days · earn ${rupee(S.earn)}`} color="#0F766E" />
           <Tile label="OT (with charges)" value={rupee(S.o)} sub={`${f1(S.otH)} h · earn ${rupee(S.otE)}`} color="#7C3AED" />
           <Tile label="ESIC + EPF" value={rupee(S.esic + S.epf)} sub={`ESIC ${rupee(S.esic)} · EPF ${rupee(S.epf)}`} color={AMBER} />
           <Tile label="Service charges" value={rupee(S.sw + S.so + S.tl)} sub={`contractors ${rupee(S.sw + S.so)} · Team Lease ${rupee(S.tl)}`} color="#475569" />
-          <Tile label="CTC of the month" value={rupee(S.ctc)} sub={`÷ ${to} × ${M.dim} days, as the MIS`} color={RED} />
+          <Tile label="CTC of the month" value={rupee(S.ctc)} sub={`÷ ${to - from + 1} × ${M.dim} days, as the MIS`} color={RED} />
         </div>
         {fresh.length > 0 && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900" data-testid="mis-new"><b>{fresh.length} people have no BASIC filled yet</b> — taken at the basic wage of their cadre. <span className="mt-1.5 flex flex-wrap gap-1.5">{fresh.map((r) => <button key={r.key} type="button" onClick={() => setPay(r)} className="rounded-md border border-amber-400 bg-white px-2 py-1 text-fs-12 font-bold" style={{ color: NAVY }}>{r.n} ({r.code}) · fill BASIC</button>)}</span></div>}
         <section className={card}>

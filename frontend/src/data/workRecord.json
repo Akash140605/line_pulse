@@ -5566,5 +5566,27 @@
     "t": "MIS: tab HR changes (our MIS + HR's hand changes = HR's MIS, day by day and person by person, with Excel) and tab Formulas (every step with its Excel column, one person's real numbers and the total; what counts as a day; OT hours)"
    }
   ]
+ },
+ {
+  "id": "r683",
+  "at": "2026-12-26 20:00",
+  "rel": "r683",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "MIS: date range (From – To) on all three tabs and in the Excel, the same range as the other budget pages"
+   },
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "HR changes in plain words: Present → Absent, Absent → Present, OT 2 h → 3 h, OT removed / given, with what the attendance says beside what HR wrote"
+   },
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Shift & wage rules as the MIS: wages ÷ the days of the month, OT ÷ 30 ÷ 8 × 2 in every month, Team Lease rates, and the whole calculation with one example from the punch to the Net CTC (shift, punch, category and scheme can be changed)"
+   }
+  ]
  }
 ]

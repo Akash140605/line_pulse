@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseMis, misModel, misSums, misMoney, misDay, misDiff, misOt, misPersons, misSheets, misFile, lastFullDay } from '../src/utils/mis';
+import { parseMis, misModel, misSums, misMoney, misDay, misSay, misDiff, misOt, misPersons, misSheets, misFile, lastFullDay } from '../src/utils/mis';
 import { placePersons, attOfPersons, attVsBudget } from '../src/utils/attendance';
 
 // invented people, December 2026 (Sundays 6, 13, 20, 27)
@@ -48,6 +48,17 @@ describe("HR's MIS (26-12-2026)", () => {
   });
   it('one evening punch of a day shift is the OUT, with its OT; a morning punch gives none', () => {
     expect([misOt(['G84', '19:31', '', '', 'MIS', 0]), misOt(['G84', '08:32', '', '', 'MIS', 0]), misOt(['C86', '19:32', '', '', 'MIS', 0]), misOt(pd('P-P', 2.5))]).toEqual([2, 0, 0, 2.5]);
+  });
+  it('a date range: only its days', () => {
+    const M = misModel({ month: '2026-12', persons: att, people, mis }); const S = misSums(M, 3, 3);
+    expect(S.net).toBeCloseTo(misMoney({ b: 13134 }, 1, 0, 31).net + misMoney({ b: 14727 }, 1, 2, 31).net, 4); expect(S.ctc).toBeCloseTo(S.net * 31, 3);
+    expect(misSums(M, 2, 1).net + misSums(M, 4, 3).net).toBeCloseTo(misSums(M, 4).net, 6);
+    const s = misSheets(M, 4, 3); expect(s[3].rows[5][13].v).toBe(''); expect(s[0].rows[2][1].f).toMatch(/\/2\*31$/); expect(misFile('2026-12', 4, 3)).toBe('3-to-4-Mis Dec-2026.xlsx');
+  });
+  it("HR's change in words", () => {
+    const x = (st, a, h, i = '08:50') => misSay({ st, in: i, out: '', att: a, hr: h });
+    expect(x('P-P', [1, 3.5], [0, 0])).toEqual({ from: 'Present, OT 3.5 h', to: 'Absent', say: 'Present → Absent' });
+    expect([x('A-A', [0, 0], [1, 2], '').say, x('P-P', [1, 2], [1, 3]).say, x('P-P', [1, 2], [1, 0]).say, x('MIS', [1, 0], [1, 2]).say, x('OFF', [0, 0], [1, 0], '').say]).toEqual(['Absent → Present', 'OT 2 h → 3 h', 'OT 2 h removed', 'OT 2 h given', 'Weekly off, not paid → Weekly off, paid']);
   });
   it('the last full day leaves the running day out', () => {
     expect(lastFullDay([{ x: { '2026-12-24': pd('P-P'), '2026-12-25': pd('MIS') } }], '2026-12')).toBe(24);

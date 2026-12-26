@@ -129,7 +129,7 @@ export function misModel({ month, persons, people, mis }) {
   const rows = [], hrOnly = [];
   for (const key of new Set([...Object.keys(H?.people || {}), ...byAtt.keys()])) {
     const h = H?.people?.[key] || null, p = byAtt.get(key) || null, m = master[key] || null, l = byList.get(key) || null;
-    const rt = m || { b: WAGE_SEED.find((x) => x.cat === wageClassOf(l?.cat || p?.cat, p?.k || l?.cadre))?.month || WAGE_SEED[0].month, da: 0, hra: 0, con: 0, tl: TL_CO.test(p?.co || l?.company || '') ? 1 : 0 };
+    const rt = m || { b: (mis?.wages?.length ? mis.wages : WAGE_SEED).find((x) => x.cat === wageClassOf(l?.cat || p?.cat, p?.k || l?.cadre))?.month || WAGE_SEED[0].month, da: 0, hra: 0, con: 0, tl: TL_CO.test(p?.co || l?.company || '') ? 1 : 0 };
     const w = [], o = [], off = [], de = [], hw = [], ho = []; let last = h ? '' : m?.dept || '', lastBd = l ? onDay(l, dd(month, hrTo || 1)) : '';
     for (let d = 1; d <= dim; d += 1) {
       const date = dd(month, d), sun = isSun(month, d), v = p?.x?.[date];
@@ -147,13 +147,13 @@ export function misModel({ month, persons, people, mis }) {
 export const MIS_DEPTS = ['LINE-1', 'LINE-2', 'DEO', 'Rework', 'Sup Store', 'Sup Log', 'Logistics', 'App Store', 'App Maintenance', 'App QA', 'Assembly', 'Mould Changer/Supervisor', 'MOULDING', 'CUTTER', 'Mould QA', 'Mould Store', 'TOOL ROOM', 'Mould Maintenance', 'Hr Admin', 'PANTRY', 'HOUSE KEEPING', 'IQC', 'Painter', 'T& D', 'HRD', 'Driver', 'Safety', 'Moulding deo'];
 const OT_DEPTS = ['LINE-1', 'LINE-2', 'App QA', 'IQC', 'Assembly', 'App Store', 'Sup Store', 'Logistics', 'Sup Log', 'DEO', 'HOUSE KEEPING', 'Painter', 'PANTRY', 'Hr Admin', 'T& D', 'HRD', 'Driver', 'Safety', 'MOULDING', 'Mould QA', 'CUTTER', 'Mould Maintenance', 'TOOL ROOM', 'Mould Changer/Supervisor', 'Mould Store', 'Moulding deo'];
 
-/** the sums up to a day: { total, wages, ot, …charges, manDays, otH, ctc, dept: { name: { net[], ot[], mp[] } }, day: [{ d, net, w, o, mp, otH }] } */
-export function misSums(M, to) {
+/** 26-12-2026: from = the first day of a date range (1 = the month so far). The sums of the days from … to: { total, wages, ot, …charges, manDays, otH, ctc, dept: { name: { net[], ot[], mp[] } }, day: [{ d, net, w, o, mp, otH }] } */
+export function misSums(M, to, from = 1) {
   const z = () => Array(M.dim).fill(0); const dept = {}, day = Array.from({ length: M.dim }, (_, i) => ({ d: i + 1, net: 0, w: 0, o: 0, mp: 0, otH: 0 }));
   const t = { net: 0, w: 0, o: 0, earn: 0, otE: 0, esic: 0, epf: 0, sw: 0, so: 0, tl: 0, manDays: 0, otH: 0, people: 0 };
   for (const r of M.rows) {
     let D = 0, O = 0; const w1 = misMoney(r, 1, 0, M.dim).w, o1 = misMoney(r, 0, 1, M.dim).o;
-    for (let i = 0; i < to; i += 1) {
+    for (let i = from - 1; i < to; i += 1) {
       const a = r.w[i], b = r.o[i]; if (!a && !b) continue; D += a; O += b;
       const q = dept[r.de[i]] || (dept[r.de[i]] = { net: z(), ot: z(), mp: z(), otE: z() }); const net = a * w1 + b * o1;
       q.net[i] += net; q.ot[i] += b; q.mp[i] += a; q.otE[i] += ((r.b + r.da + r.hra + r.con) / OT_DAYS / OT_HRS) * b * OT_X;
@@ -163,7 +163,7 @@ export function misSums(M, to) {
     const x = misMoney(r, D, O, M.dim); for (const k of ['net', 'w', 'o', 'earn', 'otE', 'esic', 'epf', 'sw', 'so', 'tl']) t[k] += x[k];
   }
   const names = [...MIS_DEPTS, ...Object.keys(dept).filter((k) => !MIS_DEPTS.includes(k)).sort()];
-  return { ...t, ctc: to ? (t.net / to) * M.dim : 0, dept, day: day.slice(0, to), names };
+  return { ...t, ctc: to >= from ? (t.net / (to - from + 1)) * M.dim : 0, dept, day: day.slice(from - 1, to), names };
 }
 
 /**
@@ -178,10 +178,18 @@ export function misDiff(M, persons) {
   }
   return out.sort((x, y) => Math.abs(y.rs) - Math.abs(x.rs) || x.d - y.d);
 }
+/** a change of HR in words: { from: 'Present, OT 2 h', to: 'Absent', say: 'Present → Absent' } — the day and the OT hours of both */
+export function misSay(x) {
+  const h = (v) => `${Number(v.toFixed(1))} h`, off = ['OFF', 'WO', 'WOFF'].includes(up(x.st)), pun = !!(x.in || x.out);
+  const word = (day) => (off && !pun ? (day ? 'Weekly off, paid' : 'Weekly off, not paid') : day ? 'Present' : 'Absent');
+  const one = ([day, ot]) => `${word(day)}${ot ? `, OT ${h(ot)}` : ''}`; const [a, o] = x.att, [b, q] = x.hr;
+  const ot = o === q ? '' : !q ? `OT ${h(o)} removed` : !o ? `OT ${h(q)} given` : `OT ${h(o)} → ${h(q)}`;
+  return { from: one(x.att), to: one(x.hr), say: a !== b ? `${word(a)} → ${word(b)}` : ot };
+}
 /** how every day of the sheet was counted: [{ st, sun, day, n, ot }] up to a day */
-export function misCounts(M, persons, to) {
+export function misCounts(M, persons, to, from = 1) {
   const m = new Map();
-  for (const p of persons || []) for (let d = 1; d <= to; d += 1) {
+  for (const p of persons || []) for (let d = from; d <= to; d += 1) {
     const v = p.x?.[dd(M.month, d)]; if (!v) continue; const sun = isSun(M.month, d), a = misDay(v, sun), k = `${up(v[4])}|${sun ? 1 : 0}|${a}`;
     const o = m.get(k) || { st: up(v[4]), sun, day: a, n: 0, ot: 0 }; o.n += 1; o.ot += misOt(v); m.set(k, o);
   }
@@ -205,24 +213,24 @@ export function misPersons(persons, { month, people, mis }) {
 
 /* ── the workbook, as HR's file: Summary · Department wise ot · MANPOWER DETAILS · MIS ─────────────────────────────────────────── */
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export const misFile = (month, to) => `${to}-Mis Dec-2026.xlsx`.replace('Dec-2026', `${MON[Number(month.slice(5)) - 1]}-${month.slice(0, 4)}`);
-export function misSheets(M, to) {
-  const S = misSums(M, to), { month, dim } = M; const c = (v, s = 'misNum') => ({ v, s }), f = (x, v, s = 'misNum') => ({ f: x, v, s });
+export const misFile = (month, to, from = 1) => `${from > 1 ? `${from}-to-` : ''}${to}-Mis Dec-2026.xlsx`.replace('Dec-2026', `${MON[Number(month.slice(5)) - 1]}-${month.slice(0, 4)}`);
+export function misSheets(M, to, from = 1) {   // from > 1: only the days of the range are filled
+  const S = misSums(M, to, from), { month, dim } = M, nD = to - from + 1, inR = (d) => d >= from && d <= to; const c = (v, s = 'misNum') => ({ v, s }), f = (x, v, s = 'misNum') => ({ f: x, v, s });
   const xl = (d) => Math.round((Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, d) - Date.UTC(1899, 11, 30)) / 864e5);
   const D = Array.from({ length: dim }, (_, i) => i + 1); const A = colName; const q = (name, k, i) => S.dept[name]?.[k][i] || 0;
   const sumCol = (name, k, list, i) => list.reduce((t, x) => t + q(x, k, i), 0);
   const extra = S.names.filter((x) => !MIS_DEPTS.includes(x)); const sd = [...MIS_DEPTS, ...extra], od = [...OT_DEPTS, ...MIS_DEPTS.filter((x) => !OT_DEPTS.includes(x) && S.dept[x]), ...extra];
   // Summary
   const r0 = 6, rT = r0 + sd.length; const L = A(1 + dim); const sum = [];
-  sum[2] = [c('CTC', 'misGreenT'), f(`SUM(C${rT}:${L}${rT})/${to}*${dim}`, S.ctc, 'misGreenB')];
+  sum[2] = [c('CTC', 'misGreenT'), f(`SUM(C${rT}:${L}${rT})/${nD}*${dim}`, S.ctc, 'misGreenB')];
   sum[4] = [c('Plant', 'misHeadY'), c('Department', 'misHeadY'), ...D.map((d) => c(xl(d), 'misDateY'))];
-  sd.forEach((x, k) => { sum[r0 - 1 + k] = [c('C-8', 'misText'), c(x, 'misDept'), ...D.map((d) => (d <= to ? c(q(x, 'net', d - 1), 'misInt') : c('')))]; });
+  sd.forEach((x, k) => { sum[r0 - 1 + k] = [c('C-8', 'misText'), c(x, 'misDept'), ...D.map((d) => (inR(d) ? c(q(x, 'net', d - 1), 'misInt') : c('')))]; });
   sum[rT - 1] = [c(''), c('Total', 'misDept'), ...D.map((d) => f(`SUM(${A(1 + d)}${r0}:${A(1 + d)}${rT - 1})`, sumCol('', 'net', sd, d - 1), 'misTot'))];
   sum[rT + 3] = [c('Total', 'misDept'), f(`SUM(C${rT}:${L}${rT})`, S.day.reduce((t, x) => t + x.net, 0), 'misTot')];
   // Department wise ot (OT earn, as the MIS's OT column) with the wages under it
   const o0 = 4, oT = o0 + od.length; const ot = [];
   ot[2] = [c('Plant', 'misHeadY'), c('Department', 'misHeadY'), ...D.map((d) => c(xl(d), 'misDateY'))];
-  od.forEach((x, k) => { ot[o0 - 1 + k] = [c('C-8', 'misText'), c(x, 'misDept'), ...D.map((d) => (d <= to ? c(q(x, 'otE', d - 1), 'misInt') : c('')))]; });
+  od.forEach((x, k) => { ot[o0 - 1 + k] = [c('C-8', 'misText'), c(x, 'misDept'), ...D.map((d) => (inR(d) ? c(q(x, 'otE', d - 1), 'misInt') : c('')))]; });
   const oSum = D.map((d) => sumCol('', 'otE', od, d - 1)), nSum = D.map((d) => sumCol('', 'net', sd, d - 1));
   ot[oT - 1] = [c('TOTAL OT', 'misTotL'), c('', 'misTotL'), ...D.map((d) => f(`SUM(${A(1 + d)}${o0}:${A(1 + d)}${oT - 1})`, oSum[d - 1], 'misTot'))];
   ot[oT + 3] = [c(''), c('', 'misDept'), ...D.map((d) => c(d, 'misHead'))];
@@ -232,10 +240,10 @@ export function misSheets(M, to) {
   ot[oT + 10] = [c(''), c('Total', 'misDept'), f(`SUM(C${oT + 8}:${L}${oT + 8})`, nSum.reduce((t, v) => t + v, 0), 'misTot')];
   // MANPOWER DETAILS
   const mp = []; mp[2] = [null, c('Plant', 'misHeadY'), c('Department', 'misHeadY'), ...D.map((d) => c(xl(d), 'misDateY'))];
-  od.forEach((x, k) => { mp[3 + k] = [null, c('C-8', 'misText'), c(x, 'misDept'), ...D.map((d) => (d <= to ? c(q(x, 'mp', d - 1)) : c('')))]; });
+  od.forEach((x, k) => { mp[3 + k] = [null, c('C-8', 'misText'), c(x, 'misDept'), ...D.map((d) => (inR(d) ? c(q(x, 'mp', d - 1)) : c('')))]; });
   mp[3 + od.length] = [null, c('TOTAL NO OF MANPOWER FOR DTIL', 'misTotL'), c('', 'misTotL'), ...D.map((d) => f(`SUM(${A(2 + d)}4:${A(2 + d)}${3 + od.length})`, sumCol('', 'mp', od, d - 1), 'misTot'))];
   // MIS: the same columns as HR's file (A … FL)
-  const rows = M.rows.map((r) => ({ r, D: r.w.slice(0, to).reduce((a, b) => a + b, 0), O: r.o.slice(0, to).reduce((a, b) => a + b, 0) })).filter((x) => x.D || x.O).sort((x, y) => x.r.key.length - y.r.key.length || x.r.key.localeCompare(y.r.key));
+  const rows = M.rows.map((r) => ({ r, D: r.w.slice(from - 1, to).reduce((a, b) => a + b, 0), O: r.o.slice(from - 1, to).reduce((a, b) => a + b, 0) })).filter((x) => x.D || x.O).sort((x, y) => x.r.key.length - y.r.key.length || x.r.key.localeCompare(y.r.key));
   const first = 6, end = first + rows.length - 1; const I = (name) => { let k = 0; for (const ch of name) k = k * 26 + ch.charCodeAt(0) - 64; return k - 1; };
   const slots = []; for (let d = 1; d <= dim; d += 1) { slots.push([d, 'w']); if (isSun(month, d)) slots.push([d, 'off']); }   // N …: a Sunday twice
   const cN = I('N'), cBA = I('BA'), cBB = I('BB'), cCG = I('CG'); const offCols = slots.map((x, i) => (x[1] === 'off' ? A(cN + i) : null)).filter(Boolean).reverse();
@@ -256,23 +264,23 @@ export function misSheets(M, to) {
     const tlc = r.tl ? Math.round((m.earn + m.otE) * 0.035) : 0, net = r.tl ? m.earn + m.otE + tlc : m.net, close = r.tl ? pm.earn + pm.otE + Math.round((pm.earn + pm.otE) * 0.035) : pm.net;
     p('A', c(r.co, 'misText')); p('B', c(String(r.code), 'misText')); p('C', c(Number.isFinite(num) ? num : r.key)); p('D', c(r.n, 'misText')); p('E', c(r.gen, 'misText'));
     p('F', c(OT_DAYS)); p('G', c(dim)); p('H', c(OT_HRS)); p('I', c(r.b)); p('J', c(r.da)); p('K', c(r.hra)); p('L', c(r.con)); p('M', f(`SUM(I${y}:L${y})`, gross));
-    for (let i = cN; i < cBA; i += 1) { const s = slots[i - cN]; p(i, c(s && s[0] <= to ? r[s[1]][s[0] - 1] : '')); }
+    for (let i = cN; i < cBA; i += 1) { const s = slots[i - cN]; p(i, c(s && inR(s[0]) ? r[s[1]][s[0] - 1] : '')); }
     p('BA', f(`SUM(N${y}:AY${y})${offCols.map((x) => `-${x}${y}`).join('')}`, days, 'misInt'));
-    for (let d = 1; d <= 31; d += 1) p(cBB + d - 1, c(d <= to ? r.o[d - 1] : ''));
+    for (let d = 1; d <= 31; d += 1) p(cBB + d - 1, c(inR(d) ? r.o[d - 1] : ''));
     p('CG', f(`SUM(BB${y}:CF${y})`, O));
     p('CH', f(`I${y}/G${y}*BA${y}`, m.basic, 'misInt')); p('CI', f(`J${y}/G${y}*BA${y}`, m.da, 'misInt')); p('CJ', f(`K${y}/G${y}*BA${y}`, m.hra, 'misInt')); p('CK', f(`L${y}/G${y}*BA${y}`, m.con, 'misInt'));
     p('CL', f(`SUM(CH${y}:CK${y})`, m.earn, 'misInt')); p('CM', f(`M${y}/F${y}/H${y}*CG${y}*2`, m.otE, 'misInt')); p('CN', f(`SUM(CL${y}:CM${y})`, m.earn + m.otE, 'misInt'));
     if (r.tl) { for (const a of ['CO', 'CP', 'CQ', 'CR']) p(a, c('')); p('CS', f(`ROUND(CN${y}*3.5/100,0)`, tlc, 'misInt')); }
     else { p('CO', f(`CN${y}*3.25%`, m.esic, 'misInt')); p('CP', f(`(CH${y}+CI${y}+CK${y})*13%`, m.epf, 'misInt')); p('CQ', f(`CL${y}*4%`, m.sw, 'misInt')); p('CR', f(`CM${y}*2%`, m.so, 'misInt')); p('CS', c('')); }
     p('CT', f(`SUM(CN${y}:CS${y})`, net, 'misInt')); p('CU', c(close, 'misInt')); p('CV', f(`+CT${y}-CU${y}`, net - close, 'misInt'));
-    for (let d = 1; d <= 31; d += 1) { p(I('CW') + (d - 1) * 2, c(d <= to ? r.plant : '')); p(I('CX') + (d - 1) * 2, c(d <= to ? r.de[d - 1] : '')); }
+    for (let d = 1; d <= 31; d += 1) { p(I('CW') + (d - 1) * 2, c(inR(d) ? r.plant : '')); p(I('CX') + (d - 1) * 2, c(inR(d) ? r.de[d - 1] : '')); }
     p('FG', f(`CL${y}+CO${y}+CP${y}+CQ${y}+CR${y}+CS${y}`, net - m.otE, 'misInt')); p('FH', f(`CM${y}`, m.otE, 'misInt')); p('FI', c(close - pm.otE, 'misInt')); p('FJ', c(pm.otE, 'misInt'));
     p('FK', f(`+FG${y}-FI${y}`, net - m.otE - close + pm.otE, 'misInt')); p('FL', f(`+FH${y}-FJ${y}`, m.otE - pm.otE, 'misInt'));
     return { row, net };
   });
   for (let i = cN; i <= cCG; i += 1) if (i !== cCG) put(h2, i, f(`SUM(${A(i)}${first}:${A(i)}${end})`, body.reduce((t, x) => t + n(x.row[i]?.v), 0)));
   const net = body.reduce((t, x) => t + x.net, 0); put(h2, 'CH', f('SUM(BB3:CG3)', S.otH));
-  put(h3, 'CT', f(`SUM(CT${first}:CT${end})`, net, 'misTot')); put(h3, 'CU', f(`CT4/${to}*${dim}`, (net / to) * dim, 'misTot'));
+  put(h3, 'CT', f(`SUM(CT${first}:CT${end})`, net, 'misTot')); put(h3, 'CU', f(`CT4/${nD}*${dim}`, (net / nD) * dim, 'misTot'));
   const mis = [h1, [], h2, h3, h4, ...body.map((x) => x.row)]; const width = I('FL') + 1; for (const r of mis) for (let i = 0; i < width; i += 1) if (r[i] === undefined) r[i] = null;
   const fill = (rs) => Array.from(rs, (r) => r || []); const cw = (list) => list.map((w) => ({ width: w }));
   const mcols = Array.from({ length: width }, (_, i) => ({ width: i === 0 ? 24.4 : i === 3 ? 18 : i < 13 ? 7.5 : i < cBA ? 4.6 : i < cCG ? 4.6 : i < I('CW') ? 9 : i < I('FG') ? 9 : 9 }));

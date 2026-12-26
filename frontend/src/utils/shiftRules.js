@@ -131,15 +131,15 @@ export function evalPunch(s, inT, outT, { off = false, lateCut = RULE_DEFAULTS.l
   const late = Math.max(0, i - L.S), early = Math.max(0, L.E - o);
   if (off) {
     const ot = Math.floor(worked / 30) / 2;
-    steps.push(`Off day: every worked hour is OT, down to the half hour = ${ot} h OT (no day's pay for the off day itself).`);
+    steps.push(`Off day: every worked hour is OT, down to the half hour = ${ot} h OT.`);
     return { status: 'OFF', worked, brk, late, early, ot, otBefore: 0, otAfter: ot, steps };
   }
   if (late > lateEx && late <= lateCut) steps.push(`Came ${dur(late)} late: after the ${lateEx}-min late excuse, a late mark only (within ${lateCut} min).`);
   let status;
   if (worked < (s.hdHrs || 0)) { status = 'A-A'; steps.push(`Worked ${dur(worked)} < Half day hours ${dur(s.hdHrs)}: absent (A-A).`); }
-  else if (late > lateCut) { status = 'A-P'; steps.push(`Came ${dur(late)} late (more than ${lateCut} min): first half absent, second half present (A-P = ½ day).`); }
+  else if (late > lateCut) { status = 'A-P'; steps.push(`Came ${dur(late)} late (more than ${lateCut} min): first half absent, second half present (A-P).`); }
   else if (worked >= (s.fdHrs || 0)) { status = 'P-P'; steps.push(`Worked ${dur(worked)} ≥ Full day hours ${dur(s.fdHrs)}: full day (P-P).`); }
-  else { status = 'P-A'; steps.push(`Worked ${dur(worked)}: ≥ Half day ${dur(s.hdHrs)} but < Full day ${dur(s.fdHrs)} — left early (P-A = ½ day).`); }
+  else { status = 'P-A'; steps.push(`Worked ${dur(worked)}: ≥ Half day ${dur(s.hdHrs)} but < Full day ${dur(s.fdHrs)} — left early (P-A).`); }
   const after = o - L.E, before = L.S - i;
   const otAfter = after >= (s.otAfter ?? 45) ? halfHrs(after) : 0;
   // OT before: the sheet never pays coming early (NS8: in 21:30 for 22:00 with OT Before 0:30 → 0 OT on every day), so it is shown, not counted
@@ -190,7 +190,7 @@ export function hrRates(rules, pct = {}) {
 export function checkCode(cells, shift) {
   const use = cells.filter((c) => ['P-P', 'P-A', 'A-P'].includes(c[2]) && toMin(c[0]) != null && toMin(c[1]) != null);
   const score = (s) => { let st = 0, ot = 0; for (const c of use) { const r = evalPunch(s, toMin(c[0]), toMin(c[1])); if (r.status === c[2]) st += 1; if (Math.abs(r.ot - (Number(c[3]) || 0)) < 1e-6) ot += 1; } return { st, ot, n: use.length }; };
-  if (!use.length) return { n: 0 };
+  if (!use.length) return { n: 0, shift: shift || null, inMaster: !!shift };
   if (shift) return { ...score(shift), shift, inMaster: true };
   let best = null;
   const sample = use.length > 1500 ? use.filter((_, k) => k % Math.ceil(use.length / 1500) === 0) : use;

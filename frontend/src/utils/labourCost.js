@@ -58,6 +58,20 @@ export function labourCost({ days = [], ids = [], setup = {}, manpower = [], wag
 }
 
 /** the stations of a line (KPI setup → Stations: the line's own, else the ones for every line) */
+/** 26-12-2026: the station rows typed on the page → { rows } to save, or { err } saying which row is wrong (nothing is dropped silently) */
+export function cleanStations(edit = [], { needLine = false } = {}) {
+  const rows = []; const seen = new Set();
+  for (const s of edit) {
+    const code = String(s.code || '').trim(), name = String(s.name || '').trim(), line = s.line ? String(s.line) : '';
+    if (!code && !name) continue;   // an empty row that was added and left
+    if (!code || !name) return { err: `${line ? `Line ${line} · ` : ''}${code || name}: ${code ? 'the station name' : 'the code'} is missing` };
+    if (needLine && !line) return { err: `${code}: choose the line` };
+    const k = `${line}|${code.toLowerCase()}`;
+    if (seen.has(k)) return { err: `${line ? `Line ${line} · ` : ''}code ${code} is there twice` };
+    seen.add(k); rows.push({ ...s, line: line ? Number(line) : '', code, name, stdMan: Number(s.stdMan) || 0 });
+  }
+  return rows.length ? { rows } : { err: 'no station in the list' };
+}
 export const stationsOf = (stations = [], line) => { const own = stations.filter((s) => String(s.line || '') === String(line)); return own.length ? own : stations.filter((s) => !s.line); };
 
 /**

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { labourCost, manStation, morningMh, stationsOf } from '../src/utils/labourCost';
+import { labourCost, manStation, morningMh, stationsOf, cleanStations } from '../src/utils/labourCost';
 
 // 14-12-2026: Labour cost / unit and Man / station line-day by line-day
 const day = (date, l, qty, plannedMin = 675) => ({ date, byLine: { [l]: { ok: true, total: { qty, plannedMin } } } });
@@ -36,5 +36,16 @@ describe('Man / station', () => {
     expect(R.rows[0]).toMatchObject({ src: 'Per station', std: 5, actual: 5, pct: 1 });
     expect(R.rows[0].short).toEqual([{ station: 'A', std: 2, actual: 1 }]); expect(R.rows[0].extra.length).toBe(1);
     expect(R.rows[1]).toMatchObject({ src: 'Morning entry', std: 40, actual: 38 });
+  });
+});
+
+describe('Man / Station: the station list typed on the page (26-12-2026)', () => {
+  it('cleaned; a wrong row is named, not dropped', () => {
+    expect(cleanStations([{ line: '1', code: ' A1 ', name: 'Fit', stdMan: '2', mps: 'MP1' }, { line: 1, code: '', name: '' }]).rows).toEqual([{ line: 1, code: 'A1', name: 'Fit', stdMan: 2, mps: 'MP1' }]);
+    expect(cleanStations([{ line: 1, code: 'A1', name: '' }]).err).toBe('Line 1 · A1: the station name is missing');
+    expect(cleanStations([{ line: 1, code: 'A1', name: 'x' }, { line: 1, code: 'a1', name: 'y' }]).err).toBe('Line 1 · code a1 is there twice');
+    expect(cleanStations([{ line: 1, code: 'A1', name: 'x' }, { line: 2, code: 'A1', name: 'y' }]).rows.length).toBe(2);
+    expect(cleanStations([{ code: 'A1', name: 'x' }], { needLine: true }).err).toBe('A1: choose the line');
+    expect(cleanStations([]).err).toBe('no station in the list');
   });
 });

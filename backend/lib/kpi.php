@@ -344,6 +344,50 @@ function kpi_coll_page(string $coll): string { return (string)(KPI_COLLECTIONS[$
 /** 08-12-2026: the work pages that fill the same entries (Maintenance system → kpimnt, Manpower system → kpiman) */
 const KPI_WORK_PAGES = ['kpimnt' => 'mntsys', 'kpiman' => 'mpwsys'];
 
+/**
+ * 26-12-2026 (plant: "man/station edit nhi ho rha, ID se edit ka option do"): may a login with these pages fill a collection —
+ * the KPI page of the collection or its work page; the people per station also with the page Man / Station (or Manpower,
+ * which shows it). Before, a login given the Man / Station page and the right to fill was still refused.
+ */
+const KPI_COLL_PAGES = ['deploy' => ['mpstation', 'mphub']];
+function kpi_pages_fill(array $own, string $coll): bool
+{
+    $pg = kpi_coll_page($coll);
+    $may = array_merge([$pg], isset(KPI_WORK_PAGES[$pg]) ? [KPI_WORK_PAGES[$pg]] : [], KPI_COLL_PAGES[$coll] ?? []);
+    return (bool)array_intersect($may, $own);
+}
+
+/**
+ * The station list after a login saved the stations of its own lines: the other lines' stations (and the ones for every
+ * line) stay as they are. $lineOk(int line) says which lines are its own.
+ */
+function kpi_stations_merge(array $cur, array $rows, callable $lineOk): array
+{
+    if (!$rows) throw new InvalidArgumentException('No station in the list - nothing saved');
+    foreach ($rows as $i => $r) {
+        $l = (int)($r['line'] ?? 0);
+        if ($l < 1) throw new InvalidArgumentException('Row ' . ($i + 1) . ': Line is needed');
+        if (!$lineOk($l)) throw new InvalidArgumentException("This login cannot change the stations of Line $l");
+    }
+    $keep = array_values(array_filter($cur, fn($r) => (int)($r['line'] ?? 0) < 1 || !$lineOk((int)$r['line'])));
+    return array_merge($keep, array_values($rows));
+}
+
+/** the people per station of a line-day in one save: a station already entered for that day (and shift) is changed, not added again */
+function kpi_deploy_put(array $rows, array $list, string $today): array
+{
+    $key = fn($r) => ($r['date'] ?? '') . '|' . (int)($r['line'] ?? 0) . '|' . ($r['station'] ?? '') . '|' . ($r['shift'] ?? '');
+    $ix = [];
+    foreach ($rows as $id => $r) if (is_array($r)) $ix[$key($r)] = (string)$id;
+    $last = null;
+    foreach ($list as $r) {
+        $id = $ix[$key($r)] ?? kpi_new_id();
+        $last = ['id' => $id] + $r;
+        $ix[$key($r)] = $id; $rows[$id] = $last;
+    }
+    return $last ? kpi_rows_put($rows, $last, $today) : $rows;
+}
+
 /** Saves one entry row (new when it has no id) into its collection; returns the saved row. */
 function kpi_rows_put(array $rows, array $row, string $today): array
 {

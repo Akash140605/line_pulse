@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, Download, Minus, Plus, Save, Search } from 'lucide-react';
+import { Copy, Download, Minus, Pencil, Plus, Save, Search } from 'lucide-react';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { nf, useOleLines } from '../components/OleParts';
@@ -7,14 +7,17 @@ import OleSource from '../components/OleSource';
 import useKpiSetup, { loadKpiSetup } from '../hooks/useKpiSetup';
 import { useAuth } from '../components/AuthGate';
 import { stdMpOf } from '../utils/lossCost';
-import { manStation, stationsOf } from '../utils/labourCost';
+import { manStation, stationsOf, cleanStations } from '../utils/labourCost';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 
 /**
  * Man / Station (14-12-2026, plant: "man/station wali KPI bhi puri kar do") — KPI 25 made whole:
  *   Today's entry   the line's stations (KPI setup → Stations: standard manpower) with − / + for the people at each station;
  *                   Save writes the per-station entries KPI 25 reads (the Manpower system writes the same)
- *   Stations        the admin keeps the station list and the standard manpower here (no other page needed)
+ *   Stations        the station list and the standard manpower are kept here (no other page needed)
+ * 26-12-2026 (plant: "man/station edit nhi ho rha, ID se edit ka option do"): a login with "fill entries" and the page
+ * Man / Station fills the entry AND edits the stations of its own lines (Users & logins → "Man / Station entry"); a login
+ * that may only see is told so. Save is one request (it was one a station: 100 for a line).
  *   Report          line-day by line-day: actual ÷ standard, the stations short / over; a line-day with no per-station
  *                   entry uses the Morning entry (manpower at open ÷ std manpower); Excel
  */
@@ -38,6 +41,10 @@ export default function ManStationPage() {
   const isAdmin = me.role === 'admin';
   const K = useKpiSetup();
   const canFill = isAdmin || (K.can?.fill || []).includes('deploy');
+  const canSt = isAdmin || !!K.can?.stations;
+  const [busy, setBusy] = useState(false);
+  const [stLine, setStLine] = useState('all');   // the line shown in Stations
+  useEffect(() => { loadKpiSetup(); }, []);   // the rights of THIS login (the setup is shared by the pages and outlives a log-out)
   const today = serverToday();
   const [tab, setTab] = useState('entry');
   const [date, setDate] = useState(today);
@@ -87,26 +94,38 @@ export default function ManStationPage() {
     list[i] = x; return { ...o, [code]: list };
   });
   const setN = (code, n) => { setCount((c) => ({ ...c, [code]: n })); setOps((o) => ({ ...o, [code]: (o[code] || []).slice(0, Math.max(n, 0)) })); };
-  useEffect(() => { readDay(); }, [date, line, st.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { readDay(); }, [date, line, st.map((s) => s.code).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const readRange = () => api.kpiRecs(['deploy'], rng.from, rng.to).then((j) => setDep(j.rows?.deploy || [])).catch(() => setDep([]));
   useEffect(() => { readRange(); }, [rng.from, rng.to]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const std = st.reduce((a, s) => a + (Number(s.stdMan) || 0), 0), act = st.reduce((a, s) => a + (Number(count[s.code]) || 0), 0);
   const save = async () => {
-    setMsg('Saving…');
+    if (busy) return;
+    setBusy(true); setMsg('Saving…');
     try {
-      for (const s of st) {
+      await api.saveKpiRecs('deploy', st.map((s) => {
         const old = saved.find((r) => r.station === s.code);
-        await api.saveKpiRec('deploy', { ...(old ? { id: old.id } : {}), date, line: Number(line), shift: old?.shift || '', station: s.code, std: Number(s.stdMan) || 0, actual: Number(count[s.code]) || 0, ops: opsText((ops[s.code] || []).slice(0, Number(count[s.code]) || 0)), note: old?.note || 'Man / Station page' });
-      }
+        return { date, line: Number(line), shift: old?.shift || '', station: s.code, std: Number(s.stdMan) || 0, actual: Number(count[s.code]) || 0, ops: opsText((ops[s.code] || []).slice(0, Number(count[s.code]) || 0)), note: old?.note || 'Man / Station page' };
+      }));
       setMsg(`Saved · Line ${line} · ${dmy(date)} · ${act} of ${std} standard (${pc(std ? act / std : null)}) · KPI 25 updated`);
       readDay(); readRange();
-    } catch (e) { setMsg(`Not saved: ${e.message}`); }
+    } catch (e) { setMsg(`Not saved: ${e.message}`); } finally { setBusy(false); }
+  };
+  // the list as it is on the server now (another login may have changed it), then the boxes open; a login gets its own lines
+  const startEdit = async (ln) => {
+    setTab('stations'); if (ln) setStLine(String(ln));
+    setMsg('Reading the stations…');
+    const j = await loadKpiSetup();
+    if (!j) { setMsg('The stations could not be read — try again.'); return; }
+    const list = j.setup?.masters?.stations || [];
+    setEdit(list.filter((s) => isAdmin || (s.line && ALL.includes(String(s.line)))).map((s) => ({ ...s }))); setMsg('');
   };
   const saveStations = async () => {
-    const rows = edit.filter((s) => String(s.code || '').trim() && String(s.name || '').trim()).map((s) => ({ ...s, code: String(s.code).trim(), name: String(s.name).trim(), stdMan: Number(s.stdMan) || 0 }));
-    setMsg('Saving the stations…');
-    try { await api.saveKpiMaster('stations', rows); await loadKpiSetup(true); setEdit(null); setMsg(`Stations saved · ${rows.length}`); } catch (e) { setMsg(`Not saved: ${e.message}`); }
+    if (busy) return;
+    const { rows, err } = cleanStations(edit, { needLine: !isAdmin });
+    if (err) { setMsg(`Not saved — ${err}.`); return; }
+    setBusy(true); setMsg('Saving the stations…');
+    try { await api.saveKpiMaster('stations', rows); await loadKpiSetup(true); setEdit(null); setMsg(`Stations saved · ${rows.length}`); } catch (e) { setMsg(`Not saved: ${e.message}`); } finally { setBusy(false); }
   };
 
   const M = useMemo(() => (ctx ? manStation({ days: ctx.R.days, ids: ALL, deploy: dep, stations: all, setup: ctx.D.ent.setup || {}, stdMp: Object.fromEntries(ALL.map((l) => [l, stdMpOf(cost, l)])) }) : null), [ctx, dep, all, cost, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -126,7 +145,7 @@ export default function ManStationPage() {
       {/* 15-12-2026 (plant: "isko kam jagah me karo aur proper banao"): the parts, date, line and the day's numbers in one bar */}
       <div className={`${card} sticky top-0 z-20 flex flex-wrap items-center gap-2`} style={{ padding: 8 }}>
         <div role="tablist" aria-label="Part" title="KPI 25 Man / Station: actual manpower ÷ standard manpower of the stations × 100 · target 100 %" className="inline-flex overflow-hidden rounded-lg border border-slate-300">
-          {[['entry', "Today's entry"], ['report', 'Report'], ...(isAdmin ? [['stations', 'Stations']] : [])].map(([k, l]) => (
+          {[['entry', "Today's entry"], ['report', 'Report'], ...(canSt ? [['stations', 'Stations']] : [])].map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`mps-tab-${k}`} className="h-9 px-3 text-fs-13 font-bold" style={tab === k ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }}>{l}</button>))}
         </div>
         {tab === 'entry' && (<>
@@ -142,7 +161,8 @@ export default function ManStationPage() {
       {msg && <div role="status" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-fs-12 font-semibold text-slate-700">{msg}</div>}
 
       {tab === 'entry' && (<>
-        {!st.length && <div className={card}><b className="text-fs-14 text-[#1F3864]">No station is set up for Line {line}</b><span className="block text-fs-13 text-slate-600">{isAdmin ? 'Open "Stations & std manpower" and add the stations with their standard manpower.' : 'The admin adds the stations (Stations & std manpower).'}</span></div>}
+        {K.can && !canFill && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900" data-testid="mps-readonly"><b>This login can only see Man / Station.</b> To edit: the admin opens Users & logins → this login → tick "Can fill the entries" and the page "Man / Station". Then log in again.</div>}
+        {!st.length && <div className={card}><b className="text-fs-14 text-[#1F3864]">No station is set up for Line {line}</b><span className="block text-fs-13 text-slate-600">{canSt ? 'Open "Stations" and add the stations with their standard manpower.' : 'The admin adds the stations (Stations & std manpower).'}</span></div>}
         {st.length > 0 && (() => {
           const zonesAll = [...new Set(st.map((x) => x.zone || ''))];
           const named = (x) => (ops[x.code] || []).slice(0, Number(count[x.code]) || 0).filter((o) => o.name || o.code).length;
@@ -161,6 +181,7 @@ export default function ManStationPage() {
             <span className="inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="View">
               {[['list', 'List'], ['cards', 'Cards']].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className="h-8 px-2.5 text-fs-12 font-bold" style={view === k ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={`mps-view-${k}`}>{l}</button>)}
             </span>
+            {canSt && <button type="button" onClick={() => startEdit(line)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700 hover:bg-slate-50" data-testid="mps-edit-st" title="Change the station names, codes, area and standard manpower"><Pencil size={13} /> Edit stations</button>}
             {canFill && <button type="button" onClick={copyPrev} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700 hover:bg-slate-50" data-testid="mps-copy" title="Copy the people of the day before"><Copy size={13} /> Day before</button>}
             <span className="flex items-center gap-1.5 text-fs-11 text-slate-600" title="people named of the people at the stations"><span className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full" style={{ width: `${act ? Math.round((totNamed / act) * 100) : 0}%`, background: '#2563EB' }} /></span>{totNamed}/{act} named</span>
           </div>); })()}
@@ -230,10 +251,10 @@ export default function ManStationPage() {
         })()}
         <datalist id="mps-op-codes">{opMaster.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}</datalist>
         <datalist id="mps-op-names">{opMaster.map((o) => <option key={o.code} value={o.name} />)}</datalist>
-        {canFill && st.length > 0 && <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-slate-300 bg-white p-2 shadow-lg">
+        {canFill && st.length > 0 && <div className="sticky flex flex-wrap items-center gap-2 rounded-xl border border-slate-300 bg-white p-2 shadow-lg" style={{ bottom: window.innerWidth < 768 ? 'calc(66px + env(safe-area-inset-bottom, 0px))' : 44, zIndex: 30 }} data-testid="mps-savebar">{/* 26-12-2026: above the bar at the foot of the screen — Save was half hidden behind it */}
           <span className="text-fs-13 font-bold text-slate-700">{act} of {std} · {pc(std ? act / std : null)}</span>
           <button type="button" onClick={() => setCount(Object.fromEntries(st.map((s) => [s.code, Number(s.stdMan) || 0])))} className="h-10 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700">All as standard</button>
-          <button type="button" onClick={save} className="ml-auto inline-flex h-10 items-center gap-1 rounded-lg bg-[#1F3864] px-4 text-fs-14 font-bold text-white" data-testid="mps-save"><Save size={16} /> Save</button>
+          <button type="button" disabled={busy} onClick={save} className="ml-auto inline-flex h-10 items-center gap-1 rounded-lg bg-[#1F3864] px-4 text-fs-14 font-bold text-white disabled:opacity-50" data-testid="mps-save"><Save size={16} /> {busy ? 'Saving…' : 'Save'}</button>
         </div>}
       </>)}
 
@@ -259,25 +280,26 @@ export default function ManStationPage() {
         </>)}
       </>)}
 
-      {tab === 'stations' && isAdmin && (
+      {tab === 'stations' && canSt && (
         <div className={`${card} overflow-x-auto`}>
           <div className="mb-2 flex flex-wrap items-center gap-2"><b className="text-fs-14 text-[#1F3864]">Stations & standard manpower</b><span className="text-fs-12 text-slate-500">Line blank = the station is on every line · the same list as KPI setup → Stations</span>
-            {!edit ? <button type="button" onClick={() => setEdit(all.map((s) => ({ ...s })))} className="ml-auto h-9 rounded-lg bg-[#1F3864] px-3 text-fs-13 font-bold text-white" data-testid="mps-edit">Edit</button>
-              : <div className="ml-auto flex gap-2"><button type="button" onClick={() => setEdit([...edit, { line: line, code: '', name: '', stdMan: 1 }])} className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700" data-testid="mps-add"><Plus size={14} /> Station</button>
-                <button type="button" onClick={saveStations} className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-fs-13 font-bold text-white" data-testid="mps-save-st"><Save size={14} /> Save stations</button>
+            <select value={stLine} onChange={(e) => setStLine(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13 font-bold" aria-label="Line of the list" data-testid="mps-st-line"><option value="all">Every line</option>{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select>
+            {!edit ? <button type="button" onClick={() => startEdit()} className="ml-auto h-9 rounded-lg bg-[#1F3864] px-3 text-fs-13 font-bold text-white" data-testid="mps-edit">Edit</button>
+              : <div className="ml-auto flex gap-2"><button type="button" onClick={() => setEdit([{ line: stLine === 'all' ? line : stLine, code: '', name: '', stdMan: 1 }, ...edit])} className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700" data-testid="mps-add"><Plus size={14} /> Station</button>
+                <button type="button" disabled={busy} onClick={saveStations} className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-fs-13 font-bold text-white" data-testid="mps-save-st"><Save size={14} /> Save stations</button>
                 <button type="button" onClick={() => setEdit(null)} className="h-9 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700">Cancel</button></div>}</div>
           <table className="w-full border-collapse" style={{ minWidth: 640 }}>
             <thead><tr>{['Line', 'Code', 'Station', 'Std manpower', 'Area', ''].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}</tr></thead>
-            <tbody>{(edit || all).map((s, i) => <tr key={i}>
+            <tbody>{(edit || all).map((s, i) => ((stLine !== 'all' && s.line && String(s.line) !== stLine) || (!isAdmin && s.line && !ALL.includes(String(s.line))) ? null : <tr key={i}>
               {edit ? <>
-                <td className={td}><select value={s.line || ''} onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, line: e.target.value } : x)))} className={inp} aria-label="Station line"><option value="">All lines</option>{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></td>
+                <td className={td}><select value={s.line || ''} onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, line: e.target.value } : x)))} className={inp} aria-label="Station line">{(isAdmin || !s.line) && <option value="">{isAdmin ? 'All lines' : '— line —'}</option>}{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></td>
                 <td className={td}><input value={s.code || ''} onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, code: e.target.value } : x)))} className={inp} aria-label="Station code" /></td>
                 <td className={td}><input value={s.name || ''} onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} className={inp} aria-label="Station name" /></td>
                 <td className={td}><input value={s.stdMan ?? ''} inputMode="numeric" onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, stdMan: e.target.value.replace(/\D/g, '') } : x)))} className={inp} aria-label="Std manpower" /></td>
                 <td className={td}><input value={s.zone || ''} onChange={(e) => setEdit(edit.map((x, j) => (j === i ? { ...x, zone: e.target.value } : x)))} className={inp} aria-label="Area" /></td>
                 <td className={td}><button type="button" onClick={() => setEdit(edit.filter((_, j) => j !== i))} className="text-red-700" aria-label="Remove station">✕</button></td>
               </> : <><td className={td}>{s.line ? `Line ${s.line}` : 'All lines'}</td><td className={td}>{s.code}</td><td className={td}>{s.name}</td><td className={`${td} text-right font-mono`}>{s.stdMan ?? ''}</td><td className={td}>{s.zone || ''}</td><td className={td}></td></>}
-            </tr>)}
+            </tr>))}
               {!(edit || all).length && <tr><td colSpan={6} className={`${td} text-slate-500`}>No station yet — Edit → + Station.</td></tr>}</tbody>
           </table>
         </div>

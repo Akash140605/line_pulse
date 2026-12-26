@@ -11,6 +11,7 @@
  * POST {action:'alias', alias}                      → admin: the whole model mapping (replaced)
  * POST {action:'rec', c, row}                       → one entry (row.id = change that row, none = a new row)
  * POST {action:'recDel', c, id}                     → removes one entry
+ * POST { action: 'recs', c: 'deploy', rows }  → the people of every station of a line-day in one save (26-12-2026)
  * Entries: the admin, or a line login the admin allowed to fill entries (Users & logins) that has the KPI page of that
  * entry, for its own lines. Kept in the app store (backend/data + SQL Server app DB) — the line databases are not touched.
  */
@@ -43,8 +44,14 @@ function kpi_may_fill(?array $me, bool $isAdmin, string $coll): bool
 {
     if ($isAdmin) return true;
     if (!$me || ($me['role'] ?? '') !== 'management' || empty($me['oleEdit'])) return false;
-    $pg = kpi_coll_page($coll); $own = kpi_own_pages($me);
-    return in_array($pg, $own, true) || (isset(KPI_WORK_PAGES[$pg]) && in_array(KPI_WORK_PAGES[$pg], $own, true));   // 08-12-2026: or its work page
+    return kpi_pages_fill(kpi_own_pages($me), $coll);   // the KPI page, its work page (08-12-2026), Man / Station for deploy (26-12-2026)
+}
+
+/** 26-12-2026: may this login change the station list (names, standard manpower) of its lines — fill right + the page Man / Station ticked for it by name */
+function kpi_may_stations(?array $me, bool $isAdmin): bool
+{
+    if ($isAdmin) return true;
+    return $me && ($me['role'] ?? '') === 'management' && !empty($me['oleEdit']) && in_array('mpstation', array_map('strval', (array)($me['pages'] ?? [])), true);
 }
 
 const KPI_MNT_MASTERS = ['machines', 'pmplan', 'spareparts'];
@@ -103,7 +110,7 @@ if ($body === null) {
         exit;
     }
     $fill = array_values(array_filter(array_keys(KPI_COLLECTIONS), fn($c) => kpi_may_fill($me, $isAdmin, $c)));
-    store_send(json_encode(['setup' => kpi_setup_out(kpi_setup_read()), 'schema' => kpi_schema(), 'can' => ['setup' => $isAdmin, 'fill' => $fill, 'mntMasters' => $isAdmin || in_array('breakdown', $fill, true)]], JSON_UNESCAPED_UNICODE));
+    store_send(json_encode(['setup' => kpi_setup_out(kpi_setup_read()), 'schema' => kpi_schema(), 'can' => ['setup' => $isAdmin, 'fill' => $fill, 'mntMasters' => $isAdmin || in_array('breakdown', $fill, true), 'stations' => kpi_may_stations($me, $isAdmin)]], JSON_UNESCAPED_UNICODE));
     exit;
 }
 
@@ -114,9 +121,10 @@ $now = ems_now();
 if (in_array($action, ['setup', 'master', 'alias'], true)) {
     // 11-12-2026: the maintenance login (Maintenance page + fill entries) keeps its own masters: machines, PM plan, critical spares
     $mntMaster = $action === 'master' && in_array((string)($body['name'] ?? ''), KPI_MNT_MASTERS, true) && kpi_may_fill($me, $isAdmin, 'breakdown');
-    if (!$isAdmin && !$mntMaster) store_fail(403, 'Only the admin can change the KPI setup.');
+    $stMaster = !$isAdmin && $action === 'master' && (string)($body['name'] ?? '') === 'stations' && kpi_may_stations($me, $isAdmin);   // 26-12-2026: its own lines only
+    if (!$isAdmin && !$mntMaster && !$stMaster) store_fail(403, 'Only the admin can change the KPI setup.');
     try {
-        $saved = store_update('kpi_setup', function (array $d) use ($action, $body, $who, $now) {
+        $saved = store_update('kpi_setup', function (array $d) use ($action, $body, $who, $now, $stMaster) {
             $s = kpi_setup_clean($d);
             if ($action === 'setup') {
                 $s['kpis'] = kpi_setup_clean(['kpis' => $body['kpis'] ?? []])['kpis'];
@@ -131,6 +139,7 @@ if (in_array($action, ['setup', 'master', 'alias'], true)) {
                     catch (InvalidArgumentException $e) { throw new InvalidArgumentException('Row ' . ($i + 1) . ': ' . $e->getMessage()); }
                     if ($c) $rows[] = $c;
                 }
+                if ($stMaster) $rows = kpi_stations_merge($s['masters']['stations'] ?? [], $rows, 'auth_line_ok');
                 if ($rows) $s['masters'][$name] = $rows; else unset($s['masters'][$name]);
             } else {
                 $s['alias'] = kpi_alias_clean($body['alias'] ?? []);
@@ -142,6 +151,24 @@ if (in_array($action, ['setup', 'master', 'alias'], true)) {
         store_fail(400, $e->getMessage());
     }
     store_send(json_encode(['ok' => true, 'setup' => kpi_setup_out(kpi_setup_clean($saved))], JSON_UNESCAPED_UNICODE));
+    exit;
+}
+
+if ($action === 'recs') {   // 26-12-2026: the people of every station of a line-day in ONE save (it was one request a station: 100 for a line)
+    if ((string)($body['c'] ?? '') !== 'deploy') store_fail(400, 'unknown entry list');
+    if (!kpi_may_fill($me, $isAdmin, 'deploy')) store_fail(403, 'This login cannot fill Man / Station. The admin can allow it under Users & logins (fill entries + the page Man / Station).');
+    $in = (array)($body['rows'] ?? []);
+    if (!$in || count($in) > 600) store_fail(400, 'From 1 to 600 stations in one save');
+    $list = [];
+    foreach (array_values($in) as $i => $r) {
+        try { $row = kpi_clean_rec('deploy', (array)$r); }
+        catch (InvalidArgumentException $e) { store_fail(400, 'Station ' . ($i + 1) . ': ' . $e->getMessage()); }
+        if (!auth_line_ok($row['line'])) store_fail(403, 'This login cannot fill Line ' . $row['line'] . '.');
+        $list[] = $row + ['by' => $who, 'at' => $now];
+    }
+    $today = ems_today();
+    store_update('kpi_rec_deploy', fn(array $d) => ['rows' => kpi_deploy_put($d['rows'] ?? [], $list, $today)], ['rows' => []]);
+    store_send(json_encode(['ok' => true, 'saved' => count($list)], JSON_UNESCAPED_UNICODE));
     exit;
 }
 
@@ -176,4 +203,4 @@ if ($action === 'rec' || $action === 'recDel') {
     exit;
 }
 
-store_fail(400, 'action must be setup, master, alias, rec or recDel');
+store_fail(400, 'action must be setup, master, alias, rec, recs or recDel');

@@ -5315,5 +5315,32 @@
     "t": "Two buttons that READ an Excel file were hidden together with the Excel export buttons (the plant keeps the Excel switch off): Department people → Upload sheet → 'Choose Excel' and CCM → 'Parts Excel'. Both show again — a button that chooses or uploads a file is not an export"
    }
   ]
+ },
+ {
+  "id": "r670",
+  "at": "2026-12-26 11:30",
+  "rel": "r670",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Maintenance & manpower",
+    "t": "Man / Station can be filled from a login: a login with \"fill entries\" and the page Man / Station was refused by the server. A login that may only see is told what the admin has to tick"
+   },
+   {
+    "k": "new",
+    "a": "Maintenance & manpower",
+    "t": "Man / Station — a login with the page ticked edits the stations of its own lines too (code, name, standard manpower, area); the other lines stay as they are. \"Edit stations\" button on the entry, a line filter in Stations; Users & logins has a ready preset \"Man / Station entry\""
+   },
+   {
+    "k": "change",
+    "a": "Maintenance & manpower",
+    "t": "Man / Station saves a whole line in one request (it was one a station, 100 for a line); saving again changes the day's rows and never doubles them. A station without a code or name, or a code twice on a line, is named instead of being dropped"
+   },
+   {
+    "k": "fix",
+    "a": "Maintenance & manpower",
+    "t": "Man / Station: the Save bar was half hidden behind the bar at the foot of the screen (and behind the menu on a phone) — it stands above it now"
+   }
+  ]
  }
 ]

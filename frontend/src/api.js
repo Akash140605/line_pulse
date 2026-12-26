@@ -372,6 +372,7 @@ export const api = {
   saveKpiMaster: (name, rows) => post('kpi.php', {}, { action: 'master', name, rows }),
   saveKpiAlias: (alias) => post('kpi.php', {}, { action: 'alias', alias }),
   saveKpiRec: (c, row) => post('kpi.php', {}, { action: 'rec', c, row }),
+  saveKpiRecs: (c, rows) => post('kpi.php', {}, { action: 'recs', c, rows }),   // 26-12-2026: every station of a line-day in one save
   delKpiRec: (c, id) => post('kpi.php', {}, { action: 'recDel', c, id }),
   // 05-12-2026: the scans a line's scanner refused (wrong part, carton mismatch, serial twice, HVIR not tested) + serials linked
   scanChecks: (line, start, end, opts) => get('scan_checks.php', { line, start, end }, { ttl: 60_000, ...opts }),

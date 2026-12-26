@@ -263,6 +263,8 @@ export const PRESETS = [
   // 19-12-2026 (plant: "budget wale ke liye login bna do jisme bs budget wala dikhe"): only the Budget pages — Budget vs actual
   // (with the attendance sheet upload), Budget plan (read) and Manpower entry
   { label: 'Budget only', user: 'budget', display: 'Budget', lines: [], oleEdit: false, pages: ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry'] },
+  // 26-12-2026 (plant: "man/station … ID se edit krne ka option do"): the people per station and the stations of its lines
+  { label: 'Man / Station entry', user: 'manstation', display: 'Man / Station', lines: [], oleEdit: true, pages: ['mpstation'] },
   // 25-12-2026 (plant: "ccm ki ek id bnao jisme bss ccm related"): only CCM · Cost comparison
   { label: 'CCM only (costing)', user: 'ccm', display: 'CCM', lines: [], oleEdit: false, pages: ['ccm'] },
   { label: 'Management (loss analysis)', user: 'management', display: 'Management', lines: [], oleEdit: false, pages: ['lossan', 'rejan', 'rwkan', 'dash', 'oleview', 'olecal', 'losses', 'rca'] },
@@ -307,7 +309,7 @@ export function OleEditBox({ value, onChange, label }) {
   return (
     <label className="flex items-center gap-2 text-fs-13 font-semibold text-slate-700">
       <input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} aria-label={label} className="h-4 w-4 accent-blue-700" />
-      Can fill OLE entries of its lines (stoppage, rejection, rework)
+      Can fill the entries of its lines (loss, rejection, rework, KPI entries, Man / Station)
     </label>
   );
 }

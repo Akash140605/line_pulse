@@ -58,4 +58,15 @@ $d = ui_folders(null);
 ok('standard folders: KPI after Quality', array_column($d, 'name')[5] === 'KPI', array_column($d, 'name'));
 
 echo $fail ? "$fail FAILED\n" : "ALL OK\n";
+// 26-12-2026: Man / Station filled and kept by a login
+ok('the page Man / Station fills the people per station, and only that', kpi_pages_fill(['mpstation'], 'deploy') && !kpi_pages_fill(['mpstation'], 'manpower') && !kpi_pages_fill(['mpstation'], 'breakdown'));
+ok('the KPI page and the work page as before', kpi_pages_fill(['kpiman'], 'deploy') && kpi_pages_fill(['mpwsys'], 'manpower') && kpi_pages_fill(['mntsys'], 'breakdown') && !kpi_pages_fill(['live'], 'deploy'));
+$cur = [['line' => 1, 'code' => 'A', 'name' => 'a'], ['line' => 2, 'code' => 'A', 'name' => 'b'], ['code' => 'Z', 'name' => 'every']];
+$l1 = fn(int $l) => $l === 1;
+ok('a login changes the stations of its line, the others stay', kpi_stations_merge($cur, [['line' => 1, 'code' => 'B', 'name' => 'n']], $l1) === [$cur[1], $cur[2], ['line' => 1, 'code' => 'B', 'name' => 'n']]);
+ok('another line / no line / an empty list is refused', throws(fn() => kpi_stations_merge($cur, [['line' => 2, 'code' => 'B']], $l1)) !== '' && throws(fn() => kpi_stations_merge($cur, [['code' => 'B']], $l1)) !== '' && throws(fn() => kpi_stations_merge($cur, [], $l1)) !== '');
+$m = fn(string $s, int $a) => ['date' => '2026-12-26', 'line' => 1, 'station' => $s, 'actual' => $a];
+$p1 = kpi_deploy_put([], [$m('A', 1), $m('B', 2)], '2026-12-26'); $p2 = kpi_deploy_put($p1, [$m('A', 3), $m('C', 1)], '2026-12-26');
+ok('one save for all stations; saved again the same station is changed, not doubled', count($p1) === 2 && count($p2) === 3 && array_keys($p1) === array_slice(array_keys($p2), 0, 2) && $p2[array_key_first($p1)]['actual'] === 3, $p2);
+
 exit($fail ? 1 : 0);

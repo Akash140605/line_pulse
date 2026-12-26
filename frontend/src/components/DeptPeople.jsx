@@ -3,7 +3,8 @@ import { AlertTriangle, ArrowRightLeft, Calculator, CalendarDays, CheckCircle2, 
 import { api } from '../api';
 import { readSheetFile, parseDelimited } from '../utils/sheetRead';
 import { readPeopleSheet, importPreview, importRecords, deptHeads, peopleSheetRows, PEOPLE_CATS, listFromAttendance, peopleCost, transfersOf, plantDepts, payCode } from '../utils/deptPeople';
-import { unpackPersons, rateCol } from '../utils/attendance';
+import { unpackPersons } from '../utils/attendance';
+import { hrRates, rulesPersons } from '../utils/shiftRules';
 import { planFor } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
 import AttRegister from './AttRegister';
@@ -88,14 +89,17 @@ function CostTab({ people, depts, name }) {
   const [err, setErr] = useState('');
   const [by, setBy] = useState('dept');
   const [fd, setFd] = useState('');
+  const [rules, setRules] = useState(null);
+  useEffect(() => { api.budgetRules().then((j) => setRules(j?.rules || null)).catch(() => {}); }, []);
   useEffect(() => { api.budgetAttMonths().then((j) => { const ms = j?.months || []; setMonths(ms); if (ms.length && !ms.includes(month)) setMonth(ms[ms.length - 1]); }).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setPersons(null); setErr('');
     api.budgetAttP(month).then((j) => setPersons(unpackPersons(j.rows, j.dates))).catch((e) => { setPersons([]); setErr(e.message || String(e)); });
     api.budget().then((j) => setPlan(planFor(j.doc || { months: {} }, month))).catch((e) => setErr(e.message || String(e)));
   }, [month]);
-  const rateFor = (cat, bd) => { const d = (plan?.depts || []).find((x) => x.id === bd); return rateCol(cat, d ? [d] : [], plan); };
-  const rows = useMemo(() => (persons && plan ? peopleCost(persons, people, rateFor) : []), [persons, plan, people]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hr = useMemo(() => (plan ? hrRates(rules, plan.pct) : null), [plan, rules]);
+  const rateFor = (cat, bd, cadre) => (hr ? hr(cat, cadre) : null);   // 26-12-2026: the HR rate of the person's cadre (Shift & wage rules)
+  const rows = useMemo(() => (persons && plan ? peopleCost(rulesPersons(persons, rules), people, rateFor) : []), [persons, plan, people, rules]); // eslint-disable-line react-hooks/exhaustive-deps
   const D = useMemo(() => { const m = new Map(); for (const r of rows) { const k = r.bd || ''; const o = m.get(k) || { bd: k, n: 0, days: 0, ot: 0, wage: 0, otRs: 0 }; o.n += 1; o.days += r.days; o.ot += r.ot; o.wage += r.wage; o.otRs += r.otRs; m.set(k, o); } const ix = (bd) => { const i = depts.findIndex((d) => d.id === bd); return i < 0 ? 999 : i; }; return [...m.values()].sort((a, b) => ix(a.bd) - ix(b.bd)); }, [rows, depts]);
   const T = rows.reduce((a, r) => ({ n: a.n + 1, days: a.days + r.days, ot: a.ot + r.ot, wage: a.wage + r.wage, otRs: a.otRs + r.otRs }), { n: 0, days: 0, ot: 0, wage: 0, otRs: 0 });
   const nm = (bd) => (bd ? name[bd] || bd : 'Not placed');
@@ -111,7 +115,7 @@ function CostTab({ people, depts, name }) {
     <div className="flex flex-col gap-3" data-testid="dp-cost">
       <section className={`${card} flex flex-wrap items-end gap-2`}>
         <div className="mr-auto"><b className="text-fs-15" style={{ color: '#1F3864' }}>OT hours & cost</b>
-          <div className="text-fs-12 text-slate-500">The month's attendance (uploaded sheet) × each person's department in the list × the budget rate of that department and category.</div></div>
+          <div className="text-fs-12 text-slate-500">The month's attendance (uploaded sheet) by the shift rules (punches) × each person's department in the list × the HR rate of the person's cadre (Shift & wage rules).</div></div>
         <label className="text-fs-11 font-bold uppercase text-slate-500">Month<select value={month} onChange={(e) => setMonth(e.target.value)} className={`${inp} block`} data-testid="dp-cost-month">{[...new Set([month, ...months])].sort().reverse().map((m) => <option key={m}>{m}</option>)}</select></label>
         <div className="flex gap-1">{[['dept', 'By department'], ['person', 'By person']].map(([k, l]) => <button key={k} type="button" onClick={() => setBy(k)} className={`${btn} h-8 ${by === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l}</button>)}</div>
         <button type="button" onClick={excel} disabled={!rows.length} data-lp-xl="keep" className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800 disabled:opacity-50`}><Download size={14} /> Export</button>

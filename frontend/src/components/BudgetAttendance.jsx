@@ -3,7 +3,7 @@ import { Download, Upload, X } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
 import { parseMuster, attVsBudget, attOfPersons, placePersons, packPersons, unpackPersons, cutAtt } from '../utils/attendance';
-import { rulesAtt, SHIFT_SEED } from '../utils/shiftRules';
+import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
 import { monthLabel, lakh } from '../utils/budget';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import useBoxWidth from '../hooks/useBoxWidth';
@@ -103,12 +103,13 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
   const [src, setSrc] = useState(() => { try { return localStorage.getItem('bdAttSrc') === 'sheet' ? 'sheet' : 'rules'; } catch { return 'rules'; } });
   const pickSrc = (v) => { setSrc(v); try { localStorage.setItem('bdAttSrc', v); } catch { /* private mode */ } };
   const [savedP, setSavedP] = useState(null);
-  const [shifts, setShifts] = useState(SHIFT_SEED);
-  useEffect(() => { api.budgetRules().then((j) => { if (j?.rules?.shifts?.length) setShifts(j.rules.shifts); }).catch(() => {}); }, []);
+  const [rules, setRules] = useState(undefined);
+  const shifts = rules?.shifts?.length ? rules.shifts : SHIFT_SEED;
+  useEffect(() => { api.budgetRules().then((j) => setRules(j?.rules || null)).catch(() => setRules(null)); }, []);
   useEffect(() => { setSavedP(null); api.budgetAttP(month).then((j) => setSavedP(unpackPersons(j.rows, j.dates))).catch(() => setSavedP([])); }, [month, att]);
   const [people, setPeople] = useState(null);   // 26-12-2026: every person in the department of the people list
   useEffect(() => { api.budgetPeople().then((j) => setPeople(j?.people || {})).catch(() => setPeople({})); }, []);
-  const persons = useMemo(() => (savedP && people && plan ? placePersons(savedP, people, plan) : null), [savedP, people, plan]);
+  const persons = useMemo(() => (savedP && people && plan && rules !== undefined ? placePersons(savedP, people, plan, hrRates(rules, plan.pct)) : null), [savedP, people, plan, rules]);
   const placed = useMemo(() => (full && persons?.length ? cutAtt(attOfPersons(full, persons), range) : null), [full, persons, range]);
   const RA = useMemo(() => { if (!full || !persons?.length) return null; const x = rulesAtt(full, persons, shifts, range ? { range } : {}); return range ? { ...x, att: cutAtt({ ...x.att, workDays: placed.workDays }, range) } : x; }, [full, persons, shifts, range, placed]);
   const RS = useMemo(() => (shown && persons ? attVsBudget(placed || shown, plan) : null), [shown, plan, persons, placed]);
@@ -358,7 +359,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
           <details className="mt-2 text-fs-12 text-slate-600">
             <summary className="cursor-pointer font-bold" style={{ color: NAVY }}>How it is worked out</summary>
             <div className="mt-1 flex flex-col gap-0.5">
-              <span>Actual ₹ = man-days present × the category's day wage (wage ÷ days of the budget) + OT hours × OT rate ÷ days ÷ 8 × the OT multiple. Category: Team Lease by company, else by cadre (highly skilled = Skilled).</span>
+              <span>Actual ₹ = every person's man-days × the HR day wage of their cadre (Shift & wage rules: Unskilled / Semiskilled / Skilled / Highly skilled) + OT hours × the OT hour of that cadre × {rules?.otX || 2}. Team Lease people go by their own cadre too. The budget keeps the budget sheet's own rates.</span>
               <span>P-P = 1 day, P-A / A-P = half a day, MIS (punch missing, came in) = present, A-A = absent, OFF = weekly off. Budget = budget of a working day × {t.workDays} working days (a day with fewer than 30% of the people is not a working day).</span>
               {t.notIn.length > 0 && <span>Not in the budget: {t.notIn.map((r) => r.name).join(', ')} — ₹{i0(t.unmappedRs)} shown, not in the totals.</span>}
               {missing.length > 0 && <span>Budget departments with nobody in the sheet: {missing.map((d) => d.name).join(', ')}.</span>}

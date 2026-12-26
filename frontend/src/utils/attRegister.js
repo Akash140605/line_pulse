@@ -127,7 +127,7 @@ export function cellCost(p, date, master, rateFor) {
   const st = v ? up(v[4]) : '';
   const pay = payOf(st);
   const ot = v ? n(v[5]) : 0;
-  const { dw, oh } = ratesOf(rateFor ? rateFor(cat, bd) : null);
+  const { dw, oh } = ratesOf(rateFor ? rateFor(cat, bd, p.k || m?.cadre) : null);
   return { code: p.c, name: m?.name || p.n, bd, auto: m?.auto || '', cat, st, pay, normal: pay * SHIFT_HRS, ot, wage: pay * dw, otRs: ot * oh, total: pay * dw + ot * oh, inList: !!m && !m.auto, v };
 }
 

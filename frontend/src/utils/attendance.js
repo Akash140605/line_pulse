@@ -89,13 +89,14 @@ const onDay = (m, date) => {
   let bd = null; for (const x of mv) if (String(x.date) <= date) bd = x.to;
   return bd != null ? bd || '' : mv[0].from || '';
 };
-export function placePersons(persons, people, plan) {
+export function placePersons(persons, people, plan, rate = null) {   // rate (cat, cadre) → the person's HR rate column (shiftRules hrRates)
   const ids = new Set((plan?.depts || []).map((d) => d.id)); const out = [];
   for (const p of persons || []) {
     const m = (people || {})[p.c]; const rule = deptsOfGroup(`${p.d}|${p.s}`, plan);
     const fall = rule.length === 1 ? rule[0].id : '';
     const of = (d) => { const b = m ? onDay(m, d) : ''; return ids.has(b) ? b : fall; };
     const base = { ...p, hr: `${p.d} · ${p.s}`, cat: m?.cat || p.cat };
+    if (rate) base.rt = rate(base.cat, p.k || m?.cadre);
     const parts = new Map();
     for (const [d, v] of Object.entries(p.x || {})) { const b = of(d); if (!parts.has(b)) parts.set(b, {}); parts.get(b)[d] = v; }
     if (!parts.size) parts.set(ids.has(m?.bd) ? m.bd : fall, {});
@@ -112,10 +113,10 @@ export function attOfPersons(att, persons) {
     if (!p.part) { g.heads += 1; g.cats[p.cat] = (g.cats[p.cat] || 0) + 1; }
     for (const [date, v] of Object.entries(p.x || {})) {
       const st = up(v[4]); if (!st) continue;
-      const day = g.days[date] || (g.days[date] = {}); const o = day[p.cat] || (day[p.cat] = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 });
+      const day = g.days[date] || (g.days[date] = {}); const o = day[p.cat] || (day[p.cat] = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 }); const p0 = o.p;
       if (st === 'P-P') o.p += 1; else if (st === 'P-A' || st === 'A-P') { o.p += 0.5; o.a += 0.5; } else if (st === 'MIS') { o.p += 1; o.mis += 1; }
       else if (st === 'OFF' || st === 'WO' || st === 'WOFF') { o.off += 1; if (n(v[5]) > 0) o.wo += 1; } else o.a += 1;
-      o.hrs += hrsOf(v[3]); o.ot += n(v[5]);
+      o.hrs += hrsOf(v[3]); o.ot += n(v[5]); addCost(o, p.rt, o.p - p0, n(v[5]));
     }
   }
   return { ...att, groups, placed: true };
@@ -149,7 +150,14 @@ export function rateCol(cat, depts, plan) {
   const find = (ds) => { for (const d of ds) { const c = (d.cols || []).find((x) => String(x.label).trim().toLowerCase() === lc && (n(x.wage) || n(x.otRate))); if (c) return c; } return null; };
   return find(depts) || find(plan?.depts || []) || plan?.depts?.[0]?.cols?.[0] || null;
 }
+/** the ₹ of a person's day at their own HR rate, kept in the head count (rw = wages, ro = OT) */
+export function addCost(o, rt, pay, ot) {
+  if (!rt) return;
+  o.rw = (o.rw || 0) + (n(rt.wDiv) ? (n(rt.wage) / n(rt.wDiv)) * pay : 0);
+  o.ro = (o.ro || 0) + (n(rt.otDiv) ? (n(rt.otRate) / n(rt.otDiv) / 8) * ot * (n(rt.otX) || 1) : 0);
+}
 const costOf = (o, c) => {
+  if (o.rw != null) return { wage: o.rw, ot: o.ro || 0 };   // every person at the HR rate of their cadre
   const wage = c && n(c.wDiv) ? (n(c.wage) / n(c.wDiv)) * o.p : 0;
   const ot = c && n(c.otDiv) ? (n(c.otRate) / n(c.otDiv) / 8) * o.ot * (n(c.otX) || 1) : 0;
   return { wage, ot };
@@ -295,7 +303,7 @@ export function personSum(p, plan, workDays) {
   const o = { p: 0, a: 0, off: 0, mis: 0, ot: 0, hrs: 0, rs: 0, aW: 0 };
   const WS = new Set(workDays || []);
   const depts = deptsOfGroup(`${p.d}|${p.s}`, plan);
-  const c = rateCol(p.cat, depts, plan);
+  const c = p.rt || rateCol(p.cat, depts, plan);
   const dw = c && n(c.wDiv) ? n(c.wage) / n(c.wDiv) : 0;
   const oh = c && n(c.otDiv) ? (n(c.otRate) / n(c.otDiv) / 8) * (n(c.otX) || 1) : 0;
   for (const [d, v] of Object.entries(p.x)) {

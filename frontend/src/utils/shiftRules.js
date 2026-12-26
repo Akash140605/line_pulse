@@ -9,6 +9,8 @@
  *   A-P       = came more than ~30 min late (first half absent) · P-A = on time, worked ≥ Half day hours, < Full day hours
  *   A-A       = worked under Half day hours · MIS = a punch in without a punch out
  */
+import { addCost } from './attendance';
+
 export const SHIFT_SEED = [
   // DEHRADUN-C8 (22-12-2026, the plant's second Shift Mapping export — the codes of the attendance sheet: G84, C82, C86 …)
   {code: "AF8", loc: "DEHRADUN-C8", start: 840, end: 1320, next: false, dur: 480, hdTime: 1110, hdHrs: 225, fdHrs: 450, inStart: 90, outEnd: 600, type: "AFTERNOON", flex: false, otBefore: 30, otAfter: 30, breaks: []},
@@ -160,6 +162,27 @@ export const wageRow = (w, days = RULE_DEFAULTS.days, otX = RULE_DEFAULTS.otX, p
 };
 
 /**
+ * 26-12-2026 (plant: "shift and wages rules sahi se lgao"): the HR rate of a PERSON — by the CADRE of the attendance sheet, as HR pays
+ * (Highly skilled has its own rate; Team Lease people by their own cadre), OT × of the rules (2) for everybody. Before, the actual took the
+ * budget sheet's columns: OT × 1 for Skilled / Team Lease and ₹ 0 for a few (Team Lease in DA QA, Skilled in Pantry).
+ * A category changed by hand in the people list (Unskilled / Semiskilled) wins over the sheet's cadre.
+ */
+export function wageClassOf(cat, cadre) {
+  const c = String(cadre || '').trim().toUpperCase();
+  const by = c.startsWith('HIGH') ? 'Highly skilled' : c.startsWith('SEMI') ? 'Semiskilled' : c.includes('SKILLED') && !c.startsWith('UN') ? 'Skilled' : 'Unskilled';
+  if (cat === 'Unskilled' || cat === 'Semiskilled') return cat;
+  if (cat === 'Skilled') return by === 'Highly skilled' ? by : 'Skilled';
+  return by;   // Team Lease: by its cadre
+}
+/** the saved rules (or the built-in ones) → (cat, cadre) → a rate column { wage, wDiv, otRate, otDiv, otX }, as the budget plan's columns */
+export function hrRates(rules, pct = {}) {
+  const days = Number(rules?.days) || RULE_DEFAULTS.days, otX = Number(rules?.otX) || RULE_DEFAULTS.otX;
+  const list = rules?.wages?.length ? rules.wages : WAGE_SEED;
+  const by = new Map(list.map((w) => { const r = wageRow(w, days, otX, pct); return [String(w.cat).toLowerCase(), { label: w.cat, wage: r.ctc, wDiv: days, otRate: r.otBase, otDiv: days, otX }]; }));
+  return (cat, cadre) => by.get(wageClassOf(cat, cadre).toLowerCase()) || by.get('unskilled') || null;
+}
+
+/**
  * the sheet's day cells of one shift code → how well the rules give its status / OT; a code not in the master is tried at
  * every half-hour start (8:30 long, lunch 4 h after the start, as A12 / A13 / G19) and the best one is shown as "looks like"
  * cells: [[in, out, status, ot]] (times 'HH:MM')
@@ -200,9 +223,10 @@ export function rulesAtt(att, persons, shifts = SHIFT_SEED, opts = {}) {
     const ok = r && r.n >= 10 && r.ot / r.n >= 0.9;
     shiftOf.set(k, ok ? r.shift : null); fit.set(k, r ? { inMaster: false, n: r.n, ot: r.n ? r.ot / r.n : 0, used: !!ok, shift: r.shift } : { used: false });
   }
+  const out = [];   // the same people with the status / OT of the rules in every day
   const groups = {}; const diff = { days: 0, stSame: 0, otSheet: 0, otRules: 0, otUp: 0, otDown: 0, rows: [] };
   for (const p of persons) {
-    const key = `${p.d}|${p.s}`; const cat = p.cat;
+    const key = `${p.d}|${p.s}`; const cat = p.cat; const px = {}; out.push({ ...p, x: px });
     const g = groups[key] || (groups[key] = { dept: p.d, sub: p.s, heads: 0, cats: {}, days: {} });
     if (!p.part) { g.heads += 1; g.cats[cat] = (g.cats[cat] || 0) + 1; }   // a person moved in the month: one head
     for (const [date, v] of Object.entries(p.x || {})) {
@@ -216,13 +240,14 @@ export function rulesAtt(att, persons, shifts = SHIFT_SEED, opts = {}) {
       if (sh && (i != null || o != null)) { const r = evalPunch(sh, i, o, { off: offDay, ...opts }); rs = hol ? st : r.status; ot = r.ot || 0; }
       else if (offDay && !hol) rs = 'OFF';
       const day = g.days[date] || (g.days[date] = {});
-      const x = day[cat] || (day[cat] = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 });
+      const x = day[cat] || (day[cat] = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 }); const p0 = x.p;
       if (rs === 'P-P') x.p += 1;
       else if (rs === 'P-A' || rs === 'A-P') { x.p += 0.5; x.a += 0.5; }
       else if (rs === 'MIS') { x.p += 1; x.mis += 1; }
       else if (rs === 'OFF') { x.off += 1; if (ot > 0) x.wo += 1; }
       else x.a += 1;
-      x.ot += ot;
+      x.ot += ot; addCost(x, p.rt, x.p - p0, ot);
+      px[date] = [code, tin, tout, v[3], rs, ot];
       diff.days += 1; if (rs === (offDay && st === 'A-A' ? 'OFF' : st)) diff.stSame += 1;
       if (!sh) diff.noShift = (diff.noShift || 0) + 1;
       diff.otSheet += otS; diff.otRules += ot; if (ot > otS) diff.otUp += ot - otS; else diff.otDown += otS - ot;
@@ -231,5 +256,8 @@ export function rulesAtt(att, persons, shifts = SHIFT_SEED, opts = {}) {
     }
   }
   diff.rows.sort((a, b) => Math.abs(b.rules[1] - b.sheet[1]) - Math.abs(a.rules[1] - a.sheet[1]));
-  return { att: { ...att, groups }, diff, shiftOf, fit };
+  return { att: { ...att, groups }, persons: out, diff, shiftOf, fit };
 }
+
+/** the people with every punched day's status and OT by the shift rules (a day without punches keeps the sheet's) */
+export const rulesPersons = (persons, rules) => rulesAtt({ groups: {} }, persons, rules?.shifts?.length ? rules.shifts : SHIFT_SEED)?.persons || persons || [];

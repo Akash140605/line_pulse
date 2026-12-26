@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { BUDGET_SEED } from '../utils/budget';
-import { attVsBudget, attOfPersons, placePersons, unpackPersons, cutAtt, cutPersons } from '../utils/attendance';
+import { attVsBudget, attOfPersons, placePersons, unpackPersons, cutAtt, cutPersons, workDaysOf } from '../utils/attendance';
+import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
 
 /**
  * The budget pages' shared data (19-12-2026, plant: "ek dashboard bnao … tabs or bada do"): the month (the same on every
@@ -34,6 +35,9 @@ export function useBdRange(month) {
   return [range, set];
 }
 
+/** Budget vs actual switched to "Sheet status / OT" in this browser */
+export const srcIsSheet = () => { try { return localStorage.getItem('bdAttSrc') === 'sheet'; } catch { return false; } };
+
 export function planFor(doc, month) {
   const ms = doc?.months || {};
   if (ms[month]) return ms[month];
@@ -41,7 +45,8 @@ export function planFor(doc, month) {
   return k ? { ...ms[k], month } : { ...BUDGET_SEED, month };
 }
 
-export default function useBudgetAtt({ ranged = false } = {}) {   // ranged: the page shows the days of the date range
+export default function useBudgetAtt({ ranged = false, sheet = false } = {}) {   // sheet: the sheet's own status / OT (the rules page checks against it)
+// ranged: the page shows the days of the date range
   const today = serverToday();
   const [month, setMonthS] = useState(() => readMonth() || today.slice(0, 7));
   const [attMonths, setAttMonths] = useState([]);
@@ -49,11 +54,13 @@ export default function useBudgetAtt({ ranged = false } = {}) {   // ranged: the
   const [att, setAtt] = useState(undefined);
   const [raw, setRaw] = useState(null);         // every person's punches of the sheet
   const [people, setPeople] = useState(null);   // the people list: who is in which department (26-12-2026)
+  const [rules, setRules] = useState(undefined);   // the saved shift master + HR wages (null = built in)
   const [err, setErr] = useState('');
   const setMonth = (m) => { setMonthS(m); try { localStorage.setItem(KEY, m); } catch { /* private mode */ } };
   useEffect(() => {
     api.budget().then((j) => setDoc(j.doc || { months: {} })).catch((e) => { setDoc({ months: {} }); setErr(e.message || String(e)); });
     api.budgetPeople().then((j) => setPeople(j?.people || {})).catch(() => setPeople({}));
+    api.budgetRules().then((j) => setRules(j?.rules || null)).catch(() => setRules(null));
     api.budgetAttMonths().then((j) => {
       const ms = j?.months || []; setAttMonths(ms);
       if (!readMonth() && ms.length) setMonthS(ms[ms.length - 1]);   // first visit: the latest sheet
@@ -66,12 +73,15 @@ export default function useBudgetAtt({ ranged = false } = {}) {   // ranged: the
   };
   useEffect(reload, [month]); // eslint-disable-line react-hooks/exhaustive-deps
   const plan = useMemo(() => (doc ? planFor(doc, month) : null), [doc, month]);
-  const personsAll = useMemo(() => (raw && people && plan ? placePersons(raw, people, plan) : null), [raw, people, plan]);
+  const personsAll = useMemo(() => (raw && people && plan ? placePersons(raw, people, plan, hrRates(rules, plan.pct)) : null), [raw, people, plan, rules]);
+  // 26-12-2026: the same actual on every budget page — the punches by the shift rules, unless Budget vs actual is set to the sheet's status
+  const RA = useMemo(() => (att && personsAll?.length && rules !== undefined && !sheet && !srcIsSheet() ? rulesAtt(att, personsAll, rules?.shifts?.length ? rules.shifts : SHIFT_SEED) : null), [att, personsAll, rules, sheet]);
+  const personsR = RA ? RA.persons : personsAll;
   const [range0, setRange] = useBdRange(month); const range = ranged ? range0 : null;
-  const persons = useMemo(() => cutPersons(personsAll, range), [personsAll, range]);
-  const R = useMemo(() => (att && plan && personsAll ? attVsBudget(cutAtt(personsAll.length ? attOfPersons(att, personsAll) : att, range), plan) : null), [att, plan, personsAll, range]);
+  const persons = useMemo(() => cutPersons(personsR, range), [personsR, range]);
+  const R = useMemo(() => (att && plan && personsAll ? attVsBudget(cutAtt(!personsAll.length ? att : RA ? { ...RA.att, placed: true, workDays: workDaysOf(attOfPersons(att, personsAll)) } : attOfPersons(att, personsAll), range), plan) : null), [att, plan, personsAll, RA, range]);
   const months = useMemo(() => [...new Set([today.slice(0, 7), month, ...attMonths, ...Object.keys(doc?.months || {}), BUDGET_SEED.month])].sort().reverse(), [today, month, attMonths, doc]);
-  return { range, setRange, month, setMonth, months, attMonths, plan, att, setAtt, R, persons, err, reload, loading: att === undefined || !doc || (!!att && !persons) };
+  return { range, setRange, month, setMonth, months, attMonths, plan, att, setAtt, R, persons, err, reload, loading: att === undefined || !doc || rules === undefined || (!!att && !persons) };
 }
 
 /** opens another page of the app (the sidebar's page event) */

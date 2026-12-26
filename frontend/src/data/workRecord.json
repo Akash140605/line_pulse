@@ -5476,5 +5476,22 @@
     "t": "Whole rupees on every budget page (₹ 90,80,796 instead of ₹ 90.81 L), also on the charts"
    }
   ]
+ },
+ {
+  "id": "r678",
+  "at": "2026-12-26 16:45",
+  "rel": "r678",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Budget & costing",
+    "t": "Actual ₹ by the shift & wage rules: every person at the HR rate of their cadre (Unskilled / Semiskilled / Skilled / Highly skilled, Team Lease by their own cadre) and OT × 2 for everybody. Before, the budget sheet's columns were used, with OT × 1 for Skilled / Team Lease and ₹ 0 for a few people"
+   },
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "The same actual on Budget vs actual, Budget dashboard, People & punches, Attendance & people (cost, by department) and the OT page: all from the punches by the shift rules"
+   }
+  ]
  }
 ]

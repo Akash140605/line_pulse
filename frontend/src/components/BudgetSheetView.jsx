@@ -165,7 +165,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet' }) {
           </tbody>
         </table>
       </div>
-      <div className="mt-1.5 text-fs-11 text-slate-500">Click a department for its sheet rows (Qty, normal hrs, OT hrs, wages, OT) by column. Budget: the sheet's figures of a day (qty × wage ÷ days, qty × OT hrs × OT rate ÷ days ÷ 8 × 1 or 2) × the working days. Actual: present days × the same day wage, OT hours × the same OT rate. The attendance sheet has one ASSEMBLY group for both lines, so Line-1 and Line-2 are one row (and so on for the other line-wise departments the sheet does not split).</div>
+      <div className="mt-1.5 text-fs-11 text-slate-500">Click a department for its sheet rows (Qty, normal hrs, OT hrs, wages, OT) by column. Budget: the sheet's figures of a day (qty × wage ÷ days, qty × OT hrs × OT rate ÷ days ÷ 8 × 1 or 2) × the working days. Actual: present days × the HR day wage of each person's cadre, OT hours × its OT hour (× 2), as Shift &amp; wage rules. The attendance sheet has one ASSEMBLY group for both lines, so Line-1 and Line-2 are one row (and so on for the other line-wise departments the sheet does not split).</div>
     </section>
   );
 }

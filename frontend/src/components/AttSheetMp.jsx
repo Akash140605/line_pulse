@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { attVsBudget, attOfPersons, placePersons, unpackPersons, sheetView } from '../utils/attendance';
 import { planFor } from './useBudgetAtt';
-import { rulesAtt, SHIFT_SEED } from '../utils/shiftRules';
+import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
 
 /**
  * Manpower pages from the attendance sheet (22-12-2026, plant: "manpower wale page bhi sahi kr do"): OT and absenteeism of
@@ -20,7 +20,8 @@ const monthsOf = (a, b) => { const out = []; let [y, m] = a.slice(0, 7).split('-
 export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
   const isOt = mode === 'ot';
   const [doc, setDoc] = useState(null);
-  const [shifts, setShifts] = useState(SHIFT_SEED);
+  const [rules, setRules] = useState(null);
+  const shifts = rules?.shifts?.length ? rules.shifts : SHIFT_SEED;
   const [data, setData] = useState(undefined);   // [{ month, att, persons }]
   const [src, setSrc] = useState('rules');
   const [ppl, setPpl] = useState(null);   // the people list: every person in its own department (26-12-2026)
@@ -28,7 +29,7 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
   useEffect(() => {
     api.budget().then((j) => setDoc(j.doc || { months: {} })).catch(() => setDoc({ months: {} }));
     api.budgetPeople().then((j) => setPpl(j?.people || {})).catch(() => setPpl({}));
-    api.budgetRules().then((j) => { if (j?.rules?.shifts?.length) setShifts(j.rules.shifts); }).catch(() => {});
+    api.budgetRules().then((j) => setRules(j?.rules || null)).catch(() => {});
   }, []);
   useEffect(() => {
     let live = true; setData(undefined);
@@ -45,7 +46,7 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
     const merge = (useRules) => {
       const groups = {}; const dates = new Set(); let people = 0;
       for (const x of data) {
-        const ps = x.persons.length ? placePersons(x.persons, ppl, plan) : [];
+        const ps = x.persons.length ? placePersons(x.persons, ppl, plan, hrRates(rules, plan?.pct)) : [];
         const RA = useRules && ps.length ? rulesAtt(x.att, ps, shifts) : null;
         const att = RA ? RA.att : ps.length ? attOfPersons(x.att, ps) : x.att; people = Math.max(people, att.people || 0);
         for (const [k, g] of Object.entries(att.groups)) {
@@ -73,7 +74,7 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
       return { ...d, otPct: d.p ? (d.ot / (d.p * hrs)) * 100 : null, absPct: d.work && d.p + wa ? (wa / (d.p + wa)) * 100 : null };
     });
     return { R, rows: rows.sort((x, y) => (isOt ? y.a.ot - x.a.ot : y.absPct - x.absPct)), T, days, WD: R.workDays.length, plan, hasP, people: A.people, from: A.dates[0], to: A.dates[A.dates.length - 1] };
-  }, [data, doc, ppl, shifts, src, from, to, isOt]);
+  }, [data, doc, ppl, rules, src, from, to, isOt]);
 
   const tone = (v) => (v == null || target == null ? NAVY : v <= target ? GREEN : v <= target * 1.5 ? AMBER : RED);
   const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
@@ -93,7 +94,7 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
   const tiles = isOt ? [
     ['OT %', pc(T.otPct), `OT ÷ normal man-hours · target ${target != null ? `${target}%` : '—'}`, tone(T.otPct)],
     ['OT hours', i0(T.ot), `budget ${i0(T.bOt)} h · ${T.ot <= T.bOt ? 'under' : 'over'} by ${i0(Math.abs(T.ot - T.bOt))} h`, T.ot > T.bOt ? RED : GREEN],
-    ['OT cost', rs(T.otRs), `budget ${rs(T.bOtRs)} · at the budget's OT rates`, T.otRs > T.bOtRs ? RED : GREEN],
+    ['OT cost', rs(T.otRs), `budget ${rs(T.bOtRs)} · at the HR OT rate`, T.otRs > T.bOtRs ? RED : GREEN],
     ['Normal man-hours', i0(T.normal), `${f1(T.p)} man-days present × ${M.plan?.hrs || 8} h`, NAVY],
     ['OT share of wages', pc(T.wage + T.otRs ? (T.otRs / (T.wage + T.otRs)) * 100 : null), `wages ${rs(T.wage)} + OT`, NAVY],
   ] : [
@@ -147,7 +148,7 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
           })}</tbody>
         </table>
       </div>
-      <div className="mt-1.5 text-fs-11 text-slate-500">{isOt ? 'OT by the shift rules: only after 45 min past the shift end, to the nearest half hour; a Sunday / holiday worked = every hour OT. ₹ at the budget sheet\'s OT rates (basic + ESI + S.Charge ÷ 30 ÷ 8 × 2, Skilled × 1). The attendance sheet has one ASSEMBLY group for Line 1 and Line 2.' : 'Absent % over the working days only (Sundays / holidays left out); ½ day = P-A / A-P. Present a day = present man-days of the working days ÷ working days.'}</div>
+      <div className="mt-1.5 text-fs-11 text-slate-500">{isOt ? 'OT by the shift rules: only after 45 min past the shift end, to the nearest half hour; a Sunday / holiday worked = every hour OT. ₹ at the HR OT rate of each cadre (basic + ESI + S.Charge ÷ 30 ÷ 8 × 2, Skilled × 1). The attendance sheet has one ASSEMBLY group for Line 1 and Line 2.' : 'Absent % over the working days only (Sundays / holidays left out); ½ day = P-A / A-P. Present a day = present man-days of the working days ÷ working days.'}</div>
     </section>
   );
 }

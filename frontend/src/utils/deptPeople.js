@@ -241,7 +241,7 @@ export function peopleCost(persons, master, rateFor) {
     const m = (master || {})[p.c] || null;
     const bd = m?.bd || '';
     const cat = m?.cat || p.cat || 'Unskilled';
-    const c = rateFor(cat, bd);
+    const c = rateFor(cat, bd, p.k || m?.cadre);
     const dw = c && num(c.wDiv) ? num(c.wage) / num(c.wDiv) : 0;
     const oh = c && num(c.otDiv) ? (num(c.otRate) / num(c.otDiv) / 8) * (num(c.otX) || 1) : 0;
     let days = 0, ot = 0, pres = 0, abs = 0;

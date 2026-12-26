@@ -5391,5 +5391,22 @@
     "t": "Attendance, day register: the plan beside every department — plan people, present vs plan, OT against its plan, cost against the budget of the day, over / under; all 24 departments always shown; what On roll / Present mean is written under the table"
    }
   ]
+ },
+ {
+  "id": "r673",
+  "at": "2026-12-26 13:45",
+  "rel": "r673",
+  "items": [
+   {
+    "k": "change",
+    "a": "SAWM KPI",
+    "t": "One target everywhere: the SAWM KPI dashboard and the SAWM KPI Excel take the run-time target of the HPR report and Plant Efficiency (idle minutes of Loss entry out) — production plan, achieved %, day and line sheets"
+   },
+   {
+    "k": "change",
+    "a": "Production",
+    "t": "First hour production (FHP): the 09–10 target is the HPR's run-time target too — green / red on the calendar follows it"
+   }
+  ]
  }
 ]

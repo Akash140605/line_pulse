@@ -37,6 +37,15 @@ export function firstHoursShown(role, live) {
  * 02-12-2026 (plant: "show the target of 09–10 too"): the target of one hour of a line on a day — the same hour target as
  * Live lines (the hour's models at their target cycle, the shift's breaks out); null = no target (nothing made, no cycle)
  */
+/**
+ * 26-12-2026 (plant: "HPR ke according, sb jgh same"): the run-time target of an hour from the line-day of oleRange (idle minutes
+ * out) — the target of the HPR, SAWM KPI and Plant Efficiency; null = no target
+ */
+export function runHourTarget(L, hour) {
+  const r = L?.ok && !L.closed ? (L.rows || []).find((x) => x.hour === hour) : null;
+  return r && !r.future && r.planQty > 0 ? Math.round(r.planQty) : null;
+}
+
 export function hourTargetOf(line, date, hour, { shift, targets, nowMin = null } = {}) {
   if (!line?.ok || !targets) return null;
   const names = Object.fromEntries((line.models || []).map((m) => [m.mmId, m.model]));

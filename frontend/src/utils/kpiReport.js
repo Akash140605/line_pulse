@@ -12,7 +12,7 @@
  *
  * Plan of a model = the line screen's hour plan (buildTargetDay) shared over the hour's models by their pieces; an hour
  * without pieces keeps the plan of the models before it. The day's plan ends at the line's last scan (a finished day),
- * lunch and tea breaks are no plan time, pieces made outside the shift count as actual with no plan (24-11-2026). UPH target = 3600 ÷ std cycle. UPH actual = UPH target × actual ÷ plan
+ * lunch and tea breaks and the idle minutes written in Loss entry (26-12-2026, as the HPR) are no plan time, pieces made outside the shift count as actual with no plan (24-11-2026). UPH target = 3600 ÷ std cycle. UPH actual = UPH target × actual ÷ plan
  * (the pieces made in the time the plan gave the model). UPPH = UPH ÷ M/P. Day UPH = pieces ÷ hours of the plan.
  */
 import { buildTargetDay, targetOf } from './targets';
@@ -49,7 +49,8 @@ export function kpiDays({ R, setups = {}, targetsOf, shiftOf, stations = [], tod
       // average of the day (fillNoStd), so the plan of its hours does not land on the other models
       // 25-11-2026: the plan of the day from the one function every screen uses (utils/dayPlan.js)
       const endMin = d.date === today ? (nowMin && typeof nowMin === 'object' ? (nowMin[l] ?? nowMin.now ?? null) : nowMin) : (lastScans[`${d.date}|${l}`] ?? null);
-      const dp = dayPlanOf({ rows: L.rows || [], targets: targetsOf(l, d.date) || {}, shift: shiftOf(d.date, l), endMin }) || { byModel: {} };
+      // 26-12-2026: the run-time target of the HPR / Plant Efficiency, with the cycles that day's rows were worked out with
+      const dp = dayPlanOf({ rows: L.rows || [], targets: L.plan?.targets || targetsOf(l, d.date) || {}, shift: shiftOf(d.date, l), endMin, run: true }) || { byModel: {} };
       const M = new Map(Object.entries(dp.byModel));
       const models = [...M.values()].filter((m) => m.qty > 0 || m.plan > 0).map((m) => {
         const uph = m.cycle > 0 ? 3600 / m.cycle : null;

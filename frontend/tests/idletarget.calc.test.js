@@ -37,7 +37,7 @@ describe('SAWM KPI plan: plant day of 11.25 h, ends at the last scan', () => {
   });
   it('a day that stops at 17:30 (last scan): plan up to there only — 8 h', () => {
     const h2 = hrs.filter((h) => h.hour < 17).concat([{ hour: 17, quantity: 85, models: [{ mmId: 1, model: 'A', quantity: 85 }] }]);
-    const L2 = oleLineDay({ hours: h2, targets, entries: {}, shift: SHIFT_PLANT, nowMin: null });
+    const L2 = oleLineDay({ hours: h2, targets, entries: {}, shift: SHIFT_PLANT, nowMin: null, endMin: 17 * 60 + 30 });   // 26-12-2026: the KPI takes the run-time target of the line-day
     const R2 = { days: [{ date: '2026-11-04', byLine: { 1: { ok: true, ...L2 } } }] };
     const x = kpiDays({ R: R2, targetsOf: () => targets, shiftOf: () => SHIFT_PLANT, lines: ['1'], lastScans: { '2026-11-04|1': 17 * 60 + 30 } })[0].lines['1'];
     expect(Math.round(x.hours * 100) / 100).toBe(8);

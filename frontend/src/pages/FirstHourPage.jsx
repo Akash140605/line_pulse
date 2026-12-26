@@ -10,10 +10,9 @@ import { useAuth } from '../components/AuthGate';
 import { savedUi } from '../hooks/useUiSettings';
 import { LINE_IDS } from '../api';
 import { useSharedState } from '../utils/sharedFilter';
-import { HOURS, firstHours, firstHoursShown, hourTargetOf } from '../utils/firstHour';
+import { HOURS, firstHours, firstHoursShown, runHourTarget } from '../utils/firstHour';
 import { useAllLineSettings } from '../hooks/useLineSettings';
-import { SHIFT_PLANT, shiftOfDay } from '../utils/shift';
-import { serverNow } from '../utils/serverTime';
+import { oleRange } from '../utils/ole';
 
 /**
  * 02-12-2026 (plant: "a page with only the first hour production — 08 to 09 and 09 to 10, line by line"): the pieces of each
@@ -51,19 +50,16 @@ export default function FirstHourPage() {
   const shownH = firstHoursShown(role, savedUi().live);
   const D = useOleData({ start: range.start, end: range.end, ids: ALL });
   const F = useMemo(() => (D.al ? firstHours(D.al.lines, [8, 9]) : null), [D.al]);
-  // 02-12-2026: the target of 09:00–10:00, line by line and day by day (as Live lines)
+  // 02-12-2026: the target of 09:00–10:00, line by line and day by day
   const settings = useAllLineSettings(ALL);
   const TG = useMemo(() => {
     if (!D.al || !F) return {};
-    const now = serverNow(); const nowMin = now.getHours() * 60 + now.getMinutes();
+    // 26-12-2026: the run-time target (idle minutes out), as the HPR / SAWM KPI / Plant Efficiency
+    const R = oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: ALL });
     const out = {};
-    for (const d of Object.keys(F)) for (const l of ALL) {
-      const line = D.al.lines.find((x) => String(x.line) === String(l));
-      const t = hourTargetOf(line, d, 9, { shift: shiftOfDay(D.ent.setup, d, String(l), settings[l]?.shift) || SHIFT_PLANT,   /* 16-12-2026: the Morning entry's shift */ targets: settings[l]?.targets, nowMin: d === today ? nowMin : null });
-      if (t) (out[d] = out[d] || {})[l] = t;
-    }
+    for (const d of R.days) for (const l of ALL) { const t = runHourTarget(d.byLine[l], 9); if (t) (out[d.date] = out[d.date] || {})[l] = t; }
     return out;
-  }, [D.al, F, settings, today, D.ent.setup]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [D.al, F, settings, today, D.ent, D.endMin, range.start, range.end]); // eslint-disable-line react-hooks/exhaustive-deps
   // 02-12-2026 (plant: "take the target out of this" — on a management login): the 09–10 target only for the admin, unless
   // the admin shows it to the others too (Setup → Access & entry → First hour page: the 09–10 target)
   const showTgt = role === 'admin' || savedUi().live.firstHTgt === true;

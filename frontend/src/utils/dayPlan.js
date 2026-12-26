@@ -1,4 +1,7 @@
 /**
+ * 26-12-2026 (plant: "HPR report ke according SAWM KPI me bhi target, sb jgh same"): run = true → each hour's plan is the row's
+ * run-time target (planQty: idle minutes out), the target of the HPR and Plant Efficiency; it is shared over the models as before.
+ *
  * 25-11-2026: ONE plan of a line-day for every screen and report — Plant Efficiency (Plan Target Qty, its model-wise and
  * hour-wise targets), OLE pages, SAWM KPI and HPR all show the same number.
  *   hour plan = the HPR hour target (minutes the hour worked ÷ the cycle of its models; lunch and tea breaks out),
@@ -11,7 +14,7 @@
 import { buildTargetDay, targetOf } from './targets';
 import { fillNoStd } from './hpr';
 
-export function dayPlanOf({ rows, targets = {}, shift = null, endMin = null }) {
+export function dayPlanOf({ rows, targets = {}, shift = null, endMin = null, run = false }) {
   const live = (rows || []).filter((r) => !r.closed && !r.future);
   if (!live.some((r) => (r.qty || 0) > 0)) return null;
   const tg = fillNoStd(targets || {}, live).targets;   // a model with no std cycle → the line's average of the day
@@ -26,9 +29,11 @@ export function dayPlanOf({ rows, targets = {}, shift = null, endMin = null }) {
   const pending = [];
   // 25-11-2026 (admin): an hour that made no piece has no target (line stopped) — on every screen and report alike
   const made = new Map(live.map((r) => [r.hour, Number(r.qty) || 0]));
+  const runOf = new Map(live.map((r) => [r.hour, Number(r.shiftPlanQty) > 0 ? Math.max(0, Number(r.planQty) || 0) : null]));
   for (const h of td.rows) {
     if (h.future || after.has(h.hour) || h.outside || !(h.plan > 0) || !(made.get(h.hour) > 0)) continue;
-    const hp = Math.round(h.plan);
+    const hp = run && runOf.get(h.hour) != null ? runOf.get(h.hour) : Math.round(h.plan);
+    if (!(hp > 0)) continue;   // the line stood the whole hour: no run-time target
     byHour[h.hour] = hp; total += hp;
     const own = (h.models || []).filter((m) => m.qty > 0 && m.target);
     if (own.length) { mix = own; for (const p of pending.splice(0)) addPlan(own, p); addPlan(own, hp); }

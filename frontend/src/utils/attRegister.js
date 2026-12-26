@@ -9,6 +9,7 @@
  * A day sheet (the same muster, one or a few days) merges into the month; a month sheet replaces it.
  */
 import { catOf, deptsOfGroup } from './attendance';
+import { plantDepts } from './deptPeople';
 
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const up = (v) => String(v ?? '').trim().toUpperCase();
@@ -166,7 +167,11 @@ export function monthByDept(persons, dates, master, rateFor) {
  *   1. learned: every list person of that same sheet group sits in one department → that one
  *   2. rule: the group's name matches exactly one budget department (MOULDING · PRODUCTION → Moulding Production …)
  * whoever is left (APPLIANS · ASSEMBLY could be any line) is "to place": grouped by sheet group, with the departments to pick.
- * → { eff: master + the auto ones ({ auto: 'learned' | 'rule' }), auto: [{ code, bd, how }], open: [{ key, dept, sub, people[], options[] }] }
+ * 26-12-2026 (the plant's own list of people): a person the people list knows by the plant's department name (pd: Logistics,
+ * App Store, IQC …) but could not put in ONE budget department goes by that name, not by HR's group of the sheet —
+ * one department: placed ('plant'); a family: to place, grouped by the plant's name with the family's departments.
+ * (A Logistics man was MOULDING · PRODUCTION in the sheet: the rule above put him in Moulding Production.)
+ * → { eff: master + the auto ones ({ auto: 'learned' | 'rule' | 'plant' }), auto: [{ code, bd, how }], open: [{ key, dept, sub, plant, people[], options[] }] }
  */
 export function autoPlace(persons, master, depts) {
   const M = master || {};
@@ -180,17 +185,25 @@ export function autoPlace(persons, master, depts) {
   for (const p of persons || []) {
     const m = M[p.c];
     if (m && m.bd && ids.has(m.bd)) continue;
-    const key = `${up(p.d)}|${up(p.s)}`;
-    const L = learned[key];
+    const fam = m?.pd ? plantDepts(m.pd, depts).map((d) => d.id) : [];   // the plant's own name for where he works
+    const key = fam.length ? `PLANT|${up(m.pd)}` : `${up(p.d)}|${up(p.s)}`;
+    const L = fam.length ? null : learned[key];
     let bd = '', how = '';
-    if (L && L.size === 1) { bd = [...L][0]; how = 'learned'; }
+    if (fam.length === 1) { bd = fam[0]; how = 'plant'; }
+    else if (fam.length > 1) { /* a family: to place below, with its departments */ }
+    else if (L && L.size === 1) { bd = [...L][0]; how = 'learned'; }
     else {
       const opts = groupOptions(key, depts);
       if (opts.length === 1) { bd = opts[0]; how = 'rule'; }
     }
-    const base = { code: p.c, name: m?.name || p.n, company: p.co || '', dept: up(p.d), sub: up(p.s), desig: p.g || '', cadre: p.k || '', cat: m?.cat || p.cat || 'Unskilled', doj: p.j || '', act: true };
+    const raw = { code: p.c, name: m?.name || p.n, company: p.co || '', dept: up(p.d), sub: up(p.s), desig: p.g || '', cadre: p.k || '', cat: m?.cat || p.cat || 'Unskilled', doj: p.j || '', act: true };
+    // 26-12-2026: a person already in the people list keeps what the sheet does not say — placing him here sent the sheet's
+    // empty DOJ (the attendance sheet has none) and blanked the one the plant's list had given
+    const base = m ? Object.fromEntries(Object.entries(raw).filter(([k, v]) => k === 'code' || v !== '')) : raw;
     if (bd) { eff[p.c] = { ...(m || base), bd, auto: how }; auto.push({ code: p.c, bd, how, rec: base }); continue; }
-    const g = open.get(key) || open.set(key, { key, dept: up(p.d) || '—', sub: up(p.s) || '—', people: [], options: L ? [...L] : groupOptions(key, depts) }).get(key);
+    const g = open.get(key) || open.set(key, fam.length
+      ? { key, dept: String(m.pd).trim(), sub: 'plant list', plant: true, people: [], options: fam }
+      : { key, dept: up(p.d) || '—', sub: up(p.s) || '—', people: [], options: L ? [...L] : groupOptions(key, depts) }).get(key);
     g.people.push(base);
   }
   return { eff, auto, open: [...open.values()].sort((a, b) => b.people.length - a.people.length) };

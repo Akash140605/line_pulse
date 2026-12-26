@@ -65,4 +65,32 @@ describe('attendance register', () => {
     expect(r.open.length).toBe(1); expect(r.open[0].options).toEqual(['L1', 'L2']); expect(r.open[0].people[0].code).toBe('N2');
     expect(r.eff.N1.bd).toBe('MP'); expect(r.eff.K1.auto).toBeUndefined();
   });
+  it('26-12-2026: a person the list knows by the plant\'s department goes by it, not by the sheet group', () => {
+    const depts = [{ id: 'L1', name: 'Line-1' }, { id: 'L2', name: 'Line-2' }, { id: 'MP', name: 'Moulding Production' }, { id: 'G1', name: 'Logistics-Line-1' }, { id: 'G2', name: 'Logistics- Line-2' }, { id: 'W1', name: 'Ware House- Sai' }, { id: 'CU', name: 'Cutter' }];
+    const M = {
+      A: { code: 'A', name: 'a', pd: 'Logistics', bd: '', dept: 'MOULDING', sub: 'PRODUCTION', act: true },      // HR says Moulding · Production
+      B: { code: 'B', name: 'b', pd: 'Logistics', bd: '', dept: 'APPLIANS', sub: 'ASSEMBLY', act: true },
+      C: { code: 'C', name: 'c', pd: 'CUTTER', bd: '', dept: 'APPLIANS', sub: 'ASSEMBLY', act: true },             // one department: placed
+      D: { code: 'D', name: 'd', pd: 'Logistics', bd: 'W1', dept: 'APPLIANS', sub: 'ASSEMBLY', act: true },        // already placed: left alone
+      E: { code: 'E', name: 'e', pd: 'Canteen', bd: '', dept: 'MOULDING', sub: 'PRODUCTION', act: true },         // a name the budget does not have: the sheet group as before
+    };
+    const ps = ['A', 'B', 'C', 'D', 'E'].map((c) => ({ c, n: M[c].name, d: M[c].dept, s: M[c].sub, x: {} })).concat([{ c: 'N', n: 'n', d: 'MOULDING', s: 'PRODUCTION', x: {} }]);
+    const r = autoPlace(ps, M, depts);
+    expect(r.auto.map((x) => [x.code, x.bd, x.how])).toEqual([['C', 'CU', 'plant'], ['E', 'MP', 'rule'], ['N', 'MP', 'rule']]);
+    expect(r.open.map((g) => [g.key, g.dept, g.plant, g.people.map((x) => x.code), g.options])).toEqual([['PLANT|LOGISTICS', 'Logistics', true, ['A', 'B'], ['G1', 'G2', 'W1']]]);
+    expect(r.eff.A.bd).toBe(''); expect(r.eff.D.bd).toBe('W1'); expect(r.eff.C.auto).toBe('plant');
+  });
+  it('26-12-2026: placing a person of the list here does not blank what the sheet does not say (its DOJ)', () => {
+    const depts = [{ id: 'L1', name: 'Line-1' }, { id: 'L2', name: 'Line-2' }, { id: 'CU', name: 'Cutter' }];
+    const M = { A: { code: 'A', name: 'Asha', company: 'OM', doj: '2023-01-01', desig: 'HELPER', pd: 'CUTTER', bd: '', act: true }, B: { code: 'B', name: 'Bala', doj: '2022-05-01', bd: '', act: true } };
+    const ps = [{ c: 'A', n: 'ASHA D', co: 'OM ENTERPRISES', d: 'APPLIANS', s: 'ASSEMBLY', g: '', k: 'UNSKILLED', cat: 'Unskilled', j: '', x: {} },
+      { c: 'B', n: 'BALA', co: '', d: 'APPLIANS', s: 'ASSEMBLY', g: 'OPERATOR', k: '', cat: 'Skilled', j: '', x: {} },
+      { c: 'N', n: 'New', co: '', d: 'APPLIANS', s: 'ASSEMBLY', g: '', k: '', j: '', x: {} }];
+    const r = autoPlace(ps, M, depts);
+    // A (in the list, placed by its plant department): the list's name stays, the sheet's company / group / cadre come, no empty DOJ or designation
+    expect(r.auto[0].rec).toEqual({ code: 'A', name: 'Asha', company: 'OM ENTERPRISES', dept: 'APPLIANS', sub: 'ASSEMBLY', cadre: 'UNSKILLED', cat: 'Unskilled', act: true });
+    const open = r.open[0].people;
+    expect(open[0]).toEqual({ code: 'B', name: 'Bala', dept: 'APPLIANS', sub: 'ASSEMBLY', desig: 'OPERATOR', cat: 'Skilled', act: true });   // B (in the list): no empty company / cadre / DOJ
+    expect(open[1]).toEqual({ code: 'N', name: 'New', company: '', dept: 'APPLIANS', sub: 'ASSEMBLY', desig: '', cadre: '', cat: 'Unskilled', doj: '', act: true });   // not in the list: the whole row
+  });
 });

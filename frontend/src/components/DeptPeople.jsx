@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRightLeft, Calculator, CalendarDays, CheckCircle2, Database, Download, FileUp, History, Pencil, Search, UserMinus, UserPlus, UserCheck, Users, X } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Calculator, CalendarDays, CheckCircle2, ClipboardPaste, Database, Download, FileUp, History, Pencil, Search, UserMinus, UserPlus, UserCheck, Users, X } from 'lucide-react';
 import { api } from '../api';
-import { readSheetFile } from '../utils/sheetRead';
-import { readPeopleSheet, importPreview, importRecords, deptHeads, peopleSheetRows, PEOPLE_CATS, listFromAttendance, peopleCost, transfersOf } from '../utils/deptPeople';
+import { readSheetFile, parseDelimited } from '../utils/sheetRead';
+import { readPeopleSheet, importPreview, importRecords, deptHeads, peopleSheetRows, PEOPLE_CATS, listFromAttendance, peopleCost, transfersOf, plantDepts, payCode } from '../utils/deptPeople';
 import { unpackPersons, rateCol } from '../utils/attendance';
 import { planFor } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
@@ -13,6 +13,12 @@ import AttRegister from './AttRegister';
  * apni jgh chle jayenge but manual bhi manage … pehli bar import excel preview … jo reh jayenge unko manual department ka option").
  * The people of every budget department: import an Excel (preview first: new / moved / changed / left / not placed, each row's
  * department can be chosen before saving), download the list (it reads back), add / edit / move / mark left by hand.
+ * 26-12-2026 (the plant's own list: S.NO · PAY CODE · NAME · F/H NAME · COMPANY · DEPT · DOJ, 534 people, sent as pasted cells):
+ *   · the cells can be pasted (Upload sheet → Paste from Excel) — the same preview follows
+ *   · the department in the plant's words (LINE-1, Logistics, App Store …) is kept with the person and shown; a person not
+ *     placed is offered the departments of that name first (Logistics → Logistics L1 / L2 / the warehouses), and the list can
+ *     be narrowed to one plant department (tick all → Move)
+ *   · a pay code typed as a number is written with 6 digits, as the attendance sheet writes it (12345 → 012345)
  */
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
 const inp = 'h-9 rounded-md border border-slate-300 px-2 text-fs-13';
@@ -42,22 +48,27 @@ function PersonForm({ init, depts, onSave, onClose, busy }) {
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
   const isNew = !init.code;
   const ok = String(f.code || '').trim() && String(f.name || '').trim();
+  // 26-12-2026: a new pay code is kept as the attendance sheet writes it (6 digits), so the same person is one record
+  const code6 = isNew ? payCode(f.code) : String(f.code || '').trim();
+  const fam = useMemo(() => (f.pd ? plantDepts(f.pd, depts).map((d) => d.id) : []), [f.pd, depts]);
   return (
     <div className={`${card} border-blue-300`} data-testid="dp-form">
       <div className="mb-2 flex items-center gap-2"><b className="text-fs-14" style={{ color: '#1F3864' }}>{isNew ? 'Add person' : `Edit ${init.code}`}</b>
         <button type="button" onClick={onClose} className="ml-auto grid h-8 w-8 place-items-center rounded-md hover:bg-slate-100" aria-label="Close"><X size={16} /></button></div>
       <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
-        {[['code', 'PAYCODE *'], ['name', 'Name *'], ['company', 'Company'], ['desig', 'Designation'], ['dept', 'Sheet DEPT'], ['sub', 'Sheet SUB-DEPT'], ['doj', 'Date of joining']].map(([k, l]) => (
+        {[['code', 'PAYCODE *'], ['name', 'Name *'], ['company', 'Company'], ['desig', 'Designation'], ['pd', 'Plant department'], ['dept', 'Sheet DEPT'], ['sub', 'Sheet SUB-DEPT'], ['doj', 'Date of joining']].map(([k, l]) => (
           <label key={k}><span className="block text-fs-11 font-bold uppercase text-slate-500">{l}</span>
-            <input value={f[k] || ''} disabled={k === 'code' && !isNew} onChange={(e) => set(k, e.target.value)} className={`${inp} w-full`} data-testid={`dp-f-${k}`} /></label>))}
+            <input value={f[k] || ''} disabled={k === 'code' && !isNew} onChange={(e) => set(k, e.target.value)} className={`${inp} w-full`} data-testid={`dp-f-${k}`}
+              placeholder={k === 'pd' ? 'e.g. LINE-1, Logistics, App Store' : undefined} maxLength={k === 'pd' ? 40 : undefined} />
+            {k === 'code' && isNew && code6 !== String(f.code || '').trim() && <span className="block text-fs-11 text-slate-500" data-testid="dp-f-code6">kept as <b className="font-mono">{code6}</b> (6 digits, as the attendance sheet)</span>}</label>))}
         <label><span className="block text-fs-11 font-bold uppercase text-slate-500">Category</span>
           <select value={f.cat || 'Unskilled'} onChange={(e) => set('cat', e.target.value)} className={`${inp} w-full`}>{PEOPLE_CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
         <label style={{ gridColumn: 'span 2' }}><span className="block text-fs-11 font-bold uppercase text-slate-500">Budget department</span>
-          <DeptSelect value={f.bd} onChange={(v) => set('bd', v)} depts={depts} testid="dp-f-bd" /></label>
+          <DeptSelect value={f.bd} onChange={(v) => set('bd', v)} depts={depts} options={fam} testid="dp-f-bd" /></label>
       </div>
       <div className="mt-2 flex justify-end gap-2">
         <button type="button" onClick={onClose} className={`${btn} border-slate-300 bg-white text-slate-700`}>Cancel</button>
-        <button type="button" disabled={!ok || busy} onClick={() => onSave({ ...f, code: String(f.code).trim(), name: String(f.name).trim() })} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: '#1F3864' }} data-testid="dp-f-save">Save person</button>
+        <button type="button" disabled={!ok || busy} onClick={() => onSave({ ...f, code: code6, name: String(f.name).trim() })} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: '#1F3864' }} data-testid="dp-f-save">Save person</button>
       </div>
     </div>
   );
@@ -186,6 +197,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
   useEffect(() => { api.budgetAttMonths().then((j) => { const ms = j?.months || []; setAttMonths(ms); setAttM(ms[ms.length - 1] || ''); }).catch(() => {}); }, []);
   const lastClick = useRef(-1);
   const fileRef = useRef(null);
+  const [paste, setPaste] = useState('');   // 26-12-2026: cells pasted from Excel (the plant's own list)
   const name = useMemo(() => Object.fromEntries(depts.map((d) => [d.id, d.name])), [depts]);
   useEffect(() => { setSel(new Set()); setLimit(PAGE); lastClick.current = -1; }, [fd, q, showLeft, pv, pvF, grp]);
   useEffect(() => { setGrp(''); }, [pv?.file, fd, pvF]);
@@ -215,6 +227,18 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
     } catch (e) { setMsg({ ok: false, text: `Sheet not read: ${e.message}` }); }
     if (fileRef.current) fileRef.current.value = '';
   };
+  // 26-12-2026 (the plant sent its list as pasted cells): the same preview from cells pasted from Excel
+  const fromPaste = () => {
+    setMsg(null);
+    try {
+      const rows = parseDelimited(paste);
+      if (!rows.length) throw new Error('nothing pasted');
+      const list = readPeopleSheet(rows);
+      const p = importPreview(list, people, depts);
+      // a pasted list is often a part of the plant (one department's people): nobody is marked left unless ticked
+      setPv({ file: 'pasted list', ...p }); setPvF(p.n.open ? 'open' : 'all'); setMarkLeft(false); setSub('upload'); setPaste('');
+    } catch (e) { setMsg({ ok: false, text: `Pasted cells not read: ${e.message} — copy the cells in Excel with their heading row (PAY CODE, NAME, DEPT …) and paste them.` }); }
+  };
   const moves = useMemo(() => transfersOf(people), [people]);
   const goSub = (k) => { if (k === sub) return; if (pv && !window.confirm('Leave the import preview? Nothing of it is saved.')) return; setPv(null); setSub(k); };
   const fromAttendance = async () => {
@@ -235,13 +259,15 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
   const pvSet = (codes, bd) => setPv((o) => ({ ...o, rows: o.rows.map((r) => (codes.has(r.code) ? { ...r, bd } : r)), n: { ...o.n, open: o.rows.filter((r) => !r.left && !(codes.has(r.code) ? bd : r.bd)).length } }));
   const applyImport = async () => {
     const set = importRecords(pv, markLeft);
-    if (await save(set, `import ${pv.file} · ${pv.n.all} people${markLeft && pv.n.left ? ` · ${pv.n.left} left` : ''}`)) setPv(null);
+    // 26-12-2026: after the save the list is shown — the people still to place first (it stayed on the empty upload cards)
+    const toPlace = pv.n.open;
+    if (await save(set, `import ${pv.file} · ${pv.n.all} people${markLeft && pv.n.left ? ` · ${pv.n.left} left` : ''}`)) { setPv(null); setSub('list'); setFd(toPlace > 0 ? 'none' : 'all'); }
   };
   const download = async () => {
     const XLSX = await import('xlsx');
     const rows = peopleSheetRows(people, depts);
-    const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ PAYCODE: '', NAME: '', COMPANY: '', DEPT: '', 'SUB-DEPT': '', DESIG: '', CADRE: '', DOJ: '', 'BUDGET DEPARTMENT': '', STATUS: '' }]);
-    ws['!cols'] = [10, 26, 24, 12, 16, 16, 14, 12, 34, 10].map((wch) => ({ wch }));
+    const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ PAYCODE: '', NAME: '', COMPANY: '', DEPT: '', 'SUB-DEPT': '', DESIG: '', CADRE: '', DOJ: '', 'PLANT DEPARTMENT': '', 'BUDGET DEPARTMENT': '', STATUS: '' }]);
+    ws['!cols'] = [10, 26, 24, 12, 16, 16, 14, 12, 20, 34, 10].map((wch) => ({ wch }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Department people');
     const dl = XLSX.utils.json_to_sheet(depts.map((d) => ({ 'BUDGET DEPARTMENT': d.name })));
     XLSX.utils.book_append_sheet(wb, dl, 'Departments');
@@ -250,8 +276,12 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
 
   // ---------- the list (or the preview) on screen
   const ql = q.trim().toLowerCase();
-  const hit = (p) => !ql || [p.code, p.name, p.company, p.desig, p.dept, p.sub, name[p.bd]].some((v) => String(v || '').toLowerCase().includes(ql));
-  const gOf = (p) => [p.dept, p.sub].filter(Boolean).join(' · ') || '—';
+  const hit = (p) => !ql || [p.code, p.name, p.company, p.desig, p.pd, p.dept, p.sub, name[p.bd]].some((v) => String(v || '').toLowerCase().includes(ql));
+  // 26-12-2026: the group of a person = the plant's department when the list knows it (Logistics, App Store …), else HR's
+  // DEPT · SUB-DEPT of the sheet. "MOULDING" and "moulding" are one group.
+  const gOf = (p) => (p.pd ? String(p.pd).trim().replace(/\s+/g, ' ').toUpperCase() : [p.dept, p.sub].filter(Boolean).join(' · ') || '—');
+  // the budget departments of a plant department name (one, or a family to choose from) — offered first in the selects
+  const famOf = useMemo(() => { const m = new Map(); return (pd) => { const k = String(pd || '').trim().toLowerCase(); if (!k) return undefined; if (!m.has(k)) m.set(k, plantDepts(pd, depts).map((d) => d.id)); return m.get(k); }; }, [depts]);
   const base = pv
     ? pv.rows.filter((r) => (pvF === 'all' || (pvF === 'open' ? !r.bd && !r.left : r.status === pvF)))
     : all.filter((p) => (showLeft ? true : p.act !== false) && (fd === 'all' || (fd === 'none' ? (!p.bd || !name[p.bd]) && p.act !== false : p.bd === fd)))
@@ -260,6 +290,13 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
   const shown = base.filter((p) => (!grp || gOf(p) === grp) && hit(p));
   const page = shown.slice(0, limit);
   const allSel = shown.length > 0 && shown.every((p) => sel.has(p.code));
+  // the ticked people of one plant department: its budget departments first in the Move select
+  const selFam = useMemo(() => {
+    if (!sel.size) return undefined;
+    const src = pv ? pv.rows : all; let k = null;
+    for (const p of src) { if (!sel.has(p.code)) continue; const g = String(p.pd || '').trim().toLowerCase(); if (!g || (k !== null && g !== k)) return undefined; k = g; }
+    return k ? famOf(k) : undefined;
+  }, [sel, pv, all, famOf]);
   // a click selects one; shift + click selects the run from the last click (e.g. the first 100 of Assembly → Line-1)
   const toggle = (c, i, shift) => {
     const from = lastClick.current;
@@ -277,7 +314,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
       <section className={`${card} flex flex-wrap items-center gap-2`}>
         <b className="text-fs-15" style={{ color: '#1F3864' }}>Department people</b>
         <span className="rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-bold text-slate-700" data-testid="dp-working">{working.length} working</span>
-        {open.length > 0 && <button type="button" onClick={() => { setPv(null); setFd('none'); }} className="inline-flex items-center gap-1 rounded bg-red-100 px-2 py-0.5 text-fs-12 font-bold text-red-800" data-testid="dp-open"><AlertTriangle size={12} /> {open.length} not placed</button>}
+        {open.length > 0 && <button type="button" onClick={() => { if (pv && !window.confirm('Leave the import preview? Nothing of it is saved.')) return; setPv(null); setSub('list'); setFd('none'); }} title="Show the people who have no department yet" className="inline-flex items-center gap-1 rounded bg-red-100 px-2 py-0.5 text-fs-12 font-bold text-red-800" data-testid="dp-open"><AlertTriangle size={12} /> {open.length} not placed</button>}
         {nLeft > 0 && <span className="rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-semibold text-slate-500">{nLeft} left</span>}
         <span className="ml-auto flex flex-wrap gap-2">
           <input ref={fileRef} type="file" accept=".xlsx,.csv,.txt" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} data-testid="dp-file" />
@@ -327,8 +364,18 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
             </div>
             <div className="rounded-xl border border-slate-200 p-3">
               <div className="mb-1 flex items-center gap-2 font-bold text-slate-800"><FileUp size={16} /> From an Excel file</div>
-              <div className="mb-2 text-fs-12 text-slate-500">The attendance muster, or any list with PAYCODE and NAME — a <b>BUDGET DEPARTMENT</b> column (as in Download list) places everyone exactly.</div>
-              <button type="button" onClick={() => fileRef.current?.click()} className={`${btn} border-transparent text-white`} style={{ background: '#1F3864' }} data-testid="dp-import"><FileUp size={15} /> Choose Excel</button>
+              <div className="mb-2 text-fs-12 text-slate-500">The attendance muster, or any list with PAYCODE and NAME — a <b>BUDGET DEPARTMENT</b> column (as in Download list) places everyone exactly. The plant's own list (PAY CODE · NAME · COMPANY · <b>DEPT</b> · DOJ, DEPT as the plant says it: LINE-1, App QA Line-2, Logistics …) is read too.</div>
+              <button type="button" onClick={() => fileRef.current?.click()} className={`${btn} border-transparent text-white`} style={{ background: '#1F3864' }} data-testid="dp-import" data-lp-xl="keep"><FileUp size={15} /> Choose Excel</button>
+            </div>
+            <div className="rounded-xl border border-slate-200 p-3" data-testid="dp-pastebox">
+              <div className="mb-1 flex items-center gap-2 font-bold text-slate-800"><ClipboardPaste size={16} /> Paste from Excel</div>
+              <div className="mb-2 text-fs-12 text-slate-500">Copy the cells in Excel <b>with their heading row</b> (PAY CODE, NAME, COMPANY, DEPT, DOJ …) and paste here — the whole plant or a few people.</div>
+              <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={4} spellCheck={false} placeholder={'S.NO\tPAY CODE\tNAME\tCOMPANY\tDEPT\tDOJ\n1\t12345\t…'} aria-label="Cells pasted from Excel"
+                className="w-full rounded-md border border-slate-300 px-2 py-1.5 font-mono text-fs-12" style={{ resize: 'vertical', whiteSpace: 'pre', overflowWrap: 'normal', overflowX: 'auto' }} data-testid="dp-paste" />
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button type="button" disabled={!paste.trim()} onClick={fromPaste} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: '#1F3864' }} data-testid="dp-paste-go"><Users size={15} /> Check these people</button>
+                {paste.trim() ? <span className="text-fs-12 text-slate-500">{paste.split(/\r?\n/).filter((l) => l.trim()).length} lines</span> : null}
+              </div>
             </div>
           </div>
         </section>)}
@@ -390,13 +437,13 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
           <span className="relative" style={{ flex: '1 1 240px', maxWidth: 360 }}><Search size={14} className="absolute left-2 top-2.5 text-slate-400" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code, name, company, department…" className={`${inp} w-full pl-7`} data-testid="dp-search" /></span>
           {groups.length > 1 && <select value={grp} onChange={(e) => setGrp(e.target.value)} className={inp} style={{ maxWidth: 280 }} aria-label="Sheet group" data-testid="dp-grp">
-            <option value="">All sheet groups</option>{groups.map(([g, c]) => <option key={g} value={g}>{g} · {c}</option>)}</select>}
+            <option value="">All groups (plant dept / sheet)</option>{groups.map(([g, c]) => <option key={g} value={g}>{g} · {c}</option>)}</select>}
           {!pv && <label className="flex items-center gap-1 text-fs-12 font-semibold text-slate-600"><input type="checkbox" checked={showLeft} onChange={(e) => setShowLeft(e.target.checked)} /> show left</label>}
           <span className="text-fs-12 text-slate-500">{shown.length} shown · shift + click selects a run</span>
           {sel.size > 0 && (
             <span className="ml-auto flex flex-wrap items-center gap-1.5 rounded-md bg-blue-50 px-2 py-1" data-testid="dp-bulk">
               <b className="text-fs-12 text-blue-900">{sel.size} selected</b>
-              <span style={{ width: 220 }}><DeptSelect value={moveTo} onChange={setMoveTo} depts={depts} testid="dp-moveto" /></span>
+              <span style={{ width: 220 }}><DeptSelect value={moveTo} onChange={setMoveTo} depts={depts} options={selFam} testid="dp-moveto" /></span>
               <button type="button" disabled={!moveTo || busy} onClick={async () => {
                 if (pv) { pvSet(sel, moveTo); setSel(new Set()); return; }
                 if (await save([...sel].map((code) => ({ code, bd: moveTo })), `move ${sel.size} → ${name[moveTo]}`)) setSel(new Set());
@@ -409,7 +456,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
           <table className="w-full border-collapse" style={{ minWidth: 980 }}>
             <thead><tr>
               <th className={th} style={{ width: 34 }}><input type="checkbox" checked={allSel} onChange={() => setSel(allSel ? new Set() : new Set(shown.map((p) => p.code)))} aria-label="Select all shown" title="Select all shown" /></th>
-              {['PAYCODE', 'Name', 'Category', 'Company', 'Designation', 'Sheet dept · sub', 'Budget department', pv ? 'Import' : 'Status', ''].map((h) => <th key={h} className={th}>{h}</th>)}
+              {['PAYCODE', 'Name', 'Category', 'Company', 'Designation', 'Plant dept · sheet group', 'Budget department', pv ? 'Import' : 'Status', ''].map((h) => <th key={h} className={th}>{h}</th>)}
             </tr></thead>
             <tbody>
               {page.map((p, i) => {
@@ -422,11 +469,11 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog }) {
                     <td className="px-2 py-1 text-fs-12">{p.cat}</td>
                     <td className="px-2 py-1 text-fs-12 text-slate-600">{p.company}</td>
                     <td className="px-2 py-1 text-fs-12 text-slate-600">{p.desig}</td>
-                    <td className="px-2 py-1 text-fs-12 text-slate-600">{[p.dept, p.sub].filter(Boolean).join(' · ')}</td>
+                    <td className="px-2 py-1 text-fs-12 text-slate-600">{p.pd ? <b className="block text-slate-800" data-testid={`dp-pd-${p.code}`}>{p.pd}</b> : null}{[p.dept, p.sub].filter(Boolean).join(' · ')}</td>
                     <td className="px-2 py-1" style={{ width: 250 }}>
                       {pv ? <div><DeptSelect value={p.bd} onChange={(v) => pvSet(new Set([p.code]), v)} depts={depts} options={p.options} disabled={p.left} testid={`dp-pvbd-${p.code}`} />
                         {p.bd && p.how && <span className="text-fs-11 text-slate-400">{HOW[p.how]}{p.status === 'moved' && p.prevBd ? ` · was ${name[p.prevBd] || p.prevBd}` : ''}</span>}</div>
-                        : <DeptSelect value={name[p.bd] ? p.bd : ''} disabled={busy || left} onChange={(v) => save([{ code: p.code, bd: v }], `${p.code} ${p.name} → ${name[v] || 'not placed'}`)} depts={depts} testid={`dp-bd-${p.code}`} />}
+                        : <DeptSelect value={name[p.bd] ? p.bd : ''} disabled={busy || left} onChange={(v) => save([{ code: p.code, bd: v }], `${p.code} ${p.name} → ${name[v] || 'not placed'}`)} depts={depts} options={name[p.bd] ? undefined : famOf(p.pd)} testid={`dp-bd-${p.code}`} />}
                     </td>
                     <td className="px-2 py-1 whitespace-nowrap">
                       {pv ? <span className="rounded px-2 py-0.5 text-fs-11 font-bold" style={{ background: ST[p.status][1], color: ST[p.status][2] }}>{ST[p.status][0]}</span>

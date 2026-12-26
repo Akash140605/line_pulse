@@ -5293,5 +5293,27 @@
     "t": "Master CT vs Actual CT: cycle times with two decimals on the page and in its Excel (as Plant Efficiency writes them); the Formulas page says which cycle is which (a model's Actual CT against the scan statistics of the spread / trend pages)"
    }
   ]
+ },
+ {
+  "id": "r669",
+  "at": "2026-12-26 10:50",
+  "rel": "r669",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "Department people — the plant's own list of people (S.NO · PAY CODE · NAME · F/H NAME · COMPANY · DEPT · DOJ) is read, from an Excel file or pasted from Excel (Upload sheet → Paste from Excel). Its DEPT is where the person works in the plant's words (LINE-1, App QA Line-2, Mould Store -1 …) and puts the person in that budget department; Logistics, App Store and IQC can be several departments — those people wait as Not placed with their departments offered first. The list of 26-12-2026 is in: 534 people, 449 placed, 85 to place (Logistics 43, App Store 40, IQC 2)"
+   },
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "The plant's department name is kept with each person and shown in the people list (search, group filter, Add / Edit person, Download list). A person already placed stays where the list has him — the attendance sheet's HR group no longer moves him, and the plant's list moves him only when the list itself changed for him (a transfer made in the app in between stays). In the attendance register a person of Logistics / App Store / IQC is offered those departments instead of going by HR's group (a Logistics man went to Moulding Production). A pay code typed as a number is written with 6 digits as the attendance sheet writes it (12345 → 012345), so one person is one record. A column a sheet does not have, or an empty cell, changes nothing of a person already in the list — the attendance sheet has no DOJ and no longer blanks the DOJ the plant's list gave (Upload sheet and the attendance register's 'Save to people list' did). After an import the list opens on the people still to place; the red 'not placed' count opens them from every tab"
+   },
+   {
+    "k": "fix",
+    "a": "Budget & costing",
+    "t": "Two buttons that READ an Excel file were hidden together with the Excel export buttons (the plant keeps the Excel switch off): Department people → Upload sheet → 'Choose Excel' and CCM → 'Parts Excel'. Both show again — a button that chooses or uploads a file is not an export"
+   }
+  ]
  }
 ]

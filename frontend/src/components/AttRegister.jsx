@@ -214,7 +214,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople 
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <MapPin size={18} style={{ color: NAVY }} />
             <b className="text-fs-15" style={{ color: NAVY }}>Department mapping</b>
-            <span className="text-fs-12 text-slate-600" style={{ textTransform: 'none' }}>People of the sheet who are not in the people list — placed by the sheet's DEPT · SUB-DEPT; pick the rest once, saved to the list for every next sheet.</span>
+            <span className="text-fs-12 text-slate-600" style={{ textTransform: 'none' }}>People of the sheet with no department in the people list yet — placed by the plant's department (the plant's list) or the sheet's DEPT · SUB-DEPT; pick the rest once, saved to the list for every next sheet.</span>
             <button type="button" onClick={() => setShowMap(false)} className="ml-auto text-fs-12 font-bold text-slate-500 hover:underline">Hide</button>
           </div>
           {AP.auto.length > 0 && (
@@ -225,14 +225,14 @@ export default function AttRegister({ people: master, depts, name, onSavePeople 
                 <div className="mt-2 grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(330px, 100%), 1fr))' }}>
                   {AP.auto.map((a) => (
                     <div key={a.code} className="flex items-center gap-2 bg-white px-2 py-1">
-                      <span className="min-w-0 flex-1 truncate text-fs-12"><b>{a.rec.name}</b> <span className="font-mono text-slate-500">{a.code}</span><br /><span className="text-slate-500">{a.rec.dept} · {a.rec.sub} · {a.how === 'learned' ? 'as the list' : 'by name'}</span></span>
+                      <span className="min-w-0 flex-1 truncate text-fs-12"><b>{a.rec.name}</b> <span className="font-mono text-slate-500">{a.code}</span><br /><span className="text-slate-500">{a.how === 'plant' ? `${master[a.code]?.pd || ''} · the plant's list` : `${a.rec.dept || '—'} · ${a.rec.sub || '—'} · ${a.how === 'learned' ? 'as the list' : 'by name'}`}</span></span>
                       <select value={picks[a.code] || a.bd} onChange={(e) => pick1(a.code, e.target.value === a.bd ? '' : e.target.value)} className={`${inp} h-8`} style={{ width: 170 }} aria-label={`Department ${a.code}`}>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
                     </div>))}
                 </div>)}
             </div>)}
           {AP.open.length > 0 && (
             <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13" data-testid="ar-open">
-              <thead><tr>{['Sheet DEPT · SUB-DEPT', 'People', 'Budget department', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+              <thead><tr>{['Plant department · or sheet DEPT · SUB-DEPT', 'People', 'Budget department', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
               <tbody>{AP.open.map((g) => {
                 const vals = new Set(g.people.map((r) => picks[r.code] || ''));
                 const one = vals.size === 1 ? [...vals][0] : '';
@@ -240,7 +240,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople 
                 return (
                   <React.Fragment key={g.key}>
                     <tr className="border-b border-slate-100" style={{ background: left ? '#FFFBEB' : '#F0FDF4' }}>
-                      <td className="px-2 py-1.5"><b>{g.dept} · {g.sub}</b>{g.options.length > 1 && <div className="text-fs-11 text-slate-500">could be {g.options.map(nm).join(', ')}</div>}</td>
+                      <td className="px-2 py-1.5"><b>{g.plant ? g.dept : `${g.dept} · ${g.sub}`}</b>{g.plant && <span className="ml-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-fs-11 font-bold text-sky-800" title="The department as the plant's own list of people names it">plant's list</span>}{g.options.length > 1 && <div className="text-fs-11 text-slate-500">could be {g.options.map(nm).join(', ')}</div>}</td>
                       <td className="px-2 py-1.5 font-mono">{g.people.length}{left && left < g.people.length ? <span className="text-fs-11 text-amber-700"> · {left} left</span> : null}</td>
                       <td className="px-2 py-1.5">
                         <select value={one} onChange={(e) => placeGroup(g, e.target.value)} className={`${inp} w-full`} style={{ minWidth: 220, borderColor: one ? '#16A34A' : '#F59E0B' }} aria-label={`Department of ${g.key}`} data-testid={`ar-g-${g.key}`}>

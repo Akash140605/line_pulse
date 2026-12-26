@@ -21,6 +21,7 @@
  * GET ?attp=YYYY-MM                     → { ok, dates, rows }   every person's punches of the month (page bdlive)
  * GET ?people=1                         → { ok, people: { code: {...} }, log }   the people of every budget department (24-12-2026)
  * POST { action: 'people', set: [{ code, …fields }], what } → keep / change people (merge by code; act false = left, never removed)
+ *                                          fields: name, company, dept, sub, desig, cadre, cat, doj, pd (26-12-2026: the plant's own department name), bd, act
  *                                          (admin, page Budget plan / Budget vs actual / Manpower entry; store budget_people)
  */
 declare(strict_types=1);
@@ -129,7 +130,10 @@ if ($act0 === 'people') {   // 24-12-2026: keep / change the people of the depar
     $cut = fn($v, int $max) => mb_substr(trim(str_replace(["\r", "\n", "\t"], ' ', (string)$v)), 0, $max);
     $set = (array)($body['set'] ?? []);
     if (count($set) > 5000) store_fail(400, 'Too many people in one save (5000 at most).');
-    $F = ['name' => 80, 'company' => 80, 'dept' => 40, 'sub' => 40, 'desig' => 60, 'cadre' => 40, 'cat' => 30, 'doj' => 20];
+    // 26-12-2026: pd = the department in the plant's own words (LINE-1, Logistics, App Store … — the plant's list of people);
+    // a person the list could not place in one budget department (Logistics → which line / warehouse) keeps it, so the pages
+    // offer the right departments
+    $F = ['name' => 80, 'company' => 80, 'dept' => 40, 'sub' => 40, 'desig' => 60, 'cadre' => 40, 'cat' => 30, 'doj' => 20, 'pd' => 40];
     $clean = [];
     foreach ($set as $r) {
         if (!is_array($r)) continue;

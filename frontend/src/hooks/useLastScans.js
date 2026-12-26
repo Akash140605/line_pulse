@@ -12,7 +12,8 @@ export function useLastScans({ R, ids, today, maxDays = 7 }) {
   useEffect(() => {
     if (!R || !days.length || days.length > maxDays) { setLs((v) => (Object.keys(v).length ? {} : v)); return undefined; }
     const c = new AbortController();
-    loadLastScans({ R, ids }, today, { signal: c.signal }).then((m) => setLs(m || {})).catch(() => { /* not read: the whole last hour */ });
+    // 26-12-2026: nothing to add (the day's answer has its last scan) → the same object stays, the page is not drawn again
+    loadLastScans({ R, ids }, today, { signal: c.signal }).then((m) => setLs((v) => (Object.keys(m || {}).length || Object.keys(v).length ? (m || {}) : v))).catch(() => { /* not read: the whole last hour */ });
     return () => c.abort();
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return ls;

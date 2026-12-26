@@ -397,6 +397,22 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
 export const isNoRun = (r, nowReal = null) => !r.extra && !r.closed && !(r.e.stops.length + r.e.losses.length + r.e.rejects.length + r.e.rework.length)
   && (!!r.afterLast || (nowReal != null && r.future && r.hour * 60 < nowReal));
 
+/**
+ * 26-12-2026: how Performance was worked out, in words and with the figures of a total — ONE text for every page
+ * (the Dashboard and the OLE dashboard still said "Std time ÷ Run time" beside a number that is Actual ÷ Target).
+ * → { what, how, sub }
+ */
+export function perfText(t, { time = hm, num = (v) => Math.round(v).toLocaleString('en-IN') } = {}) {
+  const byPlan = CFG.pMode !== 'std' && t && t.planQty > 0;
+  if (byPlan) {
+    const tg = runTargetOf(t);
+    const name = CFG.pMode === 'plan' ? 'Shift plan' : 'Target (run time)';
+    return { what: CFG.pMode === 'plan' ? 'Qty made ÷ the shift plan' : 'Qty made ÷ the target of the run time', how: `Actual ÷ ${name} = ${num(t.qty)} ÷ ${num(tg)}`, sub: `${num(t.qty)} made of a target of ${num(tg)}` };
+  }
+  const base = CFG.pBase === 'planned' ? (t?.plannedMin ?? t?.totalMin) : t?.actualMin;
+  return { what: 'Std time of the qty made ÷ the time they took', how: `Std time ÷ ${CFG.pBase === 'planned' ? 'Planned' : 'Run'} time = ${time((t?.stdSec || 0) / 60)} ÷ ${time(base)}`, sub: `Std time ${time((t?.stdSec || 0) / 60)} in ${time(base)}` };
+}
+
 /** All clock hours of the given day results (shift hours + any extra hour of any line), sorted. */
 export const hoursOf = (byLine, ids) => {
   const s = new Set();
@@ -446,6 +462,8 @@ export function oleDayLines({ lines, settings, entries = {}, days = {}, setups =
 /** 17-12-2026 (plant: "1 defect hai to 100 % kyun"): a share below 1 never shows as 100 — 0.99998 → 99.99, not 100.00 */
 export const fx = (v, dec = 1) => { const s = (v * 100).toFixed(dec); return v < 1 && Number(s) >= 100 ? (100 - 10 ** -dec).toFixed(dec) : s; };
 export const pct = (v, dec = 1) => (v == null ? '—' : `${fx(v, dec)}%`);
+/** 26-12-2026: the same share for a small tile — one decimal without a trailing ".0" (98 %, 94.4 %); still never 100 below 1 */
+export const pctShort = (v) => (v == null || !Number.isFinite(v) ? '—' : `${Number(fx(v, 1))}%`);
 // every time on the OLE screens in hours with one decimal ("6.3 h", 15 min = "0.3 h") — or "6h 18m" (admin)
 /** 01-12-2026: idle time with two digits after the point (1.42 h), as asked; the "h m" form stays as it is */
 export const hm2 = (min) => {

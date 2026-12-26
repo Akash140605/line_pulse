@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { prodBoard } from '../src/utils/prodBoard.js';
 
-const row = (hour, qty, plan, extra = {}) => ({ hour, qty, planQty: plan, shiftPlanQty: plan, actualMin: 60, ...extra });
+const row = (hour, qty, plan, extra = {}) => ({ hour, qty, planQty: plan, shiftPlanQty: plan, actualMin: 60, plannedMin: extra.freeQty ? 0 : 60, ...extra });   // 08–09 (free): no planned time
 const total = (rows, extra = {}) => ({ qty: rows.reduce((a, r) => a + r.qty, 0), freeQty: rows.reduce((a, r) => a + (r.freeQty || 0), 0), shiftPlanQty: rows.reduce((a, r) => a + (r.freeQty ? 0 : r.shiftPlanQty), 0), planQty: rows.reduce((a, r) => a + (r.freeQty ? 0 : r.planQty), 0),   /* 16-12-2026: the target is the run-time plan (planQty) */ stdSec: 0, plannedMin: 600, actualMin: 600, ...extra });
 describe('production board', () => {
   const r1 = [row(8, 20, 0, { freeQty: 20 }), row(9, 100, 90), row(10, 80, 90)];
@@ -33,7 +33,9 @@ describe('production board', () => {
   it('line efficiency and UPH', () => {
     const L1 = B.lines.find((l) => l.line === '1');
     expect(Math.round(L1.eff)).toBe(9);   // 54 min std of 600
-    expect(L1.uph).toBe(20);
+    // 26-12-2026: UPH as the UPH page — every piece ÷ the planned hours (200 in 2 h), target = the day's target ÷ the same hours
+    expect(L1.uph).toBe(100); expect(L1.uphTgt).toBe(90); expect(L1.uphH).toBe(2);
+    expect(B.total.uph).toBeCloseTo(250 / 3); expect(B.total.uphTgt).toBeCloseTo(240 / 3);
   });
   it('target vs actual against the Assembly plan per line (as the KPI card), the hour target beside it', () => {
     const L1 = B.lines.find((l) => l.line === '1'), L2 = B.lines.find((l) => l.line === '2');

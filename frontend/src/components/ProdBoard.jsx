@@ -166,10 +166,10 @@ export default function ProdBoard({ B, only = null, targets = {}, bare = false }
   const tvaPct = hasPlan ? T.pctPlan : T.pct;
   const hourData = B.hours.map((h) => ({ k: String(h.hour).padStart(2, '0'), title: `${String(h.hour).padStart(2, '0')}:00–${String(h.hour + 1).padStart(2, '0')}:00`, target: h.target, actual: h.qty, made: h.qty }));
   const effT = targets.lineeff ?? null, schT = targets.schedule ?? null;
-  // 09-12-2026: without a UPH target in KPI setup, the hour plan's own rate = hour target qty ÷ running hours
-  const uphOf = (o) => (o.actualMin > 0 && o.target > 0 ? o.target / (o.actualMin / 60) : null);
+  // 26-12-2026: without a UPH target in KPI setup, the target UPH of the UPH page = the day's target ÷ the planned hours
+  const uphOf = (o) => o.uphTgt ?? null;
   const uphSet = targets.uph ?? null, uphT = uphSet ?? (uphOf(T) == null ? null : Math.round(uphOf(T) * 10) / 10);
-  const uphLbl = uphSet != null ? `Target ${uphSet}` : `Target (hour plan) ${uphT}`;
+  const uphLbl = uphSet != null ? `Target ${uphSet}` : `Target UPH ${uphT}`;
   const hitN = B.hours.reduce((a, h) => a + h.hit, 0), hrN = B.hours.reduce((a, h) => a + h.n, 0);
   const schPl = B.schedule.reduce((a, s) => a + s.plan, 0), schMet = B.schedule.reduce((a, s) => a + s.met, 0);
   const lineCols = (extra) => [{ k: 'k', l: 'Line', cls: () => 'font-bold' }, ...extra];
@@ -214,7 +214,7 @@ export default function ProdBoard({ B, only = null, targets = {}, bare = false }
         </Panel>
       )}
       {show('uph') && (
-        <Panel bare={bare} id="uph" sr={6} title="UPH" value={d1(T.uph)} sub={`${nf(T.qty)} qty in ${d1(T.actualMin / 60)} running h${uphT != null ? ` · ${uphLbl.toLowerCase()}` : ''}`}>
+        <Panel bare={bare} id="uph" sr={6} title="UPH" value={d1(T.uph)} sub={`${nf(T.uphQ)} qty in ${d1(T.uphH)} planned h${uphT != null ? ` · ${uphSet != null ? `target ${uphSet}` : `target UPH ${uphT}`}` : ''}`}>
           {B.hours.length > 1 ? (
             <>
             <Key items={[['UPH by hour of the day', BLUE, 'dot'], ...(uphT != null ? [[uphLbl, '#64748B', 'line']] : [])]} />
@@ -232,7 +232,7 @@ export default function ProdBoard({ B, only = null, targets = {}, bare = false }
             </div>
             </>
           ) : <Empty />}
-          <Table cols={lineCols([{ k: 'qty', l: 'Qty', r: 1, f: (r) => nf(r.qty) }, { k: 'h', l: 'Running h', r: 1, f: (r) => d1(r.actualMin / 60) }, ...(uphSet == null ? [{ k: 'uphT', l: 'Target UPH', r: 1, f: (r) => d1(uphOf(r)) }] : []), { k: 'uph', l: 'UPH', r: 1, f: (r) => d1(r.uph), cls: (r) => `font-bold ${(uphSet ?? uphOf(r)) != null ? pctTone(r.uph, uphSet ?? uphOf(r)) : 'text-slate-900'}` }])} rows={lineRows} foot={lineRows.length > 1 ? { ...T, k: 'Total' } : null} />
+          <Table cols={lineCols([{ k: 'qty', l: 'Qty', r: 1, f: (r) => nf(r.uphQ) }, { k: 'h', l: 'Planned h', r: 1, f: (r) => d1(r.uphH) }, ...(uphSet == null ? [{ k: 'uphT', l: 'Target UPH', r: 1, f: (r) => d1(uphOf(r)) }] : []), { k: 'uph', l: 'UPH', r: 1, f: (r) => d1(r.uph), cls: (r) => `font-bold ${(uphSet ?? uphOf(r)) != null ? pctTone(r.uph, uphSet ?? uphOf(r)) : 'text-slate-900'}` }])} rows={lineRows} foot={lineRows.length > 1 ? { ...T, k: 'Total' } : null} />
         </Panel>
       )}
       {show('schedule') && (

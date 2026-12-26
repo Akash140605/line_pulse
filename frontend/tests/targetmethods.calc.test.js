@@ -108,5 +108,8 @@ describe('models without a cycle time in the master (16-11-2026)', () => {
     const auto = { 4: { cycle: 14 } };
     expect(Object.keys(mergeTargets(saved, auto, true)).sort()).toEqual(['2', '4']);
     expect(Object.keys(mergeTargets(saved, { ...auto, 1: { cycle: 13 } }, true)).sort()).toEqual(['1', '2', '4']);
+    // 26-12-2026: a lock taken from the master follows the master of now (not the cycle kept the day it was locked)
+    expect(mergeTargets({ 1: { cycle: 20.57, manual: true, source: 'master' } }, { 1: { cycle: 20 } }, true)['1'].cycle).toBe(20);
+    expect(mergeTargets({ 2: { cycle: 15, manual: true } }, { 2: { cycle: 20 } }, true)['2'].cycle).toBe(15);   // the admin's own lock wins
   });
 });

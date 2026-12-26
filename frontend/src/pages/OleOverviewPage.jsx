@@ -9,7 +9,7 @@ import { TARGET_GREY, ACH_GREEN, achColor } from '../utils/achieve';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
 import { modelHours } from '../utils/factorDash';
-import { isPerfLoss, oleRange, oleSum, lossSummary, qualityOf, hm, hm2, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, runTargetOf, normEntry, goodOf, inQtyOf, fitHours, fx } from '../utils/ole';
+import { isPerfLoss, oleRange, oleSum, lossSummary, qualityOf, hm, hm2, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, runTargetOf, normEntry, goodOf, inQtyOf, fitHours, fx, pctShort } from '../utils/ole';
 import { deptOfRow } from '../utils/deptRules';
 import { openOleDrill, openOleFocus } from '../utils/drillLink';
 import { LINE_COLOR, DEFAULT_QUALITY, nf, dmy, p2, useOleLines, groupNameOf, useOleData, Gauge, band, plantOf, plantsText, companyOf, CompanyCell } from '../components/OleParts';
@@ -46,7 +46,7 @@ const FACT = [['A', 'Availability'], ['P', 'Performance'], ['Q', 'Quality']];
 const weakOf = (t) => FACT.filter(([k]) => t?.[k] != null).sort((a, b) => t[a[0]] - t[b[0]])[0] || null;
 const cellTone = (v, k = null) => (v == null ? '' : v >= okFrom(k) ? 'bg-emerald-50 text-emerald-800' : v >= watchFrom(k) ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-800');
 const pc = (v, d = 1) => (v == null ? '—' : `${fx(v, d)}%`);
-const pc1 = (v) => (v == null ? '—' : `${Math.round(v * 1000) / 10}%`);   // 90% / 48.4% (no trailing .0)
+const pc1 = (v) => pctShort(v);   // 90% / 48.4% (no trailing .0) — 26-12-2026: the shared one (99.96 % never shows as 100 %)
 /** 17-12-2026 (plant: "yahan Total Qty aur Good Qty bhi dikha do"): the period's quantities beside the Quality tables */
 function QtyStrip({ t }) {
   return (
@@ -686,7 +686,10 @@ function FormulaTab({ t, lines, settings, group = '', period = '', rtyTarget = 9
     ['Cycle time', 'Target cycle (s)', 'Model master cycle time of the model (+ the line allowance, now 0 s). The only source of the cycle time.', notD.length ? `Line ${notD.join(', ')}: not on Model master — change it in Line target method` : 'All lines: Model master'],
     ['Cycle time', 'Model not in the Model master', "Its qty take the line's average cycle of that day (so the plan has no gap).", ''],
     ['Availability', 'Planned time', 'Shift time − lunch − tea breaks; a finished day ends at its last scan (today: at the last scan so far).', hrs(t.plannedMin)],
-    ['Availability', 'Idle time', 'Minutes written in Loss entry without a model (the line stood). A loss written against a model is slow running → Performance.', hm2(t.lossMin)],
+    // 26-12-2026: the words follow the admin's setting (the plant counts every written loss as idle time; a model change is Performance)
+    ['Availability', 'Idle time', C.lossIn === 'avail'
+      ? 'Minutes written in Loss entry (with or without a model). A model change is not idle time — the line was running: it is Performance loss.'
+      : 'Minutes written in Loss entry without a model (the line stood). A loss written against a model, and every model change, is slow running → Performance.', hm2(t.lossMin)],
     ['Availability', 'Run time', 'Planned time − Idle time', `${hrs(t.plannedMin)} − ${hrs(t.lossMin)} = ${hrs(t.actualMin)}`],
     ['Availability', 'Availability %', 'Run time ÷ Planned time', `${hrs(t.actualMin)} ÷ ${hrs(t.plannedMin)} = ${pc(t.A)}`],
     ['Performance', 'Hour plan', 'Working minutes of the hour (lunch / tea out) × 60 ÷ target cycle of the models made in that hour (by their qty). An hour that made nothing has no plan.', ''],
@@ -696,6 +699,7 @@ function FormulaTab({ t, lines, settings, group = '', period = '', rtyTarget = 9
     ['Performance', 'Short / Excess', 'Actual Qty − Plan Target Qty', plan != null ? `${nf(inQtyOf(t))} − ${nf(plan)} = ${inQtyOf(t) - plan >= 0 ? '+' : ''}${nf(inQtyOf(t) - plan)}` : '—'],
     ['Performance', 'Performance %', `Actual Qty (08–09 too) ÷ Plan Target Qty${C.pCap ? ' (shown at most 100 %)' : ''}`, plan ? `${nf(inQtyOf(t))} ÷ ${nf(plan)} = ${pc(inQtyOf(t) / plan)}${C.pCap && inQtyOf(t) > plan ? ' → 100.0%' : ''}` : '—'],
     ['Performance', 'Speed loss', 'Run time − std time of the qty (qty × Model master cycle)', t.speedMin != null ? hrs(t.speedMin) : '—'],
+    ...(t.perfLossMin > 0 ? [['Performance', 'Model change', 'Minutes written as a model change (Loss entry) stay in the Run time — they lower Performance, not Availability', hm2(t.perfLossMin)]] : []),
     ['Quality', 'Rework [Passed + Dism.]', 'Rework written in Quality entry; Passed = Rework − Dismantled', `${nf(t.rework || 0)} [${nf(passed)} + ${nf(t.dismantle || 0)}]`],
     ['Quality', 'Good Qty', C.qMode === 'rejRework' ? 'Actual Qty − Rework' : 'Actual Qty − Rejected', `${nf(t.qty)} − ${nf(t.qty - good)} = ${nf(good)}`],
     ['Quality', 'Quality %', 'Good Qty ÷ Actual Qty', t.qty ? `${nf(good)} ÷ ${nf(t.qty)} = ${pc(t.Q)}` : '—'],

@@ -69,7 +69,7 @@ describe('KPI helpers', () => {
 describe('KPI values', () => {
   const R = {
     total: { qty: 1000, planQty: 1100, plannedMin: 600, actualMin: 540, lossMin: 60, stdSec: 30000, rejects: 5, rework: 20, ole: 0.8, A: 0.9, P: 0.92, Q: 0.97 },
-    days: [{ date: '2026-12-01', byLine: { 1: { total: { plannedMin: 600, lossMin: 60 }, rows: [{ hour: 9, qty: 100, planQty: 90 }, { hour: 10, qty: 80, planQty: 90 }, { hour: 8, extra: true, qty: 10, planQty: 10 }] } } }],
+    days: [{ date: '2026-12-01', byLine: { 1: { total: { plannedMin: 600, lossMin: 60, qty: 1000 }, rows: [{ hour: 9, qty: 100, planQty: 90, plannedMin: 300 }, { hour: 10, qty: 80, planQty: 90, plannedMin: 300 }, { hour: 8, extra: true, qty: 10, planQty: 10 }] } } }],
   };
   const lines = [{ line: '1', models: [{ mmId: 11, model: 'WTT80DGRG/GRSSWH5GLDE' }, { mmId: 12, model: 'WTT70DLIM5' }],
     dhm: [['2026-12-01', 9, 11, 600], ['2026-12-01', 17, 12, 400], ['2026-11-30', 9, 11, 50]] }];
@@ -108,7 +108,7 @@ describe('KPI values', () => {
     expect(K.shift.top).toEqual([{ name: 'A', qty: 600 }, { name: 'B', qty: 400 }]);
     expect(K.modelwise.top[0]).toEqual({ name: 'WTT80DGRG/GRSSWH5GLDE', qty: 600 });   // 30-11 not in the period
     expect(K.lineeff.value).toBeCloseTo((30000 / 60 / 600) * 100);
-    expect(K.uph.value).toBeCloseTo(1000 / 9);
+    expect(K.uph.value).toBeCloseTo(1000 / 10);                              // 26-12-2026: every piece ÷ the planned hours (600 min), as the UPH page — not ÷ the running hours
     expect(K.schedule.value).toBe(90);                                      // min(600, 700) + min(400, 300) = 900 of 1000 (names matched without spaces)
   });
   it('line performance and quality', () => {

@@ -3,7 +3,7 @@ import { PencilLine, ChevronRight, Building2, RefreshCw } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
 import { getAuth } from '../auth';
 import { serverNow, serverToday } from '../utils/serverTime';
-import { OLE_LINES, lossSummary, groupIssues, splitText, rcaStatus, KIND_TEXT, pct, hm, normStation, stationLabel, offLabels, okFrom, watchFrom, setOleStations, oleConfig } from '../utils/ole';
+import { OLE_LINES, lossSummary, groupIssues, splitText, rcaStatus, KIND_TEXT, pct, hm, normStation, stationLabel, offLabels, okFrom, watchFrom, setOleStations, oleConfig, perfText } from '../utils/ole';
 
 /** Shared pieces of the OLE dashboard, the Loss entry page and the RCA page. */
 import { LINE_COLOR, fmtDate, BAND } from '../theme';
@@ -289,7 +289,7 @@ export function CardBody({ t }) {
       <div className="shrink-0"><Gauge value={t.ole} size={112} /></div>
       <div className="flex min-w-[170px] flex-1 flex-col gap-1.5">
         <CMeter name="Availability" value={t.A} sub={`Run ${hm(t.actualMin)} of ${hm(t.plannedMin ?? t.totalMin)} · idle ${hm(t.lossMin)}`} />
-        <CMeter name="Performance" value={t.P} sub={`Std time ${hm(t.stdSec / 60)} in ${hm(t.actualMin)}`} />
+        <CMeter name="Performance" value={t.P} sub={perfText(t).sub} />
         <CMeter name="Quality" value={t.Q} sub={qSub(t)} />
       </div>
     </div>
@@ -304,7 +304,7 @@ export function GroupBand({ name, t }) {
         <div className="flex items-center gap-3"><Gauge value={t.ole} size={124} label={name} /><h3 className="text-fs-18 font-extrabold text-slate-900 sm:w-28">{name}</h3></div>
         <div className="grid flex-1 min-w-0 gap-3 sm:grid-cols-3">
           <CMeter name="Availability" value={t.A} sub={`Run ${hm(t.actualMin)} of ${hm(t.plannedMin ?? t.totalMin)} · idle ${hm(t.lossMin)}`} />
-          <CMeter name="Performance" value={t.P} sub={`Std time ${hm(t.stdSec / 60)} in ${hm(t.actualMin)}`} />
+          <CMeter name="Performance" value={t.P} sub={perfText(t).sub} />
           <CMeter name="Quality" value={t.Q} sub={qSub(t)} />
         </div>
       </div>

@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, CalendarDays, Factory } from 'lucide-react';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, hm, okFrom, watchFrom, modelPerf, planTargetOf, hm2 } from '../utils/ole';
+import { oleRange, oleSum, hm, okFrom, watchFrom, modelPerf, planTargetOf, hm2, pctShort } from '../utils/ole';
 import MesDrawer from '../components/MesDrawer';
 import { LINE_COLOR, nf, useOleLines, groupNameOf, useOleData, band, plantOf, plantsText, companyOf } from '../components/OleParts';
 import HeaderBar, { segGroup, segBtn, arrowBtn, fieldCls } from '../components/HeaderBar';
@@ -31,7 +31,7 @@ const GRID = '#E2E8F0';
 const BENCH = '#C00000';
 const r1 = (v) => Math.round(v * 10) / 10;
 const pct = (v) => (v == null ? null : r1(v * 100));
-const pc = (v) => (v == null ? '—' : `${r1(v * 100)}%`);
+const pc = (v) => pctShort(v);   // 26-12-2026: the shared short % (never 100 below 1)
 const tone = (v) => (v == null ? 'text-slate-500' : v >= okFrom() ? 'text-emerald-700' : v >= watchFrom() ? 'text-amber-700' : 'text-red-700');
 const cellTone = (v) => (v == null ? '' : v >= okFrom() ? 'bg-emerald-50 text-emerald-800' : v >= watchFrom() ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-800');
 const hrs = (min) => hm(Math.max(0, Number(min) || 0));

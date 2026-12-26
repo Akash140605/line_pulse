@@ -668,6 +668,9 @@ export default function MainLive({ tv = false, lines: onlyLines = null }) {
               made += Math.max(0, q - (Number(lq?.[String(hh)]) || 0)); target += Number(hourTargets[hh]) || 0;
               secs += Math.max(0, (workSecInHour(ls.shift, hh, tMin != null && hh === endH ? tMin : null) || 0) - (fm != null && fm > hh * 60 ? workSecInHour(ls.shift, hh, fm) || 0 : 0));
             }
+            // 26-12-2026 (plant: "sab jagah same ho"): every piece of the day counts, as the UPH page and Plant Efficiency (the pieces
+            // made before the shift and in the lunch were left out here: 186 on the live card against 189 on Plant Efficiency)
+            if (Number(l.total) > made) made = Number(l.total);
             const u = upphNow({ made, target, hours: secs / 3600, mp: fmp, rate: mhRate });
             if (u) upph = { ...u, mp: fmp, manual: hasEnt, frozen: !hasEnt && !!frz, stdUsed: !frz && !hasEnt, made, target: Math.round(target), hours: secs / 3600, rate: mhRate };
           }

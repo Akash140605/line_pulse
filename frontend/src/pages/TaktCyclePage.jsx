@@ -78,7 +78,7 @@ export default function TaktCyclePage() {
   const [rangeDef] = useState(() => ((() => periodOf('month', today))()));   // the page's own default until a period is picked anywhere
   const range = range0 ? [range0.start, range0.end] : rangeDef;
   const [start, end] = range;
-  const [line, setLine] = useState('all');
+  const [line, setLine] = useSharedState('line', 'all', (v) => v === 'all' || ids.includes(v));   // 26-12-2026: the line picked on any page stays picked here too
   const [company, setCompany] = useState('');
   const [q, setQ] = useState('');
   const [only, setOnly] = useState('');

@@ -235,7 +235,11 @@ export function mergeTargets(saved, auto, onlyAuto = false) {
   if (onlyAuto) {
     const o = { ...(auto || {}) };
     // a target locked from the master counts only while the master still has a cycle for it
-    for (const [id, t] of Object.entries(saved || {})) if (t?.manual && (t.source !== 'master' || o[id])) o[id] = t;
+    // 26-12-2026 (plant, 21-12: "jo naya model master dala, wahi sab jgh use kro"): … and it is the master's cycle of NOW — the
+    // value kept with the lock is the master of the day it was locked (RMSA705NNNHMA on Line 4 stayed on the old 20.57 s
+    // while the master says 20 s, so its target was another one when the line's model list did not come). A lock the admin
+    // typed himself (no source) still wins.
+    for (const [id, t] of Object.entries(saved || {})) if (t?.manual && t.source !== 'master') o[id] = t;
     return o;
   }
   const out = { ...(saved || {}), ...(auto || {}) };

@@ -3,7 +3,7 @@ import { useSharedState } from '../utils/sharedFilter';
 import { ChevronRight } from 'lucide-react';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { isPerfLoss, oleRange, oleSum, hm, okFrom, watchFrom, oleConfig } from '../utils/ole';
+import { isPerfLoss, oleRange, oleSum, hm, okFrom, watchFrom, oleConfig, pctShort } from '../utils/ole';
 import { LINE_COLOR, nf, dmy, p2, useOleLines, useOleData, groupNameOf, plantsText } from '../components/OleParts';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { takeOleDrill } from '../utils/drillLink';
@@ -22,7 +22,7 @@ const FACTORS = {
   P: { name: 'Performance', loss: 'Performance loss', unit: 'min', of: (t) => t.speedMin || 0 },
   Q: { name: 'Quality', loss: 'Rejected', unit: 'qty', of: (t) => t.rejects || 0 },
 };
-const pc = (v) => (v == null ? '—' : `${Math.round(v * 1000) / 10}%`);
+const pc = (v) => pctShort(v);   // 26-12-2026: the shared short % (never 100 below 1)
 const tone = (v) => (v == null ? 'text-slate-400' : v >= okFrom() ? 'text-emerald-700' : v >= watchFrom() ? 'text-amber-700' : 'text-red-700');
 const bar = (v) => (v == null ? '#CBD5E1' : v >= okFrom() ? '#059669' : v >= watchFrom() ? '#D97706' : '#DC2626');
 const lossTxt = (f, v) => (FACTORS[f].unit === 'min' ? hm(Math.max(0, v)) : `${nf(v)} qty`);

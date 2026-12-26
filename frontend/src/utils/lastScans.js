@@ -21,6 +21,9 @@ export async function loadLastScans(ctx, today, { signal } = {}) {
         if (m != null) out[`${d.date}|${l}`] = m;
         continue;
       }
+      // 26-12-2026: the day's answer already has its last scan (all_lines dhm, since 10-12-2026) — the same minute the
+      // screens use, so no extra read per line-day (a page of 7 days × 4 lines asked 28 more times) and no second pass
+      if (L.lastScanMin != null) continue;
       const last = (L.rows || []).filter((r) => (r.qty || 0) > 0).map((r) => r.hour).pop();
       if (last == null) continue;
       const k = `${d.date}|${l}|${last}|${L.rows.find((r) => r.hour === last)?.qty}`;

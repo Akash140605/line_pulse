@@ -11,6 +11,7 @@ import { normModel } from './modelAlias';
 import { taktRows, taktTotal } from './taktBoard';
 import { masterFor } from './targetMethods';
 import { deptOfRow } from './deptRules';
+import { uphDay } from './lossCost';   // 26-12-2026: UPH as the UPH page (one rule)
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const pct = (a, b) => (b > 0 ? (a / b) * 100 : null);
@@ -82,10 +83,13 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   }
   // 09-12-2026: available minutes, qty and shift plan per line (takt of a line from its station master)
   const perLine = {};
+  let uphH = 0, uphT = 0, uphQ = 0;   // 26-12-2026: KPI 6 UPH as the UPH page (planned hours, the day's target over them)
   for (const day of R?.days || []) for (const [l, L] of Object.entries(day.byLine || {})) {
     if (!want.has(String(l)) || !L?.total) continue;
     const t = L.total, o = perLine[l] || (perLine[l] = { plannedMin: 0, qty: 0, plan: 0 });
     o.plannedMin += num(t.plannedMin); o.qty += num(t.qty); o.plan += num(t.planQty);   // 16-12-2026: run-time target
+    const U = uphDay(L);
+    if (U.ok) { uphH += U.hours; uphT += U.target; uphQ += U.qty; }
   }
   // Assembly Plan model-wise against the scans
   let planSum = 0, planMet = 0, planDays = 0;
@@ -178,6 +182,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     // 08-12-2026: the HPR's target (shift plan; idle minutes not taken out) — Target vs Actual without an Assembly plan
     shiftPlan: num(T.planQty),   // 16-12-2026: run-time target
     plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
+    uphH, uphT, uphQ,
     stdSec: num(T.stdSec), rejects: num(T.rejects), rework: num(T.rework), ole: T.ole ?? null, A: T.A ?? null, P: T.P ?? null, Q: T.Q ?? null,
     hours, byModel, byShift, planSum, planMet, planDays, perLine,
     // 12-12-2026: takt = the Model master's standard cycle; actual = scan-to-scan cycle, line × model
@@ -274,7 +279,10 @@ export function computeKpis(X) {
   const cos = [...byCo.values()].sort((a, b) => b.qty - a.qty);
   o.modelwise = { value: md.length ? md.reduce((s, m) => s + m.qty, 0) : null, detail: md.length ? `${md.length} models · ${cos.map((c) => `${c.name} ${c.models} model${c.models > 1 ? 's' : ''} ${fmtN(c.qty)}`).join(' · ')}` : 'No qty', top: md.slice(0, 8).map((m) => ({ name: m.model, qty: m.qty })), companies: cos, models: md.length };
   o.lineeff = { value: pct(X.stdSec / 60, X.plannedMin), detail: X.plannedMin > 0 ? `std time ${fmtN(X.stdSec / 60)} min of ${fmtN(X.plannedMin)} min available` : 'No available time' };
-  o.uph = { value: X.actualMin > 0 ? X.qty / (X.actualMin / 60) : null, detail: X.actualMin > 0 ? `${fmtN(X.qty)} qty in ${(X.actualMin / 60).toFixed(1)} running h` : 'No running time' };
+  // 26-12-2026 (plant, 15-12: "UPH me jo UPH wala page hai woh dikha do"): the UPH of the UPH page — qty ÷ planned hours
+  // (was qty ÷ running hours: 194 on the KPI page against 183 on the UPH page for the same line and day)
+  const uH = X.uphH ?? 0;
+  o.uph = { value: uH > 0 ? X.uphQ / uH : null, detail: uH > 0 ? `${fmtN(X.uphQ)} qty in ${uH.toFixed(1)} planned h${X.uphT > 0 ? ` · target UPH ${(X.uphT / uH).toFixed(1)}` : ''}` : 'No planned hours with a target' };
   o.schedule = { value: pct(X.planMet, X.planSum), detail: X.planSum > 0 ? `${fmtN(X.planMet)} of ${fmtN(X.planSum)} planned qty made model-wise · ${X.planDays} plan day(s)` : 'No Assembly Plan for this period' };
   // Line performance
   const st = R.stationct.filter((r) => num(r.cycleSec) > 0);

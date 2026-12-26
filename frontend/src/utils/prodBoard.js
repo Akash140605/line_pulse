@@ -8,6 +8,7 @@
  */
 import { shiftTargetOf, inQtyOf, modelPerf } from './ole';
 import { shiftOfHour } from './kpiCalc';
+import { uphDay } from './lossCost';   // 26-12-2026: UPH as the UPH page (one rule)
 import { normModel } from './modelAlias';
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -18,7 +19,7 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
   const want = new Set(ids.map(String));
   const days = [], byLine = new Map(), byHour = new Map();
   for (const day of R?.days || []) {
-    const d = { date: day.date, aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, plan: 0 };
+    const d = { date: day.date, aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, plan: 0, uphH: 0, uphT: 0, uphQ: 0 };
     let any = false;
     for (const [l, L] of Object.entries(day.byLine || {})) {
       if (!want.has(String(l)) || !L?.total) continue;
@@ -27,15 +28,19 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
       if (!(q > 0) && !(tg > 0)) continue;
       any = true;
       d.target += tg; d.qty += q; d.inQty += iq; d.free += num(t.freeQty); d.std += num(t.stdSec); d.plannedMin += num(t.plannedMin); d.actualMin += num(t.actualMin);
-      const o = byLine.get(String(l)) || { line: String(l), aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, days: 0, hoursHit: 0, hoursN: 0 };
+      const o = byLine.get(String(l)) || { line: String(l), aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, days: 0, hoursHit: 0, hoursN: 0, uphH: 0, uphT: 0, uphQ: 0 };
+      // 26-12-2026 (plant, 15-12: "UPH me jo UPH wala page hai woh dikha do"): the line-day's UPH figures as the UPH page —
+      // planned hours, the day's target over them, every piece; a line-day without hours or a target is not counted
+      const U = uphDay(L);
+      if (U.ok) { d.uphH += U.hours; d.uphT += U.target; d.uphQ += U.qty; o.uphH += U.hours; o.uphT += U.target; o.uphQ += U.qty; }
       o.target += tg; o.qty += q; o.inQty += iq; o.free += num(t.freeQty); o.std += num(t.stdSec); o.plannedMin += num(t.plannedMin); o.actualMin += num(t.actualMin); o.days += 1;
       byLine.set(String(l), o);
       for (const r of L.rows || []) {
         if (r.future || r.closed) continue;
         const h = Number(r.hour);
         const hp = r.extra ? 0 : num(r.planQty);   // 16-12-2026: run-time target
-        const x = byHour.get(h) || { hour: h, target: 0, qty: 0, hit: 0, n: 0, actualMin: 0 };
-        x.qty += num(r.qty); x.actualMin += num(r.actualMin);
+        const x = byHour.get(h) || { hour: h, target: 0, qty: 0, hit: 0, n: 0, actualMin: 0, plannedMin: 0 };
+        x.qty += num(r.qty); x.actualMin += num(r.actualMin); x.plannedMin += num(r.plannedMin);
         if (hp > 0 && !(num(r.freeQty) > 0)) {
           x.target += hp; x.n += 1; const ok = num(r.qty) >= hp; if (ok) x.hit += 1;
           o.hoursN += 1; if (ok) o.hoursHit += 1;
@@ -88,17 +93,18 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
   }).sort((a, b) => b.qty - a.qty || b.plan - a.plan);
   // 09-12-2026 (plant: the card said 70 % of the Assembly plan, the chart 102 % of the hour target): Target vs Actual is
   // worked out against the Assembly plan when there is one (as the KPI card), else the hour target; both are shown
-  const fin = (o) => ({ ...o, basis: o.aplan > 0 ? o.aplan : o.target, pctPlan: pct(o.inQty, o.aplan), pct: pct(o.inQty, o.target), gap: o.target > 0 ? o.inQty - o.target : null, eff: pct(o.std / 60, o.plannedMin), uph: o.actualMin > 0 ? o.qty / (o.actualMin / 60) : null });
+  const fin = (o) => ({ ...o, basis: o.aplan > 0 ? o.aplan : o.target, pctPlan: pct(o.inQty, o.aplan), pct: pct(o.inQty, o.target), gap: o.target > 0 ? o.inQty - o.target : null, eff: pct(o.std / 60, o.plannedMin),
+    uph: o.uphH > 0 ? o.uphQ / o.uphH : null, uphTgt: o.uphH > 0 && o.uphT > 0 ? o.uphT / o.uphH : null });   // 26-12-2026: qty ÷ planned hours (was ÷ running hours — another number than the UPH page)
   const totShift = [...byShift.values()].reduce((a, s) => a + s.qty, 0);
   return {
     days: days.map(fin),
     lines: [...byLine.values()].sort((a, b) => Number(a.line) - Number(b.line)).map((o) => ({ ...fin(o), hourHit: pct(o.hoursHit, o.hoursN), hoursHit: o.hoursHit, hoursN: o.hoursN })),
-    hours: [...byHour.values()].filter((h) => h.qty > 0 || h.target > 0).sort((a, b) => a.hour - b.hour).map((h) => ({ ...h, pct: pct(h.qty, h.target), hitRate: pct(h.hit, h.n), uph: h.actualMin > 0 ? h.qty / (h.actualMin / 60) : null })),
+    hours: [...byHour.values()].filter((h) => h.qty > 0 || h.target > 0).sort((a, b) => a.hour - b.hour).map((h) => ({ ...h, pct: pct(h.qty, h.target), hitRate: pct(h.hit, h.n), uph: h.plannedMin > 0 ? h.qty / (h.plannedMin / 60) : null })),
     shifts: [...byShift.values()].sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ ...s, share: totShift > 0 ? s.qty / totShift : 0, hours: shiftHours.get(s.name)?.size || 0, perHour: shiftHours.get(s.name)?.size ? s.qty / shiftHours.get(s.name).size : null })),
     models, schedule: sched,
     // 09-12-2026: adherence line by line over the period (one day: the chart shows the lines)
     scheduleLines: [...schedLine.values()].sort((a, b) => Number(a.line) - Number(b.line)).map((x) => ({ ...x, pct: pct(x.met, x.plan) })),
-    total: fin(days.reduce((a, d) => ({ aplan: a.aplan + (d.aplan || 0), free: a.free + d.free, target: a.target + d.target, qty: a.qty + d.qty, inQty: a.inQty + d.inQty, std: a.std + d.std, plannedMin: a.plannedMin + d.plannedMin, actualMin: a.actualMin + d.actualMin }), { aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0 })),
+    total: fin(days.reduce((a, d) => ({ aplan: a.aplan + (d.aplan || 0), free: a.free + d.free, target: a.target + d.target, qty: a.qty + d.qty, inQty: a.inQty + d.inQty, std: a.std + d.std, plannedMin: a.plannedMin + d.plannedMin, actualMin: a.actualMin + d.actualMin, uphH: a.uphH + d.uphH, uphT: a.uphT + d.uphT, uphQ: a.uphQ + d.uphQ }), { aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, uphH: 0, uphT: 0, uphQ: 0 })),
   };
 }
 

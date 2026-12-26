@@ -5239,5 +5239,37 @@
     "t": "Cache check: a page file that did not come is asked again (and the screen reloads once when a new build is on the server); sw.js and manifest.json always asked fresh; 'Share this PC's location' was refused by the server's own Permissions-Policy header (geolocation allowed for this site now); a 'No network' note when the Wi-Fi is gone"
    }
   ]
+ },
+ {
+  "id": "r667",
+  "at": "2026-12-26 03:05",
+  "rel": "r667",
+  "items": [
+   {
+    "k": "fix",
+    "a": "OLE & dashboards",
+    "t": "One number on every page (checked on the plant's own December data): UPH on the KPI pages is qty ÷ planned hours as the UPH page (was running hours — 194 against 183); the Performance page takes its models from the Performance dashboard's rows (20 of 20 models the same now); Live UPH counts every piece of the day; the line picked on one page stays on the Availability / Performance / Quality and Master CT pages"
+   },
+   {
+    "k": "fix",
+    "a": "OLE & dashboards",
+    "t": "Words beside the numbers put right: Dashboard and OLE dashboard said 'Std time ÷ Run time' next to an Actual ÷ Target performance; the Formulas page's idle-time text follows the plant's setting and shows the model-change minutes; percentages written one way everywhere (98.0 % and 98 % were both in use; 99.96 % is no longer shown as 100 %)"
+   },
+   {
+    "k": "fix",
+    "a": "Model master & cycle",
+    "t": "Targets from the Model master: a cycle time that was copied from the master follows the master of today — only a time the admin typed himself stays locked (RMSA705NNNHMA on Line 4 was still on 20.57 s, the master says 20 s)"
+   },
+   {
+    "k": "change",
+    "a": "Server & setup",
+    "t": "Lighter software: the first screen comes in 23 files instead of 74 (about 40 % sooner); the style sheet is 45 KB on the wire instead of 61; React, the charts and the style sheet are not fetched again after every release — only when they really change; the logos are out of the code; a finished day needs no extra hour-by-hour reads; unused code removed"
+   },
+   {
+    "k": "change",
+    "a": "Server & setup",
+    "t": "Clean-up on the dev PC: 32,383 page files of old builds (504 MB) moved out of the live folder into _to_delete — the folder the server reads holds only what the current build needs"
+   }
+  ]
  }
 ]

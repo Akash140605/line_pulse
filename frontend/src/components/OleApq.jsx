@@ -1,5 +1,5 @@
 import React from 'react';
-import { hm, hm2, okFrom, watchFrom, planTargetOf, runTargetOf, goodOf, oleConfig, inQtyOf } from '../utils/ole';
+import { hm, hm2, okFrom, watchFrom, planTargetOf, runTargetOf, goodOf, oleConfig, inQtyOf, pctShort } from '../utils/ole';
 import MesDrawer from './MesDrawer';
 import { nf, Gauge, band } from './OleParts';
 
@@ -12,7 +12,7 @@ const NAVY = 'text-[#1F3864]', HAIR = 'border-[#D4D4D4]', STRIP = 'bg-[#F3F3F3]/
 const hrs = (min) => hm(Math.max(0, Number(min) || 0));
 const FACT = [['A', 'Availability'], ['P', 'Performance'], ['Q', 'Quality']];
 const weakOf = (t) => FACT.filter(([k]) => t?.[k] != null).sort((a, b) => t[a[0]] - t[b[0]])[0] || null;
-const pc1 = (v) => (v == null ? '—' : `${Math.round(v * 1000) / 10}%`);
+const pc1 = (v) => pctShort(v);   // 26-12-2026: the shared short % (never 100 below 1)
 const tone = (v, k = null) => (v == null ? 'text-slate-500' : v >= okFrom(k) ? 'text-[#138A36]' : v >= watchFrom(k) ? 'text-[#9C5700]' : 'text-[#C00000]');   // the MES colours (19-11-2026)
 // 19-11-2026: in words, not + / − — "Short 28" · "Excess 116" · "On target"
 const signed = (v) => (v > 0 ? `+${nf(v)}` : v < 0 ? `−${nf(-v)}` : '0');   // 27-11-2026: + / −
@@ -60,12 +60,15 @@ export function PlInline({ pl }) {
     </span>
   );
   const t = (v) => <span style={{ fontSize: 12.5, fontWeight: 600, color: '#666', fontVariantNumeric: 'tabular-nums' }}>/ {v}</span>;
+  // 26-12-2026: several lines together — the tile says so (UPH and manpower are the lines added up; the KPI pages show UPH per line)
+  const many = /^(\d+) lines together$/.exec(pl.label || '')?.[1];
+  const lab = (x) => (many ? `${x} · ${many} lines` : x);
   return (
     <span className="lp-nopill lp-pli min-w-0 flex-1" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }} data-testid="line-pl-inline">
       {cell('pl', 'P&L', <b style={big}><PlText v={pl.total} short /></b>)}
-      {cell('uph', 'UPH', <><b style={{ ...big, color: tone(pl.tgtUph, pl.achUph) }}>{n0(pl.achUph)}</b>{t(n0(pl.tgtUph))}</>)}
+      {cell('uph', lab('UPH'), <><b style={{ ...big, color: tone(pl.tgtUph, pl.achUph) }}>{n0(pl.achUph)}</b>{t(n0(pl.tgtUph))}</>)}
       {cell('upph', 'UPPH', <><b style={{ ...big, color: tone(pl.tgtUpph, pl.achUpph) }}>{n2(pl.achUpph)}</b>{t(n2(pl.tgtUpph))}</>)}
-      {cell('mp', 'Manpower', <b style={{ ...big, color: '#111' }}>{n0(pl.mp)}</b>)}
+      {cell('mp', lab('Manpower'), <b style={{ ...big, color: '#111' }}>{n0(pl.mp)}</b>)}
     </span>
   );
 }

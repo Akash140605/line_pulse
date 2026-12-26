@@ -40,6 +40,27 @@ export const frozenOf = (cost, line) => { const m = frozenMp(cost); const v = m 
 const mpOf = (setups, date, line) => { const v = setups?.[`${date}|${line}`]?.mp; return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); };
 
 /**
+ * 26-12-2026: UPH of one line-day — ONE rule for the UPH page, Plant Efficiency, the KPI pages and the KPI dashboard:
+ *   hours  = the planned hours of the day (shift open → last scan, lunch and tea out)
+ *   target = the hour plans of the day over those hours (an hour that made nothing is covered at the pace of the others)
+ *   actual = every piece ÷ the same hours
+ * → { hours, target, qty, idleMin, tgt (target UPH), ach (actual UPH), ok (hours and target both there) }
+ */
+export function uphDay(B) {
+  let idleMin = 0, planned = 0, plannedRun = 0, plan = 0;
+  for (const r of B?.rows || []) {
+    if (r.future || r.closed) continue;
+    idleMin += num(r.lossMin);
+    const pm = num(r.plannedMin); planned += pm;
+    const hp = num(r.shiftPlanQty) || num(r.planQty);   // the hour's plan (an extra hour: its own pieces)
+    if (hp > 0) { plan += hp; plannedRun += pm; }
+  }
+  const target = plan > 0 && plannedRun > 0 ? plan * (planned / plannedRun) : 0;
+  const hours = planned / 60, qty = num(B?.total?.qty);
+  return { hours, target, qty, idleMin, plannedMin: planned, tgt: hours > 0 && target > 0 ? target / hours : null, ach: hours > 0 ? qty / hours : null, ok: hours > 0 && target > 0 };
+}
+
+/**
  * idle and speed loss of one line in ₹, day by day and hour by hour.
  * A day without a Morning entry is costed with the line's average manpower of the period's entries (estMin says how many
  * minutes were costed so); a line with no Morning entry at all in the period has no ₹ (noMpMin).
@@ -60,20 +81,12 @@ export function lineTimeRs(R, line, setups, hpr, fixed = null, std = null) {
     // 01-12-2026: a day whose Morning entry was not filled takes the standard manpower of the line (else the line's average)
     const fall = std > 0 ? std : avgMp;
     const mp = own != null && own > 0 ? own : fall, est = !(own != null && own > 0) && fall != null;
-    let dIdle = 0, planned = 0, plannedRun = 0, plan = 0;
-    for (const r of B.rows || []) {
-      if (r.future || r.closed) continue;
-      dIdle += num(r.lossMin);
-      const pm = num(r.plannedMin); planned += pm;
-      const hp = num(r.shiftPlanQty) || num(r.planQty);   // the hour's plan (an extra hour: its own pieces)
-      if (hp > 0) { plan += hp; plannedRun += pm; }
-    }
+    // 01-12-2026 (plant): the loss by the UPPH gap. An hour that made nothing has no plan of its own — the day's target
+    // covers it at the pace of the hours that ran, so a stopped hour is a loss too (uphDay, one rule for every page).
+    const U = uphDay(B);
+    const dIdle = U.idleMin, dTarget = U.target, hours = U.hours;
     const sp = num(B.total?.speedMin);
     const rework = num(B.total?.rework), qty = num(B.total?.qty);   // 02-12-2026 (plant): rework only — rejected pieces are not costed at ₹ per reworked piece
-    // 01-12-2026 (plant): the loss by the UPPH gap. An hour that made nothing has no plan of its own — the day's target
-    // covers it at the pace of the hours that ran, so a stopped hour is a loss too.
-    const dTarget = plan > 0 && plannedRun > 0 ? plan * (planned / plannedRun) : 0;
-    const hours = planned / 60;
     const dMh = mp != null && mp > 0 ? mp * hours : null;
     const tgtUpph = dMh > 0 && dTarget > 0 ? dTarget / dMh : null, achUpph = dMh > 0 ? qty / dMh : null;
     const gap = dTarget > 0 ? 1 - qty / dTarget : 0;   // minus: more made than the target

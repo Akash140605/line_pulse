@@ -7,12 +7,13 @@ import { createPortal } from 'react-dom';
 import { Clock, Timer, AlertTriangle, Gauge as GaugeIcon, Target, Package, PackageX, CheckCircle2, RotateCcw, TrendingDown, Activity } from 'lucide-react';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { isPerfLoss, oleRange, oleSum, hm, okFrom, watchFrom, normEntry, planTargetOf, goodOf, oleConfig, inQtyOf } from '../utils/ole';
+import { isPerfLoss, oleRange, oleSum, hm, okFrom, watchFrom, normEntry, planTargetOf, goodOf, oleConfig, inQtyOf, fx } from '../utils/ole';
 import { LINE_COLOR, nf, dmy, useOleLines, groupNameOf, useOleData, band, inkOf, plantOf, plantsText, companyOf, CompanyCell } from '../components/OleParts';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { useHeaderSlot } from './CleanDashboardPage';
 import MesDrawer from '../components/MesDrawer';
 import { takeOleFocus } from '../utils/drillLink';
+import { perfDash } from '../utils/factorDash';   // 26-12-2026: the models as Plant Efficiency and the Performance dashboard (one calculation)
 
 import { ct1 } from '../utils/ct';
 /*
@@ -24,7 +25,7 @@ import { ct1 } from '../utils/ct';
  */
 const NAVY = '#1F3864', RED = '#EB5757', GREEN = '#138A36', AMBER = '#D98E04', STEEL = '#2E75B6', HAIR = '#D4D4D4';
 const card = 'rounded-[2px] border border-[#BFBFBF] bg-white shadow-[0_1px_3px_rgba(15,29,36,0.10)]';
-const pc = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : `${Math.round(v * 100 * 10 ** d) / 10 ** d}%`);
+const pc = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : `${Number(fx(v, d))}%`);   // 26-12-2026: as every OLE page (never 100 below 1)
 const hrs = (min) => hm(Math.max(0, Number(min) || 0));
 const toneOf = (v, k = null) => (v == null ? '#777' : v >= okFrom(k) ? GREEN : v >= watchFrom(k) ? AMBER : RED);
 const PALETTE = ['#1F3864', '#2E75B6', '#EB5757', '#ED7D31', '#70AD47', '#FFC000', '#7030A0', '#5B9BD5', '#A5A5A5', '#264478'];
@@ -410,7 +411,9 @@ export default function OleFocusPage({ factor = 'A' }) {
   const today = serverToday();
   const slot = useHeaderSlot();
   const [hand] = useState(() => takeOleFocus(factor));   // opened from OLE Overview: its period and line
-  const [only, setOnly] = useState(() => (hand?.line ? String(hand.line) : 'all'));
+  // 26-12-2026: the line picked on any page stays picked here too (was this page's own: Line 1 on Plant Efficiency, all lines here)
+  const [only, setOnly] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));
+  useEffect(() => { if (hand?.line && ALL.includes(String(hand.line))) setOnly(String(hand.line)); }, []); // eslint-disable-line react-hooks/exhaustive-deps   // opened from another page with its line
   const [deptOpen, setDeptOpen] = useState(null);   // 27-11-2026: a department clicked → its reasons
   const IDS = useMemo(() => (only !== 'all' && ALL.includes(only) ? [only] : ALL), [only, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const [range0, setRange] = useSharedState('range', null);   // 16-12-2026: one period on every page
@@ -427,6 +430,7 @@ export default function OleFocusPage({ factor = 'A' }) {
   const R = useMemo(() => (R0 && Object.keys(lastScans).length ? oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: IDS, lastScans }) : R0), [R0, lastScans]); // eslint-disable-line react-hooks/exhaustive-deps // eslint-disable-line react-hooks/exhaustive-deps
   const co = useMemo(() => companyOf(D.al), [D.al]);   // 20-11-2026: the company of every model
   const F = useMemo(() => figures(R, IDS), [R, IDS]);
+  const PD = useMemo(() => (factor === 'P' && R ? perfDash(R, IDS) : null), [factor, R, IDS]);
   const T = R?.total || oleSum([]);
   const kind = periodKind(range, today);
   const periodChip = kind === 'month' || (range.start.endsWith('-01') && range.start.slice(0, 7) === range.end.slice(0, 7))
@@ -493,7 +497,11 @@ export default function OleFocusPage({ factor = 'A' }) {
   } else if (factor === 'P') {
     const target = planTargetOf(T) ?? 0;
     const behind = lineList.filter((r) => r.t.P != null && r.t.P < 1).length;
-    const slow = F.M.filter((m) => m.lostMin != null && m.lostMin >= 1).sort((a, b) => b.lostMin - a.lostMin);
+    // 26-12-2026 (plant: "performance sab jagah same ho"): the models of utils/ole modelPerf — the same Std, Actual cycle, Target,
+    // Actual and Time lost as Plant Efficiency and the Performance dashboard (this page had a calculation of its own)
+    const slow = (PD?.slow || []).filter((m) => m.lostMin >= 1).map((m) => ({ ...m, perf: m.ach }));
+    const lostAll = slow.reduce((a, m) => a + m.lostMin, 0);
+    const lostBy = (l) => slow.filter((m) => String(m.line) === String(l)).reduce((a, m) => a + m.lostMin, 0);
     body = (
       <>
         <div className={`${card} lp-kpis grid grid-cols-2 gap-px overflow-hidden bg-[#D4D4D4] md:grid-cols-3 xl:grid-cols-5`}>
@@ -501,7 +509,7 @@ export default function OleFocusPage({ factor = 'A' }) {
           <Kpi icon={Target} label="Target qty" value={nf(target)} note="qty planned in the run time" color={NAVY} />
           <Kpi icon={Package} label="Actual qty" value={nf(T.qty)} note={target ? `${pc(inQtyOf(T) / target)} of target${T.freeQty > 0 ? ` (incl. ${nf(T.freeQty)} made 08–09)` : ''}` : 'qty made'} color={inQtyOf(T) >= target ? GREEN : RED} />
           <Kpi icon={TrendingDown} label="Lines behind" value={`${behind} of ${lineList.length}`} note="below 100 % performance" color={behind ? RED : GREEN} />
-          <Kpi icon={Timer} label="Lost vs standard" value={hrs(T.speedMin || 0)} note="slow running" color={AMBER} />
+          <Kpi icon={Timer} label="Lost vs standard" value={hrs(lostAll)} note={slow.length ? `${slow.length} model${slow.length > 1 ? 's' : ''} below target` : 'no model below its target'} color={AMBER} />
         </div>
         <div className="grid gap-3 xl:grid-cols-3">
           <Card title="Lines vs target" sub="target qty, actual qty, attainment" className="xl:col-span-1">
@@ -516,7 +524,7 @@ export default function OleFocusPage({ factor = 'A' }) {
         </div>
         <div className="grid gap-3 xl:grid-cols-2">
           <Card title="When it runs slow" sub="time lost vs standard by hour of the day"><When hours={F.hoursP} fmt={(v) => `${Math.round(v)}`} unit=" min" color={AMBER} empty="No slow running in this period." /></Card>
-          <Card title="Share of slow running by line" sub="time lost vs standard"><Donut rows={lineList.map((r) => ({ label: `Line ${r.line}`, value: Math.max(0, r.t.speedMin || 0) }))} fmt={(v) => hrs(v)} centre="lost vs std" empty="No slow running in this period." /></Card>
+          <Card title="Share of slow running by line" sub="time lost vs standard"><Donut rows={lineList.map((r) => ({ label: `Line ${r.line}`, value: lostBy(r.line) }))} fmt={(v) => hrs(v)} centre="lost vs std" empty="No slow running in this period." /></Card>
         </div>
         <Card title="Models running slower than standard" sub="most time lost first">
           <Table label="Models running slower than standard" rows={slow} empty="No production in this period." cols={[

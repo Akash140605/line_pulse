@@ -6,7 +6,7 @@ import { ChevronRight, X } from 'lucide-react';
 import { PageLoader } from '../components/Loader';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, issuesOf, groupIssues, rcaStatus, needsRca, lossSummary, hoursOf, okFrom, watchFrom, hm, goodOf, hm2, fx } from '../utils/ole';
+import { oleRange, oleSum, issuesOf, groupIssues, rcaStatus, needsRca, lossSummary, hoursOf, okFrom, watchFrom, hm, goodOf, hm2, fx, perfText, planTargetOf, oleConfig } from '../utils/ole';
 import { LINE_COLOR, nf, dmy, p2, useOleLines, groupNameOf, useOleData, Gauge, band } from '../components/OleParts';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { openLossAnalysis } from '../utils/drillLink';
@@ -35,7 +35,8 @@ export { useHeaderSlot };
 const MEASURES = {
   ole: { name: 'OLE', what: 'Overall line effectiveness', how: (t) => `A × P × Q = ${pc(t.A)} × ${pc(t.P)} × ${pc(t.Q ?? 1)}` },
   A: { name: 'Availability', what: 'Share of the planned time the line ran', how: (t) => `Run time ÷ Planned time = ${hms(t.actualMin)} ÷ ${hms(t.plannedMin)}` },
-  P: { name: 'Performance', what: 'Std time of the qty made ÷ the time they took', how: (t) => `Std time ÷ Run time = ${hms(t.stdSec / 60)} ÷ ${hms(t.actualMin)}` },
+  // 26-12-2026: the words follow the formula in force (Actual ÷ Target of the run time; the text said Std time ÷ Run time — another number)
+  P: { name: 'Performance', what: (t) => perfText(t, { time: hms, num: nf }).what, how: (t) => perfText(t, { time: hms, num: nf }).how },
   Q: { name: 'Quality', what: 'Good qty ÷ qty made', how: (t) => `Good ÷ Made = ${nf(goodOf(t))} ÷ ${nf(t.qty)}` },
 };
 
@@ -64,7 +65,7 @@ function Hero({ t, sel, onPick, pendingN }) {
               </span>
               <span className={`font-mono text-fs-40 font-extrabold leading-none tabular-nums ${tone(v)}`}>{pc(v)}</span>
               <span className="h-2.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full" style={{ width: `${Math.min(100, (v ?? 0) * 100)}%`, background: band(v) }} /></span>
-              <span className="text-fs-13 text-slate-500">{M.what}</span>
+              <span className="text-fs-13 text-slate-500">{typeof M.what === 'function' ? M.what(t) : M.what}</span>
               <span className="mt-auto rounded-md bg-slate-50 px-2 py-1 font-mono text-fs-13 font-semibold text-slate-700" title="How it is worked out">{M.how(t)}</span>
             </button>
           );
@@ -125,7 +126,14 @@ const td = 'px-2 py-1.5 font-mono text-fs-14 tabular-nums whitespace-nowrap';
 const COLS = {
   ole: [['Availability', (t) => pc(t.A), (t) => tone(t.A)], ['Performance', (t) => pc(t.P), (t) => tone(t.P)], ['Quality', (t) => pc(t.Q), (t) => tone(t.Q)], ['OLE', (t) => pc(t.ole), (t) => `font-extrabold ${tone(t.ole)}`]],
   A: [['Planned time', (t) => hms(t.plannedMin)], ['Down time', (t) => hms(t.lossMin), (t) => (t.lossMin ? 'text-red-700' : '')], ['Run time', (t) => hms(t.actualMin)], ['Availability', (t) => pc(t.A), (t) => `font-extrabold ${tone(t.A)}`]],
-  P: [['Qty', (t) => nf(t.qty)], ['Std time', (t) => hms(t.stdSec / 60)], ['Run time', (t) => hms(t.actualMin)], ['Slow running', (t) => hms(t.speedMin), (t) => (t.speedMin ? 'text-red-700' : '')], ['Performance', (t) => pc(t.P), (t) => `font-extrabold ${tone(t.P)}`]],
+  // 26-12-2026: the columns Performance is worked out on — Target (run time) and Actual; the std-time columns only when the admin chose that formula
+  get P() {
+    if (oleConfig().pMode === 'std') return [['Qty', (t) => nf(t.qty)], ['Std time', (t) => hms(t.stdSec / 60)], ['Run time', (t) => hms(t.actualMin)], ['Slow running', (t) => hms(t.speedMin), (t) => (t.speedMin ? 'text-red-700' : '')], ['Performance', (t) => pc(t.P), (t) => `font-extrabold ${tone(t.P)}`]];
+    const gap = (t) => { const g = planTargetOf(t); return g == null ? null : (t.qty || 0) - g; };
+    return [['Target (run time)', (t) => (planTargetOf(t) == null ? '—' : nf(planTargetOf(t)))], ['Actual qty', (t) => nf(t.qty)],
+      ['Short / Excess', (t) => { const g = gap(t); return g == null ? '—' : `${g > 0 ? '+' : g < 0 ? '−' : ''}${nf(Math.abs(g))}`; }, (t) => ((gap(t) ?? 0) < 0 ? 'text-red-700' : '')],
+      ['Run time', (t) => hms(t.actualMin)], ['Performance', (t) => pc(t.P), (t) => `font-extrabold ${tone(t.P)}`]];
+  },
   Q: [['Made', (t) => nf(t.qty)], ['Rejected', (t) => nf(t.rejects), (t) => (t.rejects ? 'text-red-700' : '')], ['Reworked', (t) => nf(t.rework || 0)], ['Good', (t) => nf(goodOf(t))], ['Quality', (t) => pc(t.Q), (t) => `font-extrabold ${tone(t.Q)}`]],
   lost: [['Idle time', (t) => hm2(Math.max(0, t.lossMin || 0))], ['Slow running', (t) => hms(t.speedMin)], ['Lost time', (t) => hms(lost(t)), () => 'font-extrabold text-red-700']],
   loss: [['Idle time', (t) => hm2(Math.max(0, t.lossMin || 0)), (t) => (t.lossMin ? 'font-extrabold text-red-700' : '')], ['Planned time', (t) => hms(t.plannedMin)]],

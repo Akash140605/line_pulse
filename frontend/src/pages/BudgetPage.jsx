@@ -106,9 +106,9 @@ export default function BudgetPage() {
       <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
         <Tile label="Head count" value={i0(t.hc)} sub={`${B.depts.length} departments`} color="#2563EB" />
         <Tile label="Man-hours (month)" value={i0(t.manHrM)} sub={`OT hours ${i0(t.otHrM)}`} color="#0891B2" />
-        <Tile label="Wages (month)" value={lakh(t.wageM)} sub={rupee(t.wageM)} color="#16A34A" />
+        <Tile label="Wages (month)" value={lakh(t.wageM)} sub="every department" color="#16A34A" />
         <Tile label="OT (month)" value={lakh(t.otM)} sub={`${t.otShare.toFixed(1)}% of wages + OT`} color="#D97706" />
-        <Tile label="Month total" value={lakh(t.total)} sub={`${rupee(t.total)}${t.extra ? ` · incl. extras ${lakh(t.extra)}` : ''}`} color="#1F3864" />
+        <Tile label="Month total" value={lakh(t.total)} sub={t.extra ? `incl. extras ${lakh(t.extra)}` : 'wages + OT'} color="#1F3864" />
         <Tile label="₹ / unit (grand plan)" value={t.perUnit == null ? '—' : rupee(t.perUnit, 2)} sub={`plan ${i0(t.plan)} pcs`} color="#7C3AED" />
         {t.actuals.map((a) => <Tile key={a.label} label={`${a.label} + month`} value={lakh(a.grand)} sub={`actual ${lakh(a.amount)}`} color="#475569" />)}
       </div>

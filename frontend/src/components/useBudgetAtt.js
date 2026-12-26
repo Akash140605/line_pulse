@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { BUDGET_SEED } from '../utils/budget';
-import { attVsBudget, attOfPersons, placePersons, unpackPersons } from '../utils/attendance';
+import { attVsBudget, attOfPersons, placePersons, unpackPersons, cutAtt, cutPersons } from '../utils/attendance';
 
 /**
  * The budget pages' shared data (19-12-2026, plant: "ek dashboard bnao … tabs or bada do"): the month (the same on every
@@ -12,6 +12,28 @@ import { attVsBudget, attOfPersons, placePersons, unpackPersons } from '../utils
 const KEY = 'bdMonth';
 const readMonth = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
 
+/** the last day of a month 'YYYY-MM' */
+export const monthEnd = (m) => { const [y, mm] = m.split('-').map(Number); return `${m}-${String(new Date(y, mm, 0).getDate()).padStart(2, '0')}`; };
+/** a range inside the month, in order; the whole month (or nothing) = null */
+export function rangeIn(month, r) {
+  if (!r?.from || !r?.to || !month) return null;
+  const a = `${month}-01`, b = monthEnd(month); let [f, t] = [r.from, r.to].sort();
+  if (t < a || f > b) return null;
+  f = f < a ? a : f; t = t > b ? b : t;
+  return f === a && t === b ? null : { from: f, to: t };
+}
+/**
+ * 26-12-2026 (plant: "isme date ka filter bhi do … date range ka"): the days shown on the budget pages — one range for Dashboard, Budget vs
+ * actual and People & punches, kept in this browser. → [range | null = the whole month, setRange]
+ */
+const RKEY = 'bdRange';
+export function useBdRange(month) {
+  const [r, setR] = useState(() => { try { return JSON.parse(localStorage.getItem(RKEY) || 'null'); } catch { return null; } });
+  const range = useMemo(() => rangeIn(month, r), [month, r]);
+  const set = (x) => { const v = rangeIn(month, x); setR(v); try { if (v) localStorage.setItem(RKEY, JSON.stringify(v)); else localStorage.removeItem(RKEY); } catch { /* private mode */ } };
+  return [range, set];
+}
+
 export function planFor(doc, month) {
   const ms = doc?.months || {};
   if (ms[month]) return ms[month];
@@ -19,7 +41,7 @@ export function planFor(doc, month) {
   return k ? { ...ms[k], month } : { ...BUDGET_SEED, month };
 }
 
-export default function useBudgetAtt() {
+export default function useBudgetAtt({ ranged = false } = {}) {   // ranged: the page shows the days of the date range
   const today = serverToday();
   const [month, setMonthS] = useState(() => readMonth() || today.slice(0, 7));
   const [attMonths, setAttMonths] = useState([]);
@@ -44,10 +66,12 @@ export default function useBudgetAtt() {
   };
   useEffect(reload, [month]); // eslint-disable-line react-hooks/exhaustive-deps
   const plan = useMemo(() => (doc ? planFor(doc, month) : null), [doc, month]);
-  const persons = useMemo(() => (raw && people && plan ? placePersons(raw, people, plan) : null), [raw, people, plan]);
-  const R = useMemo(() => (att && plan && persons ? attVsBudget(persons.length ? attOfPersons(att, persons) : att, plan) : null), [att, plan, persons]);
+  const personsAll = useMemo(() => (raw && people && plan ? placePersons(raw, people, plan) : null), [raw, people, plan]);
+  const [range0, setRange] = useBdRange(month); const range = ranged ? range0 : null;
+  const persons = useMemo(() => cutPersons(personsAll, range), [personsAll, range]);
+  const R = useMemo(() => (att && plan && personsAll ? attVsBudget(cutAtt(personsAll.length ? attOfPersons(att, personsAll) : att, range), plan) : null), [att, plan, personsAll, range]);
   const months = useMemo(() => [...new Set([today.slice(0, 7), month, ...attMonths, ...Object.keys(doc?.months || {}), BUDGET_SEED.month])].sort().reverse(), [today, month, attMonths, doc]);
-  return { month, setMonth, months, attMonths, plan, att, setAtt, R, persons, err, reload, loading: att === undefined || !doc || (!!att && !persons) };
+  return { range, setRange, month, setMonth, months, attMonths, plan, att, setAtt, R, persons, err, reload, loading: att === undefined || !doc || (!!att && !persons) };
 }
 
 /** opens another page of the app (the sidebar's page event) */

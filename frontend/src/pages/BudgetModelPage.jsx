@@ -27,7 +27,7 @@ const NAVY = '#1F3864', RED = '#B91C1C', GREEN = '#15803D', AMBER = '#B45309';
 const i0 = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : Math.round(Number(v)).toLocaleString('en-IN'));
 const r2 = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const r1 = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(1));
-const lk = (v) => (v == null ? '—' : Math.abs(v) >= 1e5 ? `₹${(v / 1e5).toFixed(2)} L` : `₹${i0(v)}`);
+const lk = (v) => (v == null ? '—' : `₹${i0(v)}`);
 const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '');
 const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : '');
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
@@ -49,12 +49,12 @@ const wd = (d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(`${
 function DayCost({ daily, height = 280 }) {
   const [ref, bw0] = useBoxWidth(900);
   const n = daily.length || 1;
-  const W = Math.max(bw0, 56 + n * 34), H = height, P = { l: 52, r: 12, t: 22, b: 40 };
+  const W = Math.max(bw0, 56 + n * 34), H = height, P = { l: 72, r: 12, t: 22, b: 40 };
   const max = Math.max(1, ...daily.map((d) => Math.max(d.lineCost, d.actCost, d.stdMade))) * 1.15;
   const step = (W - P.l - P.r) / n, bw = Math.min(40, step * 0.7);
   const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
   const fs = step >= 34 ? 12 : step >= 26 ? 11 : 10;
-  const L = (v) => (v >= 1e5 ? `${(v / 1e5).toFixed(1)}L` : v >= 1e3 ? `${(v / 1e3).toFixed(0)}k` : i0(v));
+  const L = (v) => i0(v);
   return (
     <div ref={ref} style={{ width: '100%', overflowX: W > bw0 ? 'auto' : 'hidden' }}>
       <svg width={W} height={H} style={{ display: 'block' }} role="img" aria-label="Cost day by day">

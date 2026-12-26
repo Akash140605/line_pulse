@@ -5459,5 +5459,22 @@
     "t": "Assembly Lines KPI: the Dixon logo in the header of the KPI-only logins (they have no side menu); the area names (Line Performance, Testing & Traceability, Maintenance) no longer cut"
    }
   ]
+ },
+ {
+  "id": "r677",
+  "at": "2026-12-26 15:45",
+  "rel": "r677",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "Date range (from – to) on Budget vs actual, Budget dashboard and People & punches: any days of the month, with Last day, Last 7 days, 1–15, 16–end. The budget counts only the working days of the range; the Excel follows it"
+   },
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Whole rupees on every budget page (₹ 90,80,796 instead of ₹ 90.81 L), also on the charts"
+   }
+  ]
  }
 ]

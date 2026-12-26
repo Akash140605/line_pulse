@@ -206,6 +206,7 @@ export function rulesAtt(att, persons, shifts = SHIFT_SEED, opts = {}) {
     const g = groups[key] || (groups[key] = { dept: p.d, sub: p.s, heads: 0, cats: {}, days: {} });
     if (!p.part) { g.heads += 1; g.cats[cat] = (g.cats[cat] || 0) + 1; }   // a person moved in the month: one head
     for (const [date, v] of Object.entries(p.x || {})) {
+      if (opts.range && (date < opts.range.from || date > opts.range.to)) continue;   // 26-12-2026: a date range (the shift codes are still found from the whole month)
       const [code, tin, tout, , st0, ot0] = v; const st = String(st0 || '').toUpperCase(); const otS = Number(ot0) || 0;
       const sh = shiftOf.get(code || '');
       const i = toMin(tin), o = toMin(tout);

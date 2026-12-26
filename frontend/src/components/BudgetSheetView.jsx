@@ -13,7 +13,6 @@ import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 const NAVY = '#1F3864', RED = '#B91C1C', GREEN = '#15803D', AMBER = '#B45309';
 const i0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
 const f1 = (v) => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-const L2 = (v) => ((Number(v) || 0) / 100000).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const METRICS = [
   ['q', 'Qty (people a day)', f1, false],
   ['hr', 'Normal working hrs', i0, false],
@@ -92,7 +91,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet' }) {
             <div key={lab} className="rounded-lg border border-slate-200 p-2.5" style={{ borderTop: `4px solid ${lab.startsWith('Total wages +') ? NAVY : '#CBD5E1'}` }}>
               <div className="text-fs-12 font-bold text-slate-500">{lab}</div>
               <div className="mt-0.5 flex items-baseline gap-1.5"><span className="text-fs-20 font-extrabold tabular-nums" style={{ color: NAVY }}>{fm(a)}</span><span className="text-fs-12 text-slate-500">of {fm(b)}</span></div>
-              <div className="text-fs-12 font-bold tabular-nums" style={{ color: varCol(v, money) }}>{sg(v)}{fm(Math.abs(v))} ({sg(v)}{Math.abs(pct).toFixed(1)}%){lab.includes('₹') ? ` · ${L2(Math.abs(v))} L` : ''}</div>
+              <div className="text-fs-12 font-bold tabular-nums" style={{ color: varCol(v, money) }}>{sg(v)}{fm(Math.abs(v))} ({sg(v)}{Math.abs(pct).toFixed(1)}%)</div>
             </div>
           );
         })}

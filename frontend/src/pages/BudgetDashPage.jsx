@@ -32,15 +32,15 @@ export function Pareto({ title, sub, items, unit = '', color = NAVY, money = fal
   const total = list.reduce((s, x) => s + x.v, 0);
   const [ref, W0] = useBoxWidth(640);
   const W = Math.max(W0, people ? 0 : data.length * 40 + 104);   // a narrow screen: the chart scrolls sideways
-  const H = 360, P = { l: 58, r: 46, t: 24, b: 96 };
+  const flat = !money || (W - 122) / (data.length || 1) >= 66;   // whole rupees across the bar, else upright
+  const H = flat ? 360 : 400, P = { l: money ? 76 : 58, r: 46, t: flat ? 24 : 70, b: 96 };
   const n = data.length || 1; const step = (W - P.l - P.r) / n; const bw = Math.min(48, step * 0.66);
   const max = Math.max(1, ...data.map((d) => d.v)) * 1.1;
   const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
   const yp = (p) => P.t + (H - P.t - P.b) * (1 - p / 100);
   let cum = 0;
   const pts = data.map((d, i) => { cum += d.v; return [P.l + i * step + step / 2, yp((cum / total) * 100), (cum / total) * 100]; });
-  const big = Math.max(0, ...data.map((d) => d.v)) >= 1e5;
-  const fmt = (v) => (money ? (big ? `${(v / 1e5).toFixed(v >= 1e6 ? 1 : 2)} L` : `${Math.round(v / 1000)}k`) : i0(v));
+  const fmt = (v) => i0(v);   // 26-12-2026 (plant): whole rupees
   const vital = Math.max(0, pts.findIndex((p) => p[2] >= 80)) + 1 || data.length;
   return (
     <section className={`${card} min-w-0`} data-testid="bd-pareto">
@@ -58,7 +58,7 @@ export function Pareto({ title, sub, items, unit = '', color = NAVY, money = fal
               <g key={d.name} style={{ cursor: onPick && !d.other ? 'pointer' : undefined }} onClick={() => onPick && !d.other && onPick(d)}>
                 <title>{`${d.name}: ${money ? `₹${i0(d.v)}` : `${i0(d.v)}${unit}`} · ${((d.v / total) * 100).toFixed(1)}% · running ${pts[i][2].toFixed(0)}%`}</title>
                 <rect x={x} y={y(d.v)} width={bw} height={H - P.b - y(d.v)} rx="3" fill={d.other ? '#94A3B8' : color} opacity={i < vital ? 1 : 0.55} />
-                <text x={x + bw / 2} y={y(d.v) - 6} textAnchor="middle" fontSize={step > 44 ? 12 : 11} fontWeight="800" fill="#1F2937">{fmt(d.v)}</text>
+                <text transform={flat ? `translate(${x + bw / 2},${y(d.v) - 6})` : `translate(${x + bw / 2 + 4},${y(d.v) - 6}) rotate(-90)`} textAnchor={flat ? 'middle' : 'start'} fontSize={step > 44 ? 12 : 11} fontWeight="800" fill="#1F2937">{fmt(d.v)}</text>
                 <text transform={`translate(${x + bw / 2},${H - P.b + 14}) rotate(-35)`} textAnchor="end" fontSize="12" fontWeight="600" fill="#334155">{short(d.name, 20)}</text>
               </g>);
           })}
@@ -73,7 +73,7 @@ export function Pareto({ title, sub, items, unit = '', color = NAVY, money = fal
 /** running total of the actual against the running budget */
 function BurnUp({ daily }) {
   const [ref, W] = useBoxWidth(500);
-  const H = 300, P = { l: 56, r: 16, t: 16, b: 34 };
+  const H = 300, P = { l: 80, r: 16, t: 16, b: 34 };
   let a = 0, b = 0;
   const pts = daily.map((d) => { a += d.rs; b += d.budget; return { d: d.date, a, b }; });
   const max = Math.max(1, ...pts.map((p) => Math.max(p.a, p.b))) * 1.08;
@@ -82,10 +82,10 @@ function BurnUp({ daily }) {
   const last = pts[pts.length - 1] || { a: 0, b: 0 };
   return (
     <>
-    <div className="flex flex-wrap gap-3 text-fs-14 font-extrabold"><span style={{ color: last.a > last.b ? RED : GREEN }}>━ actual {(last.a / 1e5).toFixed(2)} L</span><span style={{ color: NAVY }}>╍ budget {(last.b / 1e5).toFixed(2)} L</span><span style={{ color: last.a > last.b ? RED : GREEN }}>{last.a > last.b ? 'over' : 'under'} by {(Math.abs(last.a - last.b) / 1e5).toFixed(2)} L</span></div>
+    <div className="flex flex-wrap gap-3 text-fs-14 font-extrabold"><span style={{ color: last.a > last.b ? RED : GREEN }}>━ actual ₹ {i0(last.a)}</span><span style={{ color: NAVY }}>╍ budget ₹ {i0(last.b)}</span><span style={{ color: last.a > last.b ? RED : GREEN }}>{last.a > last.b ? 'over' : 'under'} by ₹ {i0(Math.abs(last.a - last.b))}</span></div>
     <div ref={ref} style={{ width: '100%' }}>
     <svg width={W} height={H} style={{ display: 'block' }} role="img" aria-label="Running total against the budget">
-      {[0, 0.25, 0.5, 0.75, 1].map((k) => <g key={k}><line x1={P.l} x2={W - P.r} y1={y(k * max)} y2={y(k * max)} stroke="#EEF2F7" /><text x={P.l - 8} y={y(k * max) + 4} textAnchor="end" fontSize="12" fill="#64748B">{(k * max / 1e5).toFixed(0)} L</text></g>)}
+      {[0, 0.25, 0.5, 0.75, 1].map((k) => <g key={k}><line x1={P.l} x2={W - P.r} y1={y(k * max)} y2={y(k * max)} stroke="#EEF2F7" /><text x={P.l - 8} y={y(k * max) + 4} textAnchor="end" fontSize="12" fill="#64748B">{i0(k * max)}</text></g>)}
       <polygon points={`${x(0)},${y(0)} ${pts.map((p, i) => `${x(i)},${y(p.a)}`).join(' ')} ${x(pts.length - 1)},${y(0)}`} fill={last.a > last.b ? '#FEE2E2' : '#DCFCE7'} opacity="0.7" />
       <polyline points={pts.map((p, i) => `${x(i)},${y(p.b)}`).join(' ')} fill="none" stroke={NAVY} strokeWidth="2.5" strokeDasharray="7 5" />
       <polyline points={pts.map((p, i) => `${x(i)},${y(p.a)}`).join(' ')} fill="none" stroke={last.a > last.b ? RED : GREEN} strokeWidth="3" />
@@ -129,7 +129,7 @@ function DeptFilter({ rows, pick, setPick }) {
                   <input type="checkbox" checked={on} onChange={() => flip(r.key)} className="h-4 w-4 accent-blue-700" />
                   <span style={{ width: 8, height: 8, borderRadius: 8, background: !r.inBudget ? '#F59E0B' : ov ? RED : GREEN, flexShrink: 0 }} />
                   <span className="min-w-0 flex-1 truncate font-semibold text-slate-700" title={r.name}>{clean(r.name)}</span>
-                  <span className="text-fs-11 font-bold tabular-nums" style={{ color: !r.inBudget ? '#94A3B8' : ov ? RED : GREEN }}>{r.inBudget ? `${sign(r.variance)}${(Math.abs(r.variance) / 1e5).toFixed(2)} L` : 'no budget'}</span>
+                  <span className="text-fs-11 font-bold tabular-nums" style={{ color: !r.inBudget ? '#94A3B8' : ov ? RED : GREEN }}>{r.inBudget ? `${sign(r.variance)}₹${i0(Math.abs(r.variance))}` : 'no budget'}</span>
                 </label>);
             })}
           </div>
@@ -160,7 +160,7 @@ function DeptGrid({ rows, onPick }) {
         {list.map((r) => { const u = r.budget ? r.actual / r.budget : 0; const c = !r.inBudget ? '#D97706' : u > 1 ? RED : GREEN; return (
           <button key={r.key} type="button" onClick={() => onPick(r.key)} className="lp-nopill rounded-lg border border-slate-200 bg-white px-3 py-2 text-left hover:bg-sky-50" style={{ borderLeft: `4px solid ${c}` }} data-testid="bd-deptcard">
             <span className="block truncate text-fs-14 font-extrabold" style={{ color: NAVY }} title={r.name}>{r.name}</span>
-            <span className="mt-0.5 flex items-baseline justify-between gap-2"><b className="text-fs-17 tabular-nums" style={{ color: c }}>{lakh(r.actual)}</b><span className="text-fs-12 text-slate-500">{r.inBudget ? `of ${lakh(r.budget)}` : 'no budget'}</span></span>
+            <span className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2"><b className="text-fs-17 tabular-nums" style={{ color: c }}>{lakh(r.actual)}</b><span className="text-fs-12 text-slate-500">{r.inBudget ? `of ${lakh(r.budget)}` : 'no budget'}</span></span>
             <span className="my-1 block"><Bar v={Math.min(u, 1.5)} max={1.5} color={c} h={6} /></span>
             <span className="flex justify-between text-fs-12 text-slate-600"><span>{f1(r.avgP)} / {i0(r.planHc)} people</span><span>OT {i0(r.a.ot)} h</span><span style={{ color: r.absPct > 20 ? RED : undefined }}>{r.absPct.toFixed(0)}% abs</span></span>
           </button>); })}
@@ -169,7 +169,7 @@ function DeptGrid({ rows, onPick }) {
 }
 
 export default function BudgetDashPage() {
-  const D = useBudgetAtt();
+  const D = useBudgetAtt({ ranged: true });
   const [pick, setPick] = useState([]);   // the budget rows (keys) picked; none = all
   const R = D.R;
   const rows = useMemo(() => (!R ? [] : !pick.length ? R.rows : R.rows.filter((r) => pick.includes(r.key))), [R, pick]);
@@ -194,9 +194,11 @@ export default function BudgetDashPage() {
   }, [R, rows, D.persons, D.plan]);
 
   const one = pick.length === 1 ? R?.rows.find((r) => r.key === pick[0]) : null;
-  const head = <BudgetHead page="bddash" month={D.month} months={D.months} setMonth={(m) => { setPick([]); D.setMonth(m); }}
-    info={D.att ? `${D.att.file || 'sheet'} · ${D.att.from?.slice(8, 10)}–${D.att.to?.slice(8, 10)} · ${i0(D.att.people)} people · ${R?.workDays.length || 0} working days` : null} />;
+  const head = <BudgetHead page="bddash" month={D.month} months={D.months} setMonth={(m) => { setPick([]); D.setMonth(m); }} range={D.range} setRange={D.setRange} last={D.att?.to}
+    info={D.att ? `${D.att.file || 'sheet'} · ${(R?.daily[0]?.date || D.range?.from || D.att.from)?.slice(8, 10)}–${(R?.daily[R.daily.length - 1]?.date || D.range?.to || D.att.to)?.slice(8, 10)} · ${i0(D.att.people)} people · ${R?.workDays.length || 0} working days` : null} />;
   if (D.loading) return <div className="flex flex-col gap-3 p-2" data-testid="bddash">{head}<div className="p-4 text-fs-13 text-slate-500">Reading…</div></div>;
+  if (D.range && !R?.daily.length && D.att) return (
+    <div className="flex flex-col gap-3 p-2" data-testid="bddash">{head}<div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-center text-fs-14 text-amber-900">No attendance in these days. <button type="button" onClick={() => D.setRange(null)} className="ml-2 rounded-md px-3 py-1.5 font-bold text-white" style={{ background: NAVY }}>Full month</button></div></div>);
   if (!R) return (
     <div className="flex flex-col gap-3 p-2" data-testid="bddash">{head}
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-center text-fs-14 text-amber-900">No attendance sheet for this month yet. <button type="button" onClick={() => openPage('bdentry')} className="ml-2 rounded-md px-3 py-1.5 font-bold text-white" style={{ background: NAVY }}>Upload it</button></div>

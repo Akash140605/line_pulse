@@ -156,13 +156,30 @@ const costOf = (o, c) => {
 };
 
 /** the sheet against the month's budget → { rows, daily, workDays, t } */
+const presentOf = (att, d) => Object.values(att.groups).reduce((s, g) => s + Object.values(g.days[d] || {}).reduce((a, o) => a + o.p, 0), 0);
+/** the working days of a sheet: at least 30 % of its busiest day's people present (Sundays / holidays drop out) */
+export function workDaysOf(att) {
+  const dates = att?.dates || []; const P = new Map(dates.map((d) => [d, presentOf(att, d)])); const max = Math.max(0, ...P.values());
+  return dates.filter((d) => max > 0 && P.get(d) >= 0.3 * max);
+}
+/**
+ * 26-12-2026 (plant: "isme date range ka filter bhi do"): the sheet cut to the days from … to. The working days stay those of the whole
+ * month (a range of one Sunday must not turn that Sunday into a working day), so the budget = working days of the range × a day's budget.
+ */
+export function cutAtt(att, range) {
+  if (!att?.groups || !range) return att;
+  const inR = (d) => d >= range.from && d <= range.to;
+  const dates = (att.dates || []).filter(inR);
+  return { ...att, dates, from: dates[0] || range.from, to: dates[dates.length - 1] || range.to, workDays: (att.workDays || workDaysOf(att)).filter(inR),
+    groups: Object.fromEntries(Object.entries(att.groups).map(([k, g]) => [k, { ...g, days: Object.fromEntries(Object.entries(g.days).filter(([d]) => inR(d))) }])) };
+}
+/** every person's days cut to the range (the people stay in the list, also those with no day in it) */
+export const cutPersons = (persons, range) => (!range || !persons ? persons : persons.map((p) => ({ ...p, x: Object.fromEntries(Object.entries(p.x || {}).filter(([d]) => d >= range.from && d <= range.to)) })));
+
 export function attVsBudget(att, plan) {
   if (!att?.groups) return null;
   const dates = att.dates || [];
-  // a working day: the plant had at least 30 % of its busiest day's people present (Sundays / holidays drop out)
-  const presentOn = (d) => Object.values(att.groups).reduce((s, g) => s + Object.values(g.days[d] || {}).reduce((a, o) => a + o.p, 0), 0);
-  const maxP = Math.max(0, ...dates.map(presentOn));
-  const workDays = dates.filter((d) => presentOn(d) >= 0.3 * maxP && maxP > 0);
+  const workDays = att.workDays || workDaysOf(att);   // a cut sheet brings the working days of its month
   const W = new Set(workDays);
   // sheet groups that fall on the same budget departments are one row (ADMIN + HRD → HR-Admin), so a budget counts once
   const buckets = new Map();

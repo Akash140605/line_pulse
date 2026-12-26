@@ -7,6 +7,7 @@ import { budgetVsActual, entryCost } from '../utils/budgetActual';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import BudgetAttendance from '../components/BudgetAttendance';
 import BudgetHead from '../components/BudgetHead';
+import { useBdRange } from '../components/useBudgetAtt';
 
 /**
  * Budget vs actual (16-12-2026, plant: "budget ka main tab, sub tab — isko live krna hai"): the month's budget of every
@@ -36,6 +37,7 @@ export default function BudgetLivePage() {
   // 19-12-2026: the same month on every budget page (kept in this browser)
   const [month, setMonthS] = useState(() => { try { return localStorage.getItem('bdMonth') || today.slice(0, 7); } catch { return today.slice(0, 7); } });
   const setMonth = (m) => { setMonthS(m); try { localStorage.setItem('bdMonth', m); } catch { /* private mode */ } };
+  const [range, setRange] = useBdRange(month); const [last, setLast] = useState(null);   // 26-12-2026: from – to · the last day of the sheet
   const [doc, setDoc] = useState(null);
   const [entries, setEntries] = useState(null);
   const [open, setOpen] = useState(null);
@@ -70,15 +72,15 @@ export default function BudgetLivePage() {
 
   return (
     <div className="flex flex-col gap-3 p-2" data-testid="bdlive">
-      <BudgetHead page="bdlive" month={month} months={months} setMonth={setMonth} extra={<>
+      <BudgetHead page="bdlive" month={month} months={months} setMonth={setMonth} range={range} setRange={setRange} last={last} extra={<>
         {src === 'entry' && <><button type="button" onClick={load} className="inline-flex h-9 items-center gap-1 rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-700"><RefreshCw size={14} /> Refresh</button>
         <button type="button" onClick={excel} data-lp-xl="keep" className="inline-flex h-9 items-center gap-1 rounded-md px-3 text-fs-13 font-bold text-white" style={{ background: '#107C41' }}><Download size={14} /> Excel</button></>}
       </>} />
-      {src === 'att' && <BudgetAttendance month={month} plan={plan} onMonth={setMonth} />}
+      {src === 'att' && <BudgetAttendance month={month} plan={plan} onMonth={setMonth} range={range} onLast={setLast} clearRange={() => setRange(null)} />}
       {src === 'entry' && <>
       {err && <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-900">{err}</div>}
       <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
-        <Tile label="Budget (month)" value={lakh(t.budgetMonth)} sub={rupee(t.budgetMonth)} />
+        <Tile label="Budget (month)" value={lakh(t.budgetMonth)} />
         <Tile label="Budget of the days written" value={lakh(t.budgetDays)} sub={`${days.length} day${days.length === 1 ? '' : 's'} with entries`} color="#475569" />
         <Tile label="Actual (written)" value={lakh(t.actual)} sub={`wages ${lakh(t.wage)} · OT ${lakh(t.ot)}`} color={t.actual > t.budgetDays ? '#DC2626' : '#16A34A'} />
         <Tile label="Over / under budget" value={`${t.actual - t.budgetDays > 0 ? '+' : ''}${lakh(t.actual - t.budgetDays)}`} sub={t.budgetDays ? `${(((t.actual - t.budgetDays) / t.budgetDays) * 100).toFixed(1)}%` : '—'} color={t.actual > t.budgetDays ? '#DC2626' : '#16A34A'} />

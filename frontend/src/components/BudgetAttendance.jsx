@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
-import { parseMuster, attVsBudget, attOfPersons, placePersons, packPersons, unpackPersons } from '../utils/attendance';
+import { parseMuster, attVsBudget, attOfPersons, placePersons, packPersons, unpackPersons, cutAtt } from '../utils/attendance';
 import { rulesAtt, SHIFT_SEED } from '../utils/shiftRules';
 import { monthLabel, lakh } from '../utils/budget';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
@@ -21,7 +21,6 @@ const th = 'border border-slate-300 px-1.5 py-1.5 text-fs-12 font-bold whitespac
 const td = 'border border-slate-200 px-1.5 py-1 text-fs-13';
 const i0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
 const f1 = (v) => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 });
-const L2 = (v) => `${((Number(v) || 0) / 100000).toFixed(2)}`;
 const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}` : '');
 const wd = (d) => ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][new Date(`${d}T00:00:00`).getDay()];
 const sign = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}`;
@@ -48,7 +47,9 @@ function Kpi({ label, value, of, sub, color = NAVY, bar = null }) {
 export function DayChart({ daily, height = 300 }) {
   const [ref, bw0] = useBoxWidth(900);
   const n = daily.length || 1;
-  const W = Math.max(bw0, 40 + n * 30), H = height, P = { l: 48, r: 12, t: 26, b: 40 };
+  const W = Math.max(bw0, 70 + n * 30), H = height;
+  const flat = (W - 86) / n >= 62;   // room for ₹ 3,31,550 across a bar; else the figure stands upright
+  const P = { l: 74, r: 12, t: flat ? 34 : 80, b: 40 };
   const max = Math.max(1, ...daily.map((d) => Math.max(d.rs, d.budget))) * 1.14;
   const step = (W - P.l - P.r) / n, bw = Math.min(38, step * 0.66);
   const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
@@ -59,8 +60,9 @@ export function DayChart({ daily, height = 300 }) {
   return (
     <div ref={ref} style={{ width: '100%', overflowX: W > bw0 ? 'auto' : 'hidden' }}>
       <svg width={W} height={H} style={{ display: 'block' }} role="img" aria-label="Actual rupees a day against the budget of a working day">
-        {ticks.map((v) => <g key={v}><line x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} stroke="#EEF2F7" /><text x={P.l - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="#64748B">{L2(v)}</text></g>)}
-        <text x={P.l} y={14} fontSize="12" fontWeight="700" fill="#64748B">₹ lakh</text>
+        {ticks.map((v) => <g key={v}><line x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} stroke="#EEF2F7" /><text x={P.l - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="#64748B">{i0(v)}</text></g>)}
+        <text x={P.l} y={14} fontSize="12" fontWeight="700" fill="#64748B">₹</text>
+        {bLine > 0 && <line x1={P.l} x2={W - P.r} y1={y(bLine)} y2={y(bLine)} stroke={NAVY} strokeWidth="2" strokeDasharray="6 4" opacity="0.85" />}
         {daily.map((d, i) => {
           const x = P.l + i * step + (step - bw) / 2;
           const over = d.work && d.rs > d.budget;
@@ -68,13 +70,13 @@ export function DayChart({ daily, height = 300 }) {
             <g key={d.date}>
               <title>{`${dmy(d.date)} ${wd(d.date)} · actual ₹${i0(d.rs)}${d.work ? ` · budget ₹${i0(d.budget)}` : ' · not a working day'} · ${i0(d.p)} present · ${i0(d.ot)} OT h`}</title>
               <rect x={x} y={y(d.rs)} width={bw} height={Math.max(0, H - P.b - y(d.rs))} rx="4" fill={!d.work ? '#CBD5E1' : over ? RED : GREEN} />
-              {d.rs > 0 && <text x={x + bw / 2} y={y(d.rs) - 5} textAnchor="middle" fontSize={fs} fontWeight="800" fill={over ? RED : '#1F2937'}>{d.rs >= 1e5 ? (d.rs / 1e5).toFixed(1) : L2(d.rs)}</text>}
+              {d.rs > 0 && <text transform={flat ? `translate(${x + bw / 2},${y(d.rs) - 6})` : `translate(${x + bw / 2 + 4},${y(d.rs) - 6}) rotate(-90)`} textAnchor={flat ? 'middle' : 'start'} fontSize={fs + 1} fontWeight="800" stroke="#fff" strokeWidth="4" paintOrder="stroke" fill={over ? RED : '#1F2937'}>{i0(d.rs)}</text>}
               <text x={x + bw / 2} y={H - P.b + 16} textAnchor="middle" fontSize={fs + 1} fontWeight="800" fill={d.work ? '#1F2937' : '#94A3B8'}>{d.date.slice(8, 10)}</text>
               <text x={x + bw / 2} y={H - P.b + 30} textAnchor="middle" fontSize={fs - 1} fill={d.work ? '#64748B' : '#94A3B8'}>{wd(d.date)}</text>
             </g>
           );
         })}
-        {bLine > 0 && <line x1={P.l} x2={W - P.r} y1={y(bLine)} y2={y(bLine)} stroke={NAVY} strokeWidth="2" strokeDasharray="6 4" opacity="0.85" />}
+        
       </svg>
     </div>
   );
@@ -82,7 +84,7 @@ export function DayChart({ daily, height = 300 }) {
 
 const CAT_COL = { Unskilled: '#1F4E8C', Semiskilled: '#0891B2', Skilled: '#7C3AED', 'Team Lease': '#D97706' };
 
-export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = true, onMonth }) {
+export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = true, onMonth, range = null, onLast = null, clearRange = null }) {
   const canUpload = false && canUpload0;   // 26-12-2026 (plant: "ek jagah se attendance sheet upload hogi"): only in Attendance & people
   const [att, setAtt] = useState(undefined);   // undefined = loading, null = none
   const [draft, setDraft] = useState(null);    // { att, file } read, not saved yet
@@ -93,7 +95,9 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
   const [drag, setDrag] = useState(false);
   const fileRef = useRef(null);
   useEffect(() => { setAtt(undefined); setDraft((d) => (d && d.att.month === month ? d : null)); api.budgetAtt(month).then((j) => setAtt(j?.att || null)).catch((e) => { setAtt(null); setMsg(e.message || String(e)); }); }, [month]);
-  const shown = draft?.att || att;
+  const full = draft?.att || att;
+  const shown = useMemo(() => cutAtt(full, range), [full, range]);   // 26-12-2026: the days of the date range
+  useEffect(() => { onLast?.(att?.to || null); }, [att]); // eslint-disable-line react-hooks/exhaustive-deps
   // 21-12-2026 (plant: "rules … punch hai sb lga kr tb budget vs actual do, jo rules se ot change hoga"): the actual from every
   // person's punches by the shift rules (default), or from the sheet's own STATUS / OT columns
   const [src, setSrc] = useState(() => { try { return localStorage.getItem('bdAttSrc') === 'sheet' ? 'sheet' : 'rules'; } catch { return 'rules'; } });
@@ -105,8 +109,9 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
   const [people, setPeople] = useState(null);   // 26-12-2026: every person in the department of the people list
   useEffect(() => { api.budgetPeople().then((j) => setPeople(j?.people || {})).catch(() => setPeople({})); }, []);
   const persons = useMemo(() => (savedP && people && plan ? placePersons(savedP, people, plan) : null), [savedP, people, plan]);
-  const RA = useMemo(() => (shown && persons?.length ? rulesAtt(shown, persons, shifts) : null), [shown, persons, shifts]);
-  const RS = useMemo(() => (shown && persons ? attVsBudget(persons.length ? attOfPersons(shown, persons) : shown, plan) : null), [shown, plan, persons]);
+  const placed = useMemo(() => (full && persons?.length ? cutAtt(attOfPersons(full, persons), range) : null), [full, persons, range]);
+  const RA = useMemo(() => { if (!full || !persons?.length) return null; const x = rulesAtt(full, persons, shifts, range ? { range } : {}); return range ? { ...x, att: cutAtt({ ...x.att, workDays: placed.workDays }, range) } : x; }, [full, persons, shifts, range, placed]);
+  const RS = useMemo(() => (shown && persons ? attVsBudget(placed || shown, plan) : null), [shown, plan, persons, placed]);
   const RR = useMemo(() => (RA ? attVsBudget({ ...RA.att, placed: true }, plan) : null), [RA, plan]);
   const R = src === 'rules' && RR ? RR : RS;
   const [showCh, setShowCh] = useState(false);
@@ -134,10 +139,12 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
           ...R.rows.map((r) => [C(r.inBudget ? r.name : `${r.name} — not in budget`), N(r.sl), N(r.heads), D(r.avgP), N(r.planHc), D(r.absPct), N(r.a.ot), N(r.otBudget), N(r.a.wage), N(r.a.otRs), N(r.actual), N(r.budget), r.inBudget ? N(r.variance) : C('—')])] },
       { name: 'Day by day', freezeRow: 1, cols: [12, 6, 10, 10, 14, 14].map((width) => ({ width })),
         rows: [['Date', 'Day', 'Present', 'OT h', 'Actual ₹', 'Budget ₹'].map(H), ...R.daily.map((d) => [C(d.date), C(d.work ? wd(d.date) : `${wd(d.date)} (off)`), D(d.p), N(d.ot), N(d.rs), N(d.budget)])] },
-    ]), `Budget_vs_attendance_${monthLabel(shown.month || month)}.xlsx`);
+    ]), `Budget_vs_attendance_${monthLabel(shown.month || month)}${range ? `_${range.from.slice(8)}-${range.to.slice(8)}` : ''}.xlsx`);
   };
 
   if (att === undefined || (att && !persons)) return <div className="p-3 text-fs-13 text-slate-500">Reading the attendance sheet…</div>;
+  if (range && full && !shown?.dates?.length) return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-center text-fs-14 text-amber-900" data-testid="bd-range-none">No attendance from {dmy(range.from)} to {dmy(range.to)} — the sheet has {dmy(full.from)} to {dmy(full.to)}. {clearRange && <button type="button" onClick={clearRange} className="ml-2 rounded-md px-3 py-1.5 font-bold text-white" style={{ background: NAVY }}>Full month</button>}</div>);
   const t = R?.t;
   const over = t && t.variance > 0;
   const missing = R ? (plan?.depts || []).filter((d) => !R.rows.some((r) => r.depts.includes(d))) : [];
@@ -174,13 +181,13 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
           </span>
         </div>
         {R ? (
-          <div className="grid gap-3 px-4 pb-4 pt-3" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
+          <div className="grid gap-3 px-4 pb-4 pt-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))' }}>
             {[['Budget', lakh(t.budget), `${t.workDays} working days · plan ${monthLabel(plan?.month || month)}`, '#fff'],
               ['Actual', lakh(t.actualIn), `wages ${lakh(t.wage)} · OT ${lakh(t.otRs)}`, '#fff'],
               [over ? 'Over budget' : 'Under budget', `${sign(t.variance)}${lakh(Math.abs(t.variance))}`, t.budget ? `${sign(t.variance)}${Math.abs((t.variance / t.budget) * 100).toFixed(1)}% of the budget` : '—', over ? '#FCA5A5' : '#86EFAC']].map(([k, v, sb, c]) => (
               <div key={k} className="min-w-0">
                 <div className="text-fs-12 font-bold uppercase" style={{ opacity: 0.8, letterSpacing: '.04em' }}>{k}</div>
-                <div className="font-extrabold tabular-nums" style={{ fontSize: 30, lineHeight: 1.1, color: c }}>{v}</div>
+                <div className="font-extrabold tabular-nums" style={{ fontSize: 30, lineHeight: 1.1, color: c, whiteSpace: 'nowrap' }}>{v}</div>
                 <div className="text-fs-12" style={{ opacity: 0.85 }}>{sb}</div>
               </div>))}
             <div style={{ gridColumn: '1 / -1' }}>
@@ -204,7 +211,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
       {R && (<>
         <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))' }}>
           <Kpi label="People present a day" value={f1(t.avgP)} of={i0(t.planHc)} color={t.avgP > t.planHc ? RED : NAVY} bar={<Bar v={t.avgP} max={Math.max(t.avgP, t.planHc)} color={t.avgP > t.planHc ? RED : '#1F4E8C'} />} sub="average of the working days / plan" />
-          <Kpi label="OT hours" value={i0(t.ot)} of={i0(t.otBudget)} color={t.ot > t.otBudget ? RED : GREEN} bar={<Bar v={t.ot} max={Math.max(t.ot, t.otBudget)} color={t.ot > t.otBudget ? RED : GREEN} />} sub={`OT ₹ ${lakh(t.otRs)} · ${t.wage + t.otRs ? ((t.otRs / (t.wage + t.otRs)) * 100).toFixed(0) : 0}% of the cost`} />
+          <Kpi label="OT hours" value={i0(t.ot)} of={i0(t.otBudget)} color={t.ot > t.otBudget ? RED : GREEN} bar={<Bar v={t.ot} max={Math.max(t.ot, t.otBudget)} color={t.ot > t.otBudget ? RED : GREEN} />} sub={`OT ${lakh(t.otRs)} · ${t.wage + t.otRs ? ((t.otRs / (t.wage + t.otRs)) * 100).toFixed(0) : 0}% of the cost`} />
           <Kpi label="Absent" value={`${t.absPct.toFixed(1)}%`} color={t.absPct > 10 ? '#B45309' : GREEN} bar={<Bar v={t.absPct} max={30} color={t.absPct > 10 ? '#F59E0B' : GREEN} />} sub="of the working days people were due" />
           <Kpi label="Man-days present" value={i0(t.manDays)} of={i0(t.planManDays)} color={NAVY} bar={<Bar v={t.manDays} max={Math.max(t.manDays, t.planManDays)} color="#0891B2" />} sub={`${i0(t.mis)} punches missing, counted present`} />
         </div>
@@ -247,8 +254,8 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
             <div className="mb-1 flex flex-wrap items-center gap-2">
               <b className="text-fs-14" style={{ color: NAVY }}>Day by day</b>
               <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-fs-11 text-slate-500">
-                <span>actual ₹ lakh a day</span><span><b style={{ color: GREEN }}>■</b> within budget</span><span><b style={{ color: RED }}>■</b> over</span><span><b style={{ color: '#CBD5E1' }}>■</b> Sunday / holiday (OT only)</span>
-                {R.daily.find((d) => d.work) && <span style={{ color: NAVY, fontWeight: 700 }}>– – budget {L2(R.daily.find((d) => d.work).budget)} L / working day</span>}
+                <span>actual ₹ a day</span><span><b style={{ color: GREEN }}>■</b> within budget</span><span><b style={{ color: RED }}>■</b> over</span><span><b style={{ color: '#CBD5E1' }}>■</b> Sunday / holiday (OT only)</span>
+                {R.daily.find((d) => d.work) && <span style={{ color: NAVY, fontWeight: 700 }}>– – budget ₹ {i0(R.daily.find((d) => d.work).budget)} / working day</span>}
               </span>
             </div>
             <DayChart daily={R.daily} />
@@ -258,10 +265,10 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
               <b className="text-fs-14" style={{ color: NAVY }}>Where it went over / saved</b>
               <div className="mt-1.5 flex flex-col gap-1.5">
                 {[...overs, ...saves].map((r) => (
-                  <div key={r.key} className="grid items-center gap-2 text-fs-12" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(40px,80px) 64px' }}>
-                    <span className="truncate font-semibold text-slate-700" title={r.name}>{r.name}</span>
+                  <div key={r.key} className="grid items-center gap-2 text-fs-12" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(30px,70px) 84px' }}>
+                    <span className="lp-nopill truncate font-semibold text-slate-700" title={r.name}>{r.name}</span>
                     <Bar v={Math.abs(r.variance)} max={maxVar} color={r.variance > 0 ? RED : GREEN} h={7} />
-                    <b className="text-right tabular-nums" style={{ color: r.variance > 0 ? RED : GREEN }}>{sign(r.variance)}{L2(Math.abs(r.variance))} L</b>
+                    <b className="text-right tabular-nums" style={{ color: r.variance > 0 ? RED : GREEN }}>{sign(r.variance)}{i0(Math.abs(r.variance))}</b>
                   </div>))}
               </div>
             </div>

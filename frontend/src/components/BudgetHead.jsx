@@ -1,7 +1,9 @@
 import React from 'react';
 import { BarChart3, Boxes, History, IndianRupee, LayoutDashboard, Upload, Users, Clock3, CalendarDays } from 'lucide-react';
 import { monthLabel } from '../utils/budget';
-import { openPage } from './useBudgetAtt';
+import { openPage, monthEnd } from './useBudgetAtt';
+import { serverToday } from '../utils/serverTime';
+import { addDays } from '../utils/mainFilter';
 
 /**
  * The head of the budget pages (19-12-2026, plant: "tabs or bada do"): big tabs to move between the budget pages — Dashboard,
@@ -18,7 +20,24 @@ export const BUDGET_TABS = [
   ['bdrules', 'Shift & wage rules', Clock3],   // 21-12-2026: shift master (Zeustech), how punches become P-P / ½ / OT, HR wages   // 19-12-2026: model-wise cost by the line's ₹ an hour and the master cycle time
 ];
 
-export default function BudgetHead({ page, month, months, setMonth, extra = null, info = null }) {
+/** 26-12-2026: from – to inside the month, with the quick ones; setRange(null) = the whole month */
+function RangePick({ month, range, setRange, last }) {
+  const a = `${month}-01`, b = monthEnd(month), today = serverToday();
+  const end = [last || b, b, today >= a ? today : b].sort()[0];   // the last day that can have figures
+  const from = range?.from || a, to = range?.to || end;
+  const put = (f, t) => f && t && setRange({ from: f, to: t });
+  const back = (n) => { const f = addDays(end, 1 - n); return [f < a ? a : f, end]; };
+  const quick = [['Full month', null], ['Last day', back(1)], ['Last 7 days', back(7)], ['1–15', [a, `${month}-15`]], [`16–${b.slice(8)}`, [`${month}-16`, b]]];
+  const cls = 'h-9 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-bold';
+  return (
+    <span className="flex flex-wrap items-center gap-1.5" data-testid="bd-range">
+      {quick.map(([l, r]) => { const on = r ? range?.from === r[0] && range?.to === r[1] : !range; return <button key={l} type="button" aria-pressed={on} onClick={() => setRange(r ? { from: r[0], to: r[1] } : null)} className="h-9 rounded-md px-2.5 text-fs-12 font-bold" style={on ? { background: NAVY, color: '#fff', border: `1px solid ${NAVY}` } : { background: '#fff', color: '#334155', border: '1px solid #CBD5E1' }}>{l}</button>; })}
+      <label className="inline-flex items-center gap-1 text-fs-12 font-bold text-slate-500">From <input type="date" value={from} min={a} max={b} onChange={(e) => { const v = e.target.value; if (v >= a && v <= b) put(v, v > to ? v : to); }} className={cls} style={{ color: NAVY }} data-testid="bd-from" /></label>
+      <label className="inline-flex items-center gap-1 text-fs-12 font-bold text-slate-500">To <input type="date" value={to} min={a} max={b} onChange={(e) => { const v = e.target.value; if (v >= a && v <= b) put(v < from ? v : from, v); }} className={cls} style={{ color: NAVY }} data-testid="bd-to" /></label>
+    </span>);
+}
+
+export default function BudgetHead({ page, month, months, setMonth, extra = null, info = null, range = null, setRange = null, last = null }) {
   return (
     <section className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm" data-testid="budget-head">
       {/* 26-12-2026 phones: six tabs in a 390 px row were one letter each ("D… B… P…") — a sideways row of whole names there (lp-bdtabs) */}
@@ -39,6 +58,7 @@ export default function BudgetHead({ page, month, months, setMonth, extra = null
         {info && <span className="text-fs-12 text-slate-600">{info}</span>}
         <span className="ml-auto flex flex-wrap items-center gap-1.5">
           {extra}
+          {setRange && month && <RangePick month={month} range={range} setRange={setRange} last={last} />}
           {setMonth && <button type="button" onClick={() => openPage('bdentry')} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold" style={{ color: NAVY }}><Upload size={14} /> Upload sheet</button>}
           {setMonth && <select value={month} onChange={(e) => setMonth(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13 font-bold" aria-label="Month">{months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select>}
         </span>

@@ -13,7 +13,8 @@ export const BUDGET_SEED =
 
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 export const rupee = (v, d = 0) => `₹ ${n(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
-export const lakh = (v) => `₹ ${(n(v) / 100000).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} L`;
+/** 26-12-2026 (plant: "isko pure rupay dikhao, puri value"): the budget pages show whole rupees (₹ 90,80,796), no "90.81 L" any more */
+export const lakh = (v) => rupee(v);
 
 /** one column's figures a day: wage ₹, OT ₹ */
 export function colDay(c) {

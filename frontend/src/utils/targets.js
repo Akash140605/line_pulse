@@ -275,3 +275,15 @@ export function hourPlanOf({ hours, hourModels = null, shift, targets, nowMin = 
   }
   return { targets: m, noTarget: no };
 }
+
+/**
+ * 26-12-2026 (plant: "jo sahi tarika hai usse sb jgh bnao"): the ONE way an hour's target is shared over its models — Plant Efficiency, HPR,
+ * SAWM KPI and Loss entry all use it. Weight of a model = the time its pieces took in the hour (Σ scan gaps up to 3 min) ÷ its std cycle; a piece
+ * after a longer stop (a model change) counts one cycle, so the change is on no model. Without scan gaps on every model: its pieces.
+ *   list = [{ q, cyc, gapSec, gapN }] → [weight]
+ */
+export function modelWeights(list) {
+  const a = list || [];
+  const w = a.length && a.every((m) => m.gapN != null && m.cyc > 0) ? a.map((m) => Math.max(0, Number(m.gapSec) || 0) / m.cyc + Math.max(0, m.q - (Number(m.gapN) || 0))) : null;
+  return w && w.some((v) => v > 0) ? w : a.map((m) => Number(m.q) || 0);
+}

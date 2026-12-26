@@ -11,7 +11,7 @@
  *   an hour without pieces (line stopped inside the day) keeps its plan: it goes to the models of the hour before it.
  * rows = oleLineDay rows ({ hour, qty, models, extra, future, closed, afterLast }) → { total, byHour, byModel } | null
  */
-import { buildTargetDay, targetOf } from './targets';
+import { buildTargetDay, targetOf, modelWeights } from './targets';
 import { fillNoStd } from './hpr';
 
 export function dayPlanOf({ rows, targets = {}, shift = null, endMin = null, run = false }) {
@@ -23,7 +23,12 @@ export function dayPlanOf({ rows, targets = {}, shift = null, endMin = null, run
   const M = new Map();
   const mOf = (name, mmId) => { const o = M.get(name) || { model: name, mmId, plan: 0, qty: 0, qtyIn: 0, cycle: targetOf(tg, mmId) }; M.set(name, o); return o; };
   for (const r of live) for (const m of r.models || []) { const q = Number(m.quantity) || 0; if (q > 0) { const o = mOf(m.model || `#${m.mmId}`, m.mmId); o.qty += q; if (!r.extra) o.qtyIn += q; } }   // qtyIn (08-12-2026): pieces made in the shift (not before 09:00)
-  const addPlan = (ms, plan) => { const tot = ms.reduce((a, m) => a + m.qty, 0); for (const m of ms) mOf(m.model || `#${m.mmId}`, m.mmId).plan += (plan * m.qty) / tot; };
+  // 26-12-2026: shared by the scan time of the models (modelWeights), as Plant Efficiency and the HPR — was by pieces
+  const gaps = new Map(live.flatMap((r) => (r.models || []).map((m) => [`${r.hour}|${m.mmId}`, m])));
+  const addPlan = (ms, plan, h) => {
+    const w = modelWeights(ms.map((m) => { const g = gaps.get(`${h}|${m.mmId}`); return { q: m.qty, cyc: m.target, gapSec: g?.gapSec, gapN: g?.gapN }; })), tot = w.reduce((a, v) => a + v, 0);
+    ms.forEach((m, i) => { mOf(m.model || `#${m.mmId}`, m.mmId).plan += (plan * w[i]) / tot; });
+  };
   const byHour = {};
   let mix = null, total = 0;
   const pending = [];
@@ -36,7 +41,7 @@ export function dayPlanOf({ rows, targets = {}, shift = null, endMin = null, run
     if (!(hp > 0)) continue;   // the line stood the whole hour: no run-time target
     byHour[h.hour] = hp; total += hp;
     const own = (h.models || []).filter((m) => m.qty > 0 && m.target);
-    if (own.length) { mix = own; for (const p of pending.splice(0)) addPlan(own, p); addPlan(own, hp); }
+    if (own.length) { mix = own; for (const p of pending.splice(0)) addPlan(own, p, h.hour); addPlan(own, hp, h.hour); }
     else if (mix) addPlan(mix, hp);
     else pending.push(hp);
   }

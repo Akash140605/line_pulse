@@ -100,7 +100,8 @@ export function hourTargets(rows) {
     // 25-11-2026: a model without a cycle time takes the line's average cycle of the day (as the day plan, utils/dayPlan.js) —
     // before, its time got no target at all (14–15: 185 pcs against a target of 9)
     const cyc = dayCyc ? ((r.stdSec || 0) + n * dayCyc) / q : c > 0 && r.stdSec > 0 ? r.stdSec / c : null;
-    by[r.hour] = cyc ? Math.round((r.totalMin * 60) / cyc) : null;
+    // 26-12-2026: the hour's plan of Plant Efficiency / HPR (its idle minutes still in — they are what this page asks for) on every page
+    by[r.hour] = r.shiftPlanQty > 0 ? Math.round(r.shiftPlanQty) : cyc ? Math.round((r.totalMin * 60) / cyc) : null;
   }
   return { by, noCt, dayCyc, day: Object.values(by).reduce((a, v) => a + (v || 0), 0) || null };
 }

@@ -18,7 +18,7 @@
  * day's morning entry, else the shift master. Reasons, department, owner and part come from the Loss entry page; root cause,
  * action, sustainability, given by and reviewed by from the RCA.
  */
-import { hourPlanOf } from './targets';
+import { hourPlanOf, modelWeights } from './targets';
 import { normShift, workSecInHour, hourSpanLabel, toMin } from './shift';
 import { normEntry, splitHourTarget } from './ole';
 import { targetOf } from './targets';
@@ -126,8 +126,8 @@ export function hprHours({ rows = [], shift, targets: targets0 = {}, otFrom = '1
     // target at all — its pieces are counted, no gap / I/T / %
     const early = !!r.extra;
     const tgt = early ? null : runTarget ? (tgtOf.has(r.hour) ? tgtOf.get(r.hour) : null) : plan[r.hour] ?? null;
-    const models = splitHourTarget(tgt, (r.models || []).filter((m) => Number(m.quantity) > 0).map((m) => ({ model: m.model || `#${m.mmId}`, qty: Number(m.quantity) || 0, cycle: targetOf(targets, m.mmId) || null, noStd: !!targets[String(m.mmId)]?.noStd, segment: segOf(m) })))
-      .map((m) => ({ model: m.model, qty: m.qty, target: m.target, cycle: m.cycle, segment: m.segment || '', ...(m.noStd ? { noStd: true } : {}) }));
+    const models = splitHourTarget(tgt, (r.models || []).filter((m) => Number(m.quantity) > 0).map((m) => ({ model: m.model || `#${m.mmId}`, qty: Number(m.quantity) || 0, cycle: targetOf(targets, m.mmId) || null, noStd: !!targets[String(m.mmId)]?.noStd, segment: segOf(m), gapSec: m.gapSec, gapN: m.gapN })))
+      .map((m) => ({ model: m.model, qty: m.qty, target: m.target, cycle: m.cycle, segment: m.segment || '', ...(m.gapN != null ? { gapSec: m.gapSec, gapN: m.gapN } : {}), ...(m.noStd ? { noStd: true } : {}) }));
     const workSec = workSecInHour(shift, r.hour, lastMin);
     const work = Math.round(workSec / 60);
     return {
@@ -156,6 +156,18 @@ function targetCell(h, a, z, q, mo) {
   if (!withC.length || !(mo.cycle > 0)) return { v: mo.target, s: 'hprInt' };
   const sec = Math.round(h.runSec ?? h.workSec);   // 21-12-2026: the run seconds of the hour (idle minutes out) when runTarget
   const den = withC.map((x) => `G${x.r}*${+x.m.cycle.toFixed(3)}`).join('+');
+  // 26-12-2026: the hour's target (pieces ÷ std cycles, as before) × the model's share of the hour by its scan time (modelWeights, as Plant
+  // Efficiency) — the share is a number in the formula, the last model takes what is left
+  if (withC.length > 1 && withC.every((x) => x.m.gapN != null)) {
+    const ws = modelWeights(withC.map((x) => ({ q: x.m.qty, cyc: x.m.cycle, gapSec: x.m.gapSec, gapN: x.m.gapN }))), W = ws.reduce((t, x) => t + x, 0);
+    const hour = (withC.reduce((t, x) => t + x.m.qty, 0) * sec) / withC.reduce((t, x) => t + x.m.qty * x.m.cycle, 0);
+    const all = `(${withC.map((x) => `G${x.r}`).join('+')})*${sec}/(${den})`, i = withC.findIndex((x) => x.r === q), sh = (k) => +(ws[k] / W).toFixed(4);
+    if (W > 0 && i >= 0 && Number.isFinite(hour)) {
+      if (i < withC.length - 1) return { f: `IFERROR(ROUND(${all}*${sh(i)},0),0)`, v: Math.round(hour * sh(i)), s: 'hprInt' };
+      const left = Math.round(hour) - withC.slice(0, -1).reduce((t, _, k) => t + Math.round(hour * sh(k)), 0);
+      return { f: `IFERROR(MAX(0,ROUND(${all},0)-(${withC.slice(0, -1).map((x) => `F${x.r}`).join('+')})),0)`, v: Math.max(0, left), s: 'hprInt' };
+    }
+  }
   const v = Math.round((mo.qty * sec) / withC.reduce((t, x) => t + x.m.qty * x.m.cycle, 0));
   // 24-11-2026 (report audit): the models' targets add up to the hour target of the screens — the last model takes what is
   // left of the rounded hour target (160 = 82 + 1 + 19 + 58, not 159 from four roundings)

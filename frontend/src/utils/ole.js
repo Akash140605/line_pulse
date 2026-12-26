@@ -24,7 +24,7 @@
  */
 import { groupDhm } from './money';
 import { targetsOn } from './targetPeriods';   // 20-11-2026: the targets of the method in force that day
-import { targetOf, FIRST_TARGET_HOUR, mixTarget } from './targets';
+import { modelWeights, targetOf, FIRST_TARGET_HOUR, mixTarget } from './targets';
 import { masterTargetOf } from './targetMethods';   // 21-11-2026: Method D target from the master when a line's set is missing
 import { normShift, offMinOf, shiftOfDay, closeAtLastScan, SHIFT_PLANT, workSecInHour } from './shift';
 import { dayPlanOf } from './dayPlan';   // 25-11-2026: one plan of a line-day (screens = reports)
@@ -790,8 +790,7 @@ export function hourPlanShares(r, tg) {
   const cycOf = (x) => (Number(x.std) > 0 ? Number(x.std) : targetOf(tg, x.mmId));
   const ms = (r.models || []).filter((x) => (Number(x.quantity) || 0) > 0 && targetOf(tg, x.mmId));
   if (!ms.length || !(r.planQty > 0)) return [];
-  const byScan = ms.every((x) => x.gapN != null);
-  const w = ms.map((x) => { const q = Number(x.quantity), c = cycOf(x); return byScan ? Math.max(0, Number(x.gapSec) || 0) / c + Math.max(0, q - (Number(x.gapN) || 0)) : q; });
+  const w = modelWeights(ms.map((x) => ({ q: Number(x.quantity), cyc: cycOf(x), gapSec: x.gapSec, gapN: x.gapN })));   // 26-12-2026: shared with the HPR, SAWM KPI and Loss entry
   const W = w.reduce((a, v) => a + v, 0);
   return ms.map((x, i) => ({ x, q: Number(x.quantity), cyc: cycOf(x), t: W > 0 ? (r.planQty * w[i]) / W : 0 }));
 }
@@ -959,7 +958,8 @@ export function splitHourTarget(target, models) {
   // (a 24 s model got 84 of 160 for 76 pieces instead of 78) and the HPR and SAWM KPI gave different plans per model
   const byTime = list.every((m) => Number(m.runMin) >= 0 && m.runMin != null) && list.some((m) => m.runMin > 0);
   if (byTime) { const raw = list.map((m) => (Number(m.runMin) * 60) / m.cycle); return spread(list, raw, raw.reduce((a, v) => a + v, 0)); }
-  const w = list.map((m) => m.qty);
+  // 26-12-2026: by the time each model took from the scans (gapSec / gapN on the model), as Plant Efficiency; without them by pieces
+  const w = modelWeights(list.map((m) => ({ q: m.qty, cyc: m.cycle, gapSec: m.gapSec, gapN: m.gapN })));
   const W = w.reduce((a, v) => a + v, 0);
   if (!(W > 0)) { const each = list.map(() => target / list.length); return spread(list, each, target); }
   return spread(list, w.map((v) => (target * v) / W), target);

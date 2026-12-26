@@ -33,7 +33,7 @@ import { addDays } from '../utils/mainFilter';
 import { serverToday } from '../utils/serverTime';
 import ReworkImport from '../components/ReworkImport';
 import { useAuth } from '../components/AuthGate';
-import { isModelChange, oleDayLines, normEntry, pct, modelTimeOfHour, stationsFor, offLabels, hr1, okFrom, watchFrom, splitHourTarget, isNoRun, scanHourTargets } from '../utils/ole';
+import { isModelChange, oleDayLines, normEntry, pct, modelTimeOfHour, stationsFor, offLabels, hr1, okFrom, watchFrom, splitHourTarget, isNoRun } from '../utils/ole';
 import { isDismantleDefect } from '../utils/kpiStages';
 import { gridFromRows, gridEntries, gridProblems } from '../utils/reworkGrid';
 import { rcaSuggest } from '../utils/rcaBook';
@@ -180,16 +180,10 @@ export default function LossEntryPage({ canEdit = false, isAdmin = false, mode =
   const noRun = (r) => isNoRun(r, date === today ? D.nowMin : null) && (lastMin == null || r.hour * 60 >= lastMin);
   // each page looks at its own part of the hour: Loss entry the time, Quality entry the rejection and rework
   const hasEntry = (r) => (mode === 'both' ? r.e.rejects.length + r.e.rework.length + r.e.stops.length + r.e.losses.length : QM ? r.e.rejects.length + r.e.rework.length : r.e.stops.length + r.e.losses.length) > 0 || (!QM && !!r.e.noLoss) || (mode !== 'loss' && !!r.e.noQ);   // 20-11-2026: "No loss" saved = checked · 23-11-2026: "No defects" too
-  // 23-11-2026: one target per hour everywhere (tiles, form, model table, hour table): from the scans — the minutes each
-  // model ran ÷ its std cycle; an hour whose scans are not read yet keeps the pieces-weighted estimate
+  // 26-12-2026 (plant: "jo sahi tarika hai usse sb jgh bnao"): one target per hour = the hour plan of Plant Efficiency / HPR (utils/entryStatus)
   const DS = useDayScans(L, line, date, !!L?.ok);
   const dsOf = (r) => (r.qty > 0 && !r.extra && !r.future ? (DS.byHour[r.hour] ?? null) : []);   // null: still being read
-  const TG = useMemo(() => {
-    if (!L) return { by: {}, day: null };
-    const base = hourTargets(L.rows);
-    const ex = scanHourTargets(L.rows, DS.byHour, base.by, { nowMin: endM, lastScanHour: lastH, shift: L.shift, dayCyc: base.dayCyc });
-    return { ...base, by: ex.by, day: ex.day };
-  }, [L, DS.ver, endM, lastH]); // eslint-disable-line react-hooks/exhaustive-deps
+  const TG = useMemo(() => (L ? hourTargets(L.rows) : { by: {}, day: null }), [L]);
   // 23-11-2026: the minutes each hour lost against std from its scans, model by model (the same number the hour form fills):
   // an hour is "Confirm no loss" only when no model of it lost time — not when a fast model hid a slow one
   const LOST = useMemo(() => {
@@ -1438,13 +1432,12 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons: reasons0, 
             </div>
             {over && <div className="mt-1 text-fs-12 font-semibold text-red-700">Loss {fmtMin(lossSum)} — the hour has only {fmtMin(limit)}</div>}
             </div>
-            {/* 20-11-2026: model-wise target vs actual of the hour; 21-11-2026: each model's target = the time it ran (scans) ÷ its std cycle */}
+            {/* 20-11-2026: model-wise target vs actual of the hour; 21-11-2026: 26-12-2026: the hour target shared by the scan time of each model (a stop or a change over 3 min is on no model) */}
             {!QM && target > 0 && r.models.filter((m) => Number(m.quantity) > 0).length > 1 ? (() => {
-              const tm = (m) => (mt && !mt.estimated ? mt.rows.find((x) => String(x.mmId) === String(m.mmId))?.runMin ?? null : null);   // 21-11-2026: target by the time it ran
-              const ms = splitHourTarget(target, r.models.filter((m) => Number(m.quantity) > 0).map((m) => ({ model: m.model || `#${m.mmId}`, qty: Number(m.quantity), cycle: m.std || dayCyc || null, avg: !m.std && !!dayCyc, runMin: tm(m) })));   // 25-11-2026: no cycle time → the line's average cycle of the day
+              const ms = splitHourTarget(target, r.models.filter((m) => Number(m.quantity) > 0).map((m) => ({ model: m.model || `#${m.mmId}`, qty: Number(m.quantity), cycle: m.std || dayCyc || null, avg: !m.std && !!dayCyc, gapSec: m.gapSec, gapN: m.gapN })));   // 26-12-2026: shared as Plant Efficiency (utils/targets modelWeights)   // 25-11-2026: no cycle time → the line's average cycle of the day
               return (
                 <div className="lp-le-models min-w-0 overflow-x-auto rounded-lg border border-slate-200"><table className="w-full text-fs-12 tabular-nums" aria-label="Model-wise target vs actual">
-                  <thead><tr className="bg-slate-50 text-left text-fs-11 font-bold uppercase text-slate-500"><th className="py-0.5">Model</th><th className="text-right" title="Minutes the model ran in this hour (from the scans)">Time</th><th className="text-right">Target</th><th className="text-right">Actual</th><th className="text-right">+ / −</th></tr></thead>
+                  <thead><tr className="bg-slate-50 text-left text-fs-11 font-bold uppercase text-slate-500"><th className="py-0.5">Model</th><th className="text-right" title="Minutes the model was on the line in this hour, with the stops and the change before it">Time</th><th className="text-right" title="The hour target shared by the time each model's pieces took (scan gaps up to 3 min) — the same as Plant Efficiency, HPR and SAWM KPI">Target</th><th className="text-right">Actual</th><th className="text-right">+ / −</th></tr></thead>
                   <tbody>{ms.map((m) => { const d = m.qty - (m.target || 0); return (
                     <tr key={m.model} className="border-t border-slate-100"><td className="py-0 font-mono font-semibold text-slate-800" title={m.avg ? `${m.model} — no cycle time in the model master: the line's average cycle of the day is used` : m.model}>{m.model}{m.avg && <span className="ml-1 rounded-[2px] bg-[#FFEB9C] px-1 text-fs-10 font-bold text-[#9C5700]">avg CT</span>}</td>
                       <td className="text-right font-mono text-slate-700">{(() => { const t = mt?.rows.find((x) => x.model === m.model); return t?.runMin != null ? fmtMin(t.runMin) : scans == null ? '…' : '—'; })()}</td><td className="text-right font-mono">{m.target == null ? <span className="text-fs-12 font-bold text-[#9C5700]" title="No cycle time in the model master: no target">No target</span> : nf(m.target)}</td><td className="text-right font-mono font-bold">{nf(m.qty)}</td>

@@ -5622,5 +5622,22 @@
     "t": "Morning entry: saving one line keeps what is typed for the other lines"
    }
   ]
+ },
+ {
+  "id": "r686",
+  "at": "2026-12-26 21:45",
+  "rel": "r686",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Plan & targets",
+    "t": "Model-wise target of an hour with several models: one way everywhere (HPR, SAWM KPI and Loss entry as Plant Efficiency) — by the scan time of each model, a stop or change over 3 minutes on no model"
+   },
+   {
+    "k": "fix",
+    "a": "Entry",
+    "t": "Loss entry: the hour target is the hour plan of Plant Efficiency / HPR"
+   }
+  ]
  }
 ]

@@ -4,6 +4,8 @@ import { serverToday } from '../utils/serverTime';
 import { BUDGET_SEED } from '../utils/budget';
 import { attVsBudget, attOfPersons, placePersons, unpackPersons, cutAtt, cutPersons, workDaysOf } from '../utils/attendance';
 import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
+import { misPersons } from '../utils/mis';
+import useMis from './useMis';
 
 /**
  * The budget pages' shared data (19-12-2026, plant: "ek dashboard bnao … tabs or bada do"): the month (the same on every
@@ -70,15 +72,16 @@ export default function useBudgetAtt({ ranged = false, sheet = false } = {}) {  
   };
   useEffect(reload, [month]); // eslint-disable-line react-hooks/exhaustive-deps
   const plan = useMemo(() => (doc ? planFor(doc, month) : null), [doc, month]);
-  const personsAll = useMemo(() => (raw && people && plan ? placePersons(raw, people, plan, hrRates(rules, plan.pct)) : null), [raw, people, plan, rules]);
+  const [mis, setMis] = useMis(month); const misOn = !!mis && !sheet;   // 26-12-2026: HR's MIS uploaded → its BASICs, its days and its way of counting
+  const personsAll = useMemo(() => (raw && people && plan && mis !== undefined ? placePersons(misOn ? misPersons(raw, { month, people, mis }) : raw, people, plan, hrRates(rules, plan.pct)) : null), [raw, people, plan, rules, mis, misOn, month]);
   // 26-12-2026: the same actual on every budget page — the punches by the shift rules
-  const RA = useMemo(() => (att && personsAll?.length && rules !== undefined && !sheet ? rulesAtt(att, personsAll, rules?.shifts?.length ? rules.shifts : SHIFT_SEED) : null), [att, personsAll, rules, sheet]);
+  const RA = useMemo(() => (att && personsAll?.length && rules !== undefined && !sheet && !misOn ? rulesAtt(att, personsAll, rules?.shifts?.length ? rules.shifts : SHIFT_SEED) : null), [att, personsAll, rules, sheet, misOn]);
   const personsR = RA ? RA.persons : personsAll;
   const [range0, setRange] = useBdRange(month); const range = ranged ? range0 : null;
   const persons = useMemo(() => cutPersons(personsR, range), [personsR, range]);
   const R = useMemo(() => (att && plan && personsAll ? attVsBudget(cutAtt(!personsAll.length ? att : RA ? { ...RA.att, placed: true, workDays: workDaysOf(attOfPersons(att, personsAll)) } : attOfPersons(att, personsAll), range), plan) : null), [att, plan, personsAll, RA, range]);
   const months = useMemo(() => [...new Set([today.slice(0, 7), month, ...attMonths, ...Object.keys(doc?.months || {}), BUDGET_SEED.month])].sort().reverse(), [today, month, attMonths, doc]);
-  return { range, setRange, month, setMonth, months, attMonths, plan, att, setAtt, R, persons, err, reload, loading: att === undefined || !doc || rules === undefined || (!!att && !persons) };
+  return { raw, people, mis, setMis, range, setRange, month, setMonth, months, attMonths, plan, att, setAtt, R, persons, err, reload, loading: att === undefined || !doc || rules === undefined || (!!att && !persons) };
 }
 
 /** opens another page of the app (the sidebar's page event) */

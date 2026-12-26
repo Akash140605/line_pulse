@@ -28,6 +28,9 @@
  *                                          doj, [shift, in, out, total, status, ot] a day]); each upload adds a revision to the
  *                                          month: who joined, left, changed department, which punches changed (utils/attendance.js)
  * GET ?attp=YYYY-MM                     → { ok, dates, rows }   every person's punches of the month (page bdlive)
+ * GET ?mis=YYYY-MM                      → { ok, master, month }   HR's MIS (26-12-2026): BASIC / scheme / department of every person (store budget_mis)
+ *                                          and HR's own days and OT hours of the month (store budget_mis_YYYYMM) (page bdlive)
+ * POST { action: 'mis', month, to, people, file, total } → keep an uploaded MIS (admin / page bdlive): the month replaced, the master merged by code
  * GET ?people=1                         → { ok, people: { code: {...} }, log }   the people of every budget department (24-12-2026)
  * POST { action: 'people', set: [{ code, …fields }], what } → keep / change people (merge by code; act false = left, never removed)
  *                                          fields: name, company, dept, sub, desig, cadre, cat, doj, pd (26-12-2026: the plant's own department name), bd, act
@@ -127,6 +130,12 @@ if ($body === null) {
         if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $m)) store_fail(400, 'attp must be YYYY-MM');
         $p = store_read('budget_attp_' . str_replace('-', '', $m));
         echo json_encode(['ok' => true, 'dates' => $p['dates'] ?? [], 'rows' => $p['rows'] ?? []], JSON_UNESCAPED_UNICODE); exit;
+    }
+    if (isset($_GET['mis'])) {   // 26-12-2026: HR's MIS of a month and the BASIC / scheme / department of every person
+        $m = (string)$_GET['mis'];
+        if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $m)) store_fail(400, 'mis must be YYYY-MM');
+        $x = store_read('budget_mis'); $d = store_read('budget_mis_' . str_replace('-', '', $m));
+        echo json_encode(['ok' => true, 'master' => (object)($x['people'] ?? []), 'at' => $x['at'] ?? null, 'month' => !empty($d['people']) ? $d : null], JSON_UNESCAPED_UNICODE); exit;
     }
     $send(store_read('budget'));
 }
@@ -278,6 +287,38 @@ if ($act0 === 'people') {   // 24-12-2026: keep / change the people of the depar
         return $d;
     });
     echo json_encode(['ok' => true, 'people' => (object)$d['people'], 'log' => array_slice($d['log'], -30), 'at' => $d['at']], JSON_UNESCAPED_UNICODE); exit;
+}
+if ($act0 === 'mis') {   // 26-12-2026: HR's MIS workbook, read on the page
+    if (!$canLive || $role === 'tv' || $role === 'view') store_fail(403, 'This login cannot upload the MIS.');
+    $m = (string)($body['month'] ?? ''); $to = (int)($body['to'] ?? 0);
+    if (!preg_match('/^20\d{2}-(0[1-9]|1[0-2])$/', $m)) store_fail(400, 'Month missing');
+    $dim = (int)date('t', strtotime("$m-01"));
+    if ($to < 1 || $to > $dim) store_fail(400, 'The last day of the MIS is not right');
+    $cut = fn($v, int $max) => mb_substr(trim(str_replace(["\r", "\n", "\t"], ' ', (string)$v)), 0, $max);
+    $num = fn($v, float $max) => is_numeric($v) ? max(0.0, min($max, round((float)$v, 2))) : 0.0;
+    $in = (array)($body['people'] ?? []);
+    if (!$in || count($in) > 5000) store_fail(400, 'No people in the MIS (or more than 5000)');
+    $P = []; $Q = [];
+    foreach ($in as $k => $r) {
+        $k = (string)$k;
+        if (!is_array($r) || !preg_match('/^[A-Za-z0-9_.\/-]{1,30}$/', $k)) continue;
+        $dp = [];
+        foreach (array_slice((array)($r['dp'] ?? []), 0, 31) as $x) if (is_array($x) && (int)($x[0] ?? 0) >= 1 && (int)$x[0] <= $dim && $cut($x[1] ?? '', 40) !== '') $dp[] = [(int)$x[0], $cut($x[1], 40)];
+        $w = $o = [];
+        for ($i = 0; $i < $to; $i++) { $w[] = $num($r['w'][$i] ?? 0, 1); $o[] = $num($r['o'][$i] ?? 0, 24); }
+        $P[$k] = ['code' => $cut($r['code'] ?? $k, 30), 'n' => $cut($r['n'] ?? '', 80), 'co' => $cut($r['co'] ?? '', 80), 'gen' => $cut($r['gen'] ?? '', 10), 'b' => $num($r['b'] ?? 0, 1e6), 'da' => $num($r['da'] ?? 0, 1e6),
+            'hra' => $num($r['hra'] ?? 0, 1e6), 'con' => $num($r['con'] ?? 0, 1e6), 'tl' => !empty($r['tl']) ? 1 : 0, 'plant' => $cut($r['plant'] ?? '', 20), 'dept' => $dp ? $dp[count($dp) - 1][1] : ''];
+        $Q[$k] = ['w' => $w, 'o' => $o, 'dp' => $dp];
+    }
+    if (!$P) store_fail(400, 'No people in the MIS');
+    $head = ['file' => $cut($body['file'] ?? '', 120), 'by' => (string)($me['display'] ?? $who), 'at' => $now];
+    $key = 'budget_mis_' . str_replace('-', '', $m);
+    $d = store_update($key, function (array $d) use ($m, $to, $Q, $head, $body, $num) {
+        $log = array_slice(array_merge((array)($d['log'] ?? []), [$head + ['to' => $to, 'people' => count($Q)]]), -30);
+        return ['month' => $m, 'to' => $to, 'people' => $Q, 'total' => $num($body['total'] ?? 0, 1e10)] + $head + ['log' => $log];
+    });
+    $x = store_update('budget_mis', function (array $d) use ($P, $head) { $d['people'] = array_replace(is_array($d['people'] ?? null) ? $d['people'] : [], $P); $d['at'] = $head['at']; $d['by'] = $head['by']; return $d; });
+    echo json_encode(['ok' => true, 'master' => (object)$x['people'], 'at' => $x['at'], 'month' => $d], JSON_UNESCAPED_UNICODE); exit;
 }
 if ($act0 === 'rules') {   // 21-12-2026: the shift master (Zeustech Shift Mapping) and the HR wage rates — replaces them
     if (!$canPlan) store_fail(403, 'Only the admin or a login with the page Budget plan can change the rules.');

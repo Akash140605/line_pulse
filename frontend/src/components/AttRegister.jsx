@@ -4,6 +4,8 @@ import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
 import { deptCalc } from '../utils/budget';
 import { parseMuster, unpackPersons } from '../utils/attendance';
+import { misPersons } from '../utils/mis';
+import useMis from './useMis';
 import { hrRates, rulesPersons } from '../utils/shiftRules';
 import { planFor } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
@@ -67,6 +69,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
   }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [rules, setRules] = useState(null);
+  const [mis] = useMis(month);
   useEffect(() => { api.budgetRules().then((j) => setRules(j?.rules || null)).catch(() => {}); }, []);
   const persons = draft || saved || [];
   // 25-12-2026: people not in the list placed from the sheet's DEPT · SUB-DEPT; the rest picked here (group or person)
@@ -106,8 +109,10 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
   const dayList = daysOfMonth(month, today.slice(0, 7) === month ? today : null);
   const dataDays = useMemo(() => [...new Set(persons.flatMap((p) => Object.keys(p.x || {})))].filter((d) => d.slice(0, 7) === month).sort(), [persons, month]);
 
-  const DR = useMemo(() => (date ? dayRegister(persons, date, people, rateFor, { all }) : null), [persons, date, people, plan, all, rules]); // eslint-disable-line react-hooks/exhaustive-deps
-  const MD = useMemo(() => (view === 'dept' ? monthByDept(rulesPersons(persons, rules), dataDays, people, rateFor) : null), [view, persons, dataDays, people, plan, rules]); // eslint-disable-line react-hooks/exhaustive-deps
+  const costP = useMemo(() => (mis ? misPersons(persons, { month, people, mis }) : persons), [persons, people, mis, month]);   // ₹ as HR's MIS
+  const ruled = mis ? costP : rulesPersons(persons, rules);
+  const DR = useMemo(() => (date ? dayRegister(costP, date, people, rateFor, { all }) : null), [costP, date, people, plan, all, rules]); // eslint-disable-line react-hooks/exhaustive-deps
+  const MD = useMemo(() => (view === 'dept' ? monthByDept(ruled, dataDays, people, rateFor) : null), [view, persons, dataDays, people, plan, rules, mis]); // eslint-disable-line react-hooks/exhaustive-deps
   const qq = q.trim().toLowerCase();
   const match = (code, nmv) => !qq || String(code).toLowerCase().includes(qq) || String(nmv || '').toLowerCase().includes(qq);
   const dayRows = (DR?.rows || []).filter((r) => (!fd || (r.bd || '-') === fd) && match(r.code, r.name)
@@ -171,7 +176,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayDepts.map(([bd, o]) => ({ Department: nm(bd), Plan: workDay ? planOf[bd]?.q ?? '' : '', 'On roll': o.n, Present: o.pres, Absent: o.abs, Off: o.off, 'Paid days': o.pay, 'Normal h': +o.normal.toFixed(1), 'OT h': +o.ot.toFixed(1), 'OT people': o.otP, 'Wage ₹': Math.round(o.wage), 'OT ₹': Math.round(o.otRs), 'Total ₹': Math.round(o.total), 'Budget ₹': workDay && planOf[bd]?.rs != null ? Math.round(planOf[bd].rs) : '' }))), `Departments ${dmy(date).slice(0, 5)}`);
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayRows.map((r) => ({ PAYCODE: r.code, Name: r.name, Department: nm(r.bd), Category: r.cat, Shift: r.v?.[0] || '', In: r.v?.[1] || '', Out: r.v?.[2] || '', Worked: r.v?.[3] || '', Status: r.st, 'Normal h': r.normal, 'OT h': r.ot, 'Wage ₹': Math.round(r.wage), 'OT ₹': Math.round(r.otRs), 'Total ₹': Math.round(r.total) }))), `Register ${dmy(date).slice(0, 5)}`);
     }
-    const M = MD || monthByDept(rulesPersons(persons, rules), dataDays, people, rateFor);
+    const M = MD || monthByDept(ruled, dataDays, people, rateFor);
     const [, fmt] = METRIC[metric];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([...M.depts.entries()].sort((a, b) => ix(a[0]) - ix(b[0])).map(([bd, o]) => ({ Department: nm(bd), ...Object.fromEntries(dataDays.map((d) => [d.slice(8), Number(String(fmt(o.days[d]?.[metric] || 0)).replace(/,/g, ''))])), Total: Number(String(fmt(o.t[metric])).replace(/,/g, '')) }))), `Dept by day (${METRIC[metric][0].replace(/[^\w ]/g, '').trim()})`);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(persons.map((p) => ({ PAYCODE: p.c, Name: p.n, Department: nm(people[p.c]?.bd), ...Object.fromEntries(dataDays.map((d) => { const v = p.x?.[d]; return [d.slice(8), v ? `${ST_SHORT[v[4]] || v[4]}${Number(v[5]) ? `+${v[5]}` : ''}` : '']; })) }))), 'Month grid');
@@ -300,7 +305,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
           <div className="mb-2 flex flex-wrap items-end gap-2">
             <label className="text-fs-11 font-bold uppercase text-slate-500">Day<select value={date} onChange={(e) => setDate(e.target.value)} className={`${inp} block`} data-testid="ar-date">
               {dayList.slice().reverse().map((d) => <option key={d} value={d}>{dmy(d)} {wd(d)}{dataDays.includes(d) ? '' : ' — no sheet'}</option>)}</select></label>
-            <div className="text-fs-12 text-slate-500">Normal hours = paid day × {SHIFT_HRS} h · paid day: P 1, ½ day ½, punch missing 1 · ₹ = the HR rate of the person's cadre (Shift & wage rules), in the department of that day</div>
+            <div className="text-fs-12 text-slate-500">Normal hours = paid day × {SHIFT_HRS} h · paid day: P 1, ½ day ½, punch missing 1 · ₹ = {mis ? "as HR's MIS" : "the HR rate of the person's cadre (Shift & wage rules)"}, in the department of that day</div>
           </div>
           <div className="mb-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
             <Tile l="Plan people" v={workDay ? nf0(PT.q) : '—'} /><Tile l="Present" v={nf0(DR.T.pres)} tone="#166534" /><Tile l="Present vs plan" v={workDay ? gap(DR.T.pres - PT.q) : '—'} tone={DR.T.pres > PT.q ? '#7C3AED' : '#B45309'} /><Tile l="Absent" v={nf0(DR.T.abs)} tone="#991B1B" /><Tile l="On roll (in the sheet)" v={nf0(DR.T.n)} />

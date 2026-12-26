@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { attVsBudget, attOfPersons, placePersons, unpackPersons, sheetView } from '../utils/attendance';
+import { misPersons } from '../utils/mis';
+import { misOf } from './useMis';
 import { planFor } from './useBudgetAtt';
 import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
 
@@ -33,8 +35,8 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
   }, []);
   useEffect(() => {
     let live = true; setData(undefined);
-    Promise.all(months.map((m) => Promise.all([api.budgetAtt(m).catch(() => null), api.budgetAttP(m).catch(() => null)])
-      .then(([a, p]) => ({ month: m, att: a?.att || null, persons: p?.rows ? unpackPersons(p.rows, p.dates) : [] }))))
+    Promise.all(months.map((m) => Promise.all([api.budgetAtt(m).catch(() => null), api.budgetAttP(m).catch(() => null), api.budgetMis(m).catch(() => null)])
+      .then(([a, p, q]) => ({ month: m, mis: misOf(q), att: a?.att || null, persons: p?.rows ? unpackPersons(p.rows, p.dates) : [] }))))
       .then((xs) => { if (live) setData(xs.filter((x) => x.att)); }).catch(() => live && setData([]));
     return () => { live = false; };
   }, [months.join()]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -46,8 +48,8 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
     const merge = (useRules) => {
       const groups = {}; const dates = new Set(); let people = 0;
       for (const x of data) {
-        const ps = x.persons.length ? placePersons(x.persons, ppl, plan, hrRates(rules, plan?.pct)) : [];
-        const RA = useRules && ps.length ? rulesAtt(x.att, ps, shifts) : null;
+        const ps = x.persons.length ? placePersons(x.mis ? misPersons(x.persons, { month: x.month, people: ppl, mis: x.mis }) : x.persons, ppl, plan, hrRates(rules, plan?.pct)) : [];
+        const RA = useRules && !x.mis && ps.length ? rulesAtt(x.att, ps, shifts) : null;
         const att = RA ? RA.att : ps.length ? attOfPersons(x.att, ps) : x.att; people = Math.max(people, att.people || 0);
         for (const [k, g] of Object.entries(att.groups)) {
           const G = groups[k] || (groups[k] = { ...g, days: {} }); G.heads = Math.max(G.heads, g.heads);

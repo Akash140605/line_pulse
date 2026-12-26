@@ -260,7 +260,7 @@ export const PRESETS = [
   { label: 'Traceability supervisor', user: 'trsup', display: 'Traceability supervisor', lines: [], oleEdit: false, pages: ['trsup', 'trlive', 'station', 'trace'] },
   // 19-12-2026 (plant: "budget wale ke liye login bna do jisme bs budget wala dikhe"): only the Budget pages — Budget vs actual
   // (with the attendance sheet upload), Budget plan (read) and Manpower entry
-  { label: 'Budget only', user: 'budget', display: 'Budget', lines: [], oleEdit: false, pages: ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry'] },
+  { label: 'Budget only', user: 'budget', display: 'Budget', lines: [], oleEdit: false, pages: ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry'] },
   // 26-12-2026 (plant: "man/station … ID se edit krne ka option do"): the people per station and the stations of its lines
   { label: 'Man / Station entry', user: 'manstation', display: 'Man / Station', lines: [], oleEdit: true, pages: ['mpstation'] },
   // 25-12-2026 (plant: "ccm ki ek id bnao jisme bss ccm related"): only CCM · Cost comparison

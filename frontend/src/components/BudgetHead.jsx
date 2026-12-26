@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart3, Boxes, History, IndianRupee, LayoutDashboard, Upload, Users, Clock3, CalendarDays } from 'lucide-react';
+import { BarChart3, Boxes, History, IndianRupee, LayoutDashboard, Upload, Users, Clock3, CalendarDays, ClipboardList } from 'lucide-react';
 import { monthLabel } from '../utils/budget';
 import { openPage, monthEnd } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
@@ -14,6 +14,7 @@ export const BUDGET_TABS = [
   ['bdentry', 'Attendance', CalendarDays],   // 26-12-2026: the flow starts here — upload the sheet, people, transfers
   ['bddash', 'Dashboard', LayoutDashboard],
   ['bdlive', 'Budget vs actual', IndianRupee],
+  ['bdmis', 'MIS', ClipboardList],   // 26-12-2026: HR's MIS workbook
   ['bdpeople', 'People & punches', Users],
   ['bdrevs', 'Revision history', History],
   ['bdmodel', 'Model cost', Boxes],

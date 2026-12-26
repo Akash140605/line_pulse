@@ -93,7 +93,7 @@ export function placePersons(persons, people, plan, rate = null) {   // rate (ca
   const ids = new Set((plan?.depts || []).map((d) => d.id)); const out = [];
   for (const p of persons || []) {
     const m = (people || {})[p.c]; const rule = deptsOfGroup(`${p.d}|${p.s}`, plan);
-    const fall = rule.length === 1 ? rule[0].id : '';
+    const fall = rule.length === 1 ? rule[0].id : ids.has(p.bdx) ? p.bdx : '';
     const of = (d) => { const b = m ? onDay(m, d) : ''; return ids.has(b) ? b : fall; };
     const base = { ...p, hr: `${p.d} · ${p.s}`, cat: m?.cat || p.cat };
     if (rate) base.rt = rate(base.cat, p.k || m?.cadre);
@@ -116,7 +116,7 @@ export function attOfPersons(att, persons) {
       const day = g.days[date] || (g.days[date] = {}); const o = day[p.cat] || (day[p.cat] = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 }); const p0 = o.p;
       if (st === 'P-P') o.p += 1; else if (st === 'P-A' || st === 'A-P') { o.p += 0.5; o.a += 0.5; } else if (st === 'MIS') { o.p += 1; o.mis += 1; }
       else if (st === 'OFF' || st === 'WO' || st === 'WOFF') { o.off += 1; if (n(v[5]) > 0) o.wo += 1; } else o.a += 1;
-      o.hrs += hrsOf(v[3]); o.ot += n(v[5]); addCost(o, p.rt, o.p - p0, n(v[5]));
+      o.hrs += hrsOf(v[3]); o.ot += n(v[5]); addCost(o, p.rt, o.p - p0, n(v[5]), p.mc ? p.mc[date] || { w: 0, o: 0 } : null);
     }
   }
   return { ...att, groups, placed: true };
@@ -151,7 +151,8 @@ export function rateCol(cat, depts, plan) {
   return find(depts) || find(plan?.depts || []) || plan?.depts?.[0]?.cols?.[0] || null;
 }
 /** the ₹ of a person's day at their own HR rate, kept in the head count (rw = wages, ro = OT) */
-export function addCost(o, rt, pay, ot) {
+export function addCost(o, rt, pay, ot, mc = null) {
+  if (mc) { o.rw = (o.rw || 0) + mc.w; o.ro = (o.ro || 0) + mc.o; return; }   // 26-12-2026: the day as HR's MIS costs it (utils/mis.js)
   if (!rt) return;
   o.rw = (o.rw || 0) + (n(rt.wDiv) ? (n(rt.wage) / n(rt.wDiv)) * pay : 0);
   o.ro = (o.ro || 0) + (n(rt.otDiv) ? (n(rt.otRate) / n(rt.otDiv) / 8) * ot * (n(rt.otX) || 1) : 0);
@@ -310,7 +311,7 @@ export function personSum(p, plan, workDays) {
     const st = v[4]; const pay = dayPay(st);
     if (WS.has(d) && st !== 'OFF') o.aW += st === 'A-A' ? 1 : pay === 0.5 ? 0.5 : 0;
     o.p += pay; if (st === 'MIS') o.mis += 1; if (st === 'OFF') o.off += 1; else o.a += st === 'A-A' ? 1 : pay === 0.5 ? 0.5 : 0;
-    o.ot += n(v[5]); o.hrs += hrsOf(v[3]); o.wage += pay * dw; o.otRs += n(v[5]) * oh; o.rs += pay * dw + n(v[5]) * oh;
+    o.ot += n(v[5]); o.hrs += hrsOf(v[3]); const w1 = p.mc ? p.mc[d]?.w || 0 : pay * dw, o1 = p.mc ? p.mc[d]?.o || 0 : n(v[5]) * oh; o.wage += w1; o.otRs += o1; o.rs += w1 + o1;
   }
   const due = (workDays || []).filter((d) => p.x[d] && p.x[d][4] !== 'OFF').length;
   o.due = due; o.absPct = due ? (o.aW / due) * 100 : 0; o.dayWage = dw; o.otHr = oh;

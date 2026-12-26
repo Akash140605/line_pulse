@@ -239,14 +239,15 @@ export function peopleCost(persons, master, rateFor) {
   const rows = [];
   for (const p of persons || []) {
     const m = (master || {})[p.c] || null;
-    const bd = m?.bd || '';
+    const bd = m?.bd || p.bdx || '';
     const cat = m?.cat || p.cat || 'Unskilled';
     const c = rateFor(cat, bd, p.k || m?.cadre);
     const dw = c && num(c.wDiv) ? num(c.wage) / num(c.wDiv) : 0;
     const oh = c && num(c.otDiv) ? (num(c.otRate) / num(c.otDiv) / 8) * (num(c.otX) || 1) : 0;
     let days = 0, ot = 0, pres = 0, abs = 0;
     for (const v of Object.values(p.x || {})) { const st = v?.[4]; const pay = payOf(st); days += pay; ot += num(v?.[5]); if (pay > 0) pres += 1; if (st === 'A-A') abs += 1; }
-    const wage = days * dw, otRs = ot * oh;
+    const mc = p.mc ? Object.entries(p.mc).filter(([d]) => p.x?.[d]).map(([, c1]) => c1) : null;   // 26-12-2026: HR's MIS
+    const wage = mc ? mc.reduce((t, c1) => t + c1.w, 0) : days * dw, otRs = mc ? mc.reduce((t, c1) => t + c1.o, 0) : ot * oh;
     rows.push({ code: p.c, name: m?.name || p.n, cat, bd, inList: !!m, days, pres, abs, ot, dayWage: dw, otHr: oh, wage, otRs, total: wage + otRs });
   }
   return rows;

@@ -88,6 +88,16 @@ XF.push([0, 1, 5, 1, 'center', 0], [0, 0, 8, 1, 'center', 0], [0, 1, 6, 1, 'cent
 // 26-12-2026: two decimals (a cycle time as Plant Efficiency writes it: 17.39); appended so no id moves
 const DEC2_BASE = XF.length;
 XF.push([2, 0, 0, 1, 'right', 0]);
+// 26-12-2026: HR's MIS workbook (Bookman Old Style 8 / 9, green, yellow and blue heads); appended so no id moves
+// fonts 9 Bookman 8 · 10 Bookman 8 bold · 11 Bookman 9 bold · 12 Cambria 8 · 13 Cambria 8 bold · fills 16 green · 17 blue
+const MIS_BASE = XF.length;
+const MIS_LIST = [
+  ['misGreen', 0, 11, 16, 'center', 1], ['misGreenN', 1, 9, 16, 'center', 0], ['misYellow', 0, 11, 7, 'center', 1], ['misBlue', 0, 9, 17, 'center', 1], ['misHead', 0, 9, 0, 'center', 1],
+  ['misText', 0, 12, 0, 'left', 0], ['misNum', 0, 9, 0, 'center', 0], ['misInt', 1, 9, 0, 'center', 0], ['misHeadY', 0, 13, 7, 'center', 0], ['misDateY', 15, 13, 7, 'center', 0],
+  ['misDate', 14, 9, 0, 'center', 0], ['misDept', 0, 10, 0, 'left', 0], ['misTot', 1, 10, 7, 'center', 0], ['misTotL', 0, 10, 7, 'left', 0], ['misGreenB', 1, 10, 16, 'center', 0], ['misGreenT', 0, 10, 16, 'center', 0],
+];
+for (const [name, n, f, fill, h, w] of MIS_LIST) XF.push([n, f, fill, 1, h, w]);
+const MIS_IDS = Object.fromEntries(MIS_LIST.map(([k], i) => [k, MIS_BASE + i]));
 const GANTT_IDS = Object.fromEntries(GANTT_LIST.map(([k], i) => [k, GANTT_BASE + i]));
 const HPR_IDS = Object.fromEntries(HPR_LIST.map(([k], i) => [k, HPR_BASE + i]));
 
@@ -97,6 +107,7 @@ export const STYLE = {
   wrap: EXTRA_BASE, totalInt: EXTRA_BASE + 2, intA: EXTRA_BASE + 3,
   ...HPR_IDS,
   ...GANTT_IDS,
+  ...MIS_IDS,
   accFill: ACCESS_BASE, accSee: ACCESS_BASE + 1, accTick: ACCESS_BASE + 2,
   dec2: DEC2_BASE,
 };
@@ -111,7 +122,7 @@ export const zebra = (name) => {
 const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="6"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="0.0"/><numFmt numFmtId="166" formatCode="+0.0;-0.0;0.0"/><numFmt numFmtId="167" formatCode="&quot;₹&quot;\ #,##0;\-&quot;₹&quot;\ #,##0;&quot;-&quot;"/><numFmt numFmtId="168" formatCode="d\-mmm"/><numFmt numFmtId="169" formatCode="d\-mmm\-yy"/></numFmts>
-<fonts count="9">
+<fonts count="14">
 <font><sz val="10"/><name val="Arial"/><family val="2"/></font>
 <font><b/><sz val="10"/><name val="Arial"/><family val="2"/></font>
 <font><b/><sz val="15"/><color rgb="FF0F172A"/><name val="Arial"/><family val="2"/></font>
@@ -121,8 +132,13 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <font><sz val="9"/><name val="Arial"/><family val="2"/></font>
 <font><b/><sz val="9"/><name val="Arial"/><family val="2"/></font>
 <font><b/><u/><sz val="9"/><color rgb="FF0563C1"/><name val="Arial"/><family val="2"/></font>
+<font><sz val="8"/><name val="Bookman Old Style"/><family val="1"/></font>
+<font><b/><sz val="8"/><name val="Bookman Old Style"/><family val="1"/></font>
+<font><b/><sz val="9"/><name val="Bookman Old Style"/><family val="1"/></font>
+<font><sz val="8"/><name val="Cambria"/><family val="1"/></font>
+<font><b/><sz val="8"/><name val="Cambria"/><family val="1"/></font>
 </fonts>
-<fills count="16">
+<fills count="18">
 <fill><patternFill patternType="none"/></fill>
 <fill><patternFill patternType="gray125"/></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill>
@@ -139,6 +155,8 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <fill><patternFill patternType="solid"><fgColor rgb="FFFECACA"/><bgColor indexed="64"/></patternFill></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FF0B2A55"/><bgColor indexed="64"/></patternFill></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFEEF0F3"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF92D050"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F1"/><bgColor indexed="64"/></patternFill></fill>
 </fills>
 <borders count="2">
 <border><left/><right/><top/><bottom/><diagonal/></border>
@@ -184,7 +202,7 @@ function sheetXml(sh) {
     : sh.freezeRow
     ? `<pane ySplit="${sh.freezeRow}" topLeftCell="A${sh.freezeRow + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${sh.freezeRow + 1}" sqref="A${sh.freezeRow + 1}"/>`
     : '';
-  const cols = (sh.cols || []).map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width || 12}" customWidth="1"/>`).join('');
+  const cols = (sh.cols || []).map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width || 12}" customWidth="1"${c.hidden ? ' hidden="1"' : ''}/>`).join('');
   const rows = sh.rows.map((row, ri) => {
     const r = ri + 1;
     const ht = sh.rowHeights?.[r] ? ` ht="${sh.rowHeights[r]}" customHeight="1"` : '';

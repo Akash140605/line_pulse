@@ -122,13 +122,14 @@ export function ratesOf(c) {
 export function cellCost(p, date, master, rateFor) {
   const v = p.x?.[date];
   const m = (master || {})[p.c] || null;
-  const bd = deptOn(m, date);
+  const bd = deptOn(m, date) || p.bdx || '';
   const cat = m?.cat || p.cat || 'Unskilled';
   const st = v ? up(v[4]) : '';
   const pay = payOf(st);
   const ot = v ? n(v[5]) : 0;
+  const mc = p.mc ? p.mc[date] || { w: 0, o: 0 } : null;   // 26-12-2026: HR's MIS
   const { dw, oh } = ratesOf(rateFor ? rateFor(cat, bd, p.k || m?.cadre) : null);
-  return { code: p.c, name: m?.name || p.n, bd, auto: m?.auto || '', cat, st, pay, normal: pay * SHIFT_HRS, ot, wage: pay * dw, otRs: ot * oh, total: pay * dw + ot * oh, inList: !!m && !m.auto, v };
+  return { code: p.c, name: m?.name || p.n, bd, auto: m?.auto || '', cat, st, pay, normal: pay * SHIFT_HRS, ot, wage: mc ? mc.w : pay * dw, otRs: mc ? mc.o : ot * oh, total: mc ? mc.w + mc.o : pay * dw + ot * oh, inList: !!m && !m.auto, v };
 }
 
 const zero = () => ({ n: 0, pres: 0, abs: 0, off: 0, pay: 0, normal: 0, ot: 0, otP: 0, wage: 0, otRs: 0, total: 0 });

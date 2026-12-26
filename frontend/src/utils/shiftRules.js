@@ -247,7 +247,7 @@ export function rulesAtt(att, persons, shifts = SHIFT_SEED, opts = {}) {
       else if (rs === 'MIS') { x.p += 1; x.mis += 1; }
       else if (rs === 'OFF') { x.off += 1; if (ot > 0) x.wo += 1; }
       else x.a += 1;
-      x.ot += ot; addCost(x, p.rt, x.p - p0, ot);
+      x.ot += ot; addCost(x, p.rt, x.p - p0, ot, p.mc ? p.mc[date] || { w: 0, o: 0 } : null);
       px[date] = [code, tin, tout, v[3], rs, ot];
       diff.days += 1; if (rs === (offDay && st === 'A-A' ? 'OFF' : st)) diff.stSame += 1;
       if (!sh) diff.noShift = (diff.noShift || 0) + 1;

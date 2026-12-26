@@ -54,6 +54,7 @@ export const PAGES = [
   { id: 'bdrevs', label: 'Revision history', icon: History, color: 'text-sky-300' },   // 19-12-2026
   { id: 'bdmodel', label: 'Model cost', icon: Boxes, color: 'text-sky-300' },
   { id: 'bdrules', label: 'Shift & wage rules', icon: Clock3, color: 'text-sky-300' },   // 21-12-2026   // 19-12-2026: model-wise cost by the line's ₹ an hour   // 16-12-2026: live, from the supervisors' entries
+  { id: 'bdmis', label: 'MIS (HR format)', icon: ClipboardList, color: 'text-sky-300' },   // 26-12-2026
   { id: 'bdentry', label: 'Attendance & people', icon: Users, color: 'text-sky-300' },   // 16-12-2026: supervisor of each department
   // 08-12-2026: unit traceability
   { id: 'trsup', label: 'Supervisor desk', icon: UserCog, color: 'text-sky-300' },   // 08-12-2026

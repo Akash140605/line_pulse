@@ -6,6 +6,8 @@ import { parseMuster, attVsBudget, attOfPersons, placePersons, packPersons, unpa
 import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
 import { monthLabel, lakh } from '../utils/budget';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
+import { misPersons } from '../utils/mis';
+import useMis from './useMis';
 import useBoxWidth from '../hooks/useBoxWidth';
 import BudgetSheetView from './BudgetSheetView';
 
@@ -108,12 +110,14 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
   useEffect(() => { setSavedP(null); api.budgetAttP(month).then((j) => setSavedP(unpackPersons(j.rows, j.dates))).catch(() => setSavedP([])); }, [month, att]);
   const [people, setPeople] = useState(null);   // 26-12-2026: every person in the department of the people list
   useEffect(() => { api.budgetPeople().then((j) => setPeople(j?.people || {})).catch(() => setPeople({})); }, []);
-  const persons = useMemo(() => (savedP && people && plan && rules !== undefined ? placePersons(savedP, people, plan, hrRates(rules, plan.pct)) : null), [savedP, people, plan, rules]);
+  const [mis] = useMis(month);   // 26-12-2026: HR's MIS uploaded → every person's ₹ as the MIS
+  const sheetP = useMemo(() => (savedP && people && plan && rules !== undefined ? placePersons(savedP, people, plan, hrRates(rules, plan.pct)) : null), [savedP, people, plan, rules]);
+  const persons = useMemo(() => (!sheetP || mis === undefined ? null : mis ? placePersons(misPersons(savedP, { month, people, mis }), people, plan, hrRates(rules, plan.pct)) : sheetP), [sheetP, mis, savedP, people, plan, rules, month]);
   const placed = useMemo(() => (full && persons?.length ? cutAtt(attOfPersons(full, persons), range) : null), [full, persons, range]);
-  const RA = useMemo(() => { if (!full || !persons?.length) return null; const x = rulesAtt(full, persons, shifts, range ? { range } : {}); return range ? { ...x, att: cutAtt({ ...x.att, workDays: placed.workDays }, range) } : x; }, [full, persons, shifts, range, placed]);
+  const RA = useMemo(() => { if (!full || !persons?.length) return null; const x = rulesAtt(full, sheetP, shifts, range ? { range } : {}); return range ? { ...x, att: cutAtt({ ...x.att, workDays: placed.workDays }, range) } : x; }, [full, persons, sheetP, shifts, range, placed]);
   const RS = useMemo(() => (shown && persons ? attVsBudget(placed || shown, plan) : null), [shown, plan, persons, placed]);
   const RR = useMemo(() => (RA ? attVsBudget({ ...RA.att, placed: true }, plan) : null), [RA, plan]);
-  const R = RR || RS;
+  const R = mis ? RS : RR || RS;
   const [showCh, setShowCh] = useState(false);
 
   const pick = async (f) => {
@@ -221,7 +225,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <b className="text-fs-15" style={{ color: NAVY }}>Check: shift rules vs the sheet's own OT</b>
                 <span className="text-fs-13">OT <b>{i0(d.otSheet)} h</b> in the sheet → <b>{i0(d.otRules)} h</b> by the rules <b style={{ color: dOt > 0 ? RED : GREEN }}>({sign(dOt)}{f1(Math.abs(dOt))} h)</b></span>
-                <span className="text-fs-13">Actual <b>{lakh(RS.t.actualIn)}</b> → <b>{lakh(RR.t.actualIn)}</b> <b style={{ color: dRs > 0 ? RED : GREEN }}>({sign(dRs)}{lakh(Math.abs(dRs))})</b></span>
+                {mis ? <span className="text-fs-13">Actual ₹ as HR's MIS{mis.month ? ` (HR's own figures to ${mis.month.to}-${month.slice(5)}, then the attendance sheet)` : ''}</span> : <span className="text-fs-13">Actual <b>{lakh(RS.t.actualIn)}</b> → <b>{lakh(RR.t.actualIn)}</b> <b style={{ color: dRs > 0 ? RED : GREEN }}>({sign(dRs)}{lakh(Math.abs(dRs))})</b></span>}
                 <span className="text-fs-13">Status as the sheet on <b>{d.days ? ((d.stSame / d.days) * 100).toFixed(1) : 0}%</b> of {i0(d.days)} person-days · <b>{i0(d.rows.length)}</b> days differ</span>
                 <button type="button" onClick={() => setShowCh((v) => !v)} className="ml-auto h-8 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold" style={{ color: NAVY }}>{showCh ? 'Hide the days' : 'Show the days that differ'}</button>
               </div>
@@ -244,7 +248,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
             </section>
           );
         })()}
-        <BudgetSheetView R={R} plan={plan} month={shown.month || month} src={RR ? 'rules' : 'sheet'} />
+        <BudgetSheetView R={R} plan={plan} month={shown.month || month} src={mis ? 'mis' : RR ? 'rules' : 'sheet'} />
 
         <div className="flex flex-wrap gap-3">
           <section className={`${card} min-w-0`} style={{ flex: '2 1 560px' }}>
@@ -355,7 +359,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
           <details className="mt-2 text-fs-12 text-slate-600">
             <summary className="cursor-pointer font-bold" style={{ color: NAVY }}>How it is worked out</summary>
             <div className="mt-1 flex flex-col gap-0.5">
-              <span>Actual ₹ = every person's man-days × the HR day wage of their cadre (Shift & wage rules: Unskilled / Semiskilled / Skilled / Highly skilled) + OT hours × the OT hour of that cadre × {rules?.otX || 2}. Team Lease people go by their own cadre too. The budget keeps the budget sheet's own rates.</span>
+              {mis ? <span>Actual ₹ as HR's MIS: gross ÷ days of the month × days (a half day = a day, an OFF on a week day = a day, a Sunday only when worked) + gross ÷ 30 ÷ 8 × OT hours × 2, with ESIC, EPF and service charges. Every person at their own BASIC. The MIS page shows it person by person.</span> : <span>Actual ₹ = every person's man-days × the HR day wage of their cadre (Shift & wage rules: Unskilled / Semiskilled / Skilled / Highly skilled) + OT hours × the OT hour of that cadre × {rules?.otX || 2}. Team Lease people go by their own cadre too. The budget keeps the budget sheet's own rates.</span>}
               <span>P-P = 1 day, P-A / A-P = half a day, MIS (punch missing, came in) = present, A-A = absent, OFF = weekly off. Budget = budget of a working day × {t.workDays} working days (a day with fewer than 30% of the people is not a working day).</span>
               {t.notIn.length > 0 && <span>Not in the budget: {t.notIn.map((r) => r.name).join(', ')} — ₹{i0(t.unmappedRs)} shown, not in the totals.</span>}
               {missing.length > 0 && <span>Budget departments with nobody in the sheet: {missing.map((d) => d.name).join(', ')}.</span>}

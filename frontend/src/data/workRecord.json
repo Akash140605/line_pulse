@@ -5510,5 +5510,22 @@
     "t": "One actual only: the punches by the shift rules. The switch Punches × shift rules / Sheet status is gone; the sheet's own figure stays as a check line"
    }
   ]
+ },
+ {
+  "id": "r680",
+  "at": "2026-12-26 18:15",
+  "rel": "r680",
+  "items": [
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "MIS page (Budget): HR's monthly MIS made here up to any day, in HR's own Excel format (Summary, Department wise ot, MANPOWER DETAILS, MIS with the formulas). HR's file is uploaded once for every person's BASIC, scheme and department; the days after it come from the attendance sheet"
+   },
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Actual ₹ of all budget pages as HR's MIS once it is uploaded: wages = gross ÷ days of the month × days, OT = gross ÷ 30 ÷ 8 × hours × 2, with ESIC, EPF and service charges, every person at their own BASIC"
+   }
+  ]
  }
 ]

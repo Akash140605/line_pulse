@@ -364,7 +364,7 @@ function kpi_pages_fill(array $own, string $coll): bool
  * screen: utils/uiSettings.js msForLogin.
  */
 const KPI_MS_NOT = ['kpionly'];
-const KPI_MS_ONE_JOB = ['ccm', 'bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'budget', 'bdentry'];
+const KPI_MS_ONE_JOB = ['ccm', 'bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry'];
 function kpi_ms_login(string $role, array $pages): bool
 {
     if ($role !== 'management') return false;

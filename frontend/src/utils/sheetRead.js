@@ -126,7 +126,7 @@ export async function readXlsx(buf) {
  * [{ name, hidden, rows: [[cells]] (row number as .n, style of the formatted cells as .s), formats, date1904 }].
  * Report compare reads the plant's reports (several sheets) with it; its preview shows the cells with their formats.
  */
-export async function readWorkbook(buf) {
+export async function readWorkbook(buf, only = null) {   // only: read just these sheets (26-12-2026: the MIS workbook, 7 sheets)
   const z = await unzip(buf instanceof ArrayBuffer ? buf : buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
   const shared = await sharedOf(z);
   const formats = await formatsOf(z);
@@ -146,7 +146,7 @@ export async function readWorkbook(buf) {
   const files = list.length ? list : Object.keys(z.files).filter((f) => /^xl\/worksheets\/sheet\d+\.xml$/.test(f)).map((f) => ({ name: f.match(/sheet(\d+)/)[1], hidden: false, file: f }));
   const out = [];
   for (const s of files) {
-    if (!s.file || !z.files[s.file]) continue;
+    if (!s.file || !z.files[s.file] || (only && !only.includes(s.name))) continue;
     out.push({ name: s.name, hidden: s.hidden, rows: sheetRows(await z.read(s.file), shared, formats), formats, date1904 });
   }
   if (!out.length) throw new Error('No sheet found in the file');

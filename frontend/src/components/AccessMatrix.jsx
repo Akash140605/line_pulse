@@ -28,7 +28,7 @@ const SHORT = { admin: 'Admin', management: 'Management', tv: 'TV' };
 /** the level of a page for a login: fill (can enter / change), see, or none */
 const level = (can) => (!can ? '' : /^(Fill|Write|Yes)/i.test(can) || can === 'Fill / change' ? 'fill' : 'see');
 // pages where a login enters or changes data beyond the entry pages (the admin: plans, masters, setups; anyone: Manpower entry)
-const ADMIN_FILL = new Set(['budget', 'bdentry', 'bdrules', 'bdmodel', 'asmplan', 'master', 'linetargets', 'kpientry', 'kpisetup', 'escsetup', 'trsetup', 'livemaster', 'fpaaudit', 'capaverify', 'adminnotes', 'mesroad', 'maint', 'mntsys', 'tunnel', 'ipmap', 'versions']);
+const ADMIN_FILL = new Set(['budget', 'bdentry', 'bdrules', 'bdmodel', 'asmplan', 'master', 'linetargets', 'kpientry', 'kpisetup', 'escsetup', 'trsetup', 'livemaster', 'mntsap', 'fpaaudit', 'capaverify', 'adminnotes', 'mesroad', 'maint', 'mntsys', 'tunnel', 'ipmap', 'versions']);
 const ANY_FILL = new Set(['bdentry']);
 
 export default function AccessMatrix({ ui, onActivity = null }) {

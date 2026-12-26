@@ -121,7 +121,7 @@ const DEV_TITLES = new Set(['fpa / lpa audit', 'skill compliance', 'coe skill co
 /** a page can ask for the "Under development" tag beside its title (event 'ems:dev-tag', detail true / false) */
 export const setDevTag = (on) => { try { window.dispatchEvent(new CustomEvent('ems:dev-tag', { detail: !!on })); } catch { /* old browser */ } };
 
-export default function Header({ onRefresh, loading, title, extra, stripOptional = false }) {
+export default function Header({ onRefresh, loading, title, extra, stripOptional = false, logo = false }) {
   const [devOn, setDevOn] = useState(false);
   useEffect(() => { const f = (e) => setDevOn(!!e.detail); window.addEventListener('ems:dev-tag', f); return () => window.removeEventListener('ems:dev-tag', f); }, []);
   const [busy] = useBusy();
@@ -146,6 +146,8 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
       <div className="lp-top-row flex w-full items-center gap-3 px-3 py-1.5 lg:px-4">
         {/* phones have no sidebar: the Dixon logo sits here; wider screens show it in the sidebar */}
         <DixonLogo white word className="lp-top-logo shrink-0 md:hidden" style={{ height: 14, filter: 'none' }} />
+        {/* 26-12-2026: a login without the side menu (KPI only) had no logo at all — the white panel of the Live bar */}
+        {logo && <span className="hidden shrink-0 items-center self-stretch bg-white md:flex" style={{ padding: '3px 12px', margin: '-3px 0' }} data-testid="hdr-logo"><DixonLogo className="block" style={{ height: 40 }} /></span>}
         <div className={isLive ? "min-w-0 shrink-0" : "min-w-0 flex-1"}>
           {/* 17-12-2026 (plant: "under development andar top par likho"): pages still being built carry a tag beside the title */}
           <div className="flex min-w-0 items-center gap-2">

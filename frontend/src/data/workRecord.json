@@ -5437,5 +5437,27 @@
     "t": "Import Excel in one place: get the format filled with today's parts, choose the file, see new / changed / wrong rows with old → new values, then put in. Blank cells keep what is there; new materials and the parts of the models come from the same file"
    }
   ]
+ },
+ {
+  "id": "r676",
+  "at": "2026-12-26 15:15",
+  "rel": "r676",
+  "items": [
+   {
+    "k": "new",
+    "a": "KPI",
+    "t": "Maintenance & SAP entry (Admin): the 9 KPIs of Maintenance and SAP filled on one page. The breakdowns of the Loss entry, the Assembly plan, the pieces made and the pieces dismantled are there already; only the PM Done, the spare stock, the SAP order number and the posted ticks are given. Each block shows the KPIs it feeds"
+   },
+   {
+    "k": "fix",
+    "a": "KPI",
+    "t": "Schedule Adherence of the KPI pages: a plan row finds the line's model by SAP code / Model master / similar name, as the Schedule adherence page (WT70C3000RR/TL = WT70C3000RR) — before, only equal names counted and the % was far too low"
+   },
+   {
+    "k": "fix",
+    "a": "KPI",
+    "t": "Assembly Lines KPI: the Dixon logo in the header of the KPI-only logins (they have no side menu); the area names (Line Performance, Testing & Traceability, Maintenance) no longer cut"
+   }
+  ]
  }
 ]

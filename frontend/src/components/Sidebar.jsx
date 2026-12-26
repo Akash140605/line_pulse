@@ -116,6 +116,7 @@ export const PAGES = [
   { id: 'tunnel', label: 'Remote access', icon: ShieldAlert, color: 'text-sky-300' },
   { id: 'ipmap', label: 'PC & IP map', icon: MapPinned, color: 'text-sky-300' },   // 09-12-2026
   { id: 'livemaster', label: 'Live DB master', icon: Database, color: 'text-sky-300' },   // 10-12-2026
+  { id: 'mntsap', label: 'Maintenance & SAP entry', icon: Wrench, color: 'text-sky-300' },   // 26-12-2026
   { id: 'hvir', label: 'HVIR tests', icon: Zap, color: 'text-amber-300' },
   { id: 'mesroad', label: 'MES Roadmap', icon: MapIcon, color: 'text-emerald-300' },
   { id: 'adminnotes', label: 'Admin Notes', icon: NotebookPen, color: 'text-amber-300' },

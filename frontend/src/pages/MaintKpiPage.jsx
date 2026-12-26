@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Wrench, BellRing, Settings2, Info } from 'lucide-react';
+import { Wrench, BellRing, Settings2, Info, ClipboardList } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
 import { PageLoader } from '../components/Loader';
 import { PeriodBar } from '../components/PeriodBar';
@@ -99,7 +99,7 @@ export default function MaintKpiPage() {
               <span key={k} className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2 py-1"><span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: S[k] }} /><b className="font-mono text-fs-15 tabular-nums">{counts[k]}</b><span className="text-[11px] font-semibold text-white/85">{{ good: 'On target', watch: 'Near', bad: 'Below', none: 'No data' }[k]}</span></span>))}
           </div>
           <div className="ml-auto flex flex-wrap gap-1.5">
-            {[['mntsys', 'Breakdown tickets · PM · spares', Wrench], ['escdash', 'Breakdown escalation', BellRing], ['kpisetup', 'Machines · PM plan · spares', Settings2]].filter(([id]) => canOpen(id)).map(([id, l, I]) => (
+            {[['mntsap', 'Entry (admin)', ClipboardList], ['mntsys', 'Breakdown tickets · PM · spares', Wrench], ['escdash', 'Breakdown escalation', BellRing], ['kpisetup', 'Machines · PM plan · spares', Settings2]].filter(([id]) => canOpen(id)).map(([id, l, I]) => (
               <button key={id} type="button" onClick={() => open(id)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/15 px-2.5 text-fs-12 font-bold hover:bg-white/25" data-testid={`mnt-go-${id}`}><I size={13} aria-hidden />{l}</button>))}
           </div>
         </section>

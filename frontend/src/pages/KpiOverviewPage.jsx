@@ -93,9 +93,7 @@ export const READY = {
   childpart: ['hw', 'Child-part scanning (spin motor, wash motor …) at the stations — hardware pending'],
   // functest / leak: taken by hand — the Quality entries (function / leakage inspection rework) give them
   fpalpa: ['pend', 'Pending — the FPA / LPA Audit page is ready; the KPI starts with the first audit rounds'],
-  sapord: ['dev', 'SAP production order link under development'],
-  scrappost: ['dev', 'SAP scrap posting link under development'],
-  fgxfer: ['dev', 'SAP FG transfer link under development'],
+  // 26-12-2026: the SAP KPIs are filled on Maintenance & SAP entry (no "under development" any more)
 };
 const READY_UI = {
   live: { label: 'Live', icon: CheckCircle2, bg: '#ECFDF5', fg: '#166534' },
@@ -226,13 +224,13 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
   const A = AREA[g.page] || AREA.kpiprod; const Icon = A.icon;
   const { counts, score } = countsOf(kpis, V, setup);
   return (
-    <div className="grid min-h-0" style={{ gap: 4, gridTemplateColumns: `244px repeat(${cols}, minmax(0, 1fr))`, flex: '1 1 0' }} data-testid={`kpia-row-${g.page}`}>
+    <div className="grid min-h-0" style={{ gap: 4, gridTemplateColumns: `clamp(252px, 16.4vw, 290px) repeat(${cols}, minmax(0, 1fr))`, flex: '1 1 0' }} data-testid={`kpia-row-${g.page}`}>
       <button type="button" onClick={onArea} className="relative flex min-w-0 items-center gap-2.5 overflow-hidden rounded-xl text-left text-white shadow-sm kpia-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500"
         style={{ padding: '6px 8px 6px 12px', background: `linear-gradient(120deg, ${A.c1}, ${A.c2})` }} data-testid={`kpia-${g.page}`} aria-label={`${g.name}: open its ${kpis.length} KPIs`}>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: 'rgba(255,255,255,.16)' }}><Icon size={16} aria-hidden /></span>
         {/* 15-12-2026 (plant: "KPI 2 upar ghusa"): the name up to 2 lines, the number and counts in one short line — nothing spills */}
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block font-extrabold" style={{ fontSize: 15, letterSpacing: '-0.01em', textTransform: 'none', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={g.name}>{g.name}</span>
+          <span className="block font-extrabold" style={{ fontSize: 'clamp(12.5px, .91vw, 14.5px)', letterSpacing: '-0.02em', textTransform: 'none', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={g.name}>{g.name}</span>
           <span className="mt-0.5 block truncate font-semibold" style={{ fontSize: 11.5, color: 'rgba(255,255,255,.92)' }}>KPI {i + 1} · {kpis.length} KPIs</span>
         </span>
         {/* 15-12-2026 (plant: "meter samajh nahi aa raha"): the health as words — % on target, how many of how many, a split bar */}
@@ -266,7 +264,7 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
             {/* 15-12-2026 (plant: "har KPI ka meter lagao"): name and value on the left, a small meter towards the target on the right */}
             {/* 15-12-2026 (plant: "standard karo, clear"): the name on its own full-width line, under it the value and the meter */}
             <span className="flex items-center gap-1">
-              <span className="min-w-0 flex-1 font-bold leading-tight" style={{ fontSize: k.name.replace(' (Poka-yoke)', '').length > 21 ? 12 : 13.5, color: '#1E293B', textTransform: 'none', letterSpacing: '-0.01em', whiteSpace: 'nowrap', overflow: 'visible' }} title={k.name}>{k.name.replace(' (Poka-yoke)', '')}</span>
+              <span className="min-w-0 flex-1 font-bold leading-tight" style={{ fontSize: k.name.replace(' (Poka-yoke)', '').length > 21 ? 'clamp(10.5px, .72vw, 12px)' : 'clamp(11.5px, .85vw, 13.5px)', color: '#1E293B', textTransform: 'none', letterSpacing: '-0.01em', whiteSpace: 'nowrap', overflow: 'visible' }} title={k.name}>{k.name.replace(' (Poka-yoke)', '')}</span>
               {SI && <SI size={14} className="shrink-0" style={{ color: S.bar }} aria-label={S.label} />}
             </span>
             <span className="flex min-h-0 flex-1 items-end justify-between gap-1">

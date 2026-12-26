@@ -12,6 +12,7 @@
  * POST {action:'rec', c, row}                       → one entry (row.id = change that row, none = a new row)
  * POST {action:'recDel', c, id}                     → removes one entry
  * POST { action: 'recs', c: 'deploy', rows }  → the people of every station of a line-day in one save (26-12-2026)
+ * POST { action: 'recs', c: 'sapord'|'scrap'|'fg'|'spares', rows } → the rows of a day in one save (26-12-2026, Maintenance & SAP entry)
  * Entries: the admin, or a line login the admin allowed to fill entries (Users & logins) that has the KPI page of that
  * entry, for its own lines. Kept in the app store (backend/data + SQL Server app DB) — the line databases are not touched.
  */
@@ -55,6 +56,7 @@ function kpi_may_stations(?array $me, bool $isAdmin): bool
     return $me && kpi_ms_login((string)($me['role'] ?? ''), array_map('strval', (array)($me['pages'] ?? [])));
 }
 
+const KPI_MANY = ['sapord', 'scrap', 'fg', 'spares'];   // entry lists that take many rows in one save (deploy has its own rule)
 const KPI_MNT_MASTERS = ['machines', 'pmplan', 'spareparts'];
 
 function kpi_setup_read(): array { return kpi_setup_clean(store_read('kpi_setup', [])); }
@@ -156,7 +158,27 @@ if (in_array($action, ['setup', 'master', 'alias'], true)) {
 }
 
 if ($action === 'recs') {   // 26-12-2026: the people of every station of a line-day in ONE save (it was one request a station: 100 for a line)
-    if ((string)($body['c'] ?? '') !== 'deploy') store_fail(400, 'unknown entry list');
+    $cm = (string)($body['c'] ?? '');
+    if (in_array($cm, KPI_MANY, true)) {   // 26-12-2026: Maintenance & SAP entry — the rows of a day in one save (row.id = change that row)
+        if (!kpi_may_fill($me, $isAdmin, $cm)) store_fail(403, 'This login cannot fill these entries.');
+        $in = array_values((array)($body['rows'] ?? []));
+        if (!$in || count($in) > 300) store_fail(400, 'From 1 to 300 rows in one save');
+        $old = store_read('kpi_rec_' . $cm, ['rows' => []])['rows'] ?? [];
+        $list = [];
+        foreach ($in as $i => $r) {
+            try { $row = kpi_clean_rec($cm, (array)$r); }
+            catch (InvalidArgumentException $e) { store_fail(400, 'Row ' . ($i + 1) . ': ' . $e->getMessage()); }
+            $id = (string)(((array)$r)['id'] ?? '');
+            if ($id !== '' && !isset($old[$id])) store_fail(404, 'Row ' . ($i + 1) . ' is not there any more. Open the page again.');
+            if (!auth_line_ok($row['line']) || ($id !== '' && !auth_line_ok((int)($old[$id]['line'] ?? 0)))) store_fail(403, 'This login cannot fill Line ' . $row['line'] . '.');
+            $list[] = ['id' => $id !== '' ? $id : kpi_new_id()] + $row + ['by' => $who, 'at' => $now];
+        }
+        $today = ems_today();
+        store_update('kpi_rec_' . $cm, function (array $d) use ($list, $today) { $rows = $d['rows'] ?? []; foreach ($list as $row) $rows = kpi_rows_put($rows, $row, $today); return ['rows' => $rows]; }, ['rows' => []]);
+        store_send(json_encode(['ok' => true, 'saved' => count($list)], JSON_UNESCAPED_UNICODE));
+        exit;
+    }
+    if ($cm !== 'deploy') store_fail(400, 'unknown entry list');
     if (!kpi_may_fill($me, $isAdmin, 'deploy')) store_fail(403, 'This login cannot fill Man / Station. The admin can allow it under Users & logins (fill entries + the page Man / Station).');
     $in = (array)($body['rows'] ?? []);
     if (!$in || count($in) > 600) store_fail(400, 'From 1 to 600 stations in one save');

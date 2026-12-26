@@ -10,6 +10,7 @@ import { shiftTargetOf, inQtyOf, modelPerf } from './ole';
 import { shiftOfHour } from './kpiCalc';
 import { uphDay } from './lossCost';   // 26-12-2026: UPH as the UPH page (one rule)
 import { normModel } from './modelAlias';
+import { masterAnyFor } from './targetMethods';
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const pct = (a, b) => (b > 0 ? (a / b) * 100 : null);
@@ -66,20 +67,23 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
     }
   }
   const planBy = new Map(), sched = [], schedLine = new Map();
+  // 26-12-2026: a plan row finds the line's model as on the Schedule adherence page (SAP code, similar name), not by the equal name only
+  const two = scheduleTwoWays({ plans, lines, ids, start, end, masterOf: masterAnyFor });
+  const twoOf = new Map(two.models.map((m) => [`${m.date}|${m.line}|${normModel(m.code) || normModel(m.model)}`, m]));
   for (const [d, p] of Object.entries(plans || {})) {
     if (!inRange(d, start, end) || !p) continue;
-    let pl = 0, met = 0; const short = [];
+    let pl = 0, met = 0; const short = []; const seen = new Set();
     const day = days.find((x) => x.date === d);
     for (const r of p.rows || []) {
       if (!want.has(String(r.line))) continue;
-      const q = num(r.plan); if (!(q > 0)) continue;
-      const k = normModel(r.model);
-      const got = madeDLM.get(`${d}|${r.line}|${k}`) || 0;
+      const q0 = num(r.plan); if (!(q0 > 0)) continue;
+      byLine.get(String(r.line)) && (byLine.get(String(r.line)).aplan += q0);
+      const key = `${d}|${r.line}|${normModel(r.code) || normModel(r.model)}`; if (seen.has(key)) continue; seen.add(key);   // the same model on two rows: once, with both quantities
+      const t = twoOf.get(key); const q = t?.plan ?? q0, got = t?.actual || 0;
       pl += q; met += Math.min(q, got);
       const sl = schedLine.get(String(r.line)) || { line: String(r.line), plan: 0, met: 0 }; sl.plan += q; sl.met += Math.min(q, got); schedLine.set(String(r.line), sl);
-      byLine.get(String(r.line)) && (byLine.get(String(r.line)).aplan += q);
       if (got < q) short.push({ model: r.model, line: String(r.line), plan: q, made: got });
-      const o = planBy.get(k) || { model: r.model, plan: 0 }; o.plan += q; planBy.set(k, o);
+      const k = normModel(t?.lineModel || r.model); const o = planBy.get(k) || { model: r.model, plan: 0 }; o.plan += q; planBy.set(k, o);
     }
     if (pl > 0) { sched.push({ date: d, plan: pl, met, pct: pct(met, pl), short: short.sort((a, b) => (b.plan - b.made) - (a.plan - a.made)) }); if (day) { day.plan = pl; day.aplan = pl; } }
   }

@@ -45,6 +45,7 @@ export default function KpiNav({ page, can = () => true }) {
       <span className="mx-0.5 h-5 w-px shrink-0 bg-slate-200" aria-hidden />
       {KPI_SYSTEMS.map(([id, l, I]) => chip(id, l, I, 'sys'))}
       <span className="mx-0.5 h-5 w-px shrink-0 bg-slate-200" aria-hidden />
+      {chip('mntsap', 'Maintenance & SAP entry', Wrench, 'setup')}
       {KPI_SETUPS.map(([id, l, I]) => chip(id, l, I, 'setup'))}
     </nav>
   );

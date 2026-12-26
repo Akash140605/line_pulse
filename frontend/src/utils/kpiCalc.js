@@ -10,7 +10,8 @@ import { labourCost } from './labourCost';
 import { normModel } from './modelAlias';
 import { taktRows, taktTotal } from './taktBoard';
 import { peCycles } from './peCycle';
-import { masterFor } from './targetMethods';
+import { masterFor, masterAnyFor } from './targetMethods';
+import { scheduleTwoWays } from './prodBoard';   // 26-12-2026: one matching of plan names and line names
 import { deptOfRow } from './deptRules';
 import { uphDay } from './lossCost';   // 26-12-2026: UPH as the UPH page (one rule)
 
@@ -101,10 +102,13 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
       if (!want.has(String(r.line))) continue;
       const pl = num(r.plan); if (!(pl > 0)) continue;
       any = true; planSum += pl;
-      planMet += Math.min(pl, byDLM.get(`${d}|${r.line}|${normModel(r.model)}`) || 0);
     }
     if (any) planDays += 1;
   }
+  // 26-12-2026: the plan's names are the SAP ones ("WT70C3000RR/TL"), the line scans its own ("WT70C3000RR") — only equal names counted
+  // here, so the card said 21.8 % while the Schedule adherence page (SAP code → Model master → similar name) said another number.
+  // Now the card takes that page's matching.
+  try { planMet = scheduleTwoWays({ plans, lines, ids: [...want], start, end, masterOf: masterAnyFor }).total.met; } catch { planMet = 0; }
   // the entries of the lines: losses, defects, RCA, morning manpower, KPI entry OT
   const lossBy = new Map(), defBy = new Map(), stBy = new Map(), mdBy = new Map(), rejBy = new Map();
   const mntLoss = [];
@@ -189,6 +193,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     // 12-12-2026: takt = the Model master's standard cycle; actual = scan-to-scan cycle, line × model
     // 26-12-2026 (plant: "cycle time sab jagah same ho"): the actual cycle of Plant Efficiency (utils/peCycle) when the OLE rows are here
     takt: taktRows({ lines, ids: [...want], start, end, stdOf: (m, d) => { try { return masterFor(m, d)?.cycle ?? null; } catch { return null; } }, pe: R?.days ? peCycles(R, [...want]) : null }),
+    scanLines: lines,
     lossBy, defBy, stBy, mdBy, rejBy, rcaN, rcaClosed, lossRs, disRw,
     reworkRs, mhMorning, mhMixed, mhEntryDays: mhEntry.size, otEntry, morning, mntLoss,
     rec: Object.fromEntries(['manpower', 'deploy', 'stationct', 'trace', 'childpart', 'tests', 'fpa', 'breakdown', 'pm', 'spares', 'sapord', 'scrap', 'fg'].map((c) => [c, rows(c)])),
@@ -428,7 +433,10 @@ export function computeKpis(X) {
   const ord = R.sapord;
   const oq = sum(ord, 'qty');
   const byOrdModel = new Map(); for (const r of ord) byOrdModel.set(normModel(r.model), (byOrdModel.get(normModel(r.model)) || 0) + num(r.qty));
-  const linked = [...byOrdModel.entries()].reduce((s, [m, q]) => s + Math.min(q, X.byModel.get(m)?.qty || 0), 0);
+  const linkedSame = [...byOrdModel.entries()].reduce((s, [m, q]) => s + Math.min(q, X.byModel.get(m)?.qty || 0), 0);
+  // 26-12-2026: an order carries the plan's model name — matched with the line's scans as the Schedule adherence does (whole period)
+  let linked = linkedSame;
+  if (oq > 0) try { linked = Math.max(linkedSame, scheduleTwoWays({ plans: { [X.end]: { rows: ord.map((r) => ({ line: r.line, model: r.model, plan: num(r.qty) })) } }, lines: (X.scanLines || []).map((l) => ({ ...l, dhm: (l.dhm || []).filter((r) => inRange(r[0], X.start, X.end)).map((r) => [X.end, ...r.slice(1)]) })), ids: X.ids, start: X.end, end: X.end, masterOf: masterAnyFor }).total.met); } catch { /* the equal names only */ }
   o.sapord = { value: pct(linked, oq), detail: oq > 0 ? `${fmtN(linked)} MES qty linked of ${fmtN(oq)} order qty · ${ord.length} orders` : 'No production order entered' };
   const sq = sum(R.scrap, 'qty'), sp = R.scrap.filter((r) => r.posted === 'Yes').reduce((s, r) => s + num(r.qty), 0);
   o.scrappost = { value: pct(sp, sq), detail: sq > 0 ? `${fmtN(sp)} of ${fmtN(sq)} scrap qty posted` : 'No scrap entered' };

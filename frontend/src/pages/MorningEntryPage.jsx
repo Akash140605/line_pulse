@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useRef, useEffect, useMemo, useState } from 'react';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { Save, Sunrise, CheckCircle2, CalendarOff } from 'lucide-react';
 import MesDrawer from '../components/MesDrawer';
@@ -10,7 +10,7 @@ import { useOleLines, LINE_COLOR, card, dmy } from '../components/OleParts';
 import { setupSaved } from '../hooks/useDaySetups';
 import { addDays } from '../utils/mainFilter';
 import { serverToday } from '../utils/serverTime';
-import { normShift } from '../utils/shift';
+import { normShift, teaKept } from '../utils/shift';
 import { hm, oleConfig } from '../utils/ole';
 import { takeEntryJump, clearEntryJump } from '../utils/entryJump';
 import { stdMpOf } from '../utils/lossCost';
@@ -39,13 +39,13 @@ const withEveningTea = (f) => {
 };
 /** Working minutes of a form (shift − lunch − breaks), or null when the times are not right. */
 function workMin(f) {
-  const n = normShift({ start: f.start, end: f.end, lunchStart: f.lunchStart, lunchEnd: f.lunchEnd, breaks: f.breaks.filter((b) => b.start && b.end) });
+  const n = normShift({ start: f.start, end: f.end, lunchStart: f.lunchStart, lunchEnd: f.lunchEnd, breaks: teaKept(f.breaks, f.start, f.end).filter((b) => b.start && b.end) });
   if (n.start == null || n.end == null) return null;
   return { total: n.end - n.start, work: n.end - n.start - n.off.reduce((a, [x, y]) => a + (y - x), 0) };
 }
 const badOf = (f) => (!f.start || !f.end || f.end <= f.start ? 'Close time must be after the open time.'
   : (f.lunchStart || f.lunchEnd) && !(f.lunchStart && f.lunchEnd && f.lunchEnd > f.lunchStart && f.lunchStart > f.start && f.lunchEnd < f.end) ? 'Lunch must be inside the shift.'
-  : f.breaks.some((b) => (b.start || b.end) && !(b.start && b.end && b.end > b.start && b.start >= f.start && b.end <= f.end)) ? 'A tea break must be inside the shift.'
+  : teaKept(f.breaks, f.start, f.end).some((b) => !(b.start && b.end && b.end > b.start && b.start >= f.start && b.end <= f.end)) ? 'A tea break must be inside the shift.'
   : [f.mp, f.mpClose].some((v) => v !== '' && !(Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 1000)) ? 'Manpower must be a whole number.'
   : f.mp === '' ? 'Write the manpower at open.' : '');
 const hhmm = (t) => (t && String(t).length >= 16 ? String(t).slice(11, 16) : '—');
@@ -96,7 +96,14 @@ function MorningGrid({ ids, date, today, setups, settings, lastMp, canEdit, isAd
   const [F, setF] = useState(init);
   const [msg, setMsg] = useState({});
   const [busy, setBusy] = useState('');
-  useEffect(() => { setF(init()); setMsg({}); }, [date, JSON.stringify(setups), JSON.stringify(ids.map((l) => settings[l]?.shift))]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 26-12-2026: only the lines whose own entry changed are filled again — saving one line threw away what was typed for the others
+  const keys = useRef({});
+  useEffect(() => {
+    const fresh = init(), was = keys.current, now = Object.fromEntries(ids.map((l) => [l, JSON.stringify([date, setups[`${date}|${l}`] || null, settings[l]?.shift || null])])); keys.current = now;
+    const ch = ids.filter((l) => was[l] !== now[l]); if (!ch.length) return;
+    setF((x) => Object.fromEntries(ids.map((l) => [l, ch.includes(l) || !x[l] ? fresh[l] : x[l]])));
+    if (Object.keys(was).length && !ids.some((l) => was[l]?.startsWith(`["${date}"`))) setMsg({});
+  }, [date, JSON.stringify(setups), JSON.stringify(ids.map((l) => settings[l]?.shift))]); // eslint-disable-line react-hooks/exhaustive-deps
   // today: the actual open / close of every line = its first and last scan
   const [scan, setScan] = useState({});
   useEffect(() => {
@@ -129,7 +136,7 @@ function MorningGrid({ ids, date, today, setups, settings, lastMp, canEdit, isAd
     if (bad) { setMsg((m) => ({ ...m, [l]: bad })); return false; }
     setBusy(l);
     try {
-      await api.saveOleSetup({ date, line: Number(l), mp: Number(f.mp), mpClose: f.mpClose === '' ? null : Number(f.mpClose), start: f.start, end: f.end, lunchStart: f.lunchStart, lunchEnd: f.lunchEnd, breaks: f.breaks.filter((b) => b.start || b.end), note: f.note });
+      await api.saveOleSetup({ date, line: Number(l), mp: Number(f.mp), mpClose: f.mpClose === '' ? null : Number(f.mpClose), start: f.start, end: f.end, lunchStart: f.lunchStart, lunchEnd: f.lunchEnd, breaks: teaKept(f.breaks, f.start, f.end), note: f.note });
       setMsg((m) => ({ ...m, [l]: 'Saved' })); return true;
     } catch (x) { setMsg((m) => ({ ...m, [l]: `Could not save: ${x.message}` })); return false; } finally { setBusy(''); }
   };
@@ -155,7 +162,10 @@ function MorningGrid({ ids, date, today, setups, settings, lastMp, canEdit, isAd
     ['Actual open', (l) => <div className="flex h-10 items-center rounded-lg bg-slate-100 px-2.5 font-mono text-fs-15 font-bold text-slate-700" aria-label={`Actual open Line ${l}`}>{hhmm(scan[l]?.first)}</div>, 'first scan'],
     ['Shift close', (l) => time(l, 'end', 'Close time')],
     ['Actual close', (l) => <div className="flex h-10 items-center rounded-lg bg-slate-100 px-2.5 font-mono text-fs-15 font-bold text-slate-700" aria-label={`Actual close Line ${l}`}>{hhmm(scan[l]?.last)}</div>, 'last scan'],
-    ['Tea break', (l) => <div className="grid gap-1.5 2xl:grid-cols-2">{['start', 'end'].map((k) => <input key={k} type="time" disabled={ro || busy === l} className={cellIn} aria-label={`Tea break ${k} Line ${l}`} value={F[l]?.breaks[0][k] || ''} onChange={(e) => setBr(l, 0, k, e.target.value)} />)}</div>],
+    ['Tea break', (l) => <div className="grid gap-1.5 2xl:grid-cols-2">{['start', 'end'].map((k) => <input key={k} type="time" disabled={ro || busy === l} className={cellIn} aria-label={`Tea break ${k} Line ${l}`} value={F[l]?.breaks[0][k] || ''} onChange={(e) => setBr(l, 0, k, e.target.value)} />)}
+      {F[l]?.breaks[0].start || F[l]?.breaks[0].end
+        ? !ro && <button type="button" disabled={busy === l} onClick={() => setF((x) => ({ ...x, [l]: { ...x[l], breaks: x[l].breaks.map((b) => ({ ...b, start: '', end: '' })) } }))} className="justify-self-start rounded border border-slate-300 bg-white px-2 py-0.5 text-fs-12 font-bold text-slate-700 hover:bg-slate-50" data-testid={`me-notea-${l}`}>No tea break</button>
+        : <span className="text-fs-12 font-semibold text-slate-500">No tea break</span>}</div>],
     ['Lunch', (l) => range(l, 'lunchStart', 'lunchEnd', 'Lunch')],
     ['Manpower at open', (l) => <div className="flex items-center gap-2"><input type="number" inputMode="numeric" min="0" max="1000" disabled={ro || busy === l} className={`${cellIn} ${!ro && !F[l]?.mp ? 'border-amber-400 bg-amber-50' : ''}`} placeholder={ro ? '' : 'Write M/P'} aria-label={`Manpower Line ${l}`} value={F[l]?.mp || ''} onChange={(e) => set(l, 'mp', e.target.value)} />{stdOf(l) ? <span className="shrink-0 font-mono text-fs-14 font-bold text-slate-500" aria-label={`Standard manpower Line ${l}`}>/ {stdOf(l)}</span> : null}</div>],
     // 20-11-2026: "Manpower at close" taken off the form (a value saved before is kept)

@@ -244,3 +244,11 @@ export function lunchSplitOf(detail, shift) {
   return { from: `${p(Math.floor(a / 60))}:${p(Math.round(a % 60))}`, to: `${p(Math.floor(b / 60))}:${p(Math.round(b % 60))}`,
     workSec, lunchQty, workQty, byModel, theo: workQty > 0 && workSec > 0 ? Math.round(workSec / workQty) : null };
 }
+
+/**
+ * 26-12-2026 (plant: Line 1 and 2 closed 17:30 without a tea break, and the Morning entry would not save): the tea breaks a day really has —
+ * an empty one, one of no length (16:30–16:30) and one wholly outside the shift are none. One half inside the shift stays, for the page to ask.
+ */
+export function teaKept(breaks, start, end) {
+  return (breaks || []).filter((b) => b && (b.start || b.end) && !(b.start && b.end && (b.start === b.end || (b.start < b.end && (b.start >= end || b.end <= start)))));
+}

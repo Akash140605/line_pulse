@@ -5605,5 +5605,22 @@
     "t": "The tabs and the menu folder Budget have the same names in the same order: Attendance & people, Budget dashboard, Budget vs actual, MIS, People & punches, Revision history, Budget plan, Model cost, Shift & wage rules. The Budget plan has the tabs too"
    }
   ]
+ },
+ {
+  "id": "r685",
+  "at": "2026-12-26 21:15",
+  "rel": "r685",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Entry",
+    "t": "Morning entry: a day without a tea break saves — a button No tea break, and a tea break of no length or after the close counts as none"
+   },
+   {
+    "k": "fix",
+    "a": "Entry",
+    "t": "Morning entry: saving one line keeps what is typed for the other lines"
+   }
+  ]
  }
 ]

@@ -237,7 +237,8 @@ export function rulesAtt(att, persons, shifts = SHIFT_SEED, opts = {}) {
       const hol = st === 'HD' || st === 'H' || st === 'HLD';   // a holiday: the sheet's status stays, worked hours are OT
       const offDay = hol || st === 'OFF' || st === 'WO' || st === 'WOFF' || (st === 'A-A' && i != null && o != null && otS > 0);
       let rs = st, ot = otS;
-      if (sh && (i != null || o != null)) { const r = evalPunch(sh, i, o, { off: offDay, ...opts }); rs = hol ? st : r.status; ot = r.ot || 0; }
+      if (sh && (i != null || o != null)) { const r = evalPunch(sh, i, o, { off: offDay, ...opts }); rs = hol ? st : offDay && r.status === 'MIS' ? 'OFF' : r.status;   // one punch on an off day: no day's pay (HR's sheet says OFF)
+        ot = r.ot || 0; }
       else if (offDay && !hol) rs = 'OFF';
       const day = g.days[date] || (g.days[date] = {});
       const x = day[cat] || (day[cat] = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 }); const p0 = x.p;

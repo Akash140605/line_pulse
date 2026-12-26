@@ -180,7 +180,7 @@ export default function BudgetDashPage() {
     const wd = R.workDays.length;
     const daily = R.daily.map((d) => { const o = rows.reduce((t, r) => { const b = r.byDay[d.date]; return b ? { p: t.p + b.p, ot: t.ot + b.ot, rs: t.rs + b.rs } : t; }, { p: 0, ot: 0, rs: 0 }); return { ...d, ...o, budget: d.work ? sum((r) => r.bDay, inB) : 0 }; });
     const cats = {};
-    for (const r of rows) for (const [c, o] of Object.entries(r.cats)) { const x = cats[c] || (cats[c] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0 }); x.heads += o.heads; x.p += o.p; x.a += o.a; x.ot += o.ot; x.rs += o.rs; }
+    for (const r of rows) for (const [c, o] of Object.entries(r.cats)) { const x = cats[c] || (cats[c] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0, wage: 0, otRs: 0 }); x.wage += o.wage; x.otRs += o.otRs; x.heads += o.heads; x.p += o.p; x.a += o.a; x.ot += o.ot; x.rs += o.rs; }
     const wp = sum((r) => r.wp || 0), wa = sum((r) => r.wa || 0);
     const actualIn = sum((r) => r.actual, inB), budget = sum((r) => r.budget, inB);
     return { daily, cats, wd, people: sum((r) => r.heads), actual: sum((r) => r.actual), actualIn, budget, variance: actualIn - budget, wage: sum((r) => r.a.wage), otRs: sum((r) => r.a.otRs),
@@ -254,18 +254,18 @@ export default function BudgetDashPage() {
         </div>
       )}
 
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))' }}>
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 440px), 1fr))' }}>
         <section className={card}>
           <b className="text-fs-14" style={{ color: NAVY }}>By category</b>
           <div className="mt-2 flex h-4 overflow-hidden rounded-full">{Object.entries(S.cats).map(([c, o]) => <span key={c} title={`${c} ${lakh(o.rs)}`} style={{ width: `${S.actual ? (o.rs / S.actual) * 100 : 0}%`, background: CAT_COL[c] || '#64748B' }} />)}</div>
-          <table className="mt-2 w-full text-fs-12"><tbody>{Object.entries(S.cats).sort((a, b) => b[1].rs - a[1].rs).map(([c, o]) => (
-            <tr key={c} style={{ borderTop: '1px solid #EEF2F7' }}><td className="py-1"><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: CAT_COL[c] || '#64748B', marginRight: 6 }} /><b>{c}</b></td><td className="py-1 text-right tabular-nums">{i0(o.heads)} ppl</td><td className="py-1 text-right tabular-nums">{i0(o.ot)} OT h</td><td className="py-1 text-right font-bold tabular-nums">{lakh(o.rs)}</td><td className="py-1 text-right tabular-nums text-slate-500">{S.actual ? ((o.rs / S.actual) * 100).toFixed(0) : 0}%</td></tr>))}</tbody></table>
+          <div style={{ overflowX: 'auto' }}><table className="mt-2 w-full text-fs-12" data-testid="bd-cats"><thead><tr style={{ color: '#64748B' }}>{['Category', 'People', 'OT hours', 'Wages ₹', 'OT ₹', 'Total ₹'].map((h, k) => <th key={h} className={`py-1 pl-2 text-fs-11 font-bold ${k ? 'text-right' : 'text-left'}`} style={{ whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead><tbody>{Object.entries(S.cats).sort((a, b) => b[1].rs - a[1].rs).map(([c, o]) => (
+            <tr key={c} style={{ borderTop: '1px solid #EEF2F7' }}><td className="py-1" style={{ whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: CAT_COL[c] || '#64748B', marginRight: 6 }} /><b>{c}</b></td><td className="py-1 text-right tabular-nums">{i0(o.heads)}</td><td className="py-1 text-right tabular-nums">{i0(o.ot)}</td><td className="py-1 pl-2 text-right tabular-nums">{i0(o.wage)}</td><td className="py-1 pl-2 text-right tabular-nums">{i0(o.otRs)}</td><td className="py-1 text-right font-bold tabular-nums">{i0(o.rs)}</td></tr>))}</tbody></table></div>
         </section>
         <section className={card}>
           <b className="text-fs-14" style={{ color: NAVY }}>Most OT — people</b>
           {!people.length ? <p className="py-3 text-fs-12 text-slate-500">Upload the sheet again to keep every person's punches.</p> : (
-            <table className="mt-1 w-full text-fs-12"><tbody>{topOt.map((o, i) => (
-              <tr key={o.p.c} style={{ borderTop: '1px solid #EEF2F7' }}><td className="py-1 text-slate-400">{i + 1}</td><td className="py-1"><b>{o.p.n}</b><div className="lp-nopill text-fs-11 text-slate-500">{o.p.dn || o.p.s} · {o.p.c}</div></td><td className="py-1 text-right font-bold tabular-nums" style={{ color: '#7C3AED' }}>{f1(o.S.ot)} h</td><td className="py-1 text-right tabular-nums">₹{i0(o.S.rs)}</td></tr>))}</tbody></table>)}
+            <div style={{ overflowX: 'auto' }}><table className="mt-1 w-full text-fs-12" data-testid="bd-topot"><thead><tr style={{ color: '#64748B' }}>{['', 'Name', 'OT hours', 'Wages ₹', 'OT ₹', 'Total ₹'].map((h, k) => <th key={h || k} className={`py-1 text-fs-11 font-bold ${k > 1 ? 'text-right' : 'text-left'}`} style={{ whiteSpace: 'nowrap', paddingLeft: k > 1 ? 8 : 0 }}>{h}</th>)}</tr></thead><tbody>{topOt.map((o, i) => (
+              <tr key={o.p.c} style={{ borderTop: '1px solid #EEF2F7' }}><td className="py-1 text-slate-400">{i + 1}</td><td className="py-1"><b>{o.p.n}</b><div className="lp-nopill text-fs-11 text-slate-500">{o.p.dn || o.p.s} · {o.p.c}</div></td><td className="py-1 text-right font-bold tabular-nums" style={{ color: '#7C3AED' }}>{f1(o.S.ot)} h</td><td className="py-1 pl-2 text-right tabular-nums">{i0(o.S.wage)}</td><td className="py-1 pl-2 text-right tabular-nums">{i0(o.S.otRs)}</td><td className="py-1 pl-2 text-right font-bold tabular-nums">{i0(o.S.rs)}</td></tr>))}</tbody></table></div>)}
         </section>
         <section className={card}>
           <b className="text-fs-14" style={{ color: NAVY }}>Most absent — people</b>

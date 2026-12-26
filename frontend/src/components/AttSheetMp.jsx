@@ -23,7 +23,7 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
   const [rules, setRules] = useState(null);
   const shifts = rules?.shifts?.length ? rules.shifts : SHIFT_SEED;
   const [data, setData] = useState(undefined);   // [{ month, att, persons }]
-  const [src, setSrc] = useState('rules');
+  const src = 'rules';   // 26-12-2026: one figure only, the punches by the shift rules
   const [ppl, setPpl] = useState(null);   // the people list: every person in its own department (26-12-2026)
   const months = useMemo(() => monthsOf(from, to), [from, to]);
   useEffect(() => {
@@ -82,9 +82,6 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
     <div className="mb-2 flex flex-wrap items-center gap-2">
       <b className="text-fs-15" style={{ color: NAVY }}>{isOt ? 'OT' : 'Absenteeism'} from the attendance sheet — every department</b>
       <span className="text-fs-12 text-slate-500">{M?.R ? `${dmy(M.from)} – ${dmy(M.to)} · ${i0(M.people)} people · ${M.WD} working days · ${src === 'rules' ? 'every punch by the shift rules' : 'the sheet\'s status / OT'}` : 'the C8 attendance sheet (Budget › Budget vs actual)'}</span>
-      {M?.hasP && <span className="ml-auto inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="From">
-        {[['rules', 'Punches × shift rules'], ['sheet', 'Sheet status / OT']].map(([k, l]) => <button key={k} type="button" aria-pressed={src === k} onClick={() => setSrc(k)} className="h-8 px-2.5 text-fs-12 font-bold" style={src === k ? { background: NAVY, color: '#fff' } : { background: '#fff', color: '#334155' }}>{l}</button>)}
-      </span>}
     </div>
   );
   if (!M) return <section className={card}>{head}<div className="p-2 text-fs-13 text-slate-500">Reading the attendance sheet…</div></section>;

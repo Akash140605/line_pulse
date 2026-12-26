@@ -5493,5 +5493,22 @@
     "t": "The same actual on Budget vs actual, Budget dashboard, People & punches, Attendance & people (cost, by department) and the OT page: all from the punches by the shift rules"
    }
   ]
+ },
+ {
+  "id": "r679",
+  "at": "2026-12-26 17:15",
+  "rel": "r679",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Wages ₹, OT ₹ and Total ₹ in their own columns on Budget dashboard (Most OT, By category) and People & punches"
+   },
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "One actual only: the punches by the shift rules. The switch Punches × shift rules / Sheet status is gone; the sheet's own figure stays as a check line"
+   }
+  ]
  }
 ]

@@ -35,9 +35,6 @@ export function useBdRange(month) {
   return [range, set];
 }
 
-/** Budget vs actual switched to "Sheet status / OT" in this browser */
-export const srcIsSheet = () => { try { return localStorage.getItem('bdAttSrc') === 'sheet'; } catch { return false; } };
-
 export function planFor(doc, month) {
   const ms = doc?.months || {};
   if (ms[month]) return ms[month];
@@ -74,8 +71,8 @@ export default function useBudgetAtt({ ranged = false, sheet = false } = {}) {  
   useEffect(reload, [month]); // eslint-disable-line react-hooks/exhaustive-deps
   const plan = useMemo(() => (doc ? planFor(doc, month) : null), [doc, month]);
   const personsAll = useMemo(() => (raw && people && plan ? placePersons(raw, people, plan, hrRates(rules, plan.pct)) : null), [raw, people, plan, rules]);
-  // 26-12-2026: the same actual on every budget page — the punches by the shift rules, unless Budget vs actual is set to the sheet's status
-  const RA = useMemo(() => (att && personsAll?.length && rules !== undefined && !sheet && !srcIsSheet() ? rulesAtt(att, personsAll, rules?.shifts?.length ? rules.shifts : SHIFT_SEED) : null), [att, personsAll, rules, sheet]);
+  // 26-12-2026: the same actual on every budget page — the punches by the shift rules
+  const RA = useMemo(() => (att && personsAll?.length && rules !== undefined && !sheet ? rulesAtt(att, personsAll, rules?.shifts?.length ? rules.shifts : SHIFT_SEED) : null), [att, personsAll, rules, sheet]);
   const personsR = RA ? RA.persons : personsAll;
   const [range0, setRange] = useBdRange(month); const range = ranged ? range0 : null;
   const persons = useMemo(() => cutPersons(personsR, range), [personsR, range]);

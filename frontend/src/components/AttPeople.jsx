@@ -40,8 +40,8 @@ function PunchCard({ p, S, dates, workSet, onClose }) {
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1" style={{ background: 'rgba(255,255,255,.15)' }}><X size={18} /></button>
         </div>
-        <div className="grid gap-2 px-4 py-3" style={{ gridTemplateColumns: 'repeat(6, minmax(0,1fr))' }}>
-          {[['Present days', f1(S.p), GREEN], ['Absent', f1(S.a), S.a ? RED : GREEN], ['Weekly off', i0(S.off), '#475569'], ['Punch missing', i0(S.mis), S.mis ? AMBER : GREEN], ['OT hours', f1(S.ot), NAVY], ['₹ (period)', i0(S.rs), NAVY]].map(([k, v, c]) => (
+        <div className="grid gap-2 px-4 py-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))' }}>
+          {[['Present days', f1(S.p), GREEN], ['Absent', f1(S.a), S.a ? RED : GREEN], ['Weekly off', i0(S.off), '#475569'], ['Punch missing', i0(S.mis), S.mis ? AMBER : GREEN], ['OT hours', f1(S.ot), NAVY], ['Wages ₹', i0(S.wage), NAVY], ['OT ₹', i0(S.otRs), NAVY], ['Wages + OT ₹', i0(S.rs), NAVY]].map(([k, v, c]) => (
             <div key={k} className="rounded-lg px-2 py-1.5 text-center" style={{ background: '#F7F9FC', border: '1px solid #E2E8F0' }}><div className="text-fs-10 font-bold uppercase text-slate-500">{k}</div><div className="text-fs-16 font-extrabold tabular-nums" style={{ color: c }}>{v}</div></div>))}
         </div>
         <div className="px-4 pb-4">
@@ -151,7 +151,7 @@ export function AttPeople({ month, draftPersons, R, plan }) {
               <span className="ml-auto flex flex-wrap gap-1.5 text-fs-11 font-bold">
                 <span className="rounded px-1.5 py-0.5" style={{ background: due && (aw / due) > 0.1 ? '#FEF3C7' : '#DCFCE7', color: due && (aw / due) > 0.1 ? AMBER : GREEN }}>absent {due ? ((aw / due) * 100).toFixed(1) : 0}%</span>
                 <span className="rounded px-1.5 py-0.5" style={{ background: '#EDE9FE', color: '#6D28D9' }}>OT {i0(ot)} h</span>
-                <span className="rounded px-1.5 py-0.5" style={{ background: '#E0E7FF', color: NAVY }}>₹{i0(rs)}</span>
+                <span className="rounded px-1.5 py-0.5" style={{ background: '#E0E7FF', color: NAVY }}>wages + OT ₹ {i0(rs)}</span>
               </span>
             </button>
             {on && (
@@ -160,7 +160,7 @@ export function AttPeople({ month, draftPersons, R, plan }) {
                   <thead><tr style={{ background: '#F1F5F9', color: '#475569' }}>
                     <th className="px-2 py-1 text-left font-bold" style={{ ...stick(0, 190, '#F1F5F9') }}>Name · code</th>
                     <th className="px-2 py-1 text-left font-bold" style={{ minWidth: 150 }}>Role · contractor</th>
-                    {['Present / due', 'Abs %', 'OT h', '₹'].map((h) => <th key={h} className="px-2 py-1 text-right font-bold" style={{ whiteSpace: 'nowrap' }}>{h}</th>)}
+                    {['Present / due', 'Abs %', 'OT h', 'Wages ₹', 'OT ₹', 'Total ₹'].map((h) => <th key={h} className="px-2 py-1 text-right font-bold" style={{ whiteSpace: 'nowrap' }}>{h}</th>)}
                     {dates.map((d) => { const w = workSet.has(d); return <th key={d} className="py-1 text-center font-bold" style={{ minWidth: 21, padding: '2px 1px', background: w ? '#F1F5F9' : '#E2E8F0', color: w ? '#334155' : '#94A3B8', lineHeight: 1.05 }}>{d.slice(8, 10)}<div style={{ fontSize: 9, fontWeight: 600 }}>{wd(d)[0]}</div></th>; })}
                   </tr></thead>
                   <tbody>
@@ -173,6 +173,7 @@ export function AttPeople({ month, draftPersons, R, plan }) {
                           <td className="px-2 py-1 text-right tabular-nums">{f1(o.S.p)} / {o.S.due}</td>
                           <td className="px-2 py-1 text-right tabular-nums"><span className="rounded px-1 font-bold" style={{ background: o.S.absPct > 20 ? '#FEE2E2' : o.S.absPct > 10 ? '#FEF3C7' : 'transparent', color: o.S.absPct > 20 ? RED : o.S.absPct > 10 ? AMBER : GREEN }}>{o.S.absPct.toFixed(0)}</span></td>
                           <td className="px-2 py-1 text-right tabular-nums" style={{ color: o.S.ot >= 40 ? '#6D28D9' : undefined, fontWeight: o.S.ot >= 40 ? 800 : 400 }}>{f1(o.S.ot)}</td>
+                          <td className="px-2 py-1 text-right tabular-nums">{i0(o.S.wage)}</td><td className="px-2 py-1 text-right tabular-nums">{i0(o.S.otRs)}</td>
                           <td className="px-2 py-1 text-right font-bold tabular-nums">{i0(o.S.rs)}</td>
                           {dates.map((d) => { const v = o.p.x[d]; const w = workSet.has(d); return <td key={d} className="text-center" style={{ padding: '2px 1px', background: w ? undefined : '#F1F5F9' }}><Chip size={18} muted={!w && v?.[4] !== 'P-P'} s={v?.[4]} title={v ? `${dmy(d)} ${wd(d)} · ${v[4]} · ${v[1] || '—'}–${v[2] || '—'} · ${v[3] || '0:00'} h · OT ${v[5] || 0}${w ? '' : ' · not a working day'}` : `${dmy(d)} not on rolls`} /></td>; })}
                         </tr>);

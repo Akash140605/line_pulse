@@ -100,8 +100,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
   useEffect(() => { onLast?.(att?.to || null); }, [att]); // eslint-disable-line react-hooks/exhaustive-deps
   // 21-12-2026 (plant: "rules … punch hai sb lga kr tb budget vs actual do, jo rules se ot change hoga"): the actual from every
   // person's punches by the shift rules (default), or from the sheet's own STATUS / OT columns
-  const [src, setSrc] = useState(() => { try { return localStorage.getItem('bdAttSrc') === 'sheet' ? 'sheet' : 'rules'; } catch { return 'rules'; } });
-  const pickSrc = (v) => { setSrc(v); try { localStorage.setItem('bdAttSrc', v); } catch { /* private mode */ } };
+  // 26-12-2026 (plant: "yeh do do kya hai"): one actual only — the punches by the shift rules; the sheet's own figure stays in the strip below
   const [savedP, setSavedP] = useState(null);
   const [rules, setRules] = useState(undefined);
   const shifts = rules?.shifts?.length ? rules.shifts : SHIFT_SEED;
@@ -114,7 +113,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
   const RA = useMemo(() => { if (!full || !persons?.length) return null; const x = rulesAtt(full, persons, shifts, range ? { range } : {}); return range ? { ...x, att: cutAtt({ ...x.att, workDays: placed.workDays }, range) } : x; }, [full, persons, shifts, range, placed]);
   const RS = useMemo(() => (shown && persons ? attVsBudget(placed || shown, plan) : null), [shown, plan, persons, placed]);
   const RR = useMemo(() => (RA ? attVsBudget({ ...RA.att, placed: true }, plan) : null), [RA, plan]);
-  const R = src === 'rules' && RR ? RR : RS;
+  const R = RR || RS;
   const [showCh, setShowCh] = useState(false);
 
   const pick = async (f) => {
@@ -170,9 +169,6 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
           <span className="text-fs-16 font-extrabold">Budget vs actual · attendance</span>
           {shown && <span className="rounded-md px-2 py-0.5 text-fs-12 font-bold" style={{ background: 'rgba(255,255,255,.16)' }}>{dmy(shown.from)} – {dmy(shown.to)} · {i0(shown.people)} people{t ? ` · ${t.workDays} working days` : ''}</span>}
           {draft && <span className="rounded-md px-2 py-0.5 text-fs-12 font-extrabold" style={{ background: '#FCD34D', color: '#78350F' }}>Not saved yet</span>}
-          {shown && <span className="inline-flex overflow-hidden rounded-lg" role="group" aria-label="Actual from" style={{ border: '1px solid rgba(255,255,255,.45)' }} data-testid="bd-att-src">
-            {[['rules', 'Punches × shift rules'], ['sheet', 'Sheet status / OT']].map(([k, l]) => <button key={k} type="button" aria-pressed={src === k} disabled={k === 'rules' && !RR} onClick={() => pickSrc(k)} className="h-8 px-2.5 text-fs-12 font-bold disabled:opacity-50" style={src === k && (k === 'sheet' || RR) ? { background: '#fff', color: NAVY } : { background: 'transparent', color: '#fff' }}>{l}{k === 'rules' && !RR ? (persons === null ? ' …' : ' (no punches)') : ''}</button>)}
-          </span>}
           <span className="ml-auto flex flex-wrap gap-1.5">
             {canUpload0 && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page: 'bdentry' } }))} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold" style={{ background: '#fff', color: NAVY }} data-testid="bd-att-go"><Upload size={14} /> Upload in Attendance & people</button>}
             {canUpload && !draft && <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold" style={{ background: '#fff', color: NAVY }}><Upload size={14} /> {shown ? 'Upload new sheet' : 'Upload attendance sheet'}</button>}
@@ -223,7 +219,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
           return (
             <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm" data-testid="bd-att-rules">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <b className="text-fs-15" style={{ color: NAVY }}>Shift rules vs the sheet</b>
+                <b className="text-fs-15" style={{ color: NAVY }}>Check: shift rules vs the sheet's own OT</b>
                 <span className="text-fs-13">OT <b>{i0(d.otSheet)} h</b> in the sheet → <b>{i0(d.otRules)} h</b> by the rules <b style={{ color: dOt > 0 ? RED : GREEN }}>({sign(dOt)}{f1(Math.abs(dOt))} h)</b></span>
                 <span className="text-fs-13">Actual <b>{lakh(RS.t.actualIn)}</b> → <b>{lakh(RR.t.actualIn)}</b> <b style={{ color: dRs > 0 ? RED : GREEN }}>({sign(dRs)}{lakh(Math.abs(dRs))})</b></span>
                 <span className="text-fs-13">Status as the sheet on <b>{d.days ? ((d.stSame / d.days) * 100).toFixed(1) : 0}%</b> of {i0(d.days)} person-days · <b>{i0(d.rows.length)}</b> days differ</span>
@@ -248,7 +244,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
             </section>
           );
         })()}
-        <BudgetSheetView R={R} plan={plan} month={shown.month || month} src={src === 'rules' && RR ? 'rules' : 'sheet'} />
+        <BudgetSheetView R={R} plan={plan} month={shown.month || month} src={RR ? 'rules' : 'sheet'} />
 
         <div className="flex flex-wrap gap-3">
           <section className={`${card} min-w-0`} style={{ flex: '2 1 560px' }}>

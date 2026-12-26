@@ -300,7 +300,7 @@ export const dayPay = (st) => (st === 'P-P' || st === 'MIS' ? 1 : st === 'P-A' |
 
 /** one person over the period: present, absent, off, MIS, OT h, hours, ₹ (with the budget's rate of the category) */
 export function personSum(p, plan, workDays) {
-  const o = { p: 0, a: 0, off: 0, mis: 0, ot: 0, hrs: 0, rs: 0, aW: 0 };
+  const o = { p: 0, a: 0, off: 0, mis: 0, ot: 0, hrs: 0, rs: 0, wage: 0, otRs: 0, aW: 0 };
   const WS = new Set(workDays || []);
   const depts = deptsOfGroup(`${p.d}|${p.s}`, plan);
   const c = p.rt || rateCol(p.cat, depts, plan);
@@ -310,7 +310,7 @@ export function personSum(p, plan, workDays) {
     const st = v[4]; const pay = dayPay(st);
     if (WS.has(d) && st !== 'OFF') o.aW += st === 'A-A' ? 1 : pay === 0.5 ? 0.5 : 0;
     o.p += pay; if (st === 'MIS') o.mis += 1; if (st === 'OFF') o.off += 1; else o.a += st === 'A-A' ? 1 : pay === 0.5 ? 0.5 : 0;
-    o.ot += n(v[5]); o.hrs += hrsOf(v[3]); o.rs += pay * dw + n(v[5]) * oh;
+    o.ot += n(v[5]); o.hrs += hrsOf(v[3]); o.wage += pay * dw; o.otRs += n(v[5]) * oh; o.rs += pay * dw + n(v[5]) * oh;
   }
   const due = (workDays || []).filter((d) => p.x[d] && p.x[d][4] !== 'OFF').length;
   o.due = due; o.absPct = due ? (o.aW / due) * 100 : 0; o.dayWage = dw; o.otHr = oh;

@@ -24,6 +24,11 @@ describe('the actual at the HR wage rules (26-12-2026)', () => {
     expect(X.persons.reduce((s, p) => s + personSum(p, plan, ['2026-12-01']).rs, 0)).toBeCloseTo(want, 4);
     expect(S.t.budget).toBeCloseTo(attVsBudget(attOfPersons(att, placePersons(persons, people, plan)), plan).t.budget, 6);   // the budget stays the sheet's
   });
+  it('one punch on an off day pays nothing', () => {
+    const p = [{ ...mk('1', 'Unskilled', 'UNSKILLED'), x: { '2026-12-01': ['G84', '08:50', '', '', 'OFF', 0] } }];
+    const X = rulesAtt(att, placePersons(p, people, plan, hrRates(null)));
+    expect(X.persons[0].x['2026-12-01'][4]).toBe('OFF'); expect(attVsBudget(X.att, plan).t.actual).toBe(0);
+  });
   it('saved wages, days and OT × are used', () => {
     const c = hrRates({ days: 26, otX: 1, wages: [{ cat: 'Unskilled', month: 10000 }] }, { pf: 0, esi: 0, scW: 0, scOt: 0 })('Unskilled', '');
     expect(c).toMatchObject({ wage: 10000, wDiv: 26, otRate: 10000, otX: 1 });

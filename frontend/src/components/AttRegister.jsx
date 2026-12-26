@@ -7,9 +7,11 @@ import { parseMuster, unpackPersons } from '../utils/attendance';
 import { misPersons } from '../utils/mis';
 import useMis from './useMis';
 import { hrRates, rulesPersons } from '../utils/shiftRules';
+import { monthLabel } from '../utils/budget';
 import { planFor } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
 import { autoPlace, STATUSES, ST_LABEL, ST_SHORT, mergeDays, setCell, packRegister, dayRegister, monthByDept, SHIFT_HRS } from '../utils/attRegister';
+import { i0 as nf0, f1 as nf1, dmy } from '../utils/fmt';
 
 /**
  * Attendance register (25-12-2026, plant: "jahan hm attendence sheet or daily ka attendence register manage krenge for costing
@@ -25,9 +27,6 @@ const th = 'border-b-2 border-slate-300 bg-slate-100 px-2 py-2 text-left text-fs
 const btn = 'inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-fs-13 font-bold';
 const NAVY = '#1F3864';
 const ST_COL = { 'P-P': ['#DCFCE7', '#166534'], 'P-A': ['#FEF3C7', '#92400E'], 'A-P': ['#FEF3C7', '#92400E'], MIS: ['#DBEAFE', '#1E40AF'], 'A-A': ['#FEE2E2', '#991B1B'], OFF: ['#F1F5F9', '#475569'] };
-const nf0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
-const nf1 = (v) => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 });
-const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : '');
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const wd = (d) => WD[new Date(`${d}T00:00:00`).getDay()];
 const daysOfMonth = (m, upto) => { const out = []; const [y, mo] = m.split('-').map(Number); const last = new Date(y, mo, 0).getDate(); for (let i = 1; i <= last; i += 1) { const d = `${m}-${String(i).padStart(2, '0')}`; if (!upto || d <= upto) out.push(d); } return out; };
@@ -192,7 +191,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
       <section className={`${card} flex flex-wrap items-end gap-2`}>
         <div className="mr-auto"><b className="text-fs-15" style={{ color: NAVY }}>Attendance register</b>
           <div className="text-fs-12 text-slate-500" style={{ textTransform: 'none' }}>Upload the attendance sheet, correct a day by hand — normal hours, OT and the cost of every department follow.</div></div>
-        <label className="text-fs-11 font-bold uppercase text-slate-500">Month<select value={month} onChange={(e) => pickMonth(e.target.value)} className={`${inp} block`} data-testid="ar-month">{[...new Set([month, today.slice(0, 7), ...months])].sort().reverse().map((m) => <option key={m}>{m}</option>)}</select></label>
+        <label className="text-fs-11 font-bold uppercase text-slate-500">Month<select value={month} onChange={(e) => pickMonth(e.target.value)} className={`${inp} block`} data-testid="ar-month">{[...new Set([month, today.slice(0, 7), ...months])].sort().reverse().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select></label>
         <button type="button" onClick={() => upload('day')} className={`${btn} border-transparent text-white`} style={{ background: NAVY }} data-testid="ar-up-day"><FileUp size={14} /> Upload day sheet</button>
         <button type="button" onClick={() => upload('month')} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ar-up-month"><FileUp size={14} /> Upload month sheet</button>
         <button type="button" onClick={excel} disabled={!persons.length} data-lp-xl="keep" className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800 disabled:opacity-50`} data-testid="ar-xl"><Download size={14} /> Export</button>
@@ -378,7 +377,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
           </div>
           <div className="overflow-auto" style={{ maxHeight: '65vh' }}><table className="border-collapse text-fs-12" data-testid="ar-grid">
             <thead><tr><th className={th} style={{ position: 'sticky', left: 0, top: 0, zIndex: 3 }}>Person</th>
-              {dataDays.map((d) => <th key={d} className={`${th} text-center`} style={{ position: 'sticky', top: 0, zIndex: 2, padding: '4px 2px', minWidth: 30, color: wd(d) === 'Sun' ? '#991B1B' : undefined }}>{d.slice(8)}<div className="text-fs-10 font-semibold">{wd(d).slice(0, 2)}</div></th>)}
+              {dataDays.map((d) => <th key={d} data-off={wd(d) === 'Sun' ? '' : undefined} className={`${th} text-center`} style={{ position: 'sticky', top: 0, zIndex: 2, padding: '4px 2px', minWidth: 30, color: wd(d) === 'Sun' ? '#991B1B' : undefined }}>{d.slice(8)}<div className="text-fs-10 font-semibold">{wd(d).slice(0, 2)}</div></th>)}
               {['P', 'A', 'OT h'].map((h) => <th key={h} className={`${th} text-right`} style={{ position: 'sticky', top: 0, zIndex: 2 }}>{h}</th>)}</tr></thead>
             <tbody>{persons.filter((p) => (!fd || (people[p.c]?.bd || '-') === fd) && match(p.c, p.n)).slice(0, 400).map((p) => { let P = 0, A = 0, O = 0; return (
               <tr key={p.c} className="border-b border-slate-100">
@@ -405,7 +404,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
           {(() => { const fmt = metric === 'total' || metric === 'pres' ? (v) => (metric === 'total' && noRs ? '—' : nf0(v)) : nf1; return (
             <div className="overflow-auto" style={{ maxHeight: '65vh' }}><table className="border-collapse text-fs-12" data-testid="ar-dept">
               <thead><tr><th className={th} style={{ position: 'sticky', left: 0, top: 0, zIndex: 3 }}>Department</th>
-                {dataDays.map((d) => <th key={d} className={`${th} text-right`} style={{ position: 'sticky', top: 0, zIndex: 2, color: wd(d) === 'Sun' ? '#991B1B' : undefined }}>{d.slice(8)}</th>)}
+                {dataDays.map((d) => <th key={d} data-off={wd(d) === 'Sun' ? '' : undefined} className={`${th} text-right`} style={{ position: 'sticky', top: 0, zIndex: 2, color: wd(d) === 'Sun' ? '#991B1B' : undefined }}>{d.slice(8)}</th>)}
                 <th className={`${th} text-right`} style={{ position: 'sticky', top: 0, zIndex: 2 }}>Month</th></tr></thead>
               <tbody>{[...MD.depts.entries()].sort((a, b) => ix(a[0]) - ix(b[0])).map(([bd, o]) => (
                 <tr key={bd || '-'} className={`border-b border-slate-100 hover:bg-slate-50 ${bd ? '' : 'text-red-700'}`}>

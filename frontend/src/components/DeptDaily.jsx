@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRightLeft, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Search, Undo2, Users } from 'lucide-react';
+import DateInput from './DateInput';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { ST_LABEL } from '../utils/attRegister';
@@ -54,7 +55,7 @@ export default function DeptDaily({ mine, depts }) {
         <div className="mr-auto"><b className="flex items-center gap-2 text-fs-16" style={{ color: NAVY }}><Users size={18} /> My department</b><span className="lp-nopill text-fs-12 text-slate-500">{my.map((d) => d.name).join(' · ') || 'department'}</span></div>
         <span className="flex items-center gap-1">
           <button type="button" onClick={() => setDate(addDay(date, -1))} className="grid h-9 w-9 place-items-center rounded-md border border-slate-300 bg-white" aria-label="Day before"><ChevronLeft size={16} /></button>
-          <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className={inp} aria-label="Day" data-testid="dd-date" />
+          <DateInput value={date} max={today} onChange={setDate} label="Day" className={inp} testid="dd-date" width={136} />
           <button type="button" disabled={date >= today} onClick={() => setDate(addDay(date, 1))} className="grid h-9 w-9 place-items-center rounded-md border border-slate-300 bg-white disabled:opacity-40" aria-label="Day after"><ChevronRight size={16} /></button></span>
         {my.length > 1 && <select value={dept} onChange={(e) => setDept(e.target.value)} className={inp} aria-label="Department" data-testid="dd-dept"><option value="">All my departments</option>{my.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>}
         <div className="flex w-full gap-1.5 border-t border-slate-100 pt-2" role="tablist">{[['day', <CalendarDays size={14} key="i" />, 'Day'], ['moves', <ArrowRightLeft size={14} key="i" />, 'Transfers']].map(([k, ic, l]) => (

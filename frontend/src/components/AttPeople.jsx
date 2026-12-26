@@ -4,6 +4,7 @@ import { Search, X } from 'lucide-react';
 import { api } from '../api';
 import { openPage } from './useBudgetAtt';
 import { unpackPersons, personSum, dayPay } from '../utils/attendance';
+import { i0, f1, dm as dmy, wd2 as wd } from '../utils/fmt';
 
 /**
  * Attendance — people and punches (19-12-2026, plant: "micro detail punch tk dekhna … kon se department me kon sa banda"):
@@ -12,10 +13,6 @@ import { unpackPersons, personSum, dayPay } from '../utils/attendance';
  * the month's uploads (AttRevisions): who joined, left, changed department, which punches changed.
  */
 const NAVY = '#1F3864', RED = '#B91C1C', GREEN = '#15803D', AMBER = '#B45309';
-const i0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
-const f1 = (v) => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 });
-const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}` : '');
-const wd = (d) => ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][new Date(`${d}T00:00:00`).getDay()];
 /** status → [short, bg, fg, name] */
 export const ST = {
   'P-P': ['P', '#DCFCE7', '#166534', 'Present'], MIS: ['M', '#FEF3C7', '#92400E', 'Punch missing'], 'P-A': ['½', '#FEF9C3', '#854D0E', 'Half day'], 'A-P': ['½', '#FEF9C3', '#854D0E', 'Half day'],
@@ -67,7 +64,7 @@ function PunchCard({ p, S, dates, workSet, onClose }) {
               })}
             </tbody>
           </table>
-          <div className="mt-2 text-fs-11 text-slate-500">₹ a day = pay of the day (P-P 1, half day ½, MIS 1) × day wage ₹{i0(S.dayWage)} ({p.cat}) + OT h × ₹{f1(S.otHr)} an OT hour · amber hours = present, less than 8 h · grey row = not a working day</div>
+          <div className="mt-2 text-fs-11 text-slate-500">₹ a day = pay of the day (P-P 1, half day ½, MIS 1) × day wage ₹ {i0(S.dayWage)} ({p.cat}) + OT h × ₹ {f1(S.otHr)} an OT hour · amber hours = present, less than 8 h · grey row = not a working day</div>
         </div>
       </div>
     </div>, document.body
@@ -161,7 +158,7 @@ export function AttPeople({ month, draftPersons, R, plan }) {
                     <th className="px-2 py-1 text-left font-bold" style={{ ...stick(0, 190, '#F1F5F9') }}>Name · code</th>
                     <th className="px-2 py-1 text-left font-bold" style={{ minWidth: 150 }}>Role · contractor</th>
                     {['Present / due', 'Abs %', 'OT h', 'Wages ₹', 'OT ₹', 'Total ₹'].map((h) => <th key={h} className="px-2 py-1 text-right font-bold" style={{ whiteSpace: 'nowrap' }}>{h}</th>)}
-                    {dates.map((d) => { const w = workSet.has(d); return <th key={d} className="py-1 text-center font-bold" style={{ minWidth: 21, padding: '2px 1px', background: w ? '#F1F5F9' : '#E2E8F0', color: w ? '#334155' : '#94A3B8', lineHeight: 1.05 }}>{d.slice(8, 10)}<div style={{ fontSize: 9, fontWeight: 600 }}>{wd(d)[0]}</div></th>; })}
+                    {dates.map((d) => { const w = workSet.has(d); return <th key={d} data-off={w ? undefined : ''} className="py-1 text-center font-bold" style={{ minWidth: 21, padding: '2px 1px', background: w ? '#F1F5F9' : '#E2E8F0', color: w ? '#334155' : '#94A3B8', lineHeight: 1.05 }}>{d.slice(8, 10)}<div style={{ fontSize: 9, fontWeight: 600 }}>{wd(d)[0]}</div></th>; })}
                   </tr></thead>
                   <tbody>
                     {[...g.list].sort(cmp).map((o, i) => {

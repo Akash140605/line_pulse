@@ -23,13 +23,15 @@ import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
  * wage rate), every model's Std ₹/unit by the Model master cycle and Actual ₹/unit by its scans, and plan (Assembly plan)
  * against actual — qty and ₹. utils/modelCost.js does the sums.
  */
+import { dmy } from '../utils/fmt';
+import DateInput from '../components/DateInput';
+import { monthLabel } from '../utils/budget';
 const NAVY = '#1F3864', RED = '#B91C1C', GREEN = '#15803D', AMBER = '#B45309';
 const i0 = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : Math.round(Number(v)).toLocaleString('en-IN'));
 const r2 = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const r1 = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(1));
-const lk = (v) => (v == null ? '—' : `₹${i0(v)}`);
+const lk = (v) => (v == null ? '—' : `₹ ${i0(v)}`);
 const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '');
-const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : '');
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
 const th = 'px-2 py-2 text-fs-12 font-bold whitespace-nowrap';
 const daysOf = (a, b) => { const out = []; for (let d = a; d <= b && out.length < 62; d = addDays(d, 1)) out.push(d); return out; };
@@ -64,11 +66,11 @@ function DayCost({ daily, height = 280 }) {
           const over = d.stdMade > 0 && d.actStd > d.stdMade;
           return (
             <g key={d.date}>
-              <title>{`${dmy(d.date)} ${wd(d.date)}${ran ? ` · made ${i0(d.qty)}${d.planQty ? ` of plan ${i0(d.planQty)}` : ''} · line cost ₹${i0(d.lineCost)} · on models ₹${i0(d.actCost)} · std of made ₹${i0(d.stdMade)} · idle ₹${i0(d.idle)}${d.qty ? ` · ₹${r2(d.lineCost / d.qty)} a unit` : ''}` : ' · line did not run'}`}</title>
+              <title>{`${dmy(d.date)} ${wd(d.date)}${ran ? ` · made ${i0(d.qty)}${d.planQty ? ` of plan ${i0(d.planQty)}` : ''} · line cost ₹ ${i0(d.lineCost)} · on models ₹ ${i0(d.actCost)} · std of made ₹ ${i0(d.stdMade)} · idle ₹ ${i0(d.idle)}${d.qty ? ` · ₹ ${r2(d.lineCost / d.qty)} a unit` : ''}` : ' · line did not run'}`}</title>
               <rect x={x} y={y(d.lineCost)} width={bw} height={Math.max(0, H - P.b - y(d.lineCost))} rx="4" fill="#E2E8F0" />
               <rect x={x + bw * 0.18} y={y(d.actCost)} width={bw * 0.64} height={Math.max(0, H - P.b - y(d.actCost))} rx="3" fill={over ? RED : GREEN} />
               {d.stdMade > 0 && <line x1={x + 2} x2={x + bw - 2} y1={y(d.stdMade)} y2={y(d.stdMade)} stroke={NAVY} strokeWidth="3" />}
-              {d.qty > 0 && step >= 30 && <text x={x + bw / 2} y={y(Math.max(d.lineCost, d.actCost)) - 5} textAnchor="middle" fontSize={fs - 1} fontWeight="800" fill="#1F2937">₹{(d.lineCost / d.qty).toFixed(1)}</text>}
+              {d.qty > 0 && step >= 30 && <text x={x + bw / 2} y={y(Math.max(d.lineCost, d.actCost)) - 5} textAnchor="middle" fontSize={fs - 1} fontWeight="800" fill="#1F2937">₹ {(d.lineCost / d.qty).toFixed(1)}</text>}
               <text x={x + bw / 2} y={H - P.b + 16} textAnchor="middle" fontSize={fs + 1} fontWeight="800" fill={ran ? '#1F2937' : '#94A3B8'}>{d.date.slice(8, 10)}</text>
               <text x={x + bw / 2} y={H - P.b + 30} textAnchor="middle" fontSize={fs - 1} fill={ran ? '#64748B' : '#94A3B8'}>{wd(d.date)}</text>
             </g>
@@ -203,8 +205,8 @@ export default function BudgetModelPage() {
           {[['yest', 'Yesterday'], ['today', 'Today'], ['month', 'This month'], ['range', 'Range']].map(([k, l]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)} className="h-10 px-3 text-fs-13 font-bold" style={mode === k ? { background: NAVY, color: '#fff' } : { background: '#fff', color: '#334155' }}>{l}</button>)}
         </span>
         {mode === 'range' && <>
-          <input type="date" value={rng.start} max={rng.end} onChange={(e) => setRng((r) => ({ ...r, start: e.target.value || r.start }))} className="h-10 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="From" />
-          <input type="date" value={rng.end} min={rng.start} max={today} onChange={(e) => setRng((r) => ({ ...r, end: e.target.value || r.end }))} className="h-10 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="To" />
+          <DateInput value={rng.start} max={rng.end} onChange={(v) => setRng((r) => ({ ...r, start: v }))} label="From" />
+          <DateInput value={rng.end} min={rng.start} max={today} onChange={(v) => setRng((r) => ({ ...r, end: v }))} label="To" />
         </>}
         <span className="inline-flex overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Line">
           {[['all', 'All lines'], ...ALL.map((l) => [String(l), `Line ${l}`])].map(([k, l]) => <button key={k} type="button" aria-pressed={lineF === k} onClick={() => setLineF(k)} className="h-10 px-3 text-fs-13 font-bold" style={lineF === k ? { background: NAVY, color: '#fff' } : { background: '#fff', color: '#334155' }}>{l}</button>)}
@@ -221,30 +223,30 @@ export default function BudgetModelPage() {
       {!C ? <div className={`${card} p-6 text-center text-fs-14 text-slate-500`}>{D.err ? `Line data: ${D.err}` : 'Reading the lines, the Assembly plan and the Model master…'}</div> : (<>
         <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 185px), 1fr))' }}>
           <Tile label="Plan qty / actual" value={`${i0(T.planQty)} / ${i0(T.qty)}`} sub={T.planQty ? `${((T.qty / T.planQty) * 100).toFixed(1)}% of the plan` : 'no Assembly plan in the period'} color={T.planQty && T.qty < T.planQty ? AMBER : GREEN} />
-          <Tile label="Plan cost (std)" value={lk(T.planCost)} sub={T.planU ? `₹${r2(T.planU)} a unit` : '—'} />
-          <Tile label="Std cost of made" value={lk(T.stdMade)} sub={T.stdU ? `₹${r2(T.stdU)} a unit (master CT)` : '—'} />
-          <Tile label="Actual cost (run)" value={lk(T.actCost)} sub={T.actU ? `₹${r2(T.actU)} a unit (actual cycle)` : '—'} color={T.variance > 0 ? RED : GREEN} />
+          <Tile label="Plan cost (std)" value={lk(T.planCost)} sub={T.planU ? `₹ ${r2(T.planU)} a unit` : '—'} />
+          <Tile label="Std cost of made" value={lk(T.stdMade)} sub={T.stdU ? `₹ ${r2(T.stdU)} a unit (master CT)` : '—'} />
+          <Tile label="Actual cost (run)" value={lk(T.actCost)} sub={T.actU ? `₹ ${r2(T.actU)} a unit (actual cycle)` : '—'} color={T.variance > 0 ? RED : GREEN} />
           <Tile label={T.variance > 0 ? 'Over std' : 'Under std'} value={T.stdMade ? `${sign(T.variance)}${lk(Math.abs(T.variance))}` : '—'} sub={T.stdMade ? `${sign(T.variance)}${Math.abs((T.variance / T.stdMade) * 100).toFixed(1)}% of the std cost${T.noStd ? ` · ${T.noStd} models without a master CT left out` : ''}` : (!T.qty ? 'nothing made in the period' : T.noStd >= shown.length ? 'no model made has a master cycle time' : 'no ₹ an hour for these lines yet')} color={!T.stdMade ? '#94A3B8' : T.variance > 0 ? RED : GREEN} />
           <Tile label="Idle / loss cost" value={lk(idle)} sub={lineCost ? `${((idle / lineCost) * 100).toFixed(0)}% of the line cost ${lk(lineCost)}` : '—'} color={idle > 0 ? AMBER : GREEN} />
         </div>
 
         <section className={card}>
-          <div className="mb-2 flex flex-wrap items-baseline gap-2"><b className="text-fs-16" style={{ color: NAVY }}>Line (machine) cost an hour</b><span className="text-fs-12 text-slate-500">budget plan {C.bplanMonth}: the line's own department{base === 'sup' ? ' + its support departments' : ''}; a line without one = manpower × budget ₹ of a line person · paid hours = the shift less breaks</span></div>
+          <div className="mb-2 flex flex-wrap items-baseline gap-2"><b className="text-fs-16" style={{ color: NAVY }}>Line (machine) cost an hour</b><span className="text-fs-12 text-slate-500">budget plan {C.bplanMonth ? monthLabel(C.bplanMonth) : ''}: the line's own department{base === 'sup' ? ' + its support departments' : ''}; a line without one = manpower × budget ₹ of a line person · paid hours = the shift less breaks</span></div>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse" data-testid="bdmodel-lines">
               <thead><tr style={{ background: NAVY }}>{['Line', '₹ an hour', 'Source', 'Paid h', 'Run h on models', 'Line cost', 'On models', 'Idle / loss', 'Pieces', 'Full ₹ / unit'].map((h, k) => <th key={h} className={`${th} ${k > 2 ? 'text-right' : 'text-left'}`} style={{ color: '#fff', background: NAVY }}>{h}</th>)}</tr></thead>
               <tbody>{LR.map((l, i) => (
                 <tr key={l.line} style={{ background: i % 2 ? '#FAFBFC' : '#fff', borderTop: '1px solid #EEF2F7', opacity: !l.paidH && !l.qty ? 0.6 : 1 }} title={l.supNames?.length && base === 'sup' ? `Support: ${l.supNames.join(', ')}` : undefined}>
                   <td className="px-2 py-2"><span className="rounded-full px-2.5 py-0.5 text-fs-13 font-extrabold text-white" style={{ background: NAVY }}>Line {l.line}</span></td>
-                  <td className="px-2 py-2 text-fs-16 font-extrabold tabular-nums" style={{ color: NAVY }}>₹{r2(l.rate)}</td>
-                  <td className="px-2 py-2 text-fs-12 text-slate-600">{l.src}{l.support > 0 ? <div className="text-fs-11 text-slate-500">people ₹{r2(l.direct)} + support ₹{r2(l.support)} an hour</div> : null}{!l.paidH && !l.qty ? <div className="text-fs-11 font-bold text-slate-500">did not run in the period</div> : null}{!l.rate ? <div className="text-fs-11 font-bold" style={{ color: AMBER }}>write the Morning entry manpower or the std manpower</div> : null}</td>
+                  <td className="px-2 py-2 text-fs-16 font-extrabold tabular-nums" style={{ color: NAVY }}>₹ {r2(l.rate)}</td>
+                  <td className="px-2 py-2 text-fs-12 text-slate-600">{l.src}{l.support > 0 ? <div className="text-fs-11 text-slate-500">people ₹ {r2(l.direct)} + support ₹ {r2(l.support)} an hour</div> : null}{!l.paidH && !l.qty ? <div className="text-fs-11 font-bold text-slate-500">did not run in the period</div> : null}{!l.rate ? <div className="text-fs-11 font-bold" style={{ color: AMBER }}>write the Morning entry manpower or the std manpower</div> : null}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{r1(l.paidH)}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{r1(l.runH)}</td>
                   <td className="px-2 py-2 text-right font-bold tabular-nums">{lk(l.lineCost)}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{lk(l.onModels)}</td>
                   <td className="px-2 py-2 text-right font-bold tabular-nums" style={{ color: l.idleCost > 0 ? AMBER : GREEN }}>{lk(l.idleCost)}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{i0(l.qty)}</td>
-                  <td className="px-2 py-2 text-right text-fs-15 font-extrabold tabular-nums">{l.fullU ? `₹${r2(l.fullU)}` : '—'}</td>
+                  <td className="px-2 py-2 text-right text-fs-15 font-extrabold tabular-nums">{l.fullU ? `₹ ${r2(l.fullU)}` : '—'}</td>
                 </tr>))}</tbody>
             </table>
           </div>
@@ -285,7 +287,7 @@ export default function BudgetModelPage() {
                     <td className="px-2 py-1.5 text-right tabular-nums">{i0(c.planCost)}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{i0(c.stdMade)}</td>
                     <td className="px-2 py-1.5 text-right font-bold tabular-nums">{i0(c.actCost)}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{c.qty ? `₹${r2(c.actCost / c.qty)}` : '—'}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{c.qty ? `₹ ${r2(c.actCost / c.qty)}` : '—'}</td>
                     <td className="px-2 py-1.5 text-right font-extrabold tabular-nums" style={{ color: c.variance > 0.5 ? RED : GREEN }}>{sign(c.variance)}{i0(Math.abs(c.variance))}</td>
                   </tr>); })}</tbody>
               </table>
@@ -322,8 +324,8 @@ export default function BudgetModelPage() {
                       <td className="px-2 py-1.5 text-right tabular-nums">{r.planQty ? i0(r.planQty) : '—'}</td>
                       <td className="px-2 py-1.5 text-right font-bold tabular-nums">{r.qty ? i0(r.qty) : '—'}</td>
                       <td className="px-2 py-1.5 text-right tabular-nums" style={{ color: !r.planQty ? '#94A3B8' : r.qtyGap < 0 ? RED : GREEN, fontWeight: 700 }}>{r.planQty ? `${sign(r.qtyGap)}${i0(Math.abs(r.qtyGap))}` : 'not planned'}</td>
-                      <td className="px-2 py-1.5 text-right tabular-nums">{r.stdU != null ? `₹${r2(r.stdU)}` : '—'}</td>
-                      <td className="px-2 py-1.5 text-right font-bold tabular-nums" style={{ color: r.actU == null ? '#94A3B8' : r.stdU != null && r.actU > r.stdU ? RED : GREEN }}>{r.actU != null ? `₹${r2(r.actU)}` : '—'}</td>
+                      <td className="px-2 py-1.5 text-right tabular-nums">{r.stdU != null ? `₹ ${r2(r.stdU)}` : '—'}</td>
+                      <td className="px-2 py-1.5 text-right font-bold tabular-nums" style={{ color: r.actU == null ? '#94A3B8' : r.stdU != null && r.actU > r.stdU ? RED : GREEN }}>{r.actU != null ? `₹ ${r2(r.actU)}` : '—'}</td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{i0(r.planCost)}</td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{i0(r.stdMade)}</td>
                       <td className="px-2 py-1.5 text-right font-bold tabular-nums">{i0(r.actCost)}</td>
@@ -335,8 +337,8 @@ export default function BudgetModelPage() {
                   <td className="px-2 py-2 text-right font-extrabold tabular-nums">{i0(T.planQty)}</td>
                   <td className="px-2 py-2 text-right font-extrabold tabular-nums">{i0(T.qty)}</td>
                   <td className="px-2 py-2 text-right font-extrabold tabular-nums" style={{ color: T.qty < T.planQty ? RED : GREEN }}>{T.planQty ? `${sign(T.qty - T.planQty)}${i0(Math.abs(T.qty - T.planQty))}` : '—'}</td>
-                  <td className="px-2 py-2 text-right font-bold tabular-nums">{T.stdU ? `₹${r2(T.stdU)}` : '—'}</td>
-                  <td className="px-2 py-2 text-right font-bold tabular-nums">{T.actU ? `₹${r2(T.actU)}` : '—'}</td>
+                  <td className="px-2 py-2 text-right font-bold tabular-nums">{T.stdU ? `₹ ${r2(T.stdU)}` : '—'}</td>
+                  <td className="px-2 py-2 text-right font-bold tabular-nums">{T.actU ? `₹ ${r2(T.actU)}` : '—'}</td>
                   <td className="px-2 py-2 text-right font-extrabold tabular-nums">{i0(T.planCost)}</td>
                   <td className="px-2 py-2 text-right font-extrabold tabular-nums">{i0(T.stdMade)}</td>
                   <td className="px-2 py-2 text-right font-extrabold tabular-nums">{i0(T.actCost)}</td>
@@ -348,7 +350,7 @@ export default function BudgetModelPage() {
           <details className="mt-2 text-fs-12 text-slate-600">
             <summary className="cursor-pointer font-bold" style={{ color: NAVY }}>How it is worked out</summary>
             <div className="mt-1 flex flex-col gap-0.5">
-              <span>Line ₹ an hour: the line's own department in the budget plan (Line-1, Line-2 …) = Σ people × wage ÷ days ÷ working hours; “+ Support depts” adds the departments that work for that line only (Sub Assy, Logistics, Store, QA of Line-N). A line without its own department = its manpower (Morning entry average, else the plant's std manpower) × ₹ an hour of a line person in the budget (Σ Line-N wages ÷ people), else ₹{wageHr}.</span>
+              <span>Line ₹ an hour: the line's own department in the budget plan (Line-1, Line-2 …) = Σ people × wage ÷ days ÷ working hours; “+ Support depts” adds the departments that work for that line only (Sub Assy, Logistics, Store, QA of Line-N). A line without its own department = its manpower (Morning entry average, else the plant's std manpower) × ₹ an hour of a line person in the budget (Σ Line-N wages ÷ people), else ₹ {wageHr}.</span>
               <span>Std ₹/unit = ₹/h × Model master cycle time ÷ 3600. Actual ₹/unit = ₹/h × actual cycle time (as Plant Efficiency) ÷ 3600. Plan cost = Assembly plan qty × Std ₹/unit. Std cost of made = actual qty × Std ₹/unit. Actual cost = actual qty × Actual ₹/unit. Over / under = Actual cost − Std cost of made.</span>
               <span>Line cost = paid hours × ₹/h; the part not spent on models is the idle / loss cost; Full ₹/unit = line cost ÷ pieces made.</span>
             </div>

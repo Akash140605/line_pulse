@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Copy, Download, IndianRupee, Plus, Save, Trash2, Users } from 'lucide-react';
 import { api } from '../api';
+import BudgetHead from '../components/BudgetHead';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { BUDGET_SEED, budgetCalc, budgetSheets, deptCalc, monthLabel, newDept, nextMonth, rupee, lakh, salaryRow } from '../utils/budget';
+import { i0 } from '../utils/fmt';
 
 /**
  * Budget & Expenses (16-12-2026, plant: "Budget Expenses Nov26 Revised.xlsx yeh dal do … sb department ka ek tab bna kr sb
@@ -18,7 +20,6 @@ const td = 'border border-slate-200 px-1.5 py-1 text-fs-13';
 const lbl = 'block text-fs-11 font-bold uppercase text-slate-500';
 const inp = 'h-9 w-full rounded-md border border-slate-300 px-2 text-fs-13';
 const cell = 'h-8 w-full min-w-[64px] rounded border border-slate-300 px-1.5 text-right text-fs-13 tabular-nums';
-const i0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const TABS = [['depts', 'Departments'], ['loading', 'Loading plan'], ['salary', 'Salary rates'], ['month', 'Month settings']];
 
@@ -87,6 +88,7 @@ export default function BudgetPage() {
 
   return (
     <div className="flex flex-col gap-3 p-2" data-testid="budget">
+      <BudgetHead page="budget" />
       <div className={`${card} flex flex-wrap items-end gap-2`}>
         <div className="mr-auto min-w-0">
           <div className="flex items-center gap-2 text-fs-16 font-extrabold" style={{ color: '#1F3864' }}><IndianRupee size={18} /> Budget &amp; Expenses</div>

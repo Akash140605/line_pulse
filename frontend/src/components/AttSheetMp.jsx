@@ -5,6 +5,7 @@ import { misPersons } from '../utils/mis';
 import { misOf } from './useMis';
 import { planFor } from './useBudgetAtt';
 import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
+import { i0, f1, dm as dmy, rs0 as rs } from '../utils/fmt';
 
 /**
  * Manpower pages from the attendance sheet (22-12-2026, plant: "manpower wale page bhi sahi kr do"): OT and absenteeism of
@@ -12,11 +13,7 @@ import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
  * the budget sheet. mode 'ot' | 'absent'; from / to: the report period (days of the stored sheets in it).
  */
 const NAVY = '#1F3864', RED = '#B91C1C', GREEN = '#15803D', AMBER = '#B45309';
-const i0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
-const f1 = (v) => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const pc = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v.toFixed(1)}%`);
-const rs = (v) => `₹ ${Math.round(Number(v) || 0).toLocaleString('en-IN')}`;
-const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}` : '');
 const monthsOf = (a, b) => { const out = []; let [y, m] = a.slice(0, 7).split('-').map(Number); const [Y, M] = b.slice(0, 7).split('-').map(Number); while ((y < Y || (y === Y && m <= M)) && out.length < 24) { out.push(`${y}-${String(m).padStart(2, '0')}`); m += 1; if (m > 12) { m = 1; y += 1; } } return out; };
 
 export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {

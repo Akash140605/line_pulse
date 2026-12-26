@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ArrowRightLeft, Check, CheckCircle2, MessageSquareWarning, Search, ShieldCheck, Undo2, X } from 'lucide-react';
+import DateInput from './DateInput';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { checksOf } from '../utils/deptDaily';
 import Popup, { ConfirmPopup } from './Popup';
+import { dmy } from '../utils/fmt';
 
 /** 26-12-2026 — the department flow: transfer requests, days checked by the departments, departments of the logins */
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
@@ -11,7 +13,6 @@ const inp = 'h-9 rounded-md border border-slate-300 px-2 text-fs-13';
 const th = 'border-b-2 border-slate-300 bg-slate-100 px-2 py-2 text-left text-fs-12 font-extrabold text-slate-700 whitespace-nowrap';
 const btn = 'inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-fs-13 font-bold';
 const NAVY = '#1F3864';
-const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : '');
 const back31 = (t) => { const x = new Date(`${t}T00:00:00`); x.setDate(x.getDate() - 31); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const ST = { wait: ['Waiting', '#FEF3C7', '#92400E'], done: ['Received', '#DCFCE7', '#166534'], no: ['Refused', '#FEE2E2', '#991B1B'], off: ['Taken back', '#F1F5F9', '#475569'] };
 
@@ -36,7 +37,7 @@ export function TransferAsk({ people, depts, mine = null, to0 = '', onDone, onCl
         <label className="mb-2 block"><span className="block text-fs-11 font-bold uppercase text-slate-500">From {from.map((b) => name[b] || 'not placed').join(', ')} → to *</span>
           <select value={to} onChange={(e) => setTo(e.target.value)} className={`${inp} w-full`} data-testid="df-to"><option value="">— choose department —</option>{depts.filter((d) => from.length > 1 || d.id !== from[0]).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
         <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
-          <label><span className="block text-fs-11 font-bold uppercase text-slate-500">From date</span><input type="date" value={date} max={today} min={back31(today)} onChange={(e) => e.target.value && setDate(e.target.value)} className={`${inp} w-full`} /></label>
+          <label><span className="block text-fs-11 font-bold uppercase text-slate-500">From date</span><DateInput value={date} max={today} min={back31(today)} onChange={setDate} label="From date" className={`${inp} w-full`} width="100%" /></label>
           <label><span className="block text-fs-11 font-bold uppercase text-slate-500">Reason</span><input value={why} maxLength={120} onChange={(e) => setWhy(e.target.value)} placeholder="e.g. Line-2 short of manpower" className={`${inp} w-full`} data-testid="df-why" /></label>
         </div>
         {to && <div className="mt-2 rounded-md px-2 py-1.5 text-fs-12" style={{ background: '#EEF2FF', color: NAVY }}>{atOnce ? 'Moved at once.' : `A request goes to ${name[to]}. They move only when that department receives them.`}</div>}

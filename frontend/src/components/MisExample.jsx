@@ -1,14 +1,13 @@
 import React, { useState } from 'react';
 import { misMoney, OT_DAYS, OT_HRS, OT_X } from '../utils/mis';
 import { evalPunch, shiftLine, toMin, hm, dur } from '../utils/shiftRules';
+import { i0, r2 } from '../utils/fmt';
 
 /**
  * One person's pay worked out from the punch to the Net CTC, every step with its formula and its numbers (26-12-2026, plant: "isme sari
  * calculation details with 1 example de do"). The same rules as the MIS page (utils/mis.js); everything in the example can be changed.
  */
 const NAVY = '#1F3864', GREEN = '#15803D';
-const i0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
-const r2 = (v) => (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const th = { background: NAVY, color: '#fff', whiteSpace: 'nowrap' };
 const Box = ({ title, sub, children }) => <div className="rounded-lg border border-slate-200 p-3"><b className="text-fs-15" style={{ color: NAVY }}>{title}</b>{sub && <div className="text-fs-12 text-slate-600">{sub}</div>}<div className="mt-2" style={{ overflowX: 'auto' }}>{children}</div></div>;
 const Steps = ({ rows, unit, testid }) => (

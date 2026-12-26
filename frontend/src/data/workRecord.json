@@ -5588,5 +5588,22 @@
     "t": "Shift & wage rules as the MIS: wages ÷ the days of the month, OT ÷ 30 ÷ 8 × 2 in every month, Team Lease rates, and the whole calculation with one example from the punch to the Net CTC (shift, punch, category and scheme can be changed)"
    }
   ]
+ },
+ {
+  "id": "r684",
+  "at": "2026-12-26 20:45",
+  "rel": "r684",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "One standard for the nine budget pages: ₹ 1,23,456 everywhere, months as Dec-26, date boxes as 26-12-2026 on every PC, one navy table head with grey Sundays, whole department names spelt right"
+   },
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "The tabs and the menu folder Budget have the same names in the same order: Attendance & people, Budget dashboard, Budget vs actual, MIS, People & punches, Revision history, Budget plan, Model cost, Shift & wage rules. The Budget plan has the tabs too"
+   }
+  ]
  }
 ]

@@ -9,12 +9,11 @@ import { daysIn, misMoney } from '../utils/mis';
 import { monthLabel } from '../utils/budget';
 import useBoxWidth from '../hooks/useBoxWidth';
 import { SHIFT_SEED, WAGE_SEED, RULE_DEFAULTS, evalPunch, parseShiftCsv, shiftLine, wageRow, checkCode, hm, dur, toMin } from '../utils/shiftRules';
+import { i0, rs2 as inr, rs0 as inr0 } from '../utils/fmt';
 
 const NAVY = '#1F3864', GREEN = '#15803D', RED = '#B91C1C', AMBER = '#B45309', TEAL = '#0F766E';
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
 const th = 'px-2 py-2 text-fs-12 font-bold whitespace-nowrap';
-const inr = (v) => `₹${Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
-const inr0 = (v) => `₹${Math.round(Number(v) || 0).toLocaleString('en-IN')}`;
 const ST = { 'P-P': ['Full day', GREEN, '1 day'], 'P-A': ['Left early', AMBER, '1 day'], 'A-P': ['Came late', AMBER, '1 day'], 'A-A': ['Absent', RED, '0'], MIS: ['Miss punch', '#7C3AED', '1 day'], OFF: ['Off day', '#475569', '1 day + OT when worked'] };
 
 /** the shift on a time line: punch-in window, late excuse / cut, breaks, half and full day, the OT zone */
@@ -128,7 +127,7 @@ export default function BudgetRulesPage() {
                 <div className="text-fs-13 font-bold text-slate-600">{w.cat}</div>
                 <div className="flex items-baseline gap-1">
                   <span className="text-fs-22 font-extrabold" style={{ color: NAVY }}>₹</span>
-                  <input type="number" value={w.month} disabled={!canSave} aria-label={`${w.cat} ₹ a month`} onChange={(e) => { const v = Number(e.target.value) || 0; setWages((ws) => ws.map((x) => (x.cat === w.cat ? { ...x, month: v } : x))); setDirty(true); }}
+                  <input type="text" inputMode="numeric" value={w.month ? i0(w.month) : ''} disabled={!canSave} aria-label={`${w.cat} ₹ a month`} onChange={(e) => { const v = Number(e.target.value.replace(/[^\d]/g, '')) || 0; setWages((ws) => ws.map((x) => (x.cat === w.cat ? { ...x, month: v } : x))); setDirty(true); }}
                     className="w-32 rounded border border-transparent bg-transparent text-fs-22 font-extrabold tabular-nums hover:border-slate-300" style={{ color: NAVY }} /><span className="text-fs-12 text-slate-500">basic a month</span>
                 </div>
                 <div className="mt-1 grid grid-cols-2 gap-1 text-fs-12">
@@ -141,7 +140,7 @@ export default function BudgetRulesPage() {
                   <div><div className="text-slate-500">OT hour</div><b className="tabular-nums" style={{ color: GREEN }}>{inr(w.otHr)}</b></div>
                 </div>
                 <div className="mt-1 text-fs-12 text-slate-600">Team Lease (3.5%): a day <b className="tabular-nums">{inr(w.tlDay)}</b> · OT hour <b className="tabular-nums">{inr(w.tlOt)}</b></div>
-                {b ? <div className="mt-1.5 rounded bg-slate-50 px-2 py-1 text-fs-11 text-slate-600">Budget plan {D.plan?.month}: wage {inr0(b.wage)} · OT on {inr0(b.otRate)} × {b.otX || 1}{Math.abs(Number(b.wage) - w.ctc) < 2 && Math.abs(Number(b.otRate) - w.otBase) < 2 ? <span className="font-bold" style={{ color: GREEN }}> · same as HR ✓</span> : <span className="font-bold" style={{ color: AMBER }}> · HR gives {inr0(w.ctc)} / {inr0(w.otBase)}</span>}</div> : null}
+                {b ? <div className="mt-1.5 rounded bg-slate-50 px-2 py-1 text-fs-11 text-slate-600">Budget plan {monthLabel(D.month)}: wage {inr0(b.wage)} · OT on {inr0(b.otRate)} × {b.otX || 1}{Math.abs(Number(b.wage) - w.ctc) < 2 && Math.abs(Number(b.otRate) - w.otBase) < 2 ? <span className="font-bold" style={{ color: GREEN }}> · same as HR ✓</span> : <span className="font-bold" style={{ color: AMBER }}> · HR gives {inr0(w.ctc)} / {inr0(w.otBase)}</span>}</div> : null}
               </div>
             );
           })}
@@ -230,8 +229,8 @@ export default function BudgetRulesPage() {
 
       {/* the sheet against the rules */}
       <section className={card} data-testid="bdrules-check">
-        <div className="mb-2 flex flex-wrap items-baseline gap-2"><b className="text-fs-16" style={{ color: NAVY }}>Attendance sheet {D.month} — checked against these rules</b><span className="text-fs-12 text-slate-500">every day cell of every person: is the sheet's P-P / P-A / A-P and its OT what the rules give?</span></div>
-        {!D.persons ? <div className="p-3 text-fs-13 text-slate-500">Reading the sheet…</div> : !sheet?.length ? <div className="p-3 text-fs-13 text-slate-500">No attendance sheet with punches for {D.month}.</div> : (
+        <div className="mb-2 flex flex-wrap items-baseline gap-2"><b className="text-fs-16" style={{ color: NAVY }}>Attendance sheet of {monthLabel(D.month)}, checked against these rules</b><span className="text-fs-12 text-slate-500">every day cell of every person: is the sheet's P-P / P-A / A-P and its OT what the rules give?</span></div>
+        {!D.persons ? <div className="p-3 text-fs-13 text-slate-500">Reading the sheet…</div> : !sheet?.length ? <div className="p-3 text-fs-13 text-slate-500">No attendance sheet with punches for {monthLabel(D.month)}.</div> : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-fs-13">
               <thead><tr>{['Shift code (sheet)', 'Person-days', 'In the shift master?', 'Shift used', 'Status as the sheet', 'OT as the sheet'].map((h, k) => <th key={h} className={`${th} ${k === 1 || k > 3 ? 'text-right' : 'text-left'}`} style={{ color: '#fff', background: NAVY }}>{h}</th>)}</tr></thead>

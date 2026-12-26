@@ -6,6 +6,7 @@ import { DayChart, Bar } from '../components/BudgetAttendance';
 import { lakh } from '../utils/budget';
 import { personSum } from '../utils/attendance';
 import useBoxWidth from '../hooks/useBoxWidth';
+import { i0, f1 } from '../utils/fmt';
 
 /**
  * Budget dashboard (19-12-2026, plant: "ek dashboard bnao iska … department wise filter do, pareto sb do, proper visibility"):
@@ -14,8 +15,6 @@ import useBoxWidth from '../hooks/useBoxWidth';
  * department; for one department: by category and by person). The figures come from utils/attendance.js.
  */
 const NAVY = '#1F3864', RED = '#B91C1C', GREEN = '#15803D', AMBER = '#B45309';
-const i0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
-const f1 = (v) => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 });
 const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '');
 const short = (s, n = 18) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
@@ -56,7 +55,7 @@ export function Pareto({ title, sub, items, unit = '', color = NAVY, money = fal
             const x = P.l + i * step + (step - bw) / 2;
             return (
               <g key={d.name} style={{ cursor: onPick && !d.other ? 'pointer' : undefined }} onClick={() => onPick && !d.other && onPick(d)}>
-                <title>{`${d.name}: ${money ? `₹${i0(d.v)}` : `${i0(d.v)}${unit}`} · ${((d.v / total) * 100).toFixed(1)}% · running ${pts[i][2].toFixed(0)}%`}</title>
+                <title>{`${d.name}: ${money ? `₹ ${i0(d.v)}` : `${i0(d.v)}${unit}`} · ${((d.v / total) * 100).toFixed(1)}% · running ${pts[i][2].toFixed(0)}%`}</title>
                 <rect x={x} y={y(d.v)} width={bw} height={H - P.b - y(d.v)} rx="3" fill={d.other ? '#94A3B8' : color} opacity={i < vital ? 1 : 0.55} />
                 <text transform={flat ? `translate(${x + bw / 2},${y(d.v) - 6})` : `translate(${x + bw / 2 + 4},${y(d.v) - 6}) rotate(-90)`} textAnchor={flat ? 'middle' : 'start'} fontSize={step > 44 ? 12 : 11} fontWeight="800" fill="#1F2937">{fmt(d.v)}</text>
                 <text transform={`translate(${x + bw / 2},${H - P.b + 14}) rotate(-35)`} textAnchor="end" fontSize="12" fontWeight="600" fill="#334155">{short(d.name, 20)}</text>
@@ -129,7 +128,7 @@ function DeptFilter({ rows, pick, setPick }) {
                   <input type="checkbox" checked={on} onChange={() => flip(r.key)} className="h-4 w-4 accent-blue-700" />
                   <span style={{ width: 8, height: 8, borderRadius: 8, background: !r.inBudget ? '#F59E0B' : ov ? RED : GREEN, flexShrink: 0 }} />
                   <span className="min-w-0 flex-1 truncate font-semibold text-slate-700" title={r.name}>{clean(r.name)}</span>
-                  <span className="text-fs-11 font-bold tabular-nums" style={{ color: !r.inBudget ? '#94A3B8' : ov ? RED : GREEN }}>{r.inBudget ? `${sign(r.variance)}₹${i0(Math.abs(r.variance))}` : 'no budget'}</span>
+                  <span className="text-fs-11 font-bold tabular-nums" style={{ color: !r.inBudget ? '#94A3B8' : ov ? RED : GREEN }}>{r.inBudget ? `${sign(r.variance)}₹ ${i0(Math.abs(r.variance))}` : 'no budget'}</span>
                 </label>);
             })}
           </div>

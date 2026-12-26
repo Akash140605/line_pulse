@@ -8,6 +8,7 @@ import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import BudgetAttendance from '../components/BudgetAttendance';
 import BudgetHead from '../components/BudgetHead';
 import { useBdRange } from '../components/useBudgetAtt';
+import { i0, f1, dm as dmy } from '../utils/fmt';
 
 /**
  * Budget vs actual (16-12-2026, plant: "budget ka main tab, sub tab — isko live krna hai"): the month's budget of every
@@ -17,9 +18,6 @@ import { useBdRange } from '../components/useBudgetAtt';
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
 const th = 'border border-slate-300 px-1.5 py-1.5 text-left text-fs-12 font-bold whitespace-nowrap';
 const td = 'border border-slate-200 px-1.5 py-1 text-fs-13';
-const i0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
-const f1 = (v) => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 });
-const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}` : '');
 const endOf = (m) => { const [y, mm] = m.split('-').map(Number); return `${m}-${String(new Date(y, mm, 0).getDate()).padStart(2, '0')}`; };
 
 function Tile({ label, value, sub, color = '#1F3864' }) {

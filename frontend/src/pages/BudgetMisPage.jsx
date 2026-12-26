@@ -9,6 +9,7 @@ import { readWorkbook } from '../utils/sheetRead';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { monthLabel, rupee } from '../utils/budget';
 import { normCode, parseMis, misModel, misSums, misSheets, misFile, misDiff, misCounts, misSay, misMoney, lastFullDay, MIS_DEPTS } from '../utils/mis';
+import { i0, f1 } from '../utils/fmt';
 
 /**
  * The MIS (26-12-2026, plant: "yeh mis isi format me hum bhi generate karenge"): HR's monthly workbook made here up to any day. HR's own
@@ -17,8 +18,6 @@ import { normCode, parseMis, misModel, misSums, misSheets, misFile, misDiff, mis
  */
 const NAVY = '#1F3864', GREEN = '#15803D', RED = '#B91C1C', AMBER = '#B45309';
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
-const i0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
-const f1 = (v) => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 });
 const Tile = ({ label, value, sub, color = NAVY }) => (
   <div className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm" style={{ borderTop: `4px solid ${color}` }}>
     <div className="text-fs-12 font-bold text-slate-500">{label}</div>

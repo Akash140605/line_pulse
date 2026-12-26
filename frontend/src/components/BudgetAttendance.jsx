@@ -10,6 +10,7 @@ import { misPersons } from '../utils/mis';
 import useMis from './useMis';
 import useBoxWidth from '../hooks/useBoxWidth';
 import BudgetSheetView from './BudgetSheetView';
+import { i0, f1, dm as dmy, wd2 as wd } from '../utils/fmt';
 
 /**
  * Budget vs actual from the attendance sheet (19-12-2026, plant: "Att. till 18 Dec — yse sheet hm upload kr skte hain, budget vs
@@ -21,10 +22,6 @@ const NAVY = '#1F3864', RED = '#B91C1C', GREEN = '#15803D';
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
 const th = 'border border-slate-300 px-1.5 py-1.5 text-fs-12 font-bold whitespace-nowrap';
 const td = 'border border-slate-200 px-1.5 py-1 text-fs-13';
-const i0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
-const f1 = (v) => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 });
-const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}` : '');
-const wd = (d) => ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][new Date(`${d}T00:00:00`).getDay()];
 const sign = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}`;
 
 /** a thin bar: value of max, coloured */
@@ -70,7 +67,7 @@ export function DayChart({ daily, height = 300 }) {
           const over = d.work && d.rs > d.budget;
           return (
             <g key={d.date}>
-              <title>{`${dmy(d.date)} ${wd(d.date)} · actual ₹${i0(d.rs)}${d.work ? ` · budget ₹${i0(d.budget)}` : ' · not a working day'} · ${i0(d.p)} present · ${i0(d.ot)} OT h`}</title>
+              <title>{`${dmy(d.date)} ${wd(d.date)} · actual ₹ ${i0(d.rs)}${d.work ? ` · budget ₹ ${i0(d.budget)}` : ' · not a working day'} · ${i0(d.p)} present · ${i0(d.ot)} OT h`}</title>
               <rect x={x} y={y(d.rs)} width={bw} height={Math.max(0, H - P.b - y(d.rs))} rx="4" fill={!d.work ? '#CBD5E1' : over ? RED : GREEN} />
               {d.rs > 0 && <text transform={flat ? `translate(${x + bw / 2},${y(d.rs) - 6})` : `translate(${x + bw / 2 + 4},${y(d.rs) - 6}) rotate(-90)`} textAnchor={flat ? 'middle' : 'start'} fontSize={fs + 1} fontWeight="800" stroke="#fff" strokeWidth="4" paintOrder="stroke" fill={over ? RED : '#1F2937'}>{i0(d.rs)}</text>}
               <text x={x + bw / 2} y={H - P.b + 16} textAnchor="middle" fontSize={fs + 1} fontWeight="800" fill={d.work ? '#1F2937' : '#94A3B8'}>{d.date.slice(8, 10)}</text>
@@ -174,7 +171,6 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
           {shown && <span className="rounded-md px-2 py-0.5 text-fs-12 font-bold" style={{ background: 'rgba(255,255,255,.16)' }}>{dmy(shown.from)} – {dmy(shown.to)} · {i0(shown.people)} people{t ? ` · ${t.workDays} working days` : ''}</span>}
           {draft && <span className="rounded-md px-2 py-0.5 text-fs-12 font-extrabold" style={{ background: '#FCD34D', color: '#78350F' }}>Not saved yet</span>}
           <span className="ml-auto flex flex-wrap gap-1.5">
-            {canUpload0 && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page: 'bdentry' } }))} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold" style={{ background: '#fff', color: NAVY }} data-testid="bd-att-go"><Upload size={14} /> Upload in Attendance & people</button>}
             {canUpload && !draft && <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold" style={{ background: '#fff', color: NAVY }}><Upload size={14} /> {shown ? 'Upload new sheet' : 'Upload attendance sheet'}</button>}
             {draft && <button type="button" disabled={busy} onClick={save} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold text-white disabled:opacity-60" style={{ background: GREEN }} data-testid="bd-att-save">{busy ? 'Saving…' : `Save for ${monthLabel(draft.att.month)}`}</button>}
             {draft && <button type="button" onClick={() => setDraft(null)} className="inline-flex h-9 items-center gap-1 rounded-lg px-3 text-fs-13 font-bold" style={{ background: 'rgba(255,255,255,.14)', border: '1px solid rgba(255,255,255,.35)' }}><X size={14} /> Cancel</button>}
@@ -330,14 +326,14 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
                                     ['Came on weekly off (OT)', (b) => (b?.wo ? i0(b.wo) : '—'), '#6D28D9'],
                                     ['OT hours', (b) => (b?.ot ? i0(b.ot) : '—'), null]].map(([k, f, c]) => (
                                     <tr key={k}><td className="border border-slate-200 px-2 py-1 font-bold" style={{ whiteSpace: 'nowrap' }}>{k}</td>{R.daily.map((d) => <td key={d.date} className="border border-slate-200 px-1.5 py-1 text-right tabular-nums" style={{ background: d.work ? undefined : '#F8FAFC', color: c || undefined }}>{f(r.byDay[d.date])}</td>)}</tr>))}
-                                  <tr><td className="border border-slate-200 px-2 py-1 font-bold" style={{ whiteSpace: 'nowrap' }}>Cost ₹ <span className="font-normal text-slate-500">(budget {i0(r.bDay)})</span></td>{R.daily.map((d) => { const b = r.byDay[d.date]; const v = b?.rs || 0; const ov = r.inBudget && d.work && v > r.bDay; return <td key={d.date} className="border border-slate-200 px-1.5 py-1 text-right font-bold tabular-nums" style={{ background: !d.work ? '#F8FAFC' : ov ? '#FEF2F2' : '#F0FDF4', color: ov ? RED : d.work ? GREEN : '#6D28D9' }} title={d.work ? `budget of a working day ₹${i0(r.bDay)}` : 'not a working day — the cost is the OT of people who came on their weekly off'}>{v ? i0(v) : '—'}</td>; })}</tr>
+                                  <tr><td className="border border-slate-200 px-2 py-1 font-bold" style={{ whiteSpace: 'nowrap' }}>Cost ₹ <span className="font-normal text-slate-500">(budget {i0(r.bDay)})</span></td>{R.daily.map((d) => { const b = r.byDay[d.date]; const v = b?.rs || 0; const ov = r.inBudget && d.work && v > r.bDay; return <td key={d.date} className="border border-slate-200 px-1.5 py-1 text-right font-bold tabular-nums" style={{ background: !d.work ? '#F8FAFC' : ov ? '#FEF2F2' : '#F0FDF4', color: ov ? RED : d.work ? GREEN : '#6D28D9' }} title={d.work ? `budget of a working day ₹ ${i0(r.bDay)}` : 'not a working day — the cost is the OT of people who came on their weekly off'}>{v ? i0(v) : '—'}</td>; })}</tr>
                                 </tbody>
                               </table>
                               <div className="mt-1 text-fs-11 text-slate-500">Grey column = Sunday / holiday: people are on weekly off, so "present" is low — whoever came is paid OT only (purple). Working day ₹ is green within the day's budget, red over it.</div>
                             </div>
                           </div>
                           </div>
-                          <div className="mt-1 text-fs-11 text-slate-500">{r.inBudget ? `Budget a working day ₹${i0(r.bDay)} · plan ${i0(r.planHc)} people, ${i0(r.planOtDay)} OT h a day` : 'People with no department in the people list — place them in Attendance & people → People.'}</div>
+                          <div className="mt-1 text-fs-11 text-slate-500">{r.inBudget ? `Budget a working day ₹ ${i0(r.bDay)} · plan ${i0(r.planHc)} people, ${i0(r.planOtDay)} OT h a day` : 'People with no department in the people list — place them in Attendance & people → People.'}</div>
                         </td></tr>
                       )}
                     </React.Fragment>
@@ -361,7 +357,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
             <div className="mt-1 flex flex-col gap-0.5">
               {mis ? <span>Actual ₹ as HR's MIS: gross ÷ days of the month × days (a half day = a day, an OFF on a week day = a day, a Sunday only when worked) + gross ÷ 30 ÷ 8 × OT hours × 2, with ESIC, EPF and service charges. Every person at their own BASIC. The MIS page shows it person by person.</span> : <span>Actual ₹ = every person's man-days × the HR day wage of their cadre (Shift & wage rules: Unskilled / Semiskilled / Skilled / Highly skilled) + OT hours × the OT hour of that cadre × {rules?.otX || 2}. Team Lease people go by their own cadre too. The budget keeps the budget sheet's own rates.</span>}
               <span>P-P = 1 day, P-A / A-P = half a day, MIS (punch missing, came in) = present, A-A = absent, OFF = weekly off. Budget = budget of a working day × {t.workDays} working days (a day with fewer than 30% of the people is not a working day).</span>
-              {t.notIn.length > 0 && <span>Not in the budget: {t.notIn.map((r) => r.name).join(', ')} — ₹{i0(t.unmappedRs)} shown, not in the totals.</span>}
+              {t.notIn.length > 0 && <span>Not in the budget: {t.notIn.map((r) => r.name).join(', ')} — ₹ {i0(t.unmappedRs)} shown, not in the totals.</span>}
               {missing.length > 0 && <span>Budget departments with nobody in the sheet: {missing.map((d) => d.name).join(', ')}.</span>}
               {!draft && att?.at && <span>Sheet: {att.file} · uploaded {att.at.slice(0, 16)} by {att.by}.</span>}
             </div>

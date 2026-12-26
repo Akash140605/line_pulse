@@ -50,7 +50,7 @@ export function lineRateOf({ line, plan, mp = null, mpSrc = 'Manpower', wageHr =
   if (num(mp) > 0) {
     const hr = budgetHeadRate(plan); const w = hr || num(wageHr);
     return { rate: num(mp) * w, direct: num(mp) * w, support: 0, mp: num(mp), supMp: 0, supNames: [], kind: 'mp',
-      src: `${mpSrc} ${Math.round(num(mp))} × ₹${w.toFixed(2)}/h${hr ? ' (budget ₹ of a line person)' : ' (wage rate)'}` };
+      src: `${mpSrc} ${Math.round(num(mp))} × ₹ ${w.toFixed(2)}/h${hr ? ' (budget ₹ of a line person)' : ' (wage rate)'}` };
   }
   return { rate: 0, direct: 0, support: 0, mp: null, supMp: 0, supNames: [], kind: 'none', src: 'No manpower' };
 }

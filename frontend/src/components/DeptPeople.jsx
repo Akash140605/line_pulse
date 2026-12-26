@@ -7,11 +7,13 @@ import { unpackPersons } from '../utils/attendance';
 import { misPersons } from '../utils/mis';
 import useMis from './useMis';
 import { hrRates, rulesPersons } from '../utils/shiftRules';
+import { monthLabel } from '../utils/budget';
 import { planFor } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
 import AttRegister from './AttRegister';
 import { CheckBar, DeptAccess, TransferAsk, TransferRequests } from './DeptFlow';
 import { ConfirmPopup } from './Popup';
+import { i0 as nf0, f1 as nf1 } from '../utils/fmt';
 
 /**
  * Department people (24-12-2026, plant: "har department me jo jo hain unki details bhi to dalni pdhegi … upload kren sheet to apni
@@ -79,8 +81,6 @@ function PersonForm({ init, depts, onSave, onClose, busy }) {
   );
 }
 
-const nf0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
-const nf1 = (v) => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 });
 
 /** 24-12-2026 (plant: "ek tab jisme calculation ho unke OT hour cost bagera"): the month's punches × the people list × budget rates */
 function CostTab({ people, depts, name }) {
@@ -119,7 +119,7 @@ function CostTab({ people, depts, name }) {
       <section className={`${card} flex flex-wrap items-end gap-2`}>
         <div className="mr-auto"><b className="text-fs-15" style={{ color: '#1F3864' }}>OT hours & cost</b>
           <div className="text-fs-12 text-slate-500">{mis ? "Wages and OT as HR's MIS: every person's own BASIC, days and OT hours, in the department of the list." : "The month's attendance (uploaded sheet) by the shift rules (punches) × each person's department in the list × the HR rate of the person's cadre (Shift & wage rules)."}</div></div>
-        <label className="text-fs-11 font-bold uppercase text-slate-500">Month<select value={month} onChange={(e) => setMonth(e.target.value)} className={`${inp} block`} data-testid="dp-cost-month">{[...new Set([month, ...months])].sort().reverse().map((m) => <option key={m}>{m}</option>)}</select></label>
+        <label className="text-fs-11 font-bold uppercase text-slate-500">Month<select value={month} onChange={(e) => setMonth(e.target.value)} className={`${inp} block`} data-testid="dp-cost-month">{[...new Set([month, ...months])].sort().reverse().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select></label>
         <div className="flex gap-1">{[['dept', 'By department'], ['person', 'By person']].map(([k, l]) => <button key={k} type="button" onClick={() => setBy(k)} className={`${btn} h-8 ${by === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l}</button>)}</div>
         <button type="button" onClick={excel} disabled={!rows.length} data-lp-xl="keep" className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800 disabled:opacity-50`}><Download size={14} /> Export</button>
       </section>
@@ -357,7 +357,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog, admi
               <div className="mb-1 flex items-center gap-2 font-bold text-slate-800"><Database size={16} /> From the attendance sheet already uploaded</div>
               <div className="mb-2 text-fs-12 text-slate-500">The sheet given in Budget vs actual → attendance (the people are already there).</div>
               <div className="flex flex-wrap items-center gap-2">
-                <select value={attM} onChange={(e) => setAttM(e.target.value)} className={inp} aria-label="Attendance month" data-testid="dp-att-month">{attMonths.length ? [...attMonths].reverse().map((m) => <option key={m}>{m}</option>) : <option value="">no sheet uploaded</option>}</select>
+                <select value={attM} onChange={(e) => setAttM(e.target.value)} className={inp} aria-label="Attendance month" data-testid="dp-att-month">{attMonths.length ? [...attMonths].reverse().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>) : <option value="">no sheet uploaded</option>}</select>
                 <button type="button" disabled={!attM} onClick={fromAttendance} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: '#1F3864' }} data-testid="dp-from-att"><Users size={15} /> Check these people</button>
               </div>
             </div>

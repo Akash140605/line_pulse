@@ -4,7 +4,7 @@ import useMediaQuery from '../hooks/useMediaQuery';
 import DixonLogo, { DixonMark } from './DixonLogo';
 import CommandPalette from './CommandPalette';
 import { KPI_INSIDE } from './KpiNav';
-import { FOLDER_DEFAULT, RETIRED_PAGES } from '../utils/uiSettings';
+import { FOLDER_DEFAULT, RETIRED_PAGES, BD_ORDER } from '../utils/uiSettings';
 import { Pin, Check, BadgeIndianRupee, IndianRupee, UserCheck, GraduationCap, History, NotebookPen, Smartphone, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon, UserX, Clock3 } from 'lucide-react';
 import { notePage, forgetPage } from '../utils/backNav';
 import { revealTabsSoon } from '../utils/appShell';
@@ -54,7 +54,7 @@ export const PAGES = [
   { id: 'bdrevs', label: 'Revision history', icon: History, color: 'text-sky-300' },   // 19-12-2026
   { id: 'bdmodel', label: 'Model cost', icon: Boxes, color: 'text-sky-300' },
   { id: 'bdrules', label: 'Shift & wage rules', icon: Clock3, color: 'text-sky-300' },   // 21-12-2026   // 19-12-2026: model-wise cost by the line's ₹ an hour   // 16-12-2026: live, from the supervisors' entries
-  { id: 'bdmis', label: 'MIS (HR format)', icon: ClipboardList, color: 'text-sky-300' },   // 26-12-2026
+  { id: 'bdmis', label: 'MIS', icon: ClipboardList, color: 'text-sky-300' },   // 26-12-2026
   { id: 'bdentry', label: 'Attendance & people', icon: Users, color: 'text-sky-300' },   // 16-12-2026: supervisor of each department
   // 08-12-2026: unit traceability
   { id: 'trsup', label: 'Supervisor desk', icon: UserCog, color: 'text-sky-300' },   // 08-12-2026
@@ -143,9 +143,9 @@ const groupOf = (id) => FOLDERS.find((f) => f.ids.includes(id))?.name || 'More';
 // 24-12-2026 (plant: "jese dashboard upar hain to download krne pr bhi dashboard ki row upar aaye"): after the live pages the
 // dashboards lead their folder (side menu and the access Excel alike)
 export const DASH_IDS = new Set(['dash', 'adash', 'pdash', 'qdash', 'capadash', 'rcadash', 'rwkdash', 'kpidash', 'bddash', 'escdash', 'entrydash', 'ole']);
-const liveRank = (id) => (id === 'live' ? 0 : id === 'live2' ? 1 : DASH_IDS.has(id) ? 2 : 3);
+const liveRank = (id) => BD_ORDER.includes(id) ? 0 : (id === 'live' ? 0 : id === 'live2' ? 1 : DASH_IDS.has(id) ? 2 : 3);
 const gi = (id) => { const k = FOLDERS.findIndex((f) => f.ids.includes(id)); return k < 0 ? FOLDERS.length : k; };
-const fi = (id) => { const f = FOLDERS.find((x) => x.ids.includes(id)); const k = f ? f.ids.indexOf(id) : -1; return k < 0 ? 999 : k; };   // place inside its folder
+const fi = (id) => { const b = BD_ORDER.indexOf(id); if (b >= 0) return b; const f = FOLDERS.find((x) => x.ids.includes(id)); const k = f ? f.ids.indexOf(id) : -1; return k < 0 ? 999 : k; };   // place inside its folder
 
 const SIDE_NAME = { adash: ['Availability dashboard', 'Dashboard'], pdash: ['Performance dashboard', 'Dashboard'], qdash: ['Quality IPQC dashboard', 'Dashboard'],
     targetcheck: ['Target rule & check', 'Target check'], custprod: ['Customer production', 'Customer output'], linetargets: ['Line target method', 'Target method'], rejan: ['Rejection analysis', 'Rejections'],
@@ -165,7 +165,7 @@ export function menuOrder(list, folders) {
   const F = folders?.length ? folders : FOLDER_DEFAULT;
   const g = (id) => { const k = F.findIndex((f) => f.ids.includes(id)); return k < 0 ? F.length : k; };
   const lr = liveRank;
-  const fx = (id) => { const f = F.find((x) => x.ids.includes(id)); const k = f ? f.ids.indexOf(id) : -1; return k < 0 ? 999 : k; };
+  const fx = (id) => { const b = BD_ORDER.indexOf(id); if (b >= 0) return b; const f = F.find((x) => x.ids.includes(id)); const k = f ? f.ids.indexOf(id) : -1; return k < 0 ? 999 : k; };
   return list.map((p, i) => [p, i]).sort((x, y) => g(x[0].id) - g(y[0].id) || lr(x[0].id) - lr(y[0].id) || fx(x[0].id) - fx(y[0].id) || x[1] - y[1])
     .map(([p]) => ({ ...p, folder: F.find((f) => f.ids.includes(p.id))?.name || 'More', side: sideName(p.id, p.label) }));
 }

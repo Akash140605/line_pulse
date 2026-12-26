@@ -106,7 +106,7 @@ export const MGMT_CATALOG = [
   { id: 'bdrevs', label: 'Revision history', icon: RotateCcw, color: 'text-sky-300', kind: 'main', about: 'Every upload of the month\'s attendance sheet and what it changed: who joined, who left, who changed department, which punches changed on earlier days.' },
   { id: 'bdmodel', label: 'Model cost', icon: Boxes, color: 'text-sky-300', kind: 'main', about: 'Model-wise cost: every line\'s ₹ an hour (budget, else manpower × wage rate) × the Model master cycle time = Std ₹/unit, against the actual cycle time — plan vs actual qty and ₹ model by model, the idle / loss cost of the lines.' },
   { id: 'bdrules', label: 'Shift & wage rules', icon: Clock3, color: 'text-sky-300', kind: 'main', about: 'The shift master (Zeustech Shift Mapping), how a day\'s punches become full day / half day / absent and OT hours, checked against the attendance sheet; HR wage rates a day / hour / OT hour.' },   // 21-12-2026
-  { id: 'bdmis', label: 'MIS (HR format)', icon: ClipboardList, color: 'text-sky-300', kind: 'main', about: 'The monthly MIS of HR — wages, OT, ESIC, EPF and service charges of every person and department, day by day — made up to any day from the attendance sheet, in HR\'s own Excel format.' },   // 26-12-2026
+  { id: 'bdmis', label: 'MIS', icon: ClipboardList, color: 'text-sky-300', kind: 'main', about: 'The monthly MIS of HR — wages, OT, ESIC, EPF and service charges of every person and department, day by day — made up to any day from the attendance sheet, in HR\'s own Excel format.' },   // 26-12-2026
   { id: 'bdlive', label: 'Budget vs actual', icon: IndianRupee, color: 'text-sky-300', kind: 'main', about: 'Live: every department\'s budget of the month against the manpower its supervisor wrote day by day — head count, man-hours, OT hours, ₹, which departments have not written today.' },
   { id: 'bdentry', label: 'Attendance & people', icon: IndianRupee, color: 'text-sky-300', kind: 'main', about: 'The one place the attendance sheet is uploaded; the people of every department, transfers, OT and cost, and which login looks after which department. A department login sees only its own people, day by day (26-12-2026).' },
   { id: 'ccm', label: 'CCM · Cost comparison', icon: IndianRupee, color: 'text-emerald-300', kind: 'main', about: 'Material cost of every model: raw material ₹/kg, currencies, parts and sub-assemblies (PCBA), the BOM of each model and what changed the cost (25-12-2026). Give it to a login only for costing.' },
@@ -261,7 +261,7 @@ export const FOLDER_DEFAULT = [
   // 15-12-2026 (plant: "manpower ka ek main bana kar usme manpower se related daal do"): the manpower pages in their own folder
   { name: 'Manpower', ids: ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff'] },
   // 16-12-2026 (plant: "budget ka ek main tab bnao or uske sub tab"): Budget & Expenses in its own folder
-  { name: 'Budget', ids: ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry'] },
+  { name: 'Budget', ids: ['bdentry', 'bddash', 'bdlive', 'bdmis', 'bdpeople', 'bdrevs', 'budget', 'bdmodel', 'bdrules'] },
   { name: 'CCM', ids: ['ccm'] },   // 25-12-2026 (plant: "CCM ko budget me mt dalo or ccm me rkho"): its own folder   // 05-12-2026: the 38 KPIs of the plant's list, by area
   { name: 'Traceability', ids: ['trsup', 'trlive', 'station', 'scanst', 'trace', 'serials', 'trsetup'] },   // 08-12-2026: unit traceability
   { name: 'Analysis', ids: ['ai', 'pareto', 'models', 'explorer', 'universe', 'repcmp', 'formulas'] },
@@ -275,7 +275,9 @@ export const FOLDER_DEFAULT = [
 const REPORTS_MOVE = { kpidash: 'KPI', custprod: 'Overview', serials: 'Traceability', repcmp: 'Analysis', formulas: 'Analysis' };
 export const FOLDER_IDS = [...new Set(FOLDER_DEFAULT.flatMap((f) => f.ids))];
 const MP_FOLDER = ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff'];
-const BD_FOLDER = ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry'];
+/** 26-12-2026: the budget pages in the order of the work — the sheet comes in, the figures, the MIS, the people, the plan, the rules */
+export const BD_ORDER = ['bdentry', 'bddash', 'bdlive', 'bdmis', 'bdpeople', 'bdrevs', 'budget', 'bdmodel', 'bdrules'];
+const BD_FOLDER = BD_ORDER;
 const ENTRY_IDS = ['daily', 'lqentry', 'oleentry', 'qentry', 'qverify', 'kpientry', 'entrydash'];
 export function normalizeFolders(list, v = 3) {
   let src = Array.isArray(list) && list.length ? list : FOLDER_DEFAULT;

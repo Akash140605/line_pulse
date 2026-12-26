@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Download } from 'lucide-react';
 import { sheetView, SHEET_CATS } from '../utils/attendance';
 import { monthLabel } from '../utils/budget';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
+import { i0, f1 } from '../utils/fmt';
 
 /**
  * Budget vs actual as the plant's budget sheet (21-12-2026, plant: "budget jo maine sheets di thi uske according do yrr …
@@ -11,8 +12,6 @@ import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
  * budget of the working days of the attendance sheet and the actual from it.
  */
 const NAVY = '#1F3864', RED = '#B91C1C', GREEN = '#15803D', AMBER = '#B45309';
-const i0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
-const f1 = (v) => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const METRICS = [
   ['q', 'Qty (people a day)', f1, false],
   ['hr', 'Normal working hrs', i0, false],

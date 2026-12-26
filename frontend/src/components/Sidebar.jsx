@@ -276,8 +276,9 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
         <div className={`lp-side-logo flex shrink-0 items-center ${collapsed ? 'justify-center px-2' : 'px-4'}`}>
           {collapsed ? <DixonMark /> : (
             <div className="min-w-0 w-full text-center leading-tight">
-              <DixonLogo className="mx-auto h-[26px]" />
-              <div className="lp-side-tag mt-1 truncate">{[brand?.name && brand.name.trim().toUpperCase() !== 'DIXON' ? brand.name : '', brand?.tagline || 'The Brand Behind Brands'].filter(Boolean).join(' · ')}</div>
+              {/* the plant's own name / tagline (Setup) under the wordmark; else the original logo, which carries the tagline itself */}
+              {(() => { const own = [brand?.name && brand.name.trim().toUpperCase() !== 'DIXON' ? brand.name : '', brand?.tagline && !/^the brand behind brands$/i.test(brand.tagline.trim()) ? brand.tagline : ''].filter(Boolean).join(' · ');
+                return own ? <><DixonLogo word className="mx-auto" style={{ height: 22 }} /><div className="lp-side-tag mt-1 truncate">{own}</div></> : <DixonLogo className="mx-auto block" style={{ height: 39, maxHeight: 39 }} />; })()}
             </div>
           )}
         </div>

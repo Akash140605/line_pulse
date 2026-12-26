@@ -145,7 +145,7 @@ export default function Header({ onRefresh, loading, title, extra, stripOptional
       {/* 1 — the navy bar: title and its path | plant · lines · link | clock | user */}
       <div className="lp-top-row flex w-full items-center gap-3 px-3 py-1.5 lg:px-4">
         {/* phones have no sidebar: the Dixon logo sits here; wider screens show it in the sidebar */}
-        <DixonLogo className="lp-top-logo h-[13px] shrink-0 md:hidden" />
+        <DixonLogo white word className="lp-top-logo shrink-0 md:hidden" style={{ height: 14, filter: 'none' }} />
         <div className={isLive ? "min-w-0 shrink-0" : "min-w-0 flex-1"}>
           {/* 17-12-2026 (plant: "under development andar top par likho"): pages still being built carry a tag beside the title */}
           <div className="flex min-w-0 items-center gap-2">

@@ -26,13 +26,13 @@ if (!esbuildApi && !esbuild) { console.error('esbuild not found: run npm install
 async function bundle(entry, outfile) {
   if (esbuildApi) {
     try {
-      await esbuildApi.build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', loader: { '.js': 'jsx' }, logLevel: 'error',
+      await esbuildApi.build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', loader: { '.js': 'jsx', '.svg': 'dataurl' }, logLevel: 'error',
         external: ['xlsx'], alias: { vitest: join(here, '_vitest_shim.mjs') }, define: { 'import.meta.env': '{}' }, outfile, absWorkingDir: root });
       return { ok: true };
     } catch (e) { return { ok: false, err: String(e.message || e) }; }
   }
   const b = spawnSync(esbuild, [
-    entry, '--bundle', '--format=esm', '--platform=node', '--loader:.js=jsx', '--log-level=error', '--external:xlsx',
+    entry, '--bundle', '--format=esm', '--platform=node', '--loader:.js=jsx', '--loader:.svg=dataurl', '--log-level=error', '--external:xlsx',
     `--alias:vitest=${join(here, '_vitest_shim.mjs')}`, '--define:import.meta.env={}', `--outfile=${outfile}`,
   ], { cwd: root, encoding: 'utf8' });
   return { ok: b.status === 0, err: b.stderr || String(b.error || '') };

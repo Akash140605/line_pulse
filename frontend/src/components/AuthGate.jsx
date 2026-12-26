@@ -136,8 +136,7 @@ function LoginPage() {
             the three machines in a row on its right, in the flow — never over the text — sized to the screen */}
         <div className="z-10 flex items-start justify-between gap-4">
           <div className="relative z-10 shrink-0">
-            <DixonLogo white className="h-9" />
-            <div className="lp-login-tagline mt-1.5">The Brand Behind Brands</div>
+            <DixonLogo white className="block" style={{ height: 54 }} />
           </div>
           <div ref={wmRowRef} className={`lp-wm-hero-row ${wmSide ? 'lp-wm-col' : ''}`} data-testid="login-wm-row"><WashingMachine /></div>
         </div>
@@ -180,15 +179,14 @@ function LoginPage() {
         <div className="relative w-full max-w-md">
           {/* 01-12-2026: phones and tablets (no left side) — the machine beside the logo, so it shows on every screen */}
           <div className="mb-6 flex items-center justify-between gap-3 lg:hidden">
-            <DixonLogo className="h-8" />
+            <DixonLogo className="" style={{ height: 50 }} />
             <div className="lp-wm-mini-box" data-testid="login-wm-mini"><WashingMachine /></div>
           </div>
           <div className="lp-login-glow">
           <form onSubmit={submit} aria-label="Login" className="lp-login-form rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-20px_rgba(31,56,100,.35)] sm:p-8">
             {/* 24-12-2026 (plant: "logo or sahi kro"): the Dixon logo heads the card, then Welcome back */}
             <div className="mb-5 border-b border-slate-200 pb-4" data-testid="login-card-logo">
-              <DixonLogo className="block" style={{ height: 34 }} />
-              <div className="mt-0.5 text-fs-12 font-semibold" style={{ color: '#1F3864', letterSpacing: '.01em' }}>The brand behind brands</div>
+              <DixonLogo className="block" style={{ height: 62 }} />
               <h1 className="mt-3 text-fs-24 font-extrabold leading-tight text-dixon-ink">Welcome back</h1><p className="text-fs-14 text-slate-600">Sign in to Dixon MES</p>
             </div>
             <label className="block text-fs-14 font-semibold text-slate-800" htmlFor="login-user">User ID</label>

@@ -10,6 +10,7 @@
  * What the line already wrote fills it (the RCA, its CAPA form, the loss / quality entry); the fields only this sheet has
  * are on the RCA form (Counter measure sheet).
  */
+import logoUrl from '../assets/dixon-logo.svg';
 import { capaHead, wrap, pageCanvas, loadImg, pagesToPdf } from './capaForm';
 
 const tidy = (s) => String(s ?? '').trim();
@@ -122,8 +123,9 @@ function drawImg(ctx, im, x, y, w, h) {
 export function drawCm(ctx, F, P = {}) {
   ctx.textBaseline = 'top';
   // logo
-  font(ctx, 26, true); ctx.fillStyle = NAVY; ctx.fillText('Dixon', X(14), Y(18));
-  font(ctx, 6.5); ctx.fillStyle = '#333'; ctx.fillText('The Brand Behind Brands', X(26), Y(66));
+  // logo: the original file; the words only if the picture did not load
+  if (P.logo) drawImg(ctx, P.logo, X(12), Y(14), X(222) - X(12), Y(92) - Y(14));
+  else { font(ctx, 26, true); ctx.fillStyle = NAVY; ctx.fillText('Dixon', X(14), Y(18)); font(ctx, 6.5); ctx.fillStyle = '#333'; ctx.fillText('The Brand Behind Brands', X(26), Y(66)); }
   // head: six facts
   const hc = [[230, 443, 'Line', F.line], [443, 676, 'Model Name', F.model], [676, 808, 'Customer', F.customer], [808, 970, 'Prod. date', F.prodDate], [970, 1185, 'Defect Quantity', F.qty], [1185, 1435, 'Detected stage', F.stage]];
   for (const [a, b, t, v] of hc) {
@@ -222,7 +224,7 @@ export async function cmPages(items, head, fileUrl = async () => null) {
     const pick = async (e) => (e ? loadImg(await fileUrl(e.id).catch(() => null)) : null);
     const before = imgs.find((e) => e.tag === 'before') || null, after = imgs.find((e) => e.tag === 'after') || null;
     const problem = imgs.find((e) => e !== before && e !== after && e.tag !== 'after') || before || null;
-    const P = { problem: await pick(problem), before: await pick(before), after: await pick(after) };
+    const P = { logo: await loadImg(logoUrl).catch(() => null), problem: await pick(problem), before: await pick(before), after: await pick(after) };
     const { cv, ctx } = pageCanvas();
     drawCm(ctx, F, P);
     out.push(cv);

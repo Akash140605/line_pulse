@@ -119,7 +119,7 @@ export default function RoadmapTracker({ items, today, meta, onSave, onActions, 
     <div className="min-w-0 rounded-xl border border-slate-300 bg-white shadow-sm" style={{ maxWidth: '100%' }} data-testid="rm-tracker">
       {/* the sheet's head: logo · title / status date · overall % · plan start · plan finish · tasks completed · delayed items */}
       <div className="flex flex-wrap items-stretch border-b border-slate-400">
-        <div className="flex w-[260px] items-center justify-center border-r border-slate-400 px-4 py-2"><DixonLogo className="h-[26px]" /></div>
+        <div className="flex w-[260px] items-center justify-center border-r border-slate-400 px-4 py-2"><DixonLogo className="" style={{ height: 44 }} /></div>
         <div className="flex min-w-[300px] flex-1 items-center justify-center px-3 py-2 text-center">
           <b className="tracking-wide text-slate-700" style={{ fontSize: 22 }}>{meta?.planTitle || PLAN_TITLE}</b></div>
       </div>

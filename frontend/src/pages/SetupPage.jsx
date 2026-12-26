@@ -287,7 +287,7 @@ function MgmtPreview({ ui }) {
     <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-sm" aria-label="Management preview">
       <div className="px-4 py-3 text-white" style={{ background: 'rgb(var(--sidebar))' }}>
         <div className="flex items-center gap-2.5">
-          <div className="leading-tight"><DixonLogo white className="h-4" /><div className="mt-1 text-fs-12 text-slate-300">{[ui.brand.name && ui.brand.name.trim().toUpperCase() !== 'DIXON' ? ui.brand.name : '', ui.brand.tagline].filter(Boolean).join(' · ')}</div></div>
+          <div className="leading-tight"><DixonLogo white word className="" style={{ height: 18 }} /><div className="mt-1 text-fs-12 text-slate-300">{[ui.brand.name && ui.brand.name.trim().toUpperCase() !== 'DIXON' ? ui.brand.name : '', ui.brand.tagline].filter(Boolean).join(' · ')}</div></div>
         </div>
         <div className="mt-3 space-y-1">
           {list.map(({ id, label, icon: Icon, color }) => (

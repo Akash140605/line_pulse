@@ -1,21 +1,21 @@
 import React from 'react';
-import logoNavy from '../assets/dixon-logo.png';
-import logoWhite from '../assets/dixon-logo-white.png';
+import logoNavy from '../assets/dixon-logo.svg';
+import logoWhite from '../assets/dixon-logo-white.svg';
+import wordNavy from '../assets/dixon-word.svg';
+import wordWhite from '../assets/dixon-word-white.svg';
 
 /**
- * The Dixon logo (src/assets): navy "Dixon" with the red square on a light background, white "Dixon" with the red
- * square on a dark one (sidebar, login backdrop). The height comes from className, the width follows (≈ 7.3 : 1).
+ * 26-12-2026 (plant: "original logo use karo, sb jgh"): the Dixon Technologies logo from the plant's own file, as vectors
+ * (src/assets, made from Dixon_Technologies_Logo.svg): the wordmark with ® and "The brand behind brands" under it — ≈ 3.6 : 1.
+ * white = for a dark background (navy and black turn white, the red stays). word = the wordmark alone (≈ 6.6 : 1) for places
+ * too low for the tagline. The height comes from className / style, the width follows.
  */
-export default function DixonLogo({ white = false, className = 'h-6', style }) {
-  return <img src={white ? logoWhite : logoNavy} alt="Dixon" draggable={false} style={style} className={`${className} w-auto max-w-none select-none`} />;
+export default function DixonLogo({ white = false, word = false, className = 'h-6', style }) {
+  const src = word ? (white ? wordWhite : wordNavy) : (white ? logoWhite : logoNavy);
+  return <img src={src} alt={word ? 'Dixon' : 'Dixon — The brand behind brands'} draggable={false} style={style} className={`${className} w-auto max-w-none select-none`} />;
 }
 
-/** The small "D" mark for tight spots (collapsed sidebar). */
-export function DixonMark({ className = 'h-9 w-9' }) {
-  return (
-    <span aria-label="Dixon" role="img" className={`${className} relative grid shrink-0 place-items-center rounded-lg bg-white`}>
-      <span className="lp-brand text-fs-20 font-black leading-none" style={{ color: '#231F76', fontStretch: '125%' }}>D</span>
-      <span className="absolute right-[7px] top-[7px] h-[5px] w-[7px]" style={{ background: '#ED1C24' }} aria-hidden />
-    </span>
-  );
+/** The logo for tight spots (collapsed sidebar): the wordmark as wide as the bar allows. */
+export function DixonMark() {
+  return <DixonLogo word className="block" style={{ width: 46, height: 'auto', maxWidth: 'none' }} />;
 }

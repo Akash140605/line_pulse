@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeIndianRupee, Plus, Trash2, Save, Upload, Download, Copy, History, Search, ChevronDown, ChevronRight, AlertTriangle, Cpu, X } from 'lucide-react';
 import { api } from '../api';
-import { readSheetFile, readWorkbook } from '../utils/sheetRead';
-import { KINDS, ratesOf, partCost, bomCost, variance, partsFromSheet, fromCostingWorkbook, buildUp, GROUPS, grpOf, byGroup, capacityKg, addTemplate, SAWM_TEMPLATE } from '../utils/ccm';
+import CcmImport from '../components/CcmImport';
+import { formatBook } from '../utils/ccmImport';
+import { readWorkbook } from '../utils/sheetRead';
+import { KINDS, ratesOf, partCost, bomCost, variance, qpaOf, wtOf, setQpa, fromCostingWorkbook, buildUp, GROUPS, grpOf, byGroup, capacityKg, addTemplate, SAWM_TEMPLATE } from '../utils/ccm';
 
 /**
  * CCM · Cost comparison (25-12-2026, plant: "washing machine me PP / ABS material lgta hai, kuch molding parts hm bnate hain,
@@ -26,6 +28,13 @@ const uid = () => `x${Math.random().toString(36).slice(2, 10)}`;
 const num = (v) => (v === '' ? '' : Number(v));
 const SEED_MATS = ['PP', 'ABS', 'HIPS', 'PC', 'POM', 'Nylon (PA)', 'PVC', 'Copper wire', 'MS sheet', 'Packing (carton)'];
 
+/** a QPA box: typed freely, taken on Enter / leaving the box (half-typed numbers never reach the models) */
+function QpaInput({ value, onSet, label, ...rest }) {
+  const [t, setT] = useState(null);
+  const done = () => { if (t != null && t !== '' && Number(t) >= 0 && Number(t) !== Number(value)) onSet(Number(t)); setT(null); };
+  return <input type="number" min={0} step={1} value={t ?? value} onChange={(e) => setT(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} className={`${inp} w-16 text-right font-mono font-bold`} aria-label={label} title="Quantity per assembly: how many of this part one machine takes" {...rest} />;
+}
+
 export default function CcmPage() {
   const [doc, setDoc] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -35,6 +44,7 @@ export default function CcmPage() {
   const [bId, setBId] = useState('now');
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [imp, setImp] = useState(null);   // the Import Excel popup: { model } — the model open in Model cost
 
   useEffect(() => {
     api.ccm().then((j) => {
@@ -99,6 +109,7 @@ export default function CcmPage() {
       {msg && <div className={`rounded-lg border px-3 py-2 text-fs-13 font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-900'}`} data-testid="ccm-msg">{msg.text}</div>}
       {dirty && <div className="sticky rounded-lg border-2 px-3 py-2 text-fs-13 font-bold" style={{ bottom: 44, zIndex: 30, borderColor: NAVY, background: '#EEF2FF', color: NAVY }}>Changes not saved — <button type="button" className="underline" onClick={() => save()}>Save</button></div>}
 
+      {imp && <CcmImport D={D} models={models} model={imp.model} put={(x) => setDraft(x)} uid={uid} onClose={() => setImp(null)} setMsg={setMsg} />}
       <div className="flex flex-wrap gap-1" role="tablist">
         {[['cmp', 'Comparison'], ['model', 'Model cost'], ['parts', `Parts (${(D.parts || []).length})`], ['rates', 'Rates']].map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`ccm-t-${k}`}
@@ -106,8 +117,8 @@ export default function CcmPage() {
       </div>
 
       {tab === 'rates' && <RatesTab D={D} A={A} aName={vName(aId)} edit={edit} vers={vers} delVersion={delVersion} live0={doc?.fxLive || null} setMsg={setMsg} />}
-      {tab === 'parts' && <PartsTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} used={used} matName={matName} setMsg={setMsg} partsById={partsById} put={(x) => setDraft(x)} />}
-      {tab === 'model' && <ModelTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} models={models} partsById={partsById} matName={matName} setMsg={setMsg} put={(x) => setDraft(x)} />}
+      {tab === 'parts' && <PartsTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} used={used} matName={matName} setMsg={setMsg} partsById={partsById} put={(x) => setDraft(x)} openImport={() => setImp({ model: '' })} models={models} />}
+      {tab === 'model' && <ModelTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} models={models} partsById={partsById} matName={matName} setMsg={setMsg} put={(x) => setDraft(x)} openImport={(id) => setImp({ model: id || '' })} />}
       {tab === 'cmp' && <CmpTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} models={models} partsById={partsById} matName={matName} go={(id) => { setTab('model'); window.__ccmPick = id; }} />}
     </div>
   );
@@ -189,26 +200,15 @@ function RatesTab({ D, A, aName, edit, vers, delVersion, live0, setMsg }) {
 }
 
 /* ───────── Parts ───────── */
-function PartsTab({ D, A, B, aName, bName, edit, used, matName, setMsg, partsById, put }) {
+function PartsTab({ D, A, B, aName, bName, edit, used, matName, setMsg, partsById, put, openImport, models }) {
   // an import changes the doc at once (not in a state updater) so its counts are right for the message
   const now = (fn) => { const x = structuredClone(D); fn(x); put(x); };
   const [q, setQ] = useState(''); const [k, setK] = useState(''); const [g, setG] = useState('');
   const [open, setOpen] = useState('');   // the sub-assembly whose parts are open below
-  const fileRef = useRef(null); const wbRef = useRef(null);
+  const wbRef = useRef(null);
   const qq = q.trim().toLowerCase();
   const list = D.parts.map((p, i) => ({ p, i })).filter(({ p }) => (!k || p.kind === k) && (!g || grpOf(p) === g) && (!qq || `${p.code} ${p.name}`.toLowerCase().includes(qq)));
   const curs = ['INR', ...Object.keys(D.fx)];
-  const onFile = async (f) => {
-    if (!f) return;
-    try {
-      const r = partsFromSheet(await readSheetFile(f), D.mats);
-      if (!r.parts.length) { setMsg({ ok: false, text: r.bad[0] || 'No parts found.' }); return; }
-      let add = 0, upd = 0;
-      now((x) => { for (const p of r.parts) { const o = x.parts.find((y) => (p.code && y.code === p.code) || (!p.code && y.name.toLowerCase() === p.name.toLowerCase())); if (o) { Object.assign(o, p, { id: o.id }); upd += 1; } else { x.parts.push({ ...p, id: uid() }); add += 1; } } });
-      setMsg({ ok: !r.bad.length, text: `${f.name}: ${r.parts.length} parts read (${add} new, ${upd} updated) — check and press Save.${r.bad.length ? ` ${r.bad.slice(0, 3).join(' · ')}` : ''}` });
-    } catch (e) { setMsg({ ok: false, text: String(e.message || e) }); }
-    if (fileRef.current) fileRef.current.value = '';
-  };
   // 25-12-2026: the Bare PCB / PCBA costing workbooks → parts (and the PCBA as a sub-assembly with its SMT / THT / test ₹)
   const onWorkbook = async (f) => {
     if (!f) return;
@@ -239,10 +239,11 @@ function PartsTab({ D, A, B, aName, bName, edit, used, matName, setMsg, partsByI
     if (wbRef.current) wbRef.current.value = '';
   };
   const excel = async () => {
-    const XLSX = await import('xlsx'); const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(D.parts.map((p) => { const c = partCost(p, B, partsById), a = partCost(p, A, partsById); return { 'Part code': p.code, 'Part name': p.name, Type: KINDS[p.kind], Group: grpOf(p), Material: matName[p.mat] || '', 'Weight g': p.wt || '', 'Scrap %': p.scrap || '', Price: p.price || '', Currency: p.kind === 'bop' ? p.cur : '', 'Loss %': p.loss || '', 'Adder %': p.adder || '', 'Process ₹': p.proc || '', 'SMT ₹': p.smt || '', 'THT ₹': p.tht || '', 'Test ₹': p.test || '', [`Cost ${bName} ₹`]: +c.total.toFixed(2), [`Cost ${aName} ₹`]: +a.total.toFixed(2), 'Used in': used[p.id] || 0 }; })), 'Parts');
+    // the same workbook the import reads (Parts · Model BOM · How to fill), then the costs and the sub-assemblies
+    const XLSX = await import('xlsx'); const wb = formatBook(XLSX, D, models);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(D.parts.map((p) => { const c = partCost(p, B, partsById), a = partCost(p, A, partsById), q2 = qpaOf(p), w = wtOf(p, B, partsById); return { 'Costed code': p.code, 'Costed part': p.name, 'g a piece': w || '', 'Nos. a machine': q2, 'g in a machine': w * q2 || '', [`Cost ${bName} ₹`]: +c.total.toFixed(2), [`Cost ${aName} ₹`]: +a.total.toFixed(2), [`Cost × QPA ${bName} ₹`]: +(c.total * q2).toFixed(2), 'Used in': used[p.id] || 0 }; })), 'Cost');
     for (const p of D.parts.filter((x) => x.kind === 'assy' && (x.sub || []).length)) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(p.sub.map((r) => { const c = partsById[r.part]; const k2 = c ? partCost(c, B, partsById) : null; return { 'Part code': c?.code || '', 'Part name': c?.name || '?', Qty: r.qty, '₹ a piece': k2 ? +k2.total.toFixed(4) : '', '₹ in set': k2 ? +(k2.total * r.qty).toFixed(2) : '' }; })), String(p.code || p.name).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(p.sub.map((r) => { const c = partsById[r.part]; const k2 = c ? partCost(c, B, partsById) : null; return { 'Sub-part code': c?.code || '', 'Sub-part': c?.name || '?', QPA: r.qty, '₹ a piece': k2 ? +k2.total.toFixed(4) : '', '₹ in set': k2 ? +(k2.total * r.qty).toFixed(2) : '' }; })), String(p.code || p.name).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31));
     }
     XLSX.writeFile(wb, 'CCM parts.xlsx');
   };
@@ -251,31 +252,33 @@ function PartsTab({ D, A, B, aName, bName, edit, used, matName, setMsg, partsByI
     <div className="flex flex-col gap-3">
     {oa >= 0 && <AssyEditor D={D} i={oa} edit={edit} B={B} A={A} bName={bName} aName={aName} partsById={partsById} matName={matName} close={() => setOpen('')} />}
     <section className={card} data-testid="ccm-parts">
-      <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} data-testid="ccm-parts-file" />
       <input ref={wbRef} type="file" accept=".xlsx" className="hidden" onChange={(e) => onWorkbook(e.target.files?.[0])} data-testid="ccm-wb-file" />
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <div className="relative" style={{ width: 260 }}><Search size={14} className="absolute left-2 top-2 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code or name" className={`${inp} w-full pl-7`} /></div>
         <select value={k} onChange={(e) => setK(e.target.value)} className={inp} aria-label="Type"><option value="">All types</option>{Object.entries(KINDS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         <select value={g} onChange={(e) => setG(e.target.value)} className={inp} aria-label="Group"><option value="">All groups</option>{GROUPS.map((x) => <option key={x}>{x}</option>)}</select>
-        <span className="mr-auto text-fs-12 text-slate-500">{list.length} shown</span>
-        <button type="button" onClick={() => edit((x) => { x.parts.unshift({ id: uid(), code: '', name: '', kind: 'mould', mat: x.mats[0]?.id || '', wt: 0, scrap: 3, proc: 0, price: 0, cur: 'INR', loss: 0, adder: 0 }); })} className={`${btn} border-transparent text-white`} style={{ background: NAVY }} data-testid="ccm-part-add"><Plus size={14} /> Part</button>
+        <span className="mr-auto text-fs-12 text-slate-500">{list.length} shown{(() => { let net = 0, rm = 0; for (const { p } of list) { const q2 = qpaOf(p); net += wtOf(p, B, partsById) * q2; rm += partCost(p, B, partsById).kg * q2; } return net > 0 ? <b className="ml-2" style={{ color: NAVY }} data-testid="ccm-parts-wt" title="Σ weight × QPA of the shown parts">Total weight {nf(net / 1000, 3)} kg{rm > 0 ? ` · raw material with scrap ${nf(rm, 3)} kg` : ''}</b> : null; })()}</span>
+        <button type="button" onClick={() => edit((x) => { x.parts.unshift({ id: uid(), code: '', name: '', kind: 'mould', mat: x.mats[0]?.id || '', wt: 0, scrap: 3, proc: 0, price: 0, cur: 'INR', loss: 0, adder: 0, qpa: 1 }); })} className={`${btn} border-transparent text-white`} style={{ background: NAVY }} data-testid="ccm-part-add"><Plus size={14} /> Part</button>
         <button type="button" onClick={() => { const id = uid(); edit((x) => { x.parts.unshift({ id, code: '', name: 'New PCBA', kind: 'assy', sub: [], smt: 0, tht: 0, test: 0, proc: 0, price: 0, cur: 'INR' }); }); setOpen(id); }} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ccm-assy-add"><Cpu size={14} /> Sub-assembly</button>
         <button type="button" onClick={() => { let r0; now((x) => { r0 = addTemplate(x, uid); }); setMsg({ ok: true, text: r0.added ? `${r0.added} standard SAWM parts added (plastics on PP / ABS, motors, timers, harness, packing …) — fill their weight / price and press Save.` : 'The SAWM parts are already in the list.' }); setK(''); }} className={`${btn} border-slate-300 bg-white text-slate-700`} title="The standard parts of a semi-automatic washing machine, to fill with weights and prices" data-testid="ccm-sawm"><Plus size={14} /> SAWM parts</button>
         <button type="button" onClick={() => wbRef.current?.click()} className={`${btn} border-slate-300 bg-white text-slate-700`} title="The Bare PCB or PCBA costing workbook (.xlsx): the BOM, SMT / THT / test ₹ and the bare-board price" data-testid="ccm-wb"><Upload size={14} /> PCB / PCBA workbook</button>
-        <button type="button" onClick={() => fileRef.current?.click()} className={`${btn} border-slate-300 bg-white text-slate-700`} title="Columns: Part code · Part name · Type · Material · Weight g · Scrap % · Process ₹ · Price · Currency · Loss % · Adder %" data-lp-xl="keep" data-testid="ccm-parts-xl"><Upload size={14} /> Parts Excel</button>
-        <button type="button" onClick={excel} data-lp-xl="keep" className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800`}><Download size={14} /> Excel</button>
+        <button type="button" onClick={openImport} className={`${btn} border-transparent text-white`} style={{ background: '#15803D' }} title="Get the format, fill it, and see what is new or changed before it goes in" data-lp-xl="keep" data-testid="ccm-parts-xl"><Upload size={14} /> Import Excel</button>
+        <button type="button" onClick={excel} data-lp-xl="keep" className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800`} data-testid="ccm-parts-dl"><Download size={14} /> Excel</button>
       </div>
-      <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13" style={{ minWidth: 1550 }}>
-        <thead><tr>{['Code', 'Part name', 'Type', 'Group', 'Material', 'Weight g', 'Scrap %', 'Price', 'Cur', 'Loss %', 'Adder %', 'Process ₹', `Cost ${bName}`, `Cost ${aName}`, 'Change', 'Used', ''].map((h, i) => <th key={i} className={`${th} ${i >= 5 && i !== 8 && i < 16 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
-        <tbody>{list.slice(0, 600).map(({ p, i }) => { const c = partCost(p, B, partsById), a = partCost(p, A, partsById); const d = a.total ? (c.total - a.total) / a.total : null; const set = (f, v) => edit((x) => { x.parts[i][f] = v; }); const mould = p.kind === 'mould', assy = p.kind === 'assy'; const priced = !mould && !assy; return (
+      <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13" style={{ minWidth: 1700 }}>
+        <thead><tr>{['Code', 'Part name', 'Type', 'Group', 'Material', 'Weight g', 'QPA', 'Total weight g', 'Scrap %', 'Price', 'Cur', 'Loss %', 'Adder %', 'Process ₹', `Cost ${bName}`, `Cost ${aName}`, 'Change', 'Used', ''].map((h, i) => <th key={i} className={`${th} ${i >= 5 && i !== 10 && i < 18 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+        <tbody>{list.slice(0, 600).map(({ p, i }) => { const c = partCost(p, B, partsById), a = partCost(p, A, partsById); const d = a.total ? (c.total - a.total) / a.total : null; const set = (f, v) => edit((x) => { x.parts[i][f] = v; }); const mould = p.kind === 'mould', assy = p.kind === 'assy'; const priced = !mould && !assy; const w = wtOf(p, B, partsById), qa = qpaOf(p);
+          const qpaTds = <><td className="px-1 py-1 text-right"><QpaInput value={qa} label="QPA" onSet={(v) => { let k2 = 0; now((x) => { k2 = setQpa(x, x.parts[i], v); }); if (k2) setMsg({ ok: true, text: `${p.name}: QPA ${v} — also in the ${k2} model(s) that had ${qa}. Press Save.` }); }} /></td>
+            <td className="px-2 py-1 text-right font-mono font-bold" data-testid="ccm-tw" style={{ color: w ? NAVY : '#CBD5E1' }}>{w ? nf(w * qa) : '—'}</td></>; return (
           <tr key={p.id} className="border-b border-slate-100 hover:bg-slate-50" style={{ background: open === p.id ? '#EEF2FF' : undefined }}>
             <td className="px-1 py-1"><input value={p.code} onChange={(e) => set('code', e.target.value)} className={`${inp} w-28 font-mono`} aria-label="Code" /></td>
             <td className="px-1 py-1"><input value={p.name} onChange={(e) => set('name', e.target.value)} className={`${inp} w-full`} style={{ minWidth: 170 }} placeholder="e.g. Outer tub" aria-label="Part name" /></td>
             <td className="px-1 py-1"><select value={p.kind} onChange={(e) => { set('kind', e.target.value); if (e.target.value === 'assy') setOpen(p.id); }} className={inp} aria-label="Type">{Object.entries(KINDS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></td>
             <td className="px-1 py-1"><select value={grpOf(p)} onChange={(e) => set('grp', e.target.value)} className={inp} aria-label="Group" style={{ maxWidth: 150 }}>{GROUPS.map((x) => <option key={x}>{x}</option>)}</select></td>
-            {assy ? <td colSpan={7} className="px-2 py-1"><button type="button" onClick={() => setOpen(open === p.id ? '' : p.id)} className="inline-flex items-center gap-1 text-fs-12 font-bold" style={{ color: NAVY }} data-testid={`ccm-assy-open-${i}`}><Cpu size={14} /> {(p.sub || []).length} parts · SMT {nf(p.smt)} · THT {nf(p.tht)} · Test {nf(p.test)} ₹ — {open === p.id ? 'close' : 'open'}</button></td> : <>
+            {assy ? <><td colSpan={2} className="px-2 py-1"><button type="button" onClick={() => setOpen(open === p.id ? '' : p.id)} className="inline-flex items-center gap-1 text-fs-12 font-bold" style={{ color: NAVY }} data-testid={`ccm-assy-open-${i}`}><Cpu size={14} /> {(p.sub || []).length} parts · SMT {nf(p.smt)} · THT {nf(p.tht)} · Test {nf(p.test)} ₹ — {open === p.id ? 'close' : 'open'}</button></td>{qpaTds}<td colSpan={5} /></> : <>
               <td className="px-1 py-1">{mould ? <select value={p.mat} onChange={(e) => set('mat', e.target.value)} className={inp} aria-label="Material" style={{ borderColor: p.mat ? undefined : '#F59E0B' }}><option value="">— material —</option>{D.mats.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select> : <span className="text-slate-300">—</span>}</td>
-              <td className="px-1 py-1 text-right">{mould ? <input type="number" min={0} value={p.wt || ''} placeholder="0" onChange={(e) => set('wt', num(e.target.value))} className={`${inp} w-20 text-right font-mono`} aria-label="Weight g" /> : ''}</td>
+              <td className="px-1 py-1 text-right"><input type="number" min={0} value={p.wt || ''} placeholder="0" onChange={(e) => set('wt', num(e.target.value))} className={`${inp} w-20 text-right font-mono`} aria-label="Weight g" title={mould ? 'Weight of one piece' : 'Weight of one piece (for the total weight only — the cost is by price)'} /></td>
+              {qpaTds}
               <td className="px-1 py-1 text-right">{mould ? <input type="number" min={0} max={100} step={0.5} value={p.scrap || ''} placeholder="0" onChange={(e) => set('scrap', num(e.target.value))} className={`${inp} w-16 text-right font-mono`} aria-label="Scrap %" /> : ''}</td>
               <td className="px-1 py-1 text-right">{priced ? <input type="number" min={0} step={0.0001} value={p.price || ''} placeholder="0" onChange={(e) => set('price', num(e.target.value))} className={`${inp} w-24 text-right font-mono`} aria-label="Price" /> : ''}</td>
               <td className="px-1 py-1">{p.kind === 'bop' ? <select value={p.cur} onChange={(e) => set('cur', e.target.value)} className={inp} aria-label="Currency">{curs.map((c2) => <option key={c2}>{c2}</option>)}</select> : ''}</td>
@@ -289,7 +292,7 @@ function PartsTab({ D, A, B, aName, bName, edit, used, matName, setMsg, partsByI
             <td className="px-2 py-1 text-right font-mono">{used[p.id] || ''}</td>
             <td className="px-1 py-1"><button type="button" aria-label={`Remove ${p.name}`} onClick={() => { if (!used[p.id] || window.confirm(`${p.name} is used in ${used[p.id]} model(s) / sub-assemblies. Remove it from them too?`)) edit((x) => { x.parts.splice(i, 1); for (const b of Object.values(x.boms)) b.rows = (b.rows || []).filter((r) => r.part !== p.id); for (const y of x.parts) if (y.sub) y.sub = y.sub.filter((r) => r.part !== p.id); }); }} className="text-slate-400 hover:text-red-600"><Trash2 size={15} /></button></td>
           </tr>); })}</tbody>
-      </table>{!D.parts.length && <div className="p-4 text-center text-fs-13 text-slate-500">No parts yet — <b>+ Part</b>, <b>Sub-assembly</b> for a PCBA, or import the <b>PCB / PCBA workbook</b> or a <b>Parts Excel</b>.</div>}</div>
+      </table>{!D.parts.length && <div className="p-4 text-center text-fs-13 text-slate-500">No parts yet — <b>+ Part</b>, <b>Sub-assembly</b> for a PCBA, or import the <b>PCB / PCBA workbook</b> or your parts with <b>Import Excel</b>.</div>}</div>
     </section>
     </div>
   );
@@ -323,7 +326,7 @@ function AssyEditor({ D, i, edit, B, A, bName, aName, partsById, matName, close 
         <button type="button" onClick={() => setP((y) => { y.sub.push({ part: '', qty: 1 }); })} className={`${btn} h-8 border-transparent text-white`} style={{ background: NAVY }} data-testid="ccm-assy-row"><Plus size={14} /> Part</button>
       </div>
       <div className="overflow-auto" style={{ maxHeight: '55vh' }}><table className="w-full border-collapse text-fs-13">
-        <thead><tr>{['Part', 'Type', 'Price', 'Qty', '₹ a piece', '₹ in board', 'Share', ''].map((h, j) => <th key={j} className={`${th} ${j >= 2 && j < 7 ? 'text-right' : ''}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
+        <thead><tr>{['Part', 'Type', 'Price', 'QPA', '₹ a piece', '₹ in board', 'Share', ''].map((h, j) => <th key={j} className={`${th} ${j >= 2 && j < 7 ? 'text-right' : ''}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>
         <tbody>{rows.map(({ r, j }) => { const x = partsById[r.part]; const k = x ? partCost(x, B, partsById) : null; const t = k ? k.total * Number(r.qty || 0) : 0; return (
           <tr key={j} className="border-b border-slate-100">
             <td className="px-1 py-1"><select value={r.part} onChange={(e) => setP((y) => { y.sub[j].part = e.target.value; })} className={`${inp} w-full`} style={{ minWidth: 240, borderColor: x ? undefined : '#F59E0B' }} aria-label="Part"><option value="">— choose part —</option>{opts.map((o) => <option key={o.id} value={o.id}>{o.name}{o.code ? ` · ${o.code}` : ''}</option>)}</select></td>
@@ -341,11 +344,10 @@ function AssyEditor({ D, i, edit, B, A, bName, aName, partsById, matName, close 
 }
 
 /* ───────── Model cost ───────── */
-function ModelTab({ D, A, B, aName, bName, edit, models, partsById, matName, setMsg, put }) {
+function ModelTab({ D, A, B, aName, bName, edit, models, partsById, matName, setMsg, put, openImport }) {
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(() => window.__ccmPick || '');
   const [copyFrom, setCopyFrom] = useState('');
-  const fileRef = useRef(null);
   useEffect(() => { if (window.__ccmPick) { setSel(window.__ccmPick); window.__ccmPick = null; } }, []);
   const qq = q.trim().toLowerCase();
   const list = models.filter((m) => !qq || `${m.company} ${m.model} ${m.code}`.toLowerCase().includes(qq));
@@ -360,7 +362,7 @@ function ModelTab({ D, A, B, aName, bName, edit, models, partsById, matName, set
   const useTemplate = () => {
     const x = structuredClone(D); const r = addTemplate(x, uid);
     x.boms[sel] = { rows: SAWM_TEMPLATE.filter((t) => t[5] > 0).map((t) => ({ part: r.ids[t[0]], qty: t[5] })), extra: bom.extra || 0 };
-    put(x); setMsg({ ok: true, text: `${m.model}: the ${SAWM_TEMPLATE.filter((t) => t[5] > 0).length} standard SAWM parts put in${r.added ? ` (${r.added} new in the part list)` : ''} — change the parts / qty for this model, fill the weights and prices in Parts, then Save.` });
+    put(x); setMsg({ ok: true, text: `${m.model}: the ${SAWM_TEMPLATE.filter((t) => t[5] > 0).length} standard SAWM parts put in${r.added ? ` (${r.added} new in the part list)` : ''} — change the parts / QPA for this model, fill the weights and prices in Parts, then Save.` });
   };
   const [copyTo, setCopyTo] = useState('');
   const sameAs = (x, how) => x.id !== sel && (how === 'cap' ? capacityKg(x) && capacityKg(x) === kg : how === 'co' ? x.company === m?.company : how === 'seg' ? x.segment && x.segment === m?.segment : how === 'capco' ? capacityKg(x) === kg && x.company === m?.company : true);
@@ -372,36 +374,11 @@ function ModelTab({ D, A, B, aName, bName, edit, models, partsById, matName, set
     setMsg({ ok: true, text: `Parts of ${m.model} copied to ${tgt.length} model(s) — change what differs (motor, tub size …) and Save.` }); setCopyTo('');
   };
   const sortedParts = D.parts.slice().sort((a, b) => `${a.name}`.localeCompare(b.name));
-  const onFile = async (f) => {
-    if (!f) return;
-    try {
-      const rows = await readSheetFile(f);
-      const h = rows.findIndex((r) => (r || []).some((c) => /model/i.test(String(c ?? ''))) && (r || []).some((c) => /part/i.test(String(c ?? ''))));
-      if (h < 0) { setMsg({ ok: false, text: 'Need the columns Model (code or name) · Part (code or name) · Qty.' }); return; }
-      const H = rows[h].map((c) => String(c ?? '').toLowerCase());
-      const cm = H.findIndex((x) => /model/.test(x)), cp = H.findIndex((x) => /part/.test(x)), cq = H.findIndex((x) => /qty|quantity/.test(x));
-      const mk = (s) => String(s ?? '').trim().toLowerCase();
-      const byM = new Map(); for (const x of models) { if (x.code) byM.set(mk(x.code), x.id); byM.set(mk(x.model), x.id); }
-      const byP = new Map(); for (const p of D.parts) { if (p.code) byP.set(mk(p.code), p.id); byP.set(mk(p.name), p.id); }
-      const got = {}; const miss = new Set();
-      for (const r of rows.slice(h + 1)) {
-        const mi = byM.get(mk(r?.[cm])), pi = byP.get(mk(r?.[cp])); const qn = Number(r?.[cq] ?? 1) || 0;
-        if (!r?.[cm] && !r?.[cp]) continue;
-        if (!mi) { miss.add(`model ${r?.[cm]}`); continue; } if (!pi) { miss.add(`part ${r?.[cp]}`); continue; } if (qn <= 0) continue;
-        (got[mi] || (got[mi] = [])).push({ part: pi, qty: qn });
-      }
-      const n = Object.keys(got).length;
-      edit((x) => { for (const [id, rs0] of Object.entries(got)) x.boms[id] = { ...(x.boms[id] || {}), rows: rs0, extra: x.boms[id]?.extra || 0 }; });
-      setMsg({ ok: !miss.size, text: `${n} model BOMs read — check and press Save.${miss.size ? ` Not found: ${[...miss].slice(0, 6).join(', ')}${miss.size > 6 ? ` +${miss.size - 6}` : ''}` : ''}` });
-    } catch (e) { setMsg({ ok: false, text: String(e.message || e) }); }
-    if (fileRef.current) fileRef.current.value = '';
-  };
   return (
     <div className="grid gap-3" style={{ gridTemplateColumns: 'minmax(260px, 330px) minmax(0, 1fr)' }}>
       <section className={card} data-testid="ccm-models">
-        <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
         <div className="mb-2 flex gap-1"><div className="relative flex-1"><Search size={14} className="absolute left-2 top-2 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search model" className={`${inp} w-full pl-7`} /></div>
-          <button type="button" onClick={() => fileRef.current?.click()} className={`${btn} h-8 border-slate-300 bg-white px-2 text-slate-700`} title="BOM Excel: Model (code or name) · Part (code or name) · Qty"><Upload size={14} /> BOM</button></div>
+          <button type="button" onClick={() => openImport('')} className={`${btn} h-8 border-slate-300 bg-white px-2 text-slate-700`} title="Import Excel: Model (code or name) · Part (code or name) · QPA" data-lp-xl="keep" data-testid="ccm-bom-xl"><Upload size={14} /> Import</button></div>
         <div className="overflow-y-auto" style={{ maxHeight: '68vh' }}>
           {list.map((x) => { const b = D.boms[x.id]; const t = b ? bomCost(b, partsById, B).total : null; return (
             <button key={x.id} type="button" onClick={() => setSel(x.id)} className="flex w-full items-center gap-2 border-b border-slate-100 px-2 py-1.5 text-left text-fs-13 hover:bg-slate-50" style={{ background: sel === x.id ? '#EEF2FF' : undefined }} data-testid={`ccm-m-${x.id}`}>
@@ -417,29 +394,34 @@ function ModelTab({ D, A, B, aName, bName, edit, models, partsById, matName, set
             {bom.rows.length > 0 && <select value={copyTo} onChange={(e) => { setCopyTo(e.target.value); if (e.target.value) copyOut(e.target.value); }} className={inp} aria-label="Copy these parts to" data-testid="ccm-copyto"><option value="">Copy these parts to …</option>{kg > 0 && <option value="capco">same customer & capacity</option>}{kg > 0 && <option value="cap">same capacity ({kg} kg)</option>}<option value="co">same customer ({m.company})</option>{m.segment && <option value="seg">same segment ({m.segment})</option>}<option value="all">every model without parts</option></select>}
             <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)} className={inp} aria-label="Copy the parts of"><option value="">Copy the parts of …</option>{models.filter((x) => x.id !== sel && D.boms[x.id]?.rows?.length).map((x) => <option key={x.id} value={x.id}>{x.model}</option>)}</select>
             <button type="button" disabled={!copyFrom} onClick={() => { const src = D.boms[copyFrom]; if (bom.rows.length && !window.confirm('Replace the parts of this model?')) return; setBom((b) => { b.rows = structuredClone(src.rows); b.extra = src.extra || 0; }); setCopyFrom(''); }} className={`${btn} h-8 border-slate-300 bg-white text-slate-700 disabled:opacity-40`}><Copy size={14} /> Copy</button>
+            <button type="button" onClick={() => openImport(sel)} className={`${btn} h-8 border-transparent text-white`} style={{ background: '#15803D' }} title="Fill the parts and QPA of this model from an Excel" data-lp-xl="keep" data-testid="ccm-model-xl"><Upload size={14} /> Import Excel</button>
             <button type="button" disabled={!D.parts.length} onClick={() => setBom((b) => { b.rows.push({ part: '', qty: 1 }); })} className={`${btn} h-8 border-transparent text-white disabled:opacity-40`} style={{ background: NAVY }} data-testid="ccm-bom-add"><Plus size={14} /> Part</button>
           </div>
           <div className="mb-3 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))' }}>
             {[['Material (RM)', cB.rm], ['Bought out', cB.bop], ['Process / conversion', cB.proc + cB.conv], ['Other ₹ a set', cB.extra], [`Total · ${bName}`, cB.total, NAVY], [`Total · ${aName}`, cA.total, '#64748B']].map(([l, val, c]) => (
               <div key={l} className="rounded-lg border border-slate-200 px-3 py-2"><div className="text-fs-11 font-bold uppercase text-slate-500">{l}</div><div className="font-mono text-fs-17 font-extrabold" style={{ color: c || '#0F172A' }}>{rs(val)}</div></div>))}
+            {cB.net > 0 && <div className="rounded-lg border border-slate-200 px-3 py-2" data-testid="ccm-model-wt" title="Σ weight × QPA of the parts · with runner / scrap: the raw material a set takes"><div className="text-fs-11 font-bold uppercase text-slate-500">Total part weight</div><div className="font-mono text-fs-17 font-extrabold" style={{ color: NAVY }}>{nf(cB.net, 3)} kg</div>{cB.kg > 0 && <div className="text-fs-11 text-slate-500">RM with scrap {nf(cB.kg, 3)} kg</div>}</div>}
             {kg > 0 && cB.total > 0 && <div className="rounded-lg border border-slate-200 px-3 py-2"><div className="text-fs-11 font-bold uppercase text-slate-500">₹ a kg of capacity</div><div className="font-mono text-fs-17 font-extrabold" style={{ color: NAVY }}>{rs(cB.total / kg)}</div></div>}
             <div className="rounded-lg border px-3 py-2" style={{ borderColor: tone(v.d) }}><div className="text-fs-11 font-bold uppercase text-slate-500">Change</div><div className="font-mono text-fs-17 font-extrabold" style={{ color: tone(v.d) }}>{v.d > 0 ? '+' : ''}{rs(v.d)} <span className="text-fs-12">{pc(v.pct)}</span></div></div>
           </div>
           <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13" data-testid="ccm-bom-table">
-            <thead><tr>{['Part', 'Type', 'Material / currency', 'Qty', '₹ a piece', '₹ in set', 'Share', ''].map((h, i) => <th key={i} className={`${th} ${i >= 3 && i < 7 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
-            <tbody>{bom.rows.map((r, i) => { const p = partsById[r.part]; const c = p ? partCost(p, B, partsById) : null; const tot = c ? c.total * Number(r.qty || 0) : 0; return (
+            <thead><tr>{['Part', 'Type', 'Material / currency', 'Weight g', 'QPA', 'Total weight g', '₹ a piece', '₹ in set', 'Share', ''].map((h, i) => <th key={i} className={`${th} ${i >= 3 && i < 9 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+            <tbody>{bom.rows.map((r, i) => { const p = partsById[r.part]; const c = p ? partCost(p, B, partsById) : null; const tot = c ? c.total * Number(r.qty || 0) : 0; const w = p ? wtOf(p, B, partsById) : 0; return (
               <tr key={i} className="border-b border-slate-100">
-                <td className="px-1 py-1"><select value={r.part} onChange={(e) => setBom((b) => { b.rows[i].part = e.target.value; })} className={`${inp} w-full`} style={{ minWidth: 220, borderColor: p ? undefined : '#F59E0B' }} aria-label="Part" data-testid={`ccm-bom-part-${i}`}><option value="">— choose part —</option>{sortedParts.map((x) => <option key={x.id} value={x.id}>{x.name}{x.code ? ` · ${x.code}` : ''}</option>)}</select></td>
+                <td className="px-1 py-1"><select value={r.part} onChange={(e) => setBom((b) => { b.rows[i].part = e.target.value; const x = partsById[e.target.value]; if (x) b.rows[i].qty = qpaOf(x) || 1; })} className={`${inp} w-full`} style={{ minWidth: 220, borderColor: p ? undefined : '#F59E0B' }} aria-label="Part" data-testid={`ccm-bom-part-${i}`}><option value="">— choose part —</option>{sortedParts.map((x) => <option key={x.id} value={x.id}>{x.name}{x.code ? ` · ${x.code}` : ''}</option>)}</select></td>
                 <td className="px-2 py-1 text-fs-12">{p ? KINDS[p.kind] : ''}</td>
-                <td className="px-2 py-1 text-fs-12">{p ? (p.kind === 'mould' ? `${matName[p.mat] || '—'} · ${nf(c.kg, 3)} kg` : p.kind === 'bop' ? `${p.cur} ${nf(p.price)}` : p.kind === 'assy' ? `${(p.sub || []).length} parts + SMT/THT/test ₹${nf(c.conv, 0)}` : '') : ''}{c?.missing && <span className="ml-1 font-bold text-amber-600">missing {c.missing}</span>}</td>
-                <td className="px-1 py-1 text-right"><input type="number" min={0} step={0.01} value={r.qty} onChange={(e) => setBom((b) => { b.rows[i].qty = num(e.target.value); })} className={`${inp} w-20 text-right font-mono`} aria-label="Qty" /></td>
+                <td className="px-2 py-1 text-fs-12">{p ? (p.kind === 'mould' ? `${matName[p.mat] || '—'}${c.kg ? ` · ${nf(c.kg, 3)} kg with scrap` : ''}` : p.kind === 'bop' ? `${p.cur} ${nf(p.price)}` : p.kind === 'assy' ? `${(p.sub || []).length} parts + SMT/THT/test ₹${nf(c.conv, 0)}` : '') : ''}{c?.missing && <span className="ml-1 font-bold text-amber-600">missing {c.missing}</span>}</td>
+                <td className="px-2 py-1 text-right font-mono">{w ? nf(w) : '—'}</td>
+                <td className="px-1 py-1 text-right"><input type="number" min={0} step={1} value={r.qty} onChange={(e) => setBom((b) => { b.rows[i].qty = num(e.target.value); })} className={`${inp} w-16 text-right font-mono font-bold`} aria-label="QPA" title="Quantity per assembly in this model" data-testid={`ccm-bom-qpa-${i}`} /></td>
+                <td className="px-2 py-1 text-right font-mono font-bold" style={{ color: w ? NAVY : '#CBD5E1' }}>{w ? nf(w * Number(r.qty || 0)) : '—'}</td>
                 <td className="px-2 py-1 text-right font-mono">{c ? rs(c.total) : ''}</td>
                 <td className="px-2 py-1 text-right font-mono font-bold">{c ? rs(tot) : ''}</td>
                 <td className="px-2 py-1 text-right font-mono text-slate-500">{cB.total && c ? `${((tot / cB.total) * 100).toFixed(1)}%` : ''}</td>
                 <td className="px-1 py-1"><button type="button" aria-label="Remove" onClick={() => setBom((b) => { b.rows.splice(i, 1); })} className="text-slate-400 hover:text-red-600"><Trash2 size={15} /></button></td>
               </tr>); })}
-              <tr className="border-b border-slate-100"><td className="px-2 py-1 font-semibold" colSpan={5}>Other ₹ a set (labour, overhead, packing … not in the parts)</td>
+              <tr className="border-b border-slate-100"><td className="px-2 py-1 font-semibold" colSpan={7}>Other ₹ a set (labour, overhead, packing … not in the parts)</td>
                 <td className="px-1 py-1 text-right"><input type="number" min={0} step={0.01} value={bom.extra || ''} placeholder="0" onChange={(e) => setBom((b) => { b.extra = num(e.target.value); })} className={`${inp} w-24 text-right font-mono`} aria-label="Other ₹ a set" /></td><td colSpan={2} /></tr>
+              {bom.rows.length > 0 && <tr className="font-extrabold" style={{ background: '#E8EEF7', color: NAVY }} data-testid="ccm-bom-total"><td className="px-2 py-1.5" colSpan={4}>Total · {bom.rows.length} parts</td><td className="px-2 py-1.5 text-right font-mono">{nf(bom.rows.reduce((t, r) => t + Number(r.qty || 0), 0))}</td><td className="px-2 py-1.5 text-right font-mono">{cB.net ? nf(cB.net * 1000) : '—'}</td><td /><td className="px-2 py-1.5 text-right font-mono">{rs(cB.total)}</td><td colSpan={2} /></tr>}
             </tbody>
           </table>{!bom.rows.length && <div className="flex flex-wrap items-center gap-2 p-3 text-fs-13 text-slate-500">No parts yet — <b>+ Part</b>, copy them from a similar model, or <button type="button" onClick={useTemplate} className={`${btn} h-8 border-transparent text-white`} style={{ background: NAVY }} data-testid="ccm-use-sawm"><Plus size={14} /> Start from the SAWM parts</button></div>}</div>
           {grps.length > 0 && cB.total > 0 && (
@@ -471,7 +453,7 @@ function CmpTab({ D, A, B, aName, bName, models, partsById, matName, go }) {
   const [q, setQ] = useState(''); const [co, setCo] = useState(''); const [cap, setCap] = useState(''); const [open, setOpen] = useState({}); const [sort, setSort] = useState('d');
   const rows = useMemo(() => models.filter((m) => D.boms[m.id]?.rows?.length || D.boms[m.id]?.extra).map((m) => {
     const bom = D.boms[m.id]; const v = variance(bom, partsById, A, B, matName); const c = bomCost(bom, partsById, B);
-    return { m, ...v, rm: c.rm, bop: c.bop, missing: c.missing, price: buildUp(c, D.ohd), kg: capacityKg(m), grps: byGroup(bom, partsById, B) };
+    return { m, ...v, rm: c.rm, bop: c.bop, net: c.net, missing: c.missing, price: buildUp(c, D.ohd), kg: capacityKg(m), grps: byGroup(bom, partsById, B) };
   }), [models, D, A, B, partsById, matName]);
   const cos = [...new Set(rows.map((r) => r.m.company).filter(Boolean))].sort();
   const caps = [...new Set(rows.map((r) => r.kg).filter(Boolean))].sort((a, b) => a - b);
@@ -485,7 +467,7 @@ function CmpTab({ D, A, B, aName, bName, models, partsById, matName, go }) {
   const up = shown.filter((r) => r.d > 0.005).length, down = shown.filter((r) => r.d < -0.005).length;
   const excel = async () => {
     const XLSX = await import('xlsx'); const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(shown.map((r) => ({ Customer: r.m.company, Model: r.m.model, Code: r.m.code || '', 'Capacity kg': r.kg || '', Segment: r.m.segment || '', [`Cost ${aName} ₹`]: +r.a.toFixed(2), [`Cost ${bName} ₹`]: +r.b.toFixed(2), 'Change ₹': +r.d.toFixed(2), 'Change %': r.pct == null ? '' : +(r.pct * 100).toFixed(2), 'RM ₹': +r.rm.toFixed(2), 'Bought out ₹': +r.bop.toFixed(2), ...(bu ? { 'Ex-works price ₹': +r.price.exw.toFixed(2), 'Delivered price ₹': +r.price.price.toFixed(2) } : {}), '₹ a kg': r.kg ? +(r.b / r.kg).toFixed(2) : '', ...Object.fromEntries(r.grps.map(([gname, val]) => [`${gname} ₹`, +val.toFixed(2)])), 'Main reason': r.drivers[0] ? `${r.drivers[0].label} ${r.drivers[0].v > 0 ? '+' : ''}${r.drivers[0].v.toFixed(2)}` : '', ...Object.fromEntries(r.drivers.map((d) => [`${d.label} ₹`, +d.v.toFixed(2)])) }))), 'Comparison');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(shown.map((r) => ({ Customer: r.m.company, Model: r.m.model, Code: r.m.code || '', 'Capacity kg': r.kg || '', Segment: r.m.segment || '', [`Cost ${aName} ₹`]: +r.a.toFixed(2), [`Cost ${bName} ₹`]: +r.b.toFixed(2), 'Part weight kg': r.net ? +r.net.toFixed(3) : '', 'Change ₹': +r.d.toFixed(2), 'Change %': r.pct == null ? '' : +(r.pct * 100).toFixed(2), 'RM ₹': +r.rm.toFixed(2), 'Bought out ₹': +r.bop.toFixed(2), ...(bu ? { 'Ex-works price ₹': +r.price.exw.toFixed(2), 'Delivered price ₹': +r.price.price.toFixed(2) } : {}), '₹ a kg': r.kg ? +(r.b / r.kg).toFixed(2) : '', ...Object.fromEntries(r.grps.map(([gname, val]) => [`${gname} ₹`, +val.toFixed(2)])), 'Main reason': r.drivers[0] ? `${r.drivers[0].label} ${r.drivers[0].v > 0 ? '+' : ''}${r.drivers[0].v.toFixed(2)}` : '', ...Object.fromEntries(r.drivers.map((d) => [`${d.label} ₹`, +d.v.toFixed(2)])) }))), 'Comparison');
     XLSX.writeFile(wb, `CCM comparison ${aName} to ${bName}.xlsx`);
   };
   if (!rows.length) return <section className={`${card} p-6 text-center text-fs-14 text-slate-600`}>No model has its parts yet. Fill <b>Rates</b>, add <b>Parts</b>, then give each model its parts in <b>Model cost</b> — the comparison comes here.</section>;

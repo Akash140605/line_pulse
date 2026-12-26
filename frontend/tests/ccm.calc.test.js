@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ratesNow, ratesOf, partCost, bomCost, variance, partsFromSheet } from '../src/utils/ccm';
+import { ratesNow, ratesOf, partCost, bomCost, variance } from '../src/utils/ccm';
 
 // 25-12-2026 (plant: "PP / ABS … motor ki cost dollar me … RM cost ka variance")
 const doc = {
@@ -41,12 +41,6 @@ describe('CCM cost', () => {
     expect(get('fx:USD')).toBeCloseTo(20 * 2);
     expect(get('price')).toBeCloseTo(1 * 83);
     expect(get('wt')).toBeCloseTo(0.105 * 120);
-  });
-  it('parts from a sheet', () => {
-    const r = partsFromSheet([['Part code', 'Part name', 'Type', 'Material', 'Weight g', 'Scrap %', 'Process ₹', 'Price', 'Currency'],
-      ['P1', 'Tub', 'Moulded', 'PP', 2000, 5, 30, '', ''], ['M1', 'Motor', 'Bought out', '', '', '', '', 20, 'usd'], ['X', 'Lid', 'Moulded', 'PC', 300]], doc.mats);
-    expect(r.parts.map((p) => [p.kind, p.mat, p.cur])).toEqual([['mould', 'pp', 'INR'], ['bop', '', 'USD'], ['mould', '', 'INR']]);
-    expect(r.bad.length).toBe(1);
   });
 });
 

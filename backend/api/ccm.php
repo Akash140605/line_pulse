@@ -7,7 +7,7 @@
  * The material cost of every model (store 'ccm'), the admin or a management login with the page 'ccm':
  *   mats   raw materials  [{id, name, rate}]                         ₹ a kg (PP, ABS, HIPS …)
  *   fx     currencies     {USD: 85.6, EUR: …}                         ₹ for 1 unit
- *   parts  part list      [{id, code, name, kind, mat, wt, scrap, proc, price, cur, note}]
+ *   parts  part list      [{id, code, name, kind, mat, wt, qpa, scrap, proc, price, cur, note}]   (qpa: pieces a machine takes)
  *          kind mould: wt g × (1 + scrap %) of material mat at its ₹/kg + proc ₹ a piece (moulding conversion)
  *          kind bop  : bought out — price in cur (INR / USD …) × fx (+ proc ₹ a piece: freight, duty …)
  *          kind other: price ₹ a piece
@@ -62,6 +62,7 @@ function ccm_clean(array $in): array
         $parts[] = ['id' => ccm_id($p['id'] ?? ''), 'code' => ccm_t($p['code'] ?? '', 40), 'name' => $name, 'kind' => $kind,
             'mat' => in_array((string)($p['mat'] ?? ''), $mid, true) ? (string)$p['mat'] : '', 'wt' => ccm_n($p['wt'] ?? 0, 100000),
             'scrap' => ccm_n($p['scrap'] ?? 0, 100), 'proc' => ccm_n($p['proc'] ?? 0, 1000000), 'price' => ccm_n($p['price'] ?? 0, 10000000),
+            'qpa' => ccm_n(is_numeric($p['qpa'] ?? null) ? $p['qpa'] : 1, 10000),   // 26-12-2026: quantity per assembly (one machine)
             'cur' => ccm_cur($p['cur'] ?? 'INR'), 'note' => ccm_t($p['note'] ?? '', 120), 'grp' => ccm_t($p['grp'] ?? '', 30),
             'loss' => ccm_n($p['loss'] ?? 0, 100), 'adder' => ccm_n($p['adder'] ?? 0, 300),
             'smt' => ccm_n($p['smt'] ?? 0, 1000000), 'tht' => ccm_n($p['tht'] ?? 0, 1000000), 'test' => ccm_n($p['test'] ?? 0, 1000000), 'sub' => is_array($p['sub'] ?? null) ? $p['sub'] : []];

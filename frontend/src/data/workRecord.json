@@ -5420,5 +5420,22 @@
     "t": "The original Dixon Technologies logo (the plant's own file, as vectors, with ® and the tagline) everywhere: sidebar, Live / TV bar, login, phone header, Setup, MES roadmap, Counter measure sheet, the start and no-network screens and the app icon"
    }
   ]
+ },
+ {
+  "id": "r675",
+  "at": "2026-12-26 14:45",
+  "rel": "r675",
+  "items": [
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "QPA (quantity per assembly) on every part and in every model: total part weight = weight × QPA, the total weight of a model and its raw material with scrap; a QPA changed in Parts goes to the models that had the old one"
+   },
+   {
+    "k": "change",
+    "a": "CCM",
+    "t": "Import Excel in one place: get the format filled with today's parts, choose the file, see new / changed / wrong rows with old → new values, then put in. Blank cells keep what is there; new materials and the parts of the models come from the same file"
+   }
+  ]
  }
 ]

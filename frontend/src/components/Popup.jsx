@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 export default function Popup({ children, onClose, label, width = 520 }) {
   useEffect(() => { const k = (e) => { if (e.key === 'Escape') onClose?.(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   return createPortal(
-    <div className="fixed inset-0 grid place-items-center overflow-y-auto p-4" style={{ background: 'rgba(15,23,42,.5)', zIndex: 1000 }} onClick={onClose} role="dialog" aria-modal="true" aria-label={label} data-testid="popup">
+    <div className="fixed inset-0 grid place-items-center overflow-y-auto p-4" style={{ background: 'rgba(15,23,42,.5)', zIndex: 1000, gridTemplateColumns: 'minmax(0, 1fr)' }} onClick={onClose} role="dialog" aria-modal="true" aria-label={label} data-testid="popup">
       <div className="w-full rounded-xl border border-slate-200 bg-white p-4 shadow-sm" style={{ maxWidth: width }} onClick={(e) => e.stopPropagation()}>{children}</div>
     </div>, document.body);
 }

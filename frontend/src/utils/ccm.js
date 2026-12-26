@@ -39,6 +39,25 @@ const fxOf = (R, cur) => (!cur || cur === 'INR' ? 1 : n(R.fx?.[cur]));
 const addTo = (o, k, v) => { if (v) o[k] = (o[k] || 0) + v; };
 const view = (part, R) => ({ ...part, ...(R.parts?.[part.id] || {}) });
 
+/* ── 26-12-2026 (plant: "QPA add kar do, phir usse total part weight bhi aaye"): quantity per assembly ── */
+const TQ = {};   // the QPA of the standard SAWM parts, filled below
+/** QPA of a part: how many of it one machine takes (part list) — a part saved before there was a QPA: the standard one, else 1 */
+export const qpaOf = (p) => (p?.qpa === 0 || (p?.qpa != null && p.qpa !== '' && Number.isFinite(Number(p.qpa))) ? Number(p.qpa) : TQ[p?.code] || 1);
+/** the net weight of one piece in g (without runner / scrap) — a sub-assembly: Σ its parts */
+export function wtOf(part, R, by = {}, depth = 0) {
+  if (!part) return 0;
+  if (part.kind === 'assy') return depth >= MAX_DEPTH ? 0 : (part.sub || []).reduce((a, r) => { const c = by[r.part]; return a + (c && c.id !== part.id ? wtOf(c, R, by, depth + 1) * n(r.qty) : 0); }, 0);
+  return n(R ? view(part, R).wt : part.wt);
+}
+/** the QPA of a part changed: the models that still take the old QPA follow it, a model with its own QPA keeps it → models changed */
+export function setQpa(doc, part, v) {
+  const old = qpaOf(part); part.qpa = v;
+  if (!(v > 0) || old === v) return 0;
+  let k = 0;
+  for (const b of Object.values(doc.boms || {})) { let hit = false; for (const r of b.rows || []) if (r.part === part.id && n(r.qty) === old) { r.qty = v; hit = true; } if (hit) k += 1; }
+  return k;
+}
+
 /**
  * one part at a rate set → { kg, rm, bop, proc, conv, total, byMat, byCur, kgByMat, missing, kind, ... }
  * by: the parts by id (needed for a sub-assembly)
@@ -74,11 +93,13 @@ export function partCost(part, R, by = {}, depth = 0) {
 
 /** a model's BOM at a rate set → { total, rm, bop, proc, conv, extra, rows, byMat, byCur, kgByMat, missing: n } */
 export function bomCost(bom, by, R) {
-  const out = { total: 0, rm: 0, bop: 0, proc: 0, conv: 0, extra: n(bom?.extra), rows: [], byMat: {}, byCur: {}, kgByMat: {}, missing: 0 };
+  const out = { total: 0, rm: 0, bop: 0, proc: 0, conv: 0, extra: n(bom?.extra), rows: [], byMat: {}, byCur: {}, kgByMat: {}, missing: 0, kg: 0, net: 0 };
   for (const r of bom?.rows || []) {
     const part = by[r.part]; if (!part) continue;
     const c = partCost(part, R, by); const q = n(r.qty);
-    out.rows.push({ part, qty: q, ...c, unit: c.total, total: c.total * q });
+    const w = wtOf(part, R, by);
+    out.rows.push({ part, qty: q, ...c, unit: c.total, total: c.total * q, wt: w, wtSet: w * q });
+    out.net += (w * q) / 1000; out.kg += c.kg * q;   // net kg of the parts · kg of raw material with scrap
     out.rm += c.rm * q; out.bop += c.bop * q; out.proc += c.proc * q; out.conv += c.conv * q;
     for (const [m, v] of Object.entries(c.byMat)) addTo(out.byMat, m, v * q);
     for (const [m, v] of Object.entries(c.kgByMat)) addTo(out.kgByMat, m, v * q);
@@ -134,26 +155,6 @@ export function buildUp(c, ohd = {}) {
   const exw = base + sga + profit;
   const freight = (exw * n(ohd.freight)) / 100;
   return { mat, conv, matOh, mfgOh, sga, profit, exw, freight, price: exw + freight, on: ['matOh', 'mfgOh', 'sga', 'profit', 'freight'].some((k) => n(ohd[k]) > 0) };
-}
-
-/** a list of parts read from a sheet (Part code · Part name · Type · Material · Weight g · Scrap % · Process ₹ · Price · Currency · Loss % · Adder %) */
-export function partsFromSheet(rows, mats) {
-  const head = (rows || []).findIndex((r) => (r || []).some((c) => /part\s*name|^name$/i.test(String(c ?? '').trim())));
-  if (head < 0) return { parts: [], bad: ['No header row with "Part name"'] };
-  const H = rows[head].map((c) => String(c ?? '').trim().toLowerCase());
-  const col = (...re) => H.findIndex((h) => re.some((r) => r.test(h)));
-  const C = { code: col(/code/), name: col(/part\s*name|^name$/), kind: col(/type|kind/), mat: col(/material|rm/), wt: col(/weight|wt/), scrap: col(/scrap|runner/), proc: col(/process|conversion|proc/), price: col(/price|rate|cost/), cur: col(/curr|cur/), loss: col(/loss|attrition/), adder: col(/adder|freight|duty/) };
-  const byName = new Map((mats || []).map((m) => [m.name.trim().toLowerCase(), m.id]));
-  const parts = []; const bad = [];
-  for (const [i, r] of rows.slice(head + 1).entries()) {
-    const name = String(r?.[C.name] ?? '').trim(); if (!name) continue;
-    const t = String(r?.[C.kind] ?? '').toLowerCase();
-    const matName = String(r?.[C.mat] ?? '').trim().toLowerCase();
-    const kind = /mould|mold|in.?house/.test(t) || (matName && byName.has(matName) && !/bop|bought|buy/.test(t)) ? 'mould' : /bop|bought|buy|import/.test(t) ? 'bop' : 'other';
-    if (kind === 'mould' && matName && !byName.has(matName)) bad.push(`Row ${head + i + 2}: material "${r[C.mat]}" is not in the material list`);
-    parts.push({ code: String(r?.[C.code] ?? '').trim(), name, kind, mat: byName.get(matName) || '', wt: n(r?.[C.wt]), scrap: n(r?.[C.scrap]), proc: n(r?.[C.proc]), price: n(r?.[C.price]), cur: (String(r?.[C.cur] ?? '').trim().toUpperCase() || 'INR').slice(0, 3), loss: C.loss >= 0 ? n(r?.[C.loss]) : 0, adder: C.adder >= 0 ? n(r?.[C.adder]) : 0 });
-  }
-  return { parts, bad };
 }
 
 const pctIn = (v) => { const x = n(v); return x > 0 && x <= 1 ? x * 100 : x; };   // 0.02 in a sheet = 2 %
@@ -265,13 +266,14 @@ export const SAWM_TEMPLATE = [
   ['SAWM-BAG', 'Poly bag, tape & straps', 'bop', 'Packing', '', 1],
   ['SAWM-MAN', 'Manual, labels & warranty card', 'bop', 'Packing', '', 1],
 ];
+for (const t of SAWM_TEMPLATE) TQ[t[0]] = t[5] || 1;
 /** the template parts into a doc (the missing ones only) → { ids: {code: id}, added } — mk makes an id */
 export function addTemplate(doc, mk) {
   const ids = {}; let added = 0;
   const matId = (nm) => (doc.mats || []).find((m) => m.name.trim().toLowerCase() === nm.toLowerCase())?.id || '';
-  for (const [code, name, kind, grp, mat] of SAWM_TEMPLATE) {
+  for (const [code, name, kind, grp, mat, q] of SAWM_TEMPLATE) {
     let p = (doc.parts || []).find((x) => x.code === code);
-    if (!p) { p = { id: mk(), code, name, kind, grp, mat: kind === 'mould' ? matId(mat) : '', wt: 0, scrap: kind === 'mould' ? 3 : 0, proc: 0, price: 0, cur: 'INR', loss: 0, adder: 0 }; doc.parts.push(p); added += 1; }
+    if (!p) { p = { id: mk(), code, name, kind, grp, mat: kind === 'mould' ? matId(mat) : '', wt: 0, scrap: kind === 'mould' ? 3 : 0, proc: 0, price: 0, cur: 'INR', loss: 0, adder: 0, qpa: q || 1 }; doc.parts.push(p); added += 1; }
     ids[code] = p.id;
   }
   return { ids, added };

@@ -5271,5 +5271,27 @@
     "t": "Clean-up on the dev PC: 32,383 page files of old builds (504 MB) moved out of the live folder into _to_delete — the folder the server reads holds only what the current build needs"
    }
   ]
+ },
+ {
+  "id": "r668",
+  "at": "2026-12-26 08:45",
+  "rel": "r668",
+  "items": [
+   {
+    "k": "change",
+    "a": "Model master & cycle",
+    "t": "One actual cycle time of a model on every page — the one of Plant Efficiency (Std CT × Target ÷ Actual qty): Master CT vs Actual CT, KPI 8 (CT: Master vs Actual), Cycle time vs takt and Dixon AI now show the same seconds as Plant Efficiency, the Performance dashboard, Monthly OLE and Model cost (70M3000UU on Line 1, 24-12: 17.39 s everywhere; it was 18.5 s and 16.6 s on two of them). A model with too few qty has no cycle of its own, as on Plant Efficiency"
+   },
+   {
+    "k": "change",
+    "a": "Loss & P&L",
+    "t": "Actual manpower everywhere: Plant Efficiency and Profit & Loss take the manpower of the Morning entry of each line and day for UPPH, the Manpower tile and the ₹ (a day without a Morning entry: the standard head count) — as the Live lines, the KPI dashboard and the HPR already did (Line 1, 24-12: 100 people, UPPH 1.83 on every page; it was the standard 102 and 1.80 on two of them). Rates → 'Standard manpower' switches the standard back on"
+   },
+   {
+    "k": "change",
+    "a": "Reports & export",
+    "t": "Master CT vs Actual CT: cycle times with two decimals on the page and in its Excel (as Plant Efficiency writes them); the Formulas page says which cycle is which (a model's Actual CT against the scan statistics of the spread / trend pages)"
+   }
+  ]
  }
 ]

@@ -9,6 +9,7 @@ import { KPIS } from './kpiCatalog';
 import { labourCost } from './labourCost';
 import { normModel } from './modelAlias';
 import { taktRows, taktTotal } from './taktBoard';
+import { peCycles } from './peCycle';
 import { masterFor } from './targetMethods';
 import { deptOfRow } from './deptRules';
 import { uphDay } from './lossCost';   // 26-12-2026: UPH as the UPH page (one rule)
@@ -186,7 +187,8 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     stdSec: num(T.stdSec), rejects: num(T.rejects), rework: num(T.rework), ole: T.ole ?? null, A: T.A ?? null, P: T.P ?? null, Q: T.Q ?? null,
     hours, byModel, byShift, planSum, planMet, planDays, perLine,
     // 12-12-2026: takt = the Model master's standard cycle; actual = scan-to-scan cycle, line × model
-    takt: taktRows({ lines, ids: [...want], start, end, stdOf: (m, d) => { try { return masterFor(m, d)?.cycle ?? null; } catch { return null; } } }),
+    // 26-12-2026 (plant: "cycle time sab jagah same ho"): the actual cycle of Plant Efficiency (utils/peCycle) when the OLE rows are here
+    takt: taktRows({ lines, ids: [...want], start, end, stdOf: (m, d) => { try { return masterFor(m, d)?.cycle ?? null; } catch { return null; } }, pe: R?.days ? peCycles(R, [...want]) : null }),
     lossBy, defBy, stBy, mdBy, rejBy, rcaN, rcaClosed, lossRs, disRw,
     reworkRs, mhMorning, mhMixed, mhEntryDays: mhEntry.size, otEntry, morning, mntLoss,
     rec: Object.fromEntries(['manpower', 'deploy', 'stationct', 'trace', 'childpart', 'tests', 'fpa', 'breakdown', 'pm', 'spares', 'sapord', 'scrap', 'fg'].map((c) => [c, rows(c)])),

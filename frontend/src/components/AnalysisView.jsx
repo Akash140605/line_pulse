@@ -151,14 +151,15 @@ export default function AnalysisView({ analysis, focusDate, onOpenSettings, busy
       <Panel title="Model-wise review (selected range)">
         <div className="overflow-x-auto max-h-[420px] overflow-y-auto"><table className="w-full text-fs-13">
           <thead className="sticky top-0 bg-white"><tr className="text-slate-600 uppercase tracking-wide text-left border-b border-slate-200">
-            {['Model', 'Qty', 'Avg cycle', 'Takt', 'Cycle ÷ takt', 'Lost time', 'Longest gap', 'Status'].map((h) => <th key={h} className="px-2 py-2 font-bold whitespace-nowrap">{h}</th>)}
+            {/* 26-12-2026: the model's cycle as Plant Efficiency (one actual cycle on every page); the scans' mean in the cell's tip */}
+            {['Model', 'Qty', modelRows.some((m) => m.actSrc === 'pe') ? 'Actual CT' : 'Avg cycle', 'Takt', 'Cycle ÷ takt', 'Lost time', 'Longest gap', 'Status'].map((h) => <th key={h} className="px-2 py-2 font-bold whitespace-nowrap" title={h === 'Actual CT' ? 'As on Plant Efficiency: Std CT × Target ÷ Actual qty (the run time the target was made from ÷ the qty made)' : undefined}>{h}</th>)}
           </tr></thead>
           <tbody>
             {modelRows.length === 0 && <tr><td colSpan={8} className="text-center text-slate-600 py-6">No models in range</td></tr>}
             {modelRows.map((m) => (
               <tr key={m.mmId} className="border-b border-slate-100 font-mono">
                 <td className="px-2 py-1.5 font-bold sticky left-0 z-[1] bg-white whitespace-nowrap">{m.model}{m.code ? <span className="text-slate-600 font-normal"> ({m.code})</span> : null}</td>
-                <td className="px-2">{m.qty}</td><td className="px-2 font-bold text-sky-700">{fmtSeconds(m.avg)}</td>
+                <td className="px-2">{m.qty}</td><td className="px-2 font-bold text-sky-700" data-testid={`an-ct-${m.mmId}`} title={m.actSrc === 'pe' ? `As on Plant Efficiency${m.scanAvg ? ` · mean of the scan gaps (stops out) ${fmtSeconds(m.scanAvg)}` : ''}` : undefined}>{m.avg == null ? '—' : fmtSeconds(m.avg)}</td>
                 <td className="px-2">{m.takt ? <>{fmtSeconds(m.takt)}{m.ownTakt && <span className="text-blue-600"> ✎</span>}</> : '—'}</td>
                 <td className={`px-2 ${m.ratio > 1 ? 'text-red-600' : ''}`}>{m.ratio !== null ? `${(m.ratio * 100).toFixed(0)}%` : '—'}</td>
                 <td className="px-2">{m.lostSec !== null ? `${m.lostSec > 0 ? '+' : ''}${(m.lostSec / 60).toFixed(0)} min` : '—'}</td>

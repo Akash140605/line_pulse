@@ -824,7 +824,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
   const TQ = useMemo(() => ({ ...T, fpy: Q.fpy, rty: Q.rty, rtyN: Q.rtyCount, fpyBad: Q.rej + Q.rwk, stages: Q.stations, title: group }), [T, Q]);
   const lineTQ = useMemo(() => Object.fromEntries(IDS.map((l) => { const q = qualityOf(rowsOfLines([l]), D.ent.reasons.station || []); return [l, { ...lineT[l], fpy: q.fpy, rty: q.rty, rtyN: q.rtyCount, fpyBad: q.rej + q.rwk, stages: q.stations, title: `Line ${l}` }]; })), [lineT, R, IDS, D.ent.reasons]); // eslint-disable-line react-hooks/exhaustive-deps
   // 18-12-2026 (plant: "Loss ke saath teeno component ka P&L, upar ki patti mein poora P&L ₹ mein"): the same ₹ as the
-  // Profit & Loss page (lossCost: standard manpower × ₹ per man-hour; rework × ₹)
+  // Profit & Loss page (lossCost: manpower × ₹ per man-hour; rework × ₹) — 26-12-2026: the manpower of the Morning entry (actual), as everywhere
   const { ui: uiS } = useUiSettings();
   const hprS = uiS?.hpr || { rate: 65, otFrom: '18:00', otX: 2 };
   const [rates, setRates] = useState(null);

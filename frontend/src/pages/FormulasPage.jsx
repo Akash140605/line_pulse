@@ -78,6 +78,7 @@ const SECTIONS = [
     ['Performance  P', 'OLE_P', 'OLE_PNOTE', 'Setup → Masters → OLE formulas → Performance ='],
     ['Quality  Q', 'OLE_Q', '', 'Setup → Masters → OLE formulas'],
     ['OLE', 'A × P × Q', '', ''],
+    ['Actual cycle time of a model (Actual CT)', 'Std CT × Target Qty ÷ Actual Qty', 'ONE number on every page that names the actual cycle of a model (26-12-2026): Plant Efficiency, Performance dashboard, Monthly OLE, Model cost, Master CT vs Actual CT, KPI 8, Cycle time vs takt and Dixon AI. It is the run time the model\'s target was made from ÷ the qty made, so Actual CT ÷ Std CT = 1 ÷ Achieved. A model with too few qty has no cycle of its own (—).', 'utils/peCycle · utils/ole modelPerf'],
     ['Performance loss', '100 % − Performance', 'Slow cycles and short stops not written on Loss entry. Time the line stood is not here — it is Availability loss. Click Performance for the hour-wise and model-wise loss (Target, Produced, Short, Actual CT vs Std CT).', ''],
     ['Loss written against a model', 'OLE_PLOSS', 'The model ran below its std: stays in the run time, lowers Performance (not Availability).', 'Loss entry · Setup → OLE formulas'],
     ['Slow running', 'OLE_SLOW', 'All the performance loss of the hour, written or not — it lowers Performance.', ''],
@@ -103,9 +104,9 @@ const SECTIONS = [
     ['Qty / active hour', 'Quantity ÷ Active hours', 'Productivity rate.', ''],
     ['Theoretical cycle', '3600 ÷ qty in the hour  (day: active hours × 3600 ÷ qty)', 'Average time per unit derived from output, including idle time.', ''],
   ], 'Production'),
-  S('cycle', 'Analysis pages — actual cycle time', 'Per scan, from the gaps of the same model.', [
+  S('cycle', 'Analysis pages — scan statistics', 'Single cycles per scan, from the gaps of the same model — the spread, hour and day charts. (A model\'s actual cycle time is the one of Plant Efficiency, see the OLE section.)', [
     ['Cycle (per scan)', 'scan time − previous scan time of the SAME model, SAME day', 'First scan = no cycle. An overnight gap is never a cycle.', ''],
-    ['Average cycle', 'Σ valid cycles ÷ COUNT valid cycles', 'Combining hours or models: weighted by sample count, not a mean of means.', ''],
+    ['Average cycle (scan mean)', 'Σ valid cycles ÷ COUNT valid cycles', 'A statistic of the single scans (stops out) of the spread / trend / control-chart pages — not the model\'s Actual CT. Combining hours or models: weighted by sample count, not a mean of means.', ''],
     ['Outlier (auto)', 'cycle > N × median(model, day)  [limit never below 20 s, never above max s]', 'Lunch, breakdown, changeover. Left out of cycle statistics, counted in quantity.', 'Outlier settings (line page)'],
     ['Outlier (fixed)', 'cycle > max seconds', '', 'Outlier settings (line page)'],
     ['Idle threshold', 'idle only if gap ≥ N seconds (default 60)', 'Short micro-stops are not counted as idle.', 'Outlier settings (line page)'],

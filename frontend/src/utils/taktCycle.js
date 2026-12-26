@@ -3,16 +3,23 @@
  * time ka proper ho, aur master se cycle time jo jo change hui uske according proper bana do").
  *
  * For every line × model that ran in the period:
- *   actual cycle  = Σ gaps between the line's scans of that model (1 … 180 s, a longer gap is a stop) ÷ their number
- *                   (all_lines.php dhm: [date, hour, mmId, qty, gapSum, gapCount, …])
+ *   actual cycle  = 26-12-2026 (plant: "cycle time sab jagah same ho — Plant Efficiency wala"): the cycle Plant Efficiency
+ *                   shows for that line × model (utils/peCycle: Std CT × Target Qty ÷ Actual Qty — the run time its
+ *                   target was made from ÷ its pieces; a model with too few pieces has none). pe = peCycles(R, ids).
+ *                   Before: Σ gaps between the line's scans of that model (1 … 180 s) ÷ their number (all_lines.php dhm:
+ *                   [date, hour, mmId, qty, gapSum, gapCount, …]) — another number than Plant Efficiency for the same
+ *                   model and day (18.5 s against 17.39 s); it is still what is worked out when no pe is given.
  *   master cycle  = the Model master cycle IN FORCE ON EACH DAY (a revision counts from its date — the days before keep the
  *                   old cycle), weighted by the pieces of each day; split into segments, one per master cycle / revision
  *   takt          = available time of the day ÷ the day's planned qty of the line (Assembly plan), weighted by the pieces
  * Pure functions (tests/taktcycle.calc.test.js).
  */
 
+import { peAct } from './peCycle';
+
 const up = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const r1 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10) / 10);
+const r2 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 100) / 100);
 
 /** the revision a master row's cycle on a day comes from (its hist entry), or null */
 export function revOn(row, day) {
@@ -56,10 +63,11 @@ export function ctStatus(actual, master) {
 /**
  * lines: all_lines.php rows ({line, ok, dhm, models, mmCo}) · plans: {date: planRows} · availSec: seconds of a working day
  * masterOn(m, day) → the master row as on that day (with cycle, hist) or null · today
+ * pe = peCycles(R, ids) (utils/peCycle): the Plant Efficiency rows — the actual cycle comes from them
  * → rows [{key, line, mmId, model, modelCode, company, qty, days, actual, gn, masterNow, masterUsed, noStdQty, takt, plan,
- *          segments: [{cycle, rev, from, to, days, qty, actual}], revChanged, status}]
+ *          segments: [{cycle, rev, from, to, days, qty, actual}], revChanged, status, few, peTarget, peStd}]
  */
-export function buildCtRows({ lines, plans = {}, availSec = 0, masterOn = () => null, today = '' }) {
+export function buildCtRows({ lines, plans = {}, availSec = 0, masterOn = () => null, today = '', pe = null }) {
   const out = [];
   for (const L of lines || []) {
     if (!L || !L.ok) continue;
@@ -96,16 +104,25 @@ export function buildCtRows({ lines, plans = {}, availSec = 0, masterOn = () => 
         if (lp > 0 && availSec > 0) { tQ += x.q; tSum += x.q * (availSec / lp); }
         pl += modelPlan(plans[d], line, m);
       }
-      for (const s of segs) { s.actual = s.gn > 0 ? r1(s.gs / s.gn) : null; delete s.gs; delete s.gn; }
-      const actual = a.gn > 0 ? r1(a.gs / a.gn) : null;
+      // 26-12-2026: with the Plant Efficiency rows (pe) the actual cycle is theirs — for the whole period and for each
+      // master-CT part of it; without them the scans' own mean (gap sum ÷ gaps)
+      const X = pe ? pe(line, m.model, mm) : null;
+      const actual = pe ? r2(peAct(X)) : a.gn > 0 ? r1(a.gs / a.gn) : null;
+      for (const s of segs) {
+        s.actual = pe ? (segs.length === 1 ? actual : r2(peAct(pe(line, m.model, mm, s.from, s.to)))) : s.gn > 0 ? r1(s.gs / s.gn) : null;
+        delete s.gs; delete s.gn;
+      }
       const masterUsed = stdQ > 0 ? r1(stdSum / stdQ) : null;
       const nowRow = masterOn(m, today);
       const cycles = new Set(segs.map((s) => s.cycle));
+      const few = !!(pe && X?.few);   // too few pieces for a cycle of its own (not judged, as on Plant Efficiency)
       out.push({
         key: `${line}|${mm}`, line, mmId: mm, model: m.model, modelCode: m.modelCode, company: m.company || '(no company)',
         qty: a.qty, days: days.length, actual, gn: a.gn, masterNow: Number(nowRow?.cycle) > 0 ? Number(nowRow.cycle) : null,
         masterUsed, noStdQty: noStd, takt: tQ > 0 ? r1(tSum / tQ) : null, plan: pl, segments: segs, revChanged: cycles.size > 1,
-        first: days[0] || '', last: days[days.length - 1] || '', status: ctStatus(actual, masterUsed),
+        first: days[0] || '', last: days[days.length - 1] || '',
+        status: few && masterUsed > 0 ? { key: 'nodata', label: 'Too few qty' } : ctStatus(actual, masterUsed),
+        few, peTarget: X?.target ?? null, peStd: X?.std ?? null, peQty: X?.qty ?? null,
       });
     }
   }

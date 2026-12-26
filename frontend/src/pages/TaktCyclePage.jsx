@@ -8,13 +8,16 @@ import { loadMaster } from '../hooks/useAutoTargets';
 import { masterFor } from '../utils/targetMethods';
 import { oleShift, shiftHours, hourTotalMin } from '../utils/ole';
 import { buildCtRows, ctTotals, masterChangesIn } from '../utils/taktCycle';
+import { usePeCycles } from '../hooks/usePeCycles';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 
 /**
  * Model master CT vs Actual CT — model wise (14-12-2026, plant: "saare model line wise, company, model wise cycle time ka proper ho,
  * master se cycle time jo jo change hui uske according"). Every model that ran on every line: the Model master cycle in
- * force on each day (revisions split the period), the actual cycle from the scans, the gap, and the takt of the line-day
+ * force on each day (revisions split the period), the actual cycle, the gap, and the takt of the line-day
  * (available time ÷ planned qty of the Assembly plan). utils/taktCycle.js does the counting.
+ * 26-12-2026 (plant: "cycle time sab jagah same ho — Plant Efficiency wala"): the actual cycle is the one Plant Efficiency
+ * shows for the line × model (hooks/usePeCycles → utils/peCycle), no longer the mean of the scan gaps.
  */
 const DAY = 864e5;
 const ymdOf = (t) => new Date(t).toISOString().slice(0, 10);
@@ -22,6 +25,7 @@ const ms = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
 const add = (d, n) => ymdOf(ms(d) + n * DAY);
 const dm = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(2, 4)}` : '');
 const s1 = (v) => (v == null ? '—' : Number(v).toFixed(1));
+const s2 = (v) => (v == null ? '—' : Number(v).toFixed(2));   // 26-12-2026: a cycle as Plant Efficiency writes it (17.39)
 const pc = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`);
 const uph = (c) => (c > 0 ? Math.round(3600 / c) : null);
 
@@ -43,7 +47,7 @@ function Bullet({ r, max }) {
   const W = 150; const x = (v) => Math.min(W, (v / max) * W);
   const c = ST[r.status.key]?.[0] || '#64748B';
   return (
-    <svg width={W} height={18} role="img" aria-label={`actual ${s1(r.actual)} s, master ${s1(r.masterUsed)} s`} style={{ display: 'block' }}>
+    <svg width={W} height={18} role="img" aria-label={`actual ${s2(r.actual)} s, master ${s2(r.masterUsed)} s`} style={{ display: 'block' }}>
       <rect x={0} y={5} width={W} height={8} rx={4} fill="#F1F5F9" />
       {r.actual > 0 && <rect x={0} y={5} width={x(r.actual)} height={8} rx={4} fill={c} />}
       {r.masterUsed > 0 && <rect x={x(r.masterUsed) - 1} y={1} width={2.5} height={16} fill="#0F172A" />}
@@ -55,13 +59,13 @@ function exportXlsx(rows, changes, start, end) {
   const H = ['Line', 'Company', 'Model', 'Model code', 'Days', 'Qty', 'Plan qty', 'Master CT used (s)', 'Master CT now (s)', 'Actual CT (s)', 'Gap (s)', 'Gap %', 'UPH master', 'UPH actual', 'Status', 'Master CT periods'];
   const body = rows.map((r) => [
     { v: `Line ${r.line}`, s: 'text' }, { v: r.company, s: 'text' }, { v: r.model, s: 'textBold' }, { v: r.modelCode, s: 'text' }, { v: r.days, s: 'int' }, { v: r.qty, s: 'int' },
-    { v: r.plan || '', s: 'int' }, { v: r.masterUsed ?? '', s: 'dec1' }, { v: r.masterNow ?? '', s: 'dec1' }, { v: r.actual ?? '', s: 'dec1' },
-    { v: r.actual && r.masterUsed ? Math.round((r.actual - r.masterUsed) * 10) / 10 : '', s: 'signed1' }, { v: r.status.gap != null ? Math.round(r.status.gap * 1000) / 10 : '', s: 'signed1' },
+    { v: r.plan || '', s: 'int' }, { v: r.masterUsed ?? '', s: 'dec2' }, { v: r.masterNow ?? '', s: 'dec2' }, { v: r.actual ?? '', s: 'dec2' },
+    { v: r.actual && r.masterUsed ? Math.round((r.actual - r.masterUsed) * 100) / 100 : '', s: 'dec2' }, { v: r.status.gap != null ? Math.round(r.status.gap * 1000) / 10 : '', s: 'signed1' },
     { v: uph(r.masterUsed) ?? '', s: 'int' }, { v: uph(r.actual) ?? '', s: 'int' }, { v: r.status.label, s: 'center' },
-    { v: r.segments.map((g) => `${g.cycle ? `${g.cycle}s` : 'no CT'}${g.rev ? ` (R${g.rev})` : ''} ${dm(g.from)}–${dm(g.to)}: ${nf(g.qty)} pcs, actual ${s1(g.actual)}s`).join(' | '), s: 'wrap' },
+    { v: r.segments.map((g) => `${g.cycle ? `${g.cycle}s` : 'no CT'}${g.rev ? ` (R${g.rev})` : ''} ${dm(g.from)}–${dm(g.to)}: ${nf(g.qty)} pcs, actual ${s2(g.actual)}s`).join(' | '), s: 'wrap' },
   ]);
   const sheet1 = { name: 'Master CT vs Actual', cols: H.map((h, i) => ({ width: [8, 16, 26, 14, 6, 9, 9, 11, 11, 10, 8, 8, 9, 9, 16, 60][i] })), freezeRow: 4, headerRow: 4, autoFilter: `A4:P${rows.length + 4}`,
-    rows: [[{ v: 'Model master CT vs Actual CT — model wise', s: 'title' }], [{ v: `${dm(start)} to ${dm(end)} · master CT as in force on each day (revisions) · actual CT from the scans (gaps 1–180 s)`, s: 'subtitle' }], [], H.map((h) => ({ v: h, s: 'head' })), ...body] };
+    rows: [[{ v: 'Model master CT vs Actual CT — model wise', s: 'title' }], [{ v: `${dm(start)} to ${dm(end)} · master CT as in force on each day (revisions) · actual CT as Plant Efficiency (Std CT × Target ÷ Actual qty; too few qty: none)`, s: 'subtitle' }], [], H.map((h) => ({ v: h, s: 'head' })), ...body] };
   const C = ['From', 'Revision', 'Company', 'Model', 'Code', 'Old CT (s)', 'New CT (s)', 'Change (s)'];
   const sheet2 = { name: 'Master changes', cols: C.map((_, i) => ({ width: [10, 9, 16, 28, 14, 10, 10, 10][i] })), freezeRow: 3, headerRow: 3,
     rows: [[{ v: 'Model master cycle time changes in the period', s: 'title' }], [], C.map((h) => ({ v: h, s: 'head' })), ...changes.map((c) => [{ v: dm(c.from), s: 'center' }, { v: c.rev ? `R${c.rev}` : '', s: 'center' }, { v: c.company, s: 'text' }, { v: c.model, s: 'text' }, { v: c.code, s: 'text' },
@@ -83,7 +87,6 @@ export default function TaktCyclePage() {
   const [q, setQ] = useState('');
   const [only, setOnly] = useState('');
   const [open, setOpen] = useState({});
-  const [al, setAl] = useState(null);
   const [plans, setPlans] = useState({});
   const [master, setMaster] = useState({ rows: [], at: null });
   const [loading, setLoading] = useState(false);
@@ -96,9 +99,7 @@ export default function TaktCyclePage() {
     try {
       const [m] = await Promise.all([api.modelMaster(fresh ? { noCache: true } : {}).catch(() => null), loadMaster()]);
       if (m?.rows) setMaster({ rows: m.rows, at: m.updatedAt || Date.now() });
-      const a = await api.allLinesParallel({ start, end, cmin: 1, cmax: 22, lines: ids, chunk: true, today }, { signal: c.signal, fresh });
       if (ctl.current !== c) return;
-      setAl(a);
       // the Assembly plan of every day (takt) — 6 days at a time
       const days = []; for (let d = start; d <= end && days.length < 93; d = add(d, 1)) days.push(d);
       const P = {};
@@ -110,10 +111,15 @@ export default function TaktCyclePage() {
       setPlans(P);
     } catch (x) { if (x.name !== 'AbortError') setErr(String(x.message || x)); } finally { if (ctl.current === c) setLoading(false); }
   }, [start, end, ids.join(), today]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setAl(null); setPlans({}); load(false); return () => ctl.current?.abort(); }, [load]);
+  useEffect(() => { setPlans({}); load(false); return () => ctl.current?.abort(); }, [load]);
+  // 26-12-2026: the lines' answer of the period comes with the Plant Efficiency numbers (one read, as the OLE pages make it)
+  const PE = usePeCycles({ start, end, ids });
+  const al = PE.D.al;
+  const busy = loading || PE.D.loading;
+  const refresh = () => { PE.D.reload(); load(true); };
 
   const availSec = useMemo(() => { const s = oleShift(); return shiftHours(s).reduce((a, h) => a + hourTotalMin(h, null, s), 0) * 60; }, []);
-  const all = useMemo(() => buildCtRows({ lines: al?.lines, plans, availSec, masterOn: (m, d) => masterFor(m, d), today }), [al, plans, availSec, today, master.at]);
+  const all = useMemo(() => (al && PE.find ? buildCtRows({ lines: al.lines, plans, availSec, masterOn: (m, d) => masterFor(m, d), today, pe: PE.find }) : []), [al, PE.find, plans, availSec, today, master.at]);
   const companies = useMemo(() => [...new Set(all.map((r) => r.company))].sort(), [all]);
   const rows = useMemo(() => {
     const t = q.trim().toUpperCase();
@@ -146,7 +152,7 @@ export default function TaktCyclePage() {
         <Timer size={20} className="text-[#1F3864]" aria-hidden />
         <div className="mr-2">
           <b className="block text-fs-17 text-[#16324F]">Model master CT vs Actual CT — model wise</b>
-          <span className="text-fs-12 text-slate-500">master CT as on each day (revisions) · actual CT from the scans</span>
+          <span className="text-fs-12 text-slate-500">master CT as on each day (revisions) · actual CT as on Plant Efficiency</span>
         </div>
         <div role="group" aria-label="Period" className="flex flex-wrap overflow-hidden rounded-lg border border-slate-300">
           {PERIODS.map(([k, l]) => <button key={k} type="button" aria-pressed={per === k} onClick={() => { setPer(k); setRange(periodOf(k, today)); }}
@@ -157,7 +163,7 @@ export default function TaktCyclePage() {
           –<input type="date" value={end} min={start} max={today} onChange={(e) => { if (e.target.value) { setPer(''); setRange([start, e.target.value]); } }} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="To" />
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => load(true)} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700"><RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh</button>
+          <button type="button" onClick={refresh} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700"><RefreshCw size={13} className={busy ? 'animate-spin' : ''} /> Refresh</button>
           <button type="button" disabled={!rows.length} onClick={() => exportXlsx(rows, changes, start, end)} className="inline-flex h-8 items-center gap-1 rounded-md bg-emerald-700 px-2.5 text-fs-12 font-bold text-white disabled:opacity-40" data-testid="ct-excel"><FileSpreadsheet size={14} /> Excel</button>
         </div>
       </div>
@@ -175,11 +181,11 @@ export default function TaktCyclePage() {
           <Search size={13} className="absolute left-2 top-2.5 text-slate-400" aria-hidden />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Model / code" className="h-8 w-48 rounded-md border border-slate-300 pl-7 pr-2 text-fs-12" aria-label="Search model" />
         </label>
-        <span className="ml-auto text-fs-12 text-slate-500">{loading ? 'Reading the lines…' : `${nf(T.qty)} pcs · ${T.models} line-models · plan found for ${planDays} day(s)`}</span>
+        <span className="ml-auto text-fs-12 text-slate-500">{busy && !all.length ? 'Reading the lines…' : `${nf(T.qty)} pcs · ${T.models} line-models · plan found for ${planDays} day(s)`}</span>
       </div>
 
-      {err && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900">{err}</div>}
-      {down.map((r) => <NoAnswer key={r.line} L={{ ...r, name: r.name || `Line ${r.line}` }} onRetry={() => load(true)} busy={loading} />)}
+      {(err || PE.D.err) && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900">{err || PE.D.err}</div>}
+      {down.map((r) => <NoAnswer key={r.line} L={{ ...r, name: r.name || `Line ${r.line}` }} onRetry={refresh} busy={busy} />)}
 
       <div className="flex flex-wrap gap-2">
         {chip('', 'Line-models', T.models, '#1F3864')}
@@ -227,9 +233,9 @@ export default function TaktCyclePage() {
                           <td className="px-2 text-right font-mono">{r.days}</td>
                           <td className="px-2 text-right font-mono font-bold">{nf(r.qty)}</td>
                           <td className="px-2 text-right font-mono font-bold" title={r.masterNow != null && r.masterNow !== r.masterUsed ? `master now ${r.masterNow} s` : undefined}>
-                            {s1(r.masterUsed)}{r.masterNow != null && r.masterUsed != null && Math.abs(r.masterNow - r.masterUsed) >= 0.05 && <div className="text-fs-11 font-normal text-violet-700">now {s1(r.masterNow)}</div>}</td>
-                          <td className="px-2 text-right font-mono font-bold" style={{ color: c }}>{s1(r.actual)}</td>
-                          <td className="px-2 text-right font-mono" style={{ color: c }}>{r.actual && r.masterUsed ? <>{(r.actual - r.masterUsed > 0 ? '+' : '') + (r.actual - r.masterUsed).toFixed(1)}s<div className="text-fs-11">{pc(r.status.gap)}</div></> : '—'}</td>
+                            {s2(r.masterUsed)}{r.masterNow != null && r.masterUsed != null && Math.abs(r.masterNow - r.masterUsed) >= 0.05 && <div className="text-fs-11 font-normal text-violet-700">now {s2(r.masterNow)}</div>}</td>
+                          <td className="px-2 text-right font-mono font-bold" style={{ color: c }} title={r.few ? 'Too few qty for a cycle of its own (as on Plant Efficiency)' : r.actual != null && r.peTarget ? `As Plant Efficiency: Std CT ${s2(r.peStd)} s × target ${nf(r.peTarget)} ÷ ${nf(r.peQty)} made` : undefined} data-testid={`ct-act-${r.key}`}>{s2(r.actual)}</td>
+                          <td className="px-2 text-right font-mono" style={{ color: c }}>{r.actual && r.masterUsed ? <>{(r.actual - r.masterUsed > 0 ? '+' : '') + (r.actual - r.masterUsed).toFixed(2)}s<div className="text-fs-11">{pc(r.status.gap)}</div></> : '—'}</td>
                           <td className="px-2 text-right font-mono">{uph(r.masterUsed) ?? '—'} / <b>{uph(r.actual) ?? '—'}</b></td>
                           <td className="px-2"><Bullet r={r} max={max} /></td>
                           <td className="px-2"><span className="whitespace-nowrap rounded px-1.5 py-0.5 text-fs-11 font-extrabold" style={{ color: c, background: bg, border: `1px solid ${c}55` }}>{r.status.label}</span></td>
@@ -245,17 +251,17 @@ export default function TaktCyclePage() {
                                     <td className="px-2 font-mono font-bold">{g.cycle ? `${g.cycle} s` : <span className="text-slate-400">none</span>}</td>
                                     <td className="px-2">{g.rev ? <span className="rounded bg-violet-100 px-1 font-bold text-violet-700">R{g.rev}{g.revFrom ? ` from ${dm(g.revFrom)}` : ''}</span> : <span className="text-slate-400">first master</span>}</td>
                                     <td className="px-2 text-right font-mono">{nf(g.qty)}</td>
-                                    <td className="px-2 text-right font-mono">{s1(g.actual)}</td>
+                                    <td className="px-2 text-right font-mono">{s2(g.actual)}</td>
                                     <td className="px-2 text-right font-mono">{g.actual && g.cycle ? pc((g.actual - g.cycle) / g.cycle) : '—'}</td>
                                   </tr>))}</tbody></table>
-                              <div className="mt-1 text-fs-11 text-slate-500">ran {dm(r.first)} → {dm(r.last)} · plan {r.plan ? nf(r.plan) : '—'} pcs · cycles counted {nf(r.gn)}{r.noStdQty ? ` · ${nf(r.noStdQty)} pcs had no master CT that day` : ''}</div>
+                              <div className="mt-1 text-fs-11 text-slate-500">ran {dm(r.first)} → {dm(r.last)} · plan {r.plan ? nf(r.plan) : '—'} pcs · {r.few ? 'too few qty for a cycle of its own' : r.peTarget ? `actual CT as Plant Efficiency: Std CT ${s2(r.peStd)} s × target ${nf(r.peTarget)} ÷ ${nf(r.peQty)} made` : 'no target on Plant Efficiency'}{r.noStdQty ? ` · ${nf(r.noStdQty)} pcs had no master CT that day` : ''}</div>
                             </td>
                           </tr>)}
                       </React.Fragment>);
                   })}
                 </React.Fragment>);
             })}
-            {!rows.length && <tr><td colSpan={11} className="px-3 py-6 text-center text-slate-500">{loading ? 'Reading the lines…' : 'No model ran in this period (or none matches the filter).'}</td></tr>}
+            {!rows.length && <tr><td colSpan={11} className="px-3 py-6 text-center text-slate-500">{busy ? 'Reading the lines…' : 'No model ran in this period (or none matches the filter).'}</td></tr>}
           </tbody>
         </table>
       </div>

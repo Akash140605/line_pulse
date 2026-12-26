@@ -18,6 +18,10 @@ import { ct1 } from './ct';
 const pad = (n) => String(n).padStart(2, '0');
 const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const N = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+// 26-12-2026 (plant: "cycle time sab jagah same ho — Plant Efficiency wala"): a model's cycle of the period — the Plant
+// Efficiency one when the page has read it (m.peCycle: seconds, or null = too few qty / not there), else the scans' mean
+const cycOf = (m) => (m && m.peCycle !== undefined ? N(m.peCycle) : N(m?.avgActualCycleSeconds));
+const cycText = (m) => { const c = cycOf(m); return c == null ? '—' : m.peCycle !== undefined ? `${c.toFixed(2)} s` : `${ct1(c)} s`; };   // the Plant Efficiency cycle as that page writes it (17.39 s)
 export const fmtN = (v) => (v == null ? '—' : Math.round(v).toLocaleString('en-IN'));
 export const fmtPct = (v) => (v == null ? '—' : `${Math.round(v)}%`);
 export const fmtSec = (v) => (v == null ? '—' : `${ct1(v)} s`);   // 01-12-2026: one digit after the point
@@ -222,10 +226,10 @@ export function anomalies(ctx) {
   }
 
   // 8. models slower than their target (period)
-  const slow = ctx.models.map((m) => ({ m, t: targetOf(ctx.targets, m.mmId), c: N(m.avgActualCycleSeconds) }))
+  const slow = ctx.models.map((m) => ({ m, t: targetOf(ctx.targets, m.mmId), c: cycOf(m) }))
     .filter((x) => x.t && x.c && x.c > x.t * 1.1 && (N(x.m.quantity) || 0) >= 20)
     .sort((a, b) => (b.c - b.t) * b.m.quantity - (a.c - a.t) * a.m.quantity).slice(0, 3);
-  if (slow.length) add('warn', 'model', `Model${slow.length === 1 ? '' : 's'} slower than target: ${slow.map((x) => x.m.model).join(', ')}`, slow.map((x) => `${x.m.model}: ${fmtSec(x.c)} vs target ${fmtSec(x.t)} (${fmtN(x.m.quantity)} qty)`).join('; ') + '.');
+  if (slow.length) add('warn', 'model', `Model${slow.length === 1 ? '' : 's'} slower than target: ${slow.map((x) => x.m.model).join(', ')}`, slow.map((x) => `${x.m.model}: ${cycText(x.m)} vs target ${fmtSec(x.t)} (${fmtN(x.m.quantity)} qty)`).join('; ') + '.');
 
   // 9. running model: current speed vs target
   const rc = N(ctx.running?.currentCycle), rt = targetOf(ctx.targets, ctx.running?.mmId);
@@ -554,10 +558,10 @@ export function ask(question, ctx) {
     const tg = targetOf(ctx.targets, m.mmId);
     const today = sum(ctx.td.rows.map((r) => (r.models || []).filter((x) => String(x.mmId) === String(m.mmId)).reduce((s, x) => s + x.qty, 0)));
     const hrs = ctx.td.rows.filter((r) => (r.models || []).some((x) => String(x.mmId) === String(m.mmId))).map((r) => r.label);
-    const c = N(m.avgActualCycleSeconds);
+    const c = cycOf(m);
     return res(`${m.model}${m.companyTitle ? ` (${m.companyTitle})` : ''}`, [lineNote,
       `${fmtDay(ctx.focusDate)}: ${fmtN(today)} qty${hrs.length ? ` in ${hrs.join(', ')}` : ''}.`,
-      m.quantity != null ? `Selected period: ${fmtN(m.quantity)} qty in ${m.activeHours ?? '—'} production hours; average cycle ${fmtSec(c)}${N(m.minActualCycleSeconds) != null ? ` (range ${fmtSec(m.minActualCycleSeconds)}–${fmtSec(m.maxActualCycleSeconds)})` : ''}.` : null,
+      m.quantity != null ? `Selected period: ${fmtN(m.quantity)} qty in ${m.activeHours ?? '—'} production hours; ${m.peCycle !== undefined ? 'actual cycle (as Plant Efficiency)' : 'average cycle'} ${cycText(m)}${N(m.minActualCycleSeconds) != null ? ` (${m.peCycle !== undefined ? 'single scans' : 'range'} ${fmtSec(m.minActualCycleSeconds)}–${fmtSec(m.maxActualCycleSeconds)})` : ''}.` : null,
       tg ? `Target ${fmtSec(tg)} per unit (${fmtN(pphOf(tg))} qty/hr)${c ? ` → ${c <= tg ? 'running at or faster than target' : `${fmtPct((c / tg - 1) * 100)} slower than target`}` : ''}.` : 'No target set for this model — set one in Model targets or Model analysis.',
       ctx.running && String(ctx.running.mmId) === String(m.mmId) && ctx.running.currentCycle ? `Running now: last 20 qty at ${fmtSec(ctx.running.currentCycle)} each.` : null], { follow: ['Top models', 'Running model ka cycle?'] });
   }
@@ -627,7 +631,7 @@ export function ask(question, ctx) {
 
   if (has(q, /\btop\b|model|kaunsa model|which model/)) {
     const ms = [...ctx.models].sort((a, b) => b.quantity - a.quantity).slice(0, 8);
-    return res('Top models (selected period)', [lineNote], { table: { head: ['Model', 'Company', 'Qty', 'Avg cycle', 'Target'], rows: ms.map((m) => [m.model, m.companyTitle || '', fmtN(m.quantity), fmtSec(N(m.avgActualCycleSeconds)), targetOf(ctx.targets, m.mmId) ? fmtSec(targetOf(ctx.targets, m.mmId)) : '—']) } });
+    return res('Top models (selected period)', [lineNote], { table: { head: ['Model', 'Company', 'Qty', ms.some((m) => m.peCycle !== undefined) ? 'Actual CT' : 'Avg cycle', 'Target'], rows: ms.map((m) => [m.model, m.companyTitle || '', fmtN(m.quantity), cycText(m), targetOf(ctx.targets, m.mmId) ? fmtSec(targetOf(ctx.targets, m.mmId)) : '—']) } });
   }
 
   if (has(q, /target/)) {

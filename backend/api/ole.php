@@ -453,7 +453,9 @@ function ole_cost_clean($in): array
     ksort($mp);
     // 09-12-2026 (plant: "calculation standard se kar do"): on unless the admin switches it off — every loss / UPPH figure
     // uses the standard manpower; switched off, the Morning entry's manpower of each day
-    return ['rework' => $v, 'freeze' => array_key_exists('freeze', $in) ? !empty($in['freeze']) : true, 'mp' => $mp];
+    // 26-12-2026 (plant: "actual manpower sab jagah"): OFF unless the admin switches it on — every loss / UPPH figure uses
+    // the manpower of the Morning entry of each line and day (a day without one: the standard head count below)
+    return ['rework' => $v, 'freeze' => array_key_exists('freeze', $in) ? !empty($in['freeze']) : false, 'mp' => $mp];
 }
 
 $body = store_begin();

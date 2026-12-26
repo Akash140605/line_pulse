@@ -52,6 +52,7 @@ import useAnalytics from './hooks/useAnalytics';
 import AuthGate, { UserMenu, useAuth } from './components/AuthGate';
 import { useActivityPage, useActivityLogout } from './utils/activityTrack';
 import { aiContext } from './utils/ai';
+import { peAct } from './utils/peCycle';
 import { computeAnalysis } from './utils/analysis';
 import LiveLine from './components/LiveLine';
 import useLossData from './hooks/useLossData';
@@ -100,6 +101,7 @@ import { KPI_ONLY_FLAG, KPI_ONLY_PAGES, KPI_PAGE_IDS as KPI_AREA_IDS } from './u
 const AIAnalysisPage = lazy(() => import('./pages/AIAnalysisPage'));
 const MainAIPage = lazy(() => import('./pages/MainAIPage'));
 const DixonAiLines = lazy(() => import('./components/DixonAiLines'));
+const PeCycleSource = lazy(() => import('./components/PeCycleSource'));   // 26-12-2026: the Plant Efficiency cycles for a one-line page (read only there)
 const BudgetDashPage = lazy(() => import('./pages/BudgetDashPage'));   // 19-12-2026: the budget pages of the attendance sheet
 const BudgetPeoplePage = lazy(() => import('./pages/BudgetPeoplePage'));
 const BudgetRevsPage = lazy(() => import('./pages/BudgetRevsPage'));
@@ -576,10 +578,20 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
     range: d.range, focusDate: d.focusDate, filters: d.filters, settings: takt, summary: d.summary, daily: d.daily, modelData: d.modelData, analytics: an.data,
     companyName: d.companies.find((c) => c.CompanyId === d.companyId)?.CompanyTitle, modelName: d.models.find((m) => m.mmId === d.mmId)?.model,
   });
+  // 26-12-2026 (plant: "cycle time sab jagah same ho — Plant Efficiency wala"): the one-line pages that name a model's cycle
+  // (Cycle time vs takt, Dixon AI) show the cycle of Plant Efficiency for this line and period — read only on those pages
+  // (PeCycleSource below). Until it has come the cycle is left open (—), never the scans' own mean first and another number after.
+  const peOn = (page === 'analysis' || page === 'ai') && !!d.range?.start && !!d.range?.end;
+  const [peFind, setPeFind] = useState(null);
+  const peModels = useMemo(() => {
+    const list = d.modelData?.models;
+    if (!peOn || !list) return list;
+    return list.map((m) => ({ ...m, peCycle: peFind ? peAct(peFind(String(line), m.model, m.mmId)) : null }));
+  }, [peOn, peFind, d.modelData, line]);
   const analysis = useMemo(
-    () => computeAnalysis({ summary: d.summary, models: d.modelData?.models, rejection: d.rejection, settings: taktS, focusDate: d.focusDate }),
+    () => computeAnalysis({ summary: d.summary, models: peModels, rejection: d.rejection, settings: taktS, focusDate: d.focusDate }),
     // lastUpdated re-evaluates 'now' (live position) on every refresh
-    [d.summary, d.modelData, d.rejection, taktS, d.focusDate, d.lastUpdated]
+    [d.summary, peModels, d.rejection, taktS, d.focusDate, d.lastUpdated]
   );
 
   const lossCalc = useMemo(
@@ -614,9 +626,9 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
   // AI analysis (offline): one context from the data already on screen
   const aiCtx = useMemo(() => (page === 'ai' && d.summary ? aiContext({
     line: String(line), focusDate: d.focusDate, now: serverNow(), summary: d.summary, days: d.daily?.days, matrix: d.matrix,
-    models: d.modelData?.models, rejection: d.rejection, shift: ls.shift, targets: ls.targets, losses: reg.entries,
+    models: peModels, rejection: d.rejection, shift: ls.shift, targets: ls.targets, losses: reg.entries,
     lunchByHour: lunchDay, running: isToday ? liveRun : null,
-  }) : null), [page, line, d.focusDate, d.summary, d.daily, d.matrix, d.modelData, d.rejection, ls.shift, ls.targets, reg.entries, lunchDay, isToday, liveRun, d.lastUpdated]);
+  }) : null), [page, line, d.focusDate, d.summary, d.daily, d.matrix, peModels, d.rejection, ls.shift, ls.targets, reg.entries, lunchDay, isToday, liveRun, d.lastUpdated]);
   // target pieces of every hour (same maths as the hour-by-hour table): drawn next to the bars in TV mode
   const hourPlan = useMemo(() => {
     if (!d.summary?.hours) return null;
@@ -956,6 +968,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               )}
 
 
+              {peOn && <Suspense fallback={null}><PeCycleSource key={`${line}|${d.range.start}|${d.range.end}`} start={d.range.start} end={d.range.end} line={String(line)} onFind={(f) => setPeFind(() => f)} /></Suspense>}
               {page === 'analysis' && (
                 <div className="col-span-12">
                   <AnalysisView analysis={analysis} focusDate={d.focusDate} busy={d.dayLoading} onOpenSettings={readOnly ? null : () => setShowTakt(true)} />

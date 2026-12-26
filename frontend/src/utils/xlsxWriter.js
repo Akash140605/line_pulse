@@ -85,6 +85,9 @@ for (const [name, n, f, fill, h, w] of GANTT_LIST) XF.push([n, f, fill, 1, h, w]
 // 24-12-2026: access matrix cells — Fill (bold on teal), See (on light blue), ✓ report (bold on violet); appended so no id moves
 const ACCESS_BASE = XF.length;
 XF.push([0, 1, 5, 1, 'center', 0], [0, 0, 8, 1, 'center', 0], [0, 1, 6, 1, 'center', 0]);
+// 26-12-2026: two decimals (a cycle time as Plant Efficiency writes it: 17.39); appended so no id moves
+const DEC2_BASE = XF.length;
+XF.push([2, 0, 0, 1, 'right', 0]);
 const GANTT_IDS = Object.fromEntries(GANTT_LIST.map(([k], i) => [k, GANTT_BASE + i]));
 const HPR_IDS = Object.fromEntries(HPR_LIST.map(([k], i) => [k, HPR_BASE + i]));
 
@@ -95,6 +98,7 @@ export const STYLE = {
   ...HPR_IDS,
   ...GANTT_IDS,
   accFill: ACCESS_BASE, accSee: ACCESS_BASE + 1, accTick: ACCESS_BASE + 2,
+  dec2: DEC2_BASE,
 };
 const EXTRA_ZEBRA = { wrap: EXTRA_BASE + 1 };
 /** Style id of a body style on a shaded (zebra) row. */

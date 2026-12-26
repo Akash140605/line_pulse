@@ -1,15 +1,19 @@
 /**
  * Takt vs Cycle Time (12-12-2026, plant: "takt time hamara standard cycle time hai — iske reference me actual dikhana hai,
- * company, model, line wise analysis ke liye"). Takt = the model's standard cycle of the Model master; actual = the line's
- * scan-to-scan cycle of that model (all_lines dhm: Σ gaps ÷ number of gaps, a gap longer than the stop limit is a stop, not
- * a cycle). Actual vs std % = actual ÷ std × 100 (100 % = on standard, more = slower). Extra time = (actual − std) × qty.
- * Totals are qty-weighted: Σ(qty × actual) ÷ Σ(qty × std).
+ * company, model, line wise analysis ke liye"). Takt = the model's standard cycle of the Model master; actual = the actual
+ * cycle of that line × model. Actual vs std % = actual ÷ std × 100 (100 % = on standard, more = slower).
+ * Extra time = (actual − std) × qty. Totals are qty-weighted: Σ(qty × actual) ÷ Σ(qty × std).
+ * 26-12-2026 (plant: "cycle time sab jagah same ho — Plant Efficiency wala"): the actual cycle is the one Plant Efficiency
+ * shows (pe = peCycles(R, ids), utils/peCycle: Std CT × Target ÷ Actual qty; too few qty: none). Before — and still when
+ * no pe is given — the line's scan-to-scan cycle (all_lines dhm: Σ gaps ÷ number of gaps).
  */
+import { peAct } from './peCycle';
+
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const inRange = (d, s, e) => (!s || d >= s) && (!e || d <= e);
 
 /** one row per line × model: { line, company, model, modelCode, qty, gaps, act, std, pct, extraMin } */
-export function taktRows({ lines = [], ids = [], start, end, stdOf = () => null } = {}) {
+export function taktRows({ lines = [], ids = [], start, end, stdOf = () => null, pe = null } = {}) {
   const want = new Set(ids.map(String));
   const out = [];
   for (const L of lines || []) {
@@ -25,7 +29,7 @@ export function taktRows({ lines = [], ids = [], start, end, stdOf = () => null 
     for (const [mm, o] of acc) {
       const m = info[mm] || {};
       const company = m.company || L.mmCo?.[mm] || '';
-      const act = o.gn > 0 ? o.gs / o.gn : null;
+      const act = pe ? peAct(pe(String(L.line), m.model || `Model ${mm}`, mm)) : o.gn > 0 ? o.gs / o.gn : null;
       const s = stdOf({ model: m.model || String(mm), company, modelCode: m.modelCode || '' }, end);
       const std = num(s) > 0 ? num(s) : null;
       out.push({ line: String(L.line), company, model: m.model || String(mm), modelCode: m.modelCode || '', qty: o.q, gaps: o.gn, act, std,

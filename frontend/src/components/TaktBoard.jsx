@@ -3,10 +3,12 @@ import { taktGroups, taktTotal } from '../utils/taktBoard';
 
 /*
  * Takt vs Cycle Time board (12-12-2026, plant: "takt time hamara standard cycle time hai — iske reference me actual
- * company, model, line wise analysis ke liye"). Takt = the Model master's standard cycle; actual = scan-to-scan cycle.
+ * company, model, line wise analysis ke liye"). Takt = the Model master's standard cycle; actual = the cycle of Plant
+ * Efficiency (26-12-2026: one actual cycle on every page — utils/peCycle).
  * Views: by company · by model · by line · every line × model. Slowest first.
  */
 const f1 = (v) => (v == null ? '—' : Number(v).toFixed(1));
+const f2 = (v) => (v == null ? '—' : Number(v).toFixed(2));   // 26-12-2026: a line × model row is the Plant Efficiency row — written as there (17.39); groups are qty-weighted means (one decimal)
 const nf = (v) => (v == null ? '—' : Math.round(v).toLocaleString('en-IN'));
 const tone = (p) => (p == null ? { bg: '#F1F5F9', ink: '#64748B' } : p <= 100 ? { bg: '#DCFCE7', ink: '#166534' } : p <= 110 ? { bg: '#FEF3C7', ink: '#92400E' } : { bg: '#FEE2E2', ink: '#991B1B' });
 const VIEWS = [['company', 'By company'], ['model', 'By model'], ['line', 'By line'], ['detail', 'Line × model']];
@@ -60,8 +62,8 @@ export default function TaktBoard({ rows = [] }) {
                 {view === 'detail' && <><td className="px-2">{r.line}</td><td className="px-2">{r.company || '—'}</td></>}
                 {view !== 'detail' && <td className="px-2 text-right font-mono">{r.n}</td>}
                 <td className="px-2 text-right font-mono">{nf(view === 'detail' ? r.qty : r.allQty)}</td>
-                <td className="px-2 text-right font-mono">{r.std ? f1(r.std) : <span className="text-amber-700">no std</span>}</td>
-                <td className="px-2 text-right font-mono">{f1(r.act)}</td>
+                <td className="px-2 text-right font-mono">{r.std ? (view === 'detail' ? f2(r.std) : f1(r.std)) : <span className="text-amber-700">no std</span>}</td>
+                <td className="px-2 text-right font-mono">{view === 'detail' ? f2(r.act) : f1(r.act)}</td>
                 <td className="px-2 text-right"><Pct p={r.pct} /></td>
                 <td className="px-2"><div className="relative h-2 rounded bg-slate-100"><div className="absolute inset-y-0 left-0 rounded" style={{ width: `${Math.min(100, ((r.pct || 0) / maxP) * 100)}%`, background: tone(r.pct).ink }} /><div className="absolute w-px bg-slate-500" style={{ top: -2, bottom: -2, left: `${(100 / maxP) * 100}%` }} title="Standard (100 %)" /></div></td>
                 <td className="px-2 text-right font-mono" style={{ color: (r.extraMin || 0) > 0 ? '#991B1B' : '#166534' }}>{r.extraMin == null ? '—' : nf(r.extraMin)}</td>

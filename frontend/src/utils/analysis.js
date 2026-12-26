@@ -119,14 +119,18 @@ export function computeAnalysis({ summary, models, rejection, settings, focusDat
   // ---- model rows (selected range) -----------------------------------
   const modelRows = (models || []).map((m) => {
     const mt = Number(settings.models?.[m.mmId]) > 0 ? Number(settings.models[m.mmId]) : takt;
-    const avg = m.avgActualCycleSeconds;
+    // 26-12-2026 (plant: "cycle time sab jagah same ho — Plant Efficiency wala"): the model's cycle is the one of Plant
+    // Efficiency when the page has read it (m.peCycle: seconds, or null = not there / too few qty → —); the scans' own
+    // mean (stops out) stays beside it as scanAvg. Without peCycle (a page that does not read it): the scans' mean as before.
+    const hasPe = m.peCycle !== undefined;
+    const avg = hasPe ? m.peCycle : m.avgActualCycleSeconds;
     const ratio = mt && avg ? avg / mt : null;
     let status = 'ok';
     if (ratio !== null) status = ratio <= 1 ? 'ok' : ratio <= 1.1 ? 'watch' : 'behind';
     else if (avg && m.avgTheoreticalCycleSeconds && avg > m.avgTheoreticalCycleSeconds * 1.3) status = 'watch';
     return {
       mmId: m.mmId, model: m.model, code: m.modelCode, qty: m.quantity, activeHours: m.activeHours,
-      avg, min: m.minActualCycleSeconds, max: m.maxActualCycleSeconds, theoretical: m.avgTheoreticalCycleSeconds,
+      avg, scanAvg: m.avgActualCycleSeconds ?? null, actSrc: hasPe ? 'pe' : 'scan', min: m.minActualCycleSeconds, max: m.maxActualCycleSeconds, theoretical: m.avgTheoreticalCycleSeconds,
       takt: mt, ratio, status, ownTakt: Number(settings.models?.[m.mmId]) > 0,
       lostSec: mt && avg ? (avg - mt) * m.quantity : null, longGap: (m.maxActualCycleSeconds || 0) > 900,
     };

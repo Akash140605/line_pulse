@@ -26,12 +26,15 @@ export const DEFAULT_REWORK_RS = 55;
 const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
 export const reworkRate = (cost) => (cost && Number.isFinite(Number(cost.rework)) && Number(cost.rework) >= 0 && cost.rework !== '' && cost.rework != null ? Number(cost.rework) : DEFAULT_REWORK_RS);
 /** 01-12-2026 (plant): frozen manpower — one fixed head count per line for the loss / UPPH figures (instead of the Morning
- *  entry) until the admin switches the freeze off in Rates. */
+ *  entry) while the admin has "Standard manpower" switched on in Rates (26-12-2026: off unless switched on). */
 export const FREEZE_MP = { 1: 102, 2: 104, 3: 98, 4: 96 };   // 09-12-2026: the plant's standard manpower
 // 01-12-2026 (later): the calculation follows what was entered — the Morning entry's manpower; the freeze is used only when
 // the admin switches it on in Rates
 // 09-12-2026 (plant: "calculation standard se kar do"): the standard manpower is used unless the admin switches it off in Rates
-export const frozenMp = (cost) => (cost && cost.freeze !== false ? { ...FREEZE_MP, ...(cost.mp || {}) } : null);
+// 26-12-2026 (plant: "actual manpower sab jagah"): the ACTUAL manpower — the Morning entry of each line and day — is used for
+// every loss / UPPH figure (as the Live lines, the KPI dashboard and the HPR); the standard head count only for a day
+// without a Morning entry, or for everything when the admin switches "Standard manpower" on in Rates
+export const frozenMp = (cost) => (cost && cost.freeze === true ? { ...FREEZE_MP, ...(cost.mp || {}) } : null);
 /** the standard manpower of a line (L1 102 · L2 104 · L3 98 · L4 96 unless the admin changed it in Rates) — used for a day
  *  whose Morning entry was not filled, for the KPIs (man / station, absent) and shown on the Morning entry; a day's
  *  entered manpower is never changed by it */
@@ -64,7 +67,7 @@ export function uphDay(B) {
  * idle and speed loss of one line in ₹, day by day and hour by hour.
  * A day without a Morning entry is costed with the line's average manpower of the period's entries (estMin says how many
  * minutes were costed so); a line with no Morning entry at all in the period has no ₹ (noMpMin).
- * → { availRs, perfRs, idleMin, speedMin, perfMin, noMpMin, estMin, idleCosted, avgMp, days: [{ date, mp, est, idleMin, availRs, speedMin, perfRs, perfMin, rework, qty }] }
+ * → { availRs, perfRs, idleMin, speedMin, perfMin, noMpMin, estMin, idleCosted, avgMp, mpEff, days: [{ date, mp, est, idleMin, availRs, speedMin, perfRs, perfMin, rework, qty }] }
  *   perfMin: the Performance ₹ as line minutes (₹ ÷ rate ÷ manpower) — minus when the line made up time
  */
 export function lineTimeRs(R, line, setups, hpr, fixed = null, std = null) {
@@ -74,7 +77,7 @@ export function lineTimeRs(R, line, setups, hpr, fixed = null, std = null) {
   let availRs = 0, perfRs = 0, idleMin = 0, speedMin = 0, perfMin = 0, noMpMin = 0, estMin = 0, idleCosted = 0;
   const days = [];
   const rate = Number(hpr?.rate ?? 65);
-  let mh = 0, target = 0, made = 0, runT = 0;
+  let mh = 0, target = 0, made = 0, runT = 0, hrsT = 0;
   for (const d of R?.days || []) {
     const B = d.byLine?.[l]; if (!B) continue;
     const own = fixed > 0 ? fixed : mpOf(setups, d.date, l);
@@ -107,14 +110,17 @@ export function lineTimeRs(R, line, setups, hpr, fixed = null, std = null) {
       runT += runMin;
       idleCosted += dIdle; if (est) estMin += dIdle + sp;
       // the period's UPPH only from days with both man-hours and a target (pieces of a day without them inflated Ach UPPH)
-      if (dMh > 0 && dTarget > 0) { mh += dMh; target += dTarget; made += qty; }
+      if (dMh > 0 && dTarget > 0) { mh += dMh; target += dTarget; made += qty; hrsT += hours; }
     }
     availRs += dAvail; perfRs += dPerf; idleMin += dIdle; speedMin += sp; perfMin += dPerfMin;
     if (dIdle || sp || rework || qty) days.push({ date: d.date, mp: mp == null ? null : mp, est, std: est && std > 0, hours, mh: dMh, target: dTarget ? Math.round(dTarget) : null, tgtUpph, achUpph, timeRs,
       idleMin: dIdle, availRs: dAvail, speedMin: sp, perfRs: dPerf, perfMin: dPerfMin, rework, qty });
   }
   const tgtUpph = mh > 0 && target > 0 ? target / mh : null, achUpph = mh > 0 ? made / mh : null;
-  return { availRs, perfRs, idleMin, speedMin, perfMin, noMpMin, estMin, idleCosted, avgMp, days, mh, target: Math.round(target), made, tgtUpph, achUpph, runMin: runT };
+  // 26-12-2026: mpEff = the manpower the UPPH of the period stands on (man-hours ÷ hours of the same days) — with the Morning
+  // entry it is the days' head counts weighted by their hours; with the standard switched on it is the standard itself
+  return { availRs, perfRs, idleMin, speedMin, perfMin, noMpMin, estMin, idleCosted, avgMp, days, mh, target: Math.round(target), made, tgtUpph, achUpph, runMin: runT,
+    mpEff: hrsT > 0 && mh > 0 ? mh / hrsT : (avgMp ?? null) };
 }
 
 /** the whole page: lines, total, idle ₹ by department and by reason */

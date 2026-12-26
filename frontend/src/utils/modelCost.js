@@ -7,7 +7,7 @@
  *   else    manpower (Morning entry, else the line's std manpower) × the wage rate an hour
  * A model's cost then follows its time on the line:
  *   Std ₹ / unit     = line ₹/h × Model master cycle time ÷ 3600
- *   Actual ₹ / unit  = line ₹/h × actual cycle time (scans) ÷ 3600
+ *   Actual ₹ / unit  = line ₹/h × actual cycle time (as Plant Efficiency — modelPerf) ÷ 3600
  *   Plan cost        = plan qty (Assembly plan) × Std ₹/unit
  *   Std cost (made)  = actual qty × Std ₹/unit       — what the pieces made should have cost
  *   Actual cost      = actual qty × Actual ₹/unit     — what their line time cost

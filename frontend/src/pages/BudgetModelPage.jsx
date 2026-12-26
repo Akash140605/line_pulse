@@ -223,7 +223,7 @@ export default function BudgetModelPage() {
           <Tile label="Plan qty / actual" value={`${i0(T.planQty)} / ${i0(T.qty)}`} sub={T.planQty ? `${((T.qty / T.planQty) * 100).toFixed(1)}% of the plan` : 'no Assembly plan in the period'} color={T.planQty && T.qty < T.planQty ? AMBER : GREEN} />
           <Tile label="Plan cost (std)" value={lk(T.planCost)} sub={T.planU ? `₹${r2(T.planU)} a unit` : '—'} />
           <Tile label="Std cost of made" value={lk(T.stdMade)} sub={T.stdU ? `₹${r2(T.stdU)} a unit (master CT)` : '—'} />
-          <Tile label="Actual cost (run)" value={lk(T.actCost)} sub={T.actU ? `₹${r2(T.actU)} a unit (scans)` : '—'} color={T.variance > 0 ? RED : GREEN} />
+          <Tile label="Actual cost (run)" value={lk(T.actCost)} sub={T.actU ? `₹${r2(T.actU)} a unit (actual cycle)` : '—'} color={T.variance > 0 ? RED : GREEN} />
           <Tile label={T.variance > 0 ? 'Over std' : 'Under std'} value={T.stdMade ? `${sign(T.variance)}${lk(Math.abs(T.variance))}` : '—'} sub={T.stdMade ? `${sign(T.variance)}${Math.abs((T.variance / T.stdMade) * 100).toFixed(1)}% of the std cost${T.noStd ? ` · ${T.noStd} models without a master CT left out` : ''}` : (!T.qty ? 'nothing made in the period' : T.noStd >= shown.length ? 'no model made has a master cycle time' : 'no ₹ an hour for these lines yet')} color={!T.stdMade ? '#94A3B8' : T.variance > 0 ? RED : GREEN} />
           <Tile label="Idle / loss cost" value={lk(idle)} sub={lineCost ? `${((idle / lineCost) * 100).toFixed(0)}% of the line cost ${lk(lineCost)}` : '—'} color={idle > 0 ? AMBER : GREEN} />
         </div>
@@ -349,7 +349,7 @@ export default function BudgetModelPage() {
             <summary className="cursor-pointer font-bold" style={{ color: NAVY }}>How it is worked out</summary>
             <div className="mt-1 flex flex-col gap-0.5">
               <span>Line ₹ an hour: the line's own department in the budget plan (Line-1, Line-2 …) = Σ people × wage ÷ days ÷ working hours; “+ Support depts” adds the departments that work for that line only (Sub Assy, Logistics, Store, QA of Line-N). A line without its own department = its manpower (Morning entry average, else the plant's std manpower) × ₹ an hour of a line person in the budget (Σ Line-N wages ÷ people), else ₹{wageHr}.</span>
-              <span>Std ₹/unit = ₹/h × Model master cycle time ÷ 3600. Actual ₹/unit = ₹/h × actual cycle time (scans) ÷ 3600. Plan cost = Assembly plan qty × Std ₹/unit. Std cost of made = actual qty × Std ₹/unit. Actual cost = actual qty × Actual ₹/unit. Over / under = Actual cost − Std cost of made.</span>
+              <span>Std ₹/unit = ₹/h × Model master cycle time ÷ 3600. Actual ₹/unit = ₹/h × actual cycle time (as Plant Efficiency) ÷ 3600. Plan cost = Assembly plan qty × Std ₹/unit. Std cost of made = actual qty × Std ₹/unit. Actual cost = actual qty × Actual ₹/unit. Over / under = Actual cost − Std cost of made.</span>
               <span>Line cost = paid hours × ₹/h; the part not spent on models is the idle / loss cost; Full ₹/unit = line cost ÷ pieces made.</span>
             </div>
           </details>

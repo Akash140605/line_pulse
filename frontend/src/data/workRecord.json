@@ -5876,5 +5876,27 @@
     "t": "Source of every part on both sides: In-house, Local or Import, and from where; filter, Excel and import too"
    }
   ]
+ },
+ {
+  "id": "r698",
+  "at": "2026-12-28 17:10",
+  "rel": "r698",
+  "items": [
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "The alternates of the SAP BOM are in the part list with their Priority, Strategy and usage % (57 of WTT70DLIM5); only priority 1 counts in the totals, another one can be used instead with one click"
+   },
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "Filters Priority and Strategy: 1 also shows the parts that have none in SAP; Clear filters"
+   },
+   {
+    "k": "change",
+    "a": "CCM",
+    "t": "A part code ending in I is imported"
+   }
+  ]
  }
 ]

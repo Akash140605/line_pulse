@@ -13,7 +13,7 @@ const num = (v) => (txt(v) !== '' && Number.isFinite(Number(v)) ? Number(v) : 0)
 export function sapHead(rows) {
   for (let h = 0; h < Math.min(15, (rows || []).length); h++) {
     const H = (rows[h] || []).map(low); const at = (re) => H.findIndex((x) => re.test(x));
-    const C = { model: at(/^material$/), sr: at(/^sr\.? ?(number|no)|item number/), code: at(/component|item code/), name: at(/item description|component description/), qpa: at(/^qpa$/) >= 0 ? at(/^qpa$/) : at(/component quantity|^quantity$|^qty$/), uom: at(/^uom$|unit/), grp: at(/^group$|alt.*item group/), pri: at(/^priority$/), use: at(/usage prob/), desc: at(/^description$/) };
+    const C = { model: at(/^material$/), sr: at(/^sr\.? ?(number|no)|item number/), code: at(/component|item code/), name: at(/item description|component description/), qpa: at(/^qpa$/) >= 0 ? at(/^qpa$/) : at(/component quantity|^quantity$|^qty$/), uom: at(/^uom$|unit/), grp: at(/^group$|alt.*item group/), pri: at(/^priority$/), use: at(/usage prob/), strat: at(/^strategy$/), desc: at(/^description$/) };
     if (C.model >= 0 && C.sr >= 0 && C.code >= 0 && C.name >= 0 && C.qpa >= 0) return { h, C };
   }
   return null;
@@ -40,7 +40,7 @@ const shade = (name) => /\b(\d{4,5})\b/.exec(name)?.[1] || '';
  */
 export function sapBom(rows) {
   const H = sapHead(rows); if (!H) return null; const { C } = H;
-  const all = rows.slice(H.h + 1).map((r, i) => ({ i, model: txt(r[C.model]), sr: txt(r[C.sr]), code: txt(r[C.code]), name: txt(r[C.name]).replace(/\s+/g, ' '), qty: num(r[C.qpa]), uom: C.uom >= 0 ? txt(r[C.uom]).toUpperCase() : '', grp: C.grp >= 0 ? txt(r[C.grp]) : '', pri: C.pri >= 0 ? num(r[C.pri]) : 0, use: C.use >= 0 ? num(r[C.use]) : 0, desc: C.desc >= 0 ? txt(r[C.desc]) : '' })).filter((x) => x.code && x.name && x.qty > 0);
+  const all = rows.slice(H.h + 1).map((r, i) => ({ i, model: txt(r[C.model]), sr: txt(r[C.sr]), code: txt(r[C.code]), name: txt(r[C.name]).replace(/\s+/g, ' '), qty: num(r[C.qpa]), uom: C.uom >= 0 ? txt(r[C.uom]).toUpperCase() : '', grp: C.grp >= 0 ? txt(r[C.grp]) : '', pri: C.pri >= 0 ? num(r[C.pri]) : 0, use: C.use >= 0 ? num(r[C.use]) : 0, strat: C.strat >= 0 ? txt(r[C.strat]) : '', desc: C.desc >= 0 ? txt(r[C.desc]) : '' })).filter((x) => x.code && x.name && x.qty > 0);
   const by = {}; for (const x of all) { const s = shade(x.name), m = named(x.code, x.name); if (s && m) (by[s] = by[s] || new Set()).add(m); }
   const matOf = (x) => { const m = named(x.code, x.name); if (m) return m; const s = by[shade(x.name)]; return s?.size === 1 ? [...s][0] : ''; };
   const models = new Map(); let alts = 0;
@@ -51,7 +51,8 @@ export function sapBom(rows) {
   return { models: [...models.values()].map((m) => ({ code: m.code, desc: m.desc, lines: [...m.sets.values()].map((g) => {
     const s = g.slice().sort((a, b) => b.use - a.use || (a.pri || 99) - (b.pri || 99) || a.i - b.i); const p = s[0]; alts += s.length - 1;
     const kind = inHouse(p.code, p.name) ? 'mould' : 'bop';
-    return { sr: p.sr, code: p.code, name: p.name, qty: p.qty, uom: p.uom, kind, grp: groupOfName(p.code, p.name), mat: kind === 'mould' ? matOf(p) || s.slice(1).map(matOf).find(Boolean) || '' : '', alt: s.slice(1).map((a) => `${a.code} ${a.name}`).join('; ') };
+    const of = (a) => ({ code: a.code, name: a.name, qty: a.qty, uom: a.uom, pri: a.pri, strat: a.strat, use: a.use, kind: inHouse(a.code, a.name) ? 'mould' : 'bop', mat: matOf(a) });
+    return { ag: s.length > 1 ? `${p.sr} ${p.grp}` : '', all: s.map(of), sr: p.sr, code: p.code, name: p.name, qty: p.qty, uom: p.uom, kind, grp: groupOfName(p.code, p.name), mat: kind === 'mould' ? matOf(p) || s.slice(1).map(matOf).find(Boolean) || '' : '', alt: s.slice(1).map((a) => `${a.code} ${a.name}`).join('; ') };
   }) })), alts };
 }
 
@@ -66,11 +67,14 @@ export function sapSheets(sheets) {
       sap.models.push({ code: m.code, desc: m.desc }); sap.lines += m.lines.length;
       const sum = new Map(); for (const l of m.lines) sum.set(l.code, (sum.get(l.code) || 0) + l.qty);   // the same part on two lines of a BOM: one part, the QPA added
       for (const l of m.lines) {
-        if (!parts.has(l.code)) parts.set(l.code, [l.code, l.name, l.kind, l.grp, l.mat, sum.get(l.code), [UOM[l.uom], /I$/.test(l.code) ? 'Imported (SAP code ends with I)' : ''].filter(Boolean).join(' · '), l.alt]);
+        const note = (u) => UOM[u] || '';
+        if (!parts.has(l.code)) parts.set(l.code, [l.code, l.name, l.kind, l.grp, l.mat, sum.get(l.code), note(l.uom), l.alt, l.ag ? `${m.code} ${l.ag}` : '', l.ag ? 1 : '', l.ag ? l.all[0].strat : '', l.ag ? l.all[0].use : '']);
+        // 28-12-2026: the alternates too, with their priority: in the list, not in the BOM of the model
+        l.all.slice(1).forEach((a, i) => { if (!parts.has(a.code)) parts.set(a.code, [a.code, a.name, a.kind, l.grp, a.mat || l.mat, a.qty, note(a.uom), '', `${m.code} ${l.ag}`, i + 2, a.strat, a.use]); });
         if (sum.has(l.code)) { bom.push([m.code, l.code, l.name, sum.get(l.code)]); sum.delete(l.code); }
       }
     }
   }
   if (!sap.models.length) return { sheets, sap: null };
-  return { sap, sheets: [{ name: 'Parts', rows: [['Part code', 'Part name', 'Type', 'Group', 'Material', 'QPA', 'Note', 'Alternate parts'], ...parts.values()] }, { name: 'Model BOM', rows: [['Model code', 'Part code', 'Part name', 'QPA'], ...bom] }, ...rest] };
+  return { sap, sheets: [{ name: 'Parts', rows: [['Part code', 'Part name', 'Type', 'Group', 'Material', 'QPA', 'Note', 'Alternate parts', 'Alternate group', 'Priority', 'Strategy', 'Usage %'], ...parts.values()] }, { name: 'Model BOM', rows: [['Model code', 'Part code', 'Part name', 'QPA'], ...bom] }, ...rest] };
 }

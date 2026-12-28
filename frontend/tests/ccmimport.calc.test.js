@@ -72,9 +72,9 @@ describe('SAP BOM of a model → CCM (28-12-2026)', () => {
   });
   it('through the import: parts, the model filled, a repeated part added up; a normal sheet is left alone', () => {
     const s = sapSheets([{ name: 'Sheet1', rows }]); const d = { mats: [{ id: 'pp', name: 'PP', rate: 0 }], fx: {}, parts: [], boms: {} }; const p = planImport(s.sheets, d, models);
-    expect(p.parts.every((x) => x.st === 'new')).toBe(true); const r = applyImport(d, p, mk()); expect(r).toMatchObject({ add: 7, boms: 1, lost: 0 });
+    expect(p.parts.every((x) => x.st === 'new')).toBe(true); const r = applyImport(d, p, mk()); expect(r).toMatchObject({ add: 8, boms: 1, lost: 0 });
     const q = Object.fromEntries(d.boms.m1.rows.map((x) => [d.parts.find((y) => y.id === x.part).code, x.qty])); expect(q).toMatchObject({ '300SCW': 30, '300T': 2.5, '3BMOT': 1 });
-    expect(d.parts.find((x) => x.code === '3BMOT').alt).toContain('KENNING'); expect(d.parts.find((x) => x.code === '300T').note).toBe('QPA in metres');
+    expect(d.parts.find((x) => x.code === '3BMOT')).toMatchObject({ pri: 1, ag: 'SAP1 0020 WM', use: 100 }); expect(d.parts.find((x) => x.code === '3KMOT0001I')).toMatchObject({ pri: 2, ag: 'SAP1 0020 WM', use: 0, grp: 'Motors' }); expect(q['3KMOT0001I']).toBe(undefined); expect(d.parts.find((x) => x.code === '300T').note).toBe('QPA in metres');
     const again = planImport(s.sheets, d, models); expect(again.parts.every((x) => x.st === 'same')).toBe(true);
     const plain = [{ name: 'Parts', rows: [['Part name', 'QPA'], ['Leg', 4]] }]; expect(sapSheets(plain)).toEqual({ sheets: plain, sap: null });
   });

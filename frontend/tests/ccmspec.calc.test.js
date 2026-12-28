@@ -55,3 +55,14 @@ describe('CCM: saved comparison, commodity summary, source', () => {
     expect(plan.parts[1].warn[0]).toContain('not known'); applyImport(d, plan, () => 'z'); expect(d.parts[3]).toMatchObject({ src: 'imp', from: 'Taiwan', cSrc: 'loc', cFrom: 'Rajkot' });
   });
 });
+
+import { isAlt, passPri, passStrat, withAlts, useAlt } from '../src/utils/ccmAlt';
+describe('CCM: priority and strategy of the SAP alternates (28-12-2026)', () => {
+  const doc = () => ({ parts: [{ id: 'm2', name: 'KENNING', code: '3KGMTRDL120W0001I', ag: 'G', pri: 2, strat: '1', use: 0, wt: 5 }, { id: 's', name: 'SCREW' }, { id: 'm1', name: 'BUTTERFLY', ag: 'G', pri: 1, strat: '1', use: 100, cWt: 9, specs: [{ n: 'Speed', o: '1', c: '2' }] }, { id: 'm3', name: 'X', ag: 'G', pri: 3, strat: '1' }], boms: { a: { rows: [{ part: 'm1', qty: 1 }, { part: 's', qty: 4 }] } } });
+  it('strategy 1 and priority 1 also take the parts without any', () => { const P = doc().parts; const c = (f, v) => P.filter((p) => f(p, v)).length; expect([c(passStrat, '1'), c(passStrat, ''), c(passPri, '1'), c(passPri, '2'), c(passPri, 'multi'), c(passPri, '0')]).toEqual([4, 4, 2, 1, 3, 1]); expect(P.filter(isAlt)).toHaveLength(2); });
+  it('the alternates stand under the used part', () => { expect(withAlts(doc().parts).map((p) => p.id)).toEqual(['m1', 'm2', 'm3', 's']); });
+  it('another one used instead: priority, models and the competitor move with it', () => {
+    const d = doc(); expect(useAlt(d, 'm3')).toBe(1); const b = Object.fromEntries(d.parts.map((p) => [p.id, p])); expect([b.m3.pri, b.m1.pri, b.m2.pri]).toEqual([1, 2, 3]); expect(d.boms.a.rows[0]).toEqual({ part: 'm3', qty: 1 }); expect([b.m3.cWt, b.m1.cWt, b.m3.use, b.m1.use]).toEqual([9, 0, 100, 0]); expect(b.m3.specs[0].c).toBe('2'); expect(useAlt(d, 's')).toBe(0);
+  });
+  it('a code ending in I is imported', () => { expect(srcOf(doc().parts[0])).toBe('imp'); expect(srcOf({ kind: 'mould', code: '2DXTUB091363WH01I' })).toBe('imp'); });
+});

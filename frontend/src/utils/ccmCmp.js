@@ -10,14 +10,14 @@ import { specSum, specsOf } from './ccmSpec';
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const txt = (v) => String(v ?? '').trim();
 export const SRC = { in: 'In-house', loc: 'Local', imp: 'Import' };
-/** the source of our part: written, else made here (moulded / sub-assembly), a SAP code ending in I = import, another SAP code = local */
-export const srcOf = (p) => (SRC[p?.src] ? p.src : p?.kind === 'mould' || p?.kind === 'assy' ? 'in' : /^\d[A-Z0-9.+]{12,}I$/i.test(txt(p?.code)) ? 'imp' : /^\d[A-Z0-9.+]{12,}$/i.test(txt(p?.code)) ? 'loc' : '');
+/** the source of our part: written, else made here (moulded / sub-assembly), a SAP code ending in I = imported (plant, 28-12-2026), another SAP code = local */
+export const srcOf = (p) => (SRC[p?.src] ? p.src : /^\d[A-Z0-9.+]{5,}I$/i.test(txt(p?.code)) ? 'imp' : p?.kind === 'mould' || p?.kind === 'assy' || /^2D[A-Z0-9]{8,}$/i.test(txt(p?.code)) ? 'in' : /^\d[A-Z0-9.+]{12,}$/i.test(txt(p?.code)) ? 'loc' : '');
 /** "in house" / "local" / "imported" as typed → in | loc | imp | '' */
 export const srcIn = (v) => { const s = txt(v).toLowerCase(); return /import|ckd|\bimp\b/.test(s) ? 'imp' : /in.?house|made here|own|mould/.test(s) ? 'in' : /local|domestic|bought|bop|india/.test(s) ? 'loc' : ''; };
 
 /** the parts of the page as rows */
 export function cmpRows(parts, R, by, matName) {
-  return (parts || []).map((p) => { const m = cmpPart(p, R, by); return { id: p.id, code: p.code || '', name: p.name, grp: grpOf(p), kind: p.kind, om: p.kind === 'mould' ? matName?.[p.mat] || '' : '', cm: txt(p.cMat), ow: m.ow, oq: m.oq, cw: m.cw, cq: m.cq,
+  return (parts || []).map((p) => { const m = cmpPart(p, R, by); return { id: p.id, code: p.code || '', name: p.name, grp: grpOf(p), kind: p.kind, om: p.kind === 'mould' || grpOf(p) === 'Plastic parts' ? matName?.[p.mat] || '' : '', cm: txt(p.cMat), ow: m.ow, oq: m.oq, cw: m.cw, cq: m.cq,
     os: srcOf(p), of: txt(p.from), cs: SRC[p.cSrc] ? p.cSrc : '', cf: txt(p.cFrom), ospec: txt(p.spec), cspec: txt(p.cSpec), specs: (p.specs || []).filter((r) => txt(r.s) || txt(r.o) || txt(r.c)) }; });
 }
 const both = (r) => r.ow > 0 && r.cw > 0;

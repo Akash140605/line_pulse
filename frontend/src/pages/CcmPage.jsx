@@ -8,6 +8,7 @@ import { KINDS, ratesOf, partCost, bomCost, variance, qpaOf, wtOf, setQpa, fromC
 import CcmCompare from '../components/CcmCompare';
 import CcmSummary from '../components/CcmSummary';
 import CcmSaved, { CcmSaveCmp } from '../components/CcmSaved';
+import { isAlt, groupOf } from '../utils/ccmAlt';
 import { cmpRows, loadCmp, clearComp, hasComp } from '../utils/ccmCmp';
 
 /**
@@ -100,7 +101,7 @@ export default function CcmPage() {
 
   if (!D) return <div className="p-4 text-fs-14 text-slate-600">{msg ? msg.text : 'Loading …'}</div>;
   // 28-12-2026: a comparison kept, opened again, a new one begun — the page itself is saved with it, so nothing is half done
-  const rowsNow = () => cmpRows(D.parts, B, partsById, matName);
+  const rowsNow = () => cmpRows(D.parts.filter((p) => !isAlt(p)), B, partsById, matName);
   const store = async (x, what) => { const j = await api.saveCcm(x, what); const d = j.doc; for (const k of ['fx', 'ohd', 'boms']) if (!d[k] || Array.isArray(d[k])) d[k] = {}; setDoc(d); setDraft(null); };
   const keptCmp = async (c) => { const x = structuredClone(D); x.cmp = { ...(x.cmp || {}), id: c.id, name: c.name }; await store(x, `comparison "${c.name}" kept`); setKeep(false); api.ccmCmps().then((j) => setNSaved((j.cmps || []).length)).catch(() => {}); setMsg({ ok: true, text: `Saved: "${c.name}" is in Saved comparisons.` }); };
   const editCmp = (c) => { if (D.cmp?.id !== c.id && hasComp(D.parts) && !window.confirm(`Open "${c.name}" in Parts? The competitor's figures now in Parts are replaced${D.cmp?.id ? '' : ' (they are not kept as a comparison yet)'}. Our own figures stay.`)) return; const x = structuredClone(D); const lost = loadCmp(x, c); setDraft(x); setTab('parts'); setMsg({ ok: !lost, text: `"${c.name}" is open in Parts${lost ? ` — ${lost} of its parts are no longer in the list` : ''}. Change it, then Save comparison.` }); };
@@ -290,7 +291,7 @@ function PartsTab({ D, A, B, aName, bName, edit, used, matName, setMsg, partsByI
             <td className="px-2 py-1 text-right font-mono font-bold" data-testid="ccm-tw" style={{ color: w ? NAVY : '#CBD5E1' }}>{w ? nf(w * qa) : '—'}</td></>; return (
           <tr key={p.id} className="border-b border-slate-100 hover:bg-slate-50" style={{ background: open === p.id ? '#EEF2FF' : undefined }}>
             <td className="px-1 py-1"><input value={p.code} onChange={(e) => set('code', e.target.value)} className={`${inp} w-28 font-mono`} aria-label="Code" /></td>
-            <td className="px-1 py-1"><input value={p.name} onChange={(e) => set('name', e.target.value)} className={`${inp} w-full`} style={{ minWidth: 170 }} placeholder="e.g. Outer tub" aria-label="Part name" />{p.alt && <div className="max-w-[260px] truncate px-1 text-fs-11 text-slate-500" title={`Alternate parts in SAP (not added): ${p.alt}`} data-testid="ccm-alt">Alternate: {p.alt}</div>}</td>
+            <td className="px-1 py-1"><input value={p.name} onChange={(e) => set('name', e.target.value)} className={`${inp} w-full`} style={{ minWidth: 170 }} placeholder="e.g. Outer tub" aria-label="Part name" />{p.alt && <div className="max-w-[260px] truncate px-1 text-fs-11 text-slate-500" title={`Alternate parts in SAP: ${p.alt}`} data-testid="ccm-alt">Alternate: {p.alt}</div>}</td>
             <td className="px-1 py-1"><select value={p.kind} onChange={(e) => { set('kind', e.target.value); if (e.target.value === 'assy') setOpen(p.id); }} className={inp} aria-label="Type">{Object.entries(KINDS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></td>
             <td className="px-1 py-1"><select value={grpOf(p)} onChange={(e) => set('grp', e.target.value)} className={inp} aria-label="Group" style={{ maxWidth: 150 }}>{GROUPS.map((x) => <option key={x}>{x}</option>)}</select></td>
             {assy ? <><td colSpan={2} className="px-2 py-1"><button type="button" onClick={() => setOpen(open === p.id ? '' : p.id)} className="inline-flex items-center gap-1 text-fs-12 font-bold" style={{ color: NAVY }} data-testid={`ccm-assy-open-${i}`}><Cpu size={14} /> {(p.sub || []).length} parts · SMT {nf(p.smt)} · THT {nf(p.tht)} · Test {nf(p.test)} ₹ — {open === p.id ? 'close' : 'open'}</button></td>{qpaTds}<td colSpan={5} /></> : <>
@@ -437,7 +438,7 @@ function ModelTab({ cost, D, A, B, aName, bName, edit, models, partsById, matNam
             <tbody>{bom.rows.map((r, i) => { const p = partsById[r.part]; if (!see(p)) return null; const c = p ? partCost(p, B, partsById) : null; const tot = c ? c.total * Number(r.qty || 0) : 0; const w = p ? wtOf(p, B, partsById) : 0; const N = 'px-2 py-1 text-right font-mono'; return (
               <tr key={i} className="border-b border-slate-100 hover:bg-slate-50">
                 <td className="px-2 py-1 font-mono text-fs-12 text-slate-400">{i + 1}</td>
-                <td className="px-2 py-1" style={{ minWidth: 260 }}>{p && ed !== i ? <span className="flex items-center gap-2"><span className="min-w-0 flex-1"><b className="lp-nopill block">{p.name}</b><span className="block font-mono text-fs-11 text-slate-500">{p.code || 'no code'}{p.alt && <span title={`Alternate parts in SAP (not added): ${p.alt}`} style={{ color: '#2F5597' }}> · {p.alt.split('; ').length} alternate</span>}</span></span>
+                <td className="px-2 py-1" style={{ minWidth: 260 }}>{p && ed !== i ? <span className="flex items-center gap-2"><span className="min-w-0 flex-1"><b className="lp-nopill block">{p.name}</b><span className="block font-mono text-fs-11 text-slate-500">{p.code || 'no code'}{(() => { const a = groupOf(D.parts, p); return a.length ? <span title={a.map((x) => `${x.pri}: ${x.code} ${x.name}`).join('\n')} style={{ color: '#2F5597' }}> · {a.length} alternate</span> : null; })()}</span></span>
                   <button type="button" onClick={() => setEd(i)} aria-label={`Change ${p.name}`} title="Another part here" className="text-slate-400 hover:text-sky-700" data-testid={`ccm-bom-ed-${i}`}><Pencil size={14} /></button></span>
                   : <select value={r.part} onChange={(e) => { setBom((b) => { b.rows[i].part = e.target.value; const x = partsById[e.target.value]; if (x) b.rows[i].qty = qpaOf(x) || 1; }); setEd(-1); }} className={`${inp} w-full`} style={{ borderColor: p ? undefined : '#F59E0B' }} aria-label="Part" data-testid={`ccm-bom-part-${i}`}><option value="">— choose part —</option>{sortedParts.map((x) => <option key={x.id} value={x.id}>{x.name}{x.code ? ` · ${x.code}` : ''}</option>)}</select>}</td>
                 <td className="whitespace-nowrap px-2 py-1 text-fs-12">{p ? grpOf(p) : ''}</td>

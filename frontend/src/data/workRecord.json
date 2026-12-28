@@ -5844,5 +5844,37 @@
     "t": "Without cost: only Parts and Model BOM, no rates; Show cost brings them back. The parts table fits the screen, the BOM of a model reads as a list with groups and search"
    }
   ]
+ },
+ {
+  "id": "r697",
+  "at": "2026-12-28 16:10",
+  "rel": "r697",
+  "items": [
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "Spec readings of a part, ours beside the competitor's: every parameter (motor W / rpm / Ω, wall thickness, GSM, hardness …) with its spec, both readings, the difference and OK / Not OK"
+   },
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "The usual parameters of every part are listed by its kind; more can be added; Excel sheet Readings to fill on paper / shop floor and import back"
+   },
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "Saved comparisons: a comparison with a competitor is kept under a name, opened, changed or removed; New competitor empties only the competitor's side"
+   },
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "Summary: difference commodity by commodity (plastic, motors, packing …) with its parts, plastic by material, the largest differences; Excel"
+   },
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "Source of every part on both sides: In-house, Local or Import, and from where; filter, Excel and import too"
+   }
+  ]
  }
 ]

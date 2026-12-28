@@ -5,6 +5,8 @@
  * A blank cell keeps what is there; a 0 sets it to 0. Total weight = weight × QPA, so a sheet with only the total and the QPA works too.
  */
 import { KINDS, GROUPS, qpaOf, grpOf, setQpa } from './ccm';
+import { SRC, srcOf, srcIn } from './ccmCmp';
+import { readingsOf, readingRows, mergeSpecs } from './ccmSpec';
 
 const txt = (v) => String(v ?? '').trim();
 const key = (v) => txt(v).toLowerCase().replace(/\s+/g, ' ');
@@ -14,7 +16,7 @@ export const numIn = (v) => { const s = txt(v); if (!s || s === '-' || s === '�
 const COLS = [   // field, header — the first that matches wins, so the order matters
   ['alt', /^alternate/], ['skip', /^sub-|^(cost|₹|used|share|change|diff\w*)\b|in set|a piece|compet.*total/],
   // 28-12-2026: the competitor's columns before ours (both say weight / QPA / material)
-  ['cWt', /compet.*(weight|\bwt\b)/], ['cQpa', /compet.*(qpa|qty)/], ['cMat', /compet.*material/], ['cSpec', /compet.*(spec|remark|note)/], ['skip', /compet/], ['spec', /\bspec/], ['total', /total.*(weight|wt)|(weight|wt).*(total|set|x qpa|× qpa)/],
+  ['cSrc', /compet.*source/], ['cFrom', /compet.*(from|country|supplier)/], ['cWt', /compet.*(weight|\bwt\b)/], ['cQpa', /compet.*(qpa|qty)/], ['cMat', /compet.*material/], ['cSpec', /compet.*(spec|remark|note)/], ['skip', /compet/], ['spec', /\bspec/], ['src', /source|make.*buy|in.?house/], ['from', /\bfrom\b|country|origin|supplier|vendor/], ['total', /total.*(weight|wt)|(weight|wt).*(total|set|x qpa|× qpa)/],
   ['model', /model/], ['name', /part ?name|^name$|description|item name/], ['code', /part ?(code|no|number)|^code$|item ?code/], ['part', /^part$|^item$/], ['sap', /\bsap\b/],
   ['wt', /weight|\bwt\b/], ['qpa', /\bqpa\b|qty|quantity|per (assembly|machine|set)|^nos\.?$/], ['scrap', /scrap|runner/], ['grp', /group|category/],
   ['kind', /type|kind/], ['mat', /material|\brm\b|resin|grade/], ['cur', /curr|^cur$|ccy/], ['loss', /loss|attrition/], ['adder', /adder|freight|duty/],
@@ -34,8 +36,8 @@ export function headOf(rows) {
 }
 
 const NUMS = [['wt', 'Weight g'], ['qpa', 'QPA'], ['scrap', 'Scrap %'], ['price', 'Price'], ['loss', 'Loss %'], ['adder', 'Adder %'], ['proc', 'Process ₹'], ['smt', 'SMT ₹'], ['tht', 'THT ₹'], ['test', 'Test ₹'], ['cWt', 'Competitor weight g'], ['cQpa', 'Competitor QPA']];
-const TEXTS = [['spec', 'Our spec', 120], ['cMat', 'Competitor material', 40], ['cSpec', 'Competitor spec', 120], ['alt', 'Alternate parts', 400]];
-const LABEL = { ...Object.fromEntries(NUMS), ...Object.fromEntries(TEXTS), code: 'Code', name: 'Name', kind: 'Type', mat: 'Material', grp: 'Group', cur: 'Currency', note: 'Note' };
+const TEXTS = [['spec', 'Our spec', 120], ['cMat', 'Competitor material', 40], ['cSpec', 'Competitor spec', 120], ['alt', 'Alternate parts', 400], ['from', 'From', 40], ['cFrom', 'Competitor from', 40]];
+const LABEL = { ...Object.fromEntries(NUMS), ...Object.fromEntries(TEXTS), code: 'Code', name: 'Name', kind: 'Type', mat: 'Material', grp: 'Group', cur: 'Currency', note: 'Note', src: 'Source', cSrc: 'Competitor source' };
 const r4 = (v) => Math.round(v * 10000) / 10000;
 
 /** one row of a sheet → { fields given, warn: [], bad: [] } */
@@ -62,6 +64,7 @@ function rowOf(r, H) {
   if (C.grp != null && txt(r[C.grp])) { const x = GROUPS.find((y) => key(y) === key(r[C.grp])); if (x) g.grp = x; else warn.push(`Group "${txt(r[C.grp])}" not known`); }
   if (C.cur != null && txt(r[C.cur])) { const c = txt(r[C.cur]).toUpperCase(); const k = c === '$' ? 'USD' : c === '₹' || c === 'RS' ? 'INR' : c; if (/^[A-Z]{3}$/.test(k)) g.cur = k; else warn.push(`Currency "${c}" not known`); }
   for (const [f, , max] of TEXTS) if (C[f] != null && txt(r[C[f]])) g[f] = txt(r[C[f]]).slice(0, max);
+  for (const f of ['src', 'cSrc']) if (C[f] != null && txt(r[C[f]])) { const x = srcIn(r[C[f]]); if (x) g[f] = x; else warn.push(`Source "${txt(r[C[f]])}" not known: In-house, Local or Import`); }
   if (C.note != null && txt(r[C.note])) g.note = txt(r[C.note]).slice(0, 120);
   return { g, warn, bad };
 }
@@ -73,7 +76,7 @@ function rowOf(r, H) {
  *   mats:  materials not in the list · curs: currencies not in the list · miss: models not found · sheets: what each sheet was read as
  */
 export function planImport(sheets, doc, models = []) {
-  const out = { parts: [], boms: [], mats: [], curs: [], miss: [], sheets: [] };
+  const out = { parts: [], boms: [], mats: [], curs: [], miss: [], sheets: [], reads: [] };
   const byCode = new Map(), byName = new Map();
   for (const p of doc.parts || []) { if (p.code) byCode.set(key(p.code), p); if (!byName.has(key(p.name))) byName.set(key(p.name), p); }
   const matId = new Map((doc.mats || []).map((m) => [key(m.name), m]));
@@ -82,6 +85,7 @@ export function planImport(sheets, doc, models = []) {
   const seen = new Map();   // the parts of the file: code / name → plan row
   const newMat = new Map(), newCur = new Set(), miss = new Map(), bom = new Map();
   for (const s of sheets || []) {
+    const rd = readingsOf(s.rows); if (rd) { out.reads.push(...rd); out.sheets.push({ name: s.name, as: 'reads', rows: rd.length }); continue; }   // 28-12-2026: the readings of the parts
     const H = headOf(s.rows); if (!H) { out.sheets.push({ name: s.name, as: null }); continue; }
     const isBom = H.models.length > 0; let cnt = 0;
     for (let i = H.h + 1; i < s.rows.length; i++) {
@@ -110,8 +114,8 @@ export function planImport(sheets, doc, models = []) {
         const kind = set.kind || old?.kind;
         if (kind !== 'mould') { delete set.mat; delete row.mat; }
         if (set.cur && set.cur !== 'INR' && !(set.cur in (doc.fx || {}))) newCur.add(set.cur);
-        const was = (f) => (!old ? undefined : f === 'qpa' ? qpaOf(old) : f === 'grp' ? grpOf(old) : f === 'mat' ? old.mat : f === 'cur' ? old.cur || 'INR' : NUMS.some(([k]) => k === f) ? Number(old[f]) || 0 : old[f] || '');
-        const show = (f, v) => (f === 'kind' ? KINDS[v] || v : f === 'mat' ? matName[v] || '—' : v === '' || v == null ? '—' : v);
+        const was = (f) => (!old ? undefined : f === 'qpa' ? qpaOf(old) : f === 'grp' ? grpOf(old) : f === 'mat' ? old.mat : f === 'cur' ? old.cur || 'INR' : f === 'src' ? srcOf(old) : NUMS.some(([k]) => k === f) ? Number(old[f]) || 0 : old[f] || '');
+        const show = (f, v) => (f === 'kind' ? KINDS[v] || v : f === 'src' || f === 'cSrc' ? SRC[v] || '—' : f === 'mat' ? matName[v] || '—' : v === '' || v == null ? '—' : v);
         if (old) for (const f of Object.keys(set)) { if (was(f) === set[f]) { delete set[f]; continue; } row.diff.push({ f, l: LABEL[f] || f, a: show(f, was(f)), b: show(f, set[f]) }); }
         if (old && row.mat) row.diff.push({ f: 'mat', l: 'Material', a: show('mat', old.mat), b: row.mat });
         row.set = set; row.kind = kind; row.wt = set.wt ?? old?.wt ?? 0; row.qpa = set.qpa ?? (old ? qpaOf(old) : 1);
@@ -153,6 +157,9 @@ export function applyImport(doc, plan, mk, opt = {}) {
       const id = mk(); doc.parts.push({ id, code: '', name: p.name, kind: 'other', mat: '', wt: 0, scrap: 0, proc: 0, price: 0, cur: 'INR', loss: 0, adder: 0, qpa: 1, ...set }); idOf[p.key] = id; r.add += 1;
     }
   }
+  // the readings: by code, else by name — also of the parts this file adds
+  r.reads = 0; r.readParts = 0; r.readMiss = 0;
+  for (const x of plan.reads || []) { const p = (x.code && doc.parts.find((y) => key(y.code) === key(x.code))) || (x.name && doc.parts.find((y) => key(y.name) === key(x.name))); if (!p) { if (x.rows.some((y) => y.o || y.c || y.s)) r.readMiss += 1; continue; } const k = mergeSpecs(p, x.rows); if (k) { r.reads += k; r.readParts += 1; } }
   const put = (mid, rows) => {
     const b = doc.boms[mid] || (doc.boms[mid] = { rows: [], extra: 0 }); const got = rows.filter((x) => idOf[x.key] && x.qty > 0).map((x) => ({ part: idOf[x.key], qty: x.qty }));
     r.lost += rows.length - got.length;
@@ -172,16 +179,19 @@ export function formatBook(XLSX, doc, models = []) {
   const v = (x) => (Number(x) ? Number(x) : '');
   const sheet = (aoa, w) => { const s = XLSX.utils.aoa_to_sheet(aoa); s['!cols'] = w.map((wch) => ({ wch })); s['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(0, aoa.length - 1), c: aoa[0].length - 1 } }) }; return s; };
   const wb = XLSX.utils.book_new();
-  const head = ['Part code', 'Part name', 'Type', 'Group', 'Material', 'Weight g', 'QPA', 'Total weight g', 'Scrap %', 'Price', 'Currency', 'Loss %', 'Adder %', 'Process ₹', 'SMT ₹', 'THT ₹', 'Test ₹', 'Note', 'Our spec', 'Competitor material', 'Competitor spec', 'Competitor weight g', 'Competitor QPA', 'Alternate parts'];
+  const head = ['Part code', 'Part name', 'Type', 'Group', 'Material', 'Weight g', 'QPA', 'Total weight g', 'Scrap %', 'Price', 'Currency', 'Loss %', 'Adder %', 'Process ₹', 'SMT ₹', 'THT ₹', 'Test ₹', 'Note', 'Our spec', 'Competitor material', 'Competitor spec', 'Competitor weight g', 'Competitor QPA', 'Alternate parts', 'Our source', 'Our from', 'Competitor source', 'Competitor from'];
   const rows = (doc.parts || []).map((p, i) => [p.code || '', p.name, KINDS[p.kind] || '', grpOf(p), matName[p.mat] || '', p.kind === 'assy' ? '' : v(p.wt), qpaOf(p), p.kind === 'assy' ? '' : { t: 'n', f: `F${i + 2}*G${i + 2}`, v: (Number(p.wt) || 0) * qpaOf(p) },
-    v(p.scrap), v(p.price), p.kind === 'bop' ? p.cur || 'INR' : '', v(p.loss), v(p.adder), v(p.proc), v(p.smt), v(p.tht), v(p.test), p.note || '', p.spec || '', p.cMat || '', p.cSpec || '', v(p.cWt), v(p.cQpa), p.alt || '']);
-  XLSX.utils.book_append_sheet(wb, sheet([head, ...rows], [14, 32, 20, 18, 14, 10, 7, 14, 9, 10, 9, 8, 9, 10, 8, 8, 8, 28, 30, 18, 30, 18, 14, 40]), 'Parts');
+    v(p.scrap), v(p.price), p.kind === 'bop' ? p.cur || 'INR' : '', v(p.loss), v(p.adder), v(p.proc), v(p.smt), v(p.tht), v(p.test), p.note || '', p.spec || '', p.cMat || '', p.cSpec || '', v(p.cWt), v(p.cQpa), p.alt || '', SRC[srcOf(p)] || '', p.from || '', SRC[p.cSrc] || '', p.cFrom || '']);
+  XLSX.utils.book_append_sheet(wb, sheet([head, ...rows], [14, 32, 20, 18, 14, 10, 7, 14, 9, 10, 9, 8, 9, 10, 8, 8, 8, 28, 30, 18, 30, 18, 14, 40, 12, 18, 18, 18]), 'Parts');
+  XLSX.utils.book_append_sheet(wb, sheet(readingRows(doc.parts, doc.cmp?.our || 'Dixon'), [20, 38, 26, 10, 18, 18, 18]), 'Readings');
   const mrows = [];
   for (const m of models) for (const r of doc.boms?.[m.id]?.rows || []) { const p = by[r.part]; if (!p) continue; const k = mrows.length + 2; mrows.push([m.code || '', m.model, p.code || '', p.name, v(p.wt), r.qty, { t: 'n', f: `E${k}*F${k}`, v: (Number(p.wt) || 0) * r.qty }]); }
   XLSX.utils.book_append_sheet(wb, sheet([['Model code', 'Model', 'Part code', 'Part name', 'Weight g', 'QPA', 'Total weight g'], ...mrows], [20, 24, 14, 32, 10, 7, 14]), 'Model BOM');
   XLSX.utils.book_append_sheet(wb, sheet([['How to fill', ''],
     ['Parts', 'One row a part. Known parts are found by Part code (else by Part name) and changed; others are added.'],
     ['Model BOM', 'One row for each part of a model: Model code or Model, Part code or Part name, QPA. A model in this sheet gets exactly these parts.'],
+    ['Readings', 'One row a parameter of a part: the spec of the drawing, the reading of ours and of the competitor. Add rows for other parameters. Spec: 2.0 ± 0.1, 1.9 - 2.1, min 40, max 5. Many readings: 2.1/2.2/2.0.'],
+    ['Source', 'In-house · Local · Import. From = the country or the supplier.'],
     ['QPA', 'Quantity per assembly: how many of the part one machine takes.'], ['Competitor', 'The same part of the competitor: its material, spec, weight and QPA. QPA empty = as ours.'], ['Total weight g', 'Weight g × QPA, worked out by itself. If you only have the total, leave Weight g empty.'],
     ['Type', Object.values(KINDS).join(' · ')], ['Group', GROUPS.join(' · ')], ['Material', (doc.mats || []).map((m) => m.name).join(' · ')], ['Blank cell', 'Keeps what is there. Write 0 to set it to 0.'], ['%', 'Write 3 for 3 %.']], [18, 110]), 'How to fill');
   return wb;

@@ -17,9 +17,12 @@
  *   boms   {model id of the Model master: {rows: [{part, qty}], extra: ₹ a set, note}}
  *   vers   rate versions — the rates and part prices kept on a day [{id, name, at, by, mats:{id:rate}, fx:{}, parts:{id:{...}}}]
  *          the comparison takes two of them (or now) and splits the change of every model by material, currency and part
- *   28-12-2026: a part also has spec and the competitor's cMat, cSpec, cWt, cQpa; cmp {our, comp} = the two names over the columns
+ *   28-12-2026: a part also has spec and the competitor's cMat, cSpec, cWt, cQpa; cmp {our, comp} = the two names over the columns;
+ *              specs [{n, u, s, o, c}] = the readings of the part: parameter, unit, spec, ours, the competitor's
  * GET                                → { ok, doc }   (fxAuto on: the currencies take the live rate, refreshed hourly)
  * GET ?fx=1                          → { ok, live: {at, upd, src, rates: {USD: ₹ …}} }   25-12-2026 (plant: "usd ko live uthao")
+ * GET ?cmps=1 / ?cmp=ID              → the kept comparisons (28-12-2026) / one with its rows — store 'ccm_cmp'
+ * POST { action:'cmpsave', cmp:{id?, name, note, our, comp, rows, sum} } → kept (id = change that one) · { action:'cmpdel', id } → out of the list
  * POST { action:'save', doc }        → mats, fx, parts, boms replaced (the versions stay)
  * POST { action:'version', name }    → the rates and prices of now kept as a version
  * POST { action:'delversion', id }   → a version removed
@@ -46,6 +49,18 @@ function ccm_n($v, float $max = 10000000): float { return is_numeric($v) && (flo
 function ccm_id($v): string { $s = (string)$v; return preg_match('/^[A-Za-z0-9_-]{1,40}$/', $s) ? $s : 'x' . bin2hex(random_bytes(5)); }
 function ccm_cur($v): string { $s = strtoupper(trim((string)$v)); return preg_match('/^[A-Z]{3}$/', $s) ? $s : 'INR'; }
 
+function ccm_src($v): string { return in_array($v, ['in', 'loc', 'imp'], true) ? $v : ''; }
+/** 28-12-2026: the readings of a part [{n parameter, u unit, s spec, o ours, c the competitor's}] */
+function ccm_specs($v): array
+{
+    $out = [];
+    foreach (array_slice((array)$v, 0, 40) as $r) {
+        if (!is_array($r)) continue; $n = ccm_t($r['n'] ?? '', 40); if ($n === '') continue;
+        $out[] = ['n' => $n, 'u' => ccm_t($r['u'] ?? '', 12), 's' => ccm_t($r['s'] ?? '', 40), 'o' => ccm_t($r['o'] ?? '', 60), 'c' => ccm_t($r['c'] ?? '', 60)];
+    }
+    return $out;
+}
+
 function ccm_clean(array $in): array
 {
     $mats = [];
@@ -65,7 +80,8 @@ function ccm_clean(array $in): array
             'scrap' => ccm_n($p['scrap'] ?? 0, 100), 'proc' => ccm_n($p['proc'] ?? 0, 1000000), 'price' => ccm_n($p['price'] ?? 0, 10000000),
             'qpa' => ccm_n(is_numeric($p['qpa'] ?? null) ? $p['qpa'] : 1, 10000),   // 26-12-2026: quantity per assembly (one machine)
             'spec' => ccm_t($p['spec'] ?? '', 120), 'cMat' => ccm_t($p['cMat'] ?? '', 40), 'cSpec' => ccm_t($p['cSpec'] ?? '', 120),   // 28-12-2026: our spec, and the competitor's part
-            'cWt' => ccm_n($p['cWt'] ?? 0, 100000), 'cQpa' => ccm_n($p['cQpa'] ?? 0, 10000), 'alt' => ccm_t($p['alt'] ?? '', 400),   // alt: the alternates of the SAP BOM (text only)
+            'cWt' => ccm_n($p['cWt'] ?? 0, 100000), 'cQpa' => ccm_n($p['cQpa'] ?? 0, 10000), 'alt' => ccm_t($p['alt'] ?? '', 400), 'specs' => ccm_specs($p['specs'] ?? []),
+            'src' => ccm_src($p['src'] ?? ''), 'from' => ccm_t($p['from'] ?? '', 40), 'cSrc' => ccm_src($p['cSrc'] ?? ''), 'cFrom' => ccm_t($p['cFrom'] ?? '', 40),   // in-house / local / import and from where   // alt: the alternates of the SAP BOM (text only)
             'cur' => ccm_cur($p['cur'] ?? 'INR'), 'note' => ccm_t($p['note'] ?? '', 120), 'grp' => ccm_t($p['grp'] ?? '', 30),
             'loss' => ccm_n($p['loss'] ?? 0, 100), 'adder' => ccm_n($p['adder'] ?? 0, 300),
             'smt' => ccm_n($p['smt'] ?? 0, 1000000), 'tht' => ccm_n($p['tht'] ?? 0, 1000000), 'test' => ccm_n($p['test'] ?? 0, 1000000), 'sub' => is_array($p['sub'] ?? null) ? $p['sub'] : []];
@@ -95,7 +111,28 @@ function ccm_clean(array $in): array
     $ohd = [];
     foreach (['matOh', 'mfgOh', 'sga', 'profit', 'freight'] as $k) $ohd[$k] = ccm_n(($in['ohd'] ?? [])[$k] ?? 0, 500);
     $cmp = is_array($in['cmp'] ?? null) ? $in['cmp'] : [];
-    return ['cmp' => (object)['our' => ccm_t($cmp['our'] ?? '', 60), 'comp' => ccm_t($cmp['comp'] ?? '', 60)], 'fxAuto' => !empty($in['fxAuto']), 'mats' => $mats, 'fx' => (object)$fx, 'parts' => $parts, 'boms' => (object)$boms, 'ohd' => $ohd];
+    return ['cmp' => (object)['our' => ccm_t($cmp['our'] ?? '', 60), 'comp' => ccm_t($cmp['comp'] ?? '', 60), 'id' => preg_match('/^c[0-9a-f]{8,20}$/', (string)($cmp['id'] ?? '')) ? (string)$cmp['id'] : '', 'name' => ccm_t($cmp['name'] ?? '', 80)], 'fxAuto' => !empty($in['fxAuto']), 'mats' => $mats, 'fx' => (object)$fx, 'parts' => $parts, 'boms' => (object)$boms, 'ohd' => $ohd];
+}
+
+/** a kept comparison (28-12-2026): our machine and the competitor's part by part, as it stood when it was saved */
+function ccm_cmp_clean(array $c): array
+{
+    $rows = [];
+    foreach (array_slice((array)($c['rows'] ?? []), 0, 3000) as $r) {
+        if (!is_array($r)) continue; $name = ccm_t($r['name'] ?? '', 80); if ($name === '') continue;
+        $rows[] = ['id' => ccm_id($r['id'] ?? ''), 'code' => ccm_t($r['code'] ?? '', 40), 'name' => $name, 'grp' => ccm_t($r['grp'] ?? '', 30), 'kind' => ccm_t($r['kind'] ?? '', 8), 'om' => ccm_t($r['om'] ?? '', 40), 'cm' => ccm_t($r['cm'] ?? '', 40),
+            'ow' => ccm_n($r['ow'] ?? 0, 100000), 'oq' => ccm_n($r['oq'] ?? 0, 10000), 'cw' => ccm_n($r['cw'] ?? 0, 100000), 'cq' => ccm_n($r['cq'] ?? 0, 10000), 'os' => ccm_src($r['os'] ?? ''), 'of' => ccm_t($r['of'] ?? '', 40), 'cs' => ccm_src($r['cs'] ?? ''), 'cf' => ccm_t($r['cf'] ?? '', 40),
+            'ospec' => ccm_t($r['ospec'] ?? '', 120), 'cspec' => ccm_t($r['cspec'] ?? '', 120), 'specs' => ccm_specs($r['specs'] ?? [])];
+    }
+    $s = (array)($c['sum'] ?? []);
+    return ['name' => ccm_t($c['name'] ?? '', 80), 'note' => ccm_t($c['note'] ?? '', 200), 'our' => ccm_t($c['our'] ?? '', 60), 'comp' => ccm_t($c['comp'] ?? '', 60), 'sum' => ['parts' => count($rows), 'n' => (int)ccm_n($s['n'] ?? 0, 5000), 'o' => ccm_n($s['o'] ?? 0), 'c' => ccm_n($s['c'] ?? 0)], 'rows' => $rows];
+}
+/** the list of the kept comparisons, newest first, without their rows (a removed one stays in the store, marked) */
+function ccm_cmps(array $d): array
+{
+    $l = array_values(array_filter((array)($d['list'] ?? []), fn($c) => is_array($c) && empty($c['del'])));
+    usort($l, fn($a, $b) => strcmp((string)($b['upd'] ?? ''), (string)($a['upd'] ?? '')));
+    return array_map(function ($c) { unset($c['rows']); return $c; }, $l);
 }
 
 /** the live currency rates (₹ for 1 unit), from open.er-api.com, kept an hour in store 'ccm_fx' → array | null */
@@ -126,6 +163,13 @@ $send = function (array $d) { echo json_encode(['ok' => true, 'doc' => ccm_doc($
 $log = function (array $d, string $what) use ($who, $now) { $l = (array)($d['log'] ?? []); array_unshift($l, ['at' => $now, 'by' => $who, 'what' => mb_substr($what, 0, 160)]); $d['log'] = array_slice($l, 0, 60); return $d; };
 
 if ($body === null && isset($_GET['fx'])) { $l = ccm_live_fx(!empty($_GET['force'])); echo json_encode(['ok' => (bool)$l, 'live' => $l, 'error' => $l ? null : 'The live rate could not be read (no internet on the server?)'], JSON_UNESCAPED_UNICODE); exit; }
+// 28-12-2026 (plant: "comparison save ho"): the kept comparisons, in a store of their own
+$out = function (array $x) { echo json_encode(['ok' => true] + $x, JSON_UNESCAPED_UNICODE); exit; };
+if ($body === null && isset($_GET['cmps'])) $out(['cmps' => ccm_cmps(store_read('ccm_cmp', ['list' => []]))]);
+if ($body === null && isset($_GET['cmp'])) {
+    foreach ((array)(store_read('ccm_cmp', ['list' => []])['list'] ?? []) as $c) if (($c['id'] ?? '') === (string)$_GET['cmp'] && empty($c['del'])) $out(['cmp' => $c]);
+    store_fail(404, 'This comparison is not in the list any more');
+}
 if ($body === null) {
     $d = store_read('ccm', CCM_DEF);
     if (!empty($d['fxAuto'])) {   // the currencies follow the live rate (an hour old at most)
@@ -142,6 +186,23 @@ if ($act === 'save') {
     $c = ccm_clean(is_array($body['doc'] ?? null) ? $body['doc'] : store_fail(400, 'doc missing'));
     $what = ccm_t($body['what'] ?? '', 160) ?: 'saved';
     $send(store_update('ccm', fn(array $d) => $log(array_merge(ccm_doc($d), $c), $what), CCM_DEF));
+}
+if ($act === 'cmpsave') {
+    $c = ccm_cmp_clean(is_array($body['cmp'] ?? null) ? $body['cmp'] : store_fail(400, 'comparison missing'));
+    if ($c['name'] === '') store_fail(400, 'Give the comparison a name');
+    if (!$c['rows']) store_fail(400, 'Nothing is filled yet: write weights, material or readings first');
+    $id = (string)($body['cmp']['id'] ?? ''); $got = null;
+    store_update('ccm_cmp', function (array $d) use ($c, $id, $who, $now, &$got) {
+        $l = array_values((array)($d['list'] ?? []));
+        foreach ($l as $i => $x) if ($id !== '' && ($x['id'] ?? '') === $id && empty($x['del'])) { $l[$i] = $got = ['id' => $id, 'at' => $x['at'] ?? $now, 'by' => $who, 'upd' => $now] + $c; $d['list'] = $l; return $d; }
+        if (count(array_filter($l, fn($x) => empty($x['del']))) >= 200) store_fail(400, '200 comparisons are kept: remove an old one first');
+        $l[] = $got = ['id' => 'c' . bin2hex(random_bytes(5)), 'at' => $now, 'by' => $who, 'upd' => $now] + $c; $d['list'] = $l; return $d;
+    }, ['list' => []]);
+    unset($got['rows']); $out(['cmp' => $got]);
+}
+if ($act === 'cmpdel') {
+    $id = (string)($body['id'] ?? '');
+    $out(['cmps' => ccm_cmps(store_update('ccm_cmp', function (array $d) use ($id, $who, $now) { foreach ((array)($d['list'] ?? []) as $i => $c) if (($c['id'] ?? '') === $id) $d['list'][$i]['del'] = "$now $who"; return $d; }, ['list' => []]))]);
 }
 if ($act === 'version') {
     $name = ccm_t($body['name'] ?? '', 40);

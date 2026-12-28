@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Trash2, Save, Upload, Download, Copy, History, Search, ChevronDown, ChevronRight, AlertTriangle, Cpu, X, EyeOff, Eye, Pencil } from 'lucide-react';
 import { api } from '../api';
 import CcmImport from '../components/CcmImport';
@@ -10,6 +10,8 @@ import CcmSummary from '../components/CcmSummary';
 import CcmSaved, { CcmSaveCmp } from '../components/CcmSaved';
 import { isAlt, groupOf } from '../utils/ccmAlt';
 import { cmpRows, loadCmp, clearComp, hasComp } from '../utils/ccmCmp';
+
+const Ccm3D = lazy(() => import('../components/Ccm3D'));   // 28-12-2026: the 3D machine — its drawing library loads only when the tab is opened
 
 /**
  * CCM · Cost comparison (25-12-2026, plant: "washing machine me PP / ABS material lgta hai, kuch molding parts hm bnate hain,
@@ -52,6 +54,7 @@ export default function CcmPage() {
   // 28-12-2026 (plant: "cost ka bhi hide kar do"): the part list opens as ours vs competitor, without the cost columns
   const [cost, setCost0] = useState(() => { try { return localStorage.getItem('ems.ccm.cost') === '1'; } catch { return false; } });
   const setCost = (v) => { setCost0(v); try { localStorage.setItem('ems.ccm.cost', v ? '1' : '0'); } catch { /* storage blocked */ } };
+  const [find, setFind] = useState('');   // the part the 3D machine sends to Parts
   const [nSaved, setNSaved] = useState(0); const [keep, setKeep] = useState(false);   // 28-12-2026: the kept comparisons · the popup that keeps one
   useEffect(() => { api.ccmCmps().then((j) => setNSaved((j.cmps || []).length)).catch(() => {}); }, []);
   const [imp, setImp] = useState(null);   // the Import Excel popup: { model } — the model open in Model cost
@@ -113,7 +116,7 @@ export default function CcmPage() {
       {/* 28-12-2026 (plant: "isko theek karo, rate abhi ruk jao"): without cost — the parts and the BOM of the models only; Show cost brings the ₹ back */}
       <section className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
         <div className="flex flex-wrap gap-1.5" role="tablist">
-          {[['parts', `Parts (${(D.parts || []).length})`], ['sum', 'Summary'], ['saved', `Saved comparisons${nSaved ? ` (${nSaved})` : ''}`], ...(cost ? [['model', 'Model cost'], ['cmp', 'Rate comparison'], ['rates', 'Rates']] : [['model', 'Model BOM']])].map(([k, l]) => (
+          {[['parts', `Parts (${(D.parts || []).length})`], ['3d', '3D machine'], ['sum', 'Summary'], ['saved', `Saved comparisons${nSaved ? ` (${nSaved})` : ''}`], ...(cost ? [['model', 'Model cost'], ['cmp', 'Rate comparison'], ['rates', 'Rates']] : [['model', 'Model BOM']])].map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`ccm-t-${k}`}
               className={`${btn} ${tab === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l}</button>))}
         </div>
@@ -132,10 +135,11 @@ export default function CcmPage() {
       {imp && <CcmImport D={D} models={models} model={imp.model} put={(x) => setDraft(x)} uid={uid} onClose={() => setImp(null)} setMsg={setMsg} />}
 
       {keep && <CcmSaveCmp rows={rowsNow()} cmp={D.cmp} onClose={() => setKeep(false)} onSaved={keptCmp} />}
+      {tab === '3d' && <Suspense fallback={<div className="p-6 text-center text-fs-14 text-slate-500">Building the machine …</div>}><Ccm3D D={D} R={B} partsById={partsById} matName={matName} models={models} our={D.cmp?.our || 'Dixon'} comp={D.cmp?.comp || 'Competitor'} edit={edit} goParts={(p) => { setFind(p.code || p.name); setTab('parts'); }} /></Suspense>}
       {tab === 'sum' && <CcmSummary rows={rowsNow()} our={D.cmp?.our || 'Dixon'} comp={D.cmp?.comp || 'Competitor'} title={D.cmp?.name || ''} onSave={() => setKeep(true)} />}
       {tab === 'saved' && <CcmSaved cur={D.cmp?.id || ''} onCount={setNSaved} onEdit={editCmp} />}
       {tab === 'rates' && cost && <RatesTab D={D} A={A} aName={vName(aId)} edit={edit} vers={vers} delVersion={delVersion} live0={doc?.fxLive || null} setMsg={setMsg} />}
-      {tab === 'parts' && !cost && <CcmCompare D={D} R={B} edit={edit} partsById={partsById} matName={matName} used={used} uid={uid} put={(x) => setDraft(x)} setMsg={setMsg} openImport={() => setImp({ model: '' })} models={models} onKeep={() => setKeep(true)} onNew={newCmp} />}
+      {tab === 'parts' && !cost && <CcmCompare D={D} R={B} edit={edit} partsById={partsById} matName={matName} used={used} uid={uid} put={(x) => setDraft(x)} setMsg={setMsg} openImport={() => setImp({ model: '' })} models={models} onKeep={() => setKeep(true)} onNew={newCmp} find={find} onFind={setFind} />}
       {tab === 'parts' && cost && <PartsTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} used={used} matName={matName} setMsg={setMsg} partsById={partsById} put={(x) => setDraft(x)} openImport={() => setImp({ model: '' })} models={models} />}
       {tab === 'model' && <ModelTab key={cost ? 'c' : 'n'} cost={cost} D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} models={models} partsById={partsById} matName={matName} setMsg={setMsg} put={(x) => setDraft(x)} openImport={(id) => setImp({ model: id || '' })} />}
       {tab === 'cmp' && cost && <CmpTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} models={models} partsById={partsById} matName={matName} go={(id) => { setTab('model'); window.__ccmPick = id; }} />}

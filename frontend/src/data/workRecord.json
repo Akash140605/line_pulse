@@ -5898,5 +5898,17 @@
     "t": "A part code ending in I is imported"
    }
   ]
+ },
+ {
+  "id": "r699",
+  "at": "2026-12-28 17:40",
+  "rel": "r699",
+  "items": [
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "3D machine: the washing machine built from the BOM of a model — click a part for its material, source, weight, readings and alternates against the competitor; take it apart, see inside, colour by source, commodity or weight difference"
+   }
+  ]
  }
 ]

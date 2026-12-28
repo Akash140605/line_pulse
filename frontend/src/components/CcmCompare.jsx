@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, Save, Upload, Download, Search } from 'lucide-react';
 import { GROUPS, grpOf, setQpa, cmpPart, cmpTotals, addTemplate } from '../utils/ccm';
 import CcmSpec from './CcmSpec';
@@ -34,8 +34,9 @@ function SpecCell({ p, sm, k, col, onOpen }) {
     <span className="lp-nopill min-w-0 flex-1 truncate">{line || '+ reading'}</span><span className="shrink-0 text-fs-11 font-bold" style={{ color: ng ? '#B91C1C' : sm[k] ? col : '#CBD5E1' }}>{sm[k]}/{sm.n}</span></button>;
 }
 
-export default function CcmCompare({ D, R, edit, partsById, matName, used, uid, put, setMsg, openImport, onKeep, onNew }) {
-  const [q, setQ] = useState(''); const [g, setG] = useState(''); const [f, setF] = useState(''); const [sr, setSr] = useState(''); const [pr, setPr] = useState(''); const [st, setSt] = useState(''); const [sp, setSp] = useState(null);   // sp: the part whose readings are open
+export default function CcmCompare({ D, R, edit, partsById, matName, used, uid, put, setMsg, openImport, onKeep, onNew, find = '', onFind }) {
+  const [q, setQ] = useState(find); useEffect(() => () => onFind?.(''), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [g, setG] = useState(''); const [f, setF] = useState(''); const [sr, setSr] = useState(''); const [pr, setPr] = useState(''); const [st, setSt] = useState(''); const [sp, setSp] = useState(null);   // sp: the part whose readings are open
   const c = D.cmp || {}; const our = c.our || 'Dixon', comp = c.comp || 'Competitor'; const qq = q.trim().toLowerCase();
   const setC = (k, v) => edit((x) => { x.cmp = { ...(x.cmp || {}), [k]: v }; });
   const all = withAlts(D.parts.map((p, i) => ({ p, i, m: cmpPart(p, R, partsById), sm: specSum(p) })), (x) => x.p);

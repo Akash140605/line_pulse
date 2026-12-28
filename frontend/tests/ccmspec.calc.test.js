@@ -29,7 +29,7 @@ describe('CCM: readings against the spec', () => {
   });
 });
 
-import { cmpRows, cmpSummary, srcOf, srcIn, packCmp, loadCmp, clearComp, hasComp, cmpSheets } from '../src/utils/ccmCmp';
+import { SRC, cmpRows, cmpSummary, srcOf, srcIn, packCmp, loadCmp, clearComp, hasComp, cmpSheets } from '../src/utils/ccmCmp';
 import { ratesNow } from '../src/utils/ccm';
 // 28-12-2026 (plant: "comparison save ho · summary commodity wise · in-house / import, kahan se")
 describe('CCM: saved comparison, commodity summary, source', () => {
@@ -64,5 +64,6 @@ describe('CCM: priority and strategy of the SAP alternates (28-12-2026)', () => 
   it('another one used instead: priority, models and the competitor move with it', () => {
     const d = doc(); expect(useAlt(d, 'm3')).toBe(1); const b = Object.fromEntries(d.parts.map((p) => [p.id, p])); expect([b.m3.pri, b.m1.pri, b.m2.pri]).toEqual([1, 2, 3]); expect(d.boms.a.rows[0]).toEqual({ part: 'm3', qty: 1 }); expect([b.m3.cWt, b.m1.cWt, b.m3.use, b.m1.use]).toEqual([9, 0, 100, 0]); expect(b.m3.specs[0].c).toBe('2'); expect(useAlt(d, 's')).toBe(0);
   });
+  it('a code that starts with 3 is outsourced, with I at its end still imported', () => { expect(SRC.loc).toBe('Outsource'); expect(['3DXINL09BAST9001', '300LBLBCPLAIN001', '3DXCTB096565BU01'].map((code) => srcOf({ kind: 'mould', code }))).toEqual(['loc', 'loc', 'loc']); expect(srcOf({ code: '3KGMTRDL045W0001I' })).toBe('imp'); expect(srcOf({ code: '3DXINL09BAST9001', src: 'in' })).toBe('in'); expect(['Outsource', 'out-sourced', 'outsourcing', 'Local'].map(srcIn)).toEqual(['loc', 'loc', 'loc', 'loc']); });
   it('a code ending in I is imported', () => { expect(srcOf(doc().parts[0])).toBe('imp'); expect(srcOf({ kind: 'mould', code: '2DXTUB091363WH01I' })).toBe('imp'); });
 });

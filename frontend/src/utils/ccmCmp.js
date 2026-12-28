@@ -9,11 +9,11 @@ import { specSum, specsOf } from './ccmSpec';
 
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const txt = (v) => String(v ?? '').trim();
-export const SRC = { in: 'In-house', loc: 'Local', imp: 'Import' };
-/** the source of our part: written, else made here (moulded / sub-assembly), a SAP code ending in I = imported (plant, 28-12-2026), another SAP code = local */
-export const srcOf = (p) => (SRC[p?.src] ? p.src : /^\d[A-Z0-9.+]{5,}I$/i.test(txt(p?.code)) ? 'imp' : p?.kind === 'mould' || p?.kind === 'assy' || /^2D[A-Z0-9]{8,}$/i.test(txt(p?.code)) ? 'in' : /^\d[A-Z0-9.+]{12,}$/i.test(txt(p?.code)) ? 'loc' : '');
-/** "in house" / "local" / "imported" as typed → in | loc | imp | '' */
-export const srcIn = (v) => { const s = txt(v).toLowerCase(); return /import|ckd|\bimp\b/.test(s) ? 'imp' : /in.?house|made here|own|mould/.test(s) ? 'in' : /local|domestic|bought|bop|india/.test(s) ? 'loc' : ''; };
+export const SRC = { in: 'In-house', loc: 'Outsource', imp: 'Import' };
+/** the source of our part: written, else made here (moulded / sub-assembly), a SAP code ending in I = imported (plant, 28-12-2026), a code that starts with 3 = Outsource (plant, 28-12-2026: "3 wale ko outsource bolte hain"; stored as 'loc') */
+export const srcOf = (p) => (SRC[p?.src] ? p.src : /^\d[A-Z0-9.+]{5,}I$/i.test(txt(p?.code)) ? 'imp' : /^3[A-Z0-9.+]{5,}$/i.test(txt(p?.code)) ? 'loc' : p?.kind === 'mould' || p?.kind === 'assy' || /^2D[A-Z0-9]{8,}$/i.test(txt(p?.code)) ? 'in' : /^\d[A-Z0-9.+]{12,}$/i.test(txt(p?.code)) ? 'loc' : '');
+/** "in house" / "outsource", "local" / "imported" as typed → in | loc | imp | '' */
+export const srcIn = (v) => { const s = txt(v).toLowerCase(); return /import|ckd|\bimp\b/.test(s) ? 'imp' : /in.?house|made here|own|mould/.test(s) ? 'in' : /out.?sourc|local|domestic|bought|bop|india|vendor|supplier/.test(s) ? 'loc' : ''; };
 
 /** the parts of the page as rows */
 export function cmpRows(parts, R, by, matName) {
@@ -24,7 +24,7 @@ const both = (r) => r.ow > 0 && r.cw > 0;
 const zero = (k) => ({ k, parts: 0, n: 0, o: 0, c: 0, all: 0, list: [] });
 const put = (t, r) => { t.parts += 1; t.all += r.ow * r.oq; t.list.push(r); if (both(r)) { t.n += 1; t.o += r.ow * r.oq; t.c += r.cw * r.cq; } return t; };
 const done = (t) => ({ ...t, d: t.n ? t.o - t.c : null, pct: t.c > 0 ? (t.o - t.c) / t.c : null });
-/** the summary: { t total, groups: commodity by commodity, mats: material by material, srcs: in-house / local / import, from: import from where, moved: parts with another source, top } */
+/** the summary: { t total, groups: commodity by commodity, mats: material by material, srcs: in-house / outsource / import, from: import from where, moved: parts with another source, top } */
 export function cmpSummary(rows) {
   const L = rows || []; const t = done(L.reduce(put, zero('Total')));
   const G = new Map(); for (const r of L) put(G.get(r.grp) || G.set(r.grp, zero(r.grp)).get(r.grp), r);

@@ -65,7 +65,7 @@ function rowOf(r, H) {
   if (C.grp != null && txt(r[C.grp])) { const x = GROUPS.find((y) => key(y) === key(r[C.grp])); if (x) g.grp = x; else warn.push(`Group "${txt(r[C.grp])}" not known`); }
   if (C.cur != null && txt(r[C.cur])) { const c = txt(r[C.cur]).toUpperCase(); const k = c === '$' ? 'USD' : c === '₹' || c === 'RS' ? 'INR' : c; if (/^[A-Z]{3}$/.test(k)) g.cur = k; else warn.push(`Currency "${c}" not known`); }
   for (const [f, , max] of TEXTS) if (C[f] != null && txt(r[C[f]])) g[f] = txt(r[C[f]]).slice(0, max);
-  for (const f of ['src', 'cSrc']) if (C[f] != null && txt(r[C[f]])) { const x = srcIn(r[C[f]]); if (x) g[f] = x; else warn.push(`Source "${txt(r[C[f]])}" not known: In-house, Local or Import`); }
+  for (const f of ['src', 'cSrc']) if (C[f] != null && txt(r[C[f]])) { const x = srcIn(r[C[f]]); if (x) g[f] = x; else warn.push(`Source "${txt(r[C[f]])}" not known: In-house, Outsource or Import`); }
   if (C.note != null && txt(r[C.note])) g.note = txt(r[C.note]).slice(0, 120);
   return { g, warn, bad };
 }
@@ -195,7 +195,7 @@ export function formatBook(XLSX, doc, models = []) {
     ['Model BOM', 'One row for each part of a model: Model code or Model, Part code or Part name, QPA. A model in this sheet gets exactly these parts.'],
     ['Readings', 'One row a parameter of a part: the spec of the drawing, the reading of ours and of the competitor. Add rows for other parameters. Spec: 2.0 ± 0.1, 1.9 - 2.1, min 40, max 5. Many readings: 2.1/2.2/2.0.'],
     ['Priority', 'Parts with the same Alternate group stand for one place: 1 = the one used, 2, 3 … instead of it. Only priority 1 counts in the weights and the summary.'],
-    ['Source', 'In-house · Local · Import. From = the country or the supplier.'],
+    ['Source', 'In-house · Outsource · Import. From = the country or the supplier.'],
     ['QPA', 'Quantity per assembly: how many of the part one machine takes.'], ['Competitor', 'The same part of the competitor: its material, spec, weight and QPA. QPA empty = as ours.'], ['Total weight g', 'Weight g × QPA, worked out by itself. If you only have the total, leave Weight g empty.'],
     ['Type', Object.values(KINDS).join(' · ')], ['Group', GROUPS.join(' · ')], ['Material', (doc.mats || []).map((m) => m.name).join(' · ')], ['Blank cell', 'Keeps what is there. Write 0 to set it to 0.'], ['%', 'Write 3 for 3 %.']], [18, 110]), 'How to fill');
   return wb;

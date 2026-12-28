@@ -5910,5 +5910,17 @@
     "t": "3D machine: the washing machine built from the BOM of a model — click a part for its material, source, weight, readings and alternates against the competitor; take it apart, see inside, colour by source, commodity or weight difference"
    }
   ]
+ },
+ {
+  "id": "r700",
+  "at": "2026-12-28 17:25",
+  "rel": "r700",
+  "items": [
+   {
+    "k": "change",
+    "a": "CCM",
+    "t": "A part whose code starts with 3 is called Outsource (was Local) everywhere: Parts, filter, Summary, 3D machine, Excel and import; a code ending in I stays Import. The Source column is wider, its word is no longer cut"
+   }
+  ]
  }
 ]

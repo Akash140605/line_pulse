@@ -6,7 +6,7 @@ import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 
 /**
  * 28-12-2026 (plant: "summary type ka — plastic kitna difference, commodity wise"): the comparison in sums — commodity by commodity with its
- * parts, material by material, what is made in-house / bought local / imported (and from where), and the ten parts that differ most.
+ * parts, material by material, what is made in-house / outsourced / imported (and from where), and the ten parts that differ most.
  */
 const NAVY = '#1F3864', COMP = '#7C2D12', RED = '#B91C1C', GREEN = '#15803D';
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
@@ -56,7 +56,7 @@ export default function CcmSummary({ rows, our, comp, title = '', onSave = null,
         <section className={card}><b className="text-fs-15" style={{ color: NAVY }}>Plastic by material</b>
           <div className="mt-2 overflow-x-auto"><table className="w-full border-collapse text-fs-13" data-testid="ccm-sum-mats"><Head list={[['Material'], [our, 1, NAVY], [comp, 1, COMP], ['Difference', 1], ['%', 1]]} />
             <tbody>{S.mats.map((m) => <tr key={m.k} className="border-b border-slate-100"><td className="px-2 py-1.5 font-bold">{m.k}</td><td className={N}>{m.on ? w(m.o) : '—'} <span className="text-fs-11 text-slate-400">({m.on})</span></td><td className={N}>{m.cn ? w(m.c) : '—'} <span className="text-fs-11 text-slate-400">({m.cn})</span></td><td className={`${N} font-extrabold`} style={{ color: tone(m.d) }}>{sg(m.d)}</td><td className={N} style={{ color: tone(m.d) }}>{pc(m.pct) || '—'}</td></tr>)}{!S.mats.length && <tr><td colSpan={5} className="px-2 py-3 text-center text-slate-500">Fill the weights of the moulded parts on both sides.</td></tr>}</tbody></table></div></section>
-        <section className={card}><b className="text-fs-15" style={{ color: NAVY }}>In-house · local · import</b>
+        <section className={card}><b className="text-fs-15" style={{ color: NAVY }}>In-house · outsource · import</b>
           <div className="mt-2 overflow-x-auto"><table className="w-full border-collapse text-fs-13" data-testid="ccm-sum-src"><Head list={[['Source'], [`${our} parts`, 1, NAVY], [`${comp} parts`, 1, COMP]]} />
             <tbody>{S.srcs.map((s) => <tr key={s.k} className="border-b border-slate-100"><td className="px-2 py-1.5 font-bold" style={s.k ? undefined : { color: '#94A3B8' }}>{s.name}</td><td className={N}>{s.on || '—'}</td><td className={N}>{s.cn || '—'}</td></tr>)}
               {S.from.map((f) => <tr key={`f${f.k}`} className="border-b border-slate-100"><td className="px-2 py-1 text-slate-600" style={{ paddingLeft: 26 }}>import from {f.k === 'Not written' ? <i>not written</i> : <b>{f.k}</b>}</td><td className={`${N} text-slate-600`}>{f.on || '—'}</td><td className={`${N} text-slate-600`}>{f.cn || '—'}</td></tr>)}</tbody></table></div>

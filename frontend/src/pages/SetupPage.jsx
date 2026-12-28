@@ -353,7 +353,7 @@ function MenuFolders({ ui, set, setUi }) {
           ))}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" disabled={F.length >= 12} onClick={add} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-40"><Plus size={15} /> Add folder</button>
+          <button type="button" disabled={F.length >= 20} onClick={add} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-40"><Plus size={15} /> Add folder</button>
           <button type="button" onClick={() => set((u) => { u.folders = structuredClone(FOLDER_DEFAULT); return u; })} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700 hover:bg-slate-50"><RotateCcw size={14} /> Standard folders</button>
         </div>
       </Card>

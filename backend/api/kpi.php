@@ -37,6 +37,7 @@ function kpi_own_pages(?array $me): array
         $own = array_values(array_map(fn($p) => (string)$p['id'], array_filter($mv, fn($p) => !empty($p['on']))));
     }
     if (in_array('maint', $own, true)) $own = array_values(array_unique(array_merge($own, ['kpimnt', 'mntsys'])));   // 11-12-2026: the Maintenance page = KPI · Maintenance + Maintenance system
+    if (in_array('mntsap', $own, true)) $own = array_values(array_unique(array_merge($own, ['kpisap'])));   // 28-12-2026: SAP entry fills the SAP KPIs
     return $own;
 }
 

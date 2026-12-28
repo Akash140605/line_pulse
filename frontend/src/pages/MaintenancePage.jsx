@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Wrench, LayoutDashboard, CalendarCheck2, Package, Settings2, Siren, FileSpreadsheet, ArrowRight, ListPlus } from 'lucide-react';
+import { Wrench, LayoutDashboard, CalendarCheck2, Package, Settings2, Siren, FileSpreadsheet, ArrowRight, ListPlus, ClipboardList } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../components/AuthGate';
 import useKpiSetup, { putKpiSetup } from '../hooks/useKpiSetup';
@@ -19,6 +19,7 @@ import { maintIdleRows } from '../utils/factorDash';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { KpiCard } from './MpKpiPage';
 import { MasterTab } from './KpiSetupPage';
+import MntSapPage from './MntSapPage';
 import MaintenanceSysPage, { pmStatus, spareStock } from './MaintenanceSysPage';
 
 /**
@@ -31,7 +32,7 @@ import MaintenanceSysPage, { pmStatus, spareStock } from './MaintenanceSysPage';
  * Breakdown minutes and reasons come from the Loss entry of the lines (department Maintenance); a line-day with tickets takes the tickets.
  */
 const NAVY = '#1F3864';
-const TAB = { maint: ['Dashboard', LayoutDashboard], mntbd: ['Breakdown % & reasons', Siren], mntrep: ['Tickets · MTBF · MTTR', Wrench], mntpm: ['Preventive maintenance', CalendarCheck2], mntsp: ['Spare parts', Package], mntms: ['Machines & lists', Settings2] };
+const TAB = { maint: ['Dashboard', LayoutDashboard], mntent: ['Entry', ClipboardList], mntbd: ['Breakdown % & reasons', Siren], mntrep: ['Tickets · MTBF · MTTR', Wrench], mntpm: ['Preventive maintenance', CalendarCheck2], mntsp: ['Spare parts', Package], mntms: ['Machines & lists', Settings2] };
 const open = (page) => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page } }));
 const nf = (v, d = 0) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: d }));
 const pc = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : `${v.toFixed(d)}%`);
@@ -215,5 +216,5 @@ function Figures({ page }) {
 }
 
 export default function MaintenancePage({ page = 'maint' }) {
-  return <div className="flex flex-col gap-3" role="region" aria-label="Maintenance" data-testid={`mnt-${page}`}><Tabs page={page} />{page === 'mntms' ? <Lists /> : <Figures page={page} />}</div>;
+  return <div className="flex flex-col gap-3" role="region" aria-label="Maintenance" data-testid={`mnt-${page}`}><Tabs page={page} />{page === 'mntent' ? <MntSapPage part="mnt" /> : page === 'mntms' ? <Lists /> : <Figures page={page} />}</div>;
 }

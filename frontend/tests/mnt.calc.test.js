@@ -19,14 +19,14 @@ describe('the maintenance pages (28-12-2026)', () => {
     expect(pmAddAll([], [{ code: 'A' }], { task: 'x', freqDays: '' }).added).toBe(0);
   });
   it('the menu: its own folder after KPI, also in folders saved before; not made twice', () => {
-    const old = FOLDER_DEFAULT.filter((f) => f.name !== 'Maintenance').map((f) => (f.name === 'KPI' ? { ...f, ids: ['kpiall', 'maint', 'mntsys', 'kpimnt'] } : f));
+    const old = FOLDER_DEFAULT.filter((f) => !['Maintenance', 'SAP'].includes(f.name)).map((f) => (f.name === 'KPI' ? { ...f, ids: ['kpiall', 'maint', 'mntsys', 'kpimnt'] } : f.name === 'Admin' ? { ...f, ids: ['mntsap', ...f.ids] } : f));
     const n = normalizeFolders(old, 3), k = n.findIndex((f) => f.name === 'KPI');
-    expect(n[k + 1]).toEqual({ name: 'Maintenance', ids: [...MNT_ORDER, 'mntsys'] }); expect(n[k].ids.includes('maint')).toBe(false); expect(n.length).toBe(16);
+    expect(n[k + 1]).toEqual({ name: 'Maintenance', ids: [...MNT_ORDER, 'mntsys'] }); expect(n[k].ids.includes('maint')).toBe(false); expect(n[k + 2]).toEqual({ name: 'SAP', ids: ['mntsap'] }); expect(n.find((f) => f.name === 'Admin').ids.includes('mntsap')).toBe(false); expect(n.length).toBe(17);
     expect(normalizeFolders(n, 3)).toEqual(n);
   });
   it('a login ticked Maintenance: all its pages and nothing else', () => {
     expect(withMnt(['maint'])).toEqual(MNT_ORDER); expect(withMnt(['mntsys', 'live'])).toEqual(['mntrep', 'mntpm', 'mntsp', 'live']); expect(withMnt(['live'])).toEqual(['live']); expect(withMnt(null)).toBe(null);
-    expect(msForLogin(['maint'])).toBe(false);
+    expect(msForLogin(['maint'])).toBe(false); expect(msForLogin(['mntsap'])).toBe(false);
     const ui = normalizeUi({}); const own = withMnt(['maint']);
     expect(mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }).map((p) => p.id).sort()).toEqual([...MNT_ORDER].sort());
     expect(mgmtPages(ui).some((p) => MNT_ORDER.includes(p.id))).toBe(false);   // nobody gets it by itself

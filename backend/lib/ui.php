@@ -8,14 +8,14 @@
 declare(strict_types=1);
 require_once __DIR__ . '/capa.php';
 
-const UI_MGMT_IDS = ['ccm', 'bddash', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'bdentry', 'bdlive', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'maint', 'mntbd', 'mntrep', 'mntpm', 'mntsp', 'mntms', 'scanst', 'trsup', 'asmplan', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'master', 'dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'models', 'ai', 'explorer', 'rejection', 'trends', 'pareto', 'targetcheck', 'linetargets', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'perfday', 'capatrack', 'capaverify', 'quality', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'lossan', 'daily', 'rejan', 'rwkan', 'kpientry', 'lqentry', 'reports', 'kpidash', 'rcadash', 'capadash', 'rwkdash', 'serials', 'custprod', 'qdash', 'adash', 'pdash', 'lossrs', 'uphcov', 'ctmodel', 'kpiall', 'schedadh', 'firsthour', 'live', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'hvir'];   // serials: carton & serial report (23-11-2026) · lossan: loss analysis (dept / reason Pareto), daily: morning entry   // quality (FPY / RTY): off until the admin turns it on
+const UI_MGMT_IDS = ['ccm', 'bddash', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'bdentry', 'bdlive', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'mntsap', 'maint', 'mntent', 'mntbd', 'mntrep', 'mntpm', 'mntsp', 'mntms', 'scanst', 'trsup', 'asmplan', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'master', 'dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'models', 'ai', 'explorer', 'rejection', 'trends', 'pareto', 'targetcheck', 'linetargets', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'perfday', 'capatrack', 'capaverify', 'quality', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'lossan', 'daily', 'rejan', 'rwkan', 'kpientry', 'lqentry', 'reports', 'kpidash', 'rcadash', 'capadash', 'rwkdash', 'serials', 'custprod', 'qdash', 'adash', 'pdash', 'lossrs', 'uphcov', 'ctmodel', 'kpiall', 'schedadh', 'firsthour', 'live', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'hvir'];   // serials: carton & serial report (23-11-2026) · lossan: loss analysis (dept / reason Pareto), daily: morning entry   // quality (FPY / RTY): off until the admin turns it on
 const UI_MGMT_DEFAULT_ON = ['abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'perfday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'capadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live2'];   // rejan / rwkan: Rejection / Rework analysis
 // 24-11-2026: the review pages of management — switched on once for a saved Setup older than this (mgmtV < 2); after that the admin's choice stays
 const UI_MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'capadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs'];
-const UI_ADMIN_IDS = ['ccm', 'bddash', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry', 'bdlive', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'worklog', 'adminnotes', 'maint', 'mntbd', 'mntrep', 'mntpm', 'mntsp', 'mntms', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'mntsap', 'hvir', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'perfday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'capadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'ctmodel', 'kpiall', 'schedadh', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];   // 05-12-2026: KPI pages (kpisetup: admin only)
+const UI_ADMIN_IDS = ['ccm', 'bddash', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry', 'bdlive', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'worklog', 'adminnotes', 'maint', 'mntent', 'mntbd', 'mntrep', 'mntpm', 'mntsp', 'mntms', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'mntsap', 'hvir', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'perfday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'capadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'ctmodel', 'kpiall', 'schedadh', 'firsthour', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];   // 05-12-2026: KPI pages (kpisetup: admin only)
 // targets from the data of 01-08-2026 to 31-10-2026 (fixed window, 14-11-2026); 'to' => '' = up to today
 // Menu folders (19-11-2026, as the C8 MES): every page in one folder; the admin names / orders them (Setup → Menu folders)
-const UI_MNT_IDS = ['maint', 'mntbd', 'mntrep', 'mntpm', 'mntsp', 'mntms', 'mntsys'];   // 28-12-2026: the menu folder Maintenance (mirrors MNT_ORDER in uiSettings.js)
+const UI_MNT_IDS = ['maint', 'mntent', 'mntbd', 'mntrep', 'mntpm', 'mntsp', 'mntms', 'mntsys'];   // 28-12-2026: the menu folder Maintenance (mirrors MNT_ORDER in uiSettings.js)
 const UI_FOLDER_DEFAULT = [
     ['name' => 'Overview', 'ids' => ['dash', 'overview', 'live', 'live2', 'summary', 'oleview', 'lossrs', 'uphcov', 'schedadh', 'firsthour', 'custprod', 'oleformula', 'olecal', 'olemonth', 'oledrill', 'ole']],
     ['name' => 'Entry', 'ids' => ['daily', 'asmplan', 'lqentry', 'oleentry', 'qentry', 'qverify', 'kpientry', 'entrydash']],   // 20-11-2026: entry pages in their own folder
@@ -24,6 +24,7 @@ const UI_FOLDER_DEFAULT = [
     ['name' => 'Quality', 'ids' => ['qdash', 'oleq', 'rca', 'capadash', 'capaday', 'capatrack', 'capamonth', 'fpaaudit', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection']],
     ['name' => 'KPI', 'ids' => ['kpiall', 'kpidash', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup']],
     ['name' => 'Maintenance', 'ids' => UI_MNT_IDS],   // 28-12-2026: the maintenance pages in their own folder
+    ['name' => 'SAP', 'ids' => ['mntsap']],
     ['name' => 'Escalation', 'ids' => ['escdash', 'escsetup']],   // 18-12-2026: the escalation pages in their own folder   // 05-12-2026: the 38 KPIs of the plant's list, by area
     // 15-12-2026: the manpower pages in their own folder
     ['name' => 'Manpower', 'ids' => ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'mpwsys', 'mpdiff']],
@@ -34,7 +35,7 @@ const UI_FOLDER_DEFAULT = [
     ['name' => 'Targets', 'ids' => ['master', 'linetargets', 'targetcheck', 'targets', 'methodplan']],
     // 24-12-2026 (plant: "reports me bs reports rkho baki usse related tab me dalo"): Reports holds only Reports; system pages in "Admin"
     ['name' => 'Reports', 'ids' => ['reports']],
-    ['name' => 'Admin', 'ids' => ['setup', 'mntsap', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'versions', 'mesroad', 'adminnotes', 'worklog', 'appleads']],
+    ['name' => 'Admin', 'ids' => ['setup', 'tunnel', 'ipmap', 'livemaster', 'hvir', 'versions', 'mesroad', 'adminnotes', 'worklog', 'appleads']],
 ];
 const UI_RULE_DEFAULT = ['from' => '2026-08-01', 'to' => '2026-10-31', 'add' => 3, 'cap' => 22, 'min' => 20, 'low' => 1];
 
@@ -257,7 +258,7 @@ function ui_folders($list, int $v = 2): array
         }
     }
     // 28-12-2026 (once, folders saved before): the maintenance pages in their own folder "Maintenance" after the KPI folder
-    if (is_array($list) && $list && count($src) < 16) {
+    if (is_array($list) && $list && count($src) < 20) {
         $nm = fn($f) => is_array($f) ? strtolower(trim((string)($f['name'] ?? ''))) : '';
         if (!in_array('maintenance', array_map($nm, $src), true)) {
             $rest = array_map(fn($f) => is_array($f) ? ['name' => $f['name'] ?? '', 'ids' => array_values(array_filter(is_array($f['ids'] ?? null) ? $f['ids'] : [], fn($id) => !in_array($id, UI_MNT_IDS, true)))] : $f, array_values($src));
@@ -266,8 +267,18 @@ function ui_folders($list, int $v = 2): array
             $src = $rest;
         }
     }
+    // 28-12-2026 (once, folders saved before): SAP in its own folder after Maintenance
+    if (is_array($list) && $list && count($src) < 20) {
+        $nm = fn($f) => is_array($f) ? strtolower(trim((string)($f['name'] ?? ''))) : '';
+        if (!in_array('sap', array_map($nm, $src), true)) {
+            $rest = array_map(fn($f) => is_array($f) ? ['name' => $f['name'] ?? '', 'ids' => array_values(array_filter(is_array($f['ids'] ?? null) ? $f['ids'] : [], fn($id) => $id !== 'mntsap'))] : $f, array_values($src));
+            $k = array_search('maintenance', array_map($nm, $rest), true);
+            array_splice($rest, $k === false ? count($rest) : $k + 1, 0, [['name' => 'SAP', 'ids' => ['mntsap']]]);
+            $src = $rest;
+        }
+    }
     $seen = []; $names = []; $out = [];
-    foreach (array_slice(array_values($src), 0, 16) as $i => $f) {
+    foreach (array_slice(array_values($src), 0, 20) as $i => $f) {
         if (!is_array($f)) continue;
         $name = ui_text($f['name'] ?? '', 24, 'Folder ' . ($i + 1));   // a name left empty: "Folder N"
         if (isset($names[strtolower($name)])) continue;
@@ -284,7 +295,7 @@ function ui_folders($list, int $v = 2): array
     // 25-12-2026: CCM only in its own folder "CCM" (made after Budget when missing)
     foreach ($out as $i => $f) if (strcasecmp($f['name'], 'CCM') !== 0 && in_array('ccm', $f['ids'], true)) { $out[$i]['ids'] = array_values(array_diff($f['ids'], ['ccm'])); unset($seen['ccm']); }
     $hasC = false; foreach ($out as $f) if (strcasecmp($f['name'], 'CCM') === 0) $hasC = true;
-    if (!$hasC && count($out) < 16) { $b = -1; foreach ($out as $i => $f) if (strcasecmp($f['name'], 'Budget') === 0) $b = $i; array_splice($out, $b >= 0 ? $b + 1 : count($out), 0, [['name' => 'CCM', 'ids' => []]]); }
+    if (!$hasC && count($out) < 20) { $b = -1; foreach ($out as $i => $f) if (strcasecmp($f['name'], 'Budget') === 0) $b = $i; array_splice($out, $b >= 0 ? $b + 1 : count($out), 0, [['name' => 'CCM', 'ids' => []]]); }
     // a page in no folder: into its standard folder when that name is kept, else the last folder
     $last = count($out) - 1; while ($last > 0 && strcasecmp($out[$last]['name'], 'CCM') === 0) $last--;   // the admin's last folder (never CCM) (not the KPI folder added below)
     foreach ($all as $id) {
@@ -292,7 +303,7 @@ function ui_folders($list, int $v = 2): array
         $std = ''; foreach (UI_FOLDER_DEFAULT as $f) if (in_array($id, $f['ids'], true)) { $std = $f['name']; break; }
         $k = -1; foreach ($out as $i => $f) if ($f['name'] === $std) { $k = $i; break; }
         // 05-12-2026: the KPI pages get their own folder "KPI" in folders saved before it existed (when there is room)
-        if ($k < 0 && ($std === 'CCM' || $std === 'KPI' || $std === 'Traceability' || $std === 'Manpower' || $std === 'Budget' || $std === 'Escalation' || $std === 'Maintenance' || $std === 'Admin') && count($out) < 16) { $out[] = ['name' => $std, 'ids' => []]; $k = count($out) - 1; }   // 08-12-2026: Traceability too
+        if ($k < 0 && ($std === 'CCM' || $std === 'KPI' || $std === 'Traceability' || $std === 'Manpower' || $std === 'Budget' || $std === 'Escalation' || $std === 'Maintenance' || $std === 'SAP' || $std === 'Admin') && count($out) < 20) { $out[] = ['name' => $std, 'ids' => []]; $k = count($out) - 1; }   // 08-12-2026: Traceability too
         if ($k < 0) $k = $last;
         // 17-12-2026: a new page goes beside its neighbours of the standard folder (Daily CAPA dashboard before Daily CAPA)
         $at = -1;

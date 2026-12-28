@@ -12,7 +12,9 @@ const key = (v) => txt(v).toLowerCase().replace(/\s+/g, ' ');
 export const numIn = (v) => { const s = txt(v); if (!s || s === '-' || s === '—') return null; const x = s.replace(/[₹,\s]/g, '').replace(/^(rs\.?|inr|usd|\$)/i, '').replace(/(%|kgs?|gms?|grams?|g|pcs|nos?\.?)$/i, ''); return x !== '' && Number.isFinite(Number(x)) ? Number(x) : NaN; };
 
 const COLS = [   // field, header — the first that matches wins, so the order matters
-  ['skip', /^sub-|^(cost|₹|used|share|change)\b|in set|a piece/], ['total', /total.*(weight|wt)|(weight|wt).*(total|set|x qpa|× qpa)/],
+  ['skip', /^sub-|^(cost|₹|used|share|change|diff\w*)\b|in set|a piece|compet.*total/],
+  // 28-12-2026: the competitor's columns before ours (both say weight / QPA / material)
+  ['cWt', /compet.*(weight|\bwt\b)/], ['cQpa', /compet.*(qpa|qty)/], ['cMat', /compet.*material/], ['cSpec', /compet.*(spec|remark|note)/], ['skip', /compet/], ['spec', /\bspec/], ['total', /total.*(weight|wt)|(weight|wt).*(total|set|x qpa|× qpa)/],
   ['model', /model/], ['name', /part ?name|^name$|description|item name/], ['code', /part ?(code|no|number)|^code$|item ?code/], ['part', /^part$|^item$/], ['sap', /\bsap\b/],
   ['wt', /weight|\bwt\b/], ['qpa', /\bqpa\b|qty|quantity|per (assembly|machine|set)|^nos\.?$/], ['scrap', /scrap|runner/], ['grp', /group|category/],
   ['kind', /type|kind/], ['mat', /material|\brm\b|resin|grade/], ['cur', /curr|^cur$|ccy/], ['loss', /loss|attrition/], ['adder', /adder|freight|duty/],
@@ -31,8 +33,9 @@ export function headOf(rows) {
   return null;
 }
 
-const NUMS = [['wt', 'Weight g'], ['qpa', 'QPA'], ['scrap', 'Scrap %'], ['price', 'Price'], ['loss', 'Loss %'], ['adder', 'Adder %'], ['proc', 'Process ₹'], ['smt', 'SMT ₹'], ['tht', 'THT ₹'], ['test', 'Test ₹']];
-const LABEL = { ...Object.fromEntries(NUMS), code: 'Code', name: 'Name', kind: 'Type', mat: 'Material', grp: 'Group', cur: 'Currency', note: 'Note' };
+const NUMS = [['wt', 'Weight g'], ['qpa', 'QPA'], ['scrap', 'Scrap %'], ['price', 'Price'], ['loss', 'Loss %'], ['adder', 'Adder %'], ['proc', 'Process ₹'], ['smt', 'SMT ₹'], ['tht', 'THT ₹'], ['test', 'Test ₹'], ['cWt', 'Competitor weight g'], ['cQpa', 'Competitor QPA']];
+const TEXTS = [['spec', 'Our spec', 120], ['cMat', 'Competitor material', 40], ['cSpec', 'Competitor spec', 120]];
+const LABEL = { ...Object.fromEntries(NUMS), ...Object.fromEntries(TEXTS), code: 'Code', name: 'Name', kind: 'Type', mat: 'Material', grp: 'Group', cur: 'Currency', note: 'Note' };
 const r4 = (v) => Math.round(v * 10000) / 10000;
 
 /** one row of a sheet → { fields given, warn: [], bad: [] } */
@@ -43,7 +46,7 @@ function rowOf(r, H) {
   for (const [f, l] of NUMS) {
     if (C[f] == null) continue; const v = numIn(r[C[f]]); if (v == null) continue;
     if (Number.isNaN(v) || v < 0) { bad.push(`${l} "${txt(r[C[f]])}" is not a number`); continue; }
-    const kg = f === 'wt' && (kgCol || /kg/i.test(txt(r[C[f]]))); g[f] = r4(kg ? v * 1000 : v);
+    const kg = (f === 'wt' && kgCol) || ((f === 'wt' || f === 'cWt') && /kg/i.test(txt(r[C[f]]))); g[f] = r4(kg ? v * 1000 : v);
     if (['scrap', 'loss', 'adder'].includes(f) && v > 0 && v < 0.1) warn.push(`${l} ${v} — meant ${r4(v * 100)} %?`);
   }
   if (C.total != null) {
@@ -58,6 +61,7 @@ function rowOf(r, H) {
   if (C.mat != null && txt(r[C.mat])) g._mat = txt(r[C.mat]).slice(0, 40);
   if (C.grp != null && txt(r[C.grp])) { const x = GROUPS.find((y) => key(y) === key(r[C.grp])); if (x) g.grp = x; else warn.push(`Group "${txt(r[C.grp])}" not known`); }
   if (C.cur != null && txt(r[C.cur])) { const c = txt(r[C.cur]).toUpperCase(); const k = c === '$' ? 'USD' : c === '₹' || c === 'RS' ? 'INR' : c; if (/^[A-Z]{3}$/.test(k)) g.cur = k; else warn.push(`Currency "${c}" not known`); }
+  for (const [f, , max] of TEXTS) if (C[f] != null && txt(r[C[f]])) g[f] = txt(r[C[f]]).slice(0, max);
   if (C.note != null && txt(r[C.note])) g.note = txt(r[C.note]).slice(0, 120);
   return { g, warn, bad };
 }
@@ -168,17 +172,17 @@ export function formatBook(XLSX, doc, models = []) {
   const v = (x) => (Number(x) ? Number(x) : '');
   const sheet = (aoa, w) => { const s = XLSX.utils.aoa_to_sheet(aoa); s['!cols'] = w.map((wch) => ({ wch })); s['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(0, aoa.length - 1), c: aoa[0].length - 1 } }) }; return s; };
   const wb = XLSX.utils.book_new();
-  const head = ['Part code', 'Part name', 'Type', 'Group', 'Material', 'Weight g', 'QPA', 'Total weight g', 'Scrap %', 'Price', 'Currency', 'Loss %', 'Adder %', 'Process ₹', 'SMT ₹', 'THT ₹', 'Test ₹', 'Note'];
+  const head = ['Part code', 'Part name', 'Type', 'Group', 'Material', 'Weight g', 'QPA', 'Total weight g', 'Scrap %', 'Price', 'Currency', 'Loss %', 'Adder %', 'Process ₹', 'SMT ₹', 'THT ₹', 'Test ₹', 'Note', 'Our spec', 'Competitor material', 'Competitor spec', 'Competitor weight g', 'Competitor QPA'];
   const rows = (doc.parts || []).map((p, i) => [p.code || '', p.name, KINDS[p.kind] || '', grpOf(p), matName[p.mat] || '', p.kind === 'assy' ? '' : v(p.wt), qpaOf(p), p.kind === 'assy' ? '' : { t: 'n', f: `F${i + 2}*G${i + 2}`, v: (Number(p.wt) || 0) * qpaOf(p) },
-    v(p.scrap), v(p.price), p.kind === 'bop' ? p.cur || 'INR' : '', v(p.loss), v(p.adder), v(p.proc), v(p.smt), v(p.tht), v(p.test), p.note || '']);
-  XLSX.utils.book_append_sheet(wb, sheet([head, ...rows], [14, 32, 20, 18, 14, 10, 7, 14, 9, 10, 9, 8, 9, 10, 8, 8, 8, 28]), 'Parts');
+    v(p.scrap), v(p.price), p.kind === 'bop' ? p.cur || 'INR' : '', v(p.loss), v(p.adder), v(p.proc), v(p.smt), v(p.tht), v(p.test), p.note || '', p.spec || '', p.cMat || '', p.cSpec || '', v(p.cWt), v(p.cQpa)]);
+  XLSX.utils.book_append_sheet(wb, sheet([head, ...rows], [14, 32, 20, 18, 14, 10, 7, 14, 9, 10, 9, 8, 9, 10, 8, 8, 8, 28, 30, 18, 30, 18, 14]), 'Parts');
   const mrows = [];
   for (const m of models) for (const r of doc.boms?.[m.id]?.rows || []) { const p = by[r.part]; if (!p) continue; const k = mrows.length + 2; mrows.push([m.code || '', m.model, p.code || '', p.name, v(p.wt), r.qty, { t: 'n', f: `E${k}*F${k}`, v: (Number(p.wt) || 0) * r.qty }]); }
   XLSX.utils.book_append_sheet(wb, sheet([['Model code', 'Model', 'Part code', 'Part name', 'Weight g', 'QPA', 'Total weight g'], ...mrows], [20, 24, 14, 32, 10, 7, 14]), 'Model BOM');
   XLSX.utils.book_append_sheet(wb, sheet([['How to fill', ''],
     ['Parts', 'One row a part. Known parts are found by Part code (else by Part name) and changed; others are added.'],
     ['Model BOM', 'One row for each part of a model: Model code or Model, Part code or Part name, QPA. A model in this sheet gets exactly these parts.'],
-    ['QPA', 'Quantity per assembly: how many of the part one machine takes.'], ['Total weight g', 'Weight g × QPA, worked out by itself. If you only have the total, leave Weight g empty.'],
+    ['QPA', 'Quantity per assembly: how many of the part one machine takes.'], ['Competitor', 'The same part of the competitor: its material, spec, weight and QPA. QPA empty = as ours.'], ['Total weight g', 'Weight g × QPA, worked out by itself. If you only have the total, leave Weight g empty.'],
     ['Type', Object.values(KINDS).join(' · ')], ['Group', GROUPS.join(' · ')], ['Material', (doc.mats || []).map((m) => m.name).join(' · ')], ['Blank cell', 'Keeps what is there. Write 0 to set it to 0.'], ['%', 'Write 3 for 3 %.']], [18, 110]), 'How to fill');
   return wb;
 }

@@ -5673,5 +5673,22 @@
     "t": "The 21 losses without a department have one now; a loss or rework row that comes without a department gets it from its reason — \"Not set\" is not saved any more"
    }
   ]
+ },
+ {
+  "id": "r689",
+  "at": "2026-12-28 12:00",
+  "rel": "r689",
+  "items": [
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "CCM Parts: our part and the competitor's side by side — material, spec, weight, QPA — with the difference in g and %; the cost columns are hidden (Show cost brings them back); the competitor's columns in Import Excel too"
+   },
+   {
+    "k": "change",
+    "a": "Maintenance & manpower",
+    "t": "Maintenance & SAP entry is two pages now: Maintenance → Entry, and SAP entry in its own menu folder SAP; each can be given to a login by itself (Maintenance only, SAP only)"
+   }
+  ]
  }
 ]

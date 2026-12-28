@@ -263,6 +263,7 @@ export const PRESETS = [
   { label: 'Budget only', user: 'budget', display: 'Budget', lines: [], oleEdit: false, pages: ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry'] },
   // 28-12-2026 (plant: "maintenance ko sirf uska access dunga"): only the Maintenance folder, it fills its own entries and lists
   { label: 'Maintenance only', user: 'maintenance', display: 'Maintenance', lines: [], oleEdit: true, pages: ['maint'] },
+  { label: 'SAP only', user: 'sap', display: 'SAP', lines: [], oleEdit: true, pages: ['mntsap'] },
   // 26-12-2026 (plant: "man/station … ID se edit krne ka option do"): the people per station and the stations of its lines
   { label: 'Man / Station entry', user: 'manstation', display: 'Man / Station', lines: [], oleEdit: true, pages: ['mpstation'] },
   // 25-12-2026 (plant: "ccm ki ek id bnao jisme bss ccm related"): only CCM · Cost comparison

@@ -38,6 +38,7 @@ export const PAGES = [
   { id: 'kpisetup', label: 'KPI setup', icon: Settings2, color: 'text-amber-300' },
   { id: 'maint', label: 'Maintenance', icon: LayoutDashboard, color: 'text-amber-300' },   // 11-12-2026: KPIs + breakdowns, PM, spares, masters
   // 28-12-2026: folder Maintenance — the dashboard and its pages
+  { id: 'mntent', label: 'Maintenance entry', icon: ClipboardList, color: 'text-sky-300' },
   { id: 'mntbd', label: 'Breakdown % & reasons', icon: Siren, color: 'text-sky-300' },
   { id: 'mntrep', label: 'Tickets · MTBF · MTTR', icon: Wrench, color: 'text-sky-300' },
   { id: 'mntpm', label: 'Preventive maintenance', icon: CalendarCheck2, color: 'text-sky-300' },
@@ -123,7 +124,7 @@ export const PAGES = [
   { id: 'tunnel', label: 'Remote access', icon: ShieldAlert, color: 'text-sky-300' },
   { id: 'ipmap', label: 'PC & IP map', icon: MapPinned, color: 'text-sky-300' },   // 09-12-2026
   { id: 'livemaster', label: 'Live DB master', icon: Database, color: 'text-sky-300' },   // 10-12-2026
-  { id: 'mntsap', label: 'Maintenance & SAP entry', icon: Wrench, color: 'text-sky-300' },   // 26-12-2026
+  { id: 'mntsap', label: 'SAP entry', icon: Database, color: 'text-sky-300' },   // 26-12-2026
   { id: 'hvir', label: 'HVIR tests', icon: Zap, color: 'text-amber-300' },
   { id: 'mesroad', label: 'MES Roadmap', icon: MapIcon, color: 'text-emerald-300' },
   { id: 'adminnotes', label: 'Admin Notes', icon: NotebookPen, color: 'text-amber-300' },
@@ -159,7 +160,7 @@ const SIDE_NAME = { adash: ['Availability dashboard', 'Dashboard'], pdash: ['Per
     // 05-12-2026: in the KPI folder the area alone
     kpiprod: ['KPI · Production', 'Production'], kpiline: ['KPI · Line performance', 'Line performance'], kpiqual: ['KPI · Quality', 'Quality'], kpitest: ['KPI · Testing & traceability', 'Testing & traceability'],
     trsup: ['Supervisor desk', 'Supervisor desk'], trlive: ['Live line (traceability)', 'Live line'], trace: ['Traceability search', 'Search'], trsetup: ['Traceability setup', 'Setup'],
-    maint: ['Maintenance', 'Dashboard'], kpiman: ['KPI · Manpower', 'Manpower'], kpimnt: ['KPI · Maintenance', 'Maintenance'], kpisap: ['KPI · SAP / compliance', 'SAP / compliance'] };
+    maint: ['Maintenance', 'Dashboard'], mntent: ['Maintenance entry', 'Entry'], kpiman: ['KPI · Manpower', 'Manpower'], kpimnt: ['KPI · Maintenance', 'Maintenance'], kpisap: ['KPI · SAP / compliance', 'SAP / compliance'] };
 const inFolderName = (id, label) => { const x = SIDE_NAME[id]; return x && String(label).toLowerCase() === x[0].toLowerCase() ? x[1] : label; };
 /** the name a page carries in the side menu: short inside its folder, "Assembly Line 1, 2, 3 & 4 / 1 & 2" for the live pages */
 export const sideName = (id, label) => (/^live lines\s*\[(\d+)\]$/i.test(String(label).trim()) ? `Assembly Line ${/\[2\]/.test(label) ? '1 & 2' : '1, 2, 3 & 4'}` : inFolderName(id, label));

@@ -17,6 +17,7 @@
  *   boms   {model id of the Model master: {rows: [{part, qty}], extra: ₹ a set, note}}
  *   vers   rate versions — the rates and part prices kept on a day [{id, name, at, by, mats:{id:rate}, fx:{}, parts:{id:{...}}}]
  *          the comparison takes two of them (or now) and splits the change of every model by material, currency and part
+ *   28-12-2026: a part also has spec and the competitor's cMat, cSpec, cWt, cQpa; cmp {our, comp} = the two names over the columns
  * GET                                → { ok, doc }   (fxAuto on: the currencies take the live rate, refreshed hourly)
  * GET ?fx=1                          → { ok, live: {at, upd, src, rates: {USD: ₹ …}} }   25-12-2026 (plant: "usd ko live uthao")
  * POST { action:'save', doc }        → mats, fx, parts, boms replaced (the versions stay)
@@ -37,7 +38,7 @@ require_once __DIR__ . '/../lib/clock.php';
 $body = store_begin();
 $who = (string)($me['user'] ?? 'admin');
 $now = ems_now();
-const CCM_DEF = ['mats' => [], 'fx' => [], 'parts' => [], 'boms' => [], 'ohd' => [], 'vers' => [], 'log' => []];
+const CCM_DEF = ['mats' => [], 'fx' => [], 'parts' => [], 'boms' => [], 'ohd' => [], 'cmp' => [], 'vers' => [], 'log' => []];
 const CCM_SNAP = ['price', 'cur', 'proc', 'wt', 'scrap', 'mat', 'loss', 'adder', 'smt', 'tht', 'test'];
 
 function ccm_t($v, int $max): string { return mb_substr(trim(preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string)$v) ?? ''), 0, $max); }
@@ -63,6 +64,8 @@ function ccm_clean(array $in): array
             'mat' => in_array((string)($p['mat'] ?? ''), $mid, true) ? (string)$p['mat'] : '', 'wt' => ccm_n($p['wt'] ?? 0, 100000),
             'scrap' => ccm_n($p['scrap'] ?? 0, 100), 'proc' => ccm_n($p['proc'] ?? 0, 1000000), 'price' => ccm_n($p['price'] ?? 0, 10000000),
             'qpa' => ccm_n(is_numeric($p['qpa'] ?? null) ? $p['qpa'] : 1, 10000),   // 26-12-2026: quantity per assembly (one machine)
+            'spec' => ccm_t($p['spec'] ?? '', 120), 'cMat' => ccm_t($p['cMat'] ?? '', 40), 'cSpec' => ccm_t($p['cSpec'] ?? '', 120),   // 28-12-2026: our spec, and the competitor's part
+            'cWt' => ccm_n($p['cWt'] ?? 0, 100000), 'cQpa' => ccm_n($p['cQpa'] ?? 0, 10000),
             'cur' => ccm_cur($p['cur'] ?? 'INR'), 'note' => ccm_t($p['note'] ?? '', 120), 'grp' => ccm_t($p['grp'] ?? '', 30),
             'loss' => ccm_n($p['loss'] ?? 0, 100), 'adder' => ccm_n($p['adder'] ?? 0, 300),
             'smt' => ccm_n($p['smt'] ?? 0, 1000000), 'tht' => ccm_n($p['tht'] ?? 0, 1000000), 'test' => ccm_n($p['test'] ?? 0, 1000000), 'sub' => is_array($p['sub'] ?? null) ? $p['sub'] : []];
@@ -91,7 +94,8 @@ function ccm_clean(array $in): array
     }
     $ohd = [];
     foreach (['matOh', 'mfgOh', 'sga', 'profit', 'freight'] as $k) $ohd[$k] = ccm_n(($in['ohd'] ?? [])[$k] ?? 0, 500);
-    return ['fxAuto' => !empty($in['fxAuto']), 'mats' => $mats, 'fx' => (object)$fx, 'parts' => $parts, 'boms' => (object)$boms, 'ohd' => $ohd];
+    $cmp = is_array($in['cmp'] ?? null) ? $in['cmp'] : [];
+    return ['cmp' => (object)['our' => ccm_t($cmp['our'] ?? '', 60), 'comp' => ccm_t($cmp['comp'] ?? '', 60)], 'fxAuto' => !empty($in['fxAuto']), 'mats' => $mats, 'fx' => (object)$fx, 'parts' => $parts, 'boms' => (object)$boms, 'ohd' => $ohd];
 }
 
 /** the live currency rates (₹ for 1 unit), from open.er-api.com, kept an hour in store 'ccm_fx' → array | null */
@@ -117,7 +121,7 @@ function ccm_live_fx(bool $force = false): ?array
     return $c;
 }
 
-function ccm_doc(array $d): array { $d += CCM_DEF; foreach (['boms', 'fx', 'ohd'] as $k) if (is_array($d[$k]) && !$d[$k]) $d[$k] = (object)[]; return $d; }
+function ccm_doc(array $d): array { $d += CCM_DEF; foreach (['boms', 'fx', 'ohd', 'cmp'] as $k) if (is_array($d[$k]) && !$d[$k]) $d[$k] = (object)[]; return $d; }
 $send = function (array $d) { echo json_encode(['ok' => true, 'doc' => ccm_doc($d)], JSON_UNESCAPED_UNICODE); exit; };
 $log = function (array $d, string $what) use ($who, $now) { $l = (array)($d['log'] ?? []); array_unshift($l, ['at' => $now, 'by' => $who, 'what' => mb_substr($what, 0, 160)]); $d['log'] = array_slice($l, 0, 60); return $d; };
 

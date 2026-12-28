@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BadgeIndianRupee, Plus, Trash2, Save, Upload, Download, Copy, History, Search, ChevronDown, ChevronRight, AlertTriangle, Cpu, X } from 'lucide-react';
+import { BadgeIndianRupee, Plus, Trash2, Save, Upload, Download, Copy, History, Search, ChevronDown, ChevronRight, AlertTriangle, Cpu, X, EyeOff } from 'lucide-react';
 import { api } from '../api';
 import CcmImport from '../components/CcmImport';
 import { formatBook } from '../utils/ccmImport';
 import { readWorkbook } from '../utils/sheetRead';
 import { KINDS, ratesOf, partCost, bomCost, variance, qpaOf, wtOf, setQpa, fromCostingWorkbook, buildUp, GROUPS, grpOf, byGroup, capacityKg, addTemplate, SAWM_TEMPLATE } from '../utils/ccm';
+import CcmCompare from '../components/CcmCompare';
 
 /**
  * CCM · Cost comparison (25-12-2026, plant: "washing machine me PP / ABS material lgta hai, kuch molding parts hm bnate hain,
@@ -44,6 +45,9 @@ export default function CcmPage() {
   const [bId, setBId] = useState('now');
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  // 28-12-2026 (plant: "cost ka bhi hide kar do"): the part list opens as ours vs competitor, without the cost columns
+  const [cost, setCost0] = useState(() => { try { return localStorage.getItem('ems.ccm.cost') === '1'; } catch { return false; } });
+  const setCost = (v) => { setCost0(v); try { localStorage.setItem('ems.ccm.cost', v ? '1' : '0'); } catch { /* storage blocked */ } };
   const [imp, setImp] = useState(null);   // the Import Excel popup: { model } — the model open in Model cost
 
   useEffect(() => {
@@ -100,9 +104,9 @@ export default function CcmPage() {
           <div><b className="text-fs-17" style={{ color: NAVY }}>CCM · Cost comparison</b>
             <div className="text-fs-12 text-slate-500" style={{ textTransform: 'none' }}>Raw material ₹/kg, currency rates and part prices → the material cost of every model, and what changed it.</div></div>
         </div>
-        <label className="text-fs-11 font-bold uppercase text-slate-500">Compare from<select value={aId} onChange={(e) => setAId(e.target.value)} className={`${inp} block h-9`} data-testid="ccm-a"><option value="now">Now</option>{vers.map((v) => <option key={v.id} value={v.id}>{v.name} · {String(v.at).slice(0, 10)}</option>)}</select></label>
+        {!(tab === 'parts' && !cost) && <><label className="text-fs-11 font-bold uppercase text-slate-500">Compare from<select value={aId} onChange={(e) => setAId(e.target.value)} className={`${inp} block h-9`} data-testid="ccm-a"><option value="now">Now</option>{vers.map((v) => <option key={v.id} value={v.id}>{v.name} · {String(v.at).slice(0, 10)}</option>)}</select></label>
         <label className="text-fs-11 font-bold uppercase text-slate-500">to<select value={bId} onChange={(e) => setBId(e.target.value)} className={`${inp} block h-9`} data-testid="ccm-b"><option value="now">Now</option>{vers.map((v) => <option key={v.id} value={v.id}>{v.name} · {String(v.at).slice(0, 10)}</option>)}</select></label>
-        <button type="button" onClick={keepVersion} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ccm-keep" title="Keep today's rates and part prices, to compare the next changes against"><History size={14} /> Keep rates as version</button>
+        <button type="button" onClick={keepVersion} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ccm-keep" title="Keep today's rates and part prices, to compare the next changes against"><History size={14} /> Keep rates as version</button></>}
         {dirty && <><button type="button" onClick={() => setDraft(null)} className={`${btn} border-slate-300 bg-white text-slate-700`}>Discard</button>
           <button type="button" onClick={() => save()} disabled={busy} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: NAVY }} data-testid="ccm-save"><Save size={14} /> Save</button></>}
       </section>
@@ -117,7 +121,8 @@ export default function CcmPage() {
       </div>
 
       {tab === 'rates' && <RatesTab D={D} A={A} aName={vName(aId)} edit={edit} vers={vers} delVersion={delVersion} live0={doc?.fxLive || null} setMsg={setMsg} />}
-      {tab === 'parts' && <PartsTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} used={used} matName={matName} setMsg={setMsg} partsById={partsById} put={(x) => setDraft(x)} openImport={() => setImp({ model: '' })} models={models} />}
+      {tab === 'parts' && !cost && <CcmCompare D={D} R={B} edit={edit} partsById={partsById} matName={matName} used={used} uid={uid} put={(x) => setDraft(x)} setMsg={setMsg} openImport={() => setImp({ model: '' })} showCost={() => setCost(true)} models={models} />}
+      {tab === 'parts' && cost && <PartsTab hideCost={() => setCost(false)} D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} used={used} matName={matName} setMsg={setMsg} partsById={partsById} put={(x) => setDraft(x)} openImport={() => setImp({ model: '' })} models={models} />}
       {tab === 'model' && <ModelTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} models={models} partsById={partsById} matName={matName} setMsg={setMsg} put={(x) => setDraft(x)} openImport={(id) => setImp({ model: id || '' })} />}
       {tab === 'cmp' && <CmpTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} models={models} partsById={partsById} matName={matName} go={(id) => { setTab('model'); window.__ccmPick = id; }} />}
     </div>
@@ -200,7 +205,7 @@ function RatesTab({ D, A, aName, edit, vers, delVersion, live0, setMsg }) {
 }
 
 /* ───────── Parts ───────── */
-function PartsTab({ D, A, B, aName, bName, edit, used, matName, setMsg, partsById, put, openImport, models }) {
+function PartsTab({ hideCost, D, A, B, aName, bName, edit, used, matName, setMsg, partsById, put, openImport, models }) {
   // an import changes the doc at once (not in a state updater) so its counts are right for the message
   const now = (fn) => { const x = structuredClone(D); fn(x); put(x); };
   const [q, setQ] = useState(''); const [k, setK] = useState(''); const [g, setG] = useState('');
@@ -258,6 +263,7 @@ function PartsTab({ D, A, B, aName, bName, edit, used, matName, setMsg, partsByI
         <select value={k} onChange={(e) => setK(e.target.value)} className={inp} aria-label="Type"><option value="">All types</option>{Object.entries(KINDS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         <select value={g} onChange={(e) => setG(e.target.value)} className={inp} aria-label="Group"><option value="">All groups</option>{GROUPS.map((x) => <option key={x}>{x}</option>)}</select>
         <span className="mr-auto text-fs-12 text-slate-500">{list.length} shown{(() => { let net = 0, rm = 0; for (const { p } of list) { const q2 = qpaOf(p); net += wtOf(p, B, partsById) * q2; rm += partCost(p, B, partsById).kg * q2; } return net > 0 ? <b className="ml-2" style={{ color: NAVY }} data-testid="ccm-parts-wt" title="Σ weight × QPA of the shown parts">Total weight {nf(net / 1000, 3)} kg{rm > 0 ? ` · raw material with scrap ${nf(rm, 3)} kg` : ''}</b> : null; })()}</span>
+        <button type="button" onClick={hideCost} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ccm-hidecost"><EyeOff size={14} /> Hide cost</button>
         <button type="button" onClick={() => edit((x) => { x.parts.unshift({ id: uid(), code: '', name: '', kind: 'mould', mat: x.mats[0]?.id || '', wt: 0, scrap: 3, proc: 0, price: 0, cur: 'INR', loss: 0, adder: 0, qpa: 1 }); })} className={`${btn} border-transparent text-white`} style={{ background: NAVY }} data-testid="ccm-part-add"><Plus size={14} /> Part</button>
         <button type="button" onClick={() => { const id = uid(); edit((x) => { x.parts.unshift({ id, code: '', name: 'New PCBA', kind: 'assy', sub: [], smt: 0, tht: 0, test: 0, proc: 0, price: 0, cur: 'INR' }); }); setOpen(id); }} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ccm-assy-add"><Cpu size={14} /> Sub-assembly</button>
         <button type="button" onClick={() => { let r0; now((x) => { r0 = addTemplate(x, uid); }); setMsg({ ok: true, text: r0.added ? `${r0.added} standard SAWM parts added (plastics on PP / ABS, motors, timers, harness, packing …) — fill their weight / price and press Save.` : 'The SAWM parts are already in the list.' }); setK(''); }} className={`${btn} border-slate-300 bg-white text-slate-700`} title="The standard parts of a semi-automatic washing machine, to fill with weights and prices" data-testid="ccm-sawm"><Plus size={14} /> SAWM parts</button>

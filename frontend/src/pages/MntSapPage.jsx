@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Wrench, CalendarCheck2, Package, ClipboardList, Truck, Trash2, Plus, Save, Check, ChevronLeft, ChevronRight, Database, ArrowUpRight } from 'lucide-react';
+import { Wrench, CalendarCheck2, Package, ClipboardList, Truck, Trash2, Plus, Save, Check, ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
 import { useAuth } from '../components/AuthGate';
 import useKpiSetup from '../hooks/useKpiSetup';
@@ -7,6 +7,7 @@ import useUiSettings from '../hooks/useUiSettings';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { useOleData } from '../components/OleParts';
 import { ConfirmPopup } from '../components/Popup';
+import DateInput from '../components/DateInput';
 import { serverToday } from '../utils/serverTime';
 import { addDays } from '../utils/mainFilter';
 import { oleRange } from '../utils/ole';
@@ -34,11 +35,13 @@ const i0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-IN');
 const openPage = (page) => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page } }));
 
 /** the KPIs a block feeds: value of the month against the target; a click opens the KPI */
+const MNT_OF = { bdpct: 'mntbd', bdreasons: 'mntbd', mtbf: 'mntrep', mttr: 'mntrep', pm: 'mntpm', spares: 'mntsp' };
 function Feeds({ ids, V, setup }) {
+  const me = useAuth();
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {ids.map((id) => { const k = KPI_BY_ID[id]; const v = V?.[id]?.value; const has = v != null && Number.isFinite(v); const t = kpiSetupOf(setup, id).target; const [bg, fg] = TONE[has ? kpiStatus(v, t, k.better) : 'none']; return (
-        <button key={id} type="button" onClick={() => openPage(k.page)} title={`${k.name}: ${V?.[id]?.detail || k.formula}\nOpen the KPI`} data-testid={`ms-kpi-${id}`} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-fs-12 font-semibold" style={{ background: bg, color: fg }}>
+        <button key={id} type="button" onClick={() => (MNT_OF[id] || me?.role === 'admin') && openPage(MNT_OF[id] || k.page)} title={`${k.name}: ${V?.[id]?.detail || k.formula}\nOpen the KPI`} data-testid={`ms-kpi-${id}`} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-fs-12 font-semibold" style={{ background: bg, color: fg }}>
           {k.name} <b className="font-mono text-fs-14">{has ? fmtKpi(v, k.unit) : '—'}</b>{k.unit === 'h' && has ? 'h' : ''}<ArrowUpRight size={12} aria-hidden /></button>); })}
     </span>);
 }
@@ -55,7 +58,9 @@ function Block({ no, icon: I, title, sub, feeds, V, setup, right, children, test
     </section>);
 }
 
-export default function MntSapPage() {
+/** 28-12-2026 (plant: "maintenance and SAP ka alag alag banao"): part 'sap' = the page SAP entry, 'mnt' = Maintenance → Entry */
+export default function MntSapPage({ part = 'sap' }) {
+  const sap = part === 'sap';
   const me = useAuth(); const today = serverToday();
   const [date, setDate] = useState(today); const [ln, setLn] = useState('all');
   const ALL = LINE_IDS; const from = `${date.slice(0, 8)}01`;
@@ -81,34 +86,42 @@ export default function MntSapPage() {
   const made = useMemo(() => madeOf(D.al?.lines, date), [D.al, date]);
   const L = (r) => ln === 'all' || String(r.line) === ln;
 
-  if (me?.role !== 'admin') return <p className="rounded-lg bg-white p-4 text-fs-14">Only the admin opens this page.</p>;
-  const P = { V, setup, date, busy, run, L, recs: recs || {} };
+  // the admin, or a login with the page and the right to fill (the server checks every save again)
+  if (me?.role !== 'admin' && !K.setup) return <p className="rounded-lg bg-white p-4 text-fs-14">Reading…</p>;
+  if (me?.role !== 'admin' && !(K.can?.fill || []).includes(sap ? 'sapord' : 'breakdown')) return <p className="rounded-lg bg-white p-4 text-fs-14">This login can see only — the admin allows filling in Users &amp; logins (fill entries).</p>;
+  const P = { admin: me?.role === 'admin', V, setup, date, busy, run, L, recs: recs || {} };
   return (
-    <div className="flex flex-col gap-3 p-3" data-testid="mntsap">
+    <div className={`flex flex-col gap-3 ${sap ? 'p-3' : ''}`} data-testid={sap ? 'mntsap' : 'mntentry'}>
       <section className={`${card} lp-nopill`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
-        <div className="mr-auto leading-tight"><b className="text-fs-17" style={{ color: NAVY }}>Maintenance & SAP entry</b><div className="text-fs-12 text-slate-500">9 KPIs in one place · the KPI values are of {dmy(from)} – {dmy(date)}</div></div>
+        <div className="mr-auto leading-tight"><b className="text-fs-17" style={{ color: NAVY }}>{sap ? 'SAP entry' : 'Maintenance entry'}</b><div className="text-fs-12 text-slate-500">{sap ? 3 : 6} KPIs · the values are of {dmy(from)} – {dmy(date)}</div></div>
         <span className="inline-flex items-center gap-1"><button type="button" aria-label="Day before" onClick={() => setDate(addDays(date, -1))} className={`${btn} border-slate-300 bg-white px-2`}><ChevronLeft size={15} /></button>
-          <input type="date" value={date} max={today} onChange={(e) => e.target.value && e.target.value <= today && setDate(e.target.value)} className={inp} aria-label="Date" data-testid="ms-date" />
+          <DateInput value={date} max={today} onChange={(v) => { if (v && v <= today) setDate(v); }} label="Date" testid="ms-date" />
           <button type="button" aria-label="Day after" disabled={date >= today} onClick={() => setDate(addDays(date, 1))} className={`${btn} border-slate-300 bg-white px-2`}><ChevronRight size={15} /></button></span>
         <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Lines">{['all', ...ALL].map((l) => <button key={l} type="button" aria-pressed={ln === l} onClick={() => setLn(l)} className="h-8 px-3 text-fs-13 font-bold" style={ln === l ? { background: NAVY, color: '#fff' } : { background: '#fff', color: '#334155' }}>{l === 'all' ? 'All' : `Line ${l}`}</button>)}</span>
-        <button type="button" onClick={() => openPage('kpiall')} className={`${btn} border-slate-300 bg-white text-slate-700`}>All KPIs <ArrowUpRight size={13} /></button>
+        {me?.role === 'admin' && sap && <button type="button" onClick={() => openPage('kpisap')} className={`${btn} border-slate-300 bg-white text-slate-700`}>SAP KPIs <ArrowUpRight size={13} /></button>}
       </section>
       {msg && <div className={`rounded-lg border px-3 py-2 text-fs-13 font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-900'}`} role="status" data-testid="ms-msg">{msg.text}</div>}
       {K.err && <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-fs-13 text-red-900">{K.err}</div>}
       {D.err && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900">{String(D.err)}</div>}
       <div className="grid items-start gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 560px), 1fr))' }}>
-        <div className="flex min-w-0 flex-col gap-3">
-          <h2 className="flex items-center gap-2 text-fs-15 font-extrabold" style={{ color: NAVY }}><Wrench size={16} /> Maintenance</h2>
+        {!sap && <>
+          <div className="flex min-w-0 flex-col gap-3">
           <Breakdown {...P} mach={mach} setAsk={setAsk} />
-          <Pm {...P} mach={mach} plan={pmplan} today={today} saveMaster={saveMaster} me={me} setAsk={setAsk} />
           <Spares {...P} list={spares} saveMaster={saveMaster} setAsk={setAsk} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-3">
-          <h2 className="flex items-center gap-2 text-fs-15 font-extrabold" style={{ color: NAVY }}><Database size={16} /> SAP / compliance</h2>
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+          <Pm {...P} mach={mach} plan={pmplan} today={today} saveMaster={saveMaster} me={me} setAsk={setAsk} />
+          </div>
+        </>}
+        {sap && <>
+          <div className="flex min-w-0 flex-col gap-3">
           <Orders key={`o${date}`} {...P} plan={plan} lines={D.al?.lines} ready={!!D.al && !!recs} />
-          <Posting key={`f${date}`} {...P} kind="fg" made={made} ready={!!D.al && !!recs} />
           <Posting key={`s${date}`} {...P} kind="scrap" entries={D.ent.entries} ready={!!D.al && !!recs} />
-        </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+          <Posting key={`f${date}`} {...P} kind="fg" made={made} ready={!!D.al && !!recs} />
+          </div>
+        </>}
       </div>
       <ConfirmPopup ask={ask} onClose={() => setAsk(null)} />
     </div>
@@ -191,7 +204,7 @@ function Spares({ V, setup, date, busy, run, recs, list, saveMaster, setAsk }) {
 }
 
 /* ───────── 4 Production orders ───────── */
-function Orders({ V, setup, date, busy, run, L, recs, plan, lines, ready }) {
+function Orders({ admin, V, setup, date, busy, run, L, recs, plan, lines, ready }) {
   const rows = useMemo(() => (ready && plan ? orderRows(plan, recs.sapord, lines, date) : null), [ready, plan, recs, lines, date]);
   const [t, setT] = useState({}); const set = (k, f, v) => setT((x) => ({ ...x, [k]: { ...x[k], [f]: v } }));
   const val = (r) => ({ order: t[r.key]?.order ?? r.order, qty: t[r.key]?.qty ?? r.qty });
@@ -200,9 +213,9 @@ function Orders({ V, setup, date, busy, run, L, recs, plan, lines, ready }) {
   const n = ch.length + gone.length; const shown = (rows || []).filter(L);
   const save = async () => { if (await run(async () => { if (ch.length) await api.saveKpiRecs('sapord', ch.map((r) => ({ ...(r.rec || {}), id: r.id || undefined, date, line: Number(r.line), order: String(val(r).order).trim(), model: r.model, qty: Math.round(Number(val(r).qty)) }))); for (const r of gone) await api.delKpiRec('sapord', r.id); }, `${n} production order(s) saved.`)) setT({}); };
   return (
-    <Block no={4} icon={ClipboardList} title="SAP production orders" sub="Models and qty come from the Assembly plan of the day — type only the order number." feeds={['sapord']} V={V} setup={setup} testid="ms-ord"
+    <Block no={1} icon={ClipboardList} title="SAP production orders" sub="Models and qty come from the Assembly plan of the day — type only the order number." feeds={['sapord']} V={V} setup={setup} testid="ms-ord"
       right={<button type="button" disabled={busy || !n} onClick={save} className={`${btn} border-transparent text-white`} style={{ background: NAVY }} data-testid="ms-ord-save"><Save size={14} /> Save{n ? ` (${n})` : ''}</button>}>
-      {!rows ? <p className="text-fs-13 text-slate-500">Reading the plan…</p> : !shown.length ? <p className="text-fs-13 text-slate-500">No Assembly plan for {dmy(date)}. <button type="button" className="font-bold underline" style={{ color: NAVY }} onClick={() => openPage('asmplan')}>Open Assembly plan</button></p> : (
+      {!rows ? <p className="text-fs-13 text-slate-500">Reading the plan…</p> : !shown.length ? <p className="text-fs-13 text-slate-500">No Assembly plan for {dmy(date)}. {admin && <button type="button" className="font-bold underline" style={{ color: NAVY }} onClick={() => openPage('asmplan')}>Open Assembly plan</button>}</p> : (
         <div className="overflow-auto" style={{ maxHeight: 340 }}><table className="w-full border-collapse text-fs-13"><thead><tr>{['Line', 'Model', 'Plan', 'Made', 'Order no.', 'Order qty', ''].map((h, i) => <th key={i} className={`${th} ${[2, 3, 5].includes(i) ? 'text-right' : ''}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead><tbody>
           {shown.map((r) => { const v = val(r); return (
             <tr key={r.key} style={{ background: r.id ? '#F0FDF4' : undefined }}><td className={td}>{r.line}</td><td className={`${td} font-semibold`} title={r.code}>{r.model}</td><td className={`${td} text-right font-mono`}>{i0(r.plan)}</td><td className={`${td} text-right font-mono`}>{i0(r.made)}</td>
@@ -229,7 +242,7 @@ function Posting({ kind, V, setup, date, busy, run, L, recs, made, entries, read
   const tick = (on) => setT((x) => { const y = { ...x }; for (const r of shown) y[r.key] = { ...y[r.key], posted: on, ...(on && doc.trim() && !(y[r.key]?.doc ?? r.doc) ? { doc: doc.trim() } : {}) }; return y; });
   const id = fg ? 'ms-fg' : 'ms-scrap';
   return (
-    <Block no={fg ? 5 : 6} icon={fg ? Truck : Trash2} title={fg ? 'FG transfer to SAP' : 'Scrap posting to SAP'} sub={fg ? 'What each line made comes by itself — tick what is posted in SAP.' : 'The pieces dismantled in the Quality entry come by themselves — tick what is posted in SAP.'} feeds={[fg ? 'fgxfer' : 'scrappost']} V={V} setup={setup} testid={id}
+    <Block no={fg ? 2 : 3} icon={fg ? Truck : Trash2} title={fg ? 'FG transfer to SAP' : 'Scrap posting to SAP'} sub={fg ? 'What each line made comes by itself — tick what is posted in SAP.' : 'The pieces dismantled in the Quality entry come by themselves — tick what is posted in SAP.'} feeds={[fg ? 'fgxfer' : 'scrappost']} V={V} setup={setup} testid={id}
       right={<button type="button" disabled={busy || !n} onClick={save} className={`${btn} border-transparent text-white`} style={{ background: NAVY }} data-testid={`${id}-save`}><Save size={14} /> Save{n ? ` (${n})` : ''}</button>}>
       {!rows ? <p className="text-fs-13 text-slate-500">Reading…</p> : !shown.length ? <p className="text-fs-13 text-slate-500">{fg ? `Nothing made on ${dmy(date)}.` : `No piece dismantled on ${dmy(date)}.`}</p> : (<>
         <div className="flex flex-wrap items-center gap-2"><label className="flex items-center gap-1.5 text-fs-13 font-bold" style={{ color: NAVY }}><input type="checkbox" checked={all} onChange={(e) => tick(e.target.checked)} data-testid={`${id}-all`} /> All posted</label><input value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="SAP document no. for all" className={inp} style={{ width: 190 }} aria-label="SAP document for all" />

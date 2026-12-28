@@ -278,3 +278,17 @@ export function addTemplate(doc, mk) {
   }
   return { ids, added };
 }
+
+/* ── 28-12-2026 (plant: "ek hum apna daalenge, ek competitor ka, usi me spec bhi, cost hide"): our part beside the competitor's ── */
+/** one part, ours against the competitor's: { ow, oq, ot, cw, cq, ct, d, pct } — grams; ct / d null until the competitor's weight is filled */
+export function cmpPart(p, R, by = {}) {
+  const ow = wtOf(p, R, by), oq = qpaOf(p), ot = ow * oq, cw = n(p?.cWt), cq = n(p?.cQpa) > 0 ? n(p.cQpa) : oq;   // no QPA written for the competitor: as ours
+  const ct = cw > 0 ? cw * cq : null, both = ct != null && ot > 0;
+  return { ow, oq, ot, cw, cq, ct, d: both ? ot - ct : null, pct: both ? (ot - ct) / ct : null };
+}
+/** the totals of a list: all of ours / the competitor's filled, and the parts that have both (only those are compared) */
+export function cmpTotals(list, R, by = {}) {
+  const t = { our: 0, comp: 0, n: 0, bOur: 0, bComp: 0 };
+  for (const p of list || []) { const x = cmpPart(p, R, by); t.our += x.ot; t.comp += x.ct || 0; if (x.d != null) { t.n += 1; t.bOur += x.ot; t.bComp += x.ct; } }
+  return { ...t, d: t.n ? t.bOur - t.bComp : null, pct: t.bComp > 0 ? (t.bOur - t.bComp) / t.bComp : null };
+}

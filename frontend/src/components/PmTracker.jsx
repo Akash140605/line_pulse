@@ -7,7 +7,7 @@ import { api, LINE_IDS } from '../api';
 import { useAuth } from './AuthGate';
 import { putKpiSetup } from '../hooks/useKpiSetup';
 import { printPages, pageOf } from '../utils/fpaPdf';
-import { pmBoard, pmPoints, pmPointsPut, sheetIn, sheetOut } from '../utils/mnt';
+import { everyText, pmBoard, pmPoints, pmPointsPut, sheetIn, sheetOut } from '../utils/mnt';
 
 /**
  * 28-12-2026 (plant: "PM ka ek tracker Gantt chart type ka line wise, us point / date par jo PM hoga us par click karke bhara jaye; delay
@@ -44,7 +44,7 @@ export function PmSheet({ at, checks, canFill, today, onClose, onSaved }) {
   };
   const pdf = () => {
     const e = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const kv = [['Line', at.line ? `Line ${at.line}` : 'All'], ['Machine', m?.name && m.name !== p.machine ? `${m.name} (${p.machine})` : p.machine], ['PM task', p.task], ['Every', `${p.freqDays} days`], ['Planned for', dmy(due)], ['Done on', rec || !miss ? dmy(date) : ''], ['Done by', rec || !miss ? by : ''], ['Delay', late > 0 && delay ? `${late} days — ${delay}` : '']];
+    const kv = [['Line', at.line ? `Line ${at.line}` : m?.type || 'All'], ['Machine', m?.name && m.name !== p.machine ? `${m.name} (${p.machine})` : p.machine], ['PM task', p.task], ['How often', everyText(p.freqDays)], ['Planned for', dmy(due)], ['Done on', rec || !miss ? dmy(date) : ''], ['Done by', rec || !miss ? by : ''], ['Delay', late > 0 && delay ? `${late} days — ${delay}` : '']];
     printPages(`PM check sheet ${p.machine} ${dmy(due)}`, pageOf(`<table style="margin-bottom:8px"><tr><td style="font-size:13px;font-weight:700;text-align:center;width:30%;padding:8px">DIXON TECHNOLOGIES INDIA LIMITED</td><td style="font-size:15px;font-weight:700;text-align:center">PREVENTIVE MAINTENANCE CHECK SHEET</td></tr></table>
       <table style="margin-bottom:8px">${[0, 2, 4, 6].map((i) => `<tr>${kv.slice(i, i + 2).map(([a, b]) => `<td style="width:14%;font-weight:700;font-size:10px;padding:5px">${e(a)}</td><td style="width:36%;font-size:10px;padding:5px">${e(b)}</td>`).join('')}</tr>`).join('')}</table>
       <table><colgroup><col style="width:6%"><col style="width:46%"><col style="width:14%"><col style="width:34%"></colgroup><tr><th>No.</th><th>Check point</th><th>OK / NG / NA</th><th>Remark</th></tr>${v.map((r, i) => `<tr><td style="text-align:center;padding:5px">${i + 1}</td><td style="font-size:10px;padding:5px">${e(r.point)}</td><td style="text-align:center;font-weight:700;font-size:10px">${e(r.v)}</td><td style="font-size:10px">${e(r.note)}</td></tr>`).join('')}</table>
@@ -54,7 +54,7 @@ export function PmSheet({ at, checks, canFill, today, onClose, onSaved }) {
   const scopes = [['', `All machines with “${p.task}”`], ...(m?.type ? [[m.type, `Only ${m.type}`]] : []), [p.machine, `Only ${p.machine}`]];
   return (
     <Popup onClose={onClose} label="PM check sheet" width={760}><div data-testid="pm-sheet" className="flex flex-col gap-2.5">
-      <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><b className="text-fs-17" style={{ color: NAVY }}>PM check sheet</b><div className="text-fs-13 text-slate-600">{at.line ? `Line ${at.line} · ` : ''}<b>{m?.name || p.machine}</b> · {p.task} · every {p.freqDays} days · planned for <b>{dmy(due)}</b></div></div>
+      <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><b className="text-fs-17" style={{ color: NAVY }}>PM check sheet</b><div className="text-fs-13 text-slate-600">{at.line ? `Line ${at.line} · ` : /^Plant /.test(m?.type || '') ? `${m.type} · ` : ''}<b>{m?.name || p.machine}</b> · {p.task} · {everyText(p.freqDays).toLowerCase()} · planned for <b>{dmy(due)}</b></div></div>
         <button type="button" onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-700"><X size={20} /></button></div>
       {edit ? (
         <div className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5"><label className={L}>Check points — one in each line<textarea value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} rows={10} maxLength={6000} className="rounded-md border border-slate-300 bg-white p-2 text-fs-13 font-normal" data-testid="pm-points" /></label>
@@ -115,9 +115,9 @@ export default function PmTracker({ plan, machines, checks, done, today, ids = n
           <thead><tr>{[['Machine', 170, 0], ['PM task', 130, 170]].map(([h, w, l]) => <th key={h} className="px-2 py-1.5 text-left font-bold text-white" style={{ ...stick(l, NAVY), color: '#fff', top: 0, zIndex: 4, minWidth: w, width: w }}>{h}</th>)}<th className="px-1 text-center font-bold text-white" style={{ position: 'sticky', top: 0, zIndex: 3, background: NAVY, color: '#fff' }}>Every</th>
             {days.map((d) => <th key={d} className="p-0 text-center font-mono font-bold" style={{ position: 'sticky', top: 0, zIndex: 3, background: d === today ? '#1D4ED8' : NAVY, color: '#fff', width: W, minWidth: W }}>{d.slice(8)}</th>)}</tr></thead>
           <tbody>{B.groups.map((g) => { const rows = g.rows.filter(show); if (!rows.length) return null; return (
-            <React.Fragment key={g.line || 'x'}>
-              <tr><td colSpan={3 + nD} className="px-2 py-1 font-extrabold" style={{ background: '#DCE6F2', color: NAVY }}><span style={{ position: 'sticky', left: 8 }}>{g.line ? `Line ${g.line}` : 'No line'} · {g.n.plan} planned{g.n.over ? <span style={{ color: '#B91C1C' }}> · {g.n.over} late, not done</span> : ''}{g.n.pct != null ? ` · ${g.n.pct.toFixed(0)}% done` : ''}</span></td></tr>
-              {rows.map((r, k) => <tr key={`${r.p.machine}|${r.p.task}|${k}`}><td className="border-b border-slate-100 px-2 font-bold" style={{ ...stick(0, '#fff'), maxWidth: 170, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${r.m?.name || ''} ${r.p.machine}`}>{r.m?.name || r.p.machine}</td><td className="border-b border-slate-100 px-2" style={{ ...stick(170, '#fff'), maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', borderRight: '1px solid #CBD5E1' }} title={r.p.task}>{r.p.task}</td><td className="whitespace-nowrap border-b border-slate-100 px-1 text-center text-slate-600">{r.p.freqDays} d</td>{days.map((d, i) => cell(r, d, i))}</tr>)}
+            <React.Fragment key={g.name}>
+              <tr><td colSpan={3 + nD} className="px-2 py-1 font-extrabold" style={{ background: '#DCE6F2', color: NAVY }}><span style={{ position: 'sticky', left: 8 }}>{g.name} · {g.n.plan} planned{g.n.over ? <span style={{ color: '#B91C1C' }}> · {g.n.over} late, not done</span> : ''}{g.n.pct != null ? ` · ${g.n.pct.toFixed(0)}% done` : ''}</span></td></tr>
+              {rows.map((r, k) => <tr key={`${r.p.machine}|${r.p.task}|${k}`}><td className="border-b border-slate-100 px-2 font-bold" style={{ ...stick(0, '#fff'), maxWidth: 170, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${r.m?.name || ''} ${r.p.machine}`}>{r.m?.name || r.p.machine}</td><td className="border-b border-slate-100 px-2" style={{ ...stick(170, '#fff'), maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', borderRight: '1px solid #CBD5E1' }} title={r.p.task}>{r.p.task}</td><td className="whitespace-nowrap border-b border-slate-100 px-1 text-center text-slate-600" title={everyText(r.p.freqDays)}>{({ 1: 'Day', 7: 'Week', 30: 'Month', 90: '3 mth', 180: '6 mth', 365: 'Year' })[r.p.freqDays] || `${r.p.freqDays} d`}</td>{days.map((d, i) => cell(r, d, i))}</tr>)}
             </React.Fragment>); })}
             {!B.groups.some((g) => g.rows.some(show)) && <tr><td colSpan={3 + nD} className="px-3 py-3 text-slate-500">Nothing here in {MON[mo - 1]}.</td></tr>}</tbody></table></div>)}
       {at && <PmSheet key={`${at.p.machine}|${at.p.task}|${at.due}`} at={at} checks={checks} canFill={canFill} today={today} onClose={() => setAt(null)} onSaved={onSaved} />}

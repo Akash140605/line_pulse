@@ -5746,5 +5746,17 @@
     "t": "Budget vs actual as the budget sheet: the actual by the skill of the attendance sheet — Unskilled, Semiskilled, Skilled, Highly skilled; Team Lease people under their own cadre"
    }
   ]
+ },
+ {
+  "id": "r693",
+  "at": "2026-12-28 16:00",
+  "rel": "r693",
+  "items": [
+   {
+    "k": "change",
+    "a": "Maintenance & manpower",
+    "t": "PM plan of maintenance (1018 and 1005): a monthly PM falls on the same day of every month; the plants stand as their own groups in the tracker; check points for lifts, pumps, panels, HVIR, strapping and conveyors"
+   }
+  ]
  }
 ]

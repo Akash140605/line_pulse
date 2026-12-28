@@ -93,3 +93,13 @@ describe('PM tracker, check sheet, CAPA and alerts (28-12-2026)', () => {
     expect(N({ role: 'admin', user: 'a' }).sort()).toEqual(['pmLate', 'spareLow']); expect(N({ role: 'management', user: 'm', pages: ['maint'] }).length).toBe(2); expect(N({ role: 'management', user: 'v', pages: ['dash'] })).toEqual([]); expect(receives(cfg, 'spareLow', { role: 'tv' })).toBe(false);
   });
 });
+describe('the monthly plan of maintenance (28-12-2026)', () => {
+  it('the same day of every month, the last day when the month is shorter; plants are groups; points by machine', () => {
+    const p = { machine: '10', task: 'Monthly PM', freqDays: 30, from: '2026-12-31' }, m = [{ code: '10', name: 'Goods lift-1', type: 'Plant 1018' }];
+    expect(pmRow(p, [], '2026-12-28', '2026-12-01', '2027-04-30').slots.map((s) => s.due)).toEqual(['2026-12-31', '2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+    const d = [{ machine: '10', task: 'Monthly PM', status: 'Done', date: '2027-02-03', due: '2027-01-31' }]; expect(pmRow(p, d, '2027-02-05').next).toBe('2027-02-28');
+    expect(pmRow({ ...p, from: '2027-01-09' }, [], '2026-12-28', '2027-03-01', '2027-03-31').slots.map((s) => s.due)).toEqual(['2027-03-09']);
+    expect(pmBoard([p], [], m, '2026-12-28', '2026-12-01', '2026-12-31', ['1']).groups.map((g) => g.name)).toEqual(['Plant 1018']);
+    expect(pmPoints([], 'Monthly PM', m[0]).points[0]).toMatch(/Rope/); expect(pmPoints([], 'Monthly PM', { name: 'Submersible pump-1' }).points[0]).toMatch(/Pressure/);
+  });
+});

@@ -26,6 +26,6 @@ export default function PickOther({ value, onChange: put, groups, placeholder, l
 }
 /** the machines as groups: the line picked first, then the other lines */
 export function machineGroups(machines, line) {
-  const by = new Map(); for (const m of machines || []) { const k = m.line ? String(m.line) : ''; by.set(k, [...(by.get(k) || []), [m.code, m.name && m.name !== m.code ? `${m.name} (${m.code})` : m.code]]); }
-  return [...by.entries()].sort((a, b) => (b[0] === String(line)) - (a[0] === String(line)) || a[0].localeCompare(b[0])).map(([l, x]) => [l ? `Line ${l}` : 'Every line', x]);
+  const by = new Map(); for (const m of machines || []) { const k = m.line ? String(m.line) : /^Plant /.test(m.type || '') ? m.type : ''; by.set(k, [...(by.get(k) || []), [m.code, m.name && m.name !== m.code ? `${m.name} (${m.code})` : m.code]]); }
+  return [...by.entries()].sort((a, b) => (b[0] === String(line)) - (a[0] === String(line)) || a[0].localeCompare(b[0])).map(([l, x]) => [l ? (/^Plant /.test(l) ? l : `Line ${l}`) : 'Every line', x]);
 }

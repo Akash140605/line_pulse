@@ -64,7 +64,7 @@ export function pmAddAll(plan, machines, { task, freqDays, from }) {
 
 /* ── 28-12-2026 (plant: "isme Other karke aur bhi likh payen, spare parts me excel export import, sab easy karo") ── */
 export const MNT_REASONS = ['Power cut', 'Air pressure low', 'Gun not working', 'Pick & turn not working', 'Striping machine not working', 'Conveyor not working', 'Lift / pick & lift breakdown', 'Printer not working', 'Sensor / electrical fault', 'Tool / jig / fixture problem'];
-export const PM_TASKS = ['Cleaning', 'Greasing / lubrication', 'Belt / chain tension check', 'Electrical check', 'Sensor check', 'Air leakage check', 'Bolt tightening', 'Calibration', 'Full service'];
+export const PM_TASKS = ['Monthly PM', 'Cleaning', 'Greasing / lubrication', 'Belt / chain tension check', 'Electrical check', 'Sensor check', 'Air leakage check', 'Bolt tightening', 'Calibration', 'Full service'];
 export const PM_EVERY = [[1, 'Every day'], [7, 'Every week'], [15, 'Every 15 days'], [30, 'Every month'], [90, 'Every 3 months'], [180, 'Every 6 months'], [365, 'Every year']];
 const t0 = (v) => String(v ?? '').trim(), k0 = (v) => t0(v).toLowerCase().replace(/\s+/g, ' ');
 const isNum = (v) => { const x = t0(v).replace(/,/g, ''); return x !== '' && Number.isFinite(Number(x)) && Number(x) >= 0 ? Number(x) : null; };
@@ -133,6 +133,15 @@ export function pmIn(sheet, plan, machines, today) {
 
 /* ── 28-12-2026 (plant: "PM ka ek tracker Gantt chart type ka line wise, us date par click karke bhara jaye; delay ho to reason; checksheet bhi khule") ── */
 const dn = (s) => Math.floor(Date.parse(`${s}T00:00:00Z`) / 864e5), ds = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
+/** 28-12-2026 (plant: "maintenance ne plan diya, har mahine"): a month is the same day of every month (09 → 09 → 09), not 30 days on */
+const MONTHS = { 30: 1, 90: 3, 180: 6, 365: 12 };
+export const everyText = (f) => PM_EVERY.find(([d]) => d === Number(f))?.[1] || `Every ${f} days`;
+/** the k-th planned day of a plan line, and the planned day nearest to a date (day numbers) */
+function pmDays(from, f) {
+  const f0 = dn(from), mo = MONTHS[f]; if (!mo) return { at: (k) => f0 + k * f, near: (x) => Math.round((x - f0) / f) };
+  const [y, m, d] = from.split('-').map(Number); const at = (k) => { const t = m - 1 + k * mo, last = new Date(Date.UTC(y, t + 1, 0)).getUTCDate(); return Math.floor(Date.UTC(y, t, Math.min(d, last)) / 864e5); };
+  return { at, near: (x) => { const g = Math.round((x - f0) / (30.4375 * mo)); return [g - 1, g, g + 1].reduce((a, k) => (Math.abs(at(k) - x) < Math.abs(at(a) - x) ? k : a)); } };
+}
 /**
  * One line of the PM plan against what was done. The planned days are fixed: first due, then every `freqDays` — a PM done late does not
  * move the next one. A done PM belongs to the planned day it was filled for (due), else to the nearest one.
@@ -140,14 +149,14 @@ const dn = (s) => Math.floor(Date.parse(`${s}T00:00:00Z`) / 864e5), ds = (n) => 
  */
 export function pmRow(p, done, today, start = null, end = null) {
   const f = Math.max(1, Math.round(n0(p.freqDays))); const mine = (done || []).filter((r) => r.status === 'Done' && r.machine === p.machine && r.task === p.task).sort((a, b) => a.date.localeCompare(b.date));
-  const f0 = dn(p.from || mine[0]?.due || mine[0]?.date || today), by = new Map(); let top = -1;
-  for (const r of mine) { const k = Math.round((dn(r.due || r.date) - f0) / f); if (k < 0) continue; by.set(k, r); top = Math.max(top, k); }
+  const D = pmDays(p.from || mine[0]?.due || mine[0]?.date || today, f), by = new Map(); let top = -1;
+  for (const r of mine) { const k = D.near(dn(r.due || r.date)); if (k < 0) continue; by.set(k, r); top = Math.max(top, k); }
   const slots = []; const t = dn(today);
-  if (start && end) for (let k = Math.max(0, Math.ceil((dn(start) - f0) / f)); f0 + k * f <= dn(end); k++) {
-    const d = f0 + k * f, r = by.get(k) || null, late = r ? dn(r.date) - d : t - d;
-    slots.push({ due: ds(d), rec: r, days: Math.max(0, late), st: r ? (late > 0 ? 'late' : 'done') : late > 0 ? 'over' : late === 0 ? 'today' : 'plan' });
+  if (start && end) for (let k = Math.max(0, D.near(dn(start)) - 1); D.at(k) <= dn(end); k++) {
+    const d = D.at(k), r = by.get(k) || null, late = r ? dn(r.date) - d : t - d;
+    if (d >= dn(start)) slots.push({ due: ds(d), rec: r, days: Math.max(0, late), st: r ? (late > 0 ? 'late' : 'done') : late > 0 ? 'over' : late === 0 ? 'today' : 'plan' });
   }
-  const next = ds(f0 + (top + 1) * f);
+  const next = ds(D.at(top + 1));
   return { slots, last: mine.length ? mine[mine.length - 1].date : null, next, rec: by.get(top) || null };
 }
 /** the whole plan: last done, next planned day, days late, due (today or before) — the most urgent first */
@@ -159,13 +168,13 @@ export function pmBoard(plan, done, machines, today, start, end, ids = null) {
   const M = new Map((machines || []).map((m) => [m.code, m])); const g = new Map();
   const zero = () => ({ plan: 0, done: 0, late: 0, over: 0, today: 0, next: 0, pct: null }); const all = zero();
   for (const p of plan || []) {
-    const m = M.get(p.machine) || null, line = m?.line ? String(m.line) : ''; if (ids && line && !ids.includes(line)) continue;
-    const x = pmRow(p, done, today, start, end); const o = g.get(line) || { line, rows: [], n: zero() }; o.rows.push({ p, m, line, ...x }); g.set(line, o);
+    const m = M.get(p.machine) || null, line = m?.line ? String(m.line) : '', grp = line || m?.type || ''; if (ids && line && !ids.includes(line)) continue;
+    const x = pmRow(p, done, today, start, end); const o = g.get(grp) || { line, name: line ? `Line ${line}` : /^Plant /.test(grp) ? grp : 'No line', rows: [], n: zero() }; o.rows.push({ p, m, line, ...x }); g.set(grp, o);
     for (const s of x.slots) for (const n of [o.n, all]) { n.plan += 1; if (s.st === 'plan') n.next += 1; else n[s.st] += 1; }
   }
   // PM % = the planned days up to today that are done (in time or late)
   for (const n of [all, ...[...g.values()].map((o) => o.n)]) { const upTo = n.done + n.late + n.over + n.today; n.pct = upTo ? ((n.done + n.late) / upTo) * 100 : null; }
-  return { groups: [...g.values()].sort((a, b) => (a.line === '') - (b.line === '') || Number(a.line) - Number(b.line)).map((o) => ({ ...o, rows: o.rows.sort((a, b) => a.p.machine.localeCompare(b.p.machine) || a.p.task.localeCompare(b.p.task)) })), n: all };
+  return { groups: [...g.values()].sort((a, b) => (a.line === '') - (b.line === '') || Number(a.line) - Number(b.line) || a.name.localeCompare(b.name)).map((o) => ({ ...o, rows: o.rows.sort((a, b) => (/^Plant /.test(a.m?.type || '') ? (a.slots[0]?.due || '9').localeCompare(b.slots[0]?.due || '9') : 0) || a.p.machine.localeCompare(b.p.machine) || a.p.task.localeCompare(b.p.task)) })), n: all };
 }
 /** the usual points of a check sheet, until the plant writes its own (Edit check points) */
 const POINTS = [[/clean/i, ['Dust and chips removed', 'Guards and covers clean', 'Motor and panel outside clean', 'Filter / fan clean', 'Area around the machine clean']],
@@ -176,13 +185,20 @@ const POINTS = [[/clean/i, ['Dust and chips removed', 'Guards and covers clean',
   [/air|leak|pneum/i, ['Air pressure right', 'No leakage in pipe and fittings', 'Water drained from the FRL', 'Cylinders move freely']],
   [/bolt|tight/i, ['Foundation bolts tight', 'Motor and gearbox bolts tight', 'Guards tight', 'No missing bolt']],
   [/calib/i, ['Checked with the master', 'Reading within limit', 'Calibration sticker and date right']]];
+/** a full PM (Monthly PM …): by what the machine is */
+const POINTS_M = [[/lift|material fg/i, ['Rope / chain tension and wear right', 'Brake holds the load', 'Limit switches and door lock work', 'Guide rails clean and greased', 'Overload and emergency stop work', 'Motor and gearbox: no oil leakage, heat or sound', 'Panel terminals tight', 'Safety gate and warning board right', 'Trial run up and down right']],
+  [/pump/i, ['Pressure / flow right', 'No leakage at seal and joints', 'Motor current and heat right', 'Bearing: no sound or vibration', 'Valves and gauge work', 'Starter and panel terminals tight', 'Auto start / stop works', 'Trial run right']],
+  [/panel$|lt panel|stabili[sz]er/i, ['Shutdown and lock-out taken', 'Dust cleaned from inside', 'Terminals and busbar tight', 'No heat mark or burnt smell', 'Breakers and relays work', 'Meters, voltage and current right', 'Earthing connected', 'Cooling fan and door right']],
+  [/hvir/i, ['Probe and test leads right', 'HV output checked with the master', 'IR reading checked with the master', 'Trip on a fault works', 'Earthing connected', 'Interlock and warning lamp work', 'Calibration sticker and date right']],
+  [/strapping/i, ['Heater and cutter clean and right', 'Strap feeding right', 'Rollers and belts clean', 'Tension and sealing right', 'Sensors work', 'Wiring and emergency stop right', 'Trial strapping right']],
+  [/conveyor|assembly/i, ['Belt / chain tension and tracking right', 'Rollers and bearings run freely', 'Motor and gearbox: no oil leakage, heat or sound', 'Chain and bearings greased', 'Sensors and stoppers work', 'Emergency stop and guards work', 'Panel terminals tight', 'Bolts and structure tight', 'Trial run right']]];
 const POINTS_ALL = ['Machine clean', 'No loose bolt or part', 'Lubrication right', 'Belt / chain / roller right', 'Wiring and panel right', 'Sensors and switches work', 'Air pressure right, no leakage', 'Emergency stop and guards work', 'No abnormal sound or heat', 'Trial run right'];
 /** the points for a machine and task: written for this machine, else its type, else all machines, else the usual ones → { points, scope, own } */
 export function pmPoints(checks, task, m) {
   const t = k0(task), of = (s) => (checks || []).filter((c) => k0(c.task) === t && k0(c.scope) === k0(s)).map((c) => c.point);
   for (const s of [m?.code, m?.type]) if (s && of(s).length) return { points: of(s), scope: s, own: true };
   if (of('').length) return { points: of(''), scope: '', own: true };
-  return { points: POINTS.find(([re]) => re.test(task || ''))?.[1] || POINTS_ALL, scope: '', own: false };
+  return { points: POINTS.find(([re]) => re.test(task || ''))?.[1] || POINTS_M.find(([re]) => re.test(m?.name || ''))?.[1] || POINTS_ALL, scope: '', own: false };
 }
 /** the check points of a task + scope replaced by these */
 export const pmPointsPut = (checks, task, scope, points) => [...(checks || []).filter((c) => !(k0(c.task) === k0(task) && k0(c.scope) === k0(scope))), ...points.map((x) => t0(x)).filter(Boolean).map((point) => ({ task: t0(task), ...(scope ? { scope } : {}), point }))];

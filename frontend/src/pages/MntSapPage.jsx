@@ -7,7 +7,7 @@ import PickOther, { machineGroups } from '../components/PickOther';
 import MntExcel from '../components/MntExcel';
 import { PmSheet, saidMnt } from '../components/PmTracker';
 import { CapaChip, CapaOpen, useCapaRows } from '../components/MntCapa';
-import { MNT_REASONS, PM_TASKS, PM_EVERY, addMin, bdName, pmAddAll } from '../utils/mnt';
+import { MNT_REASONS, PM_TASKS, PM_EVERY, addMin, bdName, everyText, pmAddAll } from '../utils/mnt';
 import useUiSettings from '../hooks/useUiSettings';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { useOleData } from '../components/OleParts';
@@ -198,7 +198,7 @@ function Pm({ V, setup, date, busy, run, L, recs, mach, plan, saveMaster, me, se
       {!list.length ? <p className="text-fs-13 text-slate-500">No PM plan yet — press <b>PM plan</b> and add the machines with how often.</p> : (
         <div className="overflow-auto" style={{ maxHeight: 300 }}><table className="w-full border-collapse text-fs-13"><thead><tr>{['Machine', 'PM', 'Every', 'Last done', 'Next due', '', ''].map((h, i) => <th key={i} className={th} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead><tbody>
           {list.map((p, i) => { const d = doneToday(p); return (
-            <tr key={`${p.machine}|${p.task}|${i}`}><td className={`${td} font-semibold`}>{p.machine}</td><td className={td}>{p.task}</td><td className={`${td} whitespace-nowrap`}>{p.freqDays} days</td><td className={`${td} whitespace-nowrap font-mono`}>{dmy(p.last)}</td>
+            <tr key={`${p.machine}|${p.task}|${i}`}><td className={`${td} font-semibold`}>{mach.find((m) => m.code === p.machine)?.name || p.machine}</td><td className={td}>{p.task}</td><td className={`${td} whitespace-nowrap`}>{everyText(p.freqDays)}</td><td className={`${td} whitespace-nowrap font-mono`}>{dmy(p.last)}</td>
               <td className={`${td} whitespace-nowrap font-mono font-bold`} style={{ color: d ? '#475569' : p.late > 0 ? '#B91C1C' : p.due ? '#B45309' : '#475569' }}>{dmy(p.next)}{!d && p.late > 0 ? ` · ${p.late} days late` : !d && p.due ? ' · today' : ''}</td>
               <td className={td}>{d ? <button type="button" disabled={busy} onClick={() => open(p, d)} className={`${btn} h-7 border-emerald-300 bg-emerald-50 text-emerald-800`} title="Done on this day — opens the check sheet"><Check size={13} /> Done</button>
                 : <button type="button" disabled={busy} onClick={() => open(p, null)} className={`${btn} h-7 border-transparent text-white`} style={{ background: p.due ? '#15803D' : '#64748B' }} data-testid="ms-pm-done">Fill PM</button>}</td>

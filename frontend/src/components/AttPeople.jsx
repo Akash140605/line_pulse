@@ -26,9 +26,9 @@ function Chip({ s, title, size = 20, muted = false }) {
 }
 
 /** the punch card of one person */
-function PunchCard({ p, S, dates, workSet, onClose }) {
+export function PunchCard({ p, S, dates, workSet, onClose }) {
   return createPortal(
-    <div role="dialog" aria-label={`Punches of ${p.n}`} className="fixed inset-0 flex items-start justify-center overflow-y-auto p-4" style={{ background: 'rgba(15,23,42,.45)', zIndex: 1000 }} onClick={onClose}>
+    <div role="dialog" aria-label={`Punches of ${p.n}`} className="fixed inset-0 flex items-start justify-center overflow-y-auto p-4" style={{ background: 'rgba(15,23,42,.45)', zIndex: 1010 }} onClick={onClose}>
       <div className="w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()} data-testid="att-punchcard">
         <div className="flex items-start gap-3 px-4 py-3 text-white" style={{ background: 'linear-gradient(120deg,#0B2545,#1F4E8C)' }}>
           <div className="min-w-0 flex-1">
@@ -46,7 +46,7 @@ function PunchCard({ p, S, dates, workSet, onClose }) {
             <thead><tr style={{ background: NAVY, color: '#fff' }}>{['Date', 'Day', 'Shift', 'IN', 'OUT', 'Hours', 'Status', 'OT h', '₹'].map((h) => <th key={h} className="px-2 py-1.5 text-left text-fs-12" style={{ color: '#fff', background: NAVY }}>{h}</th>)}</tr></thead>
             <tbody>
               {dates.map((d) => {
-                const v = p.x[d]; const pay = v ? dayPay(v[4]) : 0; const rs = v ? pay * S.dayWage + (Number(v[5]) || 0) * S.otHr : 0;
+                const v = p.x[d]; const pay = v ? dayPay(v[4]) : 0; const rs = !v ? 0 : p.mc ? (p.mc[d]?.w || 0) + (p.mc[d]?.o || 0) : pay * S.dayWage + (Number(v[5]) || 0) * S.otHr;   // 28-12-2026: with HR's MIS the day as the MIS costs it
                 const [, bg, fg, nm] = stOf(v?.[4]);
                 const short = v && v[4] === 'P-P' && v[3] && Number(v[3].split(':')[0]) < 8;
                 return (

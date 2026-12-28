@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
-import { parseMuster, attVsBudget, attOfPersons, placePersons, bySkill, packPersons, unpackPersons, cutAtt } from '../utils/attendance';
+import { parseMuster, attVsBudget, attOfPersons, placePersons, bySkill, packPersons, unpackPersons, cutAtt, cutPersons } from '../utils/attendance';
 import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
 import { monthLabel, lakh } from '../utils/budget';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
@@ -121,6 +121,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
     if (mis || !RA) return attVsBudget(cutAtt(attOfPersons(full, bySkill(persons)), range), plan);
     const x = rulesAtt(full, bySkill(sheetP), shifts, range ? { range } : {}); return attVsBudget({ ...(range ? cutAtt({ ...x.att, workDays: placed.workDays }, range) : x.att), placed: true }, plan);
   }, [full, persons, sheetP, RA, mis, plan, shifts, range, placed]);
+  const whyP = useMemo(() => (draft || !persons?.length ? null : cutPersons(mis || !RA ? persons : RA.persons, range)), [draft, persons, mis, RA, range]);   // 28-12-2026: the same people and ₹ as the table
   const [showCh, setShowCh] = useState(false);
 
   const pick = async (f) => {
@@ -250,7 +251,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
             </section>
           );
         })()}
-        <BudgetSheetView R={RK || R} plan={plan} month={shown.month || month} src={mis ? 'mis' : RR ? 'rules' : 'sheet'} />
+        <BudgetSheetView R={RK || R} plan={plan} month={shown.month || month} src={mis ? 'mis' : RR ? 'rules' : 'sheet'} persons={whyP} dates={shown.dates} />
 
         <div className="flex flex-wrap gap-3">
           <section className={`${card} min-w-0`} style={{ flex: '2 1 560px' }}>

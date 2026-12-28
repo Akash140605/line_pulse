@@ -4,6 +4,7 @@ import { sheetView, SHEET_CATS } from '../utils/attendance';
 import { monthLabel } from '../utils/budget';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { i0, f1 } from '../utils/fmt';
+import BudgetWhy from './BudgetWhy';
 
 /**
  * Budget vs actual as the plant's budget sheet (21-12-2026, plant: "budget jo maine sheets di thi uske according do yrr …
@@ -34,7 +35,8 @@ function Used({ a, b }) {
   );
 }
 
-export default function BudgetSheetView({ R, plan, month, src = 'sheet' }) {
+export default function BudgetSheetView({ R, plan, month, src = 'sheet', persons = null, dates = null }) {
+  const [why, setWhy] = useState(null);   // 28-12-2026: { key } — a department, key null = all of them
   const S = useMemo(() => sheetView(R, plan), [R, plan]);
   const [open, setOpen] = useState(() => new Set());
   const [all, setAll] = useState(false);
@@ -78,6 +80,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet' }) {
         <b className="text-fs-16" style={{ color: NAVY }}>As the budget sheet — budget vs actual</b>
         <span className="text-fs-12 text-slate-500">{plan?.title || 'Budget sheet'} · budget = a working day of the sheet × {S.WD} working days · actual = {src === 'mis' ? 'the attendance by the MIS formulas' : src === 'rules' ? 'every punch by the shift rules' : 'the attendance sheet\'s status / OT'}</span>
         <span className="ml-auto flex gap-2">
+          {persons && <button type="button" onClick={() => setWhy({ key: null })} className="h-8 rounded-md px-2.5 text-fs-12 font-bold text-white" style={{ background: NAVY }}>Why over / under?</button>}
           <button type="button" onClick={() => { setAll((v) => !v); setOpen(new Set()); }} className="h-8 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold" style={{ color: NAVY }}>{all ? 'Close all' : 'Open all'}</button>
           <button type="button" onClick={excel} className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-fs-12 font-bold text-white" style={{ background: GREEN }}><Download size={14} aria-hidden /> Excel (sheet format)</button>
         </span>
@@ -126,7 +129,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet' }) {
                     </React.Fragment>))}
                     <td className={`${cellB} border-l border-slate-300`} style={{ background: '#F8FAFC' }}>{i0(r.budget)}</td>
                     <td className={cellA} style={{ background: '#F8FAFC' }}>{i0(r.actual)}</td>
-                    <td className="px-2 py-1 text-right text-fs-13 font-extrabold tabular-nums" style={{ background: '#F8FAFC', color: varCol(v) }}>{sg(v)}{i0(Math.abs(v))}</td>
+                    <td className="px-2 py-1 text-right text-fs-13 font-extrabold tabular-nums" style={{ background: '#F8FAFC', color: varCol(v) }}>{sg(v)}{i0(Math.abs(v))}{persons && <button type="button" onClick={(e) => { e.stopPropagation(); setWhy({ key: r.key }); }} data-testid={`why-${r.key}`} title="Why, when and who" className="ml-1.5 rounded border px-1.5 py-0.5 text-fs-11 font-bold" style={{ borderColor: NAVY, color: NAVY, background: '#fff' }}>Why?</button>}</td>
                     <td className="px-2 py-1"><Used a={r.actual} b={r.budget} /></td>
                   </tr>
                   {on && METRICS.map(([k, lab, fm, money]) => {
@@ -158,13 +161,14 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet' }) {
               })}
               <td className="border-l border-white/20 px-2 py-2 text-right text-fs-13 tabular-nums" style={{ color: '#CBD5E1' }}>{i0(T.budget)}</td>
               <td className="px-2 py-2 text-right text-fs-13 font-extrabold tabular-nums">{i0(T.actual)}</td>
-              <td className="px-2 py-2 text-right text-fs-13 font-extrabold tabular-nums" style={{ color: T.actual > T.budget ? '#FCA5A5' : '#86EFAC' }}>{sg(T.actual - T.budget)}{i0(Math.abs(T.actual - T.budget))}</td>
+              <td className="px-2 py-2 text-right text-fs-13 font-extrabold tabular-nums" style={{ color: T.actual > T.budget ? '#FCA5A5' : '#86EFAC' }}>{sg(T.actual - T.budget)}{i0(Math.abs(T.actual - T.budget))}{persons && <button type="button" onClick={() => setWhy({ key: null })} data-testid="why-all" className="ml-1.5 rounded px-1.5 py-0.5 text-fs-11 font-bold" style={{ color: NAVY, background: '#fff' }}>Why?</button>}</td>
               <td className="px-2 py-2"><Used a={T.actual} b={T.budget} /></td>
             </tr>
           </tbody>
         </table>
       </div>
       <div className="mt-1.5 text-fs-11 text-slate-500"><b>Actual = the CADRE of the attendance sheet</b> (Unskilled / Semiskilled / Skilled / Highly skilled); Team Lease people stand under their own cadre too. The budget sheet has no Highly skilled column and gives Team Lease one, so compare those two in the Total. Click a department for its sheet rows (Qty, normal hrs, OT hrs, wages, OT) by column. Budget: the sheet's figures of a day (qty × wage ÷ days, qty × OT hrs × OT rate ÷ days ÷ 8 × 1 or 2) × the working days. {src === 'mis' ? "Actual: the attendance sheet by the MIS formulas, every person at their own BASIC." : "Actual: present days × the HR day wage of each person's cadre, OT hours × its OT hour (× 2), as Shift & wage rules."} The attendance sheet has one ASSEMBLY group for both lines, so Line-1 and Line-2 are one row (and so on for the other line-wise departments the sheet does not split).</div>
+      {why && <BudgetWhy rows={R.rows.filter((r) => r.inBudget)} start={why.key} persons={persons} workDays={R.workDays} dates={dates} plan={plan} month={month} onClose={() => setWhy(null)} />}
     </section>
   );
 }

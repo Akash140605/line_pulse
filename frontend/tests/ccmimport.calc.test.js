@@ -5,7 +5,7 @@ import { planImport, applyImport, numIn, headOf } from '../src/utils/ccmImport';
 const mk = () => { let k = 0; return () => `n${k++}`; };
 const base = () => ({ mats: [{ id: 'pp', name: 'PP', rate: 100 }], fx: { USD: 85 }, parts: [
   { id: 'cab', code: 'CAB', name: 'Cabinet', kind: 'mould', mat: 'pp', wt: 3000, scrap: 3, proc: 12, note: 'keep me', price: 0, cur: 'INR' },
-  { id: 'cap', code: 'SAWM-CAP', name: 'Motor capacitor', kind: 'bop', price: 20, cur: 'INR', wt: 50 },
+  { id: 'cap', code: 'SAWM-0200', name: 'Motor capacitor', kind: 'bop', price: 20, cur: 'INR', wt: 50 },
   { id: 'leg', code: '', name: 'Leg', kind: 'mould', mat: 'pp', wt: 25, qpa: 4 }],
   boms: { m1: { rows: [{ part: 'leg', qty: 4 }, { part: 'cab', qty: 1 }], extra: 5 }, m2: { rows: [{ part: 'leg', qty: 6 }] } } });
 const models = [{ id: 'm1', code: 'SAP1', model: 'WT-A' }, { id: 'm2', code: 'SAP2', model: 'WT-B' }];
@@ -21,7 +21,7 @@ describe('CCM QPA and total part weight (26-12-2026)', () => {
     const d = base(); expect(setQpa(d, d.parts[2], 5)).toBe(1);
     expect(d.boms.m1.rows[0].qty).toBe(5); expect(d.boms.m2.rows[0].qty).toBe(6);
   });
-  it('the template carries the QPA', () => { const d = { mats: [], parts: [] }; addTemplate(d, mk()); expect(d.parts.find((p) => p.code === 'SAWM-CAP').qpa).toBe(2); });
+  it('the template carries the QPA', () => { const d = { mats: [], parts: [] }; addTemplate(d, mk()); expect(d.parts.find((p) => p.code === 'SAWM-0200').qpa).toBe(2); });
 });
 
 describe('CCM Excel import (26-12-2026)', () => {
@@ -57,4 +57,25 @@ describe('CCM Excel import (26-12-2026)', () => {
     const r = applyImport(d, p, mk()); expect([p.parts[0].st, r.lost, d.boms.m1.rows.length, d.parts[0].wt]).toEqual(['bad', 0, 1, 3000]);
   });
   it('a skipped row is left out', () => { const d = base(); const p = planImport([{ name: 'P', rows: [['Part name', 'Weight g'], ['Leg', 30], ['Zed', 5]] }], d); const r = applyImport(d, p, mk(), { skip: new Set([p.parts[0].key]) }); expect([r.add, r.upd, d.parts[2].wt]).toEqual([1, 0, 25]); });
+});
+
+import { sapBom, sapSheets } from '../src/utils/sapBom';
+describe('SAP BOM of a model → CCM (28-12-2026)', () => {
+  const H = ['Material', 'Plant', 'BOM Usage', 'Alternative Bom', 'Valid From', 'Base Quantity', 'Sr. Number', 'Component/Item Code', 'Item Description', 'Item Category', 'QPA', 'UOM', 'Prod. Location', 'Group', 'Priority', 'Strategy', 'Usage prob.', 'Make', 'Location', 'Description'];
+  const L = (sr, code, name, q, uom = 'ST', g = '', pri = 0, use = 0) => ['SAP1', '1018', 1, '02', '', 1, sr, code, name, 'L', q, uom, '1FTH', g, pri, '', use, '', '', 'FA WM X'];
+  const rows = [H, L('0010', '2DTUB', 'TUB T9 WHITE PP 1363', 1), L('0020', '3KMOT0001I', 'MOTOR WASH 120W KENNING', 1, 'ST', 'WM', 2, 0), L('0020', '3BMOT', 'MOTOR WASH 120W BUTTERFLY', 1, 'ST', 'WM', 1, 100),
+    L('0030', '300J', 'JOINT SHAFT ASSEMBLY', 1), L('0030', '300B', 'BRAKE PLATE ASSY', 1), L('0040', '2DHOL', 'SPIN TUB HOLDER 1363', 1), L('0050', '300SCW', 'SCREW 4X8MM', 29), L('0060', '300T', 'FOAM TAPE', 2.5, 'M'), L('0070', '300SCW', 'SCREW 4X8MM', 1)];
+  it('the QPA column (not Base Quantity), one part of the alternates, two parts without a group stay two', () => {
+    const b = sapBom(rows); const l = b.models[0].lines;
+    expect(l.map((x) => x.code)).toEqual(['2DTUB', '3BMOT', '300J', '300B', '2DHOL', '300SCW', '300T', '300SCW']); expect(b.alts).toBe(1);
+    expect(l[1]).toMatchObject({ kind: 'bop', grp: 'Motors', alt: '3KMOT0001I MOTOR WASH 120W KENNING', qty: 1 }); expect(l[4]).toMatchObject({ kind: 'mould', mat: 'PP' }); expect(l[5].qty).toBe(29);
+  });
+  it('through the import: parts, the model filled, a repeated part added up; a normal sheet is left alone', () => {
+    const s = sapSheets([{ name: 'Sheet1', rows }]); const d = { mats: [{ id: 'pp', name: 'PP', rate: 0 }], fx: {}, parts: [], boms: {} }; const p = planImport(s.sheets, d, models);
+    expect(p.parts.every((x) => x.st === 'new')).toBe(true); const r = applyImport(d, p, mk()); expect(r).toMatchObject({ add: 7, boms: 1, lost: 0 });
+    const q = Object.fromEntries(d.boms.m1.rows.map((x) => [d.parts.find((y) => y.id === x.part).code, x.qty])); expect(q).toMatchObject({ '300SCW': 30, '300T': 2.5, '3BMOT': 1 });
+    expect(d.parts.find((x) => x.code === '3BMOT').alt).toContain('KENNING'); expect(d.parts.find((x) => x.code === '300T').note).toBe('QPA in metres');
+    const again = planImport(s.sheets, d, models); expect(again.parts.every((x) => x.st === 'same')).toBe(true);
+    const plain = [{ name: 'Parts', rows: [['Part name', 'QPA'], ['Leg', 4]] }]; expect(sapSheets(plain)).toEqual({ sheets: plain, sap: null });
+  });
 });

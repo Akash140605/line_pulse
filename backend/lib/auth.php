@@ -113,8 +113,9 @@ function auth_user_info(array $u): array
 /**
  * Parts of a page only the admin has until he gives them to a login (28-12-2026):
  *   peday = Plant Efficiency → Day by day (the calendar button and what it opens)
+ *   mpstation = Man / Station for a login on the Management view (a login with its own page list has the page ticked there)
  */
-const AUTH_RIGHTS = ['peday'];
+const AUTH_RIGHTS = ['peday', 'mpstation'];
 function auth_user_rights(array $u): array
 {
     if (($u['role'] ?? '') === 'admin') return AUTH_RIGHTS;

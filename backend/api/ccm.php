@@ -65,7 +65,7 @@ function ccm_clean(array $in): array
             'scrap' => ccm_n($p['scrap'] ?? 0, 100), 'proc' => ccm_n($p['proc'] ?? 0, 1000000), 'price' => ccm_n($p['price'] ?? 0, 10000000),
             'qpa' => ccm_n(is_numeric($p['qpa'] ?? null) ? $p['qpa'] : 1, 10000),   // 26-12-2026: quantity per assembly (one machine)
             'spec' => ccm_t($p['spec'] ?? '', 120), 'cMat' => ccm_t($p['cMat'] ?? '', 40), 'cSpec' => ccm_t($p['cSpec'] ?? '', 120),   // 28-12-2026: our spec, and the competitor's part
-            'cWt' => ccm_n($p['cWt'] ?? 0, 100000), 'cQpa' => ccm_n($p['cQpa'] ?? 0, 10000),
+            'cWt' => ccm_n($p['cWt'] ?? 0, 100000), 'cQpa' => ccm_n($p['cQpa'] ?? 0, 10000), 'alt' => ccm_t($p['alt'] ?? '', 400),   // alt: the alternates of the SAP BOM (text only)
             'cur' => ccm_cur($p['cur'] ?? 'INR'), 'note' => ccm_t($p['note'] ?? '', 120), 'grp' => ccm_t($p['grp'] ?? '', 30),
             'loss' => ccm_n($p['loss'] ?? 0, 100), 'adder' => ccm_n($p['adder'] ?? 0, 300),
             'smt' => ccm_n($p['smt'] ?? 0, 1000000), 'tht' => ccm_n($p['tht'] ?? 0, 1000000), 'test' => ccm_n($p['test'] ?? 0, 1000000), 'sub' => is_array($p['sub'] ?? null) ? $p['sub'] : []];

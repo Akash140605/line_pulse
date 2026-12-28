@@ -426,7 +426,7 @@ export function computeKpis(X) {
   const plans = (X.masters.pmplan || []).filter((p) => !mLine[p.machine] || X.ids.includes(mLine[p.machine]));
   // 28-12-2026: the planned days of the period that are done — a PM filled for another month's day does not count here
   const pmDays = plans.flatMap((p) => pmRow(p, X.allPm, X.end, X.start, X.end).slots); const due = pmDays.length, done = pmDays.filter((s) => s.rec).length, pmLate = pmDays.filter((s) => s.st === 'late').length;
-  o.pm = { value: due > 0 ? Math.min(100, pct(done, due)) : null, detail: due > 0 ? `${done} done of ${due} due${pmLate ? ` (${pmLate} late)` : ''} · ${Math.max(0, due - done)} open` : 'PM plan is empty — add it on Maintenance → Machines & lists', overdue: Math.max(0, due - done) };
+  o.pm = { value: due > 0 ? Math.min(100, pct(done, due)) : null, detail: due > 0 ? `${done} done of ${due} due${pmLate ? ` (${pmLate} late)` : ''} · ${Math.max(0, due - done)} open` : plans.length ? `No PM of the plan (${plans.length}) falls due in this period` : 'PM plan is empty — add it on Maintenance → Machines & lists', overdue: Math.max(0, due - done) };
   const last = new Map();
   for (const r of [...X.allSpares].sort((a, b) => `${a.date}${a.at || ''}`.localeCompare(`${b.date}${b.at || ''}`))) last.set(r.part, num(r.stock));
   const low = (X.masters.spareparts || []).filter((s) => last.has(s.code) && last.get(s.code) <= num(s.min));

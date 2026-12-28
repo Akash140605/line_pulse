@@ -93,7 +93,7 @@ describe('CCM for SAWM', () => {
     const d = { mats: [{ id: 'pp', name: 'PP' }, { id: 'abs', name: 'ABS' }], parts: [] };
     let k = 0; const r = addTemplate(d, () => `i${k++}`);
     expect(r.added).toBe(SAWM_TEMPLATE.length);
-    expect(d.parts.find((p) => p.code === 'SAWM-CPNL').mat).toBe('abs');
+    expect(d.parts.find((p) => p.code === 'SAWM-0010').mat).toBe('abs');
     expect(addTemplate(d, () => 'z').added).toBe(0);
   });
   it('cost by group', () => {

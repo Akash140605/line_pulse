@@ -185,6 +185,12 @@ export function cutAtt(att, range) {
 /** every person's days cut to the range (the people stay in the list, also those with no day in it) */
 export const cutPersons = (persons, range) => (!range || !persons ? persons : persons.map((p) => ({ ...p, x: Object.fromEntries(Object.entries(p.x || {}).filter(([d]) => d >= range.from && d <= range.to)) })));
 
+/**
+ * 28-12-2026 (plant: "absent plan ke basis par aayega"): absent = the people of the plan who are missing — plan − present of every working
+ * day, 0 on a day with as many as the plan or more. More people on the roll than the plan are not absent. Not in the budget: the sheet's own.
+ */
+const shortOf = (hc, workDays, byDay, wa, due) => { if (hc == null) return { days: wa, pct: due ? (wa / due) * 100 : 0 }; const days = workDays.reduce((s, d) => s + Math.max(0, hc - (byDay[d]?.p || 0)), 0); return { days, pct: hc && workDays.length ? (days / (hc * workDays.length)) * 100 : 0 }; };
+export const planAbsent = (plan, present) => Math.max(0, Math.round((Number(plan) || 0) - (Number(present) || 0)));
 export function attVsBudget(att, plan) {
   if (!att?.groups) return null;
   const dates = att.dates || [];
@@ -228,7 +234,7 @@ export function attVsBudget(att, plan) {
     const name = depts.length ? depts.map((d) => d.name).join(' + ') : att.placed ? 'Not placed' : `${groups[0].sub} (${groups[0].dept})`;
     return { key, name, sl: depts.length ? Math.min(...depts.map((d) => plan.depts.indexOf(d))) + 1 : 999, sheet: groups.map((g) => `${g.dept} · ${g.sub}`), heads, depts, inBudget: depts.length > 0, planHc, planOtDay, bDay, a, actual, budget,
       variance: depts.length ? actual - budget : null, avgP: workDays.length ? pW / workDays.length : 0,
-      absPct: wp + wa ? (wa / (wp + wa)) * 100 : 0, wp, wa, otBudget: planOtDay * workDays.length, cats, byDay };
+      absPct: wp + wa ? (wa / (wp + wa)) * 100 : 0, wp, wa, short: shortOf(depts.length ? planHc : null, workDays, byDay, wa, wp + wa), otBudget: planOtDay * workDays.length, cats, byDay };
   }).sort((x, y) => Number(y.inBudget) - Number(x.inBudget) || y.actual - x.actual);
   const daily = dates.map((d) => {
     const o = rows.reduce((s, r) => { const b = r.byDay[d]; return b ? { p: s.p + b.p, ot: s.ot + b.ot, rs: s.rs + b.rs } : s; }, { p: 0, ot: 0, rs: 0 });
@@ -243,6 +249,7 @@ export function attVsBudget(att, plan) {
     manDays: s((r) => r.a.p), planManDays: s((r) => r.planHc, true) * workDays.length,
     absPct: (() => { const p = s((r) => r.wp), a = s((r) => r.wa); return p + a ? (a / (p + a)) * 100 : 0; })(),   // working days only (holidays left out)
     mis: s((r) => r.a.mis), notIn: rows.filter((r) => !r.inBudget), unmappedRs: s((r) => (r.inBudget ? 0 : r.actual)),
+    short: (() => { const days = inB.reduce((x, r) => x + r.short.days, 0), due = inB.reduce((x, r) => x + r.planHc, 0) * workDays.length; return { days, pct: due ? (days / due) * 100 : 0 }; })(),
     planHc: inB.reduce((x, r) => x + r.planHc, 0), avgP: s((r) => r.avgP),
   };
   t.variance = t.actualIn - t.budget;

@@ -21,7 +21,7 @@ export default function CcmCompare({ D, R, edit, partsById, matName, used, uid, 
   const c = D.cmp || {}; const our = c.our || 'Dixon', comp = c.comp || 'Competitor'; const qq = q.trim().toLowerCase();
   const setC = (k, v) => edit((x) => { x.cmp = { ...(x.cmp || {}), [k]: v }; });
   const all = D.parts.map((p, i) => ({ p, i, m: cmpPart(p, R, partsById) }));
-  const list = all.filter(({ p, m }) => (!g || grpOf(p) === g) && (!qq || `${p.code} ${p.name} ${p.spec || ''} ${p.cSpec || ''}`.toLowerCase().includes(qq)) && (!f || (f === 'heavy' ? m.d > 0.05 : f === 'light' ? m.d < -0.05 : m.d == null)));
+  const list = all.filter(({ p, m }) => (!g || grpOf(p) === g) && (!qq || `${p.code} ${p.name} ${p.alt || ''} ${p.spec || ''} ${p.cSpec || ''}`.toLowerCase().includes(qq)) && (!f || (f === 'heavy' ? m.d > 0.05 : f === 'light' ? m.d < -0.05 : m.d == null)));
   const T = cmpTotals(list.map((x) => x.p), R, partsById);
   const now = (fn) => { const x = structuredClone(D); fn(x); put(x); };
   const excel = () => {
@@ -63,8 +63,8 @@ export default function CcmCompare({ D, R, edit, partsById, matName, used, uid, 
         </thead>
         <tbody>{list.slice(0, 600).map(({ p, i, m }) => { const set = (k, v) => edit((x) => { x.parts[i][k] = v; }); const assy = p.kind === 'assy'; const td = 'border-b border-slate-100 px-1 py-1'; return (
           <tr key={p.id}>
-            <td className={td}><input value={p.code} onChange={(e) => set('code', e.target.value)} className={`${inp} w-24 font-mono`} aria-label="Code" /></td>
-            <td className={td}><input value={p.name} onChange={(e) => set('name', e.target.value)} className={`${inp} w-full font-semibold`} style={{ minWidth: 160 }} placeholder="e.g. Outer tub" aria-label="Part name" /></td>
+            <td className={td}><input value={p.code} onChange={(e) => set('code', e.target.value)} className={`${inp} font-mono`} style={{ width: 152 }} title={p.code} aria-label="Code" /></td>
+            <td className={td}><input value={p.name} onChange={(e) => set('name', e.target.value)} className={`${inp} w-full font-semibold`} style={{ minWidth: 160 }} placeholder="e.g. Outer tub" aria-label="Part name" />{p.alt && <div className="max-w-[260px] truncate px-1 text-fs-11 text-slate-500" title={`Alternate parts in SAP (not added): ${p.alt}`} data-testid="ccm-alt">Alternate: {p.alt}</div>}</td>
             <td className={td} style={cell(O)}>{p.kind === 'mould' ? <select value={p.mat} onChange={(e) => set('mat', e.target.value)} className={inp} aria-label="Our material" style={{ width: 92 }}><option value="">—</option>{D.mats.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> : <span className="px-2 text-slate-400">—</span>}</td>
             <td className={td} style={cell(O)}><input value={p.spec || ''} maxLength={120} onChange={(e) => set('spec', e.target.value)} className={`${inp} w-full`} style={{ minWidth: 130 }} placeholder="size, rating …" aria-label="Our spec" title={p.spec || ''} /></td>
             <td className={`${td} text-right`} style={cell(O)}>{assy ? <span className="px-2 font-mono">{nf(m.ow)}</span> : <input type="number" min={0} value={p.wt || ''} placeholder="0" onChange={(e) => set('wt', num(e.target.value))} className={`${inp} w-16 text-right font-mono`} aria-label="Our weight g" />}</td>

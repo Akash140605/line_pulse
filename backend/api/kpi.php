@@ -34,7 +34,7 @@ function kpi_own_pages(?array $me): array
     $own = array_values(array_map('strval', (array)($me['pages'] ?? [])));
     if (!$own) {
         $mv = ui_clean(store_read('ui_settings'))['management']['pages'] ?? [];
-        $own = array_values(array_map(fn($p) => (string)$p['id'], array_filter($mv, fn($p) => !empty($p['on']))));
+        $own = array_values(array_map(fn($p) => (string)$p['id'], array_filter($mv, fn($p) => !empty($p['on']) && $p['id'] !== 'mpstation')));   // 28-12-2026: Man / Station by its own tick
     }
     if (in_array('maint', $own, true)) $own = array_values(array_unique(array_merge($own, ['kpimnt', 'mntsys'])));   // 11-12-2026: the Maintenance page = KPI · Maintenance + Maintenance system
     if (in_array('mntsap', $own, true)) $own = array_values(array_unique(array_merge($own, ['kpisap'])));   // 28-12-2026: SAP entry fills the SAP KPIs
@@ -45,7 +45,7 @@ function kpi_own_pages(?array $me): array
 function kpi_may_fill(?array $me, bool $isAdmin, string $coll): bool
 {
     if ($isAdmin) return true;
-    if ($coll === 'deploy' && $me && kpi_ms_login((string)($me['role'] ?? ''), array_map('strval', (array)($me['pages'] ?? [])))) return true;   // 26-12-2026: every login
+    if ($coll === 'deploy' && $me && kpi_ms_login((string)($me['role'] ?? ''), array_map('strval', (array)($me['pages'] ?? [])), array_map('strval', (array)($me['rights'] ?? [])))) return true;   // 28-12-2026: the logins given Man / Station
     if (!$me || ($me['role'] ?? '') !== 'management' || empty($me['oleEdit'])) return false;
     return kpi_pages_fill(kpi_own_pages($me), $coll);   // the KPI page, its work page (08-12-2026), Man / Station for deploy (26-12-2026)
 }
@@ -54,7 +54,7 @@ function kpi_may_fill(?array $me, bool $isAdmin, string $coll): bool
 function kpi_may_stations(?array $me, bool $isAdmin): bool
 {
     if ($isAdmin) return true;
-    return $me && kpi_ms_login((string)($me['role'] ?? ''), array_map('strval', (array)($me['pages'] ?? [])));
+    return $me && kpi_ms_login((string)($me['role'] ?? ''), array_map('strval', (array)($me['pages'] ?? [])), array_map('strval', (array)($me['rights'] ?? [])));
 }
 
 const KPI_MANY = ['sapord', 'scrap', 'fg', 'spares'];   // entry lists that take many rows in one save (deploy has its own rule)

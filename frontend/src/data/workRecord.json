@@ -5770,5 +5770,42 @@
     "t": "Budget vs actual: Why? on every department and the plant — the reasons in ₹ that add up to the difference (OT hours, Sundays, people, half days, pay), where, day by day, and the people with IN, OUT and OT time; Excel"
    }
   ]
+ },
+ {
+  "id": "r695",
+  "at": "2026-12-28 18:00",
+  "rel": "r695",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Absent by the plan: plan − present of every working day (Attendance & people, Budget vs actual, Budget dashboard); people on the roll above the plan are not absent"
+   },
+   {
+    "k": "change",
+    "a": "Login & users",
+    "t": "Man / Station only for the logins it is given to: the page ticked in the login's own list, or the Man / Station tick of a login on the Management view"
+   },
+   {
+    "k": "change",
+    "a": "Login & users",
+    "t": "Users & logins made easier: every login in one line without side scrolling, Edit in 3 steps with Save always in sight, same pages as another login, the rest under one menu with names; Page by page: pick a page and tick who gets it"
+   },
+   {
+    "k": "change",
+    "a": "Maintenance & manpower",
+    "t": "Maintenance dashboard new: health strip, downtime by day and line, why and where it stood, PM calendar, a to-do list that opens the work, one table of the lines — without the KPI cards"
+   },
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "Import Excel reads the BOM of a model as SAP gives it: parts, QPA, group, in-house / bought, plastic; the alternates of a part are noted beside it and not added"
+   },
+   {
+    "k": "change",
+    "a": "CCM",
+    "t": "SAWM parts (the standard list) = the plant's real T9B9 BOM, 117 parts; what changes with brand, colour or model is marked \"(of the model)\""
+   }
+  ]
  }
 ]

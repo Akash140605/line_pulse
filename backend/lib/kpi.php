@@ -367,19 +367,15 @@ function kpi_pages_fill(array $own, string $coll): bool
 }
 
 /**
- * 26-12-2026 (plant: "sare ID ko access de do man station ka"): every management / line login fills Man / Station and edits the
- * stations of its own lines, whatever is ticked for it. Not the logins made for one job only: KPI only (full screen),
- * Budget only, CCM only. $pages = the login's own page list ([] = the pages of the Management view). Same rule on the
- * screen: utils/uiSettings.js msForLogin.
+ * 28-12-2026 (plant: "jisko man/station ka access diya hai usi ko show ho"): who sees and fills Man / Station and edits the stations of its
+ * own lines — a management login whose own page list has the page, or one on the Management view ($pages = []) with the right mpstation
+ * (Users & logins). Same rule on the screen: utils/uiSettings.js msForLogin.
  */
-const KPI_MS_NOT = ['kpionly'];
-const KPI_MS_ONE_JOB = ['ccm', 'bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry', 'maint', 'mntsys', 'mntsap'];   // 28-12-2026: maintenance logins too
-function kpi_ms_login(string $role, array $pages): bool
+function kpi_ms_login(string $role, array $pages, array $rights = []): bool
 {
     if ($role !== 'management') return false;
-    if (!$pages) return true;
-    return in_array('mpstation', $pages, true) && !in_array('kpionly', $pages, true)
-        || (!array_intersect(KPI_MS_NOT, $pages) && (bool)array_diff($pages, KPI_MS_ONE_JOB));
+    if (!$pages) return in_array('mpstation', $rights, true);
+    return in_array('mpstation', $pages, true) && !in_array('kpionly', $pages, true);
 }
 
 /**

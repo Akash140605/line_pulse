@@ -27,9 +27,9 @@ export function accessOf(u, ui, locks = {}) {
   else if (role === 'tv') pages = [{ id: 'live', label: 'Live lines (TV animation)', can: 'See' }];
   else {
     const own1 = Array.isArray(u.pages) && u.pages.length ? u.pages : null;
-    const own = own1 && msForLogin(own1) ? [...own1, 'mpstation'] : own1;   // 26-12-2026: Man / Station for every login
-    const base = own ? mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }) : mgmtPages(withMs(ui));
-    pages = base.map((p) => ({ id: p.id, label: p.label, can: p.id === 'mpstation' && msForLogin(own1) ? 'Fill' : ENTRY_PAGES.has(p.id) ? (u.oleEdit ? 'Fill' : 'See only') : p.id === 'rca' ? (u.dept ? `Write RCA of ${u.dept}` : 'See only') : 'See' }));
+    const own = own1, ms = msForLogin(own1, u.rights);   // 28-12-2026: Man / Station only when given
+    const base = own ? mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }) : mgmtPages(withMs(ui, ms ? ['mpstation'] : []));
+    pages = base.map((p) => ({ id: p.id, label: p.label, can: p.id === 'mpstation' && ms ? 'Fill' : ENTRY_PAGES.has(p.id) ? (u.oleEdit ? 'Fill' : 'See only') : p.id === 'rca' ? (u.dept ? `Write RCA of ${u.dept}` : 'See only') : 'See' }));
     if ((u.rights || []).includes('peday')) { const k = pages.findIndex((p) => p.id === 'oleview'); if (k >= 0) pages.splice(k + 1, 0, { id: 'peday', label: 'Plant Efficiency → Day by day', can: 'See' }); }
     linePages = adminPages(ui, PAGES, SETUP_PAGE).filter((p) => p.id !== 'setup').map((p) => p.label);
   }

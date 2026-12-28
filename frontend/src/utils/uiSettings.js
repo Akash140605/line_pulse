@@ -467,17 +467,16 @@ export function normalizeEntry(e) {
 
 /** Sidebar entries of the management login, in the admin's order, with the admin's names. */
 /**
- * 26-12-2026 (plant: "sare ID ko access de do man station ka"): every management / line login gets the page Man / Station —
- * not the ones made for one job only (KPI only, Budget only, CCM only). The server has the same rule (lib/kpi.php kpi_ms_login).
+ * 28-12-2026 (plant: "jisko man/station ka access diya hai usi ko show ho"): Man / Station only for a login the admin gave it to — its own
+ * page list has the page, or (a login on the Management view) the tick "Man / Station" of Users & logins (right mpstation). From 26-12 to
+ * 28-12-2026 every login had it. The server has the same rule (lib/kpi.php kpi_ms_login).
  */
-const MS_ONE_JOB = new Set(['ccm', 'bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry', ...MNT_ORDER, 'mntsys', 'mntsap']);   // 28-12-2026: a maintenance login sees only Maintenance
-export function msForLogin(pages) {
-  if (!pages?.length) return true;
-  if (pages.includes('kpionly')) return false;
-  return pages.includes('mpstation') || pages.some((p) => !MS_ONE_JOB.has(p));
+export function msForLogin(pages, rights) {
+  if (!pages?.length) return !!rights?.includes('mpstation');
+  return pages.includes('mpstation') && !pages.includes('kpionly');
 }
-/** the settings with Man / Station switched on in the Management view (a login without its own page list) */
-export const withMs = (ui, ids = ['mpstation']) => ({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => (ids.includes(p.id) ? { ...p, on: true } : p)) } });
+/** the settings of a login on the Management view: the pages of `ids` switched on, Man / Station only when it is one of them */
+export const withMs = (ui, ids = []) => ({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => (ids.includes(p.id) ? { ...p, on: true } : p.id === 'mpstation' ? { ...p, on: false } : p)) } });
 
 export function mgmtPages(ui) {
   return ui.management.pages.filter((p) => p.on && !RETIRED_PAGES.has(p.id)).map((p) => { const c = MGMT_CATALOG.find((x) => x.id === p.id); return { ...c, label: p.label || c.label }; });

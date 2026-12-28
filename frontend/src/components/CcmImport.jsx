@@ -3,6 +3,7 @@ import { Upload, Download, X, FileSpreadsheet } from 'lucide-react';
 import Popup from './Popup';
 import { readSheetFile, readWorkbook } from '../utils/sheetRead';
 import { planImport, applyImport, formatBook } from '../utils/ccmImport';
+import { sapSheets } from '../utils/sapBom';
 
 /** 26-12-2026: CCM → Import Excel. Get the format → choose the filled file → see what is new / changed / wrong → put in. Nothing changes before that. */
 const NAVY = '#1F3864';
@@ -12,7 +13,7 @@ const ST = { new: ['New', '#15803D', '#F0FDF4'], upd: ['Change', '#1D4ED8', '#EF
 const nf = (v) => (v || v === 0 ? Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—');
 
 export default function CcmImport({ D, models, model = '', put, uid, onClose, setMsg }) {
-  const [plan, setPlan] = useState(null); const [file, setFile] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [plan, setPlan] = useState(null); const [sap, setSap] = useState(null); const [file, setFile] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(''); const [skip, setSkip] = useState(() => new Set()); const [addMats, setAddMats] = useState(true); const [replace, setReplace] = useState(true); const [into, setInto] = useState(model);
   const ref = useRef(null);
   const cnt = useMemo(() => { const c = { new: 0, upd: 0, same: 0, bad: 0 }; for (const p of plan?.parts || []) c[p.st] += 1; return c; }, [plan]);
@@ -21,7 +22,7 @@ export default function CcmImport({ D, models, model = '', put, uid, onClose, se
     if (!f) return; setBusy(true); setErr(''); setPlan(null); setSkip(new Set());
     try {
       const sheets = /\.xlsx$/i.test(f.name) ? (await readWorkbook(await f.arrayBuffer())).filter((s) => !s.hidden) : [{ name: f.name, rows: await readSheetFile(f) }];
-      const p = planImport(sheets, D, models);
+      const b = sapSheets(sheets); const p = planImport(b.sheets, D, models); setSap(b.sap);
       if (!p.parts.length) setErr(`No parts found in ${f.name}. The sheet needs a heading row with Part name (or Part code) and at least one of Weight g · QPA · Material · Price.`);
       else { setPlan(p); setShow(p.parts.some((x) => x.st === 'bad') ? 'bad' : ''); }
       setFile(f.name);
@@ -45,7 +46,7 @@ export default function CcmImport({ D, models, model = '', put, uid, onClose, se
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={format} data-lp-xl="keep" className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800`} data-testid="ccm-imp-format"><Download size={14} /> 1 · Get the format</button>
         <button type="button" onClick={() => ref.current?.click()} disabled={busy} data-lp-xl="keep" className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: NAVY }} data-testid="ccm-imp-choose"><Upload size={14} /> {busy ? 'Reading …' : plan ? 'Choose another file' : '2 · Choose the filled file'}</button>
-        <span className="text-fs-12 text-slate-600">{plan ? file : 'The format has your parts in it: sheet Parts (weight, QPA, price …) and sheet Model BOM (QPA of each model). Your own sheet works too if it has Part name and QPA / weight.'}</span>
+        <span className="text-fs-12 text-slate-600">{plan ? file : 'The format has your parts in it: sheet Parts (weight, QPA, price …) and sheet Model BOM (QPA of each model). Your own sheet works too if it has Part name and QPA / weight — and the BOM of a model as SAP gives it.'}</span>
       </div>
       {err && <div className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-900" data-testid="ccm-imp-err">{err}</div>}
       {plan && (<>
@@ -53,6 +54,7 @@ export default function CcmImport({ D, models, model = '', put, uid, onClose, se
           {[['', `All ${plan.parts.length}`], ...Object.entries(ST).filter(([k]) => cnt[k]).map(([k, [l]]) => [k, `${l} ${cnt[k]}`])].map(([k, l]) => <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)} data-testid={`ccm-imp-f-${k || 'all'}`} className={`${btn} h-8`} style={show === k ? { background: NAVY, color: '#fff', borderColor: NAVY } : { color: k ? ST[k][1] : NAVY, borderColor: '#CBD5E1' }}>{l}</button>)}
           {plan.boms.length > 0 && <span className="ml-2 text-fs-13 font-bold" style={{ color: NAVY }} data-testid="ccm-imp-boms">Parts of {plan.boms.length} model(s): {plan.boms.slice(0, 4).map((b) => `${b.name} (${b.rows.length})`).join(', ')}{plan.boms.length > 4 ? ' …' : ''}</span>}
         </div>
+        {sap && <div className="mt-2 rounded-lg border px-3 py-2 text-fs-13" style={{ borderColor: '#BFDBFE', background: '#EFF6FF', color: NAVY }} data-testid="ccm-imp-sap"><b>SAP BOM · {sap.models.map((m) => m.code).join(', ')}</b> — {sap.lines} parts{sap.alts ? `; ${sap.alts} alternate parts are only noted, not added` : ''}. SAP gives no weight or price: fill them after. The plastic is read from the part name / colour code — check it.</div>}
         {plan.miss.length > 0 && <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900" data-testid="ccm-imp-miss"><b>Models not in the Model master (left out):</b> {plan.miss.slice(0, 8).map((m) => m.name).join(', ')}{plan.miss.length > 8 ? ` +${plan.miss.length - 8}` : ''}</div>}
         <div className="mt-2 overflow-auto border border-slate-200" style={{ maxHeight: '46vh' }}><table className="w-full border-collapse text-fs-13" style={{ minWidth: 860 }}>
           <thead><tr>{['', 'Row', 'Status', 'Code', 'Part name', 'Weight g', 'QPA', 'Total weight g', 'What changes'].map((h, i) => <th key={i} className={`${th} ${i >= 5 && i <= 7 ? 'text-right' : ''}`} style={{ position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead>

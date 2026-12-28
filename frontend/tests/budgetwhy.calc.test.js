@@ -15,3 +15,10 @@ describe('why a department is over or under its budget (28-12-2026)', () => {
     expect(whyText('sunot', w.q)).toMatch(/^8 OT hours on Sundays/); expect(otSpan(v('P-P', 2.5))).toBe('17:30 – 20:00'); expect(otSpan(v('P-P'))).toBe('');
   });
 });
+
+import { attVsBudget, planAbsent } from '../src/utils/attendance';
+it('absent = plan − present of every working day, never the extra people of the roll (28-12-2026)', () => {
+  const day = (p, a) => ({ Unskilled: { p, mis: 0, a, off: 0, hrs: 0, ot: 0, wo: 0 } });
+  const R = attVsBudget({ dates: D, people: 9, placed: true, workDays: W, groups: { '@d1|': { dept: '@d1', sub: '', heads: 5, cats: { Unskilled: 5 }, days: { [D[0]]: day(3, 2), [D[2]]: day(1, 4) } } } }, { depts: [{ ...depts[0], name: 'X' }], hrs: 8 });
+  expect(R.rows[0].short).toEqual({ days: 1, pct: 25 }); expect(R.t.short.days).toBe(1); expect([planAbsent(61, 60), planAbsent(102, 103)]).toEqual([1, 0]);
+});

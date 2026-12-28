@@ -13,5 +13,5 @@ $ok('the whole check sheet is kept', $r['delay'] === 'Spare not available' && st
 $s = kpi_setup_clean(['masters' => ['pmchecks' => [['task' => 'Cleaning', 'scope' => 'Conveyor', 'point' => 'Belt clean'], ['task' => 'x']]]]);
 $ok('check points kept, a row without its point left out', count($s['masters']['pmchecks']) === 1, $s);
 $src = (string)file_get_contents(__DIR__ . '/../lib/auth.php'); preg_match('/const AUTH_RIGHTS.*?\n}\n/s', $src, $m); eval($m[0]);
-$ok('day by day: admin always, a login only when given', auth_user_rights(['role' => 'admin']) === ['peday'] && auth_user_rights(['role' => 'management']) === [] && auth_user_rights(['role' => 'management', 'rights' => ['peday', 'x']]) === ['peday'] && auth_user_rights(['role' => 'tv', 'rights' => ['peday']]) === []);
+$ok('day by day: admin always, a login only when given', auth_user_rights(['role' => 'admin']) === ['peday', 'mpstation'] && auth_user_rights(['role' => 'management']) === [] && auth_user_rights(['role' => 'management', 'rights' => ['peday', 'x']]) === ['peday'] && auth_user_rights(['role' => 'tv', 'rights' => ['peday']]) === []);
 echo $fail ? "FAILED $fail\n" : "all ok\n"; exit($fail ? 1 : 0);

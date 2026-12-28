@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { msForLogin } from '../src/utils/uiSettings';
-describe('Man / Station for every login (26-12-2026)', () => {
-  it('every management login; not KPI only / Budget only / CCM only', () => {
-    expect([undefined, [], ['daily', 'live'], ['mpstation'], ['budget', 'mpstation'], ['bdlive', 'rca']].map(msForLogin)).toEqual([true, true, true, true, true, true]);
-    expect([['kpionly', 'mpstation'], ['bdlive', 'budget', 'bdentry'], ['ccm']].map(msForLogin)).toEqual([false, false, false]);
+import { msForLogin, normalizeUi, withMs, mgmtPages } from '../src/utils/uiSettings';
+describe('Man / Station only for the logins it is given to (28-12-2026)', () => {
+  it('own page list with the page, or the right on the Management view', () => {
+    expect([[undefined, []], [[], undefined], [['daily', 'live'], ['mpstation']], [['kpionly', 'mpstation'], []], [['ccm'], []]].map((a) => msForLogin(...a))).toEqual([false, false, false, false, false]);
+    expect([[[], ['mpstation']], [['mpstation'], []], [['budget', 'mpstation'], []]].map((a) => msForLogin(...a))).toEqual([true, true, true]);
+    const has = (ids) => mgmtPages(withMs(normalizeUi({}), ids)).some((p) => p.id === 'mpstation'); expect([has([]), has(['mpstation'])]).toEqual([false, true]);
   });
 });

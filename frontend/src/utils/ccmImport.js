@@ -12,7 +12,7 @@ const key = (v) => txt(v).toLowerCase().replace(/\s+/g, ' ');
 export const numIn = (v) => { const s = txt(v); if (!s || s === '-' || s === '—') return null; const x = s.replace(/[₹,\s]/g, '').replace(/^(rs\.?|inr|usd|\$)/i, '').replace(/(%|kgs?|gms?|grams?|g|pcs|nos?\.?)$/i, ''); return x !== '' && Number.isFinite(Number(x)) ? Number(x) : NaN; };
 
 const COLS = [   // field, header — the first that matches wins, so the order matters
-  ['skip', /^sub-|^(cost|₹|used|share|change|diff\w*)\b|in set|a piece|compet.*total/],
+  ['alt', /^alternate/], ['skip', /^sub-|^(cost|₹|used|share|change|diff\w*)\b|in set|a piece|compet.*total/],
   // 28-12-2026: the competitor's columns before ours (both say weight / QPA / material)
   ['cWt', /compet.*(weight|\bwt\b)/], ['cQpa', /compet.*(qpa|qty)/], ['cMat', /compet.*material/], ['cSpec', /compet.*(spec|remark|note)/], ['skip', /compet/], ['spec', /\bspec/], ['total', /total.*(weight|wt)|(weight|wt).*(total|set|x qpa|× qpa)/],
   ['model', /model/], ['name', /part ?name|^name$|description|item name/], ['code', /part ?(code|no|number)|^code$|item ?code/], ['part', /^part$|^item$/], ['sap', /\bsap\b/],
@@ -34,7 +34,7 @@ export function headOf(rows) {
 }
 
 const NUMS = [['wt', 'Weight g'], ['qpa', 'QPA'], ['scrap', 'Scrap %'], ['price', 'Price'], ['loss', 'Loss %'], ['adder', 'Adder %'], ['proc', 'Process ₹'], ['smt', 'SMT ₹'], ['tht', 'THT ₹'], ['test', 'Test ₹'], ['cWt', 'Competitor weight g'], ['cQpa', 'Competitor QPA']];
-const TEXTS = [['spec', 'Our spec', 120], ['cMat', 'Competitor material', 40], ['cSpec', 'Competitor spec', 120]];
+const TEXTS = [['spec', 'Our spec', 120], ['cMat', 'Competitor material', 40], ['cSpec', 'Competitor spec', 120], ['alt', 'Alternate parts', 400]];
 const LABEL = { ...Object.fromEntries(NUMS), ...Object.fromEntries(TEXTS), code: 'Code', name: 'Name', kind: 'Type', mat: 'Material', grp: 'Group', cur: 'Currency', note: 'Note' };
 const r4 = (v) => Math.round(v * 10000) / 10000;
 
@@ -172,10 +172,10 @@ export function formatBook(XLSX, doc, models = []) {
   const v = (x) => (Number(x) ? Number(x) : '');
   const sheet = (aoa, w) => { const s = XLSX.utils.aoa_to_sheet(aoa); s['!cols'] = w.map((wch) => ({ wch })); s['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(0, aoa.length - 1), c: aoa[0].length - 1 } }) }; return s; };
   const wb = XLSX.utils.book_new();
-  const head = ['Part code', 'Part name', 'Type', 'Group', 'Material', 'Weight g', 'QPA', 'Total weight g', 'Scrap %', 'Price', 'Currency', 'Loss %', 'Adder %', 'Process ₹', 'SMT ₹', 'THT ₹', 'Test ₹', 'Note', 'Our spec', 'Competitor material', 'Competitor spec', 'Competitor weight g', 'Competitor QPA'];
+  const head = ['Part code', 'Part name', 'Type', 'Group', 'Material', 'Weight g', 'QPA', 'Total weight g', 'Scrap %', 'Price', 'Currency', 'Loss %', 'Adder %', 'Process ₹', 'SMT ₹', 'THT ₹', 'Test ₹', 'Note', 'Our spec', 'Competitor material', 'Competitor spec', 'Competitor weight g', 'Competitor QPA', 'Alternate parts'];
   const rows = (doc.parts || []).map((p, i) => [p.code || '', p.name, KINDS[p.kind] || '', grpOf(p), matName[p.mat] || '', p.kind === 'assy' ? '' : v(p.wt), qpaOf(p), p.kind === 'assy' ? '' : { t: 'n', f: `F${i + 2}*G${i + 2}`, v: (Number(p.wt) || 0) * qpaOf(p) },
-    v(p.scrap), v(p.price), p.kind === 'bop' ? p.cur || 'INR' : '', v(p.loss), v(p.adder), v(p.proc), v(p.smt), v(p.tht), v(p.test), p.note || '', p.spec || '', p.cMat || '', p.cSpec || '', v(p.cWt), v(p.cQpa)]);
-  XLSX.utils.book_append_sheet(wb, sheet([head, ...rows], [14, 32, 20, 18, 14, 10, 7, 14, 9, 10, 9, 8, 9, 10, 8, 8, 8, 28, 30, 18, 30, 18, 14]), 'Parts');
+    v(p.scrap), v(p.price), p.kind === 'bop' ? p.cur || 'INR' : '', v(p.loss), v(p.adder), v(p.proc), v(p.smt), v(p.tht), v(p.test), p.note || '', p.spec || '', p.cMat || '', p.cSpec || '', v(p.cWt), v(p.cQpa), p.alt || '']);
+  XLSX.utils.book_append_sheet(wb, sheet([head, ...rows], [14, 32, 20, 18, 14, 10, 7, 14, 9, 10, 9, 8, 9, 10, 8, 8, 8, 28, 30, 18, 30, 18, 14, 40]), 'Parts');
   const mrows = [];
   for (const m of models) for (const r of doc.boms?.[m.id]?.rows || []) { const p = by[r.part]; if (!p) continue; const k = mrows.length + 2; mrows.push([m.code || '', m.model, p.code || '', p.name, v(p.wt), r.qty, { t: 'n', f: `E${k}*F${k}`, v: (Number(p.wt) || 0) * r.qty }]); }
   XLSX.utils.book_append_sheet(wb, sheet([['Model code', 'Model', 'Part code', 'Part name', 'Weight g', 'QPA', 'Total weight g'], ...mrows], [20, 24, 14, 32, 10, 7, 14]), 'Model BOM');

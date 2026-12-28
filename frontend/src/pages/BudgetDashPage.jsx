@@ -183,7 +183,7 @@ export default function BudgetDashPage() {
     const wp = sum((r) => r.wp || 0), wa = sum((r) => r.wa || 0);
     const actualIn = sum((r) => r.actual, inB), budget = sum((r) => r.budget, inB);
     return { daily, cats, wd, people: sum((r) => r.heads), actual: sum((r) => r.actual), actualIn, budget, variance: actualIn - budget, wage: sum((r) => r.a.wage), otRs: sum((r) => r.a.otRs),
-      ot: sum((r) => r.a.ot), otBudget: sum((r) => r.otBudget, inB), avgP: sum((r) => r.avgP), planHc: sum((r) => r.planHc, inB), absPct: wp + wa ? (wa / (wp + wa)) * 100 : 0, absDays: sum((r) => r.a.a) };
+      ot: sum((r) => r.a.ot), otBudget: sum((r) => r.otBudget, inB), avgP: sum((r) => r.avgP), planHc: sum((r) => r.planHc, inB), absPct: inB.length ? (sum((r) => r.short.days, inB) / Math.max(1, sum((r) => r.planHc, inB) * wd)) * 100 : wp + wa ? (wa / (wp + wa)) * 100 : 0, absDays: inB.length ? sum((r) => r.short.days, inB) : wa };
   }, [R, rows]);
   // people of the picked rows (for the person Paretos and the top lists)
   const people = useMemo(() => {
@@ -221,7 +221,7 @@ export default function BudgetDashPage() {
         <Tile label={over ? 'Over budget' : 'Under budget'} value={`${sign(S.variance)}${lakh(Math.abs(S.variance))}`} sub={`${(used * 100).toFixed(1)}% of the budget used`} color={over ? RED : GREEN} bar={<Bar v={Math.min(used, 1.5)} max={1.5} color={over ? RED : GREEN} h={6} />} />
         <Tile label="Present a day / plan" value={`${f1(S.avgP)} / ${i0(S.planHc)}`} sub={`${i0(S.people)} people in the sheet`} color={S.avgP > S.planHc ? RED : NAVY} />
         <Tile label="OT hours / budget" value={`${i0(S.ot)} / ${i0(S.otBudget)}`} sub={S.wage + S.otRs ? `OT is ${((S.otRs / (S.wage + S.otRs)) * 100).toFixed(0)}% of the cost` : ''} color={S.ot > S.otBudget ? RED : GREEN} bar={<Bar v={S.ot} max={Math.max(S.ot, S.otBudget)} color={S.ot > S.otBudget ? RED : GREEN} h={6} />} />
-        <Tile label="Absent" value={`${S.absPct.toFixed(1)}%`} sub={`${f1(S.absDays)} man-days absent`} color={S.absPct > 10 ? AMBER : GREEN} />
+        <Tile label="Absent" value={`${S.absPct.toFixed(1)}%`} sub={`${f1(S.absDays)} man-days short of the plan`} color={S.absPct > 10 ? AMBER : GREEN} />
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -242,7 +242,7 @@ export default function BudgetDashPage() {
           <Pareto title="Over budget ₹ — by department" sub="departments over their budget · click a bar to open it" money color={RED} onPick={(d) => setPick([d.key])} items={rows.filter((r) => r.inBudget && r.variance > 0).map((r) => ({ key: r.key, name: clean(r.name), v: r.variance }))} />
           <Pareto title="Actual cost ₹ — by department" sub="wages + OT" money color={NAVY} onPick={(d) => setPick([d.key])} items={rows.map((r) => ({ key: r.key, name: clean(r.name), v: r.actual }))} />
           <Pareto title="OT hours — by department" sub="all days of the sheet" unit=" h" color="#7C3AED" onPick={(d) => setPick([d.key])} items={rows.map((r) => ({ key: r.key, name: clean(r.name), v: r.a.ot }))} />
-          <Pareto title="Absent man-days — by department" sub="A-A = 1, half day = ½" unit=" days" color={AMBER} onPick={(d) => setPick([d.key])} items={rows.map((r) => ({ key: r.key, name: clean(r.name), v: r.a.a }))} />
+          <Pareto title="Absent man-days — by department" sub="plan − present of every working day" unit=" days" color={AMBER} onPick={(d) => setPick([d.key])} items={rows.map((r) => ({ key: r.key, name: clean(r.name), v: r.short.days }))} />
         </div>
       ) : (
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 600px), 1fr))' }}>

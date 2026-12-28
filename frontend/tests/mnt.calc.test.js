@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { bdDays, bdPareto, mtMachines, pmAddAll } from '../src/utils/mnt';
-import { normalizeFolders, withMnt, MNT_ORDER, msForLogin, FOLDER_DEFAULT, normalizeUi, mgmtPages } from '../src/utils/uiSettings';
+import { normalizeFolders, withMnt, MNT_ORDER, msForLogin, FOLDER_DEFAULT, normalizeUi, mgmtPages, adminPages } from '../src/utils/uiSettings';
 const L = [{ date: '2026-12-01', line: '2', reason: 'Gun not working', down: 6, repair: 6, src: 'Loss entry' }, { date: '2026-12-02', line: '4', reason: 'Power cut', down: 4, repair: 4, src: 'Loss entry' }, { date: '2026-12-02', line: '2', reason: 'Gun not working', down: 10, repair: 7, src: 'Ticket', machine: 'M1' }];
 describe('the maintenance pages (28-12-2026)', () => {
   it('breakdown % = minutes ÷ available minutes, a day with none is 0 %', () => {
@@ -30,5 +30,12 @@ describe('the maintenance pages (28-12-2026)', () => {
     const ui = normalizeUi({}); const own = withMnt(['maint']);
     expect(mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }).map((p) => p.id).sort()).toEqual([...MNT_ORDER].sort());
     expect(mgmtPages(ui).some((p) => MNT_ORDER.includes(p.id))).toBe(false);   // nobody gets it by itself
+  });
+  it('admin: the dashboard shows with its pages even when the old Maintenance page was off', () => {
+    const ui = normalizeUi({ admin: { pages: [{ id: 'maint', on: false }, { id: 'live', on: true }] } }); const all = [...MNT_ORDER, 'live'].map((id) => ({ id }));
+    expect(ui.admin.pages.find((p) => p.id === 'maint').on).toBe(false);
+    expect(adminPages(ui, all, { id: 'setup' }).map((p) => p.id)).toContain('maint');
+    const off = { ...ui, admin: { ...ui.admin, pages: ui.admin.pages.map((p) => (MNT_ORDER.includes(p.id) ? { ...p, on: false } : p)) } };
+    expect(adminPages(off, all, { id: 'setup' }).map((p) => p.id)).toEqual(['live', 'setup']);
   });
 });

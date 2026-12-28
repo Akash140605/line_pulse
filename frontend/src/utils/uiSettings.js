@@ -477,6 +477,8 @@ export function mgmtPages(ui) {
 /** Admin sidebar: the chosen pages of the full list + Setup (always last, cannot be hidden). */
 export function adminPages(ui, all, setupPage) {
   const on = new Set(ui.admin.pages.filter((p) => p.on).map((p) => p.id));
+  // 28-12-2026: the old page Maintenance was switched off in the plant's Setup — as the Dashboard of the folder it comes with the folder's pages
+  if ([...MNT_SUBS].some((id) => on.has(id))) on.add('maint');
   const order = ui.admin.pages.map((p) => p.id);
   return [...all.filter((p) => on.has(p.id) && !RETIRED_PAGES.has(p.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)), setupPage];
 }

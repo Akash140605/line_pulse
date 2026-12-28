@@ -9,6 +9,7 @@ import CcmCompare from '../components/CcmCompare';
 import CcmSummary from '../components/CcmSummary';
 import CcmSaved, { CcmSaveCmp } from '../components/CcmSaved';
 import { isAlt, groupOf } from '../utils/ccmAlt';
+import { useCcm, setCcmTab, setCcmCost, ccmTabs } from '../utils/ccmTabs';
 import { cmpRows, loadCmp, clearComp, hasComp } from '../utils/ccmCmp';
 
 const Ccm3D = lazy(() => import('../components/Ccm3D'));   // 28-12-2026: the 3D machine — its drawing library loads only when the tab is opened
@@ -46,14 +47,12 @@ export default function CcmPage() {
   const [doc, setDoc] = useState(null);
   const [draft, setDraft] = useState(null);
   const [models, setModels] = useState([]);
-  const [tab, setTab] = useState(() => { try { return localStorage.getItem('ems.ccm.cost') === '1' ? 'cmp' : 'parts'; } catch { return 'parts'; } });
+  const { tab, cost } = useCcm(); const setTab = setCcmTab, setCost = setCcmCost;   // shared with the side menu
   const [aId, setAId] = useState('');
   const [bId, setBId] = useState('now');
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   // 28-12-2026 (plant: "cost ka bhi hide kar do"): the part list opens as ours vs competitor, without the cost columns
-  const [cost, setCost0] = useState(() => { try { return localStorage.getItem('ems.ccm.cost') === '1'; } catch { return false; } });
-  const setCost = (v) => { setCost0(v); try { localStorage.setItem('ems.ccm.cost', v ? '1' : '0'); } catch { /* storage blocked */ } };
   const [find, setFind] = useState('');   // the part the 3D machine sends to Parts
   const [nSaved, setNSaved] = useState(0); const [keep, setKeep] = useState(false);   // 28-12-2026: the kept comparisons · the popup that keeps one
   useEffect(() => { api.ccmCmps().then((j) => setNSaved((j.cmps || []).length)).catch(() => {}); }, []);
@@ -116,7 +115,7 @@ export default function CcmPage() {
       {/* 28-12-2026 (plant: "isko theek karo, rate abhi ruk jao"): without cost — the parts and the BOM of the models only; Show cost brings the ₹ back */}
       <section className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
         <div className="flex flex-wrap gap-1.5" role="tablist">
-          {[['parts', `Parts (${(D.parts || []).length})`], ['3d', '3D machine'], ['sum', 'Summary'], ['saved', `Saved comparisons${nSaved ? ` (${nSaved})` : ''}`], ...(cost ? [['model', 'Model cost'], ['cmp', 'Rate comparison'], ['rates', 'Rates']] : [['model', 'Model BOM']])].map(([k, l]) => (
+          {ccmTabs(cost).map(([k, l]) => [k, k === 'parts' ? `${l} (${(D.parts || []).length})` : k === 'saved' && nSaved ? `${l} (${nSaved})` : l]).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`ccm-t-${k}`}
               className={`${btn} ${tab === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l}</button>))}
         </div>
@@ -124,7 +123,7 @@ export default function CcmPage() {
           {cost && <><label className="inline-flex items-center gap-1 text-fs-12 font-bold text-slate-500">Compare<select value={aId} onChange={(e) => setAId(e.target.value)} className={`${inp} h-9`} data-testid="ccm-a"><option value="now">Now</option>{vers.map((v) => <option key={v.id} value={v.id}>{v.name} · {String(v.at).slice(0, 10)}</option>)}</select></label>
           <label className="inline-flex items-center gap-1 text-fs-12 font-bold text-slate-500">with<select value={bId} onChange={(e) => setBId(e.target.value)} className={`${inp} h-9`} data-testid="ccm-b"><option value="now">Now</option>{vers.map((v) => <option key={v.id} value={v.id}>{v.name} · {String(v.at).slice(0, 10)}</option>)}</select></label>
           <button type="button" onClick={keepVersion} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ccm-keep" title="Keep today's rates and part prices, to compare the next changes against"><History size={14} /> Keep rates as version</button></>}
-          <button type="button" onClick={() => { setCost(!cost); if (cost && (tab === 'cmp' || tab === 'rates')) setTab('parts'); }} aria-pressed={cost} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid={cost ? 'ccm-hidecost' : 'ccm-showcost'} title="Rates, prices, the cost of a model and the comparison">{cost ? <EyeOff size={14} /> : <Eye size={14} />} {cost ? 'Hide cost' : 'Show cost'}</button>
+          <button type="button" onClick={() => setCost(!cost)} aria-pressed={cost} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid={cost ? 'ccm-hidecost' : 'ccm-showcost'} title="Rates, prices, the cost of a model and the comparison">{cost ? <EyeOff size={14} /> : <Eye size={14} />} {cost ? 'Hide cost' : 'Show cost'}</button>
           {dirty && <><button type="button" onClick={() => setDraft(null)} className={`${btn} border-slate-300 bg-white text-slate-700`}>Discard</button>
             <button type="button" onClick={() => save()} disabled={busy} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: NAVY }} data-testid="ccm-save"><Save size={14} /> Save</button></>}
         </span>

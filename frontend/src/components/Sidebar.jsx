@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useCcm, setCcmTab, ccmTabs } from '../utils/ccmTabs';
 import { LiveBadge } from './LiveBanner';
 import useMediaQuery from '../hooks/useMediaQuery';
 import DixonLogo, { DixonMark } from './DixonLogo';
@@ -269,7 +270,12 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
     );
   };
   // the open page's parts, one level deeper on the tree (a click scrolls the page to that part)
-  const subs = (id) => (!collapsed && tree0 && page === id && SUBS[id] ? (
+  const ccm = useCcm();   // 28-12-2026 (plant: "iske side bar me bhi do tab"): the tabs of CCM in the menu
+  const subs = (id) => (id === 'ccm' && !collapsed && page === id ? (
+    <div className="lp-side-subs" role="group" aria-label="Tabs of CCM" data-testid="side-ccm">
+      {ccmTabs(ccm.cost).map(([k, l]) => { const on = ccm.tab === k; return <button key={k} type="button" className="lp-side-sub" aria-current={on ? 'true' : undefined} onClick={() => setCcmTab(k)} style={{ minHeight: 30, ...(on ? { background: '#DCE8F7', color: '#0F2554', fontWeight: 800, borderRadius: 8 } : null) }}>{l}</button>; })}
+    </div>
+  ) : !collapsed && tree0 && page === id && SUBS[id] ? (
     <div className="lp-side-subs" role="group" aria-label={`Parts of ${pages.find((p) => p.id === id)?.label || id}`}>
       {SUBS[id].map(([a, l]) => <button key={a} type="button" className="lp-side-sub" onClick={() => { try { window.dispatchEvent(new CustomEvent('ems:ov-part', { detail: a })); } catch { /* old browser */ } if (a === 'ov-trend') { if (page !== id) onChange(id); setTimeout(() => jump(a), 1200); setTimeout(() => jump(a), 3500); } else if (!jump(a)) { onChange(id); setTimeout(() => jump(a), 900); } }}>{l}</button>)}
     </div>

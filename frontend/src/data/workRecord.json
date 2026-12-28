@@ -5922,5 +5922,27 @@
     "t": "A part whose code starts with 3 is called Outsource (was Local) everywhere: Parts, filter, Summary, 3D machine, Excel and import; a code ending in I stays Import. The Source column is wider, its word is no longer cut"
    }
   ]
+ },
+ {
+  "id": "r701",
+  "at": "2026-12-28 17:45",
+  "rel": "r701",
+  "items": [
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "The tabs of CCM (Parts, 3D machine, Summary, Saved comparisons, Model BOM) are in the side menu too"
+   },
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "Faster filling: only our side, only the competitor or both; Enter / arrow keys go down a column; a column copied from Excel is pasted down; a click on a commodity shows its parts"
+   },
+   {
+    "k": "fix",
+    "a": "CCM",
+    "t": "Part names show whole on two lines, Weight and Spec readings are no longer cut; the mouse wheel no longer changes a number"
+   }
+  ]
  }
 ]

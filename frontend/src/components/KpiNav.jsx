@@ -12,7 +12,7 @@ export const KPI_AREAS = [
   ['kpiman', 'Manpower', Users], ['kpimnt', 'Maintenance', Wrench], ['kpisap', 'SAP / compliance', Database],
 ];
 export const KPI_SYSTEMS = [
-  ['maint', 'Maintenance dashboard', Wrench], ['mntsys', 'Maintenance system', Wrench], ['mpwsys', 'Manpower system', Users],
+  ['mpwsys', 'Manpower system', Users],
   ['mphub', 'Manpower', Users], ['mpstation', 'Man / Station', UserCheck], ['labourcost', 'Labour cost / unit', IndianRupee],   // 14-12-2026
 ];
 export const KPI_SETUPS = [['kpisetup', 'KPI setup', Settings2]];   // 18-12-2026: the escalation pages are their own folder

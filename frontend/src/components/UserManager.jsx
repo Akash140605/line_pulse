@@ -3,7 +3,7 @@ import MesDrawer from './MesDrawer';
 import { UserPlus, Search, ShieldCheck, ShieldAlert, X, KeyRound, Pencil, Trash2, Tv, User, Users, Building2, UserRound, History, Power, Briefcase } from 'lucide-react';
 import { api } from '../api';
 import { useAuth, linesText, PRESETS, LinePick, DeptInput, OleEditBox, PasswordForm } from './AuthGate';
-import { MGMT_CATALOG, RETIRED_PAGES, FOLDER_DEFAULT } from '../utils/uiSettings';
+import { MGMT_CATALOG, RETIRED_PAGES, FOLDER_DEFAULT, MNT_SUBS } from '../utils/uiSettings';
 import { fmtDateTime } from '../theme';
 import { matrixRoles } from '../utils/escalation';
 import { KPI_ONLY_PAGES, KPI_ONLY_FLAG } from '../utils/kpiCatalog';
@@ -46,7 +46,7 @@ function PagePick({ value, onChange }) {
   const own = value.length > 0;
   const flip = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
   const [q, setQ] = useState('');
-  const all = MGMT_CATALOG.filter((p) => !RETIRED_PAGES.has(p.id));
+  const all = MGMT_CATALOG.filter((p) => !RETIRED_PAGES.has(p.id) && !MNT_SUBS.has(p.id));   // 28-12-2026: one tick “Maintenance” = its 6 pages
   const groups = (() => {
     const used = new Set();
     const g = FOLDER_DEFAULT.map((f) => ({ name: f.name, pages: f.ids.map((id) => all.find((p) => p.id === id)).filter((p) => p && !used.has(p.id) && used.add(p.id)) })).filter((x) => x.pages.length);

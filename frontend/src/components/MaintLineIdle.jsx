@@ -21,7 +21,7 @@ const p2 = (n) => String(n).padStart(2, '0');
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
 const OPEN_DAYS = 60;
 
-export default function MaintLineIdle() {
+export default function MaintLineIdle({ period = null, pickLine = null }) {   // 28-12-2026: period / line of the page it stands on — then without its own filters
   const today = serverToday();
   const ALL = useOleLines();
   const [per, setPer] = useState('month');
@@ -35,6 +35,8 @@ export default function MaintLineIdle() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  useEffect(() => { if (period) { setFrom(period.start); setTo(period.end); } }, [period?.start, period?.end]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (pickLine) setLine(String(pickLine)); }, [pickLine]);
   const pick = (k) => {
     setPer(k);
     if (k === 'today') { setFrom(today); setTo(today); }
@@ -116,19 +118,21 @@ export default function MaintLineIdle() {
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          {!period && <>
           {[['today', 'Today'], ['yday', 'Yesterday'], ['week', 'Last 7 days'], ['month', 'This month']].map(([k, l]) => <button key={k} type="button" className={chip(per === k)} aria-pressed={per === k} onClick={() => pick(k)} data-testid={`mnt-li-${k}`}>{l}</button>)}
           <label className="ml-1 inline-flex items-center gap-1 text-fs-13">From <input type="date" className="h-8 rounded-md border border-slate-300 px-2" value={from} max={today} onChange={(e) => { if (e.target.value) { setFrom(e.target.value); setPer('range'); if (e.target.value > to) setTo(e.target.value); } }} data-testid="mnt-li-from" /></label>
           <label className="inline-flex items-center gap-1 text-fs-13">To <input type="date" className="h-8 rounded-md border border-slate-300 px-2" value={to} max={today} onChange={(e) => { if (e.target.value) { setTo(e.target.value); setPer('range'); if (e.target.value < from) setFrom(e.target.value); } }} data-testid="mnt-li-to" /></label>
+          </>}
           <select className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={stat} onChange={(e) => setStat(e.target.value)} aria-label="Status"><option value="all">Solved and not solved</option><option value="open">Not solved only</option><option value="done">Solved only</option></select>
         </div>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {!pickLine && <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {byLine.map((o) => (
             <button key={o.line} type="button" onClick={() => setLine(line === o.line ? 'all' : o.line)} aria-pressed={line === o.line} data-testid={`mnt-li-line-${o.line}`}
               className={`rounded-lg border p-2 text-left hover:bg-slate-50 ${line === o.line ? 'border-dixon-navy ring-2 ring-[#1F3864]/20' : 'border-slate-200'}`}>
               <div className="flex items-baseline justify-between"><b className="text-fs-15">Line {o.line}</b><span className={`font-mono text-fs-15 font-extrabold ${o.min ? 'text-red-700' : 'text-emerald-700'}`}>{o.min ? dur(o.min) : '0 min'}</span></div>
               <div className="text-fs-12 text-slate-600">{o.n ? `${o.n} ${o.n === 1 ? 'entry' : 'entries'}${o.open ? ` · ${o.open} not solved` : ' · all solved'} · top: ${o.top}` : 'no maintenance stop written'}</div>
             </button>))}
-        </div>
+        </div>}
         <div className="mt-2 overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 420 }}>
           <table className="w-full border-collapse text-fs-13" aria-label="Line breakdown entries"><Head />
             <tbody>

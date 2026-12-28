@@ -90,6 +90,12 @@ export const MGMT_CATALOG = [
   { id: 'station', label: 'Station scan', icon: ScanLine, color: 'text-sky-300', kind: 'main', about: 'The page of an MES station PC (touch monitor + scanner): generate QR, scan parts, marry, test OK / NG, rework, labels, packing, andon call.' },
   { id: 'trace', label: 'Traceability search', icon: Search, color: 'text-sky-300', kind: 'main', about: 'Any QR or serial → the machine, its Tub / Base / CT / CP, every part, test, NG, rework and label with time and operator.' },
   { id: 'maint', label: 'Maintenance', icon: Wrench, color: 'text-amber-300', kind: 'main', about: 'One page for the maintenance team: KPI dashboard (breakdown %, reasons, MTBF, MTTR, PM %, spares) + breakdown tickets, PM due / done, spare stock, and their own masters (machines, PM plan, critical spares). Give it with “fill entries”.' },
+  // 28-12-2026: the pages of the menu folder Maintenance — they come with the one tick “Maintenance” (MNT_ORDER)
+  { id: 'mntbd', label: 'Breakdown % & reasons', icon: Wrench, color: 'text-sky-300', kind: 'main', about: 'Breakdown % day by day and line by line, the Pareto of the reasons the lines wrote (Loss entry, department Maintenance) and every breakdown: solved or not solved.' },
+  { id: 'mntrep', label: 'Tickets · MTBF · MTTR', icon: Wrench, color: 'text-sky-300', kind: 'main', about: 'MTBF and MTTR of every line and machine, and the breakdown tickets: raise, attend, running again.' },
+  { id: 'mntpm', label: 'Preventive maintenance', icon: Wrench, color: 'text-sky-300', kind: 'main', about: 'PM %: what is due today and overdue from the PM plan, checklist, done.' },
+  { id: 'mntsp', label: 'Spare parts', icon: Wrench, color: 'text-sky-300', kind: 'main', about: 'Stock of the critical spares, In / Out / Count, below the minimum.' },
+  { id: 'mntms', label: 'Machines & lists', icon: Wrench, color: 'text-sky-300', kind: 'main', about: 'The machines, the PM plan and the critical spares the maintenance KPIs are made from.' },
   { id: 'mntsys', label: 'Maintenance system', icon: Wrench, color: 'text-sky-300', kind: 'main', about: 'Breakdown tickets (raise, attend, close — also from a station andon call), PM due / overdue with checklist, spare stock In / Out with minimum alert. Feeds the Maintenance KPIs.' },
   { id: 'escdash', label: 'Breakdown escalation', icon: Siren, color: 'text-sky-300', kind: 'main', about: 'Every open breakdown of your lines: down time, escalation level reached, who is told and who is next; closed breakdowns with the highest level reached.' },
   { id: 'escsetup', label: 'Escalation matrix', icon: Siren, color: 'text-amber-300', kind: 'main', about: 'The escalation chart: levels, who is told at each level and after how long for each breakdown type, line by line (view; only the admin changes it).' },   // 21-12-2026: own page for a login
@@ -128,7 +134,7 @@ export const RETIRED_PAGES = new Set(['rejan', 'rejection', 'mpkpi', 'capatrack'
 export const MGMT_DEFAULT_ON = ['abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'dash', 'overview', 'live', 'summary', 'hourly', 'control', 'targets', 'losses', 'ole', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'perfday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'qdash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'rwkdash', 'rcadash', 'capadash', 'kpidash', 'custprod', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live2'];
 /** 24-11-2026: the review pages of management, switched on once for a Setup saved before (mgmtV < 2) — mirrors UI_MGMT_REVIEW in ui.php */
 export const MGMT_REVIEW = ['dash', 'overview', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'qdash', 'rwkdash', 'rcadash', 'capadash', 'kpidash', 'custprod', 'lossan', 'rejan', 'rwkan', 'quality', 'entrydash', 'reports', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour'];
-export const ADMIN_IDS = ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry', 'ccm', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'mntsap', 'hvir', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'perfday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'capadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
+export const ADMIN_IDS = ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry', 'ccm', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mntbd', 'mntrep', 'mntpm', 'mntsp', 'mntms', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'trlive', 'station', 'trace', 'trsetup', 'overview', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'mntsap', 'hvir', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'oledrill', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'perfday', 'capatrack', 'capaverify', 'entrydash', 'lossan', 'rejan', 'rwkan', 'quality', 'master', 'linetargets', 'targetcheck', 'ai', 'targets', 'methodplan', 'analysis', 'distribution', 'pareto', 'models', 'explorer', 'trends', 'control', 'stdcycle', 'hourly', 'rejection', 'lqentry', 'kpidash', 'rcadash', 'capadash', 'rwkdash', 'kpientry', 'reports', 'repcmp', 'formulas', 'serials', 'custprod', 'qdash', 'universe', 'capa', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'firsthour', 'live', 'live2', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'];
 export const KPI_LIST = [
   ['produced', 'Produced'], ['plan', 'Plan so far'], ['achievement', 'Achievement %'], ['short', 'Short qty'], ['lost', 'Lost time'], ['running', 'Lines running / ₹ loss'],
 ];
@@ -255,7 +261,9 @@ export const FOLDER_DEFAULT = [
   { name: 'Availability', ids: ['adash', 'olea', 'idleday', 'lossan', 'losses'] },
   { name: 'Performance', ids: ['pdash', 'olep', 'perfday', 'ctmodel', 'hourly', 'analysis', 'distribution', 'stdcycle', 'control', 'trends'] },
   { name: 'Quality', ids: ['qdash', 'oleq', 'rca', 'capadash', 'capaday', 'capatrack', 'capamonth', 'fpaaudit', 'capaverify', 'capa', 'rcadash', 'rwkdash', 'rejan', 'rwkan', 'quality', 'rejection'] },
-  { name: 'KPI', ids: ['kpiall', 'kpidash', 'maint', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'mntsys', 'kpisetup'] },
+  { name: 'KPI', ids: ['kpiall', 'kpidash', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup'] },
+  // 28-12-2026 (plant: "maintenance ke liye ek main aur sub bnao"): the maintenance pages in their own folder
+  { name: 'Maintenance', ids: ['maint', 'mntbd', 'mntrep', 'mntpm', 'mntsp', 'mntms', 'mntsys'] },
   // 18-12-2026 (plant: "escalation ko alag page banao"): the breakdown escalation pages in their own folder
   { name: 'Escalation', ids: ['escdash', 'escsetup'] },
   // 15-12-2026 (plant: "manpower ka ek main bana kar usme manpower se related daal do"): the manpower pages in their own folder
@@ -278,6 +286,11 @@ const MP_FOLDER = ['mphub', 'otpage', 'abspage', 'mpkpi', 'mpstation', 'labourco
 /** 26-12-2026: the budget pages in the order of the work — the sheet comes in, the figures, the MIS, the people, the plan, the rules */
 export const BD_ORDER = ['bdentry', 'bddash', 'bdlive', 'bdmis', 'bdpeople', 'bdrevs', 'budget', 'bdmodel', 'bdrules'];
 const BD_FOLDER = BD_ORDER;
+/** 28-12-2026: the pages of the menu folder Maintenance; a login ticked “Maintenance” gets all of them, one with the older “Maintenance system” its three parts */
+export const MNT_ORDER = ['maint', 'mntbd', 'mntrep', 'mntpm', 'mntsp', 'mntms'];
+export const MNT_SUBS = new Set(MNT_ORDER.slice(1));   // not ticked one by one
+export const withMnt = (ids) => (ids && (ids.includes('maint') || ids.includes('mntsys')) ? [...new Set(ids.flatMap((id) => (id === 'maint' ? MNT_ORDER : id === 'mntsys' ? ['mntrep', 'mntpm', 'mntsp'] : [id])))] : ids);
+const MNT_FOLDER = [...MNT_ORDER, 'mntsys'];
 const ENTRY_IDS = ['daily', 'lqentry', 'oleentry', 'qentry', 'qverify', 'kpientry', 'entrydash'];
 export function normalizeFolders(list, v = 3) {
   let src = Array.isArray(list) && list.length ? list : FOLDER_DEFAULT;
@@ -320,6 +333,12 @@ export function normalizeFolders(list, v = 3) {
       src = out0;
     }
   }
+  // 28-12-2026 (once, folders saved before): the maintenance pages move into a new folder "Maintenance" after the KPI folder
+  if (src !== FOLDER_DEFAULT && src.length < 16 && !src.some((f) => String(f?.name || '').trim().toLowerCase() === 'maintenance')) {
+    const rest = src.map((f) => ({ ...f, ids: (Array.isArray(f?.ids) ? f.ids : []).filter((id) => !MNT_FOLDER.includes(id)) }));
+    const k = rest.findIndex((f) => String(f?.name || '').trim().toLowerCase() === 'kpi');
+    src = k >= 0 ? [...rest.slice(0, k + 1), { name: 'Maintenance', ids: [...MNT_FOLDER] }, ...rest.slice(k + 1)] : [...rest, { name: 'Maintenance', ids: [...MNT_FOLDER] }];
+  }
   const seen = new Set(), names = new Set(), out = [];
   for (const [i, f] of src.slice(0, 16).entries()) {
     let name = text(f?.name, 24, `Folder ${i + 1}`);   // a name left empty: "Folder N" (the folder and its pages stay)
@@ -338,7 +357,7 @@ export function normalizeFolders(list, v = 3) {
     const std = FOLDER_DEFAULT.find((f) => f.ids.includes(id))?.name;
     let f = out.find((x) => x.name === std);
     // 05-12-2026: the KPI pages get their own folder "KPI" in folders saved before it existed (when there is room)
-    if (!f && (std === 'CCM' || std === 'KPI' || std === 'Traceability' || std === 'Manpower' || std === 'Budget' || std === 'Escalation' || std === 'Admin') && out.length < 16) { f = { name: std, ids: [] }; out.push(f); }   // 08-12-2026: Traceability too
+    if (!f && (std === 'CCM' || std === 'KPI' || std === 'Traceability' || std === 'Manpower' || std === 'Budget' || std === 'Escalation' || std === 'Maintenance' || std === 'Admin') && out.length < 16) { f = { name: std, ids: [] }; out.push(f); }   // 08-12-2026: Traceability too
     // 17-12-2026: a new page goes beside its neighbours of the standard folder (Daily CAPA dashboard before Daily CAPA)
     const tgt = f || last;
     const sf = FOLDER_DEFAULT.find((x) => x.name === std);
@@ -442,7 +461,7 @@ export function normalizeEntry(e) {
  * 26-12-2026 (plant: "sare ID ko access de do man station ka"): every management / line login gets the page Man / Station —
  * not the ones made for one job only (KPI only, Budget only, CCM only). The server has the same rule (lib/kpi.php kpi_ms_login).
  */
-const MS_ONE_JOB = new Set(['ccm', 'bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry']);
+const MS_ONE_JOB = new Set(['ccm', 'bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'budget', 'bdentry', ...MNT_ORDER, 'mntsys']);   // 28-12-2026: a maintenance login sees only Maintenance
 export function msForLogin(pages) {
   if (!pages?.length) return true;
   if (pages.includes('kpionly')) return false;

@@ -5639,5 +5639,27 @@
     "t": "Loss entry: the hour target is the hour plan of Plant Efficiency / HPR"
    }
   ]
+ },
+ {
+  "id": "r687",
+  "at": "2026-12-28 10:00",
+  "rel": "r687",
+  "items": [
+   {
+    "k": "new",
+    "a": "Maintenance & manpower",
+    "t": "Maintenance in its own menu folder with 6 pages: Dashboard (the 6 KPIs), Breakdown % & reasons (day by day, line by line, Excel), Tickets · MTBF · MTTR, Preventive maintenance, Spare parts, Machines & lists"
+   },
+   {
+    "k": "new",
+    "a": "Login & users",
+    "t": "One tick Maintenance (or the ready login Maintenance only) gives a login all maintenance pages and nothing else"
+   },
+   {
+    "k": "new",
+    "a": "Maintenance & manpower",
+    "t": "PM plan for many machines in one go"
+   }
+  ]
  }
 ]

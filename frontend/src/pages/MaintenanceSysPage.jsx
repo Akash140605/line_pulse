@@ -18,6 +18,7 @@ import { matrixFor, escState, ESC_DEFAULT_TYPES, LEVEL_COLORS } from '../utils/e
  * Masters (machines, PM plan, critical spares) are in KPI setup.
  */
 const hm = () => { const d = serverNow(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : '—');
 const day = (s) => Math.floor(Date.parse(`${s}T00:00:00Z`) / 86400000);
 const inp = 'h-10 rounded-lg border border-slate-300 bg-white px-2 text-fs-14';
 const btn = 'inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-fs-14 font-bold text-white disabled:opacity-40';
@@ -120,7 +121,7 @@ export default function MaintenanceSysPage({ tab: fixedTab = null }) {   // 11-1
               <label className="flex flex-col text-fs-13 font-bold text-slate-700">Problem<input className={inp} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="e.g. conveyor motor trip" /></label>
               <label className="flex flex-col text-fs-13 font-bold text-slate-700">Stopped at<input type="time" className={inp} value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} /></label>
               <label className="flex flex-col text-fs-13 font-bold text-slate-700">Line<select className={inp} value={form.line} onChange={(e) => setForm({ ...form, line: e.target.value })}>{LINE_IDS.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></label>
-              {!machines.length && <p className="text-fs-13 text-amber-800 sm:col-span-4">No machine list yet — KPI setup → Machines / equipment.</p>}
+              {!machines.length && <p className="text-fs-13 text-amber-800 sm:col-span-4">No machine list yet — add it on Maintenance → Machines & lists.</p>}
               <div className="flex gap-2 sm:col-span-4">
                 <button type="button" disabled={busy || !form.machine || !form.reason.trim() || !form.start} className={`${btn} bg-red-600`} onClick={async () => { if (await save('bdopen', { date: today, line: Number(form.line), machine: form.machine, btype: form.btype || '', station: form.station || '', reason: form.reason, start: form.start, raisedBy: me?.display || '', andon: form.andon || '' }, 'Ticket raised.')) setForm(null); }}>Raise ticket</button>
                 <button type="button" className="h-10 rounded-lg border border-slate-300 px-3 font-bold text-slate-700" onClick={() => setForm(null)}>Cancel</button>
@@ -138,7 +139,7 @@ export default function MaintenanceSysPage({ tab: fixedTab = null }) {   // 11-1
                   {t.btype && <span className="rounded px-1.5 text-fs-12 font-extrabold text-white" style={{ background: bTypes.find((x) => x.code === t.btype)?.color || '#475569' }}>{t.btype}</span>}
                   <b>{t.machine}</b><span>Line {t.line}{t.station ? ` · ${t.station}` : ''}</span>
                   {esc && mins != null && (() => { const st = escState(matrixFor(esc, t.line), t.btype || bTypes[0]?.code, mins); return st.level ? <span className="rounded px-1.5 text-fs-12 font-extrabold text-white" style={{ background: LEVEL_COLORS[Math.min(9, st.level - 1)] }}>Escalated L{st.level}</span> : null; })()}<span className="text-slate-700">{t.reason}</span>
-                  <span className="text-slate-600">down since {t.start}{mins != null ? ` (${mins} min)` : ` (${t.date})`}{t.attend ? ` · attended ${t.attend}${t.by2 ? ` by ${t.by2}` : ''}` : ''}</span>
+                  <span className="text-slate-600">down since {t.start}{mins != null ? ` (${mins} min)` : ` (${dmy(t.date)})`}{t.attend ? ` · attended ${t.attend}${t.by2 ? ` by ${t.by2}` : ''}` : ''}</span>
                   {canFill && (
                     <span className="ml-auto flex gap-2">
                       {!t.attend && <button type="button" disabled={busy} className={`${btn} h-9 bg-slate-700`} onClick={() => save('bdopen', { ...t, attend: hm(), by2: me?.display || '' }, 'Attended.')}><Play size={14} aria-hidden /> Attend</button>}
@@ -159,11 +160,11 @@ export default function MaintenanceSysPage({ tab: fixedTab = null }) {   // 11-1
 
       {recs && tab === 'pm' && (
         <section className="rounded-xl border border-slate-200 bg-white p-3">
-          {!plan.length && <p className="text-fs-14 text-amber-800">No PM plan yet — KPI setup → PM plan (machine, task, every n days, first due).</p>}
+          {!plan.length && <p className="text-fs-14 text-amber-800">No PM plan yet — add it on Maintenance → Machines & lists (machine, task, every how many days, first due).</p>}
           <table className="w-full text-fs-13"><thead><tr className="text-left text-slate-500"><th className="py-1">Machine</th><th>Task</th><th>Every</th><th>Last done</th><th>Next due</th><th>Status</th><th /></tr></thead>
             <tbody>{pmList.map((p, i) => (
               <tr key={i} className={`border-t border-slate-100 ${p.late ? 'bg-red-50' : p.due ? 'bg-amber-50' : ''}`}>
-                <td className="py-1.5 font-semibold">{p.machine}</td><td>{p.task}</td><td>{p.freqDays} d</td><td>{p.last || '—'}</td><td>{p.next}</td>
+                <td className="py-1.5 font-semibold">{p.machine}</td><td>{p.task}</td><td>{p.freqDays} d</td><td>{dmy(p.last)}</td><td>{dmy(p.next)}</td>
                 <td className={`font-bold ${p.late ? 'text-red-700' : p.due ? 'text-amber-700' : 'text-emerald-700'}`}>{p.late ? `Overdue ${p.late} d` : p.due ? 'Due today' : 'OK'}</td>
                 <td className="text-right">{canFill && p.due && (form?.pm === i ? (
                   <span className="flex flex-wrap items-center justify-end gap-2">
@@ -176,14 +177,14 @@ export default function MaintenanceSysPage({ tab: fixedTab = null }) {   // 11-1
 
       {recs && tab === 'sp' && (
         <section className="rounded-xl border border-slate-200 bg-white p-3">
-          {!spares.length && <p className="text-fs-14 text-amber-800">No critical spares list yet — KPI setup → Critical spares (code, name, minimum stock).</p>}
+          {!spares.length && <p className="text-fs-14 text-amber-800">No critical spares list yet — add it on Maintenance → Machines & lists (code, name, minimum stock).</p>}
           <table className="w-full text-fs-13"><thead><tr className="text-left text-slate-500"><th className="py-1">Code</th><th>Spare</th><th>Machine</th><th className="text-right">Min</th><th className="text-right">Stock</th><th>Counted</th><th /></tr></thead>
             <tbody>{spares.map((s) => {
               const st = stock.get(s.code); const isLow = st && st.stock <= Number(s.min);
               return (
                 <tr key={s.code} className={`border-t border-slate-100 ${isLow ? 'bg-red-50' : ''}`}>
                   <td className="py-1.5 font-semibold">{s.code}</td><td>{s.name}</td><td>{s.machine || '—'}</td><td className="text-right">{s.min} {s.uom || ''}</td>
-                  <td className={`text-right font-bold ${isLow ? 'text-red-700' : ''}`}>{st ? st.stock : '—'}{isLow ? ' · reorder' : ''}</td><td>{st?.date || 'never'}</td>
+                  <td className={`text-right font-bold ${isLow ? 'text-red-700' : ''}`}>{st ? st.stock : '—'}{isLow ? ' · reorder' : ''}</td><td>{st?.date ? dmy(st.date) : 'never'}</td>
                   <td className="text-right">{canFill && (form?.sp === s.code ? (
                     <span className="flex items-center justify-end gap-2">
                       <select className={`${inp} h-9`} value={form.move} onChange={(e) => setForm({ ...form, move: e.target.value })}>{['In', 'Out', 'Count'].map((x) => <option key={x}>{x}</option>)}</select>

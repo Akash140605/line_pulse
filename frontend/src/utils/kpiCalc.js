@@ -424,11 +424,11 @@ export function computeKpis(X) {
   const plans = (X.masters.pmplan || []).filter((p) => !mLine[p.machine] || X.ids.includes(mLine[p.machine]));
   const due = plans.reduce((s, p) => s + pmDue(p.from, p.freqDays, X.start, X.end), 0);
   const done = R.pm.filter((r) => r.status === 'Done').length;
-  o.pm = { value: due > 0 ? Math.min(100, pct(done, due)) : null, detail: due > 0 ? `${done} done of ${due} due · ${Math.max(0, due - done)} overdue` : 'No PM plan (KPI setup → PM plan)', overdue: Math.max(0, due - done) };
+  o.pm = { value: due > 0 ? Math.min(100, pct(done, due)) : null, detail: due > 0 ? `${done} done of ${due} due · ${Math.max(0, due - done)} overdue` : 'PM plan is empty — add it on Maintenance → Machines & lists', overdue: Math.max(0, due - done) };
   const last = new Map();
   for (const r of [...X.allSpares].sort((a, b) => `${a.date}${a.at || ''}`.localeCompare(`${b.date}${b.at || ''}`))) last.set(r.part, num(r.stock));
   const low = (X.masters.spareparts || []).filter((s) => last.has(s.code) && last.get(s.code) <= num(s.min));
-  o.spares = { value: (X.masters.spareparts || []).length ? low.length : null, detail: (X.masters.spareparts || []).length ? `${low.length} of ${(X.masters.spareparts || []).length} critical spares at or below minimum` : 'No critical spares list (KPI setup)', top: low.map((s) => ({ name: `${s.code} ${s.name}`, qty: last.get(s.code) })) };
+  o.spares = { value: (X.masters.spareparts || []).length ? low.length : null, detail: (X.masters.spareparts || []).length ? `${low.length} of ${(X.masters.spareparts || []).length} critical spares at or below minimum` : 'Critical spares list is empty — add it on Maintenance → Machines & lists', top: low.map((s) => ({ name: `${s.code} ${s.name}`, qty: last.get(s.code) })) };
   // SAP
   const ord = R.sapord;
   const oq = sum(ord, 'qty');

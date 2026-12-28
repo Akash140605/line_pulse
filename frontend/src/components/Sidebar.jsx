@@ -4,8 +4,8 @@ import useMediaQuery from '../hooks/useMediaQuery';
 import DixonLogo, { DixonMark } from './DixonLogo';
 import CommandPalette from './CommandPalette';
 import { KPI_INSIDE } from './KpiNav';
-import { FOLDER_DEFAULT, RETIRED_PAGES, BD_ORDER } from '../utils/uiSettings';
-import { Pin, Check, BadgeIndianRupee, IndianRupee, UserCheck, GraduationCap, History, NotebookPen, Smartphone, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon, UserX, Clock3 } from 'lucide-react';
+import { FOLDER_DEFAULT, RETIRED_PAGES, BD_ORDER, MNT_ORDER } from '../utils/uiSettings';
+import { CalendarCheck2, Package, Pin, Check, BadgeIndianRupee, IndianRupee, UserCheck, GraduationCap, History, NotebookPen, Smartphone, UserCog, Radio, Box, Barcode, Building2, LayoutDashboard, Gauge, Clock, ShieldAlert, Boxes, BarChart3, ListOrdered, TrendingUp, Sigma, ChevronsLeft, ChevronsRight, ChevronDown, ChevronRight, Folder, FolderOpen, Search, LineChart, Timer, Filter, Sparkles, Target, ClipboardList, Settings2, ClipboardCheck, Crosshair, Wrench, LayoutGrid, ShieldCheck, CalendarDays, Database, FileSpreadsheet, Sunrise, PackageX, RotateCcw, CalendarRange, BadgeCheck, ListChecks, Layers , CalendarClock, GitCompare, Menu, X, Users, ScanLine, Activity, Siren, Scale, CalendarCheck, MapPinned, Zap, Map as MapIcon, UserX, Clock3 } from 'lucide-react';
 import { notePage, forgetPage } from '../utils/backNav';
 import { revealTabsSoon } from '../utils/appShell';
 import { tabsFor, tabNames, toggleTab, pushRecent, loadTabs, saveTabs, loadRecent, saveRecent, TAB_MAX } from '../utils/phoneTabs';
@@ -36,7 +36,13 @@ export const PAGES = [
   { id: 'kpimnt', label: 'KPI · Maintenance', icon: Wrench, color: 'text-sky-300' },
   { id: 'kpisap', label: 'KPI · SAP / compliance', icon: Database, color: 'text-sky-300' },
   { id: 'kpisetup', label: 'KPI setup', icon: Settings2, color: 'text-amber-300' },
-  { id: 'maint', label: 'Maintenance', icon: Wrench, color: 'text-amber-300' },   // 11-12-2026: KPIs + breakdowns, PM, spares, masters
+  { id: 'maint', label: 'Maintenance', icon: LayoutDashboard, color: 'text-amber-300' },   // 11-12-2026: KPIs + breakdowns, PM, spares, masters
+  // 28-12-2026: folder Maintenance — the dashboard and its pages
+  { id: 'mntbd', label: 'Breakdown % & reasons', icon: Siren, color: 'text-sky-300' },
+  { id: 'mntrep', label: 'Tickets · MTBF · MTTR', icon: Wrench, color: 'text-sky-300' },
+  { id: 'mntpm', label: 'Preventive maintenance', icon: CalendarCheck2, color: 'text-sky-300' },
+  { id: 'mntsp', label: 'Spare parts', icon: Package, color: 'text-sky-300' },
+  { id: 'mntms', label: 'Machines & lists', icon: Settings2, color: 'text-sky-300' },
   { id: 'mntsys', label: 'Maintenance system', icon: Wrench, color: 'text-sky-300' },
   { id: 'escdash', label: 'Breakdown escalation', icon: Siren, color: 'text-sky-300' },   // 09-12-2026
   { id: 'escsetup', label: 'Escalation matrix', icon: Siren, color: 'text-amber-300' },
@@ -143,7 +149,7 @@ const groupOf = (id) => FOLDERS.find((f) => f.ids.includes(id))?.name || 'More';
 // 24-12-2026 (plant: "jese dashboard upar hain to download krne pr bhi dashboard ki row upar aaye"): after the live pages the
 // dashboards lead their folder (side menu and the access Excel alike)
 export const DASH_IDS = new Set(['dash', 'adash', 'pdash', 'qdash', 'capadash', 'rcadash', 'rwkdash', 'kpidash', 'bddash', 'escdash', 'entrydash', 'ole']);
-const liveRank = (id) => BD_ORDER.includes(id) ? 0 : (id === 'live' ? 0 : id === 'live2' ? 1 : DASH_IDS.has(id) ? 2 : 3);
+const liveRank = (id) => BD_ORDER.includes(id) || MNT_ORDER.includes(id) ? 0 : (id === 'live' ? 0 : id === 'live2' ? 1 : DASH_IDS.has(id) ? 2 : 3);
 const gi = (id) => { const k = FOLDERS.findIndex((f) => f.ids.includes(id)); return k < 0 ? FOLDERS.length : k; };
 const fi = (id) => { const b = BD_ORDER.indexOf(id); if (b >= 0) return b; const f = FOLDERS.find((x) => x.ids.includes(id)); const k = f ? f.ids.indexOf(id) : -1; return k < 0 ? 999 : k; };   // place inside its folder
 
@@ -153,7 +159,7 @@ const SIDE_NAME = { adash: ['Availability dashboard', 'Dashboard'], pdash: ['Per
     // 05-12-2026: in the KPI folder the area alone
     kpiprod: ['KPI · Production', 'Production'], kpiline: ['KPI · Line performance', 'Line performance'], kpiqual: ['KPI · Quality', 'Quality'], kpitest: ['KPI · Testing & traceability', 'Testing & traceability'],
     trsup: ['Supervisor desk', 'Supervisor desk'], trlive: ['Live line (traceability)', 'Live line'], trace: ['Traceability search', 'Search'], trsetup: ['Traceability setup', 'Setup'],
-    kpiman: ['KPI · Manpower', 'Manpower'], kpimnt: ['KPI · Maintenance', 'Maintenance'], kpisap: ['KPI · SAP / compliance', 'SAP / compliance'] };
+    maint: ['Maintenance', 'Dashboard'], kpiman: ['KPI · Manpower', 'Manpower'], kpimnt: ['KPI · Maintenance', 'Maintenance'], kpisap: ['KPI · SAP / compliance', 'SAP / compliance'] };
 const inFolderName = (id, label) => { const x = SIDE_NAME[id]; return x && String(label).toLowerCase() === x[0].toLowerCase() ? x[1] : label; };
 /** the name a page carries in the side menu: short inside its folder, "Assembly Line 1, 2, 3 & 4 / 1 & 2" for the live pages */
 export const sideName = (id, label) => (/^live lines\s*\[(\d+)\]$/i.test(String(label).trim()) ? `Assembly Line ${/\[2\]/.test(label) ? '1 & 2' : '1, 2, 3 & 4'}` : inFolderName(id, label));
@@ -201,9 +207,10 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
   // every login: the pages folder by folder (the folder order of the admin), the saved order kept inside a folder
   // 14-12-2026 (plant: "KPI ke saare tab hata kar single tab"): the KPI pages live inside KPI Overview (KpiNav) — not in the menu
   const kpiTab = pagesIn.some((p) => p.id === 'kpiall');
+  const oldMnt = pagesIn.some((p) => p.id === 'mntrep');   // 28-12-2026: “Maintenance system” = the pages Tickets, PM and Spare parts now
   // 24-12-2026 (plant: "admin or management dono ek jese hi sb me same trh se aaye"): inside a folder the order of Setup → Menu
   // folders — the same for every login (a page not in the folder list keeps its place after them)
-  const pages = pagesIn.filter((p) => !RETIRED_PAGES.has(p.id) && !(kpiTab && KPI_INSIDE.has(p.id))).map((p, i) => [p, i]).sort((x, y) => gi(x[0].id) - gi(y[0].id) || liveRank(x[0].id) - liveRank(y[0].id) || fi(x[0].id) - fi(y[0].id) || x[1] - y[1]).map(([p]) => p);
+  const pages = pagesIn.filter((p) => !RETIRED_PAGES.has(p.id) && !(oldMnt && p.id === 'mntsys') && !(kpiTab && KPI_INSIDE.has(p.id))).map((p, i) => [p, i]).sort((x, y) => gi(x[0].id) - gi(y[0].id) || liveRank(x[0].id) - liveRank(y[0].id) || fi(x[0].id) - fi(y[0].id) || x[1] - y[1]).map(([p]) => p);
   const runs = pages.map((p) => groupOf(p.id)).filter((g, i, a) => i === 0 || a[i - 1] !== g);
   const grouped = pages.length > 7 && new Set(runs).size === runs.length;
   const bg = { background: 'rgb(var(--sidebar))' };   // sidebar colour of Setup → Theme (phones' bottom bar)

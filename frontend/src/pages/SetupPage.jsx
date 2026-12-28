@@ -21,7 +21,7 @@ import { THEME_PRESETS } from '../utils/themeEngine';
 import { previewTheme } from '../utils/themeEngine';
 import { PAGES, SETUP_PAGE, sideName } from '../components/Sidebar';
 import useUiSettings from '../hooks/useUiSettings';
-import { MGMT_CATALOG, KPI_LIST, normalizeUi, mgmtPages, OLE_DEFAULT, FOLDER_IDS, FOLDER_DEFAULT, RETIRED_PAGES } from '../utils/uiSettings';
+import { MGMT_CATALOG, KPI_LIST, normalizeUi, mgmtPages, OLE_DEFAULT, FOLDER_IDS, FOLDER_DEFAULT, RETIRED_PAGES, MNT_SUBS } from '../utils/uiSettings';
 
 /**
  * Setup (admin only): the logins (Users & logins — saved at once), what the management logins and the admin see,
@@ -513,7 +513,7 @@ export default function SetupPage() {
           <Card title="Management pages">
             <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
               {mp.map((p, i) => {
-                if (RETIRED_PAGES.has(p.id)) return null;
+                if (RETIRED_PAGES.has(p.id) || MNT_SUBS.has(p.id)) return null;
                 const c = MGMT_CATALOG.find((x) => x.id === p.id); const Icon = c.icon;
                 return (
                   <div key={p.id} className={`flex flex-wrap items-center gap-3 px-3 py-2.5 ${p.on ? '' : 'bg-slate-50'}`}>

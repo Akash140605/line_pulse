@@ -175,6 +175,16 @@ function Figures({ page, rec }) {
   </>);
 }
 
+/** spares at the minimum and PM due today or late, on the pages under the dashboard */
+function Alerts({ rec, setup, today, page }) {
+  const ms = setup?.masters || {}; const low = useMemo(() => (rec ? lowSpares(ms.spareparts, spareStock(rec.spares || [])) : []), [rec, ms]); const pm = useMemo(() => (rec ? pmStatus(ms.pmplan || [], rec.pm || [], today).filter((p) => p.due) : []), [rec, ms, today]);
+  const late = pm.filter((p) => p.late > 0); if (!low.length && !pm.length) return null; const nm = (c) => (ms.machines || []).find((m) => m.code === c)?.name || c;
+  const Row = ({ id, tone, head, items, more }) => <button type="button" onClick={() => open(id)} disabled={page === id} data-testid={`mnt-alert-${id}`} className="flex min-w-0 flex-1 items-start gap-2 rounded-xl border-2 px-3 py-2 text-left" style={{ borderColor: tone[0], background: tone[1], color: tone[2], minWidth: 300 }}><AlertTriangle size={18} aria-hidden style={{ flexShrink: 0, marginTop: 1 }} /><span className="min-w-0"><b className="text-fs-14">{head}</b><span className="block text-fs-13">{items.join(' · ')}{more > 0 ? ` · +${more} more` : ''}</span></span></button>;
+  return <div className="flex flex-wrap gap-2" role="alert">
+    {low.length > 0 && <Row id="mntsp" tone={['#DC2626', '#FEF2F2', '#991B1B']} head={`${low.length} spare part${low.length > 1 ? 's' : ''} at or below the minimum — order now`} items={low.slice(0, 4).map((s) => `${s.name}: ${s.stock} left (min ${s.min}${s.uom ? ` ${s.uom}` : ''})`)} more={low.length - 4} />}
+    {pm.length > 0 && <Row id="mntpm" tone={late.length ? ['#DC2626', '#FEF2F2', '#991B1B'] : ['#F59E0B', '#FFFBEB', '#92400E']} head={`${pm.length} PM to do${late.length ? ` — ${late.length} late` : ' today'}`} items={pm.slice(0, 3).map((p) => `${nm(p.machine)}: ${p.task}${p.late ? ` (${p.late} d late)` : ''}`)} more={pm.length - 3} />}
+  </div>;
+}
 export default function MaintenancePage({ page = 'maint' }) {
   const today = serverToday(); const K = useKpiSetup(); const [rec, setRec] = useState(null);
   useEffect(() => { let on = true; const f = () => api.kpiRecs(['bdopen', 'pm', 'spares'], addDays(today, -400), today).then((j) => on && setRec(j?.rows || {})).catch(() => on && setRec((r) => r || {})); f(); const t = setInterval(f, 60_000); window.addEventListener('ems:mnt', f); return () => { on = false; clearInterval(t); window.removeEventListener('ems:mnt', f); }; }, [today]);

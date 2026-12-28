@@ -3,7 +3,9 @@ import { CalendarDays, Download, FileUp, Grid3x3, Building2, Save, Undo2, Search
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
 import { deptCalc } from '../utils/budget';
-import { parseMuster, unpackPersons, planAbsent } from '../utils/attendance';
+import { parseMuster, unpackPersons, planAbsent, partialOf } from '../utils/attendance';
+import { PartialNote } from './BudgetHead';
+import { CheckBar } from './DeptFlow';
 import { misPersons } from '../utils/mis';
 import useMis from './useMis';
 import { hrRates, rulesPersons } from '../utils/shiftRules';
@@ -32,7 +34,7 @@ const wd = (d) => WD[new Date(`${d}T00:00:00`).getDay()];
 const daysOfMonth = (m, upto) => { const out = []; const [y, mo] = m.split('-').map(Number); const last = new Date(y, mo, 0).getDate(); for (let i = 1; i <= last; i += 1) { const d = `${m}-${String(i).padStart(2, '0')}`; if (!upto || d <= upto) out.push(d); } return out; };
 const METRIC = { total: ['Total ₹', nf0], ot: ['OT hours', nf1], normal: ['Normal hours', nf1], pres: ['Present', nf0] };
 
-export default function AttRegister({ people: master, depts, name, onSavePeople, onDate }) {
+export default function AttRegister({ people: master, depts, name, onSavePeople, checks = {} }) {
   const today = serverToday();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [months, setMonths] = useState([]);
@@ -54,7 +56,6 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
   const fileRef = useRef(null);
   const kindRef = useRef('day');
 
-  useEffect(() => { onDate?.(date); }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api.budgetAttMonths().then((j) => { const ms = j?.months || []; setMonths(ms); }).catch(() => {}); }, []);
   const load = (m) => api.budgetAttP(m).then((j) => unpackPersons(j.rows, j.dates)).catch(() => []);
   useEffect(() => {
@@ -108,10 +109,17 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
   const dayList = daysOfMonth(month, today.slice(0, 7) === month ? today : null);
   const dataDays = useMemo(() => [...new Set(persons.flatMap((p) => Object.keys(p.x || {})))].filter((d) => d.slice(0, 7) === month).sort(), [persons, month]);
 
+  // 28-12-2026: a day uploaded before the people went home (no OUT punches) — shown, never compared with the budget
+  const partial = useMemo(() => partialOf(persons).filter((x) => x.date.slice(0, 7) === month), [persons, month]);
+  const half = (d) => partial.some((x) => x.date === d); const hf = half(date);
+  const fullDays = useMemo(() => dataDays.filter((d) => !partial.some((x) => x.date === d)), [dataDays, partial]);
   const costP = useMemo(() => (mis ? misPersons(persons, { month, people, mis }) : persons), [persons, people, mis, month]);   // ₹ as HR's MIS
   const ruled = mis ? costP : rulesPersons(persons, rules);
   const DR = useMemo(() => (date ? dayRegister(costP, date, people, rateFor, { all }) : null), [costP, date, people, plan, all, rules]); // eslint-disable-line react-hooks/exhaustive-deps
-  const MD = useMemo(() => (view === 'dept' ? monthByDept(ruled, dataDays, people, rateFor) : null), [view, persons, dataDays, people, plan, rules, mis]); // eslint-disable-line react-hooks/exhaustive-deps
+  const MD = useMemo(() => (view === 'dept' ? monthByDept(ruled, fullDays, people, rateFor) : null), [view, persons, dataDays, people, plan, rules, mis]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [showChk, setShowChk] = useState(false);
+  const chkDone = depts.filter((d) => checks[`${date}|${d.id}`]).length, chkNote = depts.filter((d) => checks[`${date}|${d.id}`]?.note).length;
+  const stepTo = (k) => { const i = dayList.indexOf(date); return i < 0 ? null : dayList[i + k] || null; }; const step = (k) => { const d = stepTo(k); if (d) setDate(d); };
   const qq = q.trim().toLowerCase();
   const match = (code, nmv) => !qq || String(code).toLowerCase().includes(qq) || String(nmv || '').toLowerCase().includes(qq);
   const dayRows = (DR?.rows || []).filter((r) => (!fd || (r.bd || '-') === fd) && match(r.code, r.name)
@@ -177,27 +185,47 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayDepts.map(([bd, o]) => ({ Department: nm(bd), Plan: workDay ? planOf[bd]?.q ?? '' : '', 'On roll': o.n, Present: o.pres, 'Absent (plan − present)': abOf(bd, o), 'Absent on roll': o.abs, Off: o.off, 'Paid days': o.pay, 'Normal h': +o.normal.toFixed(1), 'OT h': +o.ot.toFixed(1), 'OT people': o.otP, 'Wage ₹': Math.round(o.wage), 'OT ₹': Math.round(o.otRs), 'Total ₹': Math.round(o.total), 'Budget ₹': workDay && planOf[bd]?.rs != null ? Math.round(planOf[bd].rs) : '' }))), `Departments ${dmy(date).slice(0, 5)}`);
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayRows.map((r) => ({ PAYCODE: r.code, Name: r.name, Department: nm(r.bd), Category: r.cat, Shift: r.v?.[0] || '', In: r.v?.[1] || '', Out: r.v?.[2] || '', Worked: r.v?.[3] || '', Status: r.st, 'Normal h': r.normal, 'OT h': r.ot, 'Wage ₹': Math.round(r.wage), 'OT ₹': Math.round(r.otRs), 'Total ₹': Math.round(r.total) }))), `Register ${dmy(date).slice(0, 5)}`);
     }
-    const M = MD || monthByDept(ruled, dataDays, people, rateFor);
+    const M = MD || monthByDept(ruled, fullDays, people, rateFor);
     const [, fmt] = METRIC[metric];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([...M.depts.entries()].sort((a, b) => ix(a[0]) - ix(b[0])).map(([bd, o]) => ({ Department: nm(bd), ...Object.fromEntries(dataDays.map((d) => [d.slice(8), Number(String(fmt(o.days[d]?.[metric] || 0)).replace(/,/g, ''))])), Total: Number(String(fmt(o.t[metric])).replace(/,/g, '')) }))), `Dept by day (${METRIC[metric][0].replace(/[^\w ]/g, '').trim()})`);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(persons.map((p) => ({ PAYCODE: p.c, Name: p.n, Department: nm(people[p.c]?.bd), ...Object.fromEntries(dataDays.map((d) => { const v = p.x?.[d]; return [d.slice(8), v ? `${ST_SHORT[v[4]] || v[4]}${Number(v[5]) ? `+${v[5]}` : ''}` : '']; })) }))), 'Month grid');
     XLSX.writeFile(wb, `Attendance register ${month}.xlsx`);
   };
 
-  const Tile = ({ l, v, tone }) => <div className="rounded-lg border border-slate-200 px-3 py-2"><div className="text-fs-11 font-bold uppercase text-slate-500">{l}</div><div className="font-mono text-fs-20 font-extrabold" style={{ color: tone || NAVY }}>{v}</div></div>;
+  const Tile = ({ l, v, tone, s }) => <div className="rounded-lg border border-slate-200 px-3 py-2"><div className="text-fs-12 font-bold text-slate-500">{l}</div><div className="font-mono text-fs-20 font-extrabold" style={{ color: tone || NAVY, whiteSpace: 'nowrap' }}>{v}</div>{s && <div className="text-fs-11 text-slate-500">{s}</div>}</div>;
   const rs = (v) => (noRs ? '—' : nf0(v));
 
   return (
     <div className="flex flex-col gap-3" data-testid="ar">
       <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} data-testid="ar-file" />
-      <section className={`${card} flex flex-wrap items-end gap-2`}>
-        <div className="mr-auto"><b className="text-fs-15" style={{ color: NAVY }}>Attendance register</b>
-          <div className="text-fs-12 text-slate-500" style={{ textTransform: 'none' }}>Upload the attendance sheet, correct a day by hand — normal hours, OT and the cost of every department follow.</div></div>
-        <label className="text-fs-11 font-bold uppercase text-slate-500">Month<select value={month} onChange={(e) => pickMonth(e.target.value)} className={`${inp} block`} data-testid="ar-month">{[...new Set([month, today.slice(0, 7), ...months])].sort().reverse().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select></label>
-        <button type="button" onClick={() => upload('day')} className={`${btn} border-transparent text-white`} style={{ background: NAVY }} data-testid="ar-up-day"><FileUp size={14} /> Upload day sheet</button>
-        <button type="button" onClick={() => upload('month')} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ar-up-month"><FileUp size={14} /> Upload month sheet</button>
-        <button type="button" onClick={excel} disabled={!persons.length} data-lp-xl="keep" className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800 disabled:opacity-50`} data-testid="ar-xl"><Download size={14} /> Export</button>
+      {/* 28-12-2026 (plant: "isko aur sahi karo"): one bar — the view, the day, the upload — and one line that says how the sheet stands */}
+      <section className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap gap-1" role="tablist">
+            {[['day', <CalendarDays size={14} key="i" />, 'Day register'], ['grid', <Grid3x3 size={14} key="i" />, 'Month grid'], ['dept', <Building2 size={14} key="i" />, 'Department × day']].map(([k, ic, l]) => (
+              <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} data-testid={`ar-v-${k}`}
+                className={`${btn} ${view === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{ic}{l}</button>))}
+          </div>
+          <select value={month} onChange={(e) => pickMonth(e.target.value)} className={inp} aria-label="Month" data-testid="ar-month">{[...new Set([month, today.slice(0, 7), ...months])].sort().reverse().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select>
+          {view === 'day' && persons.length > 0 && <span className="inline-flex items-center gap-1">
+            <button type="button" onClick={() => step(-1)} disabled={!stepTo(-1)} className={`${btn} border-slate-300 bg-white px-2 text-slate-700 disabled:opacity-40`} aria-label="Day before" data-testid="ar-prev">‹</button>
+            <select value={date} onChange={(e) => setDate(e.target.value)} className={`${inp} font-bold`} aria-label="Day" data-testid="ar-date">{dayList.slice().reverse().map((d) => <option key={d} value={d}>{dmy(d)} {wd(d)}{dataDays.includes(d) ? (half(d) ? ' — not complete' : '') : ' — no sheet'}</option>)}</select>
+            <button type="button" onClick={() => step(1)} disabled={!stepTo(1)} className={`${btn} border-slate-300 bg-white px-2 text-slate-700 disabled:opacity-40`} aria-label="Next day" data-testid="ar-next">›</button></span>}
+          <span className="ml-auto flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => upload('day')} className={`${btn} border-transparent text-white`} style={{ background: NAVY }} data-testid="ar-up-day"><FileUp size={14} /> Upload day sheet</button>
+            <button type="button" onClick={() => upload('month')} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ar-up-month"><FileUp size={14} /> Upload month sheet</button>
+            <button type="button" onClick={excel} disabled={!persons.length} data-lp-xl="keep" className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800 disabled:opacity-50`} data-testid="ar-xl"><Download size={14} /> Export</button>
+          </span>
+        </div>
+        {persons.length > 0 && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 px-1 pt-1.5 text-fs-13 text-slate-600" data-testid="ar-steps">
+          <span>Sheet <b style={{ color: NAVY }}>{dataDays.length} days · {persons.length} people</b>{dataDays.length ? ` · last ${dmy(dataDays[dataDays.length - 1])}` : ''}</span>
+          {nOpen ? <button type="button" onClick={() => setShowMap(true)} className="font-bold text-amber-700 underline">{nOpen} people without a department</button> : <span className="inline-flex items-center gap-1"><CheckCircle2 size={14} className="text-emerald-600" /> all in a department</span>}
+          {draft && <b className="text-amber-700">changes not saved</b>}
+          {view === 'day' && date && <button type="button" onClick={() => setShowChk((v) => !v)} aria-expanded={showChk} className="inline-flex items-center gap-1 font-bold" style={{ color: chkNote ? '#B91C1C' : NAVY }} data-testid="ar-chk">{showChk ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Checked by the departments: {chkDone} of {depts.length}{chkNote ? ` · ${chkNote} wrong` : ''}</button>}
+        </div>}
       </section>
+      {showChk && view === 'day' && <CheckBar date={date} depts={depts} checks={checks} />}
+      <PartialNote days={view === 'day' ? partial.filter((x) => x.date === date) : partial} here />
 
       {msg && <div className={`rounded-lg border px-3 py-2 text-fs-13 font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-900'}`} data-testid="ar-msg">{msg.text}</div>}
       {noRs && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900">₹ figures need a login with Budget vs actual (the budget rates) — hours and attendance are shown.</div>}
@@ -214,20 +242,6 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
         </div>
       )}
 
-
-      {persons.length > 0 && (
-        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }} data-testid="ar-steps">
-          {[
-            [1, 'Attendance sheet', `${dataDays.length} day${dataDays.length === 1 ? '' : 's'} · ${persons.length} people${dataDays.length ? ` · last ${dmy(dataDays[dataDays.length - 1]).slice(0, 5)}` : ''}`, true, null],
-            [2, 'Departments', nOpen ? `${nOpen} people still to place` : `all placed${AP.auto.length ? ` · ${AP.auto.length} from the sheet` : ''}`, !nOpen, () => setShowMap(true)],
-            [3, 'Check the day & save', draft ? 'changes not saved' : 'saved', !draft, () => setView('day')],
-          ].map(([k, t, d, ok, go]) => (
-            <button key={k} type="button" onClick={go || undefined} className="flex items-center gap-3 border bg-white px-3 py-2 text-left" style={{ borderColor: ok ? '#BBF7D0' : '#FCD34D', background: ok ? '#F0FDF4' : '#FFFBEB', cursor: go ? 'pointer' : 'default' }}>
-              <span className="grid h-8 w-8 shrink-0 place-items-center font-extrabold text-white" style={{ background: ok ? '#16A34A' : '#D97706' }}>{ok ? <CheckCircle2 size={16} /> : k}</span>
-              <span><b className="block text-fs-14" style={{ color: NAVY }}>{t}</b><span className="text-fs-12 text-slate-600" style={{ textTransform: 'none' }}>{d}</span></span>
-            </button>))}
-        </div>
-      )}
 
       {persons.length > 0 && (AP.open.length > 0 || AP.auto.length > 0) && showMap && (
         <section className={`${card} lp-nopill`} style={{ borderColor: nOpen ? '#FCD34D' : '#BBF7D0' }} data-testid="ar-map">
@@ -291,30 +305,23 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
         <button type="button" onClick={() => setShowMap(true)} className={`${btn} self-start border-amber-300 bg-amber-50 text-amber-900`}><MapPin size={14} /> Department mapping{nOpen ? ` · ${nOpen} to place` : ''}</button>
       )}
 
-      <div className="flex flex-wrap gap-1" role="tablist">
-        {[['day', <CalendarDays size={14} key="i" />, 'Day register'], ['grid', <Grid3x3 size={14} key="i" />, 'Month grid'], ['dept', <Building2 size={14} key="i" />, 'Department × day']].map(([k, ic, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} data-testid={`ar-v-${k}`}
-            className={`${btn} h-8 ${view === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{ic}{l}</button>))}
-      </div>
-
       {saved && !persons.length && !draft && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-fs-13 text-amber-900">No attendance kept for {month} yet. <b>Upload month sheet</b> for the month so far, or <b>Upload day sheet</b> every day — the days add up.</div>
       )}
 
       {view === 'day' && persons.length > 0 && DR && (<>
         <section className={card}>
-          <div className="mb-2 flex flex-wrap items-end gap-2">
-            <label className="text-fs-11 font-bold uppercase text-slate-500">Day<select value={date} onChange={(e) => setDate(e.target.value)} className={`${inp} block`} data-testid="ar-date">
-              {dayList.slice().reverse().map((d) => <option key={d} value={d}>{dmy(d)} {wd(d)}{dataDays.includes(d) ? '' : ' — no sheet'}</option>)}</select></label>
-            <div className="text-fs-12 text-slate-500">Normal hours = paid day × {SHIFT_HRS} h · paid day: P 1, ½ day ½, punch missing 1 · ₹ = {mis ? "as HR's MIS" : "the HR rate of the person's cadre (Shift & wage rules)"}, in the department of that day</div>
-          </div>
-          <div className="mb-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
-            <Tile l="Plan people" v={workDay ? nf0(PT.q) : '—'} /><Tile l="Present" v={nf0(DR.T.pres)} tone="#166534" /><Tile l="Present vs plan" v={workDay ? gap(DR.T.pres - PT.q) : '—'} tone={DR.T.pres > PT.q ? '#7C3AED' : '#B45309'} /><Tile l="Absent (plan − present)" v={workDay ? nf0(abT) : '—'} tone="#991B1B" /><Tile l="On roll (in the sheet)" v={nf0(DR.T.n)} />
-            <Tile l="OT h / plan" v={`${nf0(DR.T.ot)}${workDay && plan ? ` / ${nf0(PT.ot)}` : ''}`} tone={workDay && plan && DR.T.ot > PT.ot ? '#B91C1C' : '#B45309'} /><Tile l="Cost ₹" v={rs(DR.T.total)} /><Tile l="Budget of the day ₹" v={workDay && plan ? rs(PT.rs) : '—'} /><Tile l="Over / under ₹" v={workDay && plan ? gap(DR.T.total - PT.rs) : '—'} tone={DR.T.total > PT.rs ? '#B91C1C' : '#15803D'} />
+          <div className="mb-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 165px), 1fr))' }} data-testid="ar-tiles">
+            <Tile l="Present / plan" v={workDay ? `${nf0(DR.T.pres)} / ${nf0(PT.q)}` : nf0(DR.T.pres)} tone="#166534" s={workDay ? `${gap(DR.T.pres - PT.q)} against the plan` : 'Sunday / holiday: no plan'} />
+            <Tile l="Absent" v={workDay ? nf0(abT) : '—'} tone="#991B1B" s="plan − present, department by department" />
+            <Tile l="On roll" v={nf0(DR.T.n)} s={`${nf0(DR.T.abs)} not in · ${nf0(DR.T.off)} weekly off`} />
+            <Tile l="OT hours / plan" v={hf ? '—' : `${nf0(DR.T.ot)}${workDay && plan ? ` / ${nf0(PT.ot)}` : ''}`} tone={workDay && plan && DR.T.ot > PT.ot ? '#B91C1C' : '#166534'} s={hf ? 'OUT punches missing' : `${nf0(DR.T.otP)} people on OT`} />
+            <Tile l={hf ? 'Wages so far ₹' : 'Cost ₹'} v={rs(DR.T.total)} s={hf ? 'without OT' : `wages ${rs(DR.T.wage)} · OT ${rs(DR.T.otRs)}`} />
+            <Tile l="Over / under the budget ₹" v={workDay && plan && !hf ? gap(DR.T.total - PT.rs) : '—'} tone={DR.T.total > PT.rs ? '#B91C1C' : '#15803D'} s={workDay && plan ? `budget of the day ${rs(PT.rs)}` : 'no budget on this day'} />
           </div>
           <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13" data-testid="ar-day-dept">
             <thead><tr>{[['Department', ''], ['Plan', 'People of the budget plan'], ['In list', 'People of the department in the people list'], ['On roll', 'Marked in the attendance sheet on this day'], ['Present', 'Came: P, half day, punch missing'], ['vs plan', 'Present − plan'], ['Absent', 'Plan − present (0 when the plan is full)'], ['Off', 'Weekly off'], ['Normal h', ''], ['OT h', ''], ['OT plan', ''], ['Wage ₹', ''], ['OT ₹', ''], ['Total ₹', ''], ['Budget ₹', 'Budget of one working day'], ['Over / under ₹', '']].map(([h, tip], i) => <th key={h} title={tip} className={`${th} ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
-            <tbody>{[...dayDepts, ['=', DR.T]].map(([bd, o]) => { const all1 = bd === '='; const p = all1 ? PT : planOf[bd]; const w = workDay && p; const dv = w ? o.pres - p.q : null; const dr = w && plan ? o.total - p.rs : null; const N = 'px-2 py-1.5 text-right font-mono'; return (
+            <tbody>{[...dayDepts, ['=', DR.T]].map(([bd, o]) => { const all1 = bd === '='; const p = all1 ? PT : planOf[bd]; const w = workDay && p; const dv = w ? o.pres - p.q : null; const dr = w && plan && !hf ? o.total - p.rs : null; const N = 'px-2 py-1.5 text-right font-mono'; return (
               <tr key={bd || '-'} onClick={() => !all1 && setFd(fd === (bd || '-') ? '' : (bd || '-'))} style={{ cursor: all1 ? 'default' : 'pointer', background: all1 ? '#E8EEF7' : fd === (bd || '-') ? '#EEF2FF' : undefined }} className={`border-b border-slate-100 ${all1 ? 'font-extrabold' : 'hover:bg-slate-50'} ${bd ? '' : 'text-red-700'}`}>
                 <td className="lp-nopill px-2 py-1.5 font-semibold">{all1 ? 'Total' : nm(bd)}</td>
                 <td className={N}>{w ? nf0(p.q) : '—'}</td><td className={`${N} text-slate-500`}>{all1 ? nf0(Object.values(inList).reduce((a, v) => a + v, 0)) : nf0(inList[bd])}</td><td className={N}>{nf0(o.n)}</td><td className={`${N} font-bold`} style={{ color: '#166534' }}>{nf0(o.pres)}</td>
@@ -325,7 +332,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
                 <td className={`${N} font-extrabold`} style={{ color: dr == null ? '#94A3B8' : dr > 0 ? '#B91C1C' : '#15803D' }}>{dr == null ? '—' : gap(dr)}</td>
               </tr>); })}
             </tbody>
-          </table><div className="mt-1 text-fs-11 text-slate-500">Plan = budget plan of a working day · On roll = marked in the sheet that day · Present = came (punch missing counts) · Absent = plan − present · a Sunday / holiday has no plan. Click a department to see its people below.</div></div>
+          </table><div className="mt-1 text-fs-11 text-slate-500">Plan = budget plan of a working day · On roll = marked in the sheet that day · Present = came (punch missing counts) · Absent = plan − present · a Sunday / holiday has no plan. Click a department to see its people below. Normal hours = paid day × {SHIFT_HRS} h (½ day ½, punch missing 1) · ₹ = {mis ? "as HR's MIS" : "the HR rate of the person's cadre (Shift & wage rules)"}.</div></div>
         </section>
 
         <section className={card}>
@@ -406,15 +413,15 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
           {(() => { const fmt = metric === 'total' || metric === 'pres' ? (v) => (metric === 'total' && noRs ? '—' : nf0(v)) : nf1; return (
             <div className="overflow-auto" style={{ maxHeight: '65vh' }}><table className="border-collapse text-fs-12" data-testid="ar-dept">
               <thead><tr><th className={th} style={{ position: 'sticky', left: 0, top: 0, zIndex: 3 }}>Department</th>
-                {dataDays.map((d) => <th key={d} data-off={wd(d) === 'Sun' ? '' : undefined} className={`${th} text-right`} style={{ position: 'sticky', top: 0, zIndex: 2, color: wd(d) === 'Sun' ? '#991B1B' : undefined }}>{d.slice(8)}</th>)}
+                {fullDays.map((d) => <th key={d} data-off={wd(d) === 'Sun' ? '' : undefined} className={`${th} text-right`} style={{ position: 'sticky', top: 0, zIndex: 2, color: wd(d) === 'Sun' ? '#991B1B' : undefined }}>{d.slice(8)}</th>)}
                 <th className={`${th} text-right`} style={{ position: 'sticky', top: 0, zIndex: 2 }}>Month</th></tr></thead>
               <tbody>{[...MD.depts.entries()].sort((a, b) => ix(a[0]) - ix(b[0])).map(([bd, o]) => (
                 <tr key={bd || '-'} className={`border-b border-slate-100 hover:bg-slate-50 ${bd ? '' : 'text-red-700'}`}>
                   <td className="lp-nopill whitespace-nowrap bg-white px-2 py-1 font-semibold" style={{ position: 'sticky', left: 0, zIndex: 1 }}>{nm(bd)}</td>
-                  {dataDays.map((d) => <td key={d} onClick={() => { setDate(d); setFd(bd || '-'); setView('day'); }} className="cursor-pointer px-2 py-1 text-right font-mono">{o.days[d] ? fmt(o.days[d][metric]) : ''}</td>)}
+                  {fullDays.map((d) => <td key={d} onClick={() => { setDate(d); setFd(bd || '-'); setView('day'); }} className="cursor-pointer px-2 py-1 text-right font-mono">{o.days[d] ? fmt(o.days[d][metric]) : ''}</td>)}
                   <td className="px-2 py-1 text-right font-mono font-extrabold">{fmt(o.t[metric])}</td></tr>))}
                 <tr className="font-extrabold" style={{ background: '#F8FAFC' }}><td className="px-2 py-1" style={{ position: 'sticky', left: 0, background: '#F8FAFC' }}>Total</td>
-                  {dataDays.map((d) => <td key={d} className="px-2 py-1 text-right font-mono">{fmt(MD.days[d]?.[metric] || 0)}</td>)}<td className="px-2 py-1 text-right font-mono">{fmt(MD.T[metric])}</td></tr>
+                  {fullDays.map((d) => <td key={d} className="px-2 py-1 text-right font-mono">{fmt(MD.days[d]?.[metric] || 0)}</td>)}<td className="px-2 py-1 text-right font-mono">{fmt(MD.T[metric])}</td></tr>
               </tbody>
             </table><div className="mt-1 text-fs-11 text-slate-500">Click a figure to open that department on that day. A transfer with a date moves the cost from that day on.</div></div>); })()}
         </section>

@@ -8,7 +8,7 @@ import BudgetHead from '../components/BudgetHead';
 import { readWorkbook } from '../utils/sheetRead';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { monthLabel, rupee } from '../utils/budget';
-import { normCode, parseMis, misModel, misSums, misSheets, misFile, misDiff, misCounts, misSay, misMoney, lastFullDay, MIS_DEPTS } from '../utils/mis';
+import { normCode, parseMis, misModel, misSums, misSheets, misFile, misDiff, misCounts, misSay, misMoney, misSundays, lastFullDay, MIS_DEPTS } from '../utils/mis';
 import { i0, f1 } from '../utils/fmt';
 
 /**
@@ -84,6 +84,25 @@ function HrTab({ M, diff: all, mm, raw, month, from, to: to0 }) {
 }
 
 const ST_TXT = { 'P-P': 'Full day', 'P-A': 'Half day (left early)', 'A-P': 'Half day (came late)', MIS: 'Miss punch', OFF: 'Weekly off', 'A-A': 'Absent' };
+/** 28-12-2026: a Sunday — what goes to who came, and the weekly off that is in no total */
+function SundayCard({ M, S, from, to, mm, n = '' }) {
+  const L = useMemo(() => misSundays(M, to, from), [M, to, from]); if (!L.length) return null;
+  const T = L.reduce((a, x) => { for (const k of Object.keys(a)) a[k] += x[k]; return a; }, { came: 0, day: 0, otP: 0, otH: 0, ot: 0, off: 0, offRs: 0 });
+  const row = (x, h) => <><td className="px-2 py-1.5 text-right tabular-nums">{i0(x.came)}</td><td className="px-2 py-1.5 text-right tabular-nums">{i0(x.day)}</td><td className="px-2 py-1.5 text-right tabular-nums">{f1(x.otH)}</td><td className="px-2 py-1.5 text-right tabular-nums">{i0(x.ot)}</td><td className={`px-2 py-1.5 text-right tabular-nums ${h}`} style={{ color: NAVY }}>{i0(x.day + x.ot)}</td><td className="px-2 py-1.5 text-right tabular-nums" style={{ background: '#FFFBEB' }}>{i0(x.off)}</td><td className="px-2 py-1.5 text-right font-bold tabular-nums" style={{ background: '#FFFBEB', color: AMBER }}>{i0(x.offRs)}</td></>;
+  return (
+    <section className={card} data-testid="mis-sunday">
+      <b className="text-fs-16" style={{ color: NAVY }}>{n ? `${n} · ` : ''}Sunday — where the money goes</b>
+      <div className="mt-2" style={{ overflowX: 'auto' }}><table className="w-full border-collapse text-fs-13"><Head list={['Sunday', 'Came', 'Day ₹', 'OT h', 'OT ₹', 'In the MIS ₹', 'Weekly off', 'Not in the MIS ₹']} left={1} />
+        <tbody>{L.map((x, k) => <tr key={x.d} style={zebra(k)}><td className="px-2 py-1.5 font-bold">{String(x.d).padStart(2, '0')}-{mm}</td>{row(x, 'font-bold')}</tr>)}
+          <tr style={{ background: '#E8EEF6', borderTop: `2px solid ${NAVY}` }}><td className="px-2 py-1.5 font-extrabold" style={{ color: NAVY }}>Total</td>{row(T, 'font-extrabold')}</tr></tbody></table></div>
+      <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-fs-13 text-slate-700">
+        <li><b>Came on Sunday</b>: 1 day (gross ÷ {M.dim}) and every hour worked as OT × 2. This is in the MIS.</li>
+        <li><b>Weekly off</b>: HR writes 1 in the second Sunday column, but TTL Days = SUM(all days) <b>−</b> the weekly-off columns, so the off is <b>not paid in the Net CTC</b>. The budget too has only working days.</li>
+        <li>With the off paid, the MIS of these days would be {rupee(S.net)} + {rupee(T.offRs)} = <b>{rupee(S.net + T.offRs)}</b>.</li>
+      </ul>
+    </section>);
+}
+
 /** how the MIS is worked out: every step as its formula, with one person's numbers and the plant's total */
 function CalcTab({ M, S, from, to, mm, raw, who, setWho }) {
   const list = useMemo(() => [...M.rows].sort((a, b) => a.n.localeCompare(b.n)), [M]);
@@ -113,6 +132,7 @@ function CalcTab({ M, S, from, to, mm, raw, who, setWho }) {
           <tr style={{ background: '#E8EEF6', borderTop: `2px solid ${NAVY}` }}><td className="px-2 py-2 font-extrabold" style={{ color: NAVY }}>Net CTC</td><td className="px-2 py-2 font-mono text-slate-500">CT</td><td className="px-2 py-2" colSpan={2}>Gross earn + ESIC + EPF + S. charges</td><td className="px-2 py-2 text-right font-extrabold tabular-nums" style={{ color: NAVY }}>{z(m.net)}</td><td className="px-2 py-2 text-right font-extrabold tabular-nums" style={{ color: NAVY }} data-testid="calc-total">{z(T.net)}</td></tr>
           <tr style={{ borderTop: '1px solid #EEF2F7' }}><td className="px-2 py-1.5 font-bold" style={{ color: NAVY }}>CTC of the month</td><td className="px-2 py-1.5 font-mono text-slate-500">Summary B3</td><td className="px-2 py-1.5">Net CTC of everybody ÷ {nD} days × {M.dim}</td><td className="px-2 py-1.5 tabular-nums text-slate-700" style={{ whiteSpace: 'nowrap' }}>{z(T.net)} ÷ {nD} × {M.dim}</td><td /><td className="px-2 py-1.5 text-right font-bold tabular-nums">{z(T.ctc)}</td></tr></tbody></table></div>
     </section>
+    <SundayCard M={M} S={S} from={from} to={to} mm={mm} />
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))' }}>
       <section className={card}>
         <b className="text-fs-16" style={{ color: NAVY }}>2 · What counts as a day</b>
@@ -230,6 +250,7 @@ export default function BudgetMisPage() {
           <Tile label="OT (with charges)" value={rupee(S.o)} sub={`${f1(S.otH)} h · earn ${rupee(S.otE)}`} color="#7C3AED" />
           <Tile label="ESIC + EPF" value={rupee(S.esic + S.epf)} sub={`ESIC ${rupee(S.esic)} · EPF ${rupee(S.epf)}`} color={AMBER} />
           <Tile label="Service charges" value={rupee(S.sw + S.so + S.tl)} sub={`contractors ${rupee(S.sw + S.so)} · Team Lease ${rupee(S.tl)}`} color="#475569" />
+          {(() => { const w = misSundays(M, to, from).reduce((t, x) => ({ n: t.n + x.off, rs: t.rs + x.offRs }), { n: 0, rs: 0 }); return w.n ? <Tile label="Sunday off — not in the MIS" value={rupee(w.rs)} sub={`${i0(w.n)} weekly offs · see Formulas`} color="#94A3B8" /> : null; })()}
           <Tile label="CTC of the month" value={rupee(S.ctc)} sub={`÷ ${to - from + 1} × ${M.dim} days, as the MIS`} color={RED} />
         </div>
         {fresh.length > 0 && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900" data-testid="mis-new"><b>{fresh.length} people have no BASIC filled yet</b> — taken at the basic wage of their cadre. <span className="mt-1.5 flex flex-wrap gap-1.5">{fresh.map((r) => <button key={r.key} type="button" onClick={() => setPay(r)} className="rounded-md border border-amber-400 bg-white px-2 py-1 text-fs-12 font-bold" style={{ color: NAVY }}>{r.n} ({r.code}) · fill BASIC</button>)}</span></div>}

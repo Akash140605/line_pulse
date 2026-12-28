@@ -85,7 +85,7 @@ export function AttPeople({ month, draftPersons, R, plan }) {
     setRows(null); setErr('');
     api.budgetAttP(month).then((j) => setRows(unpackPersons(j.rows, j.dates))).catch((e) => { setRows([]); setErr(e.message || String(e)); });
   }, [month, draftPersons]);
-  const dates = R.daily.map((d) => d.date);
+  const dates = [...R.daily, ...(R.partial || [])].map((d) => d.date).sort();   // a day without its OUT punches is shown, not summed
   const workSet = useMemo(() => new Set(R.workDays), [R]);
   const last = [...R.workDays].pop();
   // every person with their sums and their budget row

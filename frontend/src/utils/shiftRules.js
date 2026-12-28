@@ -241,13 +241,13 @@ export function rulesAtt(att, persons, shifts = SHIFT_SEED, opts = {}) {
         ot = r.ot || 0; }
       else if (offDay && !hol) rs = 'OFF';
       const day = g.days[date] || (g.days[date] = {});
-      const x = day[cat] || (day[cat] = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 }); const p0 = x.p;
+      const x = day[cat] || (day[cat] = { h: 0, p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 }); const p0 = x.p;
       if (rs === 'P-P') x.p += 1;
       else if (rs === 'P-A' || rs === 'A-P') { x.p += 0.5; x.a += 0.5; }
       else if (rs === 'MIS') { x.p += 1; x.mis += 1; }
       else if (rs === 'OFF') { x.off += 1; if (ot > 0) x.wo += 1; }
       else x.a += 1;
-      x.ot += ot; addCost(x, p.rt, x.p - p0, ot, p.mc ? p.mc[date] || { w: 0, o: 0 } : null);
+      if (x.p > p0) x.h += 1; x.ot += ot; addCost(x, p.rt, x.p - p0, ot, p.mc ? p.mc[date] || { w: 0, o: 0 } : null);
       px[date] = [code, tin, tout, v[3], rs, ot];
       diff.days += 1; if (rs === (offDay && st === 'A-A' ? 'OFF' : st)) diff.stSame += 1;
       if (!sh) diff.noShift = (diff.noShift || 0) + 1;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { BUDGET_SEED } from '../utils/budget';
-import { attVsBudget, attOfPersons, placePersons, unpackPersons, cutAtt, cutPersons, workDaysOf } from '../utils/attendance';
+import { attVsBudget, attOfPersons, placePersons, unpackPersons, cutAtt, cutPersons, workDaysOf, partialOf, markPartial } from '../utils/attendance';
 import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
 import { misPersons } from '../utils/mis';
 import useMis from './useMis';
@@ -78,10 +78,12 @@ export default function useBudgetAtt({ ranged = false, sheet = false } = {}) {  
   const RA = useMemo(() => (att && personsAll?.length && rules !== undefined && !sheet && !misOn ? rulesAtt(att, personsAll, rules?.shifts?.length ? rules.shifts : SHIFT_SEED) : null), [att, personsAll, rules, sheet, misOn]);
   const personsR = RA ? RA.persons : personsAll;
   const [range0, setRange] = useBdRange(month); const range = ranged ? range0 : null;
-  const persons = useMemo(() => cutPersons(personsR, range), [personsR, range]);
+  const partial = useMemo(() => partialOf(personsR), [personsR]);   // 28-12-2026: days without their OUT punches: shown, not summed
+  const persons = useMemo(() => cutPersons(sheet ? personsR : markPartial(personsR, partial), range), [personsR, range, partial, sheet]);
+  const lastDay = useMemo(() => (att?.dates || []).filter((d) => !partial.some((x) => x.date === d)).pop() || att?.to || null, [att, partial]);
   const R = useMemo(() => (att && plan && personsAll ? attVsBudget(cutAtt(!personsAll.length ? att : RA ? { ...RA.att, placed: true, workDays: workDaysOf(attOfPersons(att, personsAll)) } : attOfPersons(att, personsAll), range), plan) : null), [att, plan, personsAll, RA, range]);
   const months = useMemo(() => [...new Set([today.slice(0, 7), month, ...attMonths, ...Object.keys(doc?.months || {}), BUDGET_SEED.month])].sort().reverse(), [today, month, attMonths, doc]);
-  return { raw, people, mis, setMis, range, setRange, month, setMonth, months, attMonths, plan, att, setAtt, R, persons, err, reload, loading: att === undefined || !doc || rules === undefined || (!!att && !persons) };
+  return { partial: partial.filter((x) => !range || (x.date >= range.from && x.date <= range.to)), lastDay, raw, people, mis, setMis, range, setRange, month, setMonth, months, attMonths, plan, att, setAtt, R, persons, err, reload, loading: att === undefined || !doc || rules === undefined || (!!att && !persons) };
 }
 
 /** opens another page of the app (the sidebar's page event) */

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { PartialNote } from './BudgetHead';
 import { api } from '../api';
 import { attVsBudget, attOfPersons, placePersons, unpackPersons, sheetView } from '../utils/attendance';
 import { misPersons } from '../utils/mis';
@@ -72,7 +73,7 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
       const wa = R.rows.reduce((s, r) => s + (r.byDay[d.date]?.a || 0), 0);
       return { ...d, otPct: d.p ? (d.ot / (d.p * hrs)) * 100 : null, absPct: d.work && d.p + wa ? (wa / (d.p + wa)) * 100 : null };
     });
-    return { R, rows: rows.sort((x, y) => (isOt ? y.a.ot - x.a.ot : y.absPct - x.absPct)), T, days, WD: R.workDays.length, plan, hasP, people: A.people, from: A.dates[0], to: A.dates[A.dates.length - 1] };
+    return { R, rows: rows.sort((x, y) => (isOt ? y.a.ot - x.a.ot : y.absPct - x.absPct)), T, days, WD: R.workDays.length, plan, hasP, people: A.people, from: R.daily[0]?.date || A.dates[0], to: R.daily[R.daily.length - 1]?.date || A.dates[A.dates.length - 1], partial: R.partial };
   }, [data, doc, ppl, rules, src, from, to, isOt]);
 
   const tone = (v) => (v == null || target == null ? NAVY : v <= target ? GREEN : v <= target * 1.5 ? AMBER : RED);
@@ -102,7 +103,7 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
   const th = 'px-2 py-1.5 text-fs-12 font-bold whitespace-nowrap';
   return (
     <section className={card} data-testid={`att-sheet-${mode}`}>
-      {head}
+      {head}<div className="mb-2"><PartialNote days={M.partial} /></div>
       <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))' }}>
         {tiles.map(([k, v, s, c]) => <div key={k} className="rounded-lg border border-slate-200 p-2.5" style={{ borderTop: `4px solid ${c}` }}><div className="text-fs-11 font-bold uppercase text-slate-500">{k}</div><b className="text-fs-22 tabular-nums" style={{ color: c }}>{v}</b><div className="text-fs-11 text-slate-500">{s}</div></div>)}
       </div>

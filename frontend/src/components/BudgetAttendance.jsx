@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
-import { parseMuster, attVsBudget, attOfPersons, placePersons, bySkill, packPersons, unpackPersons, cutAtt, cutPersons } from '../utils/attendance';
+import { parseMuster, attVsBudget, attOfPersons, placePersons, bySkill, packPersons, unpackPersons, cutAtt, cutPersons, partialOf, markPartial } from '../utils/attendance';
+import { PartialNote } from './BudgetHead';
 import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
 import { monthLabel, lakh } from '../utils/budget';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
@@ -96,7 +97,6 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
   useEffect(() => { setAtt(undefined); setDraft((d) => (d && d.att.month === month ? d : null)); api.budgetAtt(month).then((j) => setAtt(j?.att || null)).catch((e) => { setAtt(null); setMsg(e.message || String(e)); }); }, [month]);
   const full = draft?.att || att;
   const shown = useMemo(() => cutAtt(full, range), [full, range]);   // 26-12-2026: the days of the date range
-  useEffect(() => { onLast?.(att?.to || null); }, [att]); // eslint-disable-line react-hooks/exhaustive-deps
   // 21-12-2026 (plant: "rules … punch hai sb lga kr tb budget vs actual do, jo rules se ot change hoga"): the actual from every
   // person's punches by the shift rules (default), or from the sheet's own STATUS / OT columns
   // 26-12-2026 (plant: "yeh do do kya hai"): one actual only — the punches by the shift rules; the sheet's own figure stays in the strip below
@@ -121,7 +121,9 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
     if (mis || !RA) return attVsBudget(cutAtt(attOfPersons(full, bySkill(persons)), range), plan);
     const x = rulesAtt(full, bySkill(sheetP), shifts, range ? { range } : {}); return attVsBudget({ ...(range ? cutAtt({ ...x.att, workDays: placed.workDays }, range) : x.att), placed: true }, plan);
   }, [full, persons, sheetP, RA, mis, plan, shifts, range, placed]);
-  const whyP = useMemo(() => (draft || !persons?.length ? null : cutPersons(mis || !RA ? persons : RA.persons, range)), [draft, persons, mis, RA, range]);   // 28-12-2026: the same people and ₹ as the table
+  const partialAll = useMemo(() => partialOf(savedP), [savedP]); const partial = partialAll.filter((x) => !range || (x.date >= range.from && x.date <= range.to));
+  const whyP = useMemo(() => (draft || !persons?.length ? null : markPartial(cutPersons(mis || !RA ? persons : RA.persons, range), partialAll)), [draft, persons, mis, RA, range, partialAll]);   // 28-12-2026: the same people and ₹ as the table
+  useEffect(() => { onLast?.((att?.dates || []).filter((d) => !partialAll.some((x) => x.date === d)).pop() || att?.to || null); }, [att, partialAll]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showCh, setShowCh] = useState(false);
 
   const pick = async (f) => {
@@ -175,7 +177,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
       <section className="overflow-hidden rounded-2xl text-white shadow-md" style={{ background: 'linear-gradient(120deg,#0B2545 0%,#1F4E8C 70%,#2E6BB8 100%)' }}>
         <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
           <span className="text-fs-16 font-extrabold">Budget vs actual · attendance</span>
-          {shown && <span className="rounded-md px-2 py-0.5 text-fs-12 font-bold" style={{ background: 'rgba(255,255,255,.16)' }}>{dmy(shown.from)} – {dmy(shown.to)} · {i0(shown.people)} people{t ? ` · ${t.workDays} working days` : ''}</span>}
+          {shown && <span className="rounded-md px-2 py-0.5 text-fs-12 font-bold" style={{ background: 'rgba(255,255,255,.16)' }}>{dmy(R?.daily[0]?.date || shown.from)} – {dmy(R?.daily[R.daily.length - 1]?.date || shown.to)} · {i0(shown.people)} people{t ? ` · ${t.workDays} working days` : ''}</span>}
           {draft && <span className="rounded-md px-2 py-0.5 text-fs-12 font-extrabold" style={{ background: '#FCD34D', color: '#78350F' }}>Not saved yet</span>}
           <span className="ml-auto flex flex-wrap gap-1.5">
             {canUpload && !draft && <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-fs-13 font-bold" style={{ background: '#fff', color: NAVY }}><Upload size={14} /> {shown ? 'Upload new sheet' : 'Upload attendance sheet'}</button>}
@@ -210,6 +212,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
           </div>
         )}
       </section>
+      <PartialNote days={partial} />
       {msg && <div role="status" className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-fs-13 font-semibold text-slate-700">{msg}</div>}
 
       {R && (<>
@@ -251,7 +254,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
             </section>
           );
         })()}
-        <BudgetSheetView R={RK || R} plan={plan} month={shown.month || month} src={mis ? 'mis' : RR ? 'rules' : 'sheet'} persons={whyP} dates={shown.dates} />
+        <BudgetSheetView R={RK || R} plan={plan} month={shown.month || month} src={mis ? 'mis' : RR ? 'rules' : 'sheet'} persons={whyP} dates={R.daily.map((d) => d.date)} />
 
         <div className="flex flex-wrap gap-3">
           <section className={`${card} min-w-0`} style={{ flex: '2 1 560px' }}>

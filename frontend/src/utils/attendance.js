@@ -113,10 +113,10 @@ export function attOfPersons(att, persons) {
     if (!p.part) { g.heads += 1; g.cats[p.cat] = (g.cats[p.cat] || 0) + 1; }
     for (const [date, v] of Object.entries(p.x || {})) {
       const st = up(v[4]); if (!st) continue;
-      const day = g.days[date] || (g.days[date] = {}); const o = day[p.cat] || (day[p.cat] = { p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 }); const p0 = o.p;
+      const day = g.days[date] || (g.days[date] = {}); const o = day[p.cat] || (day[p.cat] = { h: 0, p: 0, mis: 0, a: 0, off: 0, hrs: 0, ot: 0, wo: 0 }); const p0 = o.p;
       if (st === 'P-P') o.p += 1; else if (st === 'P-A' || st === 'A-P') { o.p += 0.5; o.a += 0.5; } else if (st === 'MIS') { o.p += 1; o.mis += 1; }
       else if (st === 'OFF' || st === 'WO' || st === 'WOFF') { o.off += 1; if (n(v[5]) > 0) o.wo += 1; } else o.a += 1;
-      o.hrs += hrsOf(v[3]); o.ot += n(v[5]); addCost(o, p.rt, o.p - p0, n(v[5]), p.mc ? p.mc[date] || { w: 0, o: 0 } : null);
+      o.hrs += hrsOf(v[3]); o.ot += n(v[5]); if (o.p > p0) o.h += 1; addCost(o, p.rt, o.p - p0, n(v[5]), p.mc ? p.mc[date] || { w: 0, o: 0 } : null);
     }
   }
   return { ...att, groups, placed: true };
@@ -189,12 +189,30 @@ export const cutPersons = (persons, range) => (!range || !persons ? persons : pe
  * 28-12-2026 (plant: "absent plan ke basis par aayega"): absent = the people of the plan who are missing — plan − present of every working
  * day, 0 on a day with as many as the plan or more. More people on the roll than the plan are not absent. Not in the budget: the sheet's own.
  */
-const shortOf = (hc, workDays, byDay, wa, due) => { if (hc == null) return { days: wa, pct: due ? (wa / due) * 100 : 0 }; const days = workDays.reduce((s, d) => s + Math.max(0, hc - (byDay[d]?.p || 0)), 0); return { days, pct: hc && workDays.length ? (days / (hc * workDays.length)) * 100 : 0 }; };
+const shortOf = (hc, workDays, byDay, wa, due) => { if (hc == null) return { days: wa, pct: due ? (wa / due) * 100 : 0 }; const days = workDays.reduce((s, d) => s + Math.max(0, hc - (byDay[d]?.h || 0)), 0); return { days, pct: hc && workDays.length ? (days / (hc * workDays.length)) * 100 : 0 }; };
 export const planAbsent = (plan, present) => Math.max(0, Math.round((Number(plan) || 0) - (Number(present) || 0)));
+/**
+ * 28-12-2026: the days whose sheet is not complete — uploaded while the people were still at work, so the OUT punch is missing for many (over
+ * 30 % of those who came): no OT and no hours yet. 26-12-2026 stood as ₹ 1.9 lakh "saved" that way. Such a day is in no comparison with the
+ * budget (its ₹, its people and its budget are left out) until its full sheet is uploaded.
+ */
+export function partialDays(att) {
+  const c = {};
+  for (const g of Object.values(att?.groups || {})) for (const [d, day] of Object.entries(g.days || {})) for (const o of Object.values(day)) { const x = c[d] || (c[d] = { p: 0, m: 0 }); x.p += n(o.p); x.m += n(o.mis); }
+  return (att?.dates || []).filter((d) => c[d] && c[d].p >= 10 && c[d].m > c[d].p * 0.3).map((d) => ({ date: d, mis: c[d].m, p: c[d].p }));
+}
+/** the same for one person's list of punches (the register, OT & cost) */
+export const partialOf = (persons) => {
+  const c = {}; for (const p of persons || []) for (const [d, v] of Object.entries(p.x || {})) { const k = dayPay(up(v?.[4])); if (!k) continue; const x = c[d] || (c[d] = { p: 0, m: 0 }); x.p += k; if (up(v[4]) === 'MIS') x.m += 1; }
+  return Object.keys(c).sort().filter((d) => c[d].p >= 10 && c[d].m > c[d].p * 0.3).map((d) => ({ date: d, mis: c[d].m, p: c[d].p }));
+};
+/** the people with the days that are not complete marked: they are shown, but not summed */
+export const markPartial = (persons, partial) => (!persons || !partial?.length ? persons : persons.map((p) => ({ ...p, skip: new Set(partial.map((x) => x.date)) })));
 export function attVsBudget(att, plan) {
   if (!att?.groups) return null;
-  const dates = att.dates || [];
-  const workDays = att.workDays || workDaysOf(att);   // a cut sheet brings the working days of its month
+  const partial = partialDays(att); const PD = new Set(partial.map((x) => x.date));
+  const dates = (att.dates || []).filter((d) => !PD.has(d));
+  const workDays = (att.workDays || workDaysOf(att)).filter((d) => !PD.has(d));   // a cut sheet brings the working days of its month
   const W = new Set(workDays);
   // sheet groups that fall on the same budget departments are one row (ADMIN + HRD → HR-Admin), so a budget counts once
   const buckets = new Map();
@@ -218,12 +236,13 @@ export function attVsBudget(att, plan) {
       heads += g.heads;
       for (const [cat, h] of Object.entries(g.cats)) { const cc = cats[cat] || (cats[cat] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0, wage: 0, otRs: 0, pW: 0 }); cc.heads += h; }
       for (const [d, day] of Object.entries(g.days)) {
-        const bd = byDay[d] || (byDay[d] = { p: 0, ot: 0, rs: 0, wo: 0, a: 0, work: W.has(d) });
+        if (PD.has(d)) continue;
+        const bd = byDay[d] || (byDay[d] = { h: 0, p: 0, ot: 0, rs: 0, wo: 0, a: 0, work: W.has(d) });
         for (const [cat, o] of Object.entries(day)) {
           const c = rateCol(cat, depts, plan); const k = costOf(o, c);
           a.p += o.p; a.mis += o.mis; a.a += o.a; a.off += o.off; a.hrs += o.hrs; a.ot += o.ot; a.wage += k.wage; a.otRs += k.ot;
           const cc = cats[cat] || (cats[cat] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0, wage: 0, otRs: 0, pW: 0 }); cc.p += o.p; cc.a += o.a; cc.ot += o.ot; cc.rs += k.wage + k.ot; cc.wage += k.wage; cc.otRs += k.ot; if (W.has(d)) cc.pW += o.p;
-          bd.p += o.p; bd.ot += o.ot; bd.rs += k.wage + k.ot; bd.wo += n(o.wo); bd.a += o.a;
+          bd.h += o.h ?? o.p; bd.p += o.p; bd.ot += o.ot; bd.rs += k.wage + k.ot; bd.wo += n(o.wo); bd.a += o.a;
           if (W.has(d)) { wp += o.p; wa += o.a; }
         }
       }
@@ -256,7 +275,7 @@ export function attVsBudget(att, plan) {
   // the categories over every row: people, man-days present, absent, OT h, ₹
   t.cats = {};
   for (const r of rows) for (const [c, o] of Object.entries(r.cats)) { const x = t.cats[c] || (t.cats[c] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0 }); x.heads += o.heads; x.p += o.p; x.a += o.a; x.ot += o.ot; x.rs += o.rs; }
-  return { rows, daily, workDays, t };
+  return { rows, daily, workDays, t, partial };
 }
 
 /**
@@ -325,6 +344,7 @@ export function personSum(p, plan, workDays) {
   const dw = c && n(c.wDiv) ? n(c.wage) / n(c.wDiv) : 0;
   const oh = c && n(c.otDiv) ? (n(c.otRate) / n(c.otDiv) / 8) * (n(c.otX) || 1) : 0;
   for (const [d, v] of Object.entries(p.x)) {
+    if (p.skip?.has(d)) continue;
     const st = v[4]; const pay = dayPay(st);
     if (WS.has(d) && st !== 'OFF') o.aW += st === 'A-A' ? 1 : pay === 0.5 ? 0.5 : 0;
     o.p += pay; if (st === 'MIS') o.mis += 1; if (st === 'OFF') o.off += 1; else o.a += st === 'A-A' ? 1 : pay === 0.5 ? 0.5 : 0;

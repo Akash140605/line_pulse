@@ -186,6 +186,21 @@ export function misSay(x) {
   const ot = o === q ? '' : !q ? `OT ${h(o)} removed` : !o ? `OT ${h(q)} given` : `OT ${h(o)} → ${h(q)}`;
   return { from: one(x.att), to: one(x.hr), say: a !== b ? `${word(a)} → ${word(b)}` : ot };
 }
+/**
+ * 28-12-2026 (plant: "MIS me Sunday ka weekly off, uska paisa kaise jaata hai — ache se dekho"): every Sunday of the days from … to.
+ * HR's MIS has a Sunday twice: "came" (1 = worked) and "weekly off" (1 = has the off). Its formula TTL Days = SUM(all) − the weekly-off
+ * columns: the off is written down but NOT paid in the Net CTC. Who comes on a Sunday gets the day AND every hour of it as OT × 2.
+ * → [{ d, came, day ₹, otH, ot ₹, off people, offRs (a day's cost of them, in no total) }]
+ */
+export function misSundays(M, to, from = 1) {
+  const out = [];
+  for (let d = from; d <= to; d += 1) {
+    if (!isSun(M.month, d)) continue; const o = { d, came: 0, day: 0, otP: 0, otH: 0, ot: 0, off: 0, offRs: 0 };
+    for (const r of M.rows) { const a = r.w[d - 1], h = r.o[d - 1], w1 = misMoney(r, 1, 0, M.dim).w; if (a) { o.came += 1; o.day += a * w1; } if (h) { o.otP += 1; o.otH += h; o.ot += misMoney(r, 0, h, M.dim).o; } if (r.off[d - 1]) { o.off += 1; o.offRs += w1; } }
+    out.push(o);
+  }
+  return out;
+}
 /** how every day of the sheet was counted: [{ st, sun, day, n, ot }] up to a day */
 export function misCounts(M, persons, to, from = 1) {
   const m = new Map();
@@ -204,10 +219,11 @@ export function misPersons(persons, { month, people, mis }) {
   if (!persons || !mis?.master || !Object.keys(mis.master).length || !persons.length) return persons;
   const M = misModel({ month, persons, people, mis }); const by = new Map(M.rows.map((r) => [r.key, r]));
   const cost = (r) => { const w1 = misMoney(r, 1, 0, M.dim).w, o1 = misMoney(r, 0, 1, M.dim).o; const mc = {}; r.w.forEach((a, i) => { if (a || r.o[i]) mc[dd(month, i + 1)] = { w: a * w1, o: r.o[i] * o1 }; }); return mc; };
+  const offRs = (r) => { const w1 = misMoney(r, 1, 0, M.dim).w, wo = {}; r.off.forEach((a, i) => { if (a) wo[dd(month, i + 1)] = w1; }); return wo; };   // the Sunday off: what a day would cost — in no total
   return persons.map((p) => {
     const r = by.get(normCode(p.c)); if (!r) return { ...p, mc: {} };
     const x = {}; for (const [d, v] of Object.entries(p.x || {})) { const o = r.o[Number(d.slice(8)) - 1]; x[d] = o === n(v[5]) ? v : [...v.slice(0, 5), o]; }
-    return { ...p, x, mc: cost(r), bdx: r.bd };
+    return { ...p, x, mc: cost(r), wo: offRs(r), bdx: r.bd };
   });
 }
 

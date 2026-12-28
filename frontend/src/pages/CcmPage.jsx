@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BadgeIndianRupee, Plus, Trash2, Save, Upload, Download, Copy, History, Search, ChevronDown, ChevronRight, AlertTriangle, Cpu, X, EyeOff } from 'lucide-react';
+import { Plus, Trash2, Save, Upload, Download, Copy, History, Search, ChevronDown, ChevronRight, AlertTriangle, Cpu, X, EyeOff, Eye, Pencil } from 'lucide-react';
 import { api } from '../api';
 import CcmImport from '../components/CcmImport';
 import { formatBook } from '../utils/ccmImport';
@@ -40,7 +40,7 @@ export default function CcmPage() {
   const [doc, setDoc] = useState(null);
   const [draft, setDraft] = useState(null);
   const [models, setModels] = useState([]);
-  const [tab, setTab] = useState('cmp');
+  const [tab, setTab] = useState(() => { try { return localStorage.getItem('ems.ccm.cost') === '1' ? 'cmp' : 'parts'; } catch { return 'parts'; } });
   const [aId, setAId] = useState('');
   const [bId, setBId] = useState('now');
   const [msg, setMsg] = useState(null);
@@ -55,12 +55,12 @@ export default function CcmPage() {
       const d = j.doc || {};
       if (!(d.mats || []).length) d.mats = SEED_MATS.map((name) => ({ id: uid(), name, rate: 0 }));
       if (!d.fx || !Object.keys(d.fx).length) d.fx = { USD: 0 };
-      if (Array.isArray(d.boms)) d.boms = {};
+      if (!Array.isArray(d.parts)) d.parts = [];
+      if (!d.boms || Array.isArray(d.boms)) d.boms = {};
       if (!d.ohd || Array.isArray(d.ohd)) d.ohd = {};
       if (Array.isArray(d.fx)) d.fx = {};
       setDoc(d);
       const vs = d.vers || []; setAId(vs.length ? vs[vs.length - 1].id : 'now');
-      if (!(d.parts || []).length) setTab('rates');
     }).catch((e) => setMsg({ ok: false, text: String(e.message || e) }));
     api.modelMaster().then((j) => setModels((j.rows || []).filter((r) => r.active !== false))).catch(() => {});
   }, []);
@@ -98,33 +98,32 @@ export default function CcmPage() {
 
   return (
     <div className="flex flex-col gap-3 p-3" data-testid="ccm">
-      <section className={`${card} flex flex-wrap items-end gap-2`}>
-        <div className="mr-auto flex items-center gap-2">
-          <BadgeIndianRupee size={22} style={{ color: NAVY }} />
-          <div><b className="text-fs-17" style={{ color: NAVY }}>CCM · Cost comparison</b>
-            <div className="text-fs-12 text-slate-500" style={{ textTransform: 'none' }}>Raw material ₹/kg, currency rates and part prices → the material cost of every model, and what changed it.</div></div>
+      {/* 28-12-2026 (plant: "isko theek karo, rate abhi ruk jao"): without cost — the parts and the BOM of the models only; Show cost brings the ₹ back */}
+      <section className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+        <div className="flex flex-wrap gap-1.5" role="tablist">
+          {(cost ? [['cmp', 'Comparison'], ['model', 'Model cost'], ['parts', `Parts (${(D.parts || []).length})`], ['rates', 'Rates']] : [['parts', `Parts (${(D.parts || []).length})`], ['model', 'Model BOM']]).map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`ccm-t-${k}`}
+              className={`${btn} ${tab === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l}</button>))}
         </div>
-        {!(tab === 'parts' && !cost) && <><label className="text-fs-11 font-bold uppercase text-slate-500">Compare from<select value={aId} onChange={(e) => setAId(e.target.value)} className={`${inp} block h-9`} data-testid="ccm-a"><option value="now">Now</option>{vers.map((v) => <option key={v.id} value={v.id}>{v.name} · {String(v.at).slice(0, 10)}</option>)}</select></label>
-        <label className="text-fs-11 font-bold uppercase text-slate-500">to<select value={bId} onChange={(e) => setBId(e.target.value)} className={`${inp} block h-9`} data-testid="ccm-b"><option value="now">Now</option>{vers.map((v) => <option key={v.id} value={v.id}>{v.name} · {String(v.at).slice(0, 10)}</option>)}</select></label>
-        <button type="button" onClick={keepVersion} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ccm-keep" title="Keep today's rates and part prices, to compare the next changes against"><History size={14} /> Keep rates as version</button></>}
-        {dirty && <><button type="button" onClick={() => setDraft(null)} className={`${btn} border-slate-300 bg-white text-slate-700`}>Discard</button>
-          <button type="button" onClick={() => save()} disabled={busy} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: NAVY }} data-testid="ccm-save"><Save size={14} /> Save</button></>}
+        <span className="ml-auto flex flex-wrap items-center gap-1.5">
+          {cost && <><label className="inline-flex items-center gap-1 text-fs-12 font-bold text-slate-500">Compare<select value={aId} onChange={(e) => setAId(e.target.value)} className={`${inp} h-9`} data-testid="ccm-a"><option value="now">Now</option>{vers.map((v) => <option key={v.id} value={v.id}>{v.name} · {String(v.at).slice(0, 10)}</option>)}</select></label>
+          <label className="inline-flex items-center gap-1 text-fs-12 font-bold text-slate-500">with<select value={bId} onChange={(e) => setBId(e.target.value)} className={`${inp} h-9`} data-testid="ccm-b"><option value="now">Now</option>{vers.map((v) => <option key={v.id} value={v.id}>{v.name} · {String(v.at).slice(0, 10)}</option>)}</select></label>
+          <button type="button" onClick={keepVersion} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ccm-keep" title="Keep today's rates and part prices, to compare the next changes against"><History size={14} /> Keep rates as version</button></>}
+          <button type="button" onClick={() => { setCost(!cost); if (cost && (tab === 'cmp' || tab === 'rates')) setTab('parts'); }} aria-pressed={cost} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid={cost ? 'ccm-hidecost' : 'ccm-showcost'} title="Rates, prices, the cost of a model and the comparison">{cost ? <EyeOff size={14} /> : <Eye size={14} />} {cost ? 'Hide cost' : 'Show cost'}</button>
+          {dirty && <><button type="button" onClick={() => setDraft(null)} className={`${btn} border-slate-300 bg-white text-slate-700`}>Discard</button>
+            <button type="button" onClick={() => save()} disabled={busy} className={`${btn} border-transparent text-white disabled:opacity-50`} style={{ background: NAVY }} data-testid="ccm-save"><Save size={14} /> Save</button></>}
+        </span>
       </section>
       {msg && <div className={`rounded-lg border px-3 py-2 text-fs-13 font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-900'}`} data-testid="ccm-msg">{msg.text}</div>}
       {dirty && <div className="sticky rounded-lg border-2 px-3 py-2 text-fs-13 font-bold" style={{ bottom: 44, zIndex: 30, borderColor: NAVY, background: '#EEF2FF', color: NAVY }}>Changes not saved — <button type="button" className="underline" onClick={() => save()}>Save</button></div>}
 
       {imp && <CcmImport D={D} models={models} model={imp.model} put={(x) => setDraft(x)} uid={uid} onClose={() => setImp(null)} setMsg={setMsg} />}
-      <div className="flex flex-wrap gap-1" role="tablist">
-        {[['cmp', 'Comparison'], ['model', 'Model cost'], ['parts', `Parts (${(D.parts || []).length})`], ['rates', 'Rates']].map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`ccm-t-${k}`}
-            className={`${btn} h-8 ${tab === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l}</button>))}
-      </div>
 
-      {tab === 'rates' && <RatesTab D={D} A={A} aName={vName(aId)} edit={edit} vers={vers} delVersion={delVersion} live0={doc?.fxLive || null} setMsg={setMsg} />}
-      {tab === 'parts' && !cost && <CcmCompare D={D} R={B} edit={edit} partsById={partsById} matName={matName} used={used} uid={uid} put={(x) => setDraft(x)} setMsg={setMsg} openImport={() => setImp({ model: '' })} showCost={() => setCost(true)} models={models} />}
-      {tab === 'parts' && cost && <PartsTab hideCost={() => setCost(false)} D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} used={used} matName={matName} setMsg={setMsg} partsById={partsById} put={(x) => setDraft(x)} openImport={() => setImp({ model: '' })} models={models} />}
-      {tab === 'model' && <ModelTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} models={models} partsById={partsById} matName={matName} setMsg={setMsg} put={(x) => setDraft(x)} openImport={(id) => setImp({ model: id || '' })} />}
-      {tab === 'cmp' && <CmpTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} models={models} partsById={partsById} matName={matName} go={(id) => { setTab('model'); window.__ccmPick = id; }} />}
+      {tab === 'rates' && cost && <RatesTab D={D} A={A} aName={vName(aId)} edit={edit} vers={vers} delVersion={delVersion} live0={doc?.fxLive || null} setMsg={setMsg} />}
+      {tab === 'parts' && !cost && <CcmCompare D={D} R={B} edit={edit} partsById={partsById} matName={matName} used={used} uid={uid} put={(x) => setDraft(x)} setMsg={setMsg} openImport={() => setImp({ model: '' })} models={models} />}
+      {tab === 'parts' && cost && <PartsTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} used={used} matName={matName} setMsg={setMsg} partsById={partsById} put={(x) => setDraft(x)} openImport={() => setImp({ model: '' })} models={models} />}
+      {tab === 'model' && <ModelTab key={cost ? 'c' : 'n'} cost={cost} D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} models={models} partsById={partsById} matName={matName} setMsg={setMsg} put={(x) => setDraft(x)} openImport={(id) => setImp({ model: id || '' })} />}
+      {tab === 'cmp' && cost && <CmpTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} models={models} partsById={partsById} matName={matName} go={(id) => { setTab('model'); window.__ccmPick = id; }} />}
     </div>
   );
 }
@@ -205,7 +204,7 @@ function RatesTab({ D, A, aName, edit, vers, delVersion, live0, setMsg }) {
 }
 
 /* ───────── Parts ───────── */
-function PartsTab({ hideCost, D, A, B, aName, bName, edit, used, matName, setMsg, partsById, put, openImport, models }) {
+function PartsTab({ D, A, B, aName, bName, edit, used, matName, setMsg, partsById, put, openImport, models }) {
   // an import changes the doc at once (not in a state updater) so its counts are right for the message
   const now = (fn) => { const x = structuredClone(D); fn(x); put(x); };
   const [q, setQ] = useState(''); const [k, setK] = useState(''); const [g, setG] = useState('');
@@ -263,7 +262,6 @@ function PartsTab({ hideCost, D, A, B, aName, bName, edit, used, matName, setMsg
         <select value={k} onChange={(e) => setK(e.target.value)} className={inp} aria-label="Type"><option value="">All types</option>{Object.entries(KINDS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         <select value={g} onChange={(e) => setG(e.target.value)} className={inp} aria-label="Group"><option value="">All groups</option>{GROUPS.map((x) => <option key={x}>{x}</option>)}</select>
         <span className="mr-auto text-fs-12 text-slate-500">{list.length} shown{(() => { let net = 0, rm = 0; for (const { p } of list) { const q2 = qpaOf(p); net += wtOf(p, B, partsById) * q2; rm += partCost(p, B, partsById).kg * q2; } return net > 0 ? <b className="ml-2" style={{ color: NAVY }} data-testid="ccm-parts-wt" title="Σ weight × QPA of the shown parts">Total weight {nf(net / 1000, 3)} kg{rm > 0 ? ` · raw material with scrap ${nf(rm, 3)} kg` : ''}</b> : null; })()}</span>
-        <button type="button" onClick={hideCost} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ccm-hidecost"><EyeOff size={14} /> Hide cost</button>
         <button type="button" onClick={() => edit((x) => { x.parts.unshift({ id: uid(), code: '', name: '', kind: 'mould', mat: x.mats[0]?.id || '', wt: 0, scrap: 3, proc: 0, price: 0, cur: 'INR', loss: 0, adder: 0, qpa: 1 }); })} className={`${btn} border-transparent text-white`} style={{ background: NAVY }} data-testid="ccm-part-add"><Plus size={14} /> Part</button>
         <button type="button" onClick={() => { const id = uid(); edit((x) => { x.parts.unshift({ id, code: '', name: 'New PCBA', kind: 'assy', sub: [], smt: 0, tht: 0, test: 0, proc: 0, price: 0, cur: 'INR' }); }); setOpen(id); }} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ccm-assy-add"><Cpu size={14} /> Sub-assembly</button>
         <button type="button" onClick={() => { let r0; now((x) => { r0 = addTemplate(x, uid); }); setMsg({ ok: true, text: r0.added ? `${r0.added} standard SAWM parts added (the plant's T9B9 BOM) — fill their weight / price and press Save.` : 'The SAWM parts are already in the list.' }); setK(''); }} className={`${btn} border-slate-300 bg-white text-slate-700`} title="The standard parts of a semi-automatic washing machine (the plant's T9B9 BOM), to fill with weights and prices" data-testid="ccm-sawm"><Plus size={14} /> SAWM parts</button>
@@ -350,7 +348,7 @@ function AssyEditor({ D, i, edit, B, A, bName, aName, partsById, matName, close 
 }
 
 /* ───────── Model cost ───────── */
-function ModelTab({ D, A, B, aName, bName, edit, models, partsById, matName, setMsg, put, openImport }) {
+function ModelTab({ cost, D, A, B, aName, bName, edit, models, partsById, matName, setMsg, put, openImport }) {
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(() => window.__ccmPick || '');
   const [copyFrom, setCopyFrom] = useState('');
@@ -379,6 +377,11 @@ function ModelTab({ D, A, B, aName, bName, edit, models, partsById, matName, set
     edit((x) => { for (const t of tgt) x.boms[t.id] = { rows: structuredClone(bom.rows), extra: bom.extra || 0 }; });
     setMsg({ ok: true, text: `Parts of ${m.model} copied to ${tgt.length} model(s) — change what differs (motor, tub size …) and Save.` }); setCopyTo('');
   };
+  const [ed, setEd] = useState(-1); const [g, setG] = useState(''); const [pq, setPq] = useState('');
+  useEffect(() => { setEd(-1); setG(''); setPq(''); }, [sel]);
+  const cntG = {}; for (const r of bom.rows) { const p = partsById[r.part]; if (p) cntG[grpOf(p)] = (cntG[grpOf(p)] || 0) + 1; }
+  const nMade = bom.rows.filter((r) => partsById[r.part]?.kind === 'mould').length, nWt = bom.rows.filter((r) => partsById[r.part] && wtOf(partsById[r.part], B, partsById) > 0).length;
+  const pl = pq.trim().toLowerCase(); const see = (p) => !p || ((!g || grpOf(p) === g) && (!pl || `${p.code} ${p.name} ${p.alt || ''}`.toLowerCase().includes(pl)));
   const sortedParts = D.parts.slice().sort((a, b) => `${a.name}`.localeCompare(b.name));
   return (
     <div className="grid gap-3" style={{ gridTemplateColumns: 'minmax(260px, 330px) minmax(0, 1fr)' }}>
@@ -389,7 +392,7 @@ function ModelTab({ D, A, B, aName, bName, edit, models, partsById, matName, set
           {list.map((x) => { const b = D.boms[x.id]; const t = b ? bomCost(b, partsById, B).total : null; return (
             <button key={x.id} type="button" onClick={() => setSel(x.id)} className="flex w-full items-center gap-2 border-b border-slate-100 px-2 py-1.5 text-left text-fs-13 hover:bg-slate-50" style={{ background: sel === x.id ? '#EEF2FF' : undefined }} data-testid={`ccm-m-${x.id}`}>
               <span className="min-w-0 flex-1"><b className="block truncate">{x.model}</b><span className="block truncate text-fs-11 text-slate-500">{x.company}{capacityKg(x) ? ` · ${capacityKg(x)} kg` : ''}{x.code ? ` · ${x.code}` : ''}</span></span>
-              <span className="font-mono text-fs-12" style={{ color: t ? NAVY : b?.rows?.length ? '#475569' : '#CBD5E1' }}>{t ? rs(t, 0) : b?.rows?.length ? `${b.rows.length} parts` : 'no BOM'}</span></button>); })}
+              <span className="font-mono text-fs-12" style={{ color: cost && t ? NAVY : b?.rows?.length ? '#475569' : '#CBD5E1' }}>{cost && t ? rs(t, 0) : b?.rows?.length ? `${b.rows.length} parts` : 'no BOM'}</span></button>); })}
           {!list.length && <div className="p-3 text-fs-13 text-slate-500">No model in the Model master.</div>}
         </div>
       </section>
@@ -401,49 +404,56 @@ function ModelTab({ D, A, B, aName, bName, edit, models, partsById, matName, set
             <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)} className={inp} aria-label="Copy the parts of"><option value="">Copy the parts of …</option>{models.filter((x) => x.id !== sel && D.boms[x.id]?.rows?.length).map((x) => <option key={x.id} value={x.id}>{x.model}</option>)}</select>
             <button type="button" disabled={!copyFrom} onClick={() => { const src = D.boms[copyFrom]; if (bom.rows.length && !window.confirm('Replace the parts of this model?')) return; setBom((b) => { b.rows = structuredClone(src.rows); b.extra = src.extra || 0; }); setCopyFrom(''); }} className={`${btn} h-8 border-slate-300 bg-white text-slate-700 disabled:opacity-40`}><Copy size={14} /> Copy</button>
             <button type="button" onClick={() => openImport(sel)} className={`${btn} h-8 border-transparent text-white`} style={{ background: '#15803D' }} title="Fill the parts and QPA of this model from an Excel" data-lp-xl="keep" data-testid="ccm-model-xl"><Upload size={14} /> Import Excel</button>
-            <button type="button" disabled={!D.parts.length} onClick={() => setBom((b) => { b.rows.push({ part: '', qty: 1 }); })} className={`${btn} h-8 border-transparent text-white disabled:opacity-40`} style={{ background: NAVY }} data-testid="ccm-bom-add"><Plus size={14} /> Part</button>
+            <button type="button" disabled={!D.parts.length} onClick={() => { setG(''); setPq(''); setBom((b) => { b.rows.unshift({ part: '', qty: 1 }); }); }} className={`${btn} h-8 border-transparent text-white disabled:opacity-40`} style={{ background: NAVY }} data-testid="ccm-bom-add"><Plus size={14} /> Part</button>
           </div>
-          <div className="mb-3 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))' }}>
+          {!cost && bom.rows.length > 0 && <div className="mb-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' }} data-testid="ccm-bom-tiles">
+            {[['Parts', bom.rows.length], ['Moulded here', nMade], ['Bought out', bom.rows.length - nMade], ['Weight of the parts', cB.net > 0 ? `${nf(cB.net, 3)} kg` : '—'], ['Weight filled', `${nWt} of ${bom.rows.length}`]].map(([l, val]) => <div key={l} className="rounded-lg border border-slate-200 px-3 py-1.5"><div className="text-fs-12 font-bold text-slate-500">{l}</div><div className="font-mono text-fs-17 font-extrabold" style={{ color: NAVY }}>{val}</div></div>)}</div>}
+          {bom.rows.length > 0 && <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            <div className="relative" style={{ width: 220 }}><Search size={14} className="absolute left-2 top-2 text-slate-400" /><input value={pq} onChange={(e) => setPq(e.target.value)} placeholder="Search in this BOM" className={`${inp} w-full pl-7`} data-testid="ccm-bom-q" /></div>
+            {[['', `All ${bom.rows.length}`], ...GROUPS.filter((x) => cntG[x]).map((x) => [x, `${x} ${cntG[x]}`])].map(([k, l]) => <button key={k} type="button" aria-pressed={g === k} onClick={() => setG(k)} className="h-8 rounded-md border px-2.5 text-fs-12 font-bold" style={g === k ? { background: NAVY, color: '#fff', borderColor: NAVY } : { background: '#fff', color: '#334155', borderColor: '#CBD5E1' }}>{l}</button>)}</div>}
+          {cost && <div className="mb-3 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))' }}>
             {[['Material (RM)', cB.rm], ['Bought out', cB.bop], ['Process / conversion', cB.proc + cB.conv], ['Other ₹ a set', cB.extra], [`Total · ${bName}`, cB.total, NAVY], [`Total · ${aName}`, cA.total, '#64748B']].map(([l, val, c]) => (
               <div key={l} className="rounded-lg border border-slate-200 px-3 py-2"><div className="text-fs-11 font-bold uppercase text-slate-500">{l}</div><div className="font-mono text-fs-17 font-extrabold" style={{ color: c || '#0F172A' }}>{rs(val)}</div></div>))}
             {cB.net > 0 && <div className="rounded-lg border border-slate-200 px-3 py-2" data-testid="ccm-model-wt" title="Σ weight × QPA of the parts · with runner / scrap: the raw material a set takes"><div className="text-fs-11 font-bold uppercase text-slate-500">Total part weight</div><div className="font-mono text-fs-17 font-extrabold" style={{ color: NAVY }}>{nf(cB.net, 3)} kg</div>{cB.kg > 0 && <div className="text-fs-11 text-slate-500">RM with scrap {nf(cB.kg, 3)} kg</div>}</div>}
             {kg > 0 && cB.total > 0 && <div className="rounded-lg border border-slate-200 px-3 py-2"><div className="text-fs-11 font-bold uppercase text-slate-500">₹ a kg of capacity</div><div className="font-mono text-fs-17 font-extrabold" style={{ color: NAVY }}>{rs(cB.total / kg)}</div></div>}
             <div className="rounded-lg border px-3 py-2" style={{ borderColor: tone(v.d) }}><div className="text-fs-11 font-bold uppercase text-slate-500">Change</div><div className="font-mono text-fs-17 font-extrabold" style={{ color: tone(v.d) }}>{v.d > 0 ? '+' : ''}{rs(v.d)} <span className="text-fs-12">{pc(v.pct)}</span></div></div>
-          </div>
+          </div>}
           <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13" data-testid="ccm-bom-table">
-            <thead><tr>{['Part', 'Type', 'Material / currency', 'Weight g', 'QPA', 'Total weight g', '₹ a piece', '₹ in set', 'Share', ''].map((h, i) => <th key={i} className={`${th} ${i >= 3 && i < 9 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
-            <tbody>{bom.rows.map((r, i) => { const p = partsById[r.part]; const c = p ? partCost(p, B, partsById) : null; const tot = c ? c.total * Number(r.qty || 0) : 0; const w = p ? wtOf(p, B, partsById) : 0; return (
-              <tr key={i} className="border-b border-slate-100">
-                <td className="px-1 py-1"><select value={r.part} onChange={(e) => setBom((b) => { b.rows[i].part = e.target.value; const x = partsById[e.target.value]; if (x) b.rows[i].qty = qpaOf(x) || 1; })} className={`${inp} w-full`} style={{ minWidth: 220, borderColor: p ? undefined : '#F59E0B' }} aria-label="Part" data-testid={`ccm-bom-part-${i}`}><option value="">— choose part —</option>{sortedParts.map((x) => <option key={x.id} value={x.id}>{x.name}{x.code ? ` · ${x.code}` : ''}</option>)}</select></td>
-                <td className="px-2 py-1 text-fs-12">{p ? KINDS[p.kind] : ''}</td>
-                <td className="px-2 py-1 text-fs-12">{p ? (p.kind === 'mould' ? `${matName[p.mat] || '—'}${c.kg ? ` · ${nf(c.kg, 3)} kg with scrap` : ''}` : p.kind === 'bop' ? `${p.cur} ${nf(p.price)}` : p.kind === 'assy' ? `${(p.sub || []).length} parts + SMT/THT/test ₹${nf(c.conv, 0)}` : '') : ''}{c?.missing && <span className="ml-1 font-bold text-amber-600">missing {c.missing}</span>}</td>
-                <td className="px-2 py-1 text-right font-mono">{w ? nf(w) : '—'}</td>
-                <td className="px-1 py-1 text-right"><input type="number" min={0} step={1} value={r.qty} onChange={(e) => setBom((b) => { b.rows[i].qty = num(e.target.value); })} className={`${inp} w-16 text-right font-mono font-bold`} aria-label="QPA" title="Quantity per assembly in this model" data-testid={`ccm-bom-qpa-${i}`} /></td>
-                <td className="px-2 py-1 text-right font-mono font-bold" style={{ color: w ? NAVY : '#CBD5E1' }}>{w ? nf(w * Number(r.qty || 0)) : '—'}</td>
-                <td className="px-2 py-1 text-right font-mono">{c ? rs(c.total) : ''}</td>
-                <td className="px-2 py-1 text-right font-mono font-bold">{c ? rs(tot) : ''}</td>
-                <td className="px-2 py-1 text-right font-mono text-slate-500">{cB.total && c ? `${((tot / cB.total) * 100).toFixed(1)}%` : ''}</td>
-                <td className="px-1 py-1"><button type="button" aria-label="Remove" onClick={() => setBom((b) => { b.rows.splice(i, 1); })} className="text-slate-400 hover:text-red-600"><Trash2 size={15} /></button></td>
+            <thead><tr>{['#', 'Part', 'Group', 'Made / bought', cost ? 'Material / price' : 'Material', 'Weight g', 'QPA', 'Total g', ...(cost ? ['₹ a piece', '₹ in set', 'Share'] : []), ''].map((h, i) => <th key={i} className={`${th} ${i >= 5 && h ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+            <tbody>{bom.rows.map((r, i) => { const p = partsById[r.part]; if (!see(p)) return null; const c = p ? partCost(p, B, partsById) : null; const tot = c ? c.total * Number(r.qty || 0) : 0; const w = p ? wtOf(p, B, partsById) : 0; const N = 'px-2 py-1 text-right font-mono'; return (
+              <tr key={i} className="border-b border-slate-100 hover:bg-slate-50">
+                <td className="px-2 py-1 font-mono text-fs-12 text-slate-400">{i + 1}</td>
+                <td className="px-2 py-1" style={{ minWidth: 260 }}>{p && ed !== i ? <span className="flex items-center gap-2"><span className="min-w-0 flex-1"><b className="lp-nopill block">{p.name}</b><span className="block font-mono text-fs-11 text-slate-500">{p.code || 'no code'}{p.alt && <span title={`Alternate parts in SAP (not added): ${p.alt}`} style={{ color: '#2F5597' }}> · {p.alt.split('; ').length} alternate</span>}</span></span>
+                  <button type="button" onClick={() => setEd(i)} aria-label={`Change ${p.name}`} title="Another part here" className="text-slate-400 hover:text-sky-700" data-testid={`ccm-bom-ed-${i}`}><Pencil size={14} /></button></span>
+                  : <select value={r.part} onChange={(e) => { setBom((b) => { b.rows[i].part = e.target.value; const x = partsById[e.target.value]; if (x) b.rows[i].qty = qpaOf(x) || 1; }); setEd(-1); }} className={`${inp} w-full`} style={{ borderColor: p ? undefined : '#F59E0B' }} aria-label="Part" data-testid={`ccm-bom-part-${i}`}><option value="">— choose part —</option>{sortedParts.map((x) => <option key={x.id} value={x.id}>{x.name}{x.code ? ` · ${x.code}` : ''}</option>)}</select>}</td>
+                <td className="whitespace-nowrap px-2 py-1 text-fs-12">{p ? grpOf(p) : ''}</td>
+                <td className="whitespace-nowrap px-2 py-1 text-fs-12">{p ? { mould: 'Moulded here', bop: 'Bought out', other: 'Other', assy: 'Sub-assembly' }[p.kind] : ''}</td>
+                <td className="px-2 py-1 text-fs-12">{!p ? '' : p.kind === 'mould' ? matName[p.mat] || <span className="text-amber-700">to choose</span> : p.kind === 'assy' ? `${(p.sub || []).length} parts` : cost ? `${p.cur} ${nf(p.price)}` : '—'}{cost && c?.missing && <span className="ml-1 font-bold text-amber-600">missing {c.missing}</span>}</td>
+                <td className={N}>{w ? nf(w) : '—'}</td>
+                <td className="px-1 py-1 text-right"><input type="number" min={0} step={1} value={r.qty} onChange={(e) => setBom((b) => { b.rows[i].qty = num(e.target.value); })} className={`${inp} w-16 text-right font-mono font-bold`} aria-label="QPA" title={p?.note || 'Quantity per assembly in this model'} data-testid={`ccm-bom-qpa-${i}`} />{/metres|grams|ml|kg/.test(p?.note || '') && <span className="block text-fs-11 text-slate-500">{/in (metres|grams|ml|kg)/.exec(p.note)?.[1]}</span>}</td>
+                <td className={`${N} font-bold`} style={{ color: w ? NAVY : '#CBD5E1' }}>{w ? nf(w * Number(r.qty || 0)) : '—'}</td>
+                {cost && <><td className={N}>{c ? rs(c.total) : ''}</td><td className={`${N} font-bold`}>{c ? rs(tot) : ''}</td><td className={`${N} text-slate-500`}>{cB.total && c ? `${((tot / cB.total) * 100).toFixed(1)}%` : ''}</td></>}
+                <td className="px-1 py-1"><button type="button" aria-label="Remove" onClick={() => { setEd(-1); setBom((b) => { b.rows.splice(i, 1); }); }} className="text-slate-400 hover:text-red-600"><Trash2 size={15} /></button></td>
               </tr>); })}
-              <tr className="border-b border-slate-100"><td className="px-2 py-1 font-semibold" colSpan={7}>Other ₹ a set (labour, overhead, packing … not in the parts)</td>
-                <td className="px-1 py-1 text-right"><input type="number" min={0} step={0.01} value={bom.extra || ''} placeholder="0" onChange={(e) => setBom((b) => { b.extra = num(e.target.value); })} className={`${inp} w-24 text-right font-mono`} aria-label="Other ₹ a set" /></td><td colSpan={2} /></tr>
-              {bom.rows.length > 0 && <tr className="font-extrabold" style={{ background: '#E8EEF7', color: NAVY }} data-testid="ccm-bom-total"><td className="px-2 py-1.5" colSpan={4}>Total · {bom.rows.length} parts</td><td className="px-2 py-1.5 text-right font-mono">{nf(bom.rows.reduce((t, r) => t + Number(r.qty || 0), 0))}</td><td className="px-2 py-1.5 text-right font-mono">{cB.net ? nf(cB.net * 1000) : '—'}</td><td /><td className="px-2 py-1.5 text-right font-mono">{rs(cB.total)}</td><td colSpan={2} /></tr>}
+              {cost && <tr className="border-b border-slate-100"><td className="px-2 py-1 font-semibold" colSpan={9}>Other ₹ a set (labour, overhead, packing … not in the parts)</td>
+                <td className="px-1 py-1 text-right"><input type="number" min={0} step={0.01} value={bom.extra || ''} placeholder="0" onChange={(e) => setBom((b) => { b.extra = num(e.target.value); })} className={`${inp} w-24 text-right font-mono`} aria-label="Other ₹ a set" /></td><td colSpan={2} /></tr>}
+              {bom.rows.length > 0 && <tr className="font-extrabold" style={{ background: '#E8EEF7', color: NAVY }} data-testid="ccm-bom-total"><td className="px-2 py-1.5" colSpan={7}>Total · {bom.rows.length} parts</td><td className="px-2 py-1.5 text-right font-mono">{cB.net ? nf(cB.net * 1000) : '—'}</td>{cost && <><td /><td className="px-2 py-1.5 text-right font-mono">{rs(cB.total)}</td><td /></>}<td /></tr>}
             </tbody>
           </table>{!bom.rows.length && <div className="flex flex-wrap items-center gap-2 p-3 text-fs-13 text-slate-500">No parts yet — <b>+ Part</b>, copy them from a similar model, or <button type="button" onClick={useTemplate} className={`${btn} h-8 border-transparent text-white`} style={{ background: NAVY }} data-testid="ccm-use-sawm"><Plus size={14} /> Start from the SAWM parts</button></div>}</div>
-          {grps.length > 0 && cB.total > 0 && (
+          {cost && grps.length > 0 && cB.total > 0 && (
             <div className="mt-3" data-testid="ccm-groups"><b className="text-fs-13" style={{ color: NAVY }}>By group</b>
               <div className="mt-1 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
                 {grps.filter(([, val]) => val > 0.005).map(([gname, val]) => (
                   <div key={gname} className="border border-slate-200 px-2 py-1.5"><div className="flex justify-between text-fs-12"><span className="font-semibold">{gname}</span><span className="text-slate-500">{((val / cB.total) * 100).toFixed(1)}%</span></div>
                     <div className="font-mono text-fs-14 font-bold">{rs(val)}</div><div className="mt-1 h-1.5 bg-slate-100"><div className="h-1.5" style={{ width: `${Math.min(100, (val / cB.total) * 100)}%`, background: NAVY }} /></div></div>))}
               </div></div>)}
-          {(Object.keys(cB.byMat).length > 0 || Object.keys(cB.byCur).length > 0) && (
+          {cost && (Object.keys(cB.byMat).length > 0 || Object.keys(cB.byCur).length > 0) && (
             <div className="mt-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
               <div><b className="text-fs-13" style={{ color: NAVY }}>By material</b>{Object.entries(cB.byMat).sort((a, b) => b[1] - a[1]).map(([id, val]) => <div key={id} className="flex justify-between border-t border-slate-100 py-1 text-fs-13"><span>{matName[id] || id} · {nf(cB.kgByMat[id], 3)} kg</span><b className="font-mono">{rs(val)}</b></div>)}</div>
               <div><b className="text-fs-13" style={{ color: NAVY }}>Bought out by currency</b>{Object.entries(cB.byCur).sort((a, b) => b[1] - a[1]).map(([c, val]) => <div key={c} className="flex justify-between border-t border-slate-100 py-1 text-fs-13"><span>{c}</span><b className="font-mono">{rs(val)}</b></div>)}</div>
               {v.drivers.length > 0 && <div><b className="text-fs-13" style={{ color: NAVY }}>What changed it · {aName} → {bName}</b>{v.drivers.map((x) => <div key={x.key} className="flex justify-between border-t border-slate-100 py-1 text-fs-13"><span>{x.label}</span><b className="font-mono" style={{ color: tone(x.v) }}>{x.v > 0 ? '+' : ''}{rs(x.v)}</b></div>)}</div>}
             </div>)}
-          {(() => { const u = buildUp(cB, D.ohd); if (!u.on || !cB.total) return null; return (
+          {(() => { const u = buildUp(cB, D.ohd); if (!cost || !u.on || !cB.total) return null; return (
             <div className="mt-3 max-w-[520px] border-t-2 pt-2" style={{ borderColor: NAVY, maxWidth: 520 }} data-testid="ccm-buildup"><b className="text-fs-13" style={{ color: NAVY }}>Price build-up · {bName}</b>
               {[['Material (RM + bought out)', u.mat], ['Conversion (process, SMT / THT / test, other)', u.conv], [`Material overhead ${nf(D.ohd.matOh)}%`, u.matOh], [`Mfg overhead ${nf(D.ohd.mfgOh)}%`, u.mfgOh], [`SG&A ${nf(D.ohd.sga)}%`, u.sga], [`Profit ${nf(D.ohd.profit)}%`, u.profit], ['Ex-works price', u.exw, true], [`Freight ${nf(D.ohd.freight)}%`, u.freight], ['Delivered price', u.price, true]].map(([l, val, strong]) => (
                 <div key={l} className={`flex justify-between border-t border-slate-100 py-1 text-fs-13 ${strong ? 'font-extrabold' : ''}`} style={strong ? { color: NAVY } : undefined}><span>{l}</span><span className="font-mono">{rs(val)}</span></div>))}

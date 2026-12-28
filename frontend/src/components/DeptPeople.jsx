@@ -3,7 +3,8 @@ import { AlertTriangle, ArrowRightLeft, Calculator, CalendarDays, CheckCircle2, 
 import { api } from '../api';
 import { readSheetFile, parseDelimited } from '../utils/sheetRead';
 import { readPeopleSheet, importPreview, importRecords, deptHeads, peopleSheetRows, PEOPLE_CATS, listFromAttendance, peopleCost, transfersOf, plantDepts, payCode } from '../utils/deptPeople';
-import { unpackPersons } from '../utils/attendance';
+import { unpackPersons, partialOf } from '../utils/attendance';
+import { PartialNote } from './BudgetHead';
 import { misPersons } from '../utils/mis';
 import useMis from './useMis';
 import { hrRates, rulesPersons } from '../utils/shiftRules';
@@ -11,7 +12,7 @@ import { monthLabel } from '../utils/budget';
 import { planFor } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
 import AttRegister from './AttRegister';
-import { CheckBar, DeptAccess, TransferAsk, TransferRequests } from './DeptFlow';
+import { DeptAccess, TransferAsk, TransferRequests } from './DeptFlow';
 import { ConfirmPopup } from './Popup';
 import { i0 as nf0, f1 as nf1 } from '../utils/fmt';
 
@@ -102,7 +103,9 @@ function CostTab({ people, depts, name }) {
   }, [month]);
   const hr = useMemo(() => (plan ? hrRates(rules, plan.pct) : null), [plan, rules]);
   const rateFor = (cat, bd, cadre) => (hr ? hr(cat, cadre) : null);   // 26-12-2026: the HR rate of the person's cadre (Shift & wage rules)
-  const rows = useMemo(() => (persons && plan && mis !== undefined ? peopleCost(mis ? misPersons(persons, { month, people, mis }) : rulesPersons(persons, rules), people, rateFor) : []), [persons, plan, people, rules, mis]); // eslint-disable-line react-hooks/exhaustive-deps
+  const partial = useMemo(() => partialOf(persons), [persons]);   // 28-12-2026: a day without its OUT punches is not summed
+  const rows = useMemo(() => { if (!persons || !plan || mis === undefined) return []; const no = new Set(partial.map((x) => x.date)); const ps = no.size ? persons.map((p) => ({ ...p, x: Object.fromEntries(Object.entries(p.x || {}).filter(([d]) => !no.has(d))) })) : persons;
+    return peopleCost(mis ? misPersons(ps, { month, people, mis }) : rulesPersons(ps, rules), people, rateFor); }, [persons, plan, people, rules, mis, partial]); // eslint-disable-line react-hooks/exhaustive-deps
   const D = useMemo(() => { const m = new Map(); for (const r of rows) { const k = r.bd || ''; const o = m.get(k) || { bd: k, n: 0, days: 0, ot: 0, wage: 0, otRs: 0 }; o.n += 1; o.days += r.days; o.ot += r.ot; o.wage += r.wage; o.otRs += r.otRs; m.set(k, o); } const ix = (bd) => { const i = depts.findIndex((d) => d.id === bd); return i < 0 ? 999 : i; }; return [...m.values()].sort((a, b) => ix(a.bd) - ix(b.bd)); }, [rows, depts]);
   const T = rows.reduce((a, r) => ({ n: a.n + 1, days: a.days + r.days, ot: a.ot + r.ot, wage: a.wage + r.wage, otRs: a.otRs + r.otRs }), { n: 0, days: 0, ot: 0, wage: 0, otRs: 0 });
   const nm = (bd) => (bd ? name[bd] || bd : 'Not placed');
@@ -125,6 +128,7 @@ function CostTab({ people, depts, name }) {
       </section>
       {err && <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{/403/.test(err) || /admin/i.test(err) ? 'The ₹ figures need a login with Budget vs actual (the budget rates).' : `Not read: ${err}`}</div>}
       {persons && !persons.length && !err && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900">No attendance sheet uploaded for {month} yet (Budget vs actual → upload the attendance sheet).</div>}
+      <PartialNote days={partial} here />
       {rows.length > 0 && (
         <section className={card}>
           <div className="mb-2 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
@@ -162,7 +166,6 @@ function CostTab({ people, depts, name }) {
 export default function DeptPeople({ depts, people, setPeople, log, setLog, admin = false, readPeople = () => {} }) {
   // 26-12-2026: the departments' part — transfer requests and the days they checked
   const [flow, setFlow] = useState({ reqs: [], checks: {} });
-  const [regDay, setRegDay] = useState('');
   useEffect(() => { api.budgetFlow().then((j) => setFlow({ reqs: j.reqs || [], checks: j.checks || {} })).catch(() => {}); }, []);
   const waiting = flow.reqs.filter((r) => r.status === 'wait').length;
   const [q, setQ] = useState('');
@@ -307,22 +310,20 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog, admi
 
   return (
     <div className="flex flex-col gap-3" data-testid="deptpeople">
-      <section className={`${card} flex flex-wrap items-center gap-2`}>
-        <b className="text-fs-15" style={{ color: '#1F3864' }}>Attendance & people</b>
-        <span className="rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-bold text-slate-700" data-testid="dp-working">{working.length} working</span>
-        {open.length > 0 && <button type="button" onClick={() => { if (pv && !window.confirm('Leave the import preview? Nothing of it is saved.')) return; setPv(null); setSub('list'); setFd('none'); }} title="Show the people who have no department yet" className="inline-flex items-center gap-1 rounded bg-red-100 px-2 py-0.5 text-fs-12 font-bold text-red-800" data-testid="dp-open"><AlertTriangle size={12} /> {open.length} not placed</button>}
-        {nLeft > 0 && <span className="rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-semibold text-slate-500">{nLeft} left</span>}
-        <span className="ml-auto flex flex-wrap gap-2">
-          <input ref={fileRef} type="file" accept=".xlsx,.csv,.txt" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} data-testid="dp-file" />
-          <button type="button" onClick={download} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="dp-download"><Download size={15} /> Download list</button>
-          <button type="button" onClick={() => { goSub('list'); setForm({ code: '', name: '', cat: 'Unskilled', bd: fd !== 'all' && fd !== 'none' ? fd : '' }); }} className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800`} data-testid="dp-add"><UserPlus size={15} /> Add person</button>
-        </span>
-        {/* 24-12-2026 (plant: "transfer … attendance sheet upload ka tab … manual management … OT hour cost ki calculation"): four tabs */}
-        <div className="flex w-full flex-wrap gap-1.5 border-t border-slate-100 pt-2" role="tablist">
-          {[['register', <CalendarDays size={14} key="i" />, 'Attendance'], ['list', <Users size={14} key="i" />, 'People'], ['moves', <History size={14} key="i" />, 'Transfers'], ...(admin ? [['access', <ShieldCheck size={14} key="i" />, 'Users & departments']] : []), ['cost', <Calculator size={14} key="i" />, 'OT & cost'], ['upload', <FileUp size={14} key="i" />, 'Upload people list']].map(([k, ic, l]) => (
+      {/* 28-12-2026 (plant: "isko aur sahi karo"): one bar — what to do, and the buttons of that tab; the page name is already above */}
+      <section className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+        <div className="flex flex-wrap gap-1.5" role="tablist">
+          {[['register', <CalendarDays size={14} key="i" />, 'Attendance'], ['list', <Users size={14} key="i" />, `People (${working.length})`], ['moves', <History size={14} key="i" />, 'Transfers'], ...(admin ? [['access', <ShieldCheck size={14} key="i" />, 'Users & departments']] : []), ['cost', <Calculator size={14} key="i" />, 'OT & cost'], ['upload', <FileUp size={14} key="i" />, 'Upload people list']].map(([k, ic, l]) => (
             <button key={k} type="button" role="tab" aria-selected={sub === k} onClick={() => goSub(k)} data-testid={`dp-sub-${k}`}
               className={`${btn} h-9 ${sub === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{ic}{l}{k === 'moves' && waiting ? <span className="ml-1 rounded bg-red-600 px-1.5 text-fs-11 text-white" data-testid="dp-waiting">{waiting}</span> : null}</button>))}
         </div>
+        {open.length > 0 && <button type="button" onClick={() => { if (pv && !window.confirm('Leave the import preview? Nothing of it is saved.')) return; setPv(null); setSub('list'); setFd('none'); }} title="Show the people who have no department yet" className="inline-flex items-center gap-1 rounded bg-red-100 px-2 py-0.5 text-fs-12 font-bold text-red-800" data-testid="dp-open"><AlertTriangle size={12} /> {open.length} not placed</button>}
+        {sub === 'list' && nLeft > 0 && <span className="rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-semibold text-slate-500">{nLeft} left</span>}
+        <input ref={fileRef} type="file" accept=".xlsx,.csv,.txt" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} data-testid="dp-file" />
+        {sub === 'list' && <span className="ml-auto flex flex-wrap gap-2">
+          <button type="button" onClick={download} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="dp-download"><Download size={15} /> Download list</button>
+          <button type="button" onClick={() => { goSub('list'); setForm({ code: '', name: '', cat: 'Unskilled', bd: fd !== 'all' && fd !== 'none' ? fd : '' }); }} className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800`} data-testid="dp-add"><UserPlus size={15} /> Add person</button>
+        </span>}
       </section>
 
       {msg && <div className={`rounded-lg border px-3 py-2 text-fs-13 font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-900'}`} data-testid="dp-msg">{msg.text}</div>}
@@ -331,7 +332,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog, admi
       {form && <PersonForm init={form} depts={depts} busy={busy} onClose={() => setForm(null)}
         onSave={async (f) => { if (!form.code && people[f.code] && !window.confirm(`${f.code} is already in the list (${people[f.code].name}). Overwrite?`)) return; if (await save([{ ...f, act: true }], `${form.code ? 'edit' : 'add'} ${f.code} ${f.name} → ${name[f.bd] || 'not placed'}`)) setForm(null); }} />}
 
-      {sub === 'register' && <><CheckBar date={regDay} depts={depts} checks={flow.checks} /><AttRegister people={people} depts={depts} name={name} onSavePeople={save} onDate={setRegDay} /></>}
+      {sub === 'register' && <AttRegister people={people} depts={depts} name={name} onSavePeople={save} checks={flow.checks} />}
       {sub === 'access' && admin && <DeptAccess depts={depts} />}
       {sub === 'moves' && <TransferRequests reqs={flow.reqs} depts={depts} onChange={(r, moved) => { setFlow((o) => ({ ...o, reqs: r })); if (moved) readPeople(); }} onMsg={setMsg} />}
       {sub === 'cost' && <CostTab people={people} depts={depts} name={name} />}

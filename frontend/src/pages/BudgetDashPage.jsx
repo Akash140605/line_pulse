@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Filter, X } from 'lucide-react';
 import useBudgetAtt, { openPage } from '../components/useBudgetAtt';
-import BudgetHead from '../components/BudgetHead';
+import BudgetHead, { PartialNote } from '../components/BudgetHead';
 import { DayChart, Bar } from '../components/BudgetAttendance';
 import { lakh } from '../utils/budget';
 import { personSum } from '../utils/attendance';
@@ -193,8 +193,9 @@ export default function BudgetDashPage() {
   }, [R, rows, D.persons, D.plan]);
 
   const one = pick.length === 1 ? R?.rows.find((r) => r.key === pick[0]) : null;
-  const head = <BudgetHead page="bddash" month={D.month} months={D.months} setMonth={(m) => { setPick([]); D.setMonth(m); }} range={D.range} setRange={D.setRange} last={D.att?.to}
+  const head0 = <BudgetHead page="bddash" month={D.month} months={D.months} setMonth={(m) => { setPick([]); D.setMonth(m); }} range={D.range} setRange={D.setRange} last={D.lastDay}
     info={D.att ? `${D.att.file || 'sheet'} · ${(R?.daily[0]?.date || D.range?.from || D.att.from)?.slice(8, 10)}–${(R?.daily[R.daily.length - 1]?.date || D.range?.to || D.att.to)?.slice(8, 10)} · ${i0(D.att.people)} people · ${R?.workDays.length || 0} working days` : null} />;
+  const head = <>{head0}<PartialNote days={D.partial} /></>;
   if (D.loading) return <div className="flex flex-col gap-3 p-2" data-testid="bddash">{head}<div className="p-4 text-fs-13 text-slate-500">Reading…</div></div>;
   if (D.range && !R?.daily.length && D.att) return (
     <div className="flex flex-col gap-3 p-2" data-testid="bddash">{head}<div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-center text-fs-14 text-amber-900">No attendance in these days. <button type="button" onClick={() => D.setRange(null)} className="ml-2 rounded-md px-3 py-1.5 font-bold text-white" style={{ background: NAVY }}>Full month</button></div></div>);

@@ -31,11 +31,11 @@ export const peopleOfRow = (row, persons) => { const ids = new Set((row.depts ||
 export function whyOf(depts, persons, workDays, dates) {
   const W = new Set(workDays); const cols = (depts || []).flatMap((d) => d.cols || []).map((c) => ({ ...colDay(c), h: n(c.qty) * n(c.ot) }));
   const day = cols.reduce((a, c) => ({ q: a.q + c.q, w: a.w + c.wage, o: a.o + c.ot, h: a.h + c.h }), { q: 0, w: 0, o: 0, h: 0 }); const wd = workDays.length;
-  const T = { pW: 0, paidW: 0, wW: 0, wS: 0, paidS: 0, hW: 0, hS: 0, o: 0 }; const people = []; const D = new Map(dates.map((d) => [d, { date: d, work: W.has(d), p: 0, paid: 0, ot: 0, w: 0, o: 0, otP: 0 }]));
+  const T = { pW: 0, paidW: 0, wW: 0, wS: 0, paidS: 0, hW: 0, hS: 0, o: 0 }; const people = []; const D = new Map(dates.map((d) => [d, { date: d, work: W.has(d), p: 0, paid: 0, ot: 0, w: 0, o: 0, otP: 0, wo: 0, woRs: 0 }]));
   for (const p of persons || []) {
     const s = { p, days: 0, paid: 0, ot: 0, sunOt: 0, w: 0, o: 0 };
     for (const d of Object.keys(p.x || {})) {
-      const y = D.get(d); if (!y) continue; const c = costDay(p, d); if (!c.p && !c.paid && !c.ot && !c.w && !c.o) continue;
+      const y = D.get(d); if (!y) continue; if (p.wo?.[d]) { y.wo += 1; y.woRs += p.wo[d]; } const c = costDay(p, d); if (!c.p && !c.paid && !c.ot && !c.w && !c.o) continue;
       y.p += c.p; y.paid += c.paid; y.ot += c.ot; y.w += c.w; y.o += c.o; if (c.ot > 0) y.otP += 1; s.days += c.p; s.paid += c.paid; s.ot += c.ot; s.w += c.w; s.o += c.o; T.o += c.o;
       if (y.work) { T.pW += c.p; T.paidW += c.paid; T.wW += c.w; T.hW += c.ot; } else { T.wS += c.w; T.paidS += c.paid; T.hS += c.ot; s.sunOt += c.ot; }
     }
@@ -54,7 +54,7 @@ export function whyOf(depts, persons, workDays, dates) {
 export function whyAll(rows, persons, workDays, dates) {
   const L = rows.map((r) => ({ row: r, w: whyOf(r.depts, peopleOfRow(r, persons), workDays, dates) })); const sum = (f) => L.reduce((t, x) => t + f(x.w), 0);
   const reasons = Object.keys(WHY).map((k) => ({ k, name: WHY[k][0], of: WHY[k][1], rs: sum((w) => w.reasons.find((r) => r.k === k).rs) })).sort((a, b) => Math.abs(b.rs) - Math.abs(a.rs)); let cum = 0;
-  const days = dates.map((date, i) => { const o = { date, work: L[0]?.w.days[i]?.work }; for (const k of ['p', 'paid', 'ot', 'w', 'o', 'otP', 'bud', 'act', 'v']) o[k] = L.reduce((t, x) => t + x.w.days[i][k], 0); cum += o.v; return { ...o, cum }; });
+  const days = dates.map((date, i) => { const o = { date, work: L[0]?.w.days[i]?.work }; for (const k of ['p', 'paid', 'ot', 'w', 'o', 'otP', 'wo', 'woRs', 'bud', 'act', 'v']) o[k] = L.reduce((t, x) => t + x.w.days[i][k], 0); cum += o.v; return { ...o, cum }; });
   const q = {}; for (const k of ['pW', 'paidW', 'wW', 'wS', 'paidS', 'hW', 'hS', 'o', 'mb', 'hb', 'H', 'paid', 'planQ', 'planH', 'budW', 'budO', 'actW', 'avgP']) q[k] = sum((w) => w.q[k]);
   Object.assign(q, { wd: workDays.length, rb: q.mb ? q.budW / q.mb : 0, ob: q.hb ? q.budO / q.hb : 0, ra: q.paidW ? q.wW / q.paidW : 0, oa: q.H ? q.o / q.H : 0 });
   return { bud: sum((w) => w.bud), act: sum((w) => w.act), v: sum((w) => w.v), reasons, days, people: L.flatMap((x) => x.w.people).sort((a, b) => b.o - a.o), q, where: L.sort((a, b) => b.w.v - a.w.v) };

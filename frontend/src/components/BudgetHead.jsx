@@ -1,6 +1,7 @@
 import React from 'react';
 import { BarChart3, Boxes, History, IndianRupee, LayoutDashboard, Upload, Users, Clock3, CalendarDays, ClipboardList, Wallet } from 'lucide-react';
 import { monthLabel } from '../utils/budget';
+import { dmy } from '../utils/fmt';
 import { openPage, monthEnd } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
 import { addDays } from '../utils/mainFilter';
@@ -39,6 +40,16 @@ function RangePick({ month, range, setRange, last }) {
       <label className="inline-flex items-center gap-1 text-fs-12 font-bold text-slate-500">From <DateInput value={from} min={a} max={b} onChange={(v) => { if (v >= a && v <= b) put(v, v > to ? v : to); }} label="From" testid="bd-from" /></label>
       <label className="inline-flex items-center gap-1 text-fs-12 font-bold text-slate-500">To <DateInput value={to} min={a} max={b} onChange={(v) => { if (v >= a && v <= b) put(v < from ? v : from, v); }} label="To" testid="bd-to" /></label>
     </span>);
+}
+
+/** 28-12-2026: the days left out of the comparison because their sheet has no OUT punches yet */
+export function PartialNote({ days, here = false }) {
+  if (!days?.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900" data-testid="bd-partial">
+      <span><b>{days.map((x) => dmy(x.date)).join(', ')} is not counted yet</b> — the sheet has no OUT punch for {days.map((x) => Math.round(x.mis)).join(' / ')} of the {days.map((x) => Math.round(x.p)).join(' / ')} people who came, so no OT. {here ? 'Upload the full sheet of that day.' : 'It comes in when the full sheet of that day is uploaded.'}</span>
+      {!here && <button type="button" onClick={() => openPage('bdentry')} className="font-bold underline" style={{ color: NAVY }}>Upload it</button>}
+    </div>);
 }
 
 export default function BudgetHead({ page, month, months, setMonth, extra = null, info = null, range = null, setRange = null, last = null }) {

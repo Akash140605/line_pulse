@@ -5773,7 +5773,7 @@
  },
  {
   "id": "r695",
-  "at": "2026-12-28 18:00",
+  "at": "2026-12-28 12:45",
   "rel": "r695",
   "items": [
    {
@@ -5805,6 +5805,43 @@
     "k": "change",
     "a": "CCM",
     "t": "SAWM parts (the standard list) = the plant's real T9B9 BOM, 117 parts; what changes with brand, colour or model is marked \"(of the model)\""
+   }
+  ]
+ },
+ {
+  "id": "r696",
+  "at": "2026-12-28 14:50",
+  "rel": "r696",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Maintenance & manpower",
+    "t": "Breakdown, Tickets, PM, Spare parts, Entry and Machines pages of Maintenance opened with an error (\"Alerts is not defined\", since r695)"
+   },
+   {
+    "k": "fix",
+    "a": "Budget & costing",
+    "t": "A day whose sheet has no OUT punches yet (26-12-2026) is in no comparison with the budget until its full sheet is uploaded; it stood as ₹ 1.9 lakh saved. A note on every budget page says which day and why"
+   },
+   {
+    "k": "fix",
+    "a": "Budget & costing",
+    "t": "Somebody who came half a day is no longer counted absent against the plan (04-12: 134 people)"
+   },
+   {
+    "k": "new",
+    "a": "Budget & costing",
+    "t": "MIS → Formulas: Sunday — who came and what it cost, and the weekly off that HR writes down but does not pay in the Net CTC; the same note in Why? → Sundays"
+   },
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Attendance & people: one bar with the view, the day and the upload; the figures are on the first screen"
+   },
+   {
+    "k": "change",
+    "a": "CCM",
+    "t": "Without cost: only Parts and Model BOM, no rates; Show cost brings them back. The parts table fits the screen, the BOM of a model reads as a list with groups and search"
    }
   ]
  }

@@ -5,9 +5,11 @@ import { useAuth } from '../components/AuthGate';
 import useKpiSetup from '../hooks/useKpiSetup';
 import PickOther, { machineGroups } from '../components/PickOther';
 import MntExcel from '../components/MntExcel';
+import PmTracker, { saidMnt } from '../components/PmTracker';
 import { serverToday, serverNow } from '../utils/serverTime';
 import { addDays } from '../utils/mainFilter';
 import { spanMin } from '../utils/kpiCalc';
+import { pmStatus, spareStock } from '../utils/mnt';
 import { matrixFor, escState, ESC_DEFAULT_TYPES, LEVEL_COLORS } from '../utils/escalation';
 
 /**
@@ -26,25 +28,8 @@ const inp = 'h-10 rounded-lg border border-slate-300 bg-white px-2 text-fs-14';
 const btn = 'inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-fs-14 font-bold text-white disabled:opacity-40';
 const TABS = [['bd', 'Breakdown tickets', Wrench], ['pm', 'Preventive maintenance', CalendarCheck2], ['sp', 'Spare parts', Package]];
 
-/** last done date of each PM task, next due date and whether it is due today / overdue */
-export function pmStatus(plan, done, today) {
-  const last = new Map();
-  for (const r of done) if (r.status === 'Done') { const k = `${r.machine}|${r.task}`; if (!last.has(k) || r.date > last.get(k)) last.set(k, r.date); }
-  return plan.map((p) => {
-    const f = Number(p.freqDays) || 0; const ld = last.get(`${p.machine}|${p.task}`) || null;
-    let next = ld ? addDays(ld, f) : (p.from || today);
-    const late = next < today ? day(today) - day(next) : 0;
-    return { ...p, last: ld, next, late, due: next <= today };
-  }).sort((a, b) => (a.next < b.next ? -1 : a.next > b.next ? 1 : 0));
-}
-/** stock of each spare: its last count row (rows sorted by date + time saved) */
-export function spareStock(rows) {
-  const m = new Map();
-  for (const r of [...rows].sort((a, b) => `${a.date}${a.at || ''}`.localeCompare(`${b.date}${b.at || ''}`))) m.set(r.part, { stock: Number(r.stock) || 0, date: r.date, line: r.line });
-  return m;
-}
-
-export default function MaintenanceSysPage({ tab: fixedTab = null }) {   // 11-12-2026: fixedTab = one part, inside the Maintenance page
+export { pmStatus, spareStock };   // 28-12-2026: utils/mnt.js — the planned days are fixed
+export default function MaintenanceSysPage({ tab: fixedTab = null, ids = null }) {   // 11-12-2026: fixedTab = one part, inside the Maintenance page
   const me = useAuth();
   const { setup, can, err: setupErr } = useKpiSetup();
   const [tab0, setTab] = useState('bd');
@@ -71,7 +56,7 @@ export default function MaintenanceSysPage({ tab: fixedTab = null }) {   // 11-1
   useEffect(() => { read(); const t = setInterval(read, 30_000); return () => clearInterval(t); }, [read]);
   const save = async (c, row, ok) => {
     setBusy(true); setMsg('');
-    try { await api.saveKpiRec(c, row); if (ok) setMsg(ok); await read(); return true; } catch (x) { setMsg(`Not saved: ${x.message}`); return false; } finally { setBusy(false); }
+    try { await api.saveKpiRec(c, row); saidMnt(); if (ok) setMsg(ok); await read(); return true; } catch (x) { setMsg(`Not saved: ${x.message}`); return false; } finally { setBusy(false); }
   };
   const mLine = (code) => String(machines.find((m) => m.code === code)?.line || LINE_IDS[0] || 1);
   const open = recs?.bdopen || [];
@@ -160,23 +145,8 @@ export default function MaintenanceSysPage({ tab: fixedTab = null }) {   // 11-1
         </section>
       )}
 
-      {recs && tab === 'pm' && (
-        <section className="rounded-xl border border-slate-200 bg-white p-3">
-          {canFill && <div className="mb-2 flex justify-end"><MntExcel kind="pm" list={plan} machines={machines} onDone={(t) => { setMsg(t); read(); }} /></div>}
-          {!plan.length && <p className="text-fs-14 text-amber-800">No PM plan yet — add it on Maintenance → Entry, or with Export → Import.</p>}
-          <table className="w-full text-fs-13"><thead><tr className="text-left text-slate-500"><th className="py-1">Machine</th><th>Task</th><th>Every</th><th>Last done</th><th>Next due</th><th>Status</th><th /></tr></thead>
-            <tbody>{pmList.map((p, i) => (
-              <tr key={i} className={`border-t border-slate-100 ${p.late ? 'bg-red-50' : p.due ? 'bg-amber-50' : ''}`}>
-                <td className="py-1.5 font-semibold">{p.machine}</td><td>{p.task}</td><td>{p.freqDays} d</td><td>{dmy(p.last)}</td><td>{dmy(p.next)}</td>
-                <td className={`font-bold ${p.late ? 'text-red-700' : p.due ? 'text-amber-700' : 'text-emerald-700'}`}>{p.late ? `Overdue ${p.late} d` : p.due ? 'Due today' : 'OK'}</td>
-                <td className="text-right">{canFill && p.due && (form?.pm === i ? (
-                  <span className="flex flex-wrap items-center justify-end gap-2">
-                    {['Cleaning', 'Lubrication', 'Tightening', 'Electrical check', 'Safety check'].map((c) => <label key={c} className="inline-flex items-center gap-1 text-fs-12"><input type="checkbox" checked={!!form.checks?.[c]} onChange={(e) => setForm({ ...form, checks: { ...form.checks, [c]: e.target.checked } })} /> {c}</label>)}
-                    <button type="button" disabled={busy} className={`${btn} h-9 bg-emerald-600`} onClick={async () => { if (await save('pm', { date: today, line: Number(mLine(p.machine)), machine: p.machine, task: p.task, status: 'Done', checks: Object.keys(form.checks || {}).filter((k) => form.checks[k]).join(', '), doneBy: me?.display || '' }, `PM done: ${p.machine} · ${p.task}.`)) setForm(null); }}><Check size={14} aria-hidden /> Done</button>
-                  </span>) : <button type="button" className={`${btn} h-9 bg-blue-700`} onClick={() => setForm({ pm: i, checks: {} })}>Do PM</button>)}</td>
-              </tr>))}</tbody></table>
-        </section>
-      )}
+      {recs && tab === 'pm' && <PmTracker plan={plan} machines={machines} checks={M.pmchecks || []} done={recs.pm || []} today={today} ids={ids} canFill={canFill} onSaved={(t) => { setMsg(t); read(); }}
+        right={canFill ? <MntExcel kind="pm" list={plan} machines={machines} onDone={(t) => { setMsg(t); saidMnt(); read(); }} /> : null} />}
 
       {recs && tab === 'sp' && (
         <section className="rounded-xl border border-slate-200 bg-white p-3">

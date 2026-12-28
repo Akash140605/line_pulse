@@ -107,7 +107,18 @@ function auth_user_pages(array $u): array
 /** What the screen needs to know of a login (also in the users list for the admin). */
 function auth_user_info(array $u): array
 {
-    return ['lines' => auth_user_lines($u), 'oleEdit' => auth_ole_edit($u), 'dept' => auth_user_dept($u), 'pages' => auth_user_pages($u)] + auth_user_pos($u);
+    return ['lines' => auth_user_lines($u), 'oleEdit' => auth_ole_edit($u), 'dept' => auth_user_dept($u), 'pages' => auth_user_pages($u), 'rights' => auth_user_rights($u)] + auth_user_pos($u);
+}
+
+/**
+ * Parts of a page only the admin has until he gives them to a login (28-12-2026):
+ *   peday = Plant Efficiency → Day by day (the calendar button and what it opens)
+ */
+const AUTH_RIGHTS = ['peday'];
+function auth_user_rights(array $u): array
+{
+    if (($u['role'] ?? '') === 'admin') return AUTH_RIGHTS;
+    return ($u['role'] ?? '') === 'management' ? array_values(array_intersect(AUTH_RIGHTS, array_map('strval', (array)($u['rights'] ?? [])))) : [];
 }
 
 /**

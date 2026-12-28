@@ -42,7 +42,9 @@ function Modal({ title, onClose, children, wide = false }) {
 }
 
 /** Page tick boxes of a login: none = the pages of Setup → Management view. */
-function PagePick({ value, onChange }) {
+function PagePick({ value, onChange, rights = [], onRights = () => {} }) {
+  // 28-12-2026 (plant: "day by day ka symbol sirf admin ko, koi maange to admin de de — Plant Efficiency ki sub category")
+  const dayBox = <label className="flex items-center gap-2 rounded-md py-1 pl-6 pr-2 text-fs-13 font-semibold text-slate-700" style={{ background: rights.includes('peday') ? '#EFF6FF' : undefined }}><input type="checkbox" checked={rights.includes('peday')} onChange={() => onRights(rights.includes('peday') ? rights.filter((r) => r !== 'peday') : [...rights, 'peday'])} aria-label="Plant Efficiency: Day by day" data-testid="right-peday" className="h-4 w-4 accent-blue-700" />↳ Day by day (calendar)</label>;
   const own = value.length > 0;
   const flip = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
   const [q, setQ] = useState('');
@@ -61,6 +63,7 @@ function PagePick({ value, onChange }) {
         {/* 15-12-2026: KPI only — the KPI page full screen without the side menu, with the pages its KPIs open */}
         <button type="button" role="radio" aria-checked={value.includes(KPI_ONLY_FLAG)} onClick={() => onChange(KPI_ONLY_PAGES)} data-testid="pages-kpionly" className={`h-8 rounded-lg border px-2.5 text-fs-13 font-bold ${value.includes(KPI_ONLY_FLAG) ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>KPI only — full screen</button>
       </div>
+      {(!own || value.includes(KPI_ONLY_FLAG)) && <div><span className="text-fs-12 font-bold text-slate-600">Plant Efficiency — only the admin has this until it is ticked here</span>{dayBox}</div>}
       {value.includes(KPI_ONLY_FLAG) && <p className="text-fs-12 text-slate-600">This login opens on the KPI page, full screen, without the side menu. A KPI opens its own page inside the KPI frame. It gets the KPI page, the 7 area pages and the pages its KPIs open, and a Live lines button — nothing to choose.</p>}
       {/* 15-12-2026 (plant: "KPI only karen to page choose karne ka option hi na aaye") */}
       {own && !value.includes(KPI_ONLY_FLAG) && (
@@ -84,9 +87,9 @@ function PagePick({ value, onChange }) {
                 </div>
                 <div className="grid grid-cols-2 gap-1 p-1.5 sm:grid-cols-3">
                   {list.map((p) => (
-                    <label key={p.id} className={`flex items-center gap-2 rounded-md px-2 py-1 text-fs-13 font-semibold ${value.includes(p.id) ? 'bg-blue-50 text-blue-900' : 'text-slate-700 hover:bg-slate-50'}`}>
+                    <React.Fragment key={p.id}><label className={`flex items-center gap-2 rounded-md px-2 py-1 text-fs-13 font-semibold ${value.includes(p.id) ? 'bg-blue-50 text-blue-900' : 'text-slate-700 hover:bg-slate-50'}`}>
                       <input type="checkbox" checked={value.includes(p.id)} onChange={() => flip(p.id)} aria-label={`Page ${p.label}`} className="h-4 w-4 accent-blue-700" />{p.label}
-                    </label>
+                    </label>{p.id === 'oleview' && value.includes('oleview') && dayBox}</React.Fragment>
                   ))}
                 </div>
               </div>
@@ -103,7 +106,7 @@ function LoginEditor({ u, taken, onClose, onSaved }) {
   const isNew = !u;
   const [f, setF] = useState(() => ({
     user: u?.user || '', display: u?.display || '', lines: (u?.lines || []).map(String), oleEdit: !!u?.oleEdit, dept: u?.dept || '',
-    pages: u?.pages || [], active: u ? u.active !== false : true, pass: '', pass2: '',
+    pages: u?.pages || [], rights: u?.rights || [], active: u ? u.active !== false : true, pass: '', pass2: '',
   }));
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -119,7 +122,7 @@ function LoginEditor({ u, taken, onClose, onSaved }) {
     if (f.pass !== f.pass2) { setErr('The two passwords are not the same.'); return; }
     setBusy(true);
     try {
-      await api.saveUser(user, { display: f.display.trim() || user, lines: f.lines, oleEdit: f.oleEdit, dept: f.dept.trim(), pages: f.pages, active: f.active, pass: f.pass || undefined });
+      await api.saveUser(user, { display: f.display.trim() || user, lines: f.lines, oleEdit: f.oleEdit, dept: f.dept.trim(), pages: f.pages, rights: f.rights, active: f.active, pass: f.pass || undefined });
       onSaved(`${isNew ? 'Login made' : 'Saved'}: "${user}" — ${linesText(f.lines)}${f.oleEdit ? ', fills OLE' : ''}${f.dept.trim() ? `, RCA of ${f.dept.trim()}` : ''}${f.pages.length ? `, ${f.pages.length} pages` : ''}${f.active ? '' : ' (switched off)'}.`);
     } catch (x) { setErr(`Could not save: ${x.message}`); setBusy(false); }
   };
@@ -141,7 +144,7 @@ function LoginEditor({ u, taken, onClose, onSaved }) {
         <div className={row}>Lines it sees<LinePick value={f.lines} onChange={(v) => set('lines', v)} label="Lines of the login" /></div>
         <OleEditBox value={f.oleEdit} onChange={(v) => set('oleEdit', v)} label="Login can fill OLE entries" />
         <DeptInput value={f.dept} onChange={(v) => set('dept', v)} label="Department of the login" />
-        <div className={row}>Pages it opens<PagePick value={f.pages} onChange={(v) => set('pages', v)} /></div>
+        <div className={row}>Pages it opens<PagePick value={f.pages} onChange={(v) => set('pages', v)} rights={f.rights} onRights={(v) => set('rights', v)} /></div>
         <label className="flex items-center gap-2 text-fs-13 font-semibold text-slate-700"><input type="checkbox" checked={f.active} onChange={(e) => set('active', e.target.checked)} aria-label="Login is switched on" className="h-4 w-4 accent-blue-700" /> Switched on (can log in)</label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={row}>{isNew ? 'Password' : 'New password (empty = keep)'}<input type="password" className={inp} aria-label="Password of the login" value={f.pass} onChange={(e) => set('pass', e.target.value)} placeholder="8+ characters, letters and digits" autoComplete="new-password" /></label>

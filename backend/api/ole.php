@@ -576,16 +576,20 @@ try {
         foreach ($in as $it) {
             $it = (array)$it;
             $d = (string)($it['date'] ?? ''); $line = (int)($it['line'] ?? 0); $kind = (string)($it['kind'] ?? ''); $reason = ole_txt($it['reason'] ?? '', 60);
-            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || $line < 1 || !in_array($kind, [...OLE_KINDS, 'perf'], true) || $reason === '') store_fail(400, 'date, line, kind and reason are needed');   // 22-12-2026: 'perf' = a performance-loss row of losses
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || $line < 1 || !in_array($kind, [...OLE_KINDS, 'perf', 'bd'], true) || $reason === '') store_fail(400, 'date, line, kind and reason are needed');   // 22-12-2026: 'perf' = a performance-loss row of losses
             if (!auth_line_ok($line)) store_fail(403, "This login cannot see Line $line.");
             // the loss must exist; its department comes from the saved rows (not from the browser)
-            $field = ['stop' => 'stops', 'loss' => 'losses', 'perf' => 'losses', 'reject' => 'rejects', 'rework' => 'rework'][$kind];
+            $field = ['stop' => 'stops', 'loss' => 'losses', 'perf' => 'losses', 'reject' => 'rejects', 'rework' => 'rework', 'bd' => ''][$kind];
             $dept = null;
-            foreach ($entries as $e) {
+            // 28-12-2026: 'bd' = a breakdown ticket of Maintenance (reason "machine: problem", as the screen names it: utils/mnt.js bdName)
+            if ($kind === 'bd') foreach ((store_read('kpi_rec_breakdown', ['rows' => []])['rows'] ?? []) as $t) {
+                if (($t['date'] ?? '') === $d && (int)($t['line'] ?? 0) === $line && ole_txt(($t['machine'] ?? '') . ': ' . ($t['reason'] ?? ''), 60) === $reason) { $dept = 'Maint'; break; }
+            }
+            foreach ($kind === 'bd' ? [] : $entries as $e) {
                 if (($e['date'] ?? '') !== $d || (int)($e['line'] ?? 0) !== $line) continue;
                 foreach ((array)($e[$field] ?? []) as $r) if (($kind !== 'perf' || ($r['type'] ?? '') === 'perf') && strcasecmp((string)($r['reason'] ?? ''), $reason) === 0) { $dept = (string)($r['dept'] ?? 'Not set'); $reason = (string)$r['reason']; }
             }
-            if ($dept === null) store_fail(400, "No $kind \"$reason\" on Line $line, $d.");
+            if ($dept === null) store_fail(400, 'No ' . ($kind === 'bd' ? 'breakdown' : $kind) . " \"$reason\" on Line $line, $d.");
             // one department under one name (as the RCA page shows it): Maintenance = Maint, Production = Prod …
             $alias = ['production' => 'prod', 'maintenance' => 'maint', 'stores / scm' => 'kitting store', 'sqa / purchase' => 'supplier'];
             $dn = function ($d) use ($alias) { $d = strtolower(trim((string)$d)); return $alias[$d] ?? $d; };

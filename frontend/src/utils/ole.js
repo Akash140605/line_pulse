@@ -480,7 +480,7 @@ export const hr1 = hm;
 
 /* ───────────── losses as "issues" (one reason of one kind, on one line and day) — the unit of an RCA ───────────── */
 
-export const KIND_TEXT = { stop: 'Idle time', loss: 'Idle time', reject: 'Rejection', rework: 'Rework' };
+export const KIND_TEXT = { stop: 'Idle time', loss: 'Idle time', reject: 'Rejection', rework: 'Rework', bd: 'Breakdown' };
 export const rcaKey = (i) => `${i.date}|${i.line}|${i.kind}|${i.reason}`;
 /** A planned stoppage was meant to happen: it needs no RCA. Unplanned loss, rejection and rework do. */
 // 23-11-2026: RCAs start from this day — older losses are no longer listed or counted as pending (their records stay saved)

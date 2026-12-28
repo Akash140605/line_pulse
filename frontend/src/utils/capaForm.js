@@ -20,17 +20,19 @@ export function capaHead(h = {}) {
     hall: txt(h?.hall, 40, ''),
   };
 }
+/** 28-12-2026 (plant: "maintenance ke format me PDF"): the paper form of Maintenance — its own number and boxes (EQUIP., HALL NO, Correction) */
+export const MNT_HEAD = { docNo: 'DIXON/MAINT/05/20', revNo: '0', revDate: '01-01-2020', effective: '' };
 export const EMPTY_CAPA = { equip: '', hall: '', problem: '', correction: '', whyQ: ['', '', '', '', ''], caTarget: '', caResp: '', paTarget: '', paResp: '', implemented: '', verifiedBy: '', verifyDate: '', verifyNote: '',
   // 05-12-2026: the Counter measure sheet (utils/counterMeasure.js)
   cmPart: '', cmType: '', cmHold: '', cmInspect: '', cmBefore: '', cmAfter: '', cmAfterQty: '', cmResult: '' };
 export const IMPL_TEXT = { yes: 'Yes — implemented', partly: 'Partly implemented', no: 'Not implemented', '': '' };
 const dmy = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : String(d || ''));
-const KIND = { stop: 'Planned stoppage', loss: 'Unplanned loss', reject: 'Rejection', rework: 'Rework' };
+const KIND = { stop: 'Planned stoppage', loss: 'Unplanned loss', reject: 'Rejection', rework: 'Rework', bd: 'Breakdown' };
 
 /** the filled form of an RCA record (r = ole_rca item) */
-export function capaRows(r = {}, head = {}) {
+export function capaRows(r = {}, head = {}, mnt = false) {
   const c = { ...EMPTY_CAPA, ...(r.capa || {}) };
-  const H = capaHead(head);
+  const H = mnt ? { ...capaHead(head), ...MNT_HEAD } : capaHead(head);
   // 27-11-2026: as many whys as written (7 at most)
   // 01-12-2026 (plant): only the whys answered — up to the last answer, no empty "Why 5" after it; none answered: 3 empty
   // rows to write by hand
@@ -38,7 +40,7 @@ export function capaRows(r = {}, head = {}) {
   const nW = lastW >= 0 ? Math.min(7, lastW + 1) : 3;
   const whys = Array.from({ length: nW }, (_, k) => ({ q: c.whyQ?.[k] || (k === 0 && r.whys?.[0] ? `Why did ${r.reason || 'it'} happen?` : k > 0 && r.whys?.[k - 1] ? `Why ${String(r.whys[k - 1]).replace(/[.?!]+$/, '')}?` : ''), a: r.whys?.[k] || '' }));
   return {
-    head: H,
+    head: H, mnt,
     equip: c.equip || '',
     date: dmy(r.date),
     hall: c.hall || H.hall || '',
@@ -115,11 +117,12 @@ function drawHead(ctx, H, page, pages) {
   const t2 = linesH(ctx, H.title, c2 - 12, 14, true);
   textIn(ctx, H.title, x0 + c1 + 6, y0 + (h - t2) / 2, c2 - 12, { size: 14, bold: true, align: 'center' });
   const xr = x0 + c1 + c2, lw = 62;
-  const rh = h / 3;
-  ctx.beginPath(); for (const k of [1, 2]) { ctx.moveTo(xr, y0 + rh * k); ctx.lineTo(xr + c3, y0 + rh * k); } ctx.moveTo(xr + lw, y0); ctx.lineTo(xr + lw, y0 + h); ctx.stroke();
-  [['DOC. No', H.docNo], ['EFFECTIVE', H.effective], ['PAGE NO', `${String(page).padStart(2, '0')} OF ${pages}`]].forEach(([l, v], k) => {
-    textIn(ctx, l, xr + 4, y0 + rh * k + 2.5, lw - 8, { size: 8.5, bold: true });
-    textIn(ctx, v, xr + lw + 4, y0 + rh * k + 2.5, c3 - lw - 8, { size: 9, bold: true });
+  const facts = [['DOC. No', H.docNo], ...(H.effective ? [['EFFECTIVE', H.effective]] : []), ['PAGE NO', `${String(page).padStart(2, '0')} OF ${pages}`]];
+  const rh = h / facts.length, pad = facts.length === 3 ? 2.5 : 5.5;
+  ctx.beginPath(); for (let k = 1; k < facts.length; k++) { ctx.moveTo(xr, y0 + rh * k); ctx.lineTo(xr + c3, y0 + rh * k); } ctx.moveTo(xr + lw, y0); ctx.lineTo(xr + lw, y0 + h); ctx.stroke();
+  facts.forEach(([l, v], k) => {
+    textIn(ctx, l, xr + 4, y0 + rh * k + pad, lw - 8, { size: 8.5, bold: true });
+    textIn(ctx, v, xr + lw + 4, y0 + rh * k + pad, c3 - lw - 8, { size: 9, bold: true });
   });
   return y0 + h;
 }
@@ -132,9 +135,9 @@ function drawForm(ctx, F, page, pages, size, grow = 0) {   // grow: extra height
   // EQUIP / DATE | HALL NO | REVISE NO / REV DATE
   const h2 = 34;
   box(ctx, x0, y, c1, h2); box(ctx, x0 + c1, y, c2, h2); box(ctx, x0 + c1 + c2, y, c3, h2);
-  textIn(ctx, `STAGE -  ${F.equip}`, x0 + 6, y + 5, c1 - 12, { size: 10, bold: true });
+  textIn(ctx, `${F.mnt ? 'EQUIP.' : 'STAGE'} -  ${F.equip}`, x0 + 6, y + 5, c1 - 12, { size: 10, bold: true });
   textIn(ctx, `DATE  -  ${F.date}`, x0 + 6, y + 19, c1 - 12, { size: 10, bold: true });
-  textIn(ctx, `LINE -  ${F.line || F.hall || ''}`, x0 + c1 + 6, y + 11, c2 - 12, { size: 11, bold: true });
+  textIn(ctx, F.mnt ? `HALL NO -  ${[F.hall, F.line].filter(Boolean).join(' / ')}` : `LINE -  ${F.line || F.hall || ''}`, x0 + c1 + 6, y + 11, c2 - 12, { size: 11, bold: true });
   const xr = x0 + c1 + c2, a = 62, b = 30, c = 42;
   ctx.beginPath(); for (const dx of [a, a + b, a + b + c]) { ctx.moveTo(xr + dx, y); ctx.lineTo(xr + dx, y + h2); } ctx.stroke();
   textIn(ctx, 'REV.', xr + 3, y + 11, a - 6, { size: 9, bold: true, align: 'center' });
@@ -153,7 +156,7 @@ function drawForm(ctx, F, page, pages, size, grow = 0) {   // grow: extra height
   };
   const band = (label) => { const h = size * 1.25 + 2 * P; box(ctx, x0, y, W, h); ctx.fillStyle = '#F2F2F2'; ctx.fillRect(x0 + 0.5, y + 0.5, W - 1, h - 1); ctx.fillStyle = '#000'; textIn(ctx, label, x0 + P, y + P, W - 2 * P, { size, bold: true }); y += h; };
   full('Identification of Problem', F.problem, 30);
-  full('Containment action', F.correction, 26);   // 01-12-2026 (plant): was "Correction"
+  full(F.mnt ? 'Correction' : 'Containment action', F.correction, 26);   // 01-12-2026 (plant): was "Correction"
   band('Why- why Analysis');
   const qW = W * 0.55, ansL = 30;
   F.whys.forEach((w, k) => {
@@ -222,10 +225,10 @@ async function drawPhotos(ctx, F, page, pages, photos) {
 export const loadImg = (url) => new Promise((res) => { if (!url) { res(null); return; } const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
 
 /** one or more RCAs → pages (canvases) */
-export async function capaPages(list, head, fileUrl = async () => null) {
+export async function capaPages(list, head, fileUrl = async () => null, { mnt = false } = {}) {
   const out = [];
   for (const r of list) {
-    const F = capaRows(r, head);
+    const F = capaRows(r, head, mnt);
     const ev = (r.evidence || []).filter((e) => /^image\//.test(e.type || '') || /\.(jpe?g|png|webp|gif)$/i.test(e.name || ''));
     const other = (r.evidence || []).filter((e) => !ev.includes(e));
     // 01-12-2026: the before photos first, then the after photos, each marked
@@ -303,8 +306,8 @@ export function pagesToPdf(pages, title) {
   return new Blob([pdfFromJpegs(jpgs, title)], { type: 'application/pdf' });
 }
 
-export async function capaPdf(list, head, fileUrl) {
-  const pages = await capaPages(list, head, fileUrl);
+export async function capaPdf(list, head, fileUrl, opt = {}) {
+  const pages = await capaPages(list, head, fileUrl, opt);
   const jpgs = pages.map((cv) => ({ bytes: b64bytes(cv.toDataURL('image/jpeg', 0.9).split(',')[1]), w: cv.width, h: cv.height }));
   return new Blob([pdfFromJpegs(jpgs, list.length === 1 ? `CAPA ${list[0].date} Line ${list[0].line} ${list[0].reason}` : `CAPA ${list.length} RCAs`)], { type: 'application/pdf' });
 }

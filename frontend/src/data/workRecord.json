@@ -5707,5 +5707,32 @@
     "t": "Spare parts and PM plan: Excel export and import with a check before saving; machine, unit and stock with a new spare part, minimum changed in the table"
    }
   ]
+ },
+ {
+  "id": "r691",
+  "at": "2026-12-28 14:00",
+  "rel": "r691",
+  "items": [
+   {
+    "k": "new",
+    "a": "Maintenance & manpower",
+    "t": "CAPA of every breakdown on the Maintenance pages: what the line wrote is filled in, root cause, action, before / after photos, PDF in the maintenance format DIXON/MAINT/05/20; tickets have a CAPA too"
+   },
+   {
+    "k": "new",
+    "a": "Maintenance & manpower",
+    "t": "PM tracker: a month as a Gantt chart, line by line; a click on a planned day opens the check sheet (OK / NG / NA, own check points, PDF); a PM done late needs the reason of the delay"
+   },
+   {
+    "k": "new",
+    "a": "Maintenance & manpower",
+    "t": "Alerts for spare parts at or below the minimum and for PM due: red strip on the Maintenance pages and the bell (admin and every login with Maintenance); dashboard with PM and CAPA line by line and the next PM days"
+   },
+   {
+    "k": "change",
+    "a": "Login & users",
+    "t": "Plant Efficiency: Day by day (calendar) only for the admin; the admin gives it to a login with one tick under Plant Efficiency"
+   }
+  ]
  }
 ]

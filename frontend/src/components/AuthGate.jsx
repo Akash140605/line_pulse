@@ -77,7 +77,7 @@ function LoginPage() {
     setBusy(true); setErr('');
     try {
       const j = await api.login(user.trim(), pass);
-      setAuth({ token: j.token, exp: j.exp, user: j.user, role: j.role, display: j.display, lines: Array.isArray(j.lines) ? j.lines.map(String) : [], oleEdit: !!j.oleEdit, dept: j.dept || '', pages: Array.isArray(j.pages) ? j.pages : [] });
+      setAuth({ token: j.token, exp: j.exp, user: j.user, role: j.role, display: j.display, lines: Array.isArray(j.lines) ? j.lines.map(String) : [], oleEdit: !!j.oleEdit, dept: j.dept || '', pages: Array.isArray(j.pages) ? j.pages : [], rights: Array.isArray(j.rights) ? j.rights : [] });
     } catch (x) {
       setErr(String(x.message || x) === 'Failed to fetch' ? 'The server did not answer. Check the network and try again.' : String(x.message || x));
     } finally { setBusy(false); }
@@ -578,8 +578,9 @@ export default function AuthGate({ children }) {
       const tok = j.renew?.token && j.user === cur.user ? { token: j.renew.token, exp: j.renew.exp } : {};
       const lines = Array.isArray(j.lines) ? j.lines.map(String) : [];
       const pages = Array.isArray(j.pages) ? j.pages : [];
-      const changed = lines.join() !== (cur.lines || []).join() || !!j.oleEdit !== !!cur.oleEdit || (j.dept || '') !== (cur.dept || '') || pages.join() !== (cur.pages || []).join() || (j.display && j.display !== cur.display);
-      if (changed || tok.token) setAuth({ ...cur, ...tok, ...(changed ? { lines, pages, oleEdit: !!j.oleEdit, dept: j.dept || '', display: j.display || cur.display } : {}) });
+      const rights = Array.isArray(j.rights) ? j.rights : [];   // 28-12-2026: Day by day …
+      const changed = rights.join() !== (cur.rights || []).join() || lines.join() !== (cur.lines || []).join() || !!j.oleEdit !== !!cur.oleEdit || (j.dept || '') !== (cur.dept || '') || pages.join() !== (cur.pages || []).join() || (j.display && j.display !== cur.display);
+      if (changed || tok.token) setAuth({ ...cur, ...tok, ...(changed ? { lines, pages, rights, oleEdit: !!j.oleEdit, dept: j.dept || '', display: j.display || cur.display } : {}) });
     }).catch(() => { /* a 401 logs out by itself */ });
   }, [auth?.token]);
   if (!auth) return <LoginPage />;   // every screen logs in (no TV without a login, no TV links)

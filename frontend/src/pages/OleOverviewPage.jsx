@@ -19,6 +19,7 @@ import { X, ChevronRight, Maximize2, Minimize2, CalendarDays, Factory, ListTree,
 import MesDrawer from '../components/MesDrawer';
 import { Factor, factorsOf, KpiPanel, StageFpyHost, PlInline } from '../components/OleApq';
 import { DayDrawer } from './OleCalendarPage';
+import { useAuth } from '../components/AuthGate';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { useHeaderSlot } from './CleanDashboardPage';
 import { useHeaderActionsSlot, FilterShell } from '../components/HeaderBar';
@@ -751,6 +752,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
   const yearRange = { start: `${year}-01-01`, end: `${year}-12-31` > today ? today : `${year}-12-31` };
   const range = mode === 'year' ? yearRange : range0;
   const oneDay = mode !== 'year' && range.start === range.end;
+  const meP = useAuth(); const mayDay = meP?.role === 'admin' || (meP?.rights || []).includes('peday');   // 28-12-2026: Day by day — the admin, and the logins he gives it to
   const [det, setDet] = useState(null);       // details drawer: { title, ids, line }
   const [pickDay, setPickDay] = useState(null); // a day of the drawer: hour-by-hour drill-down
   const [pickLine, setPickLine] = useState(null); // …of one line (the drawer's day-by-day is line by line)
@@ -1009,7 +1011,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
         const acts = R && (
           <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Summary">
             {updText && <span className="lp-wide-text whitespace-nowrap font-mono text-fs-13 font-semibold text-slate-600">{updText}</span>}
-            <button type="button" onClick={() => setDet({ title: `${allView ? plantsText(IDS) : group} · ${periodText}`, ids: IDS, line: null })} className="inline-flex h-[30px] items-center gap-1 whitespace-nowrap rounded-[3px] border border-[#1F4E79] bg-[#1F4E79] px-2 text-fs-13 font-bold text-white hover:bg-[#1F3864]" aria-label="Day by day of the period" title={`Day by day${updText ? ` · ${updText}` : ''}`}><CalendarDays size={15} aria-hidden /><span className="lp-wide-text">Day by day</span></button>
+            {mayDay && <button type="button" data-testid="pe-dayby" onClick={() => setDet({ title: `${allView ? plantsText(IDS) : group} · ${periodText}`, ids: IDS, line: null })} className="inline-flex h-[30px] items-center gap-1 whitespace-nowrap rounded-[3px] border border-[#1F4E79] bg-[#1F4E79] px-2 text-fs-13 font-bold text-white hover:bg-[#1F3864]" aria-label="Day by day of the period" title={`Day by day${updText ? ` · ${updText}` : ''}`}><CalendarDays size={15} aria-hidden /><span className="lp-wide-text">Day by day</span></button>}
           </div>
         );
         if (slot) return (<>{aslot && acts && createPortal(acts, aslot)}{createPortal(
@@ -1032,7 +1034,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           {/* 2 — the plant (or the line): navy band + gauge | A | P | Q */}
           <section id="ov-summary" className={`${card} lp-anchor overflow-hidden`} aria-label="OLE of the period">
             {/* 24-11-2026: no navy band — the page title says the plant; updated time and Day by day are in the filter strip */}
-            <KpiPanel t={TQ} oleLabel="PE" pl={totalPl} dense gauge={170} onFactor={(k) => setWin({ kind: 'factor', f: k })} onOle={() => setDet({ title: `${group} · ${periodText}`, ids: IDS })} />
+            <KpiPanel t={TQ} oleLabel="PE" pl={totalPl} dense gauge={170} onFactor={(k) => setWin({ kind: 'factor', f: k })} onOle={mayDay ? () => setDet({ title: `${group} · ${periodText}`, ids: IDS }) : null} />
           </section>
 
           {mode === 'year' && (
@@ -1062,7 +1064,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
             <section id="ov-lines" className={`${card} lp-anchor overflow-hidden`} aria-label="Line-wise efficiency">
               {/* 18-12-2026 (plant: "yeh Line hata do, ek hi page mein dikhe"): no head row over the line cards */}
               <div className="grid gap-1.5 bg-white p-1.5 2xl:grid-cols-2">
-                {IDS.map((l) => <LineCard key={l} line={l} t={lineTQ[l]} pl={linePl[String(l)] || null} onOpen={() => setWin({ kind: 'linePerf', line: l })} onDetails={() => setDet({ title: `Line ${l} · ${periodText}`, ids: [l], line: l })} onFactor={(k) => setWin({ kind: 'linePerf', line: l, f: k, view: k === 'P' ? 'models' : 'loss' })} />)}
+                {IDS.map((l) => <LineCard key={l} line={l} t={lineTQ[l]} pl={linePl[String(l)] || null} onOpen={() => setWin({ kind: 'linePerf', line: l })} onDetails={mayDay ? () => setDet({ title: `Line ${l} · ${periodText}`, ids: [l], line: l }) : null} onFactor={(k) => setWin({ kind: 'linePerf', line: l, f: k, view: k === 'P' ? 'models' : 'loss' })} />)}
               </div>
             </section>
           )}

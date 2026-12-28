@@ -29,7 +29,7 @@ export function receives(cfg, ruleId, me) {
   if (!cfg?.on || !g || g === 'tv') return false;
   const r = cfg.rules?.[ruleId];
   if (!r?.on) return false;
-  return r.to.includes(g) || r.users.includes(String(me.user || '').toLowerCase());
+  return (RULE_BY_ID[ruleId]?.pages || []).some((p) => (me.pages || []).includes(p)) || r.to.includes(g) || r.users.includes(String(me.user || '').toLowerCase());
 }
 /** is the line of an alert one this login and this rule cover? */
 export function coversLine(cfg, ruleId, me, line) {
@@ -55,7 +55,7 @@ const toMin = (t) => { const s = hm(t); return s ? Number(s.slice(0, 2)) * 60 + 
  *   setups   { "date|line": morning entry } of the day
  *   autoReady  the target methods are worked out (else "no cycle time" is not judged)
  */
-export function buildNotices({ date, nowMin, rows = null, lineSet = {}, entries = null, setups = null, cfg, me, autoReady = false, capa = null }) {
+export function buildNotices({ date, nowMin, rows = null, lineSet = {}, entries = null, setups = null, cfg, me, autoReady = false, capa = null, mnt = null }) {
   const out = [];
   if (!cfg?.on || !me) return out;
   const want = (id) => receives(cfg, id, me);
@@ -136,6 +136,9 @@ export function buildNotices({ date, nowMin, rows = null, lineSet = {}, entries 
         text: Object.entries(o.st).map(([k, v]) => `${v} ${NAME[k]}`).join(' · ') });
     }
   }
+  // 28-12-2026: maintenance — spares at or below the minimum, PM due today or late ({ low: lowSpares(), pm: pmStatus() due })
+  if (want('spareLow')) for (const s of (mnt?.low || []).slice(0, 15)) push('spareLow', null, { id: `spareLow|${s.code}|${s.stock}`, at: nowMin, title: `Spare part low: ${s.name}`, text: `Stock ${nf(s.stock)}${s.uom ? ` ${s.uom}` : ''}, minimum ${nf(s.min)}. Please order it.` });
+  if (want('pmLate') && mnt?.pm?.length) { const lt = mnt.pm.filter((p) => p.late > 0); push('pmLate', null, { id: `pmLate|${date}|${mnt.pm.length}|${lt.length}`, at: nowMin, title: `${mnt.pm.length} PM due${lt.length ? ` — ${lt.length} late` : ' today'}`, text: `${mnt.pm.slice(0, 3).map((p) => `${p.machine}: ${p.task}`).join(' · ')}${mnt.pm.length > 3 ? ` · +${mnt.pm.length - 3} more` : ''}` }); }
   const rank = { high: 0, mid: 1, low: 2 };
   return out.sort((a, b) => (b.at - a.at) || (rank[a.sev] - rank[b.sev])).slice(0, 60);
 }

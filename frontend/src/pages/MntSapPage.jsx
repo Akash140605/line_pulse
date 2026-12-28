@@ -5,7 +5,9 @@ import { useAuth } from '../components/AuthGate';
 import useKpiSetup, { putKpiSetup } from '../hooks/useKpiSetup';
 import PickOther, { machineGroups } from '../components/PickOther';
 import MntExcel from '../components/MntExcel';
-import { MNT_REASONS, PM_TASKS, PM_EVERY, addMin, pmAddAll } from '../utils/mnt';
+import { PmSheet, saidMnt } from '../components/PmTracker';
+import { CapaChip, CapaOpen, useCapaRows } from '../components/MntCapa';
+import { MNT_REASONS, PM_TASKS, PM_EVERY, addMin, bdName, pmAddAll } from '../utils/mnt';
 import useUiSettings from '../hooks/useUiSettings';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { useOleData } from '../components/OleParts';
@@ -77,7 +79,7 @@ export default function MntSapPage({ part = 'sap' }) {
   const read = useCallback(async () => { try { const j = await api.kpiRecs(['breakdown', 'pm', 'spares', 'sapord', 'scrap', 'fg'], addDays(date, -400), date); setRecs(j.rows || {}); } catch (e) { setRecs((r) => r || {}); setMsg({ ok: false, text: `Entries not read: ${e.message}` }); } }, [date]);
   useEffect(() => { read(); }, [read]);
   useEffect(() => { let on = true; setPlan(null); api.olePlan(date).then((j) => on && setPlan(j?.plan?.rows || [])).catch(() => on && setPlan([])); return () => { on = false; }; }, [date]);
-  const run = async (fn, ok) => { setBusy(true); setMsg(null); try { await fn(); await read(); setMsg({ ok: true, text: ok }); return true; } catch (e) { setMsg({ ok: false, text: `Not saved: ${e.message}` }); return false; } finally { setBusy(false); } };
+  const run = async (fn, ok) => { setBusy(true); setMsg(null); try { await fn(); await read(); saidMnt(); setMsg({ ok: true, text: ok }); return true; } catch (e) { setMsg({ ok: false, text: `Not saved: ${e.message}` }); return false; } finally { setBusy(false); } };
   const saveMaster = (name, rows, ok) => run(async () => { const j = await api.saveKpiMaster(name, rows); putKpiSetup(j.setup); setMasters({ ...(masters || M), ...(j?.setup?.masters || {}), [name]: j?.setup?.masters?.[name] || [] }); }, ok);
 
   const addMachine = async (code, line) => { const rows = code && withMachine(mach, code, line); if (!rows) return; const j = await api.saveKpiMaster('machines', rows); putKpiSetup(j.setup); setMasters({ ...(masters || M), ...(j?.setup?.masters || {}) }); };
@@ -91,6 +93,7 @@ export default function MntSapPage({ part = 'sap' }) {
   }, [R, recs, setup, masters]); // eslint-disable-line react-hooks/exhaustive-deps
   const made = useMemo(() => madeOf(D.al?.lines, date), [D.al, date]);
   const L = (r) => ln === 'all' || String(r.line) === ln;
+  const capas = useCapaRows({ R: sap ? null : R, entries: D.ent.entries, rca: D.ent.rca, tickets: recs?.breakdown, today, start: date, end: date });
 
   // the admin, or a login with the page and the right to fill (the server checks every save again)
   if (me?.role !== 'admin' && !K.setup) return <p className="rounded-lg bg-white p-4 text-fs-14">Reading…</p>;
@@ -112,11 +115,11 @@ export default function MntSapPage({ part = 'sap' }) {
       <div className="grid items-start gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 560px), 1fr))' }}>
         {!sap && <>
           <div className="flex min-w-0 flex-col gap-3">
-          <Breakdown {...P} mach={mach} setAsk={setAsk} addMachine={addMachine} />
+          <Breakdown {...P} capas={capas} reloadCapa={async () => { await D.reloadEnt(); setMsg({ ok: true, text: 'CAPA saved.' }); }} mach={mach} setAsk={setAsk} addMachine={addMachine} />
           <Spares {...P} list={spares} mach={mach} saveMaster={saveMaster} setAsk={setAsk} addMachine={addMachine} onExcel={onExcel} />
           </div>
           <div className="flex min-w-0 flex-col gap-3">
-          <Pm {...P} mach={mach} plan={pmplan} today={today} saveMaster={saveMaster} me={me} setAsk={setAsk} addMachine={addMachine} onExcel={onExcel} />
+          <Pm {...P} checks={masters?.pmchecks || M.pmchecks || []} said={async (t) => { await read(); setMsg({ ok: true, text: t }); }} mach={mach} plan={pmplan} today={today} saveMaster={saveMaster} me={me} setAsk={setAsk} addMachine={addMachine} onExcel={onExcel} />
           </div>
         </>}
         {sap && <>
@@ -139,7 +142,10 @@ const lab = 'flex flex-col gap-0.5 text-fs-11 font-bold text-slate-500'; const f
 const listOf = (a) => [['', a.map((x) => [x, x])]];
 /** a machine typed by hand joins the machine list, so it is in the drop-down the next time */
 const withMachine = (mach, code, line) => (mach.some((m) => m.code === code) ? null : [...mach, { ...(line ? { line: Number(line) } : {}), code, name: code, type: 'Other' }]);
-function Breakdown({ V, setup, date, busy, run, L, recs, mach, setAsk, addMachine }) {
+function Breakdown({ V, setup, date, busy, run, L, recs, mach, setAsk, addMachine, capas, reloadCapa }) {
+  // 28-12-2026: the CAPA of each breakdown, filled right here
+  const [cap, setCap] = useState(null); const capOf = (r, tk) => (capas || []).find((c) => c.date === date && String(c.line) === String(r.line) && (tk ? c.kind === 'bd' && c.reason === bdName(r) : c.kind !== 'bd' && c.reason === r.reason));
+  const Cap = ({ r, tk = false }) => { const c = capOf(r, tk); return c ? <button type="button" onClick={() => setCap(c)} className="inline-flex items-center gap-1 hover:underline" title="Open the CAPA" data-testid="ms-capa"><CapaChip st={c.st} /><ArrowUpRight size={12} aria-hidden /></button> : '—'; };
   const E0 = { line: String(LINE_IDS[0] || 1), machine: '', reason: '', start: '', min: '', end: '' };
   const [f, setF] = useState(E0); const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const span = (s0, e0) => { const m = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)); return s0 && e0 && e0 > s0 ? String(m(e0) - m(s0)) : ''; };
@@ -159,16 +165,18 @@ function Breakdown({ V, setup, date, busy, run, L, recs, mach, setAsk, addMachin
         <button type="button" disabled={busy || !ok} onClick={async () => { const m = f.machine.trim(); if (await run(async () => { await api.saveKpiRec('breakdown', { date, line: Number(f.line), machine: m, reason: f.reason.trim(), start: f.start, attend: f.start, end: f.end }); await addMachine(m, f.line); }, 'Breakdown saved.')) setF({ ...E0, line: f.line }); }} className={`${btn} h-9 border-transparent text-white`} style={{ background: NAVY }} data-testid="ms-bd-add"><Plus size={14} /> Add</button>
       </div>
       {(own.length > 0 || auto.length > 0) ? (
-        <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13"><thead><tr>{['Line', 'Machine', 'Reason', 'Time', 'Min', 'From', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead><tbody>
-          {own.map((r) => { const m = (Number(r.end.slice(0, 2)) * 60 + Number(r.end.slice(3))) - (Number(r.start.slice(0, 2)) * 60 + Number(r.start.slice(3))); return <tr key={r.id}><td className={td}>{r.line}</td><td className={td}>{r.machine}</td><td className={td}>{r.reason}</td><td className={`${td} font-mono`}>{r.start}–{r.end}</td><td className={`${td} text-right font-mono font-bold`}>{m}</td><td className={td}>Ticket</td><td className={td}><button type="button" aria-label="Remove" disabled={busy} onClick={() => setAsk({ title: 'Remove this breakdown?', text: `${r.machine} · ${r.reason} · ${m} min`, ok: 'Remove', tone: 'red', onOk: () => run(() => api.delKpiRec('breakdown', r.id), 'Breakdown removed.') })} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button></td></tr>; })}
-          {auto.map((r, i) => <tr key={`a${i}`} className="text-slate-600"><td className={td}>{r.line}</td><td className={td}>—</td><td className={td}>{r.reason}</td><td className={`${td} font-mono`}>{String(r.hour).padStart(2, '0')}:00</td><td className={`${td} text-right font-mono font-bold`}>{r.min}</td><td className={td} colSpan={2}>Loss entry</td></tr>)}
+        <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13"><thead><tr>{['Line', 'Machine', 'Reason', 'Time', 'Min', 'From', 'CAPA', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead><tbody>
+          {own.map((r) => { const m = (Number(r.end.slice(0, 2)) * 60 + Number(r.end.slice(3))) - (Number(r.start.slice(0, 2)) * 60 + Number(r.start.slice(3))); return <tr key={r.id}><td className={td}>{r.line}</td><td className={td}>{r.machine}</td><td className={td}>{r.reason}</td><td className={`${td} font-mono`}>{r.start}–{r.end}</td><td className={`${td} text-right font-mono font-bold`}>{m}</td><td className={td}>Ticket</td><td className={td}><Cap r={r} tk /></td><td className={td}><button type="button" aria-label="Remove" disabled={busy} onClick={() => setAsk({ title: 'Remove this breakdown?', text: `${r.machine} · ${r.reason} · ${m} min`, ok: 'Remove', tone: 'red', onOk: () => run(() => api.delKpiRec('breakdown', r.id), 'Breakdown removed.') })} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button></td></tr>; })}
+          {auto.map((r, i) => <tr key={`a${i}`} className="text-slate-600"><td className={td}>{r.line}</td><td className={td}>—</td><td className={td}>{r.reason}</td><td className={`${td} font-mono`}>{String(r.hour).padStart(2, '0')}:00</td><td className={`${td} text-right font-mono font-bold`}>{r.min}</td><td className={td}>Loss entry</td><td className={td} colSpan={2}><Cap r={r} /></td></tr>)}
         </tbody></table></div>) : <p className="text-fs-13 text-slate-500">No breakdown on {dmy(date)}.</p>}
       {own.length > 0 && <p className="text-fs-12 text-slate-500">A line with a ticket on a day counts its tickets only, not its Loss entry of that day (nothing is counted twice).</p>}
+      {cap && <CapaOpen row={cap} canFill onClose={() => setCap(null)} onSaved={async () => { setCap(null); await reloadCapa(); }} />}
     </Block>);
 }
 
 /* ───────── 2 PM ───────── */
-function Pm({ V, setup, date, busy, run, L, recs, mach, plan, saveMaster, me, setAsk, addMachine, onExcel }) {
+function Pm({ V, setup, date, busy, run, L, recs, mach, plan, saveMaster, me, setAsk, addMachine, onExcel, checks, said, today }) {
+  const [at, setAt] = useState(null); const open = (p, rec) => setAt({ p, m: mach.find((m) => m.code === p.machine) || null, line: lineOf(p.machine), due: rec ? rec.due || rec.date : p.next, rec });
   const E0 = { machine: '', task: '', freqDays: 30, from: date }; const [f, setF] = useState(null);
   const types = [...new Set(mach.map((m) => m.type).filter(Boolean))].sort();
   const pick = !f?.machine?.trim() ? [] : f.machine === '*all' ? mach : f.machine.startsWith('*') ? mach.filter((m) => m.type === f.machine.slice(1)) : [{ code: f.machine.trim() }];
@@ -177,7 +185,7 @@ function Pm({ V, setup, date, busy, run, L, recs, mach, plan, saveMaster, me, se
   const list = useMemo(() => pmStatus(plan, recs.pm || [], date).filter((p) => L({ line: lineOf(p.machine) }) || !mach.find((m) => m.code === p.machine)?.line), [plan, recs, date, L]); // eslint-disable-line react-hooks/exhaustive-deps
   const doneToday = (p) => (recs.pm || []).find((r) => r.date === date && r.machine === p.machine && r.task === p.task && r.status === 'Done');
   return (
-    <Block no={2} icon={CalendarCheck2} title="Preventive maintenance (PM)" sub="Give the plan once — then only press Done on the day it is done." feeds={['pm']} V={V} setup={setup} testid="ms-pm"
+    <Block no={2} icon={CalendarCheck2} title="Preventive maintenance (PM)" sub="Give the plan once — then press Fill PM: the check sheet opens. The Gantt tracker is on Preventive maintenance." feeds={['pm']} V={V} setup={setup} testid="ms-pm"
       right={<><MntExcel kind="pm" list={plan} machines={mach} onDone={onExcel} /><button type="button" onClick={() => setF(f ? null : E0)} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ms-pm-new"><Plus size={14} /> PM plan</button></>}>
       {f && <div className="flex flex-wrap items-end gap-1.5 rounded-md bg-slate-50 p-2" data-testid="ms-pm-form">
         <span className={lab}>Machine<PickOther value={f.machine} groups={[['Many at once', [['*all', `All ${mach.length} machines`], ...types.map((t) => [`*${t}`, `All ${t} (${mach.filter((m) => m.type === t).length})`])]].map(([g, l]) => [g, mach.length ? l : []]), ...machineGroups(mach, '')]} placeholder="Machine" label="PM machine" testid="ms-pm-machine" width={230} onChange={(v) => setF({ ...f, machine: v })} /></span>
@@ -192,10 +200,11 @@ function Pm({ V, setup, date, busy, run, L, recs, mach, plan, saveMaster, me, se
           {list.map((p, i) => { const d = doneToday(p); return (
             <tr key={`${p.machine}|${p.task}|${i}`}><td className={`${td} font-semibold`}>{p.machine}</td><td className={td}>{p.task}</td><td className={`${td} whitespace-nowrap`}>{p.freqDays} days</td><td className={`${td} whitespace-nowrap font-mono`}>{dmy(p.last)}</td>
               <td className={`${td} whitespace-nowrap font-mono font-bold`} style={{ color: d ? '#475569' : p.late > 0 ? '#B91C1C' : p.due ? '#B45309' : '#475569' }}>{dmy(p.next)}{!d && p.late > 0 ? ` · ${p.late} days late` : !d && p.due ? ' · today' : ''}</td>
-              <td className={td}>{d ? <button type="button" disabled={busy} onClick={() => run(() => api.delKpiRec('pm', d.id), 'PM taken back.')} className={`${btn} h-7 border-emerald-300 bg-emerald-50 text-emerald-800`} title="Done on this day — press to take it back"><Check size={13} /> Done</button>
-                : <button type="button" disabled={busy} onClick={() => run(() => api.saveKpiRec('pm', { date, line: Number(lineOf(p.machine)), machine: p.machine, task: p.task, status: 'Done', doneBy: me?.display || me?.user || '' }), `${p.machine} · ${p.task}: done.`)} className={`${btn} h-7 border-transparent text-white`} style={{ background: p.due ? '#15803D' : '#64748B' }} data-testid="ms-pm-done">Mark done</button>}</td>
+              <td className={td}>{d ? <button type="button" disabled={busy} onClick={() => open(p, d)} className={`${btn} h-7 border-emerald-300 bg-emerald-50 text-emerald-800`} title="Done on this day — opens the check sheet"><Check size={13} /> Done</button>
+                : <button type="button" disabled={busy} onClick={() => open(p, null)} className={`${btn} h-7 border-transparent text-white`} style={{ background: p.due ? '#15803D' : '#64748B' }} data-testid="ms-pm-done">Fill PM</button>}</td>
               <td className={td}><button type="button" aria-label="Remove from the plan" disabled={busy} onClick={() => setAsk({ title: 'Remove from the PM plan?', text: `${p.machine} · ${p.task}. The days already done stay.`, ok: 'Remove', tone: 'red', onOk: () => saveMaster('pmplan', plan.filter((x) => !(x.machine === p.machine && x.task === p.task && String(x.from || '') === String(p.from || ''))), 'Removed from the PM plan.') })} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button></td></tr>); })}
         </tbody></table></div>)}
+      {at && <PmSheet at={at} checks={checks} canFill today={today} onClose={() => setAt(null)} onSaved={said} />}
     </Block>);
 }
 

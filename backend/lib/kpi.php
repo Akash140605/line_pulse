@@ -131,7 +131,9 @@ const KPI_COLLECTIONS = [
         ['k' => 'machine', 'label' => 'Machine', 'type' => 'machine', 'req' => true],
         ['k' => 'task', 'label' => 'PM task', 'type' => 'text', 'req' => true],
         ['k' => 'status', 'label' => 'Status', 'type' => 'select', 'opts' => ['Done', 'Not done'], 'req' => true],
-        ['k' => 'checks', 'label' => 'Checklist', 'type' => 'text'],
+        ['k' => 'checks', 'label' => 'Checklist', 'type' => 'text', 'len' => 4000],   // 28-12-2026: the check sheet — "point: OK; point: NG (remark)"
+        ['k' => 'due', 'label' => 'Planned for', 'type' => 'date'],                      // 28-12-2026: the day of the plan this PM is for
+        ['k' => 'delay', 'label' => 'Reason of the delay', 'type' => 'text'],
         ['k' => 'doneBy', 'label' => 'Done by', 'type' => 'text'],
         ['k' => 'note', 'label' => 'Note', 'type' => 'text'],
     ]],
@@ -187,6 +189,10 @@ const KPI_MASTERS = [
     'pmplan' => ['label' => 'PM plan', 'fields' => [
         ['k' => 'machine', 'label' => 'Machine', 'type' => 'machine', 'req' => true], ['k' => 'task', 'label' => 'PM task', 'type' => 'text', 'req' => true],
         ['k' => 'freqDays', 'label' => 'Every (days)', 'type' => 'int', 'max' => 3650, 'req' => true], ['k' => 'from', 'label' => 'First due', 'type' => 'date']]],
+    // 28-12-2026: the points of the PM check sheet. scope: empty = every machine, a machine type, or one machine code
+    'pmchecks' => ['label' => 'PM check points', 'fields' => [
+        ['k' => 'task', 'label' => 'PM task', 'type' => 'text', 'req' => true], ['k' => 'scope', 'label' => 'Machine / type (empty = all)', 'type' => 'text'],
+        ['k' => 'point', 'label' => 'Check point', 'type' => 'text', 'req' => true]]],
     'spareparts' => ['label' => 'Critical spares', 'fields' => [
         ['k' => 'code', 'label' => 'Code', 'type' => 'text', 'req' => true], ['k' => 'name', 'label' => 'Spare part', 'type' => 'text', 'req' => true],
         ['k' => 'machine', 'label' => 'Machine', 'type' => 'machine'], ['k' => 'min', 'label' => 'Min stock', 'type' => 'num', 'max' => 1e7, 'req' => true],
@@ -240,7 +246,7 @@ function kpi_value(array $f, $v)
         if (!in_array($s, $f['opts'] ?? [], true)) throw new InvalidArgumentException($f['label'] . ' must be one of: ' . implode(', ', $f['opts'] ?? []));
         return $s;
     }
-    return kpi_txt($v, $t === 'text' ? 200 : 120);   // text and the master / model pickers
+    return kpi_txt($v, $t === 'text' ? (int)($f['len'] ?? 200) : 120);   // text and the master / model pickers
 }
 
 /** A clean row of fields (entry or master); throws on a wrong value. */
@@ -262,7 +268,10 @@ function kpi_clean_rec(string $coll, array $in): array
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) throw new InvalidArgumentException('Date is needed');
     $line = filter_var($in['line'] ?? null, FILTER_VALIDATE_INT);
     if ($line === false || $line < 1 || $line > KPI_LINE_MAX) throw new InvalidArgumentException('Line is needed');
-    return ['date' => $date, 'line' => $line] + kpi_clean_fields(KPI_COLLECTIONS[$coll]['fields'], $in);
+    $row = ['date' => $date, 'line' => $line] + kpi_clean_fields(KPI_COLLECTIONS[$coll]['fields'], $in);
+    // 28-12-2026 (plant: "agar woh delay hokar complete hoga to delay reason bhi bharna pade")
+    if ($coll === 'pm' && $row['status'] === 'Done' && ($row['due'] ?? $date) < $date && ($row['delay'] ?? '') === '') throw new InvalidArgumentException('This PM is done after its planned day — write the reason of the delay');
+    return $row;
 }
 
 /** The admin's setup, cleaned (ids, targets, masters, alias, entry rules). */

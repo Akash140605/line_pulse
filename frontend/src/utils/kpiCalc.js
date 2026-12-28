@@ -5,6 +5,7 @@
  *                      the Assembly Plan, the KPI entries and masters (KPI setup)
  *   computeKpis()      every KPI's value (null = no data yet) with a short detail line and, for a Pareto, its top rows
  */
+import { pmRow } from './mnt';
 import { KPIS } from './kpiCatalog';
 import { labourCost } from './labourCost';
 import { normModel } from './modelAlias';
@@ -197,6 +198,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     lossBy, defBy, stBy, mdBy, rejBy, rcaN, rcaClosed, lossRs, disRw,
     reworkRs, mhMorning, mhMixed, mhEntryDays: mhEntry.size, otEntry, morning, mntLoss,
     rec: Object.fromEntries(['manpower', 'deploy', 'stationct', 'trace', 'childpart', 'tests', 'fpa', 'breakdown', 'pm', 'spares', 'sapord', 'scrap', 'fg'].map((c) => [c, rows(c)])),
+    allPm: recs.pm || [],
     allSpares: (recs.spares || []).filter((r) => String(r.date || '') <= end),
   };
 }
@@ -422,9 +424,9 @@ export function computeKpis(X) {
   o.mttr = { value: bd.length ? bd.reduce((s, r) => s + r.repair, 0) / bd.length : null, detail: bd.length ? `${fmtN(bd.reduce((s, r) => s + r.repair, 0))} repair min ÷ ${bd.length}` : 'No breakdown (ticket or Maintenance loss) in this period' };
   const mLine = Object.fromEntries((X.masters.machines || []).map((m) => [m.code, m.line ? String(m.line) : '']));
   const plans = (X.masters.pmplan || []).filter((p) => !mLine[p.machine] || X.ids.includes(mLine[p.machine]));
-  const due = plans.reduce((s, p) => s + pmDue(p.from, p.freqDays, X.start, X.end), 0);
-  const done = R.pm.filter((r) => r.status === 'Done').length;
-  o.pm = { value: due > 0 ? Math.min(100, pct(done, due)) : null, detail: due > 0 ? `${done} done of ${due} due · ${Math.max(0, due - done)} overdue` : 'PM plan is empty — add it on Maintenance → Machines & lists', overdue: Math.max(0, due - done) };
+  // 28-12-2026: the planned days of the period that are done — a PM filled for another month's day does not count here
+  const pmDays = plans.flatMap((p) => pmRow(p, X.allPm, X.end, X.start, X.end).slots); const due = pmDays.length, done = pmDays.filter((s) => s.rec).length, pmLate = pmDays.filter((s) => s.st === 'late').length;
+  o.pm = { value: due > 0 ? Math.min(100, pct(done, due)) : null, detail: due > 0 ? `${done} done of ${due} due${pmLate ? ` (${pmLate} late)` : ''} · ${Math.max(0, due - done)} open` : 'PM plan is empty — add it on Maintenance → Machines & lists', overdue: Math.max(0, due - done) };
   const last = new Map();
   for (const r of [...X.allSpares].sort((a, b) => `${a.date}${a.at || ''}`.localeCompare(`${b.date}${b.at || ''}`))) last.set(r.part, num(r.stock));
   const low = (X.masters.spareparts || []).filter((s) => last.has(s.code) && last.get(s.code) <= num(s.min));

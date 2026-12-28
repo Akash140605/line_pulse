@@ -317,7 +317,7 @@ export const api = {
   tvUser: (user, pass) => post('auth.php', {}, { action: 'tvuser', user, pass }),
   tvRemove: (user) => post('auth.php', {}, { action: 'tvremove', user }),
   /** Admin: create a management login or change its name / lines (lines [] = all lines); pass only to set a password. */
-  saveUser: (user, { display, lines, oleEdit, dept, pages, active, pass } = {}) => post('auth.php', {}, { action: 'user', user, display, lines, ...(oleEdit != null ? { oleEdit: !!oleEdit } : {}), ...(dept != null ? { dept } : {}), ...(pages != null ? { pages } : {}), ...(active != null ? { active: !!active } : {}), ...(pass ? { pass } : {}) }),
+  saveUser: (user, { display, lines, oleEdit, dept, pages, rights, active, pass } = {}) => post('auth.php', {}, { action: 'user', user, display, lines, ...(oleEdit != null ? { oleEdit: !!oleEdit } : {}), ...(dept != null ? { dept } : {}), ...(pages != null ? { pages } : {}), ...(rights != null ? { rights } : {}), ...(active != null ? { active: !!active } : {}), ...(pass ? { pass } : {}) }),
   /** Admin: switch a management or TV login off (cannot log in, open logins end) or on again. */
   setActive: (user, on) => post('auth.php', {}, { action: 'active', user, on }),
   setPosition: (user, { position = '', phone = '', email = '' } = {}) => post('auth.php', {}, { action: 'position', user, position, phone, email }),

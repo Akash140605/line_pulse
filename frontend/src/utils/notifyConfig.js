@@ -24,6 +24,9 @@ export const NOTIFY_RULES = [
   // 27-11-2026: the CAPA loop (utils/capaLoop.js) — a department login sees only its own department's CAPAs
   { id: 'capa', label: 'CAPA follow-up (loop)', about: 'A CAPA step is late — not written, action past its target, verification due — or the defect came back after the action. Shows the escalation (L1 owner · L2 department head · L3 plant head).', sev: 'high', to: ['admin', 'dept'], page: 'capatrack',
     param: { key: 'days', label: 'Alert when late by', unit: 'days or more (0 = on the due day)', kind: 'num', def: 1, min: 0, max: 30 } },
+  // 28-12-2026 (plant: "spare parts minimum se kam ho to alert jaye"): also every login that has the page Maintenance
+  { id: 'spareLow', label: 'Spare part below minimum', about: 'The counted stock of a critical spare part is at or below its minimum. Every login with the page Maintenance receives it too.', sev: 'high', to: ['admin'], page: 'mntsp', pages: ['maint'] },
+  { id: 'pmLate', label: 'Preventive maintenance due', about: 'A PM of the plan is due today or its day has passed. Every login with the page Maintenance receives it too.', sev: 'mid', to: ['admin'], page: 'mntpm', pages: ['maint'] },
 ];
 export const RULE_BY_ID = Object.fromEntries(NOTIFY_RULES.map((r) => [r.id, r]));
 export const WELCOME_DEFAULT = { on: true, title: '{greeting}, {name}', text: 'Welcome to Dixon MES. Please review the notifications for your lines.' };

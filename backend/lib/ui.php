@@ -430,6 +430,7 @@ const UI_NOTIFY_RULES = [
     'morning' => [['admin', 'sup'], ['at', 'time', '09:30']],
     'rejects' => [['admin', 'dept', 'view'], ['pcs', 'num', 10, 1, 1000]],
     'capa' => [['admin', 'dept'], ['days', 'num', 1, 0, 30]],   // 27-11-2026: CAPA loop follow-up
+    'spareLow' => [['admin'], null], 'pmLate' => [['admin'], null],   // 28-12-2026: maintenance (every login with the page Maintenance gets them too)
 ];
 function ui_notify($n): array
 {

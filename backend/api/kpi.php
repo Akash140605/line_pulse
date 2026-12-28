@@ -58,7 +58,7 @@ function kpi_may_stations(?array $me, bool $isAdmin): bool
 }
 
 const KPI_MANY = ['sapord', 'scrap', 'fg', 'spares'];   // entry lists that take many rows in one save (deploy has its own rule)
-const KPI_MNT_MASTERS = ['machines', 'pmplan', 'spareparts'];
+const KPI_MNT_MASTERS = ['machines', 'pmplan', 'spareparts', 'pmchecks'];
 
 function kpi_setup_read(): array { return kpi_setup_clean(store_read('kpi_setup', [])); }
 

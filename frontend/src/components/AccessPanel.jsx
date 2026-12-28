@@ -30,6 +30,7 @@ export function accessOf(u, ui, locks = {}) {
     const own = own1 && msForLogin(own1) ? [...own1, 'mpstation'] : own1;   // 26-12-2026: Man / Station for every login
     const base = own ? mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }) : mgmtPages(withMs(ui));
     pages = base.map((p) => ({ id: p.id, label: p.label, can: p.id === 'mpstation' && msForLogin(own1) ? 'Fill' : ENTRY_PAGES.has(p.id) ? (u.oleEdit ? 'Fill' : 'See only') : p.id === 'rca' ? (u.dept ? `Write RCA of ${u.dept}` : 'See only') : 'See' }));
+    if ((u.rights || []).includes('peday')) { const k = pages.findIndex((p) => p.id === 'oleview'); if (k >= 0) pages.splice(k + 1, 0, { id: 'peday', label: 'Plant Efficiency → Day by day', can: 'See' }); }
     linePages = adminPages(ui, PAGES, SETUP_PAGE).filter((p) => p.id !== 'setup').map((p) => p.label);
   }
   const seesReports = role === 'admin' || pages.some((p) => p.id === 'reports');

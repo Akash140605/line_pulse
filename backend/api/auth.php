@@ -179,11 +179,12 @@ try {
         $oleEdit = array_key_exists('oleEdit', $body) ? !empty($body['oleEdit']) : null;   // null = keep
         $dept = array_key_exists('dept', $body) ? mb_substr(trim(strip_tags((string)$body['dept'])), 0, 40) : null;   // department for the RCA; null = keep
         $pages = array_key_exists('pages', $body) ? auth_user_pages(['role' => 'management', 'pages' => (array)$body['pages']]) : null;   // [] = pages of Setup; null = keep
+        $rights = array_key_exists('rights', $body) ? auth_user_rights(['role' => 'management', 'rights' => (array)$body['rights']]) : null;   // 28-12-2026; null = keep
         $active = array_key_exists('active', $body) ? !empty($body['active']) : null;
         $pass = (string)($body['pass'] ?? '');
         if (!$cur && $pass === '') store_fail(400, 'Give a password for the new login');
         if ($pass !== '' && ($p = auth_password_problem($pass))) store_fail(400, $p);
-        store_update('users', function (array $d) use ($user, $display, $lines, $pass, $oleEdit, $dept, $pages, $active) {
+        store_update('users', function (array $d) use ($user, $display, $lines, $pass, $oleEdit, $dept, $pages, $active, $rights) {
             $u = $d['users'][$user] ?? ['role' => 'management', 'v' => 0];
             $u['role'] = 'management';
             $u['display'] = $display !== '' ? $display : ($u['display'] ?? $user);
@@ -191,6 +192,7 @@ try {
             if ($oleEdit !== null) $u['oleEdit'] = $oleEdit;
             if ($dept !== null) $u['dept'] = $dept;
             if ($pages !== null) $u['pages'] = $pages;
+            if ($rights !== null) $u['rights'] = $rights;
             if ($active !== null) $u['active'] = $active;
             if (empty($u['createdAt'])) $u['createdAt'] = ems_now();
             if ($pass !== '') { $u['hash'] = password_hash($pass, PASSWORD_DEFAULT); $u['v'] = (int)($u['v'] ?? 0) + 1; $u['changedAt'] = ems_now(); }

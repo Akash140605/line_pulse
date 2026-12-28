@@ -3,7 +3,7 @@ import MesDrawer from '../components/MesDrawer';
 import Evidence from '../components/Evidence';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Save, X, Wrench, FileDown } from 'lucide-react';
-import { capaHead, capaPdf, capaFileName, downloadBlob, EMPTY_CAPA } from '../utils/capaForm';
+import { capaHead, capaPdf, capaFileName, downloadBlob, EMPTY_CAPA, MNT_HEAD } from '../utils/capaForm';
 import { cmPdf, cmFileName, CM_TYPES, cmTypeOf } from '../utils/counterMeasure';
 import { savedUi } from '../hooks/useUiSettings';
 import { api } from '../api';
@@ -113,6 +113,8 @@ export default function RcaPage({ isAdmin = false, myDept = '' }) {
  * of that day: pieces / minutes by hour, model and stage, pieces dismantled, and the cause / action / owner written there.
  */
 export function lossFacts(entries, i) {
+  // 28-12-2026: a breakdown ticket of Maintenance brings its own facts
+  if (i.kind === 'bd') return { value: i.value, dis: 0, hours: new Map((i.hours || []).map((h, k) => [h, k ? 0 : i.value])), models: new Map(), stages: new Map([[i.machine, i.value]]), cause: '', action: i.wrote?.action || '', owner: i.wrote?.owner || '', found: true };
   const o = { value: 0, dis: 0, hours: new Map(), models: new Map(), stages: new Map(), cause: '', action: '', owner: '', found: false };
   const list = { stop: 'stops', loss: 'losses', reject: 'rejects', rework: 'rework' }[i.kind];
   const num = i.kind === 'stop' || i.kind === 'loss' ? 'min' : 'qty';
@@ -134,10 +136,11 @@ export function lossFacts(entries, i) {
   }
   return o;
 }
+const isMin = (i) => i.kind === 'stop' || i.kind === 'loss' || i.kind === 'bd';
 const sortV = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]);
 /** the problem as the line would say it: what, how many, where, which model, when */
 export function problemText(i, F) {
-  const u = i.kind === 'stop' || i.kind === 'loss' ? 'min' : 'qty';
+  const u = isMin(i) ? 'min' : 'qty';
   const q = u === 'min' ? `${nf(F.value)} min` : `${nf(F.value)} qty${F.dis ? ` (${nf(F.value - F.dis)} passed after rework, ${nf(F.dis)} dismantled)` : ''}`;
   const st = sortV(F.stages).map(([s]) => s).join(', ');
   const md = sortV(F.models).map(([m, v]) => `${m} ${nf(v)}`).join(', ');
@@ -150,7 +153,8 @@ export const MIN_WHY = 3, MAX_WHY = 7;
 const nWhy0 = (x) => Math.min(MAX_WHY, Math.max(MIN_WHY, x?.whys?.length || 0, x?.capa?.whyQ?.length || 0));
 const whyAsk = (prev) => (String(prev || '').trim() ? `Why ${String(prev).trim().replace(/[.?!]+$/, '')}?` : '');
 
-export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
+/** mnt (28-12-2026): the form of Maintenance — machine instead of stage, before / after photos, PDF in the maintenance format */
+export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved, mnt = false }) {
   const head = useMemo(() => capaHead(savedUi().capa), []);
   const [f, setF] = useState({ cat: x?.cat || guessRcaCat(i.reason, i.dept || x?.dept), rootCause: x?.rootCause || '', whys: Array.from({ length: nWhy0(x) }, (_, k) => x?.whys?.[k] || ''), action: x?.action || '', preventive: x?.preventive || '', owner: x?.owner || '', targetDate: x?.targetDate || '', closeDate: x?.closeDate || '', status: x?.status || 'submitted', evidence: x?.evidence || [],
     // 24-11-2026: the paper CAPA form (Corrective and Preventive Action Plan)
@@ -161,11 +165,11 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
     let live = true;
     api.oleEntries(i.date, i.date).then((e) => {
       if (!live) return;
-      const fx = lossFacts(e?.entries, i); setFacts(fx);
+      const fx = lossFacts(e?.entries, i); if (mnt) { fx.action = fx.action || i.wrote?.action || ''; fx.owner = fx.owner || i.wrote?.owner || ''; } setFacts(fx);
       if (!fx.found) return;
       setF((o) => ({ ...o,
         rootCause: o.rootCause || fx.cause, action: o.action || fx.action, owner: o.owner || fx.owner,
-        capa: { ...o.capa, equip: o.capa.equip || sortV(fx.stages).map(([s]) => s).join(', ').slice(0, 80), problem: o.capa.problem || problemText(i, fx).slice(0, 1000),
+        capa: { ...o.capa, equip: o.capa.equip || sortV(fx.stages).map(([s]) => s).join(', ').slice(0, 80), problem: o.capa.problem || (mnt ? problemText(i, fx).replace(/^[^:]+:/, 'Breakdown:') : problemText(i, fx)).slice(0, 1000),
           correction: o.capa.correction || (i.kind === 'rework' || i.kind === 'reject' ? `Suspect qty checked and reworked${fx.dis ? `; ${nf(fx.dis)} dismantled` : ''}.` : ''), caResp: o.capa.caResp || o.owner || fx.owner },
       }));
     }).catch(() => setFacts({ found: false }));
@@ -195,16 +199,16 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
     // 27-11-2026 (CAPA loop): a not-effective action done again goes back to verification
     const redo = status === 'closed' && (f.capa.implemented === 'no' || f.capa.implemented === 'partly');
     const capa = { ...f.capa, ...(redo ? { implemented: '', verifyNote: `Earlier: ${f.capa.implemented === 'no' ? 'not effective' : 'partly'}${f.capa.verifyDate ? ` (${dmy(f.capa.verifyDate)})` : ''}${f.capa.verifyNote ? ` — ${f.capa.verifyNote}` : ''}`.slice(0, 300) } : {}), whyQ: f.whys.map((_, k) => (f.capa.whyQ[k] || '').trim() || (k === 0 ? `Why did ${i.reason} happen?` : whyAsk(f.whys[k - 1]))) };
-    try { await api.saveRca([{ date: i.date, line: Number(i.line), kind: i.kind, reason: i.reason, ...f, capa, rootCause, whys: f.whys.map((w) => w.trim()), evidence: f.evidence.map((e) => ({ id: e.id })), closeDate: status === 'closed' ? (f.closeDate || serverToday()) : '', status }]); onSaved(); }
+    try { await api.saveRca([{ date: i.date, line: Number(i.line), kind: i.kind, reason: i.reason, ...f, capa, rootCause, whys: f.whys.map((w) => w.trim()), evidence: f.evidence.map((e) => ({ id: e.id, ...(e.tag ? { tag: e.tag } : {}) })), closeDate: status === 'closed' ? (f.closeDate || serverToday()) : '', status }]); onSaved(); }
     catch (e) { setErr(`Could not save: ${e.message}`); setBusy(false); }
   };
   const pdf = async () => {
     setPdfBusy(true); setErr('');
-    try { const r = record(); downloadBlob(await capaPdf([r], head, api.fileUrl), capaFileName(r)); }
+    try { const r = record(); downloadBlob(await capaPdf([r], head, api.fileUrl, { mnt }), capaFileName(r)); }
     catch (e) { setErr(`PDF could not be made: ${e.message}`); } finally { setPdfBusy(false); }
   };
   // 05-12-2026: the plant's Counter measure sheet (Counter_measure_format.ppt) of this RCA as PDF
-  const cmExtra = () => (F?.found ? { model: sortV(F.models)[0]?.[0] || '', qty: F.value, unit: i.kind === 'stop' || i.kind === 'loss' ? 'min' : 'qty', stage: sortV(F.stages).map(([s0]) => s0).join(', ') } : {});
+  const cmExtra = () => (F?.found ? { model: sortV(F.models)[0]?.[0] || '', qty: F.value, unit: isMin(i) ? 'min' : 'qty', stage: sortV(F.stages).map(([s0]) => s0).join(', ') } : {});
   const cmPdfOf = async () => {
     setPdfBusy('cm'); setErr('');
     try { const r = record(); downloadBlob(await cmPdf([{ rec: r, extra: cmExtra() }], head, api.fileUrl), cmFileName(r)); }
@@ -216,13 +220,13 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
   const leg = 'px-1 text-fs-13 font-extrabold text-[#1F3864]';
   const hrs = [...(i.hours || [])].sort((a, b) => a - b);
   return (
-    <MesDrawer title={<>{KIND_TEXT[i.kind]} · {i.reason}{i.value != null ? <> — {nf(i.value)} {i.unit}</> : null}</>}
+    <MesDrawer title={<>{mnt ? 'Breakdown' : KIND_TEXT[i.kind]} · {i.reason}{i.value != null ? <> — {nf(i.value)} {i.unit}</> : null}</>}
       sub={<>Line {i.line} · {dmy(i.date)}{hrs.length ? <> · {hrs.length > 1 ? 'Hours' : 'Hour'} {hrs.map((h) => `${p2(h)}–${p2(h + 1)}`).join(', ')}</> : null}{i.models?.length ? ` · ${i.models.join(', ')}` : ''} · <b>{deptName(i.dept || x?.dept) || guessDept(i.kind, i.reason)}</b></>}
       icon={Wrench} onClose={onClose} label="RCA" method="center" width={58} canExpand={false}>
         <div className="p-4 grid gap-3">
           <div className="flex flex-wrap items-center gap-2 text-fs-13 text-slate-600">
             {x && <><StatusChip st={rcaStatus(x)} /> by {x.updatedBy} · {x.updatedAt}{x.closedBy ? ` · closed by ${x.closedBy}` : ''}</>}
-            <span className="ml-auto rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-semibold text-slate-600">{head.title} · Doc {head.docNo}</span>
+            <span className="ml-auto rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-semibold text-slate-600">{head.title} · Doc {mnt ? MNT_HEAD.docNo : head.docNo}</span>
           </div>
           {/* 27-11-2026: the 6M category of the root cause — one click, required */}
           <fieldset className="grid gap-1.5" aria-label="Category of the root cause (6M)">
@@ -238,11 +242,11 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
           {/* 27-11-2026: the assembly line facts of this loss, from the loss entry (read only) */}
           <fieldset className={sec} aria-label="Assembly line details" data-testid="rca-line-facts">
             <legend className={leg}>Assembly line details <span className="font-normal text-slate-500">(from the loss entry)</span></legend>
-            {!F ? <span className="text-fs-13 text-slate-500">Reading the loss entry …</span> : !F.found ? <span className="text-fs-13 text-slate-500">No hourly entry found for this {i.kind === 'stop' || i.kind === 'loss' ? 'reason' : 'defect'}.</span> : (
+            {!F ? <span className="text-fs-13 text-slate-500">Reading the loss entry …</span> : !F.found ? <span className="text-fs-13 text-slate-500">No hourly entry found for this {isMin(i) ? 'reason' : 'defect'}.</span> : (
               <div className="grid gap-2 text-fs-13" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
                 <div><div className="text-fs-11 font-bold uppercase text-slate-500">Line · date</div><b>Line {i.line}</b> · {dmy(i.date)}</div>
                 <div><div className="text-fs-11 font-bold uppercase text-slate-500">Department</div><b>{deptName(i.dept || x?.dept) || guessDept(i.kind, i.reason)}</b></div>
-                {i.kind === 'stop' || i.kind === 'loss'
+                {isMin(i)
                   ? <div><div className="text-fs-11 font-bold uppercase text-slate-500">Idle time</div><b className="font-mono text-red-700">{nf(F.value)} min</b></div>
                   : <div data-testid="rca-qty"><div className="text-fs-11 font-bold uppercase text-slate-500">Rework · passed · dismantle</div><b className="font-mono text-red-700">{nf(F.value)}</b> · <b className="font-mono text-emerald-700">{nf(F.value - F.dis)}</b> · <b className="font-mono text-amber-700">{nf(F.dis)}</b> qty</div>}
                 <div><div className="text-fs-11 font-bold uppercase text-slate-500">Stage</div>{sortV(F.stages).map(([s, v]) => <div key={s}><b>{s}</b>{F.stages.size > 1 && <span className="font-mono text-slate-500"> · {nf(v)}</span>}</div>)}{!F.stages.size && '—'}</div>
@@ -251,18 +255,18 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
               </div>)}
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className={L}>Stage / fixture<input disabled={!canWrite} className={inp} value={f.capa.equip} maxLength={80} onChange={(e) => setC('equip', e.target.value)} placeholder="Stage, fixture or tool on the line" aria-label="Stage / fixture" /></label>
+            <label className={L}>{mnt ? 'Machine / equipment' : 'Stage / fixture'}<input disabled={!canWrite} className={inp} value={f.capa.equip} maxLength={80} onChange={(e) => setC('equip', e.target.value)} placeholder={mnt ? 'Machine that stopped' : 'Stage, fixture or tool on the line'} aria-label="Stage / fixture" /></label>
             <label className={L}>Hall no.<input disabled={!canWrite} className={inp} value={f.capa.hall} maxLength={40} onChange={(e) => setC('hall', e.target.value)} aria-label="Hall no" /></label>
             <label className={L}>Date<input disabled className={inp} value={dmy(i.date)} aria-label="Date" /></label>
           </div>
           <label className={L}>Identification of problem <span className="font-normal text-slate-500">(what · how many · where · model · hour)</span><textarea disabled={!canWrite} className={ta} value={f.capa.problem} maxLength={1000} onChange={(e) => setC('problem', e.target.value)} placeholder={`${KIND_TEXT[i.kind]}: ${i.reason} — Line ${i.line}, ${dmy(i.date)} (written like this when left empty)`} aria-label="Identification of problem" /></label>
-          <label className={L}>Containment action <span className="font-normal text-slate-500">(done at once on the line)</span><textarea disabled={!canWrite} className={ta} value={f.capa.correction} maxLength={1000} onChange={(e) => setC('correction', e.target.value)} placeholder={i.kind === 'stop' || i.kind === 'loss' ? 'e.g. material arranged, line restarted, operator shifted' : 'e.g. WIP and line stock checked 100%, suspect qty segregated and reworked'} aria-label="Correction" /></label>
+          <label className={L}>Containment action <span className="font-normal text-slate-500">(done at once on the line)</span><textarea disabled={!canWrite} className={ta} value={f.capa.correction} maxLength={1000} onChange={(e) => setC('correction', e.target.value)} placeholder={isMin(i) ? 'e.g. material arranged, line restarted, operator shifted' : 'e.g. WIP and line stock checked 100%, suspect qty segregated and reworked'} aria-label="Correction" /></label>
           <fieldset className={sec} aria-label="Why-why analysis">
             <legend className={leg}>Why-why analysis <span className="font-normal text-slate-500">({f.whys.filter((w) => w.trim()).length} of {MIN_WHY} needed)</span></legend>
             {f.whys.map((w, k) => (
               <div key={k} className="grid items-center gap-1.5" style={{ gridTemplateColumns: '52px minmax(0,1fr) 32px minmax(0,1fr)' }}>
                 <span className="text-fs-13 font-extrabold text-[#1F3864]">Why {k + 1}</span>
-                <input disabled={!canWrite} className={inp} value={f.capa.whyQ[k]} maxLength={300} aria-label={`Why ${k + 1} question`} placeholder={k === 0 ? (i.kind === 'stop' || i.kind === 'loss' ? 'Why did the line stop?' : `Why did "${i.reason}" come${F?.stages?.size ? ` at ${sortV(F.stages)[0][0]}` : ''}?`) : whyAsk(f.whys[k - 1]) || `Why? (from answer ${k})`}
+                <input disabled={!canWrite} className={inp} value={f.capa.whyQ[k]} maxLength={300} aria-label={`Why ${k + 1} question`} placeholder={k === 0 ? (isMin(i) ? 'Why did the line stop?' : `Why did "${i.reason}" come${F?.stages?.size ? ` at ${sortV(F.stages)[0][0]}` : ''}?`) : whyAsk(f.whys[k - 1]) || `Why? (from answer ${k})`}
                   onChange={(e) => setF((o) => ({ ...o, capa: { ...o.capa, whyQ: o.capa.whyQ.map((v, j) => (j === k ? e.target.value : v)) } }))} />
                 <span className="text-fs-13 font-bold text-slate-600">Ans.</span>
                 <input disabled={!canWrite} className={`${inp} ${k < MIN_WHY && err && !w.trim() ? 'border-red-500 bg-red-50' : ''}`} value={w} maxLength={300} aria-label={`Why ${k + 1} answer`} placeholder={k < MIN_WHY ? 'Answer (needed)' : 'Answer'}
@@ -305,7 +309,7 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
             <label className={L}>Verification note<input disabled={!canWrite} className={inp} value={f.capa.verifyNote} maxLength={300} onChange={(e) => setC('verifyNote', e.target.value)} aria-label="Verification note" /></label>
           </fieldset>
           {/* 05-12-2026: the boxes only the Counter measure sheet has (the rest of the sheet comes from this form and the entry) */}
-          <fieldset className={sec} aria-label="Counter measure sheet" data-testid="rca-cm">
+          {!mnt && <fieldset className={sec} aria-label="Counter measure sheet" data-testid="rca-cm">
             <legend className={leg}>Counter measure sheet <span className="font-normal text-slate-500">(the plant's format — the rest comes from above)</span></legend>
             <div className="grid gap-3 sm:grid-cols-3">
               <label className={L}>Part name<input disabled={!canWrite} className={inp} value={f.capa.cmPart} maxLength={80} onChange={(e) => setC('cmPart', e.target.value)} aria-label="Part name" /></label>
@@ -326,13 +330,14 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved }) {
             </div>
             <label className={L} style={{ maxWidth: 260 }}>After improvement qty<input disabled={!canWrite} className={inp} value={f.capa.cmAfterQty} maxLength={20} onChange={(e) => setC('cmAfterQty', e.target.value)} aria-label="After improvement qty" /></label>
             <span className="text-fs-12 text-slate-500">Photos: tag an evidence photo "before" / "after" — they go in the Before / After boxes; another photo is the problem picture.</span>
-          </fieldset>
+          </fieldset>}
           <label className={L} style={{ maxWidth: 260 }}>Close date <span className="font-normal text-slate-500">(when closed; today if empty)</span><input type="date" disabled={!canWrite} className={inp} value={f.closeDate} max={serverToday()} onChange={(e) => set('closeDate', e.target.value)} aria-label="Close date" /></label>
-          <Evidence list={f.evidence} canEdit={canWrite} onChange={(l) => set('evidence', l)} />
+          {mnt ? <div className="grid gap-3 sm:grid-cols-2">{[['before', 'Photos — before (the breakdown)'], ['after', 'Photos — after (repaired)']].map(([t, h]) => { const own = (e) => (e.tag === 'after' ? 'after' : 'before') === t; return <Evidence key={t} title={h} max={5} empty="No photo yet — they come on the CAPA PDF" testid={`rca-ev-${t}`} list={f.evidence.filter(own)} canEdit={canWrite} onChange={(l) => setF((o) => ({ ...o, evidence: [...o.evidence.filter((e) => !own(e)), ...l.map((e) => ({ ...e, tag: t }))] }))} />; })}</div>
+            : <Evidence list={f.evidence} canEdit={canWrite} onChange={(l) => set('evidence', l)} />}
           {err && <div role="alert" className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
           <div className="flex flex-wrap gap-2 justify-end">
             <button type="button" disabled={!!pdfBusy} onClick={pdf} className="inline-flex h-10 items-center gap-1.5 rounded-lg border bg-white px-4 text-fs-14 font-bold text-red-700 hover:bg-red-50 disabled:opacity-60" style={{ borderColor: '#B91C1C' }} title="The CAPA form as a PDF, with the evidence photos"><FileDown size={15} aria-hidden />{pdfBusy === true ? 'Making PDF…' : 'PDF'}</button>
-            <button type="button" disabled={!!pdfBusy} onClick={cmPdfOf} data-testid="rca-cm-pdf" className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-lg border bg-white px-4 text-fs-14 font-bold text-red-700 hover:bg-red-50 disabled:opacity-60" style={{ borderColor: '#B91C1C' }} title="The Counter measure sheet (plant format) as a PDF"><FileDown size={15} aria-hidden />{pdfBusy === 'cm' ? 'Making PDF…' : 'Counter measure'}</button>
+            {mnt ? <span className="mr-auto" /> : <button type="button" disabled={!!pdfBusy} onClick={cmPdfOf} data-testid="rca-cm-pdf" className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-lg border bg-white px-4 text-fs-14 font-bold text-red-700 hover:bg-red-50 disabled:opacity-60" style={{ borderColor: '#B91C1C' }} title="The Counter measure sheet (plant format) as a PDF"><FileDown size={15} aria-hidden />{pdfBusy === 'cm' ? 'Making PDF…' : 'Counter measure'}</button>}
             <button type="button" onClick={onClose} className="h-10 rounded-lg border border-slate-300 px-4 text-fs-14 font-bold text-slate-700">{canWrite ? 'Cancel' : 'Close'}</button>
             {canWrite && <>
               <button type="button" disabled={busy} onClick={() => save('submitted')} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-blue-700 px-4 text-fs-14 font-bold text-white disabled:opacity-60"><Save size={15} aria-hidden /> Save RCA</button>

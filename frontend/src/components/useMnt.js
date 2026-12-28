@@ -7,6 +7,7 @@ import { reworkRate, stdMpOf } from '../utils/lossCost';
 import useUiSettings from '../hooks/useUiSettings';
 import useKpiSetup from '../hooks/useKpiSetup';
 import { api } from '../api';
+import { addDays } from '../utils/mainFilter';
 import { useSharedState } from '../utils/sharedFilter';
 import { useLastScans } from '../hooks/useLastScans';
 import { buildKpiContext, computeKpis } from '../utils/kpiCalc';
@@ -31,8 +32,9 @@ export default function useMnt() {
   const RL = useMemo(() => (D.al ? Object.fromEntries(ALL.map((l) => [l, rangeOf([l], lastScans)])) : null), [D.al, settings, D.ent.entries, D.ent.days, D.ent.setup, range.start, range.end, today, D.endMin, ALL.join(), lastScans]); // eslint-disable-line react-hooks/exhaustive-deps
   const K = useKpiSetup();
   const setup = K.setup || {};
-  const [recs, setRecs] = useState({});
-  useEffect(() => { let off = false; api.kpiRecs(['breakdown', 'pm', 'spares'], range.start, range.end).then((j) => { if (!off) setRecs(j?.rows || {}); }).catch(() => { if (!off) setRecs({}); }); return () => { off = true; }; }, [range.start, range.end, tick]);
+  const [recs, setRecs] = useState({}); const [seen, setSeen] = useState(0);
+  useEffect(() => { const f = () => setSeen((n) => n + 1); window.addEventListener('ems:mnt', f); return () => window.removeEventListener('ems:mnt', f); }, []);
+  useEffect(() => { let off = false; api.kpiRecs(['breakdown', 'pm', 'spares'], addDays(range.start, -400), today).then((j) => { if (!off) setRecs(j?.rows || {}); }).catch(() => { if (!off) setRecs({}); }); return () => { off = true; }; }, [range.start, today, tick, seen]);   // 28-12-2026: a PM may be done before / after its month, a stock counted before it
   const [cost, setCost] = useState(null);
   useEffect(() => { let off = false; api.oleCost().then((r) => { if (!off) setCost(r?.cost || {}); }).catch(() => { if (!off) setCost({}); }); return () => { off = true; }; }, []);
   const { ui } = useUiSettings();

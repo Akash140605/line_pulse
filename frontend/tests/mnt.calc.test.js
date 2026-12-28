@@ -52,3 +52,44 @@ describe('the maintenance pages (28-12-2026)', () => {
     expect([addMin('10:50', 25), addMin('23:50', 30), addMin('', 5)]).toEqual(['11:15', null, null]);
   });
 });
+import { pmRow, pmBoard, pmStatus, pmPoints, pmPointsPut, sheetOut, sheetIn, lowSpares, spareStock, capaList, bdName } from '../src/utils/mnt';
+import { buildNotices, normalizeNotify, receives } from '../src/utils/notify';
+import { capaRows } from '../src/utils/capaForm';
+describe('PM tracker, check sheet, CAPA and alerts (28-12-2026)', () => {
+  const p = { machine: 'M1', task: 'Cleaning', freqDays: 7, from: '2026-12-01' };
+  const d = [{ machine: 'M1', task: 'Cleaning', status: 'Done', date: '2026-12-01', due: '2026-12-01' }, { machine: 'M1', task: 'Cleaning', status: 'Done', date: '2026-12-11', due: '2026-12-08', delay: 'x' }];
+  it('the planned days are fixed; a late one does not move the next', () => {
+    const r = pmRow(p, d, '2026-12-22', '2026-12-01', '2026-12-31');
+    expect(r.slots.map((s) => [s.due.slice(8), s.st, s.days])).toEqual([['01', 'done', 0], ['08', 'late', 3], ['15', 'over', 7], ['22', 'today', 0], ['29', 'plan', 0]]);
+    expect([r.last, r.next]).toEqual(['2026-12-11', '2026-12-15']);
+    expect(pmStatus([p], d, '2026-12-22')[0]).toMatchObject({ next: '2026-12-15', late: 7, due: true });
+  });
+  it('done without a planned day belongs to the nearest one; an early one to the coming one', () => {
+    expect(pmRow(p, [{ ...d[0], date: '2026-12-07', due: undefined }], '2026-12-10', '2026-12-01', '2026-12-15').slots.map((s) => s.st)).toEqual(['over', 'done', 'plan']);
+  });
+  it('line by line with the PM % up to today', () => {
+    const B = pmBoard([p, { ...p, machine: 'M9' }], d, [{ code: 'M1', line: 2 }], '2026-12-22', '2026-12-01', '2026-12-31');
+    expect(B.groups.map((g) => [g.line, g.n.plan, g.n.done, g.n.late, g.n.over, g.n.today, g.n.next])).toEqual([['2', 5, 1, 1, 1, 1, 1], ['', 5, 0, 0, 3, 1, 1]]);
+    expect(B.groups[0].n.pct).toBe(50); expect(pmBoard([p], d, [{ code: 'M1', line: 2 }], '2026-12-22', '2026-12-01', '2026-12-31', ['3']).groups).toEqual([]);
+  });
+  it('check points: machine, then type, then all, else the usual; the sheet reads back', () => {
+    const m = { code: 'M1', type: 'Conveyor' }; expect(pmPoints([], 'Cleaning', m).own).toBe(false);
+    let c = pmPointsPut([], 'Cleaning', '', ['A', ' ', 'B']); c = pmPointsPut(c, 'cleaning', 'Conveyor', ['T']); expect(pmPoints(c, 'Cleaning', m).points).toEqual(['T']); expect(pmPoints(c, 'Cleaning', { code: 'Z' }).points).toEqual(['A', 'B']);
+    const s = [{ point: 'Belt; tension', v: 'OK', note: '' }, { point: 'Guard: tight', v: 'NG', note: 'bolt (M8) missing' }]; expect(sheetIn(sheetOut(s))).toEqual([{ point: 'Belt, tension', v: 'OK', note: '' }, { point: 'Guard: tight', v: 'NG', note: 'bolt M8 missing' }]);
+  });
+  it('CAPA list: what the line wrote, the tickets, the state', () => {
+    const issues = [{ key: 'a', date: '2026-12-10', line: '1', kind: 'loss', reason: 'Gun', dept: 'Maint', value: 6, hours: [15], models: [] }, { key: 'b', date: '2026-12-10', line: '1', kind: 'loss', reason: 'Shortage', dept: 'Kitting Store', value: 60, hours: [9], models: [] }];
+    const t = { id: 'x', date: '2026-12-12', line: 2, machine: 'M1', reason: 'Trip', start: '10:00', end: '10:20' };
+    const L2 = capaList({ issues, tickets: [t], rca: { a: { status: 'submitted', targetDate: '2026-12-11' } }, facts: () => ({ cause: 'Bit worn' }), today: '2026-12-20' });
+    expect(L2.map((r) => [r.key, r.value, r.st])).toEqual([[`2026-12-12|2|bd|${bdName(t)}`, 20, 'pending'], ['a', 6, 'overdue']]); expect(L2[1].wrote.cause).toBe('Bit worn');
+  });
+  it('the maintenance paper has its own number; the production one is unchanged', () => {
+    expect(capaRows({ date: '2026-12-12', line: 2 }, {}, true).head).toMatchObject({ docNo: 'DIXON/MAINT/05/20', revNo: '0' }); expect(capaRows({ date: '2026-12-12', line: 2 }).head.docNo).toBe('DIX/WM/PRD/03');
+  });
+  it('low spares and PM due reach the bell of the admin and of a Maintenance login only', () => {
+    const cfg = normalizeNotify(null), low = lowSpares([{ code: 'A', name: 'Belt', min: 4 }, { code: 'B', name: 'Nut', min: 1 }, { code: 'C', name: 'New', min: 2 }], spareStock([{ part: 'A', stock: 4, date: '2026-12-01' }, { part: 'B', stock: 9, date: '2026-12-01' }]));
+    expect(low.map((s) => s.code)).toEqual(['A']);
+    const N = (me) => buildNotices({ date: '2026-12-22', nowMin: 600, cfg, me, mnt: { low, pm: [{ machine: 'M1', task: 'Cleaning', late: 7 }] } }).map((x) => x.rule);
+    expect(N({ role: 'admin', user: 'a' }).sort()).toEqual(['pmLate', 'spareLow']); expect(N({ role: 'management', user: 'm', pages: ['maint'] }).length).toBe(2); expect(N({ role: 'management', user: 'v', pages: ['dash'] })).toEqual([]); expect(receives(cfg, 'spareLow', { role: 'tv' })).toBe(false);
+  });
+});

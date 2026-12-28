@@ -130,3 +130,93 @@ export function pmIn(sheet, plan, machines, today) {
   }
   return { rows, list: out };
 }
+
+/* ── 28-12-2026 (plant: "PM ka ek tracker Gantt chart type ka line wise, us date par click karke bhara jaye; delay ho to reason; checksheet bhi khule") ── */
+const dn = (s) => Math.floor(Date.parse(`${s}T00:00:00Z`) / 864e5), ds = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
+/**
+ * One line of the PM plan against what was done. The planned days are fixed: first due, then every `freqDays` — a PM done late does not
+ * move the next one. A done PM belongs to the planned day it was filled for (due), else to the nearest one.
+ *   → { slots: [{ due, st: done|late|over|today|plan, days, rec }] of start … end, last, next (first planned day after the last one done) }
+ */
+export function pmRow(p, done, today, start = null, end = null) {
+  const f = Math.max(1, Math.round(n0(p.freqDays))); const mine = (done || []).filter((r) => r.status === 'Done' && r.machine === p.machine && r.task === p.task).sort((a, b) => a.date.localeCompare(b.date));
+  const f0 = dn(p.from || mine[0]?.due || mine[0]?.date || today), by = new Map(); let top = -1;
+  for (const r of mine) { const k = Math.round((dn(r.due || r.date) - f0) / f); if (k < 0) continue; by.set(k, r); top = Math.max(top, k); }
+  const slots = []; const t = dn(today);
+  if (start && end) for (let k = Math.max(0, Math.ceil((dn(start) - f0) / f)); f0 + k * f <= dn(end); k++) {
+    const d = f0 + k * f, r = by.get(k) || null, late = r ? dn(r.date) - d : t - d;
+    slots.push({ due: ds(d), rec: r, days: Math.max(0, late), st: r ? (late > 0 ? 'late' : 'done') : late > 0 ? 'over' : late === 0 ? 'today' : 'plan' });
+  }
+  const next = ds(f0 + (top + 1) * f);
+  return { slots, last: mine.length ? mine[mine.length - 1].date : null, next, rec: by.get(top) || null };
+}
+/** the whole plan: last done, next planned day, days late, due (today or before) — the most urgent first */
+export function pmStatus(plan, done, today) {
+  return (plan || []).map((p) => { const { last, next } = pmRow(p, done, today); return { ...p, last, next, late: Math.max(0, dn(today) - dn(next)), due: next <= today }; }).sort((a, b) => (a.next < b.next ? -1 : a.next > b.next ? 1 : 0));
+}
+/** the PM of a period, line by line → { groups: [{ line, rows: [{ p, m, slots, last, next }], n }], n } ; n = { plan, done, late, over, today, pct } */
+export function pmBoard(plan, done, machines, today, start, end, ids = null) {
+  const M = new Map((machines || []).map((m) => [m.code, m])); const g = new Map();
+  const zero = () => ({ plan: 0, done: 0, late: 0, over: 0, today: 0, next: 0, pct: null }); const all = zero();
+  for (const p of plan || []) {
+    const m = M.get(p.machine) || null, line = m?.line ? String(m.line) : ''; if (ids && line && !ids.includes(line)) continue;
+    const x = pmRow(p, done, today, start, end); const o = g.get(line) || { line, rows: [], n: zero() }; o.rows.push({ p, m, line, ...x }); g.set(line, o);
+    for (const s of x.slots) for (const n of [o.n, all]) { n.plan += 1; if (s.st === 'plan') n.next += 1; else n[s.st] += 1; }
+  }
+  // PM % = the planned days up to today that are done (in time or late)
+  for (const n of [all, ...[...g.values()].map((o) => o.n)]) { const upTo = n.done + n.late + n.over + n.today; n.pct = upTo ? ((n.done + n.late) / upTo) * 100 : null; }
+  return { groups: [...g.values()].sort((a, b) => (a.line === '') - (b.line === '') || Number(a.line) - Number(b.line)).map((o) => ({ ...o, rows: o.rows.sort((a, b) => a.p.machine.localeCompare(b.p.machine) || a.p.task.localeCompare(b.p.task)) })), n: all };
+}
+/** the usual points of a check sheet, until the plant writes its own (Edit check points) */
+const POINTS = [[/clean/i, ['Dust and chips removed', 'Guards and covers clean', 'Motor and panel outside clean', 'Filter / fan clean', 'Area around the machine clean']],
+  [/greas|lubri|oil/i, ['Old grease wiped', 'Grease / oil filled at every point', 'No oil leakage', 'No abnormal sound after running']],
+  [/belt|chain/i, ['Belt / chain tension right', 'No cut, crack or wear', 'Alignment right', 'Rollers and bearings run freely']],
+  [/electr|panel/i, ['Terminals tight', 'No burnt or loose wire', 'Earthing connected', 'Emergency stop works', 'Panel fan and door right']],
+  [/sensor/i, ['Sensor clean and tight', 'Sensing distance right', 'Cable and connector right', 'Working checked with a part']],
+  [/air|leak|pneum/i, ['Air pressure right', 'No leakage in pipe and fittings', 'Water drained from the FRL', 'Cylinders move freely']],
+  [/bolt|tight/i, ['Foundation bolts tight', 'Motor and gearbox bolts tight', 'Guards tight', 'No missing bolt']],
+  [/calib/i, ['Checked with the master', 'Reading within limit', 'Calibration sticker and date right']]];
+const POINTS_ALL = ['Machine clean', 'No loose bolt or part', 'Lubrication right', 'Belt / chain / roller right', 'Wiring and panel right', 'Sensors and switches work', 'Air pressure right, no leakage', 'Emergency stop and guards work', 'No abnormal sound or heat', 'Trial run right'];
+/** the points for a machine and task: written for this machine, else its type, else all machines, else the usual ones → { points, scope, own } */
+export function pmPoints(checks, task, m) {
+  const t = k0(task), of = (s) => (checks || []).filter((c) => k0(c.task) === t && k0(c.scope) === k0(s)).map((c) => c.point);
+  for (const s of [m?.code, m?.type]) if (s && of(s).length) return { points: of(s), scope: s, own: true };
+  if (of('').length) return { points: of(''), scope: '', own: true };
+  return { points: POINTS.find(([re]) => re.test(task || ''))?.[1] || POINTS_ALL, scope: '', own: false };
+}
+/** the check points of a task + scope replaced by these */
+export const pmPointsPut = (checks, task, scope, points) => [...(checks || []).filter((c) => !(k0(c.task) === k0(task) && k0(c.scope) === k0(scope))), ...points.map((x) => t0(x)).filter(Boolean).map((point) => ({ task: t0(task), ...(scope ? { scope } : {}), point }))];
+const safe = (s) => t0(s).replace(/;/g, ',').replace(/[()]/g, '').replace(/[<>]/g, '').replace(/\s+/g, ' ');
+/** the filled sheet as one text, and back: "Belt tension right: OK; Guard tight: NG (bolt missing)" */
+export const sheetOut = (rows) => rows.map((r) => `${safe(r.point)}: ${r.v}${t0(r.note) ? ` (${safe(r.note).slice(0, 120)})` : ''}`).join('; ');
+export const sheetIn = (text) => t0(text).split(/;\s*/).map((x) => /^(.*): (OK|NG|NA)(?: \((.*)\))?$/.exec(x.trim())).filter(Boolean).map(([, point, v, note]) => ({ point, v, note: note || '' }));
+
+/** the spares at or below their minimum (counted ones), the emptiest first */
+export const lowSpares = (list, stock) => (list || []).map((s) => ({ ...s, stock: stock.get(s.code)?.stock ?? null })).filter((s) => s.stock != null && s.stock <= n0(s.min)).sort((a, b) => (a.stock - n0(a.min)) - (b.stock - n0(b.min)) || a.name.localeCompare(b.name));
+
+/* ── the CAPA of each breakdown ── */
+/** a ticket's name in the CAPA list — the same words as the server looks for (api/ole.php, kind bd) */
+export const bdName = (t) => `${t.machine || ''}: ${t.reason || ''}`.trim().slice(0, 60).trim();
+const clock = (s) => { const m = /^(\d{2}):(\d{2})/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
+/**
+ * every breakdown that can have a CAPA: the Maintenance losses the lines wrote (one reason of a line and day) and the tickets.
+ * issues = issuesOf(R.days) · facts(issue) = what the line wrote (cause, done at once, owner) · rca = saved CAPAs
+ */
+export function capaList({ issues, tickets, rca = {}, facts = () => ({}), today }) {
+  const out = (issues || []).filter((i) => (i.kind === 'loss' || i.kind === 'stop') && /^maint/i.test(i.dept || '') && i.value > 0).map((i) => { const F = facts(i) || {}; return { ...i, hours: [...i.hours].sort((a, b) => a - b), wrote: { cause: F.cause || '', action: F.action || '', owner: F.owner || '' } }; });
+  const T = new Map();
+  for (const t of tickets || []) {
+    const reason = bdName(t), key = `${t.date}|${t.line}|bd|${reason}`, a = clock(t.start), b = clock(t.end), min = a != null && b != null && b > a ? b - a : 0;
+    const o = T.get(key) || { key, date: t.date, line: String(t.line), kind: 'bd', reason, dept: 'Maint', value: 0, unit: 'min', hours: [], models: [], machine: t.machine, wrote: { cause: t.reason, action: t.note || '', owner: t.by2 || '' }, time: [] };
+    o.value += min; o.time.push(`${t.start}–${t.end}`); if (a != null && !o.hours.includes(Math.floor(a / 60))) o.hours.push(Math.floor(a / 60)); T.set(key, o);
+  }
+  return [...out, ...T.values()].map((i) => { const r = rca[i.key] || null, target = r?.capa?.caTarget || r?.targetDate || ''; return { ...i, rec: r, st: !r ? 'pending' : r.status === 'closed' ? 'closed' : target && target < today ? 'overdue' : 'open' }; })
+    .sort((a, b) => b.date.localeCompare(a.date) || b.value - a.value);
+}
+/** stock of each spare: its last count row (rows sorted by date + time saved) */
+export function spareStock(rows) {
+  const m = new Map();
+  for (const r of [...rows].sort((a, b) => `${a.date}${a.at || ''}`.localeCompare(`${b.date}${b.at || ''}`))) m.set(r.part, { stock: Number(r.stock) || 0, date: r.date, line: r.line });
+  return m;
+}
+

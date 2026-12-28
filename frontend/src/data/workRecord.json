@@ -5661,5 +5661,17 @@
     "t": "PM plan for many machines in one go"
    }
   ]
+ },
+ {
+  "id": "r688",
+  "at": "2026-12-28 11:00",
+  "rel": "r688",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Entry",
+    "t": "The 21 losses without a department have one now; a loss or rework row that comes without a department gets it from its reason — \"Not set\" is not saved any more"
+   }
+  ]
  }
 ]

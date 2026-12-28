@@ -48,6 +48,7 @@ $me = auth_guard('view', true);
 require_once __DIR__ . '/../lib/store.php';
 require_once __DIR__ . '/../lib/ui.php';
 require_once __DIR__ . '/../lib/clock.php';
+require_once __DIR__ . '/../lib/deptguess.php';
 
 const OLE_KINDS = ['stop', 'loss', 'reject', 'rework'];
 const OLE_QCATS = ['Production', 'Assy', 'Part', 'Process', 'Moulding', 'Kitting Store', 'Plastic Store', 'Sub Assy', 'Printing'];   // category of a rejection / rework row (20-11-2026)
@@ -378,6 +379,7 @@ function ole_clean(array $e, array $reasons): array
             else {   // a reason typed on the entry page is kept as written, with the department chosen there
                 $dp = ole_txt($r['dept'] ?? '', 40); $dp = $dp !== '' ? $dp : 'Not set'; $own = ''; $manual = true;
             }
+            if (dept_none((string)$dp)) $dp = dept_guess($reason, ole_txt($r['cat'] ?? '', 40));   // 28-12-2026: never "Not set"
             $row = ['model' => ole_txt($r['model'] ?? '', 80), 'reason' => $reason, 'dept' => $dp, $numKey => $n];
             if ($perf) $row['type'] = 'perf';
             if ($manual) $row['manual'] = true;

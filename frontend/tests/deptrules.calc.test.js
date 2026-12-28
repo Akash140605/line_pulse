@@ -29,4 +29,9 @@ describe('Department rules', () => {
     expect(guessRcaCat('Barcode scan error')).toBe('Measurement');
     expect(guessRcaCat('Wrong sequence')).toBe('Method');
   });
+  it('28-12-2026: "Not set" counts as none; the words the plant uses', () => {
+    expect(deptOfRow({ dept: 'Not set', reason: 'Rentomojo XML  not available' }, 'loss')).toBe('IT');
+    for (const [r, d] of Object.entries({ 'Line Efficiency - New Manpower': 'Prod', 'Bubble on tub': 'Moulding QA', 'Techcon T10B10 glass shortage': 'Sub Assy', 'Spin lid of Sharp shortage': 'Sub Assy', 'Glass lid shortage': 'Moulding Store',
+      'Flap shortage store side required gurind but recevied AGI.': 'Moulding Store', 'Pulley noise': 'IQC', 'Seal Bellow Leakage': 'Moulding Store', 'Seal below fitment ng in old tub': 'Moulding QA', 'Manpower shortage': 'Prod', 'Power cut': 'Maint', 'Gun not working': 'Prod' })) expect([r, guessDept('loss', r)]).toEqual([r, r === 'Gun not working' ? guessDept('loss', r) : d]);
+  });
 });

@@ -1,6 +1,7 @@
 <?php
 // php tests/ole_test.php — the entry cleaning of api/ole.php (reasons, departments, quality stations), without a server.
 declare(strict_types=1);
+require_once __DIR__ . '/../lib/deptguess.php';
 $src = file_get_contents(__DIR__ . '/../api/ole.php');
 $a = strpos($src, 'const OLE_KINDS'); $b = strpos($src, '$body = store_begin();');
 $STORE = [];
@@ -19,7 +20,7 @@ $e = ole_clean(['date' => '2026-11-04', 'line' => 1, 'hour' => 10,
     'rework' => [['station' => 'LQC (line quality check)', 'reason' => 'Leak repair', 'qty' => 3]]], $r);
 ok('planned stoppage kept with the list spelling and department', $e['stops'] === [['model' => '', 'reason' => 'Tea break', 'dept' => 'Prod', 'min' => 15]], $e['stops']);
 ok('rejection: an old default station name → its KPI stage (alias), defect → department', $e['rejects'][0] === ['station' => 'Final Inspection', 'model' => 'WT70', 'reason' => 'Water leak', 'dept' => 'Prod', 'qty' => 2], $e['rejects'][0]);
-ok('rejection: unknown station kept as typed, a defect typed by hand kept as written (manual)', $e['rejects'][1]['station'] === 'Line end' && $e['rejects'][1]['reason'] === 'x' && !empty($e['rejects'][1]['manual']) && $e['rejects'][1]['dept'] === 'Not set' && count($e['rejects']) === 2, $e['rejects']);
+ok('rejection: unknown station kept as typed, a defect typed by hand kept as written (manual)', $e['rejects'][1]['station'] === 'Line end' && $e['rejects'][1]['reason'] === 'x' && !empty($e['rejects'][1]['manual']) && $e['rejects'][1]['dept'] === 'Prod' && count($e['rejects']) === 2, $e['rejects']);
 ok('rework with station (old LQC → Front Inspection)', $e['rework'][0]['station'] === 'Front Inspection' && $e['rework'][0]['qty'] === 3, $e['rework']);
 ok('time rows have no station field', !isset($e['stops'][0]['station']) && !isset($e['losses'][0]['station']));
 // 20-11-2026: category, root cause, action, dismantled pieces on a quality row

@@ -9,6 +9,14 @@ const CAT_DEPT = {
   'kitting store': 'Kitting Store', 'plastic store': 'Moulding Store', 'sub assy': 'Sub Assy', supplier: 'Supplier',
 };
 const RULES = [
+  // 28-12-2026 (plant: "aage se Not set na aaye"): as the plant wrote them itself — glass / spin lid short → Sub Assy, seal bellow and flap short →
+  // Moulding Store, a noise of a bought part → IQC, fitment NG and bubbles → Moulding QA, new manpower → Prod
+  [/xml|bar ?code/i, 'IT'],
+  [/new manpower|manpower shortage/i, 'Prod'],
+  [/(glass(?! lid)|spin lid).*(shortage|short\b)/i, 'Sub Assy'],
+  [/(flap|filter|water channel|back cover).*(shortage|short\b|not available)|seal bell?ow.*leak/i, 'Moulding Store'],
+  [/noise/i, 'IQC'],
+  [/fitment|bubble/i, 'Moulding QA'],
   // as the plant's own reason master: plastic parts short → Moulding Store, the rest → Kitting Store
   [/(panel|pulsator|control table|cascade|lid|tub|base|cover|cap|knob|plastic|moulded).*(shortage|short|not available)/i, 'Moulding Store'],
   [/shortage|short supply|not available|not received|material not|no material|kitting/i, 'Kitting Store'],
@@ -34,7 +42,9 @@ export function guessDept(kind, reason, cat = '') {
 }
 
 /** the department of an entry row: as written, else the guess — never empty */
-export const deptOfRow = (x, kind, written = (d) => tidy(d)) => written(x?.dept) || guessDept(kind, x?.reason, x?.cat);
+// 28-12-2026: "Not set" is no department — it is worked out as an empty one
+export const noDept = (d) => /^(|not set|not given|-|—)$/i.test(tidy(d));
+export const deptOfRow = (x, kind, written = (d) => tidy(d)) => (noDept(x?.dept) ? '' : written(x?.dept)) || guessDept(kind, x?.reason, x?.cat);
 
 /** 6M — the category of a root cause (RCA / CAPA) */
 export const RCA_CATS = ['Man', 'Machine', 'Material', 'Method', 'Measurement', 'Environment'];

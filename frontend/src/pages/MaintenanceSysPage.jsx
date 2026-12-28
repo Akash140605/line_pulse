@@ -3,6 +3,8 @@ import { Wrench, CalendarCheck2, Package, Plus, Check, Play, BellRing } from 'lu
 import { api, LINE_IDS } from '../api';
 import { useAuth } from '../components/AuthGate';
 import useKpiSetup from '../hooks/useKpiSetup';
+import PickOther, { machineGroups } from '../components/PickOther';
+import MntExcel from '../components/MntExcel';
 import { serverToday, serverNow } from '../utils/serverTime';
 import { addDays } from '../utils/mainFilter';
 import { spanMin } from '../utils/kpiCalc';
@@ -112,9 +114,9 @@ export default function MaintenanceSysPage({ tab: fixedTab = null }) {   // 11-1
           {canFill && !form && <button type="button" className={`${btn} w-fit bg-red-600`} onClick={() => setForm({ line: String(LINE_IDS[0] || 1), machine: '', btype: bTypes[0]?.code || 'B1', reason: '', start: hm(), station: '' })}><Plus size={16} aria-hidden /> New breakdown ticket</button>}
           {form && (
             <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="flex flex-col text-fs-13 font-bold text-slate-700">Machine
-                <select className={inp} value={form.machine} onChange={(e) => setForm({ ...form, machine: e.target.value, line: mLine(e.target.value) })}><option value="">—</option>{machines.map((m) => <option key={m.code} value={m.code}>{m.code} · {m.name}{m.line ? ` · L${m.line}` : ''}</option>)}</select>
-              </label>
+              <span className="flex flex-col text-fs-13 font-bold text-slate-700">Machine
+                <PickOther value={form.machine} groups={machineGroups(machines, form.line)} placeholder="Machine" label="Machine" testid="mt-machine" width="100%" onChange={(v, k) => setForm({ ...form, machine: v, line: k ? mLine(v) : form.line })} />
+              </span>
               <label className="flex flex-col text-fs-13 font-bold text-slate-700">Breakdown type
                 <select className={inp} value={form.btype || ''} onChange={(e) => setForm({ ...form, btype: e.target.value })}>{bTypes.map((t) => <option key={t.code} value={t.code}>{t.code} · {t.label}</option>)}</select>
               </label>
@@ -160,7 +162,8 @@ export default function MaintenanceSysPage({ tab: fixedTab = null }) {   // 11-1
 
       {recs && tab === 'pm' && (
         <section className="rounded-xl border border-slate-200 bg-white p-3">
-          {!plan.length && <p className="text-fs-14 text-amber-800">No PM plan yet — add it on Maintenance → Machines & lists (machine, task, every how many days, first due).</p>}
+          {canFill && <div className="mb-2 flex justify-end"><MntExcel kind="pm" list={plan} machines={machines} onDone={(t) => { setMsg(t); read(); }} /></div>}
+          {!plan.length && <p className="text-fs-14 text-amber-800">No PM plan yet — add it on Maintenance → Entry, or with Export → Import.</p>}
           <table className="w-full text-fs-13"><thead><tr className="text-left text-slate-500"><th className="py-1">Machine</th><th>Task</th><th>Every</th><th>Last done</th><th>Next due</th><th>Status</th><th /></tr></thead>
             <tbody>{pmList.map((p, i) => (
               <tr key={i} className={`border-t border-slate-100 ${p.late ? 'bg-red-50' : p.due ? 'bg-amber-50' : ''}`}>
@@ -177,7 +180,8 @@ export default function MaintenanceSysPage({ tab: fixedTab = null }) {   // 11-1
 
       {recs && tab === 'sp' && (
         <section className="rounded-xl border border-slate-200 bg-white p-3">
-          {!spares.length && <p className="text-fs-14 text-amber-800">No critical spares list yet — add it on Maintenance → Machines & lists (code, name, minimum stock).</p>}
+          {canFill && <div className="mb-2 flex justify-end"><MntExcel kind="spares" list={spares} stock={stock} machines={machines} line={LINE_IDS[0]} onDone={(t) => { setMsg(t); read(); }} /></div>}
+          {!spares.length && <p className="text-fs-14 text-amber-800">No critical spares list yet — add them on Maintenance → Entry, or with Export → Import.</p>}
           <table className="w-full text-fs-13"><thead><tr className="text-left text-slate-500"><th className="py-1">Code</th><th>Spare</th><th>Machine</th><th className="text-right">Min</th><th className="text-right">Stock</th><th>Counted</th><th /></tr></thead>
             <tbody>{spares.map((s) => {
               const st = stock.get(s.code); const isLow = st && st.stock <= Number(s.min);

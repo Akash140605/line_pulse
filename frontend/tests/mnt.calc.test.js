@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bdDays, bdPareto, mtMachines, pmAddAll } from '../src/utils/mnt';
+import { bdDays, bdPareto, mtMachines, pmAddAll, spareIn, pmIn, dayIn, addMin } from '../src/utils/mnt';
 import { normalizeFolders, withMnt, MNT_ORDER, msForLogin, FOLDER_DEFAULT, normalizeUi, mgmtPages, adminPages } from '../src/utils/uiSettings';
 const L = [{ date: '2026-12-01', line: '2', reason: 'Gun not working', down: 6, repair: 6, src: 'Loss entry' }, { date: '2026-12-02', line: '4', reason: 'Power cut', down: 4, repair: 4, src: 'Loss entry' }, { date: '2026-12-02', line: '2', reason: 'Gun not working', down: 10, repair: 7, src: 'Ticket', machine: 'M1' }];
 describe('the maintenance pages (28-12-2026)', () => {
@@ -37,5 +37,18 @@ describe('the maintenance pages (28-12-2026)', () => {
     expect(adminPages(ui, all, { id: 'setup' }).map((p) => p.id)).toContain('maint');
     const off = { ...ui, admin: { ...ui.admin, pages: ui.admin.pages.map((p) => (MNT_ORDER.includes(p.id) ? { ...p, on: false } : p)) } };
     expect(adminPages(off, all, { id: 'setup' }).map((p) => p.id)).toEqual(['live', 'setup']);
+  });
+  it('spare part Excel: new, changed, same, wrong; empty cells keep', () => {
+    const list = [{ code: 'BRG', name: 'Bearing 6204', min: 4, uom: 'pc' }, { code: 'BELT', name: 'V belt', min: 2, machine: 'M1' }]; const stock = new Map([['BRG', { stock: 10 }]]);
+    const p = spareIn([['Code', 'Spare part', 'Machine', 'Minimum stock', 'Unit', 'Stock now'], ['BRG', 'Bearing 6204', '', '5', '', '3'], ['', 'v BELT', '', '', '', ''], ['', 'Sensor', 'M2', '1', 'pc', '0'], ['', 'Relay', '', 'x', '', ''], ['', 'Fuse', '', '', '', '4'], ['BRG', '', '', '9', '', '']], list, stock, (n) => n.toUpperCase());
+    expect(p.rows.map((r) => r.st)).toEqual(['upd', 'upd', 'new', 'bad', 'bad', 'bad']); expect(p.counts).toEqual([{ part: 'BRG', stock: 3 }, { part: 'SENSOR', stock: 0 }]);
+    expect(p.list).toEqual([{ code: 'BRG', name: 'Bearing 6204', min: 5, uom: 'pc', machine: '' }, { code: 'BELT', name: 'v BELT', min: 2, machine: 'M1', uom: '' }, { code: 'SENSOR', name: 'Sensor', min: 1, machine: 'M2', uom: 'pc' }]);
+    expect(list[0].min).toBe(4); expect(spareIn([['a', 'b']], list, stock)).toBe(null);
+  });
+  it('PM plan Excel: a machine by code or name, dates as written in the plant', () => {
+    const p = pmIn([['Machine', 'Machine name', 'PM task', 'Every (days)', 'First due'], ['L2-CMP', '', 'Cleaning', '15', ''], ['compressor', '', 'Greasing', '30', '05-01-2027'], ['New m/c', '', 'Check', '7', ''], ['L2-CMP', '', 'Test', '', ''], ['L2-CMP', '', 'Oil', '30', '32-01-2027']], [{ machine: 'L2-CMP', task: 'cleaning', freqDays: 30, from: '2026-12-01' }], [{ code: 'L2-CMP', name: 'Compressor' }], '2026-12-28');
+    expect(p.rows.map((r) => r.st)).toEqual(['upd', 'new', 'new', 'bad', 'bad']); expect(p.list).toEqual([{ machine: 'L2-CMP', task: 'cleaning', freqDays: 15, from: '2026-12-01' }, { machine: 'L2-CMP', task: 'Greasing', freqDays: 30, from: '2027-01-05' }, { machine: 'New m/c', task: 'Check', freqDays: 7, from: '2026-12-28' }]);
+    expect([dayIn('28/12/26'), dayIn('2026-12-28'), dayIn('46384'), dayIn('31-02-2026')]).toEqual(['2026-12-28', '2026-12-28', '2026-12-28', null]);
+    expect([addMin('10:50', 25), addMin('23:50', 30), addMin('', 5)]).toEqual(['11:15', null, null]);
   });
 });

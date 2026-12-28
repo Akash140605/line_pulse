@@ -5690,5 +5690,22 @@
     "t": "Maintenance & SAP entry is two pages now: Maintenance → Entry, and SAP entry in its own menu folder SAP; each can be given to a login by itself (Maintenance only, SAP only)"
    }
   ]
+ },
+ {
+  "id": "r690",
+  "at": "2026-12-28 13:00",
+  "rel": "r690",
+  "items": [
+   {
+    "k": "new",
+    "a": "Maintenance & manpower",
+    "t": "Maintenance entry: machine, reason and PM task as drop-downs with Other — type it (a new machine joins the list); minutes instead of the end time; one PM for all machines or all of a type"
+   },
+   {
+    "k": "new",
+    "a": "Maintenance & manpower",
+    "t": "Spare parts and PM plan: Excel export and import with a check before saving; machine, unit and stock with a new spare part, minimum changed in the table"
+   }
+  ]
  }
 ]

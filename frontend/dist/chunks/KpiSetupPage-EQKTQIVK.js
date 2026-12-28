@@ -1,0 +1,1 @@
+import{a,b}from"./chunk-4VR5KMGZ.js";import"./chunk-BMF2GKVA.js";import"./chunk-SP5HB5QP.js";import"./chunk-DG6JHZQJ.js";import"./chunk-WTPVOHXU.js";import"./chunk-JRWQH3F5.js";import"./chunk-EUSFUC7L.js";export{a as MasterTab,b as default};

@@ -5734,5 +5734,17 @@
     "t": "Plant Efficiency: Day by day (calendar) only for the admin; the admin gives it to a login with one tick under Plant Efficiency"
    }
   ]
+ },
+ {
+  "id": "r692",
+  "at": "2026-12-28 15:00",
+  "rel": "r692",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget & costing",
+    "t": "Budget vs actual as the budget sheet: the actual by the skill of the attendance sheet — Unskilled, Semiskilled, Skilled, Highly skilled; Team Lease people under their own cadre"
+   }
+  ]
  }
 ]

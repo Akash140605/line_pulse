@@ -258,7 +258,17 @@ export function attVsBudget(att, plan) {
  * Logistics' C-8 / Sai Warehouse / Bala Ji are the same 4) × Qty (people a day), Normal working hrs, OT hrs, Wages ₹, OT ₹ —
  * budget for the working days of the sheet against the attendance.
  */
-export const SHEET_CATS = ['Unskilled', 'Semiskilled', 'Skilled', 'Team Lease'];
+// 28-12-2026 (plant: "isko unskilled semiskilled highly skilled jo hamari attendance hai uske according do"): the actual stands under the CADRE
+// of the attendance sheet, Highly skilled on its own; Team Lease people too go by their cadre (Team Lease keeps the budget the sheet gives it)
+export const SHEET_CATS = ['Unskilled', 'Semiskilled', 'Skilled', 'Highly skilled', 'Team Lease'];
+/** the skill of a person: the CADRE of the attendance sheet, without one the class of the people list */
+export function skillOf(p) {
+  const c = up(p.k);
+  if (c) return c.startsWith('HIGH') ? 'Highly skilled' : c.startsWith('SEMI') ? 'Semiskilled' : c.includes('SKILLED') && !c.startsWith('UN') ? 'Skilled' : 'Unskilled';
+  return SHEET_CATS.includes(p.rt?.label) ? p.rt.label : p.cat || 'Unskilled';
+}
+/** the same people (same ₹, days, departments) under their skill */
+export const bySkill = (persons) => (persons || []).map((p) => ({ ...p, cat: skillOf(p) }));
 export function sheetView(R, plan) {
   if (!R) return null;
   const WD = R.workDays.length, hrs = n(plan?.hrs) || 8;
@@ -270,7 +280,7 @@ export function sheetView(R, plan) {
   const rows = [...R.rows.filter((r) => r.inBudget), ...blank].map((r) => {
     const B = SHEET_CATS.map(zero), A = SHEET_CATS.map(zero);
     for (const d of r.depts) (d.cols || []).forEach((c, i) => {
-      const k = Math.min(i, 3); const x = colDay(c);
+      const k = [0, 1, 2, 4][Math.min(i, 3)]; const x = colDay(c);   // the budget sheet's 4 columns; it has none for Highly skilled
       add(B[k], { q: x.q, hr: x.q * hrs * WD, ot: x.q * n(c.ot) * WD, wage: x.wage * WD, otRs: x.ot * WD });
     });
     for (const [cat, o] of Object.entries(r.cats)) {

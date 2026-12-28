@@ -7,7 +7,7 @@ import { i0, f1 } from '../utils/fmt';
 
 /**
  * Budget vs actual as the plant's budget sheet (21-12-2026, plant: "budget jo maine sheets di thi uske according do yrr …
- * budget vs actual bhi"): the sheet's own lay-out — Sl. No., department, the 4 columns (Unskilled / Semiskilled / Skilled /
+ * budget vs actual bhi"): the sheet's own lay-out — Sl. No., department, the 4 columns (Unskilled / Semiskilled / Skilled / Highly skilled /
  * Team Lease), the rows Qty · Normal Working Hrs · OT hrs · Wages · OT, and the plant totals of its last rows — each with the
  * budget of the working days of the attendance sheet and the actual from it.
  */
@@ -108,7 +108,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet' }) {
             </tr>
             <tr>
               {[...SHEET_CATS.flatMap((c) => [[`${c}b`, 'Budget'], [`${c}a`, 'Actual']]), ['tb', 'Budget'], ['ta', 'Actual'], ['tv', 'Over / under']].map(([k, l], i) => (
-                <th key={k} className={`px-2 py-1 text-right text-fs-11 ${i % 2 === 0 && i < 8 ? 'border-l border-slate-300' : ''}`} style={{ background: i >= 8 ? '#DCE6F2' : '#EEF2F7', color: NAVY }}>{l}</th>))}
+                <th key={k} className={`px-2 py-1 text-right text-fs-11 ${i % 2 === 0 && i < 2 * SHEET_CATS.length ? 'border-l border-slate-300' : ''}`} style={{ background: i >= 2 * SHEET_CATS.length ? '#DCE6F2' : '#EEF2F7', color: NAVY }}>{l}</th>))}
             </tr>
           </thead>
           <tbody>
@@ -164,7 +164,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet' }) {
           </tbody>
         </table>
       </div>
-      <div className="mt-1.5 text-fs-11 text-slate-500">Click a department for its sheet rows (Qty, normal hrs, OT hrs, wages, OT) by column. Budget: the sheet's figures of a day (qty × wage ÷ days, qty × OT hrs × OT rate ÷ days ÷ 8 × 1 or 2) × the working days. {src === 'mis' ? "Actual: the attendance sheet by the MIS formulas, every person at their own BASIC." : "Actual: present days × the HR day wage of each person's cadre, OT hours × its OT hour (× 2), as Shift & wage rules."} The attendance sheet has one ASSEMBLY group for both lines, so Line-1 and Line-2 are one row (and so on for the other line-wise departments the sheet does not split).</div>
+      <div className="mt-1.5 text-fs-11 text-slate-500"><b>Actual = the CADRE of the attendance sheet</b> (Unskilled / Semiskilled / Skilled / Highly skilled); Team Lease people stand under their own cadre too. The budget sheet has no Highly skilled column and gives Team Lease one, so compare those two in the Total. Click a department for its sheet rows (Qty, normal hrs, OT hrs, wages, OT) by column. Budget: the sheet's figures of a day (qty × wage ÷ days, qty × OT hrs × OT rate ÷ days ÷ 8 × 1 or 2) × the working days. {src === 'mis' ? "Actual: the attendance sheet by the MIS formulas, every person at their own BASIC." : "Actual: present days × the HR day wage of each person's cadre, OT hours × its OT hour (× 2), as Shift & wage rules."} The attendance sheet has one ASSEMBLY group for both lines, so Line-1 and Line-2 are one row (and so on for the other line-wise departments the sheet does not split).</div>
     </section>
   );
 }

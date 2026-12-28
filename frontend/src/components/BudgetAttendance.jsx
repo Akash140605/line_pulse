@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import { api } from '../api';
 import { readSheetFile } from '../utils/sheetRead';
-import { parseMuster, attVsBudget, attOfPersons, placePersons, packPersons, unpackPersons, cutAtt } from '../utils/attendance';
+import { parseMuster, attVsBudget, attOfPersons, placePersons, bySkill, packPersons, unpackPersons, cutAtt } from '../utils/attendance';
 import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
 import { monthLabel, lakh } from '../utils/budget';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
@@ -115,6 +115,12 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
   const RS = useMemo(() => (shown && persons ? attVsBudget(placed || shown, plan) : null), [shown, plan, persons, placed]);
   const RR = useMemo(() => (RA ? attVsBudget({ ...RA.att, placed: true }, plan) : null), [RA, plan]);
   const R = mis ? RS : RR || RS;
+  // 28-12-2026: the budget sheet table by the skill of the attendance sheet — the same people, days and ₹
+  const RK = useMemo(() => {
+    if (!full || !persons?.length || !plan) return null;
+    if (mis || !RA) return attVsBudget(cutAtt(attOfPersons(full, bySkill(persons)), range), plan);
+    const x = rulesAtt(full, bySkill(sheetP), shifts, range ? { range } : {}); return attVsBudget({ ...(range ? cutAtt({ ...x.att, workDays: placed.workDays }, range) : x.att), placed: true }, plan);
+  }, [full, persons, sheetP, RA, mis, plan, shifts, range, placed]);
   const [showCh, setShowCh] = useState(false);
 
   const pick = async (f) => {
@@ -244,7 +250,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
             </section>
           );
         })()}
-        <BudgetSheetView R={R} plan={plan} month={shown.month || month} src={mis ? 'mis' : RR ? 'rules' : 'sheet'} />
+        <BudgetSheetView R={RK || R} plan={plan} month={shown.month || month} src={mis ? 'mis' : RR ? 'rules' : 'sheet'} />
 
         <div className="flex flex-wrap gap-3">
           <section className={`${card} min-w-0`} style={{ flex: '2 1 560px' }}>

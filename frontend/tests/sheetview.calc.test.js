@@ -29,3 +29,14 @@ describe('every department of the budget sheet stays in', () => {
     expect(S.rows.find((r) => r.name === 'Cutter')).toMatchObject({ none: true, actual: 0 });
   });
 });
+import { bySkill, skillOf, placePersons as pp, attOfPersons as ap } from '../src/utils/attendance';
+describe('the actual by the skill of the attendance sheet (28-12-2026)', () => {
+  it('cadre decides, also for Team Lease; the totals do not change; the Team Lease budget stays in its column', () => {
+    const d = ['2026-12-01']; const P = (c, k, co = 'X') => ({ c, n: c, co, d: 'APPLIANS', s: 'ASSEMBLY', g: '', k, cat: co === 'TEAM LEASE' ? 'Team Lease' : /^UN/.test(k) ? 'Unskilled' : 'Skilled', x: { [d[0]]: ['G84', '08:40', '17:30', '08:20', 'P-P', 2] } });
+    const list = pp([P('1', 'UNSKILLED'), P('2', 'HIGHLY SKILLED'), P('3', 'SEMISKILLED', 'TEAM LEASE'), P('4', 'UNSKILLED', 'TEAM LEASE'), P('5', 'SKILLED')], Object.fromEntries(['1', '2', '3', '4', '5'].map((c) => [c, { bd: 'd4' }])), BUDGET_SEED, () => ({ label: 'x', wage: 3000, wDiv: 30, otRate: 2400, otDiv: 30, otX: 2 }));
+    const a = sheetView(attVsBudget(ap({ dates: d, people: 5 }, list), BUDGET_SEED), BUDGET_SEED), b = sheetView(attVsBudget(ap({ dates: d, people: 5 }, bySkill(list)), BUDGET_SEED), BUDGET_SEED);
+    const r = b.rows.find((x) => x.key === 'd4'); expect(r.A.map((x) => x.q)).toEqual([2, 1, 1, 1, 0]); expect(r.B[3].q).toBe(0);
+    expect([b.T.actual, b.T.budget, b.T.A.q]).toEqual([a.T.actual, a.T.budget, a.T.A.q]);
+    expect(b.rows.reduce((t, x) => t + x.B[4].q, 0)).toBeGreaterThan(0); expect(skillOf({ k: '', cat: 'Skilled', rt: { label: 'Highly skilled' } })).toBe('Highly skilled');
+  });
+});

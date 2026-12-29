@@ -18,13 +18,13 @@ const T = [
   ['hoseShort', /inlet hose[- ]*\d{2} ?mm/, 'water', 0, 5.4, -2.6], ['hoseLong', /inlet hose|water inlet pipe/, 'water', -2, 2, -4],
   // lids and body
   ['lidSpring', /spin lid spring/, 'body', 3, 5.6, 0], ['sideSpin', /spin side deco/, 'body', 2, 6.2, 0], ['sideWash', /wash side deco/, 'body', -2, 6.2, 0], ['lidSpin', /spin lid|lid.*spin/, 'body', 2, 5.6, 0], ['lidWash', /wash lid|lid.*wash|glass lid/, 'body', -2, 5.6, 0],
-  ['table', /control table/, 'body', 0, 2.6, 0], ['rear', /rear cover/, 'body', 0, 0, -4.6], ['tub', /^(outer )?tub\b/, 'body', 0, 0, 0], ['base', /^base\b|bottom stand/, 'body', 0, -2.6, 0], ['stopper', /stopper/, 'body', 0, 4, 1.4], ['clasp', /clasp/, 'body', 0, 4.6, 0],
+  ['table', /control table/, 'body', 0, 2.6, 0], ['rear', /rear cover/, 'body', 0, 0, -4.6], ['tub', /^(outer )?tub\b/, 'body', 0, 0, 0], ['base', /^base\b|bottom stand/, 'body', 0, -6.6, 0], ['stopper', /stopper/, 'body', 0, 4, 1.4], ['clasp', /clasp/, 'body', 0, 4.6, 0],
   ['airRing', /air dry ring/, 'spin', 0, 6.4, 0], ['midCover', /mid cover/, 'spin', 0, 7.6, 0], ['safety', /safety cover/, 'spin', 0, 8.6, 0],
   // water
   ['channelCover', /water channel cover/, 'water', 0, 5.4, 1], ['channel', /water channel/, 'water', 0, 4.6, 1], ['detBox', /detergent/, 'water', 0, 5, 2.4], ['mesh', /mesh/, 'water', 0, 3.8, 3.2], ['magic', /magic filter/, 'water', 0, 3.8, 2.2], ['filterCover', /filter cover/, 'water', 0, 3.8, 4], ['filterFrame', /filter/, 'water', 0, 3.8, 1.2], ['level', /water level/, 'water', 0, 4.6, 0],
   ['drainBelt', /drain belt/, 'water', 0, 0, -3.4], ['drainSpring', /spring drain pipe/, 'water', -3, 0, -3], ['drainPipe', /drain pipe|drain hose/, 'water', -2, 0, -2.4], ['dv', /dv ass|drain valve/, 'water', 0, -0.8, -3.2], ['oneway', /one way valve/, 'water', 0, -1.6, -4],
   // wash drive
-  ['pulCap', /pulsator cap/, 'wash', 0, 5.6, 0], ['pulGasket', /pulsator gasket/, 'wash', 0, 4, 0], ['pulsator', /pulsator/, 'wash', 0, 4.8, 0], ['gear', /gear ?box|speed reducer|reducer/, 'wash', 0, -1.4, 0], ['belt', /v[- ]?belt/, 'wash', 0, -4.2, 0], ['motorPulley', /motor pulley/, 'wash', 0, -5, 0], ['motorWash', /motor wash|wash motor/, 'wash', 0, -3.2, 0],
+  ['pulCap', /pulsator cap/, 'wash', 0, 5.6, 0], ['pulGasket', /pulsator gasket/, 'wash', 0, 4, 0], ['pulsator', /pulsator/, 'wash', 0, 4.8, 0], ['gear', /gear ?box|speed reducer|reducer/, 'wash', 0, -1.4, 0], ['belt', /v[- ]?belt/, 'wash', 0, -4.2, 0], ['motorPulley', /motor pulley/, 'wash', 0, -4.6, 0], ['motorWash', /motor wash|wash motor/, 'wash', 0, -3.2, 0],
   // spin drive
   ['balU', /balancer? upper/, 'spin', 0, 5.4, 0], ['balL', /balancer? lower/, 'spin', 0, 2, 0], ['holder', /spin tub holder/, 'spin', 0, 1.2, 0], ['seal', /sealing rubber/, 'spin', 0, 0.6, 0], ['spinTub', /spin tub/, 'spin', 0, 4.2, 0], ['bellow', /bellow/, 'spin', 0, -0.4, 0], ['shaft', /shaft/, 'spin', 0, -1.4, 0], ['brakePlate', /brake plate/, 'spin', 0, -2.2, 0], ['brakeBelt', /brake belt/, 'spin', 0, -2.2, 2], ['motorSpin', /motor spin|spin motor/, 'spin', 0, -3.4, 0], ['spring', /^spring/, 'spin', 0, -4.6, 0],
   // electricals

@@ -5944,5 +5944,17 @@
     "t": "Part names show whole on two lines, Weight and Spec readings are no longer cut; the mouse wheel no longer changes a number"
    }
   ]
+ },
+ {
+  "id": "r702",
+  "at": "2026-12-29 10:00",
+  "rel": "r702",
+  "items": [
+   {
+    "k": "change",
+    "a": "CCM",
+    "t": "3D machine looks real: soft edges, light and shadow, dial marks, corrugated drain pipe, labels in their place; the names stand on the machine (click = details); Cut open, Run, Take apart in one click and Full screen"
+   }
+  ]
  }
 ]

@@ -266,7 +266,7 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
   useEffect(() => { setShown(60); setOpen(null); }, [filters, range.start, range.end]);
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
-    const r = slice.filter((f) => !t || [f.defect, f.station, stText(f.station), f.dept, f.model, f.note, f.by, f.cat, f.cause, f.action, f.dismantle ? 'dismantled' : '', `line ${f.line}`, dmy(f.date)].join(' ').toLowerCase().includes(t));
+    const r = slice.filter((f) => !t || [f.defect, f.station, stText(f.station), f.dept, f.model, f.note, f.by, f.cat, f.cause, f.action, f.opfb, f.dismantle ? 'dismantled' : '', `line ${f.line}`, dmy(f.date)].join(' ').toLowerCase().includes(t));
     const key = { date: (f) => `${f.date}|${String(f.hour).padStart(2, '0')}|${f.line}`, line: (f) => Number(f.line), station: (f) => f.station, model: (f) => f.model, defect: (f) => f.defect, cat: (f) => f.cat || '~', dept: (f) => f.dept, value: (f) => f.value, rca: (f) => f.rca }[sort.k] || ((f) => f.date);
     return [...r].sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
   }, [slice, q, sort, stationList]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -317,13 +317,13 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
         rows: [[{ v: `${title} · station × defect (${mName.toLowerCase()})`, s: 'title' }], [], head(['Station \\ defect', ...MX.cols.map((c) => c.label), 'Total']),
           ...MX.rows.map((r, i) => [{ v: r.label, s: z(i)('text') }, ...MX.grid[i].map((v) => ({ v: v || null, s: z(i)('int') })), { v: r.total, s: z(i)('int') }])],
         freezeRow: 3, headerRow: 3 },
-      { name: 'Entries', cols: [{ width: 12 }, { width: 7 }, { width: 13 }, { width: 30 }, { width: 24 }, { width: 28 }, { width: 13 }, { width: 16 }, { width: 9 }, { width: 11 }, { width: 12 }, { width: 30 }, { width: 30 }, { width: 28 }, { width: 14 }],
-        rows: [[{ v: title, s: 'title' }], [], head(['Date', 'Line', 'Hour', 'Station', 'Model', 'Defect', 'Category', 'Department', 'Qty', 'Dismantled', 'RCA', 'Root cause', 'Action', 'Note', 'Written by']),
+      { name: 'Entries', cols: [{ width: 12 }, { width: 7 }, { width: 13 }, { width: 30 }, { width: 24 }, { width: 28 }, { width: 13 }, { width: 16 }, { width: 9 }, { width: 11 }, { width: 12 }, { width: 30 }, { width: 30 }, { width: 28 }, { width: 28 }, { width: 14 }],
+        rows: [[{ v: title, s: 'title' }], [], head(['Date', 'Line', 'Hour', 'Station', 'Model', 'Defect', 'Category', 'Department', 'Qty', 'Dismantled', 'RCA', 'Root cause', 'Action', 'Operator feedback', 'Note', 'Written by']),
           ...slice.map((f, i) => [{ v: dmy(f.date), s: z(i)('text') }, { v: `L${f.line}`, s: z(i)('center') }, { v: dimText('hour', f.hour), s: z(i)('center') }, { v: f.station, s: z(i)('text') },
             { v: f.model || '', s: z(i)('text') }, { v: f.defect, s: z(i)('text') }, { v: f.cat || '', s: z(i)('text') }, { v: f.dept, s: z(i)('text') }, { v: f.value, s: z(i)('int') }, { v: f.dismantle || null, s: z(i)('int') },
             { v: { pending: 'Pending', submitted: 'Submitted', closed: 'Closed', na: '—' }[f.rca] || '', s: z(i)('center') },
-            { v: f.cause || f.rcaRec?.rootCause || f.rcaRec?.cause || '', s: z(i)('text') }, { v: f.action || f.rcaRec?.action || '', s: z(i)('text') }, { v: f.note || '', s: z(i)('text') }, { v: f.by || '', s: z(i)('text') }])],
-        freezeRow: 3, headerRow: 3, autoFilter: `A3:O${slice.length + 3}` },
+            { v: f.cause || f.rcaRec?.rootCause || f.rcaRec?.cause || '', s: z(i)('text') }, { v: f.action || f.rcaRec?.action || '', s: z(i)('text') }, { v: f.opfb || '', s: z(i)('text') }, { v: f.note || '', s: z(i)('text') }, { v: f.by || '', s: z(i)('text') }])],
+        freezeRow: 3, headerRow: 3, autoFilter: `A3:P${slice.length + 3}` },
     ];
     downloadXlsx(buildXlsx(sheets), `${Q.title.replace(' ', '_')}_${eff.from}_${eff.to}.xlsx`);
   };
@@ -533,6 +533,7 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
                                 <div><b>Category</b> {f.cat || '—'}{f.dismantle > 0 ? ` · ${f.dismantle} dismantled` : ''}</div>
                                 <div><b>Root cause (entry)</b> {f.cause || '—'}</div>
                                 <div><b>Action (entry)</b> {f.action || '—'}</div>
+                                <div><b>Operator feedback</b> {f.opfb || '—'}</div>
                               </div>
                               <div>
                                 {f.rcaRec ? (

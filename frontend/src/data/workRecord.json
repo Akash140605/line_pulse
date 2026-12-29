@@ -6014,5 +6014,22 @@
     "t": "People who had already left (absent on every day, their days stop before the sheet ends) are not taken from HR's sheet; they stood as \"Not placed\" in the budget"
    }
   ]
+ },
+ {
+  "id": "r707",
+  "at": "2026-12-29 18:05",
+  "rel": "r707",
+  "items": [
+   {
+    "k": "new",
+    "a": "Quality entry",
+    "t": "Rework entry has a last field \"Operator feedback\"; it is a column in the Hourly rework data (IPQC) and Quality MIS reports, the Rework dashboard, Quality dashboard and Quality analysis"
+   },
+   {
+    "k": "fix",
+    "a": "Reports",
+    "t": "A second report of the same dates opens and downloads (before, it stayed on Making)"
+   }
+  ]
  }
 ]

@@ -28,6 +28,9 @@ $q = ole_clean(['date' => '2026-11-04', 'line' => 1, 'hour' => 10, 'rejects' => 
     ['station' => 'HVIR', 'reason' => 'Water leak', 'qty' => 3, 'cat' => 'assy', 'cause' => ' Hose clamp loose ', 'action' => 'Torque check added', 'dismantle' => 2],
     ['station' => 'HVIR', 'reason' => 'Water leak', 'qty' => 1, 'cat' => 'Other', 'dismantle' => '0']]], $r);
 ok('quality row: category (list spelling), root cause, action, dismantled kept', ($q['rejects'][0]['cat'] ?? '') === 'Assy' && $q['rejects'][0]['cause'] === 'Hose clamp loose' && $q['rejects'][0]['action'] === 'Torque check added' && $q['rejects'][0]['dismantle'] === 2, $q['rejects'][0]);
+// 29-12-2026: operator feedback is kept (trimmed), left out when empty
+$of = ole_clean(['date' => '2026-12-29', 'line' => 1, 'hour' => 10, 'rework' => [['station' => 'HVIR', 'reason' => 'Water leak', 'qty' => 1, 'opfb' => ' Bit slips '], ['station' => 'HVIR', 'reason' => 'Water leak', 'qty' => 1, 'opfb' => '']]], $r);
+ok('operator feedback kept, empty left out', ($of['rework'][0]['opfb'] ?? '') === 'Bit slips' && !isset($of['rework'][1]['opfb']), $of['rework']);
 // 07-12-2026: the plant's defect types Sub Assy and Printing are kept
 $q2 = ole_clean(['date' => '2026-11-04', 'line' => 1, 'hour' => 10, 'rework' => [
     ['station' => 'HVIR', 'reason' => 'Water leak', 'qty' => 1, 'cat' => 'printing'], ['station' => 'HVIR', 'reason' => 'Water leak', 'qty' => 1, 'cat' => 'SUB ASSY']]], $r);

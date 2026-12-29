@@ -349,7 +349,7 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
   const seq = useRef(start.length);
   // 25-11-2026: one model at a time (chips above the grid): only its rows and only the hours it ran — many hours at once
   const [fm, setFm] = useState(model0 && models.includes(model0) ? model0 : '');
-  const blankRow = (station = '', model = null) => ({ id: `n${++seq.current}`, model: model ?? (fm || one), station, reason: '', cat: '', dept: '', cause: '', action: '', owner: '', part: '', q: {}, dis: {}, disAll: false, disN: '' });
+  const blankRow = (station = '', model = null) => ({ id: `n${++seq.current}`, model: model ?? (fm || one), station, reason: '', cat: '', dept: '', cause: '', action: '', opfb: '', owner: '', part: '', q: {}, dis: {}, disAll: false, disN: '' });
   const [grid, setGrid] = useState(() => {
     const g = start.length ? start : [];
     if (fm && !g.some((x) => x.model === fm && !x.reason)) return [...g, blankRow(g.filter((x) => x.model === fm).pop()?.station || stations[0]?.reason || '', fm)];   // a new row of the model, ready to fill
@@ -473,6 +473,7 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
               <th className={`${th} text-left`} style={{ minWidth: 112 }} title="Department responsible — filled from the defect, change it if needed">Department</th>
               <th className={`${th} text-left`} style={{ minWidth: 104 }}>Cause</th>
               <th className={`${th} text-left`} style={{ minWidth: 104 }}>Action</th>
+              <th className={`${th} text-left`} style={{ minWidth: 120 }}>Operator feedback</th>
               {cols.map((h) => <th key={h} className={`${th} text-center font-mono`} style={{ minWidth: 40 }} title={`${p2(h)}:00–${p2(h + 1)}:00 · ${nf(fm ? mq[fm]?.[h] || 0 : made[h])} qty ${fm ? `of ${fm} ` : ''}made`}>{p2(h)}<div className="text-fs-10 font-semibold text-slate-500">{nf(fm ? mq[fm]?.[h] || 0 : made[h])}</div></th>)}
               <th className={`${th} text-right`}>Total</th>
               <th className={`${th} text-center`} title="Qty of the row dismantled">Dism. qty</th>
@@ -527,6 +528,7 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
                     <datalist id={`rg-cause-${g.id}`}>{rcaSuggest(g.reason, 'cause', grid).map((t) => <option key={t} value={t} />)}</datalist></td>
                   <td className="px-0.5 py-0.5"><input aria-label={`Row ${i + 1} action`} title={g.action} list={`rg-action-${g.id}`} value={g.action} placeholder="Action…" onChange={(e) => set(i, { action: e.target.value })} className={sel} />
                     <datalist id={`rg-action-${g.id}`}>{rcaSuggest(g.reason, 'action', grid).map((t) => <option key={t} value={t} />)}</datalist></td>
+                  <td className="px-0.5 py-0.5"><input aria-label={`Row ${i + 1} operator feedback`} data-testid="rg-opfb" title={g.opfb} value={g.opfb || ''} maxLength={200} placeholder="Operator said…" onChange={(e) => set(i, { opfb: e.target.value })} className={sel} /></td>
                   {cols.map((h, k) => {
                     const v = g.q[h] ?? '';
                     const run = ran(g.model, h);
@@ -557,7 +559,7 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
           </tbody>
           <tfoot>
             <tr className="bg-slate-50">
-              <td colSpan={8} className="px-2 py-1 text-right text-fs-12 font-extrabold uppercase text-slate-600">{KL} of the hour</td>
+              <td colSpan={9} className="px-2 py-1 text-right text-fs-12 font-extrabold uppercase text-slate-600">{KL} of the hour</td>
               {cols.map((h) => <td key={h} className={`px-0.5 py-1 text-center font-mono text-fs-13 font-extrabold ${colSum(h) ? 'text-red-700' : 'text-slate-400'}`}>{colSum(h) || '–'}</td>)}
               <td className="px-1.5 py-1 text-right font-mono font-extrabold text-red-700">{nf(total)}</td>
               <td colSpan={2} />
@@ -567,7 +569,7 @@ function ReworkGrid({ L, line, date, reasons, onClose, onSaved, model0 = '', kin
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" data-testid="rg-add" onClick={() => setGrid((g) => [...g, blankRow(fs || vis[vis.length - 1]?.[0].station || g[g.length - 1]?.station || '')])} className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-300 bg-blue-50 px-3 text-fs-13 font-bold text-blue-800 hover:bg-blue-100"><Plus size={14} aria-hidden /> Add row{fm ? ` (${fm})` : ''}</button>
-        <span className="text-fs-12 text-slate-600">Grey box = the model did not run that hour · the faint number = its qty in the hour · cause / action: choose a suggestion (plant MIS) or write · Enter = next row · paste a block from Excel into a box · the small number under the hour = qty made · columns as the rework report: stage · model · category · defect · cause · action · hours</span>
+        <span className="text-fs-12 text-slate-600">Grey box = the model did not run that hour · the faint number = its qty in the hour · cause / action: choose a suggestion (plant MIS) or write · Enter = next row · paste a block from Excel into a box · the small number under the hour = qty made · columns as the rework report: stage · model · category · defect · cause · action · operator feedback · hours</span>
       </div>
     </MesDrawer>
   );
@@ -1104,7 +1106,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons: reasons0, 
     if (['rejects', 'rework'].some((key) => f[key].some((row) => Number(row.dismantle) > Number(row.qty)))) { setErr('Dismantled qty cannot be more than the rejected / reworked qty of the row.'); return; }
     const pick = (key, num) => f[key].filter((row) => Number(row[num]) > 0).map((row) => ({ ...(num === 'qty' ? { station: row.station || '' } : {}), ...(key === 'losses' && row.type === 'perf' ? { type: 'perf' } : {}), model: row.model, reason: row.manual ? row.reason.trim() : row.reason, ...(row.manual ? { dept: String(row.dept || '').trim() } : num === 'qty' ? { dept: String(row.dept || '').trim() || qDept(key, row) } : String(row.dept || '').trim() ? { dept: String(row.dept).trim() } : {}),   /* 07-12-2026: a department changed on a loss row is sent too */ [num]: Number(row[num]), ...(key === 'losses' && String(row.part || '').trim() ? { part: String(row.part).trim() } : {}),
       // 20-11-2026: quality row — category, root cause, action, pieces dismantled
-      ...(num === 'qty' ? { ...(row.cat ? { cat: row.cat } : {}), ...(String(row.cause || '').trim() ? { cause: String(row.cause).trim() } : {}), ...(String(row.action || '').trim() ? { action: String(row.action).trim() } : {}), ...(row.brand ? { brand: row.brand } : {}), ...(Number(row.dismantle) > 0 ? { dismantle: Math.min(Number(row.qty), Math.round(Number(row.dismantle))) } : {}) } : {}) }));
+      ...(num === 'qty' ? { ...(row.cat ? { cat: row.cat } : {}), ...(String(row.cause || '').trim() ? { cause: String(row.cause).trim() } : {}), ...(String(row.action || '').trim() ? { action: String(row.action).trim() } : {}), ...(String(row.opfb || '').trim() ? { opfb: String(row.opfb).trim() } : {}), ...(row.brand ? { brand: row.brand } : {}), ...(Number(row.dismantle) > 0 ? { dismantle: Math.min(Number(row.qty), Math.round(Number(row.dismantle))) } : {}) } : {}) }));
     setBusy(true);
     try {
       await api.saveOle([{ date, line: Number(L.line), hour: r.hour, stops: pick('stops', 'min'), losses: pick('losses', 'min'), rejects: pick('rejects', 'qty'), rework: pick('rework', 'qty'), note: f.note,
@@ -1211,7 +1213,7 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons: reasons0, 
                   const masterDept = row.reason ? (station ? qDept(key, row) : deptOf(reasons, rk, row.reason)) || '' : '';
                   // 07-12-2026: rework / rejection as a card — every field with its label, in the order they are filled
                   const card = station || key === 'losses';   // 07-12-2026: loss rows as cards too (same layout as the Quality entry)
-                  const F = (a, l, req, node, extra = null) => (card ? <div className="lp-qf" data-a={a}><span className="lp-qf-l"><span>{l}{req && <b aria-hidden> *</b>}</span>{extra}</span>{node}</div> : node);
+                  const F = (a, l, req, node, extra = null) => (card ? <div className="lp-qf" data-a={a} style={a === 'of' ? { gridColumn: '1 / -1' } : undefined}><span className="lp-qf-l"><span>{l}{req && <b aria-hidden> *</b>}</span>{extra}</span>{node}</div> : node);
                   const numInput = (
                       <input type="number" inputMode="numeric" min="0" max={num === 'min' ? limit : undefined} list={num === 'min' ? 'ole-minutes' : undefined} aria-label={`${title} ${i + 1} ${unit}`} placeholder="0" value={row[num]} onChange={(e) => setRow(key, i, num, e.target.value)}
                         title={row.auto ? 'Filled automatically from the scans — type to change it' : undefined} data-auto={row.auto && Number(row[num]) > 0 ? '1' : undefined}
@@ -1366,6 +1368,8 @@ function HourDialog({ vf = null, autoNo = false, L, r, date, reasons: reasons0, 
                         </label>)}
                         {F('rc', 'Root cause', false, <input aria-label={`${title} ${i + 1} root cause`} placeholder="Why did it happen?" maxLength={200} value={row.cause || ''} onChange={(e) => setRow(key, i, 'cause', e.target.value)} className={`${cell} col-span-6 text-fs-13 sm:col-span-1`} />)}
                         {F('ac', 'Action taken', false, <input aria-label={`${title} ${i + 1} action`} placeholder="What was done to fix it?" maxLength={200} value={row.action || ''} onChange={(e) => setRow(key, i, 'action', e.target.value)} className={`${cell} col-span-6 text-fs-13 sm:col-span-1`} />)}
+                        {/* 29-12-2026: the last field — what the operator said about the defect; a column of the rework reports */}
+                        {F('of', 'Operator feedback', false, <input aria-label={`${title} ${i + 1} operator feedback`} data-testid="q-opfb" placeholder="What did the operator say?" maxLength={200} value={row.opfb || ''} onChange={(e) => setRow(key, i, 'opfb', e.target.value)} className={`${cell} col-span-6 text-fs-13 sm:col-span-1`} />)}
                       </div>
                     )}
                     {key === 'losses' && row.reason && (

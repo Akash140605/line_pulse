@@ -394,6 +394,7 @@ function ole_clean(array $e, array $reasons): array
                 foreach (OLE_QCATS as $c) if (strcasecmp($c, $cat) === 0) { $row['cat'] = $c; break; }
                 $cause = ole_txt($r['cause'] ?? '', 200); if ($cause !== '') $row['cause'] = $cause;
                 $act = ole_txt($r['action'] ?? '', 200); if ($act !== '') $row['action'] = $act;
+                $ofb = ole_txt($r['opfb'] ?? '', 200); if ($ofb !== '') $row['opfb'] = $ofb;          // 29-12-2026: Operator feedback
                 $brand = ole_txt($r['brand'] ?? '', 40); if ($brand !== '') $row['brand'] = $brand;   // 28-11-2026: the brand of the row (as the plant's rework sheet)
                 $dm = $r['dismantle'] ?? null;
                 if ($dm !== null && $dm !== '' && $dm !== false && (string)$dm !== '0') {

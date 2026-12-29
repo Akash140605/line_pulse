@@ -80,13 +80,13 @@ function EntriesTable({ rows, stage = false, lineLbl, testid }) {
   const uniq = (k) => [...new Set((rows || []).map((r) => r[k] || '').filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y), undefined, { numeric: true }));
   const stages = uniq('stage'), lines = uniq('line'), cats = uniq('cat');
   const hourOf = (r) => Math.min(...Object.keys(r.hours || {}).map(Number).concat(99));
-  const val = { date: (r) => r.date, line: (r) => Number(r.line), hour: hourOf, stage: (r) => r.stage || '', model: (r) => r.model || '', defect: (r) => r.defect || '', cat: (r) => r.cat || '', total: (r) => r.total || 0, dismantle: (r) => r.dismantle || 0, cause: (r) => r.cause || '', action: (r) => r.action || '' };
+  const val = { date: (r) => r.date, line: (r) => Number(r.line), hour: hourOf, stage: (r) => r.stage || '', model: (r) => r.model || '', defect: (r) => r.defect || '', cat: (r) => r.cat || '', total: (r) => r.total || 0, dismantle: (r) => r.dismantle || 0, cause: (r) => r.cause || '', action: (r) => r.action || '', opfb: (r) => r.opfb || '' };
   const q = f.q.trim().toLowerCase();
   const list = (rows || []).filter((r) => (f.stage === 'all' || r.stage === f.stage) && (f.line === 'all' || String(r.line) === f.line) && (f.cat === 'all' || r.cat === f.cat)
-    && (!q || `${r.model} ${r.defect} ${r.cause} ${r.action}`.toLowerCase().includes(q)))
+    && (!q || `${r.model} ${r.defect} ${r.cause} ${r.action} ${r.opfb || ''}`.toLowerCase().includes(q)))
     .sort((a, b) => { const x = val[srt.k](a), y = val[srt.k](b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * srt.d || String(a.date).localeCompare(String(b.date)) || Number(a.line) - Number(b.line); });
   const pcs = list.reduce((a, r) => a + (r.total || 0), 0);
-  const cols = [['date', 'Date'], ['line', 'Line'], ['hour', 'Hour'], ...(stage ? [['stage', 'Stage']] : []), ['model', 'Model'], ['defect', 'Defect'], ['cat', 'Category'], ['total', 'Qty'], ['dismantle', 'Dismantle'], ['cause', 'Cause'], ['action', 'Corrective action']];
+  const cols = [['date', 'Date'], ['line', 'Line'], ['hour', 'Hour'], ...(stage ? [['stage', 'Stage']] : []), ['model', 'Model'], ['defect', 'Defect'], ['cat', 'Category'], ['total', 'Qty'], ['dismantle', 'Dismantle'], ['cause', 'Cause'], ['action', 'Corrective action'], ['opfb', 'Operator feedback']];
   const sel = 'h-8 rounded-md border border-slate-300 bg-white px-2 text-fs-12 font-semibold';
   return (
     <>
@@ -116,6 +116,7 @@ function EntriesTable({ rows, stage = false, lineLbl, testid }) {
                 <td className="px-1.5 py-1 text-right font-mono">{r.dismantle ? nf(r.dismantle) : ''}</td>
                 <td className="px-1.5 py-1 text-slate-700">{r.cause ? r.cause : <span className="text-amber-700">not written</span>}</td>
                 <td className="px-1.5 py-1 text-slate-700">{r.action ? r.action : <span className="text-amber-700">not written</span>}</td>
+                <td className="px-1.5 py-1 text-slate-700">{r.opfb || '—'}</td>
               </tr>))}
           </tbody>
         </table>

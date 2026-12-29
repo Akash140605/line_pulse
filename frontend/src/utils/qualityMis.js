@@ -39,9 +39,9 @@ export function misData({ W, R, ids = [], rca = {}, from, to, top = MIS_TOP }) {
   const G = new Map();
   for (const r of rows) {
     const k = `${r.date}|${r.line}|${tidy(r.defect).toUpperCase()}`;
-    const g = G.get(k) || { date: r.date, line: String(r.line), name: lineName(r.line), cat: '', defect: tidy(r.defect).toUpperCase() || 'NOT GIVEN', raws: new Set(), qty: 0, cause: '', action: '', kinds: new Set() };
+    const g = G.get(k) || { date: r.date, line: String(r.line), name: lineName(r.line), cat: '', defect: tidy(r.defect).toUpperCase() || 'NOT GIVEN', raws: new Set(), qty: 0, cause: '', action: '', opfb: new Set(), kinds: new Set() };
     g.qty += r.total || 0; g.kinds.add(r.kind || 'rework'); g.raws.add(tidy(r.defect) || 'Not given');
-    if (!g.cat && r.cat) g.cat = r.cat; if (!g.cause && r.cause) g.cause = tidy(r.cause); if (!g.action && r.action) g.action = tidy(r.action);
+    if (!g.cat && r.cat) g.cat = r.cat; if (!g.cause && r.cause) g.cause = tidy(r.cause); if (!g.action && r.action) g.action = tidy(r.action); if (tidy(r.opfb)) g.opfb.add(tidy(r.opfb));
     G.set(k, g);
   }
   const groups = new Map();
@@ -52,7 +52,7 @@ export function misData({ W, R, ids = [], rca = {}, from, to, top = MIS_TOP }) {
     for (const g of list) {
       const rec = [...g.kinds].flatMap((kind) => [...g.raws].map((raw) => rca?.[`${g.date}|${g.line}|${kind}|${raw}`])).find(Boolean) || null;
       const status = rec ? (rec.status === 'closed' ? `Closed${rec.closeDate ? ` ${dmy(rec.closeDate)}` : ''}` : rec.targetDate ? `Target ${dmy(rec.targetDate)}` : 'Open') : '';
-      topRows.push({ date: g.date, line: g.line, name: g.name, cat: g.cat, defect: g.defect, qty: g.qty, cause: rec?.rootCause || g.cause, action: rec?.action || g.action, owner: rec?.owner || '', status });
+      topRows.push({ date: g.date, line: g.line, name: g.name, cat: g.cat, defect: g.defect, qty: g.qty, cause: rec?.rootCause || g.cause, action: rec?.action || g.action, opfb: [...g.opfb].join('; '), owner: rec?.owner || '', status });
     }
   }
 
@@ -100,11 +100,11 @@ export function misSheets(M, W) {
     v: ci === 2 ? M.lines.reduce((s2, l) => s2 + l.prod, 0) : M.lines.reduce((s2, l) => s2 + sumOfL(l, cols[ci - 3], 'prod'), 0), s: 'hprTotal' }))]);
   ipqc.push([{ v: 'TGT', s: 'hprTotal' }, { v: '', s: 'hprTotal' }, ...allCols.map(() => ({ v: MIS_TGT, s: 'hprTotalPct' }))]);
   // Daily Top Defect Action
-  const top = [['Date', 'Line', 'Category', 'Defect', 'Total Qty', 'Root Cause For Defect', 'Action', 'Responsibility', 'Target Date/Status'].map(H)];
+  const top = [['Date', 'Line', 'Category', 'Defect', 'Total Qty', 'Root Cause For Defect', 'Action', 'Operator Feedback', 'Responsibility', 'Target Date/Status'].map(H)];
   let prev = '';
   for (const r of M.top) {
     const k = `${r.date}|${r.line}`; const first = k !== prev; prev = k;
-    top.push([first ? { v: excelDate(r.date), s: 'hprDate' } : T(''), T(first ? r.name : ''), T(r.cat || ''), { v: r.defect, s: 'hprTextB' }, I(r.qty), T(r.cause), T(r.action), T(r.owner), T(r.status)]);
+    top.push([first ? { v: excelDate(r.date), s: 'hprDate' } : T(''), T(first ? r.name : ''), T(r.cat || ''), { v: r.defect, s: 'hprTextB' }, I(r.qty), T(r.cause), T(r.action), T(r.opfb), T(r.owner), T(r.status)]);
   }
   // Summary
   const sum = [[H('Line'), H('DEFECT DESCRIPTION'), H('Sum of Total')]];
@@ -117,7 +117,7 @@ export function misSheets(M, W) {
   sum.push([{ v: 'Grand Total', s: 'hprTotal' }, { v: '', s: 'hprTotal' }, { v: M.summary.reduce((a, x) => a + x.qty, 0), s: 'hprTotal' }]);
   return [
     { name: 'IPQC(Daily)', cols: [{ width: 16 }, { width: 13 }, { width: 10 }, ...cols.map((c) => ({ width: c.m ? 9 : 7.5 }))], rows: ipqc, freezeRow: 1 },
-    { name: 'Daily Top Defect Action', cols: [11, 13, 12, 30, 9, 40, 40, 16, 18].map((width) => ({ width })), rows: top, freezeRow: 1, autoFilter: `A1:I${top.length}` },
+    { name: 'Daily Top Defect Action', cols: [11, 13, 12, 30, 9, 40, 40, 32, 16, 18].map((width) => ({ width })), rows: top, freezeRow: 1, autoFilter: `A1:J${top.length}` },
     { name: 'Summary', cols: [18, 36, 12].map((width) => ({ width })), rows: sum, freezeRow: 1 },
     reworkXlsxSheet(W || { rows: [], hours: [], totals: { total: 0, rs: 0, hours: {} } }),
   ];

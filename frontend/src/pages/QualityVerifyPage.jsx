@@ -18,7 +18,7 @@ import { verifyRows, verifyCounts, filterVerify, VSTATE } from '../utils/qVerify
  */
 const addDays = (d, n) => { const t = new Date(`${d}T12:00:00`); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
 const atTxt = (s) => (s ? `${dmy(String(s).slice(0, 10))} ${String(s).slice(11, 16)}` : '');
-const FIELDS = ['station', 'model', 'reason', 'dept', 'qty', 'dismantle', 'cat', 'cause', 'action'];
+const FIELDS = ['station', 'model', 'reason', 'dept', 'qty', 'dismantle', 'cat', 'cause', 'action', 'opfb'];
 const toDraft = (rows) => rows.map((x) => ({ ...Object.fromEntries(FIELDS.map((f) => [f, x[f] == null ? '' : String(x[f])])), kind: x.kind === 'Rejection' ? 'Rejection' : 'Rework', dept: rwKeep(x.dept) }));   // 07-12-2026: no Quality etc. kept as a default
 const ein = 'h-9 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-fs-13 focus:outline-none focus:ring-2 focus:ring-blue-500';
 
@@ -39,7 +39,7 @@ function RowEditor({ rows, setRows, line, reasons }) {
     <div className="flex flex-col gap-2" data-testid="qv-editor">
       <datalist id="qv-def">{[...listed.values()].map((x) => <option key={x.reason} value={x.reason} />)}</datalist>
       {rows.map((x, i) => {
-        const V = (v, l, node, req = false) => <div className="lp-qf" data-v={v}><span className="lp-qf-l"><span>{l}{req && <b aria-hidden> *</b>}</span></span>{node}</div>;
+        const V = (v, l, node, req = false) => <div className="lp-qf" data-v={v} style={v === 'of' ? { gridColumn: '1 / -1' } : undefined}><span className="lp-qf-l"><span>{l}{req && <b aria-hidden> *</b>}</span></span>{node}</div>;
         return (
           <div key={i} className="lp-vrow" data-testid="qv-erow">
             {V('ty', 'Type', <select aria-label={`Row ${i + 1} type`} value={x.kind} onChange={(e) => set(i, 'kind', e.target.value)} className={ein}><option>Rework</option><option>Rejection</option></select>)}
@@ -56,10 +56,11 @@ function RowEditor({ rows, setRows, line, reasons }) {
             <button type="button" data-v="x" aria-label={`Remove row ${i + 1}`} title="Remove this row" onClick={() => setRows((a) => a.filter((_, j) => j !== i))} className="lp-vrow-del grid h-9 w-9 place-items-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"><Trash2 size={16} /></button>
             {V('rc', 'Root cause', <input aria-label={`Row ${i + 1} root cause`} value={x.cause} maxLength={200} placeholder="Why did it happen?" onChange={(e) => set(i, 'cause', e.target.value)} className={ein} />)}
             {V('ac', 'Action taken', <input aria-label={`Row ${i + 1} action`} value={x.action} maxLength={200} placeholder="What was done to fix it?" onChange={(e) => set(i, 'action', e.target.value)} className={ein} />)}
+            {V('of', 'Operator feedback', <input aria-label={`Row ${i + 1} operator feedback`} value={x.opfb || ''} maxLength={200} placeholder="What did the operator say?" onChange={(e) => set(i, 'opfb', e.target.value)} className={ein} />)}
           </div>
         );
       })}
-      <button type="button" data-testid="qv-addrow" onClick={() => setRows((a) => [...a, { kind: a[a.length - 1]?.kind || 'Rework', station: a[a.length - 1]?.station || '', model: a[a.length - 1]?.model || '', reason: '', dept: '', qty: '1', dismantle: '', cat: '', cause: '', action: '' }])}
+      <button type="button" data-testid="qv-addrow" onClick={() => setRows((a) => [...a, { kind: a[a.length - 1]?.kind || 'Rework', station: a[a.length - 1]?.station || '', model: a[a.length - 1]?.model || '', reason: '', dept: '', qty: '1', dismantle: '', cat: '', cause: '', action: '', opfb: '' }])}
         className="inline-flex h-9 w-fit items-center gap-1.5 rounded-md px-2 text-fs-13 font-bold text-blue-700 hover:bg-blue-50"><Plus size={15} aria-hidden /> Add row</button>
     </div>
   );
@@ -117,7 +118,7 @@ export default function QualityVerifyPage({ canVerify = true }) {
     if (bad >= 0) { setErr(`Row ${bad + 1}: fill station, model, defect and qty (or remove the row).`); return; }
     if (draft.some((x) => Number(x.qty) > 0 && !String(x.dept || '').trim())) { setErr('Choose the department of every row.'); return; }
     if (draft.some((x) => Number(x.dismantle) > Number(x.qty))) { setErr('Dismantled qty cannot be more than the qty of the row.'); return; }
-    const row = (x) => ({ station: x.station, model: String(x.model).trim(), reason: x.reason.trim(), dept: x.dept.trim(), qty: Number(x.qty), ...(Number(x.dismantle) > 0 ? { dismantle: Number(x.dismantle) } : {}), ...(x.cat ? { cat: x.cat } : {}), ...(x.cause.trim() ? { cause: x.cause.trim() } : {}), ...(x.action.trim() ? { action: x.action.trim() } : {}) });
+    const row = (x) => ({ station: x.station, model: String(x.model).trim(), reason: x.reason.trim(), dept: x.dept.trim(), qty: Number(x.qty), ...(Number(x.dismantle) > 0 ? { dismantle: Number(x.dismantle) } : {}), ...(x.cat ? { cat: x.cat } : {}), ...(x.cause.trim() ? { cause: x.cause.trim() } : {}), ...(x.action.trim() ? { action: x.action.trim() } : {}), ...(String(x.opfb || '').trim() ? { opfb: x.opfb.trim() } : {}) });
     const fix = { rework: draft.filter((x) => x.kind === 'Rework').map(row), rejects: draft.filter((x) => x.kind === 'Rejection').map(row) };
     send([{ ...it(r, 'ok', fixNote.trim() || 'Corrected on verification'), fix }], `Line ${r.line} ${p2(r.hour)}:00 corrected and verified.`);
   };
@@ -185,7 +186,7 @@ export default function QualityVerifyPage({ canVerify = true }) {
                   {r.rows.map((x, i) => {
                     const rc = [x.cause, x.action].filter(Boolean).join(' → ');
                     const F = (a, l, v, cls = '') => (
-                      <div className="lp-vf" data-a={a}><span className="lp-vf-l">{l}</span><span className={`lp-vf-v ${cls}`}>{v}</span></div>
+                      <div className="lp-vf" data-a={a} style={a === 'of' ? { gridColumn: '1 / -1' } : undefined}><span className="lp-vf-l">{l}</span><span className={`lp-vf-v ${cls}`}>{v}</span></div>
                     );
                     return (
                       <div key={i} className={`lp-vcard ${/rej/i.test(x.kind) ? 'is-rej' : ''}`} data-testid="qv-row">
@@ -200,6 +201,7 @@ export default function QualityVerifyPage({ canVerify = true }) {
                         {F('qt', 'Qty', nf(Number(x.qty) || 0), 'font-mono text-fs-18 font-extrabold')}
                         {F('dm', 'Dismantled', Number(x.dismantle) > 0 ? nf(Number(x.dismantle)) : '—', 'font-mono')}
                         {rc ? F('rc', 'Root cause / action', rc, 'font-normal text-slate-700') : null}
+                        {x.opfb ? F('of', 'Operator feedback', x.opfb, 'font-normal text-slate-700') : null}
                       </div>
                     );
                   })}

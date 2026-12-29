@@ -208,12 +208,12 @@ export default function ReworkDashboardPage() {
                 <table className="w-full border-collapse text-fs-12 tabular-nums" aria-label="Rework sheet table">
                   <thead className="sticky top-0 z-10">
                     <tr className="bg-[#1F3864] text-center text-white">
-                      {['Sr', 'Date', 'Stage', 'Line', 'Brand', 'Model', 'Category', 'Defect', 'Root cause', 'Action', 'Total'].map((h) => <th key={h} className={th}>{h}</th>)}
+                      {['Sr', 'Date', 'Stage', 'Line', 'Brand', 'Model', 'Category', 'Defect', 'Root cause', 'Action', 'Operator feedback', 'Total'].map((h) => <th key={h} className={th}>{h}</th>)}
                       {S.hours.map((h) => <th key={h} className={`${th} whitespace-nowrap`}>{hourCol(h)}</th>)}
                       <th className={th}>INR (Rs)</th>
                     </tr>
                     <tr className="bg-[#DDEBF7] text-center font-bold text-[#1F3864]">
-                      <td className={`${td} text-left`} colSpan={10}>Total</td><td className={`${td} font-mono`}>{nf(total)}</td>
+                      <td className={`${td} text-left`} colSpan={11}>Total</td><td className={`${td} font-mono`}>{nf(total)}</td>
                       {S.hours.map((h) => { const n = rows.reduce((a, r) => a + (r.hours[h] || 0), 0); return <td key={h} className={`${td} font-mono`}>{n || ''}</td>; })}
                       <td className={`${td} font-mono`}>{nf(money)}</td>
                     </tr>
@@ -224,7 +224,7 @@ export default function ReworkDashboardPage() {
                         <td className={td}>{i + 1}</td><td className={`${td} whitespace-nowrap`}>{dmy(r.date)}</td><td className={`${td} whitespace-nowrap`}>{r.stage || '—'}</td><td className={`${td} whitespace-nowrap`}>{r.lineName}</td>
                         <td className={td}>{r.brand}</td><td className={`${td} font-mono`}>{r.model}</td><td className={td}>{r.cat || '—'}</td>
                         <td className={`${td} text-left font-semibold`}>{r.defect}{r.dismantle > 0 && <span className="ml-1 rounded bg-red-50 px-1 text-fs-11 font-bold text-red-700 ring-1 ring-red-200">{r.dismantle} dis.</span>}</td>
-                        <td className={`${td} text-left`}>{r.cause}</td><td className={`${td} text-left`}>{r.action}</td><td className={`${td} font-mono font-bold`}>{r.total}</td>
+                        <td className={`${td} text-left`}>{r.cause}</td><td className={`${td} text-left`}>{r.action}</td><td className={`${td} text-left`}>{r.opfb}</td><td className={`${td} font-mono font-bold`}>{r.total}</td>
                         {S.hours.map((h) => <td key={h} className={`${td} font-mono ${r.hours[h] ? 'bg-amber-50 font-bold' : ''}`}>{r.hours[h] || ''}</td>)}
                         <td className={`${td} font-mono`}>{nf(r.rs)}</td>
                       </tr>

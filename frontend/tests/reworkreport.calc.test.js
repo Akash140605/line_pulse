@@ -1,4 +1,5 @@
 // Hourly rework data (IPQC) sheet — the plant's Book1 (src/utils/reworkReport.js) and the dismantle defects (kpiStages.js).
+import { misData, misSheets } from '../src/utils/qualityMis';
 import { describe, it, expect } from 'vitest';
 import { reworkSheet, groupRows, reworkXlsxSheet, hourCol, lineName, monthName, RWK_RATE } from '../src/utils/reworkReport';
 import { isDismantleDefect, DEFECT_TAG } from '../src/utils/kpiStages';
@@ -42,10 +43,18 @@ describe('rework sheet (Book1)', () => {
   it('xlsx layout: title, totals row, header with the hours, INR', () => {
     const sh = reworkXlsxSheet(S);
     expect(sh.rows[0][0].v).toBe('Line Rejection');
-    expect(sh.rows[2].map((c) => c.v).slice(0, 13)).toEqual(['SR. NO.', 'DATE', 'Stage', 'Line', 'BRAND', 'MODEL', 'Category', 'Department', 'DEFECT DESCRIPTION', 'ROOT CAUSE', 'ACTION', 'Total', '09-10']);
+    expect(sh.rows[2].map((c) => c.v).slice(0, 14)).toEqual(['SR. NO.', 'DATE', 'Stage', 'Line', 'BRAND', 'MODEL', 'Category', 'Department', 'DEFECT DESCRIPTION', 'ROOT CAUSE', 'ACTION', 'OPERATOR FEEDBACK', 'Total', '09-10']);
     expect(sh.rows[2][sh.rows[2].length - 1].v).toBe('INR (Rs)');
-    expect(sh.rows[1][11].v).toBe(6);
+    expect(sh.rows[1][12].v).toBe(6);
     expect(sh.rows[3][2].v).toBe('FUNCTIONAL'); expect(sh.rows[3][1].s).toBe('rwDate'); expect(typeof sh.rows[3][1].v).toBe('number');
+  });
+  it('operator feedback (29-12-2026): its own column in the sheet and the MIS, two feedbacks are two rows', () => {
+    const x = (q) => ({ station: 'Functional', model: 'M', reason: 'Loose nut', cause: 'c', action: 'a', qty: 1, ...q });
+    const R = reworkSheet({ entries: { '2026-12-29|1|10': E([x({ opfb: 'gun slow' })]), '2026-12-29|1|11': E([x({ opfb: 'gun slow' })]), '2026-12-29|1|12': E([x({ opfb: 'bit worn' }), x({})]) }, stations: ST });
+    expect(R.rows.map((r) => [r.opfb, r.total])).toEqual([['gun slow', 2], ['bit worn', 1], ['', 1]]);
+    const sh = reworkXlsxSheet(R); expect(sh.rows[3].slice(10, 13).map((c) => c.v)).toEqual(['A', 'GUN SLOW', 2]); expect(new Set(sh.rows.slice(2).map((r) => r.length)).size).toBe(1); expect(sh.cols.length).toBe(sh.rows[2].length);
+    const M = misData({ W: R, R: { days: [] }, from: '2026-12-29', to: '2026-12-29' }); expect(M.top[0].opfb).toBe('gun slow; bit worn');
+    const t = misSheets(M, R)[1]; expect(t.rows[0].map((c) => c.v)[7]).toBe('Operator Feedback'); expect(t.rows[1][7].v).toBe('gun slow; bit worn'); expect(t.cols.length).toBe(t.rows[1].length);
   });
   it('helpers', () => {
     expect(hourCol(9)).toBe('09-10'); expect(hourCol(23)).toBe('23-00');

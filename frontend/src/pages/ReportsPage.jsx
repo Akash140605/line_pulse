@@ -108,13 +108,14 @@ export default function ReportsPage() {
   const ids = useMemo(() => ALL.filter((l) => lines.includes(l)), [ALL.join(), lines.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const longRange = (new Date(to) - new Date(from)) / 86400000 > 100;
 
+  const makeN = React.useRef(0);
   const make = async (id = rid) => {
     const rep = REPORTS.find((r) => r.id === id) || REPORTS[0];
     if (id !== rid) setRid(id);
     setErr(''); setCtx(null); setStep('');
     if (from > to) { setErr('"From" is after "To"'); return; }
     if (rep.maxDays && daysOf(from, to).length > rep.maxDays) { setErr(`This report is made for up to ${rep.maxDays} days at a time — select a shorter period.`); return; }
-    const m = { rid: id, from, to, lines: ids };
+    const m = { rid: id, from, to, lines: ids, n: ++makeN.current };   // 29-12-2026: n = every ask reads anew — a second report of the same days got no data
     setMade(m);
     try {
       if (rep.hpr || rep.kpi) setAuto(await loadAutoTargets(false).catch(() => ({})) || {});
@@ -231,7 +232,7 @@ export default function ReportsPage() {
 
   // Download Excel from the list: the report is made, then saved once its rows are in
   useEffect(() => { if (wantDl && rows && made?.rid === wantDl && rows.length) { setWantDl(null); excel(); } }, [wantDl, rows]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (wantDl && (err || (rows && !rows.length))) setWantDl(null); }, [err, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (wantDl && (err || (rows && made?.rid === wantDl && !rows.length))) setWantDl(null); }, [err, rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const cats = ['All', ...[...new Set(LIST.map((r) => META[r.id]?.[0] || 'Other'))]];
   const shown = LIST.filter((r) => (cat === 'All' || (META[r.id]?.[0] || 'Other') === cat) && (!q.trim() || `${r.name} ${r.about || ''}`.toLowerCase().includes(q.trim().toLowerCase())));
   const groups = [['Formatted reports', 'Excel files in the plant\'s own layout', shown.filter((r) => FORMATTED.includes(r.id))], ['Data reports', 'tables of the MES data, downloaded as Excel', shown.filter((r) => !FORMATTED.includes(r.id))]];
@@ -241,7 +242,7 @@ export default function ReportsPage() {
 
   return (
     <div className="flex flex-col gap-3" aria-label="Reports page">
-      {needOle && <OleSource key={`${made.from}|${made.to}|${made.lines.join()}`} start={made.from} end={made.to} ids={made.lines} onReady={onOle} />}
+      {needOle && <OleSource key={`${made.n}|${made.from}|${made.to}|${made.lines.join()}`} start={made.from} end={made.to} ids={made.lines} onReady={onOle} />}
       {isAdmin && (
         <div className="flex justify-end">
           <button type="button" aria-expanded={access} onClick={() => setAccess((v) => !v)} className={`${btn} ${access ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'}`}>

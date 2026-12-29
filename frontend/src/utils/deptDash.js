@@ -17,7 +17,7 @@ const ORDER = ['Prod', 'Moulding', 'Moulding QA', 'Moulding Store', 'Kitting Sto
 const at = (d) => { const i = ORDER.indexOf(d); return i < 0 ? 99 : i; };
 
 /** what the line wrote beside a reason: note, cause, part, action (the entry as it was saved — normEntry keeps only the figures) */
-const said = (raw, kind, x) => { const l = raw?.[{ loss: 'losses', reject: 'rejects', rework: 'rework' }[kind]]; const o = (Array.isArray(l) ? l : []).find((y) => (y.reason || '') === (x.reason || '') && (y.model || '') === (x.model || '')) || x; return [o.cause, o.note || o.remark, o.part && `Part: ${o.part}`, o.action].map((t) => String(t || '').trim()).filter(Boolean).join(' · '); };
+const said = (raw, kind, x) => { const l = raw?.[{ loss: 'losses', reject: 'rejects', rework: 'rework' }[kind]]; const o = (Array.isArray(l) ? l : []).find((y) => (y.reason || '') === (x.reason || '') && (y.model || '') === (x.model || '')) || x; return [o.cause, o.note || o.remark, o.opfb && `Operator: ${o.opfb}`, o.part && `Part: ${o.part}`, o.action].map((t) => String(t || '').trim()).filter(Boolean).join(' · '); };
 /** every row the lines wrote: [{ date, line, hour, kind: loss|reject|rework, reason, dept, model, v, note }] (planned stops are no department's loss) */
 export function deptEvents(days, entries = {}) {
   const out = [];

@@ -61,6 +61,7 @@ export function normEntry(e) {
     if (r.cause) o.cause = String(r.cause);
     if (r.brand) o.brand = String(r.brand);   // 28-11-2026: brand of the row (plant rework sheet)
     if (r.action) o.action = String(r.action);
+    if (r.opfb) o.opfb = String(r.opfb);   // 29-12-2026: Operator feedback (last field of the rework entry)
     const d = Math.min(n, Math.max(0, Math.round(Number(r.dismantle) || 0)));
     if (d > 0) o.dismantle = d;
     return o;

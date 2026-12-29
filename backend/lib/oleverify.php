@@ -16,7 +16,7 @@ function ov_quality_part(array $e): array
     $f = ['station', 'model', 'reason', 'dept', 'qty', 'cat', 'cause', 'action', 'dismantle'];
     $rows = function ($list) use ($f) {
         $o = [];
-        foreach ((array)$list as $r) { if (!is_array($r)) continue; $x = []; foreach ($f as $k) $x[$k] = isset($r[$k]) ? (string)$r[$k] : ''; $o[] = $x; }
+        foreach ((array)$list as $r) { if (!is_array($r)) continue; $x = []; foreach ($f as $k) $x[$k] = isset($r[$k]) ? (string)$r[$k] : ''; if (($r['opfb'] ?? '') !== '') $x['opfb'] = (string)$r['opfb']; $o[] = $x; }   // operator feedback only when written: hours verified before 29-12-2026 stay verified
         return $o;
     };
     return ['rejects' => $rows($e['rejects'] ?? []), 'rework' => $rows($e['rework'] ?? []), 'noQ' => !empty($e['noQ'])];

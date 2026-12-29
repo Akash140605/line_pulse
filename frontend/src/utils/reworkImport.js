@@ -1,6 +1,6 @@
 /**
  * 28-11-2026: the plant's rework sheet (Line Rejection MIS) into the hourly Quality entries.
- *   SR. NO. | DATE | Stage | Line | BRAND | MODEL | Category | Department | DEFECT DESCRIPTION | ROOT CAUSE | ACTION | Total
+ *   SR. NO. | DATE | Stage | Line | BRAND | MODEL | Category | Department | DEFECT DESCRIPTION | ROOT CAUSE | ACTION | (OPERATOR FEEDBACK) | Total
  *   | 09-10 | 10-11 | … | 20-21 | INR (Rs)
  * Every row → one rework row in each hour that has pieces. A day and line that already has rework in Dixon MES is left
  * as it is (no double count) — only empty days are filled. ACTION "Dismental / dismantle" = the pieces were dismantled.
@@ -40,7 +40,7 @@ export function parseMis(rows) {
   const H = R[hi].map((c) => c.toLowerCase());
   const col = (re) => H.findIndex((h) => re.test(h));
   const C = { date: col(/^date$/), stage: col(/^stage$/), line: col(/^line$/), brand: col(/^brand$/), model: col(/^model$/), cat: col(/^category$/),
-    dept: col(/^department$/), defect: col(/defect/), cause: col(/root cause|^cause$/), action: col(/^action$/), total: col(/^total$/) };
+    dept: col(/^department$/), defect: col(/defect/), cause: col(/root cause|^cause$/), action: col(/^action$/), opfb: col(/operator.*feed ?back/), total: col(/^total$/) };
   for (const k of ['date', 'line', 'defect']) if (C[k] < 0) throw new Error(`Column "${k}" was not found in the header.`);
   const hourCols = H.map((h, i) => { const m = h.match(/^(\d{1,2})\s*[-–]\s*(\d{1,2})$/); return m ? [i, Number(m[1])] : null; }).filter(Boolean);
   if (!hourCols.length) throw new Error('No hour columns (09-10, 10-11 …) were found in the header.');
@@ -55,7 +55,7 @@ export function parseMis(rows) {
     if (!total) { bad.push({ row: i + 1, why: `no qty under the hours (${r[C.defect] || 'no defect'})` }); continue; }
     const action = sentence(r[C.action]);
     items.push({ date, line, stage: tidy(r[C.stage]), brand: tidy(r[C.brand]), model: tidy(r[C.model]), cat: sentence(r[C.cat]), dept: deptOf(r[C.dept]),
-      defect: sentence(r[C.defect]) || 'Not given', cause: sentence(r[C.cause]), action, dism: /dism[ae]nt/i.test(action), total, hours });
+      defect: sentence(r[C.defect]) || 'Not given', cause: sentence(r[C.cause]), action, ...(C.opfb >= 0 && sentence(r[C.opfb]) ? { opfb: sentence(r[C.opfb]) } : {}), dism: /dism[ae]nt/i.test(action), total, hours });
   }
   return { items, bad };
 }
@@ -77,7 +77,7 @@ export function planImport(items, entries) {
     g.rows += 1; g.pcs += it.total; if (it.dism) g.dism += it.total;
     for (const [h, n] of Object.entries(it.hours)) {
       const list = g.hours.get(Number(h)) || [];
-      list.push({ station: it.stage, model: it.model, reason: it.defect, qty: n, cat: it.cat, dept: it.dept, cause: it.cause, action: it.action, ...(it.brand ? { brand: String(it.brand).toUpperCase() } : {}), ...(it.dism ? { dismantle: n } : {}) });
+      list.push({ station: it.stage, model: it.model, reason: it.defect, qty: n, cat: it.cat, dept: it.dept, cause: it.cause, action: it.action, ...(it.opfb ? { opfb: it.opfb } : {}), ...(it.brand ? { brand: String(it.brand).toUpperCase() } : {}), ...(it.dism ? { dismantle: n } : {}) });
       g.hours.set(Number(h), list);
     }
     days.set(k, g);
@@ -89,7 +89,7 @@ export function planImport(items, entries) {
       const old = entries?.[`${g.date}|${g.line}|${h}`] ? normEntry(entries[`${g.date}|${g.line}|${h}`]) : null;
       // at most 20 rework rows in one hour (server rule): the same stage + model + defect are added together
       const m = new Map();
-      for (const r of rows) { const key = `${r.station}|${r.model}|${r.reason}|${r.cause}|${r.action}`; const o = m.get(key); if (o) { o.qty += r.qty; if (r.dismantle) o.dismantle = (o.dismantle || 0) + r.dismantle; } else m.set(key, { ...r }); }
+      for (const r of rows) { const key = `${r.station}|${r.model}|${r.reason}|${r.cause}|${r.action}|${r.opfb || ''}`; const o = m.get(key); if (o) { o.qty += r.qty; if (r.dismantle) o.dismantle = (o.dismantle || 0) + r.dismantle; } else m.set(key, { ...r }); }
       save.push({ date: g.date, line: Number(g.line), hour: h, part: 'quality', rework: [...m.values()].slice(0, 20), rejects: old?.rejects || [], note: old?.note || '' });
     }
   }

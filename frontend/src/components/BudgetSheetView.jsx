@@ -78,7 +78,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet', persons
     <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm" data-testid="bd-sheet">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <b className="text-fs-16" style={{ color: NAVY }}>As the budget sheet — budget vs actual</b>
-        <span className="text-fs-12 text-slate-500">{plan?.title || 'Budget sheet'} · budget = a working day of the sheet × {S.WD} working days · actual = {src === 'mis' ? 'the attendance by the MIS formulas' : src === 'rules' ? 'every punch by the shift rules' : 'the attendance sheet\'s status / OT'}</span>
+        <span className="text-fs-12 text-slate-500">{plan?.title || 'Budget sheet'} · budget = a working day of the sheet × {S.WD} working days{(() => { const x = S.rows.filter((r) => r.rot && r.wd !== S.WD); return x.length ? ` (${Math.max(...x.map((r) => r.wd))} for the ${x.length} departments that run all 7 days)` : ''; })()} · actual = {src === 'mis' ? 'the attendance by the MIS formulas' : src === 'rules' ? 'every punch by the shift rules' : 'the attendance sheet\'s status / OT'}</span>
         <span className="ml-auto flex gap-2">
           {persons && <button type="button" onClick={() => setWhy({ key: null })} className="h-8 rounded-md px-2.5 text-fs-12 font-bold text-white" style={{ background: NAVY }}>Why over / under?</button>}
           <button type="button" onClick={() => { setAll((v) => !v); setOpen(new Set()); }} className="h-8 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold" style={{ color: NAVY }}>{all ? 'Close all' : 'Open all'}</button>
@@ -121,7 +121,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet', persons
                 <React.Fragment key={r.key}>
                   <tr onClick={() => toggle(r.key)} className="cursor-pointer" style={{ background: on ? '#F1F5FB' : '#fff', borderTop: '2px solid #CBD5E1' }}>
                     <td className="px-2 py-1.5 text-fs-13 font-bold text-slate-500">{r.sl}</td>
-                    <td className="lp-nopill px-2 py-1.5 text-fs-13 font-extrabold" style={{ color: NAVY }}><span className="inline-flex items-center gap-1">{on ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}{r.name}</span>
+                    <td className="lp-nopill px-2 py-1.5 text-fs-13 font-extrabold" style={{ color: NAVY }}><span className="inline-flex items-center gap-1">{on ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}{r.name}{r.rot && <span className="whitespace-nowrap rounded px-1 text-fs-11 font-bold" style={{ background: '#E0EAF8', color: '#1F3864' }} title="Runs all 7 days: the weekly off goes round, so its budget counts the Sundays too">7 days</span>}</span>
                       <div className="text-fs-11 font-normal text-slate-500">{r.none ? <b style={{ color: AMBER }}>nobody of the attendance sheet in this department · </b> : null}{f1(r.tA.q)} of {f1(r.tB.q)} people a day · OT {i0(r.tA.ot)} of {i0(r.tB.ot)} h</div></td>
                     {r.B.map((b, i) => (<React.Fragment key={i}>
                       <td className={`${cellB} border-l border-slate-200`}>{b.wage + b.otRs ? i0(b.wage + b.otRs) : '—'}</td>

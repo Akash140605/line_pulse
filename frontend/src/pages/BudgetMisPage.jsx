@@ -97,7 +97,7 @@ function SundayCard({ M, S, from, to, mm, n = '' }) {
           <tr style={{ background: '#E8EEF6', borderTop: `2px solid ${NAVY}` }}><td className="px-2 py-1.5 font-extrabold" style={{ color: NAVY }}>Total</td>{row(T, 'font-extrabold')}</tr></tbody></table></div>
       <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-fs-13 text-slate-700">
         <li><b>Came on Sunday</b>: 1 day (gross ÷ {M.dim}) and every hour worked as OT × 2. This is in the MIS.</li>
-        <li><b>Weekly off</b>: HR writes 1 in the second Sunday column, but TTL Days = SUM(all days) <b>−</b> the weekly-off columns, so the off is <b>not paid in the Net CTC</b>. The budget too has only working days.</li>
+        <li><b>Weekly off</b>: HR writes 1 in the second Sunday column, but TTL Days = SUM(all days) <b>−</b> the weekly-off columns, so the off is <b>not paid in the Net CTC</b>. The budget has only working days too; the departments that run all 7 days (moulding …) have a budget for the Sundays they work. Their weekly off falls on a week day: HR's MIS pays that one as 1 day.</li>
         <li>With the off paid, the MIS of these days would be {rupee(S.net)} + {rupee(T.offRs)} = <b>{rupee(S.net + T.offRs)}</b>.</li>
       </ul>
     </section>);

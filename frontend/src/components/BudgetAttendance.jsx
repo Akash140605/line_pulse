@@ -68,7 +68,7 @@ export function DayChart({ daily, height = 300 }) {
           const over = d.work && d.rs > d.budget;
           return (
             <g key={d.date}>
-              <title>{`${dmy(d.date)} ${wd(d.date)} · actual ₹ ${i0(d.rs)}${d.work ? ` · budget ₹ ${i0(d.budget)}` : ' · not a working day'} · ${i0(d.p)} present · ${i0(d.ot)} OT h`}</title>
+              <title>{`${dmy(d.date)} ${wd(d.date)} · actual ₹ ${i0(d.rs)}${d.work ? ` · budget ₹ ${i0(d.budget)}` : d.budget > 0 ? ` · plant off, budget of the 7-day departments ₹ ${i0(d.budget)}` : ' · not a working day'} · ${i0(d.p)} present · ${i0(d.ot)} OT h`}</title>
               <rect x={x} y={y(d.rs)} width={bw} height={Math.max(0, H - P.b - y(d.rs))} rx="4" fill={!d.work ? '#CBD5E1' : over ? RED : GREEN} />
               {d.rs > 0 && <text transform={flat ? `translate(${x + bw / 2},${y(d.rs) - 6})` : `translate(${x + bw / 2 + 4},${y(d.rs) - 6}) rotate(-90)`} textAnchor={flat ? 'middle' : 'start'} fontSize={fs + 1} fontWeight="800" stroke="#fff" strokeWidth="4" paintOrder="stroke" fill={over ? RED : '#1F2937'}>{i0(d.rs)}</text>}
               <text x={x + bw / 2} y={H - P.b + 16} textAnchor="middle" fontSize={fs + 1} fontWeight="800" fill={d.work ? '#1F2937' : '#94A3B8'}>{d.date.slice(8, 10)}</text>
@@ -111,7 +111,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
   const sheetP = useMemo(() => (savedP && people && plan && rules !== undefined ? placePersons(savedP, people, plan, hrRates(rules, plan.pct)) : null), [savedP, people, plan, rules]);
   const persons = useMemo(() => (!sheetP || mis === undefined ? null : mis ? placePersons(misPersons(savedP, { month, people, mis }), people, plan, hrRates(rules, plan.pct)) : sheetP), [sheetP, mis, savedP, people, plan, rules, month]);
   const placed = useMemo(() => (full && persons?.length ? cutAtt(attOfPersons(full, persons), range) : null), [full, persons, range]);
-  const RA = useMemo(() => { if (!full || !persons?.length) return null; const x = rulesAtt(full, sheetP, shifts, range ? { range } : {}); return range ? { ...x, att: cutAtt({ ...x.att, workDays: placed.workDays }, range) } : x; }, [full, persons, sheetP, shifts, range, placed]);
+  const RA = useMemo(() => { if (!full || !persons?.length) return null; const x = rulesAtt(full, sheetP, shifts, range ? { range } : {}); return range ? { ...x, att: cutAtt({ ...x.att, workDays: placed.workDays, rotG: placed.rotG }, range) } : x; }, [full, persons, sheetP, shifts, range, placed]);
   const RS = useMemo(() => (shown && persons ? attVsBudget(placed || shown, plan) : null), [shown, plan, persons, placed]);
   const RR = useMemo(() => (RA ? attVsBudget({ ...RA.att, placed: true }, plan) : null), [RA, plan]);
   const R = mis ? RS : RR || RS;
@@ -119,7 +119,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
   const RK = useMemo(() => {
     if (!full || !persons?.length || !plan) return null;
     if (mis || !RA) return attVsBudget(cutAtt(attOfPersons(full, bySkill(persons)), range), plan);
-    const x = rulesAtt(full, bySkill(sheetP), shifts, range ? { range } : {}); return attVsBudget({ ...(range ? cutAtt({ ...x.att, workDays: placed.workDays }, range) : x.att), placed: true }, plan);
+    const x = rulesAtt(full, bySkill(sheetP), shifts, range ? { range } : {}); return attVsBudget({ ...(range ? cutAtt({ ...x.att, workDays: placed.workDays, rotG: placed.rotG }, range) : x.att), placed: true }, plan);
   }, [full, persons, sheetP, RA, mis, plan, shifts, range, placed]);
   const partialAll = useMemo(() => partialOf(savedP), [savedP]); const partial = partialAll.filter((x) => !range || (x.date >= range.from && x.date <= range.to));
   const whyP = useMemo(() => (draft || !persons?.length ? null : markPartial(cutPersons(mis || !RA ? persons : RA.persons, range), partialAll)), [draft, persons, mis, RA, range, partialAll]);   // 28-12-2026: the same people and ₹ as the table
@@ -308,7 +308,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
                   return (
                     <React.Fragment key={r.key}>
                       <tr className="cursor-pointer hover:bg-sky-50" style={{ background: on ? '#EFF6FF' : !r.inBudget ? '#FFFBEB' : i % 2 ? '#FAFBFC' : '#fff' }} onClick={() => setOpen(on ? null : r.key)}>
-                        <td className={td} style={{ borderLeft: `4px solid ${!r.inBudget ? '#F59E0B' : ov ? RED : GREEN}` }}><b className="lp-nopill">{r.name}</b>{!r.inBudget && <span className="ml-1 rounded px-1 text-fs-11 font-bold" style={{ background: '#FEF3C7', color: '#92400E' }}>not in budget</span>}<div className="text-fs-11 text-slate-500">{i0(r.heads)} people</div></td>
+                        <td className={td} style={{ borderLeft: `4px solid ${!r.inBudget ? '#F59E0B' : ov ? RED : GREEN}` }}><b className="lp-nopill">{r.name}</b>{r.rot && <span className="ml-1 whitespace-nowrap rounded px-1 text-fs-11 font-bold" style={{ background: '#E0EAF8', color: NAVY }} title="Runs all 7 days: the weekly off goes round. Its budget counts the Sundays too. Change it in Budget plan → the department → Weekly off" data-testid="bd-rot">7 days</span>}{!r.inBudget && <span className="ml-1 rounded px-1 text-fs-11 font-bold" style={{ background: '#FEF3C7', color: '#92400E' }}>not in budget</span>}<div className="text-fs-11 text-slate-500">{i0(r.heads)} people</div></td>
                         <td className={`${td} text-right tabular-nums`} style={{ color: r.inBudget && r.avgP > r.planHc ? RED : undefined }}>{f1(r.avgP)} / {r.inBudget ? i0(r.planHc) : '—'}</td>
                         <td className={`${td} text-right tabular-nums`}><span className="rounded px-1.5 py-0.5 font-bold" style={{ background: r.short.pct > 20 ? '#FEE2E2' : r.short.pct > 10 ? '#FEF3C7' : '#DCFCE7', color: r.short.pct > 20 ? RED : r.short.pct > 10 ? '#92400E' : GREEN }}>{r.short.pct.toFixed(1)}</span></td>
                         <td className={`${td} text-right tabular-nums`} style={{ color: r.inBudget && r.a.ot > r.otBudget ? RED : undefined }}>{i0(r.a.ot)} / {r.inBudget ? i0(r.otBudget) : '—'}</td>
@@ -329,21 +329,21 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
                             <div className="min-w-0 overflow-x-auto">
                               <div className="mb-1 text-fs-12 font-extrabold" style={{ color: NAVY }}>Day by day — {r.name}</div>
                               <table className="border-collapse bg-white text-fs-12">
-                                <thead><tr><th className="border border-slate-200 px-2 py-1 text-left" style={{ background: '#F1F5F9' }}>Day</th>{R.daily.map((d) => <th key={d.date} className="border border-slate-200 px-1.5 py-1 text-center" style={{ background: d.work ? '#F1F5F9' : '#E2E8F0', color: d.work ? '#1F2937' : '#64748B', minWidth: 52 }}>{dmy(d.date)}<div className="text-fs-10 font-semibold">{d.work ? wd(d.date) : `${wd(d.date)} · off`}</div></th>)}</tr></thead>
+                                <thead><tr><th className="border border-slate-200 px-2 py-1 text-left" style={{ background: '#F1F5F9' }}>Day</th>{R.daily.map((d) => <th key={d.date} className="border border-slate-200 px-1.5 py-1 text-center" style={{ background: r.workSet.has(d.date) ? '#F1F5F9' : '#E2E8F0', color: r.workSet.has(d.date) ? '#1F2937' : '#64748B', minWidth: 52 }}>{dmy(d.date)}<div className="text-fs-10 font-semibold">{r.workSet.has(d.date) ? wd(d.date) : `${wd(d.date)} · off`}</div></th>)}</tr></thead>
                                 <tbody>
                                   {[['People present', (b) => i0(b?.p), null],
-                                    ['Absent (plan − present)', (b, d) => { const v = !d.work ? 0 : r.inBudget ? Math.max(0, r.planHc - (b?.p || 0)) : b?.a || 0; return v ? f1(v) : '—'; }, RED],
+                                    ['Absent (plan − present)', (b, d) => { const v = !r.workSet.has(d.date) ? 0 : r.inBudget ? Math.max(0, r.planHc - (r.rot ? b?.off || 0 : 0) - (b?.p || 0)) : b?.a || 0; return v ? f1(v) : '—'; }, RED],
                                     ['Came on weekly off (OT)', (b) => (b?.wo ? i0(b.wo) : '—'), '#6D28D9'],
                                     ['OT hours', (b) => (b?.ot ? i0(b.ot) : '—'), null]].map(([k, f, c]) => (
-                                    <tr key={k}><td className="border border-slate-200 px-2 py-1 font-bold" style={{ whiteSpace: 'nowrap' }}>{k}</td>{R.daily.map((d) => <td key={d.date} className="border border-slate-200 px-1.5 py-1 text-right tabular-nums" style={{ background: d.work ? undefined : '#F8FAFC', color: c || undefined }}>{f(r.byDay[d.date], d)}</td>)}</tr>))}
-                                  <tr><td className="border border-slate-200 px-2 py-1 font-bold" style={{ whiteSpace: 'nowrap' }}>Cost ₹ <span className="font-normal text-slate-500">(budget {i0(r.bDay)})</span></td>{R.daily.map((d) => { const b = r.byDay[d.date]; const v = b?.rs || 0; const ov = r.inBudget && d.work && v > r.bDay; return <td key={d.date} className="border border-slate-200 px-1.5 py-1 text-right font-bold tabular-nums" style={{ background: !d.work ? '#F8FAFC' : ov ? '#FEF2F2' : '#F0FDF4', color: ov ? RED : d.work ? GREEN : '#6D28D9' }} title={d.work ? `budget of a working day ₹ ${i0(r.bDay)}` : 'not a working day — the cost is the OT of people who came on their weekly off'}>{v ? i0(v) : '—'}</td>; })}</tr>
+                                    <tr key={k}><td className="border border-slate-200 px-2 py-1 font-bold" style={{ whiteSpace: 'nowrap' }}>{k}</td>{R.daily.map((d) => <td key={d.date} className="border border-slate-200 px-1.5 py-1 text-right tabular-nums" style={{ background: r.workSet.has(d.date) ? undefined : '#F8FAFC', color: c || undefined }}>{f(r.byDay[d.date], d)}</td>)}</tr>))}
+                                  <tr><td className="border border-slate-200 px-2 py-1 font-bold" style={{ whiteSpace: 'nowrap' }}>Cost ₹ <span className="font-normal text-slate-500">(budget {i0(r.bDay)})</span></td>{R.daily.map((d) => { const b = r.byDay[d.date]; const v = b?.rs || 0; const ov = r.inBudget && r.workSet.has(d.date) && v > r.bDay; return <td key={d.date} className="border border-slate-200 px-1.5 py-1 text-right font-bold tabular-nums" style={{ background: !r.workSet.has(d.date) ? '#F8FAFC' : ov ? '#FEF2F2' : '#F0FDF4', color: ov ? RED : r.workSet.has(d.date) ? GREEN : '#6D28D9' }} title={r.workSet.has(d.date) ? `budget of a working day ₹ ${i0(r.bDay)}` : 'not a working day — the cost is the OT of people who came on their weekly off'}>{v ? i0(v) : '—'}</td>; })}</tr>
                                 </tbody>
                               </table>
-                              <div className="mt-1 text-fs-11 text-slate-500">Grey column = Sunday / holiday: people are on weekly off, so "present" is low — whoever came is paid OT only (purple). Working day ₹ is green within the day's budget, red over it.</div>
+                              <div className="mt-1 text-fs-11 text-slate-500">{r.rot ? 'This department runs all 7 days and its weekly off goes round: a Sunday is a working day of it, and a person on weekly off is not absent.' : 'Grey column = Sunday / holiday: people are on weekly off, so "present" is low — whoever came is paid OT only (purple).'} Working day ₹ is green within the day's budget, red over it.</div>
                             </div>
                           </div>
                           </div>
-                          <div className="mt-1 text-fs-11 text-slate-500">{r.inBudget ? `Budget a working day ₹ ${i0(r.bDay)} · plan ${i0(r.planHc)} people, ${i0(r.planOtDay)} OT h a day` : 'People with no department in the people list — place them in Attendance & people → People.'}</div>
+                          <div className="mt-1 text-fs-11 text-slate-500">{r.inBudget ? `Budget a working day ₹ ${i0(r.bDay)} · plan ${i0(r.planHc)} people, ${i0(r.planOtDay)} OT h a day · budget of ${r.days.length} days` : 'People with no department in the people list — place them in Attendance & people → People.'}</div>
                         </td></tr>
                       )}
                     </React.Fragment>

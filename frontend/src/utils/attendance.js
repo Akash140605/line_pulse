@@ -175,11 +175,26 @@ export function workDaysOf(att) {
  * 26-12-2026 (plant: "isme date range ka filter bhi do"): the sheet cut to the days from … to. The working days stay those of the whole
  * month (a range of one Sunday must not turn that Sunday into a working day), so the budget = working days of the range × a day's budget.
  */
+/**
+ * 29-12-2026 (plant: "budget me zaroori nahi sabka Sunday ko week off ho, moulding 24×7 chalti hai"): the groups whose weekly off goes round —
+ * people on normal duty on at least half of the days the plant is off, and weekly offs on week days. { group key: true }
+ */
+export function rotGroups(att) {
+  const out = {}; if (!att?.groups) return out; const W = new Set(att.workDays || workDaysOf(att)), off = (att.dates || []).filter((d) => !W.has(d)); if (!off.length) return out;
+  for (const [k, g] of Object.entries(att.groups)) {
+    const sum = (d, f) => Object.values(g.days[d] || {}).reduce((a, o) => a + n(o[f]), 0);
+    const duty = off.filter((d) => sum(d, 'p') > 0).length, offs = Object.keys(g.days).filter((d) => W.has(d)).reduce((a, d) => a + sum(d, 'off'), 0);
+    if (duty * 2 >= off.length && offs >= off.length) out[k] = true;
+  }
+  return out;
+}
+/** does the weekly off of a budget department go round? Set in the Budget plan ('rot' | 'sun'); else moulding production always, the others by the sheet */
+export const isRot = (d, found = false) => (d?.woff === 'rot' ? true : d?.woff === 'sun' ? false : /moulding\s*prod/i.test(d?.name || '') || !!found);
 export function cutAtt(att, range) {
   if (!att?.groups || !range) return att;
   const inR = (d) => d >= range.from && d <= range.to;
   const dates = (att.dates || []).filter(inR);
-  return { ...att, dates, from: dates[0] || range.from, to: dates[dates.length - 1] || range.to, workDays: (att.workDays || workDaysOf(att)).filter(inR),
+  return { ...att, dates, from: dates[0] || range.from, to: dates[dates.length - 1] || range.to, workDays: (att.workDays || workDaysOf(att)).filter(inR), rotG: att.rotG || rotGroups(att),
     groups: Object.fromEntries(Object.entries(att.groups).map(([k, g]) => [k, { ...g, days: Object.fromEntries(Object.entries(g.days).filter(([d]) => inR(d))) }])) };
 }
 /** every person's days cut to the range (the people stay in the list, also those with no day in it) */
@@ -189,7 +204,7 @@ export const cutPersons = (persons, range) => (!range || !persons ? persons : pe
  * 28-12-2026 (plant: "absent plan ke basis par aayega"): absent = the people of the plan who are missing — plan − present of every working
  * day, 0 on a day with as many as the plan or more. More people on the roll than the plan are not absent. Not in the budget: the sheet's own.
  */
-const shortOf = (hc, workDays, byDay, wa, due) => { if (hc == null) return { days: wa, pct: due ? (wa / due) * 100 : 0 }; const days = workDays.reduce((s, d) => s + Math.max(0, hc - (byDay[d]?.h || 0)), 0); return { days, pct: hc && workDays.length ? (days / (hc * workDays.length)) * 100 : 0 }; };
+const shortOf = (hc, workDays, byDay, wa, due, rot = false) => { if (hc == null) return { days: wa, pct: due ? (wa / due) * 100 : 0 }; const days = workDays.reduce((s, d) => s + Math.max(0, hc - (rot ? byDay[d]?.off || 0 : 0) - (byDay[d]?.h || 0)), 0); return { days, pct: hc && workDays.length ? (days / (hc * workDays.length)) * 100 : 0 }; };
 export const planAbsent = (plan, present) => Math.max(0, Math.round((Number(plan) || 0) - (Number(present) || 0)));
 /**
  * 28-12-2026: the days whose sheet is not complete — uploaded while the people were still at work, so the OUT punch is missing for many (over
@@ -213,17 +228,20 @@ export function attVsBudget(att, plan) {
   const partial = partialDays(att); const PD = new Set(partial.map((x) => x.date));
   const dates = (att.dates || []).filter((d) => !PD.has(d));
   const workDays = (att.workDays || workDaysOf(att)).filter((d) => !PD.has(d));   // a cut sheet brings the working days of its month
-  const W = new Set(workDays);
+  const W = new Set(workDays), rotG = att.rotG || rotGroups(att);
   // sheet groups that fall on the same budget departments are one row (ADMIN + HRD → HR-Admin), so a budget counts once
   const buckets = new Map();
   for (const [key, g] of Object.entries(att.groups)) {
     const depts = deptsOfGroup(key, plan);
     const bk = depts.length ? depts.map((d) => d.id).sort().join(',') : `sheet:${key}`;
-    const o = buckets.get(bk) || { key: bk, depts, groups: [] }; o.groups.push(g); buckets.set(bk, o);
+    const o = buckets.get(bk) || { key: bk, depts, groups: [] }; o.groups.push(g); if (rotG[key]) o.found = true; buckets.set(bk, o);
   }
   // every department of the plan has its row, also one nobody came to (26-12-2026: all 24)
   if (att.placed) for (const d of plan?.depts || []) if (!buckets.has(d.id)) buckets.set(d.id, { key: d.id, depts: [d], groups: [] });
-  const rows = [...buckets.values()].map(({ key, depts, groups }) => {
+  const rows = [...buckets.values()].map(({ key, depts, groups, found }) => {
+    // a department that runs all seven days: every day somebody came is a working day of it — its budget counts the Sundays too
+    const rot = depts.length > 0 && depts.every((d) => isRot(d, found));
+    const days = rot ? dates.filter((d) => W.has(d) || groups.some((g) => Object.values(g.days[d] || {}).some((o) => o.p > 0 || o.wo > 0))) : workDays, WR = rot ? new Set(days) : W;
     const xs = depts.map((d) => deptCalc(d, plan));
     const bDay = xs.reduce((s, x) => s + x.wageDay + x.otDay, 0);
     const planHc = xs.reduce((s, x) => s + x.hc, 0);
@@ -237,27 +255,27 @@ export function attVsBudget(att, plan) {
       for (const [cat, h] of Object.entries(g.cats)) { const cc = cats[cat] || (cats[cat] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0, wage: 0, otRs: 0, pW: 0 }); cc.heads += h; }
       for (const [d, day] of Object.entries(g.days)) {
         if (PD.has(d)) continue;
-        const bd = byDay[d] || (byDay[d] = { h: 0, p: 0, ot: 0, rs: 0, wo: 0, a: 0, work: W.has(d) });
+        const bd = byDay[d] || (byDay[d] = { h: 0, p: 0, ot: 0, rs: 0, wo: 0, a: 0, off: 0, work: WR.has(d) });
         for (const [cat, o] of Object.entries(day)) {
           const c = rateCol(cat, depts, plan); const k = costOf(o, c);
           a.p += o.p; a.mis += o.mis; a.a += o.a; a.off += o.off; a.hrs += o.hrs; a.ot += o.ot; a.wage += k.wage; a.otRs += k.ot;
-          const cc = cats[cat] || (cats[cat] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0, wage: 0, otRs: 0, pW: 0 }); cc.p += o.p; cc.a += o.a; cc.ot += o.ot; cc.rs += k.wage + k.ot; cc.wage += k.wage; cc.otRs += k.ot; if (W.has(d)) cc.pW += o.p;
-          bd.h += o.h ?? o.p; bd.p += o.p; bd.ot += o.ot; bd.rs += k.wage + k.ot; bd.wo += n(o.wo); bd.a += o.a;
-          if (W.has(d)) { wp += o.p; wa += o.a; }
+          const cc = cats[cat] || (cats[cat] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0, wage: 0, otRs: 0, pW: 0 }); cc.p += o.p; cc.a += o.a; cc.ot += o.ot; cc.rs += k.wage + k.ot; cc.wage += k.wage; cc.otRs += k.ot; if (WR.has(d)) cc.pW += o.p;
+          bd.h += o.h ?? o.p; bd.p += o.p; bd.ot += o.ot; bd.rs += k.wage + k.ot; bd.wo += n(o.wo); bd.a += o.a; bd.off += n(o.off);
+          if (WR.has(d)) { wp += o.p; wa += o.a; }
         }
       }
     }
     const actual = a.wage + a.otRs;
-    const budget = bDay * workDays.length;
-    const pW = workDays.reduce((s, d) => s + (byDay[d]?.p || 0), 0);
+    const budget = bDay * days.length;
+    const pW = days.reduce((s, d) => s + (byDay[d]?.p || 0), 0);
     const name = depts.length ? depts.map((d) => d.name).join(' + ') : att.placed ? 'Not placed' : `${groups[0].sub} (${groups[0].dept})`;
-    return { key, name, sl: depts.length ? Math.min(...depts.map((d) => plan.depts.indexOf(d))) + 1 : 999, sheet: groups.map((g) => `${g.dept} · ${g.sub}`), heads, depts, inBudget: depts.length > 0, planHc, planOtDay, bDay, a, actual, budget,
-      variance: depts.length ? actual - budget : null, avgP: workDays.length ? pW / workDays.length : 0,
-      absPct: wp + wa ? (wa / (wp + wa)) * 100 : 0, wp, wa, short: shortOf(depts.length ? planHc : null, workDays, byDay, wa, wp + wa), otBudget: planOtDay * workDays.length, cats, byDay };
+    return { key, name, rot, days, workSet: WR, sl: depts.length ? Math.min(...depts.map((d) => plan.depts.indexOf(d))) + 1 : 999, sheet: groups.map((g) => `${g.dept} · ${g.sub}`), heads, depts, inBudget: depts.length > 0, planHc, planOtDay, bDay, a, actual, budget,
+      variance: depts.length ? actual - budget : null, avgP: days.length ? pW / days.length : 0,
+      absPct: wp + wa ? (wa / (wp + wa)) * 100 : 0, wp, wa, short: shortOf(depts.length ? planHc : null, days, byDay, wa, wp + wa, rot), otBudget: planOtDay * days.length, cats, byDay };
   }).sort((x, y) => Number(y.inBudget) - Number(x.inBudget) || y.actual - x.actual);
   const daily = dates.map((d) => {
     const o = rows.reduce((s, r) => { const b = r.byDay[d]; return b ? { p: s.p + b.p, ot: s.ot + b.ot, rs: s.rs + b.rs } : s; }, { p: 0, ot: 0, rs: 0 });
-    return { date: d, work: W.has(d), ...o, budget: W.has(d) ? rows.reduce((s, r) => s + r.bDay, 0) : 0 };
+    return { date: d, work: W.has(d), ...o, budget: rows.reduce((s, r) => s + (r.workSet.has(d) ? r.bDay : 0), 0) };
   });
   const s = (f, only) => rows.filter((r) => !only || r.inBudget).reduce((t, r) => t + f(r), 0);
   const inB = rows.filter((r) => r.inBudget);
@@ -265,10 +283,10 @@ export function attVsBudget(att, plan) {
     people: att.people, days: dates.length, workDays: workDays.length,
     actual: s((r) => r.actual), actualIn: s((r) => r.actual, true), budget: s((r) => r.budget, true),
     wage: s((r) => r.a.wage), otRs: s((r) => r.a.otRs), ot: s((r) => r.a.ot), otBudget: s((r) => r.otBudget, true),
-    manDays: s((r) => r.a.p), planManDays: s((r) => r.planHc, true) * workDays.length,
+    manDays: s((r) => r.a.p), planManDays: s((r) => r.planHc * r.days.length, true),
     absPct: (() => { const p = s((r) => r.wp), a = s((r) => r.wa); return p + a ? (a / (p + a)) * 100 : 0; })(),   // working days only (holidays left out)
     mis: s((r) => r.a.mis), notIn: rows.filter((r) => !r.inBudget), unmappedRs: s((r) => (r.inBudget ? 0 : r.actual)),
-    short: (() => { const days = inB.reduce((x, r) => x + r.short.days, 0), due = inB.reduce((x, r) => x + r.planHc, 0) * workDays.length; return { days, pct: due ? (days / due) * 100 : 0 }; })(),
+    short: (() => { const days = inB.reduce((x, r) => x + r.short.days, 0), due = inB.reduce((x, r) => x + r.planHc * r.days.length, 0); return { days, pct: due ? (days / due) * 100 : 0 }; })(),
     planHc: inB.reduce((x, r) => x + r.planHc, 0), avgP: s((r) => r.avgP),
   };
   t.variance = t.actualIn - t.budget;
@@ -304,18 +322,18 @@ export function sheetView(R, plan) {
   const seen = new Set(R.rows.flatMap((r) => r.depts));
   const blank = (plan?.depts || []).filter((d) => !seen.has(d)).map((d) => ({ key: `plan:${d.id}`, name: d.name, depts: [d], cats: {}, inBudget: true, none: true }));
   const rows = [...R.rows.filter((r) => r.inBudget), ...blank].map((r) => {
-    const B = SHEET_CATS.map(zero), A = SHEET_CATS.map(zero);
+    const B = SHEET_CATS.map(zero), A = SHEET_CATS.map(zero), wd = r.days?.length ?? WD;
     for (const d of r.depts) (d.cols || []).forEach((c, i) => {
       const k = [0, 1, 2, 4][Math.min(i, 3)]; const x = colDay(c);   // the budget sheet's 4 columns; it has none for Highly skilled
-      add(B[k], { q: x.q, hr: x.q * hrs * WD, ot: x.q * n(c.ot) * WD, wage: x.wage * WD, otRs: x.ot * WD });
+      add(B[k], { q: x.q, hr: x.q * hrs * wd, ot: x.q * n(c.ot) * wd, wage: x.wage * wd, otRs: x.ot * wd });
     });
     for (const [cat, o] of Object.entries(r.cats)) {
       const k = SHEET_CATS.findIndex((c) => c.toLowerCase() === String(cat).toLowerCase()); const kk = k < 0 ? 0 : k;
-      add(A[kk], { q: WD ? (o.pW || 0) / WD : 0, hr: (o.p || 0) * hrs, ot: o.ot || 0, wage: o.wage || 0, otRs: o.otRs || 0 });
+      add(A[kk], { q: wd ? (o.pW || 0) / wd : 0, hr: (o.p || 0) * hrs, ot: o.ot || 0, wage: o.wage || 0, otRs: o.otRs || 0 });
     }
     const tB = B.reduce((t, x) => add(t, x), zero()), tA = A.reduce((t, x) => add(t, x), zero());
     const sl = Math.min(...r.depts.map((d) => (plan?.depts || []).indexOf(d)).filter((i) => i >= 0));
-    return { key: r.key, name: r.name, none: !!r.none, sl: Number.isFinite(sl) ? sl + 1 : 999, B, A, tB, tA, budget: tB.wage + tB.otRs, actual: tA.wage + tA.otRs };
+    return { key: r.key, name: r.name, rot: !!r.rot, wd, none: !!r.none, sl: Number.isFinite(sl) ? sl + 1 : 999, B, A, tB, tA, budget: tB.wage + tB.otRs, actual: tA.wage + tA.otRs };
   }).sort((a, b) => a.sl - b.sl);
   const T = { B: zero(), A: zero() };
   for (const r of rows) { add(T.B, r.tB); add(T.A, r.tA); }

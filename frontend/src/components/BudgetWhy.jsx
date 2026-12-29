@@ -24,15 +24,15 @@ const REL = { othours: 'work', people: 'work', fullday: 'work', rate: 'work', su
 export default function BudgetWhy({ rows, start = null, persons, workDays, dates, plan, month, onClose }) {
   const [key, setKey] = useState(start); const [tab, setTab] = useState('why'); const [day, setDay] = useState(null); const [who, setWho] = useState(null); const [only, setOnly] = useState('all');
   const row = key ? rows.find((r) => r.key === key) : null;
-  const X = useMemo(() => (row ? whyOf(row.depts, peopleOfRow(row, persons), workDays, dates) : whyAll(rows, persons, workDays, dates)), [row, rows, persons, workDays, dates]);
+  const X = useMemo(() => (row ? whyOf(row.depts, peopleOfRow(row, persons), row.days || workDays, dates) : whyAll(rows, persons, workDays, dates)), [row, rows, persons, workDays, dates]);
   const full = useMemo(() => lastFullDay(persons, month), [persons, month]); const half = (d) => d.slice(0, 7) === month && Number(d.slice(8)) > full;
   const go = (k) => { setKey(k); setTab('why'); setDay(null); setOnly('all'); };
   const plus = X.reasons.filter((r) => r.rs > 0.5), minus = X.reasons.filter((r) => r.rs < -0.5); const max = Math.max(1, ...X.reasons.map((r) => Math.abs(r.rs)));
   const woD = X.days.filter((d) => d.wo > 0);
-  const off = X.days.filter((d) => !d.work && d.act > 0), offRs = off.reduce((a, d) => a + d.act, 0), last = X.days.filter((d) => half(d.date) && d.act > 0);
+  const off = X.days.filter((d) => !d.work && d.act > 0), offRs = off.reduce((a, d) => a + d.act, 0), offBud = off.reduce((a, d) => a + d.bud, 0), last = X.days.filter((d) => half(d.date) && d.act > 0);
   const days = X.days.filter((d) => only === 'all' || (only === 'off' ? !d.work : only === 'work' ? d.work : d.v > 0.5)); const maxD = Math.max(1, ...X.days.map((d) => Math.abs(d.v)));
   const list = useMemo(() => (day ? X.people.map((x) => ({ ...x, v: x.p.x?.[day], c: costDay(x.p, day) })).filter((x) => x.v && (x.c.p || x.c.ot || x.c.w || x.c.o)).sort((a, b) => b.c.ot - a.c.ot || b.c.w - a.c.w) : []), [day, X]);
-  const dd = day && X.days.find((d) => d.date === day); const W = useMemo(() => new Set(workDays), [workDays]);
+  const dd = day && X.days.find((d) => d.date === day); const W = useMemo(() => row?.workSet || new Set(workDays), [row, workDays]);
   const excel = () => {
     const H = (a) => a.map((v) => ({ v, s: 'hprHead' })), C = (v) => ({ v: v ?? '', s: 'hprText' }), N = (v) => ({ v: Math.round(v), s: 'int' }), D = (v) => ({ v: Math.round(v * 10) / 10, s: 'dec1' }); const w = (a) => a.map((width) => ({ width }));
     downloadXlsx(buildXlsx([
@@ -55,7 +55,8 @@ export default function BudgetWhy({ rows, start = null, persons, workDays, dates
       {tab === 'why' && <>
         <div className="rounded-lg border px-3 py-2 text-fs-14" style={{ borderColor: X.v > 0 ? '#FCA5A5' : '#86EFAC', background: X.v > 0 ? '#FEF2F2' : '#F0FDF4' }} data-testid="why-say">
           {plus.length > 0 && <div><b style={{ color: RED }}>Costs more:</b> {plus.slice(0, 3).map((r) => `${r.name} ${rs(r.rs)}`).join(' · ')}</div>}{minus.length > 0 && <div><b style={{ color: GREEN }}>Saved:</b> {minus.slice(0, 3).map((r) => `${r.name} ${rs(r.rs)}`).join(' · ')}</div>}
-          {off.length > 0 && <div className="mt-0.5 text-fs-13 text-slate-700"><b>{off.length} Sunday / holiday worked</b> ({off.map((d) => d.date.slice(8)).join(', ')}): ₹ {i0(offRs)} in all — the budget has nothing for these days.</div>}
+          {off.length > 0 && <div className="mt-0.5 text-fs-13 text-slate-700"><b>{off.length} Sunday / holiday worked</b> ({off.map((d) => d.date.slice(8)).join(', ')}): ₹ {i0(offRs)} in all — {offBud > 0 ? <>the budget has ₹ {i0(offBud)} for these days, of the departments that run all 7 days.</> : 'the budget has nothing for these days.'}</div>}
+          {row?.rot && <div className="mt-0.5 text-fs-13 text-slate-700"><b>Runs all 7 days:</b> its weekly off goes round, so its budget counts {row.days.length} days, Sundays too.</div>}
           {last.length > 0 && <div className="mt-0.5 text-fs-13" style={{ color: AMBER }}><b>{last.map((d) => dmy(d.date)).join(', ')}: the sheet is not complete</b> (OUT punches missing) — its {rs(last.reduce((a, d) => a + d.v, 0))} is not final.</div>}
         </div>
         <Tbl testid="why-reasons" heads={[['Reason'], ['Over / under', 1], [''], ['How']]}>{X.reasons.map((r) => (
@@ -67,7 +68,7 @@ export default function BudgetWhy({ rows, start = null, persons, workDays, dates
 
       {tab === 'when' && !day && <>
         <div className="flex flex-wrap gap-1.5">{[['all', 'All days'], ['over', 'Only over'], ['off', 'Sundays / holidays'], ['work', 'Working days']].map(([k, l]) => <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(k)} className="h-8 rounded-md border px-2.5 text-fs-13 font-bold" style={only === k ? { background: '#334155', color: '#fff', borderColor: '#334155' } : { background: '#fff', color: '#334155', borderColor: '#CBD5E1' }}>{l}</button>)}<span className="ml-auto self-center text-fs-13 text-slate-600">{days.length} days: <b style={{ color: col(days.reduce((a, d) => a + d.v, 0)) }}>{rs(days.reduce((a, d) => a + d.v, 0))}</b> · click a day for its people</span></div>
-        {only !== 'work' && woD.length > 0 && <div className="rounded-lg border px-3 py-2 text-fs-13" style={{ borderColor: '#BFDBFE', background: '#EFF6FF', color: '#1E3A5F' }} data-testid="why-wo"><b>Sunday off is not in these ₹.</b> {woD.map((d) => `${d.date.slice(8)}: ${i0(d.wo)} people`).join(' · ')} on weekly off — a day's pay of them would be <b>₹ {i0(woD.reduce((a, d) => a + d.woRs, 0))}</b>. HR's MIS takes the off out of TTL Days and the budget has only working days, so it is on neither side. The ₹ below is only of the people who came: the day + all their hours as OT × 2.</div>}
+        {only !== 'work' && woD.length > 0 && <div className="rounded-lg border px-3 py-2 text-fs-13" style={{ borderColor: '#BFDBFE', background: '#EFF6FF', color: '#1E3A5F' }} data-testid="why-wo"><b>Sunday off is not in these ₹.</b> {woD.map((d) => `${d.date.slice(8)}: ${i0(d.wo)} people`).join(' · ')} on weekly off — a day's pay of them would be <b>₹ {i0(woD.reduce((a, d) => a + d.woRs, 0))}</b>. HR's MIS takes a Sunday off out of TTL Days and the budget has only the days a department works, so it is on neither side. The ₹ below is only of the people who came: the day + all their hours as OT × 2.</div>}
         <Tbl testid="why-days" max={440} heads={[['Date'], ['Came', 1], ['OT people', 1], ['OT h', 1], ['Wages ₹', 1], ['OT ₹', 1], ['Budget ₹', 1], ['Over / under', 1], [''], ['Added up', 1]]}>{days.map((d) => (
           <tr key={d.date} className="cursor-pointer hover:bg-sky-50" style={{ background: d.work ? undefined : '#FEF3C7' }} onClick={() => setDay(d.date)}><td className={`${td} whitespace-nowrap font-bold`}>{dmy(d.date)} <span className="font-normal text-slate-500">{wd(d.date)}{d.work ? '' : ' · off'}{half(d.date) ? ' · not complete' : ''}</span></td><td className={num}>{f1(d.work ? d.p : d.paid)}</td><td className={num}>{d.otP || '—'}</td><td className={num}>{d.ot ? f1(d.ot) : '—'}</td><td className={num}>{i0(d.w)}</td><td className={num}>{i0(d.o)}</td><td className={`${num} text-slate-500`}>{i0(d.bud)}</td><td className={`${num} whitespace-nowrap font-extrabold`} style={{ color: col(d.v) }}>{rs(d.v)}</td><td className={td} style={{ width: 90 }}><span aria-hidden style={{ display: 'block', height: 8, borderRadius: 4, width: `${(Math.abs(d.v) / maxD) * 100}%`, background: d.v > 0 ? RED : GREEN }} /></td><td className={`${num} whitespace-nowrap`} style={{ color: col(d.cum) }}>{rs(d.cum)}</td></tr>))}</Tbl></>}
 
@@ -79,6 +80,6 @@ export default function BudgetWhy({ rows, start = null, persons, workDays, dates
       {tab === 'who' && <Tbl testid="why-people" max={470} heads={[['Name'], ...(row ? [] : [['Department']]), ['Cadre'], ['Days', 1], ['OT h', 1], ['of it Sunday', 1], ['Wages ₹', 1], ['OT ₹', 1], ['Total ₹', 1]]}>{X.people.slice(0, 600).map((x) => (
         <tr key={`${x.p.c}|${x.p.d}`} className="cursor-pointer hover:bg-sky-50" onClick={() => setWho(x.p)}><td className={`${td} font-bold`}>{x.p.n} <span className="font-normal text-slate-500">{x.p.c}</span></td>{!row && <td className={td}>{x.p.dn}</td>}<td className={td}>{x.p.k}</td><td className={num}>{f1(x.days)}</td><td className={`${num} font-bold`}>{f1(x.ot)}</td><td className={num}>{x.sunOt ? f1(x.sunOt) : '—'}</td><td className={num}>{i0(x.w)}</td><td className={`${num} font-bold`}>{i0(x.o)}</td><td className={num}>{i0(x.rs)}</td></tr>))}</Tbl>}
     </div></Popup>
-    {who && <PunchCard p={who} S={personSum(who, plan, workDays)} dates={dates} workSet={W} onClose={() => setWho(null)} />}
+    {who && <PunchCard p={who} S={personSum(who, plan, row?.days || workDays)} dates={dates} workSet={W} onClose={() => setWho(null)} />}
   </>);
 }

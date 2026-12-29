@@ -5968,5 +5968,17 @@
     "t": "Department dashboard: every department has a page like Maintenance — minutes lost because of it, day by day, reasons, hours, lines, rejection and rework, what to do now, CAPA with PDF, Excel; All departments side by side; a login with a department sees only its own"
    }
   ]
+ },
+ {
+  "id": "r704",
+  "at": "2026-12-29 10:30",
+  "rel": "r704",
+  "items": [
+   {
+    "k": "change",
+    "a": "Budget",
+    "t": "A department that runs all 7 days (Moulding Production and others whose weekly off goes round) has a budget for the Sundays too, and a person on weekly off is not absent; set in Budget plan → department → Weekly off"
+   }
+  ]
  }
 ]

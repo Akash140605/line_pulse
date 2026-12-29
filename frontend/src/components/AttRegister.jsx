@@ -12,7 +12,7 @@ import { hrRates, rulesPersons } from '../utils/shiftRules';
 import { monthLabel } from '../utils/budget';
 import { planFor } from './useBudgetAtt';
 import { serverToday } from '../utils/serverTime';
-import { autoPlace, STATUSES, ST_LABEL, ST_SHORT, mergeDays, setCell, packRegister, dayRegister, monthByDept, SHIFT_HRS } from '../utils/attRegister';
+import { autoPlace, STATUSES, ST_LABEL, ST_SHORT, mergeDays, setCell, packRegister, dayRegister, rotIds, monthByDept, SHIFT_HRS } from '../utils/attRegister';
 import { i0 as nf0, f1 as nf1, dmy } from '../utils/fmt';
 
 /**
@@ -131,10 +131,13 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
     m[d.id] = { q: c ? c.hc : (d.qty || []).reduce((a, v) => a + (Number(v) || 0), 0), ot: pd ? (pd.cols || []).reduce((a, x) => a + (Number(x.qty) || 0) * (Number(x.ot) || 0), 0) : null, rs: c ? c.wageDay + c.otDay : null }; } return m; }, [depts, plan]);
   const Z = { n: 0, pres: 0, abs: 0, off: 0, pay: 0, normal: 0, ot: 0, otP: 0, wage: 0, otRs: 0, total: 0 };
   const dayDepts = DR ? [...depts.map((d) => [d.id, DR.D.get(d.id) || Z]), ...[...DR.D.entries()].filter(([k]) => !depts.some((d) => d.id === k))] : [];
-  const PT = Object.values(planOf).reduce((a, p) => ({ q: a.q + p.q, ot: a.ot + (p.ot || 0), rs: a.rs + (p.rs || 0) }), { q: 0, ot: 0, rs: 0 });
-  const workDay = DR ? DR.T.pres >= 0.3 * PT.q : false;   // a Sunday / holiday has no plan
+  const PT0 = Object.values(planOf).reduce((a, p) => ({ q: a.q + p.q, ot: a.ot + (p.ot || 0), rs: a.rs + (p.rs || 0) }), { q: 0, ot: 0, rs: 0 });
+  const rot = useMemo(() => rotIds(persons, fullDays, people, depts.map((d) => (plan?.depts || []).find((x) => x.id === d.id) || d)), [persons, fullDays, people, depts, plan]);   // 29-12-2026: moulding … run on Sundays too
+  const plantDay = DR ? DR.T.pres >= 0.3 * PT0.q : false; const runs = (bd) => plantDay || (rot.has(bd) && (DR?.D.get(bd)?.pres || 0) > 0);
+  const PT = plantDay ? PT0 : Object.entries(planOf).filter(([bd]) => runs(bd)).reduce((a, [, p]) => ({ q: a.q + p.q, ot: a.ot + (p.ot || 0), rs: a.rs + (p.rs || 0) }), { q: 0, ot: 0, rs: 0 });
+  const workDay = PT.q > 0;   // a Sunday / holiday has no plan
   // 28-12-2026 (plant: "absent plan ke basis par aayega"): plan − present; on a day / department without a plan the sheet's own
-  const abOf = (bd, o) => (workDay && planOf[bd] ? planAbsent(planOf[bd].q, o.pres) : workDay ? o.abs : 0); const abT = dayDepts.reduce((a, [bd, o]) => a + abOf(bd, o), 0);
+  const abOf = (bd, o) => (!runs(bd) ? 0 : planOf[bd] ? planAbsent(planOf[bd].q - (rot.has(bd) ? o.off : 0), o.pres) : o.abs); const abT = dayDepts.reduce((a, [bd, o]) => a + abOf(bd, o), 0);
   const gap = (v) => (Math.abs(v) < 0.5 ? '0' : `${v > 0 ? '+' : '−'}${nf0(Math.abs(v))}`);
 
   const edit = (code, patch) => { setDraft(setCell(persons, code, date, patch, people)); if (!draft) { setWhy('edit'); setInfo(null); } };
@@ -321,18 +324,18 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
           </div>
           <div className="overflow-x-auto"><table className="w-full border-collapse text-fs-13" data-testid="ar-day-dept">
             <thead><tr>{[['Department', ''], ['Plan', 'People of the budget plan'], ['In list', 'People of the department in the people list'], ['On roll', 'Marked in the attendance sheet on this day'], ['Present', 'Came: P, half day, punch missing'], ['vs plan', 'Present − plan'], ['Absent', 'Plan − present (0 when the plan is full)'], ['Off', 'Weekly off'], ['Normal h', ''], ['OT h', ''], ['OT plan', ''], ['Wage ₹', ''], ['OT ₹', ''], ['Total ₹', ''], ['Budget ₹', 'Budget of one working day'], ['Over / under ₹', '']].map(([h, tip], i) => <th key={h} title={tip} className={`${th} ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
-            <tbody>{[...dayDepts, ['=', DR.T]].map(([bd, o]) => { const all1 = bd === '='; const p = all1 ? PT : planOf[bd]; const w = workDay && p; const dv = w ? o.pres - p.q : null; const dr = w && plan && !hf ? o.total - p.rs : null; const N = 'px-2 py-1.5 text-right font-mono'; return (
+            <tbody>{[...dayDepts, ['=', DR.T]].map(([bd, o]) => { const all1 = bd === '='; const p = all1 ? PT : planOf[bd]; const w = (all1 ? workDay : runs(bd)) && p; const dv = w ? o.pres - p.q : null; const dr = w && plan && !hf ? o.total - p.rs : null; const N = 'px-2 py-1.5 text-right font-mono'; return (
               <tr key={bd || '-'} onClick={() => !all1 && setFd(fd === (bd || '-') ? '' : (bd || '-'))} style={{ cursor: all1 ? 'default' : 'pointer', background: all1 ? '#E8EEF7' : fd === (bd || '-') ? '#EEF2FF' : undefined }} className={`border-b border-slate-100 ${all1 ? 'font-extrabold' : 'hover:bg-slate-50'} ${bd ? '' : 'text-red-700'}`}>
                 <td className="lp-nopill px-2 py-1.5 font-semibold">{all1 ? 'Total' : nm(bd)}</td>
                 <td className={N}>{w ? nf0(p.q) : '—'}</td><td className={`${N} text-slate-500`}>{all1 ? nf0(Object.values(inList).reduce((a, v) => a + v, 0)) : nf0(inList[bd])}</td><td className={N}>{nf0(o.n)}</td><td className={`${N} font-bold`} style={{ color: '#166534' }}>{nf0(o.pres)}</td>
                 <td className={`${N} font-bold`} style={{ color: dv == null || !dv ? '#64748B' : dv > 0 ? '#7C3AED' : '#B45309' }}>{dv == null ? '—' : gap(dv)}</td>
-                <td className={N} style={{ color: (all1 ? abT : abOf(bd, o)) ? '#991B1B' : '#94A3B8' }} title={`On the roll but not in: ${nf0(o.abs)}`} data-testid={all1 ? 'ar-abs-total' : `ar-abs-${bd}`}>{workDay ? nf0(all1 ? abT : abOf(bd, o)) : '—'}</td><td className={`${N} text-slate-500`}>{nf0(o.off)}</td><td className={N}>{nf1(o.normal)}</td>
+                <td className={N} style={{ color: (all1 ? abT : abOf(bd, o)) ? '#991B1B' : '#94A3B8' }} title={`On the roll but not in: ${nf0(o.abs)}`} data-testid={all1 ? 'ar-abs-total' : `ar-abs-${bd}`}>{(all1 ? workDay : runs(bd)) ? nf0(all1 ? abT : abOf(bd, o)) : '—'}</td><td className={`${N} text-slate-500`}>{nf0(o.off)}</td><td className={N}>{nf1(o.normal)}</td>
                 <td className={`${N} font-bold`} style={{ color: w && p.ot != null && o.ot > p.ot ? '#B91C1C' : undefined }}>{nf1(o.ot)}</td><td className={`${N} text-slate-500`}>{w && p.ot != null ? nf0(p.ot) : '—'}</td>
                 <td className={N}>{rs(o.wage)}</td><td className={N}>{rs(o.otRs)}</td><td className={`${N} font-extrabold`}>{rs(o.total)}</td><td className={`${N} text-slate-600`}>{w && plan ? rs(p.rs) : '—'}</td>
                 <td className={`${N} font-extrabold`} style={{ color: dr == null ? '#94A3B8' : dr > 0 ? '#B91C1C' : '#15803D' }}>{dr == null ? '—' : gap(dr)}</td>
               </tr>); })}
             </tbody>
-          </table><div className="mt-1 text-fs-11 text-slate-500">Plan = budget plan of a working day · On roll = marked in the sheet that day · Present = came (punch missing counts) · Absent = plan − present · a Sunday / holiday has no plan. Click a department to see its people below. Normal hours = paid day × {SHIFT_HRS} h (½ day ½, punch missing 1) · ₹ = {mis ? "as HR's MIS" : "the HR rate of the person's cadre (Shift & wage rules)"}.</div></div>
+          </table><div className="mt-1 text-fs-11 text-slate-500">Plan = budget plan of a working day · On roll = marked in the sheet that day · Present = came (punch missing counts) · Absent = plan − present · a Sunday / holiday has a plan only for the departments that run all 7 days (moulding …), where a person on weekly off is not absent. Click a department to see its people below. Normal hours = paid day × {SHIFT_HRS} h (½ day ½, punch missing 1) · ₹ = {mis ? "as HR's MIS" : "the HR rate of the person's cadre (Shift & wage rules)"}.</div></div>
         </section>
 
         <section className={card}>

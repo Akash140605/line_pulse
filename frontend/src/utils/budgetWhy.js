@@ -52,9 +52,9 @@ export function whyOf(depts, persons, workDays, dates) {
 }
 /** the whole plant: the reasons of every department added up, the days added up; where = the departments by difference */
 export function whyAll(rows, persons, workDays, dates) {
-  const L = rows.map((r) => ({ row: r, w: whyOf(r.depts, peopleOfRow(r, persons), workDays, dates) })); const sum = (f) => L.reduce((t, x) => t + f(x.w), 0);
+  const L = rows.map((r) => ({ row: r, w: whyOf(r.depts, peopleOfRow(r, persons), r.days || workDays, dates) })); const sum = (f) => L.reduce((t, x) => t + f(x.w), 0);
   const reasons = Object.keys(WHY).map((k) => ({ k, name: WHY[k][0], of: WHY[k][1], rs: sum((w) => w.reasons.find((r) => r.k === k).rs) })).sort((a, b) => Math.abs(b.rs) - Math.abs(a.rs)); let cum = 0;
-  const days = dates.map((date, i) => { const o = { date, work: L[0]?.w.days[i]?.work }; for (const k of ['p', 'paid', 'ot', 'w', 'o', 'otP', 'wo', 'woRs', 'bud', 'act', 'v']) o[k] = L.reduce((t, x) => t + x.w.days[i][k], 0); cum += o.v; return { ...o, cum }; });
+  const days = dates.map((date, i) => { const o = { date, work: workDays.includes(date) }; for (const k of ['p', 'paid', 'ot', 'w', 'o', 'otP', 'wo', 'woRs', 'bud', 'act', 'v']) o[k] = L.reduce((t, x) => t + x.w.days[i][k], 0); cum += o.v; return { ...o, cum }; });
   const q = {}; for (const k of ['pW', 'paidW', 'wW', 'wS', 'paidS', 'hW', 'hS', 'o', 'mb', 'hb', 'H', 'paid', 'planQ', 'planH', 'budW', 'budO', 'actW', 'avgP']) q[k] = sum((w) => w.q[k]);
   Object.assign(q, { wd: workDays.length, rb: q.mb ? q.budW / q.mb : 0, ob: q.hb ? q.budO / q.hb : 0, ra: q.paidW ? q.wW / q.paidW : 0, oa: q.H ? q.o / q.H : 0 });
   return { bud: sum((w) => w.bud), act: sum((w) => w.act), v: sum((w) => w.v), reasons, days, people: L.flatMap((x) => x.w.people).sort((a, b) => b.o - a.o), q, where: L.sort((a, b) => b.w.v - a.w.v) };

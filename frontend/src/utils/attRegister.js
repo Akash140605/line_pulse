@@ -8,7 +8,7 @@
  *   department  of the person on THAT day (a transfer with a date moves the cost from that day on)
  * A day sheet (the same muster, one or a few days) merges into the month; a month sheet replaces it.
  */
-import { catOf, deptsOfGroup } from './attendance';
+import { catOf, deptsOfGroup, rotGroups, isRot } from './attendance';
 import { plantDepts } from './deptPeople';
 
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -136,6 +136,12 @@ const zero = () => ({ n: 0, pres: 0, abs: 0, off: 0, pay: 0, normal: 0, ot: 0, o
 const addC = (o, c) => { o.n += 1; if (c.pay > 0) o.pres += 1; if (c.st === 'A-A') o.abs += 1; if (c.st === 'OFF') o.off += 1; o.pay += c.pay; o.normal += c.normal; o.ot += c.ot; if (c.ot > 0) o.otP += 1; o.wage += c.wage; o.otRs += c.otRs; o.total += c.total; return o; };
 
 /** a day: every person's row (on the rolls that day, or every list person with `all`) and the totals by department */
+/** 29-12-2026: the departments that run all 7 days (their weekly off goes round) — utils/attendance isRot, from the register's people */
+export function rotIds(persons, dates, master, depts) {
+  const groups = {};
+  for (const p of persons || []) for (const d of dates || []) { const st = up(p.x?.[d]?.[4]); if (!st) continue; const bd = deptOn((master || {})[p.c] || null, d) || p.bdx || ''; if (!bd) continue; const g = groups[bd] || (groups[bd] = { days: {} }), o = (g.days[d] || (g.days[d] = { x: { p: 0, off: 0 } })).x; o.p += payOf(st); if (st === 'OFF' || st === 'WO' || st === 'WOFF') o.off += 1; }
+  const f = rotGroups({ groups, dates: dates || [] }); return new Set((depts || []).filter((d) => isRot(d, f[d.id])).map((d) => d.id));
+}
 export function dayRegister(persons, date, master, rateFor, { all = false } = {}) {
   const rows = [];
   const seen = new Set();

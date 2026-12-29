@@ -91,7 +91,7 @@ export function AttPeople({ month, draftPersons, R, plan }) {
   // every person with their sums and their budget row
   const P = useMemo(() => (rows || []).map((p) => {
     const g = `${p.d} · ${p.s}`; const row = R.rows.find((r) => r.sheet.includes(g));
-    return { p, S: personSum(p, plan, R.workDays), row: row?.key || g, rowName: row?.name || g };
+    return { p, S: personSum(p, plan, row?.days || R.workDays), row: row?.key || g, rowName: row?.name || g };
   }), [rows, R, plan]);
   if (rows === null) return <div className="p-3 text-fs-13 text-slate-500">Reading the people of the sheet…</div>;
   if (!rows.length) return (

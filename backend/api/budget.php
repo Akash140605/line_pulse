@@ -466,6 +466,7 @@ if ($act === 'save') {
         $row = ['id' => preg_match('/^[A-Za-z0-9_-]{1,30}$/', (string)($d['id'] ?? '')) ? (string)$d['id'] : 'd' . count($depts), 'name' => $name, 'plant' => $t($d['plant'] ?? '', 30),
             'cols' => $cols, 'extra' => $num($d['extra'] ?? 0, -1e9), 'extraNote' => $t($d['extraNote'] ?? '', 80)];
         if (isset($d['days']) && $d['days'] !== '' && $d['days'] !== null) $row['days'] = $num($d['days'], 0, 31);
+        if (in_array($d['woff'] ?? '', ['rot', 'sun'], true)) $row['woff'] = $d['woff'];   // 29-12-2026: weekly off by rotation (runs 7 days) or on Sunday
         $depts[] = $row;
     }
     $acts = [];

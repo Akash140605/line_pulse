@@ -177,19 +177,19 @@ export default function BudgetDashPage() {
     const inB = rows.filter((r) => r.inBudget);
     const sum = (f, list = rows) => list.reduce((t, r) => t + f(r), 0);
     const wd = R.workDays.length;
-    const daily = R.daily.map((d) => { const o = rows.reduce((t, r) => { const b = r.byDay[d.date]; return b ? { p: t.p + b.p, ot: t.ot + b.ot, rs: t.rs + b.rs } : t; }, { p: 0, ot: 0, rs: 0 }); return { ...d, ...o, budget: d.work ? sum((r) => r.bDay, inB) : 0 }; });
+    const daily = R.daily.map((d) => { const o = rows.reduce((t, r) => { const b = r.byDay[d.date]; return b ? { p: t.p + b.p, ot: t.ot + b.ot, rs: t.rs + b.rs } : t; }, { p: 0, ot: 0, rs: 0 }); return { ...d, ...o, budget: sum((r) => (r.workSet.has(d.date) ? r.bDay : 0), inB) }; });
     const cats = {};
     for (const r of rows) for (const [c, o] of Object.entries(r.cats)) { const x = cats[c] || (cats[c] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0, wage: 0, otRs: 0 }); x.wage += o.wage; x.otRs += o.otRs; x.heads += o.heads; x.p += o.p; x.a += o.a; x.ot += o.ot; x.rs += o.rs; }
     const wp = sum((r) => r.wp || 0), wa = sum((r) => r.wa || 0);
     const actualIn = sum((r) => r.actual, inB), budget = sum((r) => r.budget, inB);
     return { daily, cats, wd, people: sum((r) => r.heads), actual: sum((r) => r.actual), actualIn, budget, variance: actualIn - budget, wage: sum((r) => r.a.wage), otRs: sum((r) => r.a.otRs),
-      ot: sum((r) => r.a.ot), otBudget: sum((r) => r.otBudget, inB), avgP: sum((r) => r.avgP), planHc: sum((r) => r.planHc, inB), absPct: inB.length ? (sum((r) => r.short.days, inB) / Math.max(1, sum((r) => r.planHc, inB) * wd)) * 100 : wp + wa ? (wa / (wp + wa)) * 100 : 0, absDays: inB.length ? sum((r) => r.short.days, inB) : wa };
+      ot: sum((r) => r.a.ot), otBudget: sum((r) => r.otBudget, inB), avgP: sum((r) => r.avgP), planHc: sum((r) => r.planHc, inB), absPct: inB.length ? (sum((r) => r.short.days, inB) / Math.max(1, sum((r) => r.planHc * r.days.length, inB))) * 100 : wp + wa ? (wa / (wp + wa)) * 100 : 0, absDays: inB.length ? sum((r) => r.short.days, inB) : wa };
   }, [R, rows]);
   // people of the picked rows (for the person Paretos and the top lists)
   const people = useMemo(() => {
     if (!R || !D.persons?.length) return [];
     const groups = new Set(rows.flatMap((r) => r.sheet));
-    return D.persons.filter((p) => groups.has(`${p.d} · ${p.s}`)).map((p) => ({ p, S: personSum(p, D.plan, R.workDays) }));
+    return D.persons.filter((p) => groups.has(`${p.d} · ${p.s}`)).map((p) => ({ p, S: personSum(p, D.plan, rows.find((r) => r.sheet.includes(`${p.d} · ${p.s}`))?.days || R.workDays) }));
   }, [R, rows, D.persons, D.plan]);
 
   const one = pick.length === 1 ? R?.rows.find((r) => r.key === pick[0]) : null;

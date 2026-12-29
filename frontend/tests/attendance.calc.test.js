@@ -43,6 +43,12 @@ describe('attendance sheet', () => {
     expect(R.workDays).toEqual(['2026-12-01', '2026-12-02']);
     expect(Math.round(R.t.budget)).toBe(Math.round(R.rows.reduce((s, r) => s + r.bDay, 0) * 2));
   });
+  it('leaves out who had already left: absent every day and gone before the sheet ends (29-12-2026)', () => {
+    const gone = row('5', 'OM', 'MOULDING', 'PRODUCTION', 'UNSKILLED', 'A-A', '0', '', ''); const ill = row('6', 'OM', 'APPLIANS', 'ASSEMBLY', 'UNSKILLED', 'A-A', '0', 'A-A', '0'); const worked = row('7', 'OM', 'APPLIANS', 'ASSEMBLY', 'UNSKILLED', 'P-P', '0', '', '');
+    const a = parseMuster([...rows, gone, ill, worked]);
+    expect(a.left).toEqual(['5']); expect(a.people).toBe(6); expect(a.persons.map((p) => p.c)).toEqual(['1', '2', '3', '4', '6', '7']);
+    expect(a.groups['MOULDING|PRODUCTION']).toBeUndefined(); expect(a.groups['APPLIANS|ASSEMBLY'].heads).toBe(4);
+  });
   it('not the sheet', () => { expect(() => parseMuster([['a', 'b']])).toThrow(); });
 });
 

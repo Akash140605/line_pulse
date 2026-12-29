@@ -73,7 +73,15 @@ export function parseMuster(rows) {
   }
   if (!people) throw new Error('No person found under the heading');
   const ds = [...dates].sort();
-  return { month: ds.length ? ds[ds.length - 1].slice(0, 7) : null, from: ds[0] || null, to: ds[ds.length - 1] || null, dates: ds, people, groups, persons };
+  // 29-12-2026: HR's sheet of the full month also brings the people who had already left: absent on every day, and their days stop before the
+  // sheet does. They cost nothing and are nobody's people, so they are not kept (they stood as "Not placed" in the budget)
+  const left = persons.filter((p) => { const d = Object.keys(p.x).sort(); return d.length && d[d.length - 1] < ds[ds.length - 1] && d.every((x) => p.x[x][4] === 'A-A'); });
+  for (const p of left) {
+    const k = `${p.d}|${p.s}`, g = groups[k]; people -= 1; g.heads -= 1; g.cats[p.cat] -= 1; if (!g.cats[p.cat]) delete g.cats[p.cat];
+    for (const d of Object.keys(p.x)) g.days[d][p.cat].a -= 1; if (!g.heads) delete groups[k];
+  }
+  if (left.length) persons.splice(0, persons.length, ...persons.filter((p) => !left.includes(p)));
+  return { left: left.map((p) => p.c), month: ds.length ? ds[ds.length - 1].slice(0, 7) : null, from: ds[0] || null, to: ds[ds.length - 1] || null, dates: ds, people, groups, persons };
 }
 
 /**

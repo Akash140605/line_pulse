@@ -158,7 +158,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
       const base = m === month ? (saved || []) : await load(m);
       if (m !== month) { setMonth(m); setSaved(base); }
       if (kindRef.current === 'month') {
-        setDraft(a.persons); setInfo({ kind: 'month', file: f.name, people: a.persons.length, days: a.dates, was: base.length });
+        setDraft(a.persons); setInfo({ kind: 'month', file: f.name, people: a.persons.length, days: a.dates, was: base.length, left: a.left.length });
       } else {
         const r = mergeDays(base, a.persons, m);
         setDraft(r.persons); setInfo({ kind: 'day', file: f.name, people: a.persons.length, days: r.days, added: r.added, changed: r.changed, same: r.same });
@@ -236,7 +236,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
       {draft && (
         <div className="sticky flex flex-wrap items-center gap-2 rounded-lg border-2 px-3 py-2" style={{ bottom: 44, zIndex: 30, borderColor: NAVY, background: '#EEF2FF' }} data-testid="ar-savebar">
           <div className="mr-auto text-fs-13" style={{ color: NAVY }}>
-            {info?.kind === 'month' && <><b>Month sheet {info.file}</b> — {info.people} people, {dmy(info.days[0])} to {dmy(info.days[info.days.length - 1])}. It <b>replaces</b> the month kept now ({info.was} people).</>}
+            {info?.kind === 'month' && <><b>Month sheet {info.file}</b> — {info.people} people, {dmy(info.days[0])} to {dmy(info.days[info.days.length - 1])}. It <b>replaces</b> the month kept now ({info.was} people).{info.left ? ` ${info.left} people who had left and never came this month are not taken.` : ''}</>}
             {info?.kind === 'day' && <><b>Day sheet {info.file}</b> — {info.days.map((d) => dmy(d).slice(0, 5)).join(', ')} · {info.people} people · {info.added} new · {info.changed} days changed · other days stay as they are.</>}
             {!info && <><b>{nEdits} cell{nEdits === 1 ? '' : 's'} corrected</b> — not saved yet.</>}
           </div>

@@ -134,7 +134,8 @@ function ccm_cmps(array $d): array
 {
     $l = array_values(array_filter((array)($d['list'] ?? []), fn($c) => is_array($c) && empty($c['del'])));
     usort($l, fn($a, $b) => strcmp((string)($b['upd'] ?? ''), (string)($a['upd'] ?? '')));
-    return array_map(function ($c) { unset($c['rows']); return $c; }, $l);
+    // 29-12-2026: oa / ca = everything filled on a side (g), also of the comparisons kept before
+    return array_map(function ($c) { $oa = 0.0; $ca = 0.0; foreach ((array)($c['rows'] ?? []) as $r) { $oa += (float)($r['ow'] ?? 0) * (float)($r['oq'] ?? 0); $ca += (float)($r['cw'] ?? 0) * (float)($r['cq'] ?? 0); } $c['sum'] = (array)($c['sum'] ?? []) + ['parts' => 0, 'n' => 0]; $c['sum']['oa'] = round($oa, 1); $c['sum']['ca'] = round($ca, 1); unset($c['rows']); return $c; }, $l);
 }
 
 /** the live currency rates (₹ for 1 unit), from open.er-api.com, kept an hour in store 'ccm_fx' → array | null */

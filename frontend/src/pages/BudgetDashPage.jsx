@@ -182,7 +182,8 @@ export default function BudgetDashPage() {
     for (const r of rows) for (const [c, o] of Object.entries(r.cats)) { const x = cats[c] || (cats[c] = { heads: 0, p: 0, a: 0, ot: 0, rs: 0, wage: 0, otRs: 0 }); x.wage += o.wage; x.otRs += o.otRs; x.heads += o.heads; x.p += o.p; x.a += o.a; x.ot += o.ot; x.rs += o.rs; }
     const wp = sum((r) => r.wp || 0), wa = sum((r) => r.wa || 0);
     const actualIn = sum((r) => r.actual, inB), budget = sum((r) => r.budget, inB);
-    return { daily, cats, wd, people: sum((r) => r.heads), actual: sum((r) => r.actual), actualIn, budget, variance: actualIn - budget, wage: sum((r) => r.a.wage), otRs: sum((r) => r.a.otRs),
+    const sun = inB.filter((r) => r.rot).length, dn = Math.max(0, ...inB.map((r) => r.days.length));   // departments that run all 7 days
+    return { daily, cats, wd, sun, dn, people: sum((r) => r.heads), actual: sum((r) => r.actual), actualIn, budget, variance: actualIn - budget, wage: sum((r) => r.a.wage), otRs: sum((r) => r.a.otRs),
       ot: sum((r) => r.a.ot), otBudget: sum((r) => r.otBudget, inB), avgP: sum((r) => r.avgP), planHc: sum((r) => r.planHc, inB), absPct: inB.length ? (sum((r) => r.short.days, inB) / Math.max(1, sum((r) => r.planHc * r.days.length, inB))) * 100 : wp + wa ? (wa / (wp + wa)) * 100 : 0, absDays: inB.length ? sum((r) => r.short.days, inB) : wa };
   }, [R, rows]);
   // people of the picked rows (for the person Paretos and the top lists)
@@ -217,7 +218,7 @@ export default function BudgetDashPage() {
       </section>
 
       <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 175px), 1fr))' }}>
-        <Tile label={`Budget · ${S.wd} days`} value={lakh(S.budget)} sub={pick.length ? `${pick.length} department${pick.length > 1 ? 's' : ''}` : 'all departments'} />
+        <Tile label={`Budget · ${S.dn || S.wd} days`} value={lakh(S.budget)} sub={S.sun && S.dn > S.wd ? (rows.filter((r) => r.inBudget).length > S.sun ? `${S.sun} departments ${S.dn} days, the others ${S.wd}` : 'runs on Sundays too') : pick.length ? `${pick.length} department${pick.length > 1 ? 's' : ''}` : 'all departments'} />
         <Tile label="Actual" value={lakh(S.actualIn)} sub={`wages ${lakh(S.wage)} · OT ${lakh(S.otRs)}`} color={over ? RED : GREEN} />
         <Tile label={over ? 'Over budget' : 'Under budget'} value={`${sign(S.variance)}${lakh(Math.abs(S.variance))}`} sub={`${(used * 100).toFixed(1)}% of the budget used`} color={over ? RED : GREEN} bar={<Bar v={Math.min(used, 1.5)} max={1.5} color={over ? RED : GREEN} h={6} />} />
         <Tile label="Present a day / plan" value={`${f1(S.avgP)} / ${i0(S.planHc)}`} sub={`${i0(S.people)} people in the sheet`} color={S.avgP > S.planHc ? RED : NAVY} />
@@ -227,7 +228,7 @@ export default function BudgetDashPage() {
 
       <div className="flex flex-wrap gap-3">
         <section className={`${card} min-w-0`} style={{ flex: '1 1 100%' }}>
-          <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-0.5"><b className="text-fs-14" style={{ color: NAVY }}>Day by day</b><span className="text-fs-11 text-slate-500"><b style={{ color: GREEN }}>■</b> within · <b style={{ color: RED }}>■</b> over the day's budget · <b style={{ color: '#CBD5E1' }}>■</b> Sunday / holiday · <span style={{ color: NAVY, fontWeight: 700 }}>– – budget a working day</span></span></div>
+          <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-0.5"><b className="text-fs-14" style={{ color: NAVY }}>Day by day</b><span className="text-fs-11 text-slate-500"><b style={{ color: GREEN }}>■</b> within · <b style={{ color: RED }}>■</b> over the day's budget{S.daily.some((d) => !(d.budget > 0)) ? <> · <b style={{ color: '#CBD5E1' }}>■</b> no budget on this day</> : null} · <b style={{ color: NAVY }}>– – budget of the day</b>{S.sun ? ` · a Sunday has the budget of the ${S.sun} department${S.sun > 1 ? 's' : ''} that run${S.sun > 1 ? '' : 's'} all 7 days` : ''}</span></div>
           <DayChart daily={S.daily} />
         </section>
         <section className={`${card} min-w-0`} style={{ flex: '1 1 100%' }}>

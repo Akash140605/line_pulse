@@ -43,7 +43,7 @@ function Kpi({ label, value, of, sub, color = NAVY, bar = null }) {
   );
 }
 
-/** day by day: actual ₹ bars (green within, red over the day's budget), the budget of a working day as a dashed line */
+/** day by day: actual ₹ bars (green within, red over the day's budget), the budget of every day as a dashed line. 29-12-2026 (plant: "Sunday ko alag se kyu aa raha hai"): a Sunday is a day like the others, against the budget of the departments that run on it; grey only without any budget */
 export function DayChart({ daily, height = 300 }) {
   const [ref, bw0] = useBoxWidth(900);
   const n = daily.length || 1;
@@ -54,25 +54,23 @@ export function DayChart({ daily, height = 300 }) {
   const step = (W - P.l - P.r) / n, bw = Math.min(38, step * 0.66);
   const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => k * max);
-  const bud = daily.filter((d) => d.work).map((d) => d.budget);
-  const bLine = bud.length ? bud[0] : 0;
   const fs = step >= 34 ? 12 : step >= 26 ? 11 : 10;
   return (
     <div ref={ref} style={{ width: '100%', overflowX: W > bw0 ? 'auto' : 'hidden' }}>
       <svg width={W} height={H} style={{ display: 'block' }} role="img" aria-label="Actual rupees a day against the budget of a working day">
         {ticks.map((v) => <g key={v}><line x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} stroke="#EEF2F7" /><text x={P.l - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="#64748B">{i0(v)}</text></g>)}
         <text x={P.l} y={14} fontSize="12" fontWeight="700" fill="#64748B">₹</text>
-        {bLine > 0 && <line x1={P.l} x2={W - P.r} y1={y(bLine)} y2={y(bLine)} stroke={NAVY} strokeWidth="2" strokeDasharray="6 4" opacity="0.85" />}
         {daily.map((d, i) => {
           const x = P.l + i * step + (step - bw) / 2;
-          const over = d.work && d.rs > d.budget;
+          const has = d.budget > 0, over = has && d.rs > d.budget;
           return (
             <g key={d.date}>
-              <title>{`${dmy(d.date)} ${wd(d.date)} · actual ₹ ${i0(d.rs)}${d.work ? ` · budget ₹ ${i0(d.budget)}` : d.budget > 0 ? ` · plant off, budget of the 7-day departments ₹ ${i0(d.budget)}` : ' · not a working day'} · ${i0(d.p)} present · ${i0(d.ot)} OT h`}</title>
-              <rect x={x} y={y(d.rs)} width={bw} height={Math.max(0, H - P.b - y(d.rs))} rx="4" fill={!d.work ? '#CBD5E1' : over ? RED : GREEN} />
+              <title>{`${dmy(d.date)} ${wd(d.date)} · actual ₹ ${i0(d.rs)}${has ? ` · budget ₹ ${i0(d.budget)}${d.work ? '' : ' (the departments that run 7 days)'}` : ' · no budget on this day'} · ${i0(d.p)} present · ${i0(d.ot)} OT h`}</title>
+              <rect x={x} y={y(d.rs)} width={bw} height={Math.max(0, H - P.b - y(d.rs))} rx="4" fill={!has ? '#CBD5E1' : over ? RED : GREEN} />
               {d.rs > 0 && <text transform={flat ? `translate(${x + bw / 2},${y(d.rs) - 6})` : `translate(${x + bw / 2 + 4},${y(d.rs) - 6}) rotate(-90)`} textAnchor={flat ? 'middle' : 'start'} fontSize={fs + 1} fontWeight="800" stroke="#fff" strokeWidth="4" paintOrder="stroke" fill={over ? RED : '#1F2937'}>{i0(d.rs)}</text>}
-              <text x={x + bw / 2} y={H - P.b + 16} textAnchor="middle" fontSize={fs + 1} fontWeight="800" fill={d.work ? '#1F2937' : '#94A3B8'}>{d.date.slice(8, 10)}</text>
-              <text x={x + bw / 2} y={H - P.b + 30} textAnchor="middle" fontSize={fs - 1} fill={d.work ? '#64748B' : '#94A3B8'}>{wd(d.date)}</text>
+              <text x={x + bw / 2} y={H - P.b + 16} textAnchor="middle" fontSize={fs + 1} fontWeight="800" fill={has ? '#1F2937' : '#94A3B8'}>{d.date.slice(8, 10)}</text>
+              <text x={x + bw / 2} y={H - P.b + 30} textAnchor="middle" fontSize={fs - 1} fill={has ? '#64748B' : '#94A3B8'}>{wd(d.date)}</text>
+              {has && <line x1={P.l + i * step + 1} x2={P.l + (i + 1) * step - 1} y1={y(d.budget)} y2={y(d.budget)} stroke={NAVY} strokeWidth="2" strokeDasharray="6 4" opacity="0.85" />}
             </g>
           );
         })}
@@ -261,8 +259,8 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
             <div className="mb-1 flex flex-wrap items-center gap-2">
               <b className="text-fs-14" style={{ color: NAVY }}>Day by day</b>
               <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-fs-11 text-slate-500">
-                <span>actual ₹ a day</span><span><b style={{ color: GREEN }}>■</b> within budget</span><span><b style={{ color: RED }}>■</b> over</span><span><b style={{ color: '#CBD5E1' }}>■</b> Sunday / holiday (OT only)</span>
-                {R.daily.find((d) => d.work) && <span style={{ color: NAVY, fontWeight: 700 }}>– – budget ₹ {i0(R.daily.find((d) => d.work).budget)} / working day</span>}
+                <span>actual ₹ a day</span><span><b style={{ color: GREEN }}>■</b> within budget</span><span><b style={{ color: RED }}>■</b> over</span>{R.daily.some((d) => !(d.budget > 0)) && <span><b style={{ color: '#CBD5E1' }}>■</b> no budget on this day</span>}
+                {R.daily.find((d) => d.work) && <span style={{ color: NAVY, fontWeight: 700 }}>– – budget of the day: ₹ {i0(R.daily.find((d) => d.work).budget)}{(() => { const x = R.daily.find((d) => !d.work && d.budget > 0); return x ? `, on a Sunday ₹ ${i0(x.budget)}` : ''; })()}</span>}
               </span>
             </div>
             <DayChart daily={R.daily} />

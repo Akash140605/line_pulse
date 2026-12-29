@@ -65,5 +65,10 @@ describe('CCM: priority and strategy of the SAP alternates (28-12-2026)', () => 
     const d = doc(); expect(useAlt(d, 'm3')).toBe(1); const b = Object.fromEntries(d.parts.map((p) => [p.id, p])); expect([b.m3.pri, b.m1.pri, b.m2.pri]).toEqual([1, 2, 3]); expect(d.boms.a.rows[0]).toEqual({ part: 'm3', qty: 1 }); expect([b.m3.cWt, b.m1.cWt, b.m3.use, b.m1.use]).toEqual([9, 0, 100, 0]); expect(b.m3.specs[0].c).toBe('2'); expect(useAlt(d, 's')).toBe(0);
   });
   it('a code that starts with 3 is outsourced, with I at its end still imported', () => { expect(SRC.loc).toBe('Outsource'); expect(['3DXINL09BAST9001', '300LBLBCPLAIN001', '3DXCTB096565BU01'].map((code) => srcOf({ kind: 'mould', code }))).toEqual(['loc', 'loc', 'loc']); expect(srcOf({ code: '3KGMTRDL045W0001I' })).toBe('imp'); expect(srcOf({ code: '3DXINL09BAST9001', src: 'in' })).toBe('in'); expect(['Outsource', 'out-sourced', 'outsourcing', 'Local'].map(srcIn)).toEqual(['loc', 'loc', 'loc', 'loc']); });
+  it('what is filled on one side shows, the difference waits for both (29-12-2026)', () => {
+    const r = (id, grp, om, ow, cw = 0) => ({ id, code: id, name: id, grp, kind: 'mould', om, cm: '', ow, oq: 2, cw, cq: 2, os: 'in', of: '', cs: '', cf: '', ospec: '', cspec: '', specs: [] });
+    const S = cmpSummary([r('A', 'Plastic parts', 'PP', 100), r('B', 'Plastic parts', '', 50), r('C', 'Motors', '', 0)]); expect(S.t).toMatchObject({ oa: 300, on: 2, ca: 0, cn: 0, n: 0, d: null, parts: 3 }); expect(S.mats.map((m) => [m.k, m.oa, m.d])).toEqual([['PP', 200, null], ['Not written', 100, null]]); expect(S.noMat.map((x) => x.id)).toEqual(['B']); expect(S.heavy.map((x) => [x.id, x.w])).toEqual([['A', 200], ['B', 100]]); expect(S.srcs[0]).toMatchObject({ on: 3, o: 300 });
+    const X = cmpSummary([r('A', 'Plastic parts', 'PP', 100, 90), r('B', 'Plastic parts', 'PP', 50)]); expect(X.t).toMatchObject({ oa: 300, ca: 180, n: 1, o: 200, c: 180, d: 20 });
+  });
   it('a code ending in I is imported', () => { expect(srcOf(doc().parts[0])).toBe('imp'); expect(srcOf({ kind: 'mould', code: '2DXTUB091363WH01I' })).toBe('imp'); });
 });

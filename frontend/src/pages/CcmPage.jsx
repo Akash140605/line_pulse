@@ -135,7 +135,7 @@ export default function CcmPage() {
 
       {keep && <CcmSaveCmp rows={rowsNow()} cmp={D.cmp} onClose={() => setKeep(false)} onSaved={keptCmp} />}
       {tab === '3d' && <Suspense fallback={<div className="p-6 text-center text-fs-14 text-slate-500">Building the machine …</div>}><Ccm3D D={D} R={B} partsById={partsById} matName={matName} models={models} our={D.cmp?.our || 'Dixon'} comp={D.cmp?.comp || 'Competitor'} edit={edit} goParts={(p) => { setFind(p.code || p.name); setTab('parts'); }} /></Suspense>}
-      {tab === 'sum' && <CcmSummary rows={rowsNow()} our={D.cmp?.our || 'Dixon'} comp={D.cmp?.comp || 'Competitor'} title={D.cmp?.name || ''} onSave={() => setKeep(true)} />}
+      {tab === 'sum' && <CcmSummary rows={rowsNow()} our={D.cmp?.our || 'Dixon'} comp={D.cmp?.comp || 'Competitor'} title={D.cmp?.name || ''} onSave={() => setKeep(true)} onFill={() => { try { localStorage.setItem('ems.ccm.side', 'c'); } catch { /* storage blocked */ } setTab('parts'); }} />}
       {tab === 'saved' && <CcmSaved cur={D.cmp?.id || ''} onCount={setNSaved} onEdit={editCmp} />}
       {tab === 'rates' && cost && <RatesTab D={D} A={A} aName={vName(aId)} edit={edit} vers={vers} delVersion={delVersion} live0={doc?.fxLive || null} setMsg={setMsg} />}
       {tab === 'parts' && !cost && <CcmCompare D={D} R={B} edit={edit} partsById={partsById} matName={matName} used={used} uid={uid} put={(x) => setDraft(x)} setMsg={setMsg} openImport={() => setImp({ model: '' })} models={models} onKeep={() => setKeep(true)} onNew={newCmp} find={find} onFind={setFind} />}

@@ -5980,5 +5980,27 @@
     "t": "A department that runs all 7 days (Moulding Production and others whose weekly off goes round) has a budget for the Sundays too, and a person on weekly off is not absent; set in Budget plan → department → Weekly off"
    }
   ]
+ },
+ {
+  "id": "r705",
+  "at": "2026-12-29 10:50",
+  "rel": "r705",
+  "items": [
+   {
+    "k": "fix",
+    "a": "CCM",
+    "t": "Summary shows every weight that is filled, also when the competitor is still empty: weight and filled parts of each commodity, plastic by material, in-house / outsource / import, the heaviest parts; the difference stays only of parts with both weights"
+   },
+   {
+    "k": "change",
+    "a": "CCM",
+    "t": "Parts: a clean top with the weight of both sides, how many parts are filled and the difference; a total row under the table; Saved comparisons show the filled weights"
+   },
+   {
+    "k": "fix",
+    "a": "Budget",
+    "t": "Day by day: a Sunday is green or red like every day, against its own budget (the departments that run all 7 days); the dashed line shows the budget of each day"
+   }
+  ]
  }
 ]

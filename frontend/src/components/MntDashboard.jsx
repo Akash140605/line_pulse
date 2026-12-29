@@ -21,28 +21,28 @@ const link = 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-fs-
 const Head = ({ children, sub, to, label }) => <div className="mb-2 flex items-baseline gap-2"><b className="text-fs-15" style={{ color: NAVY }}>{children}</b>{sub && <span className="min-w-0 truncate text-fs-12 text-slate-500">{sub}</span>}{to && <button type="button" onClick={() => open(to)} className={`${link} ml-auto`} style={{ color: '#1D4ED8' }}>{label} <ArrowRight size={13} aria-hidden /></button>}</div>;
 
 /** one figure of the health strip */
-function Health({ icon: I, name, value, unit, note, state, to, testid }) {
+export function Health({ icon: I, name, value, unit, note, state, to, testid }) {
   const c = state === 'bad' ? RED : state === 'good' ? GREEN : state === 'warn' ? AMBER : NAVY;
   return (
-    <button type="button" onClick={() => open(to)} data-testid={testid} className="flex min-w-0 items-center gap-3 px-3 py-3 text-left hover:bg-sky-50" style={{ borderLeft: `4px solid ${c}` }}>
+    <button type="button" onClick={() => (typeof to === 'function' ? to() : open(to))} data-testid={testid} className="flex min-w-0 items-center gap-3 px-3 py-3 text-left hover:bg-sky-50" style={{ borderLeft: `4px solid ${c}` }}>
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg" style={{ background: `${c}14`, color: c }}><I size={20} aria-hidden /></span>
       <span className="min-w-0"><span className="block truncate text-fs-13 font-bold text-slate-600">{name}</span><b className="block whitespace-nowrap font-mono text-fs-24 leading-tight" style={{ color: c }}>{value}{unit && <span className="ml-1 text-fs-14">{unit}</span>}</b><span className="block text-fs-12 leading-tight text-slate-500">{note}</span></span>
     </button>);
 }
 
 /** downtime minutes of every day, a colour a line; the day pointed at is told in words above */
-function Trend({ days, ids }) {
+export function Trend({ days, ids, onDay = () => open('mntbd'), none = 'no breakdown' }) {
   const [at, setAt] = useState(null); const max = Math.max(10, ...days.map((d) => d.min)); const d0 = at != null ? days[at] : null; const step = max > 60 ? 30 : max > 20 ? 10 : 5, top = Math.ceil(max / step) * step;
   return (
     <div data-testid="md-trend">
       <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-fs-12 text-slate-600">{ids.map((l) => <span key={l} className="inline-flex items-center gap-1.5 font-semibold"><i aria-hidden style={{ width: 10, height: 10, borderRadius: 3, background: lc(l) }} />Line {l}</span>)}
-        <span className="ml-auto" style={{ minHeight: 18 }}>{d0 ? <><b>{dm(d0.date)} {wd(d0.date)}</b>: {d0.min ? ids.filter((l) => d0.lines[l]?.min).map((l) => `Line ${l} ${nf(d0.lines[l].min)} min`).join(' · ') : 'no breakdown'} · {pc(d0.pct, 2)} of the running time</> : 'point at a day'}</span></div>
+        <span className="ml-auto" style={{ minHeight: 18 }}>{d0 ? <><b>{dm(d0.date)} {wd(d0.date)}</b>: {d0.min ? ids.filter((l) => d0.lines[l]?.min).map((l) => `Line ${l} ${nf(d0.lines[l].min)} min`).join(' · ') : none} · {pc(d0.pct, 2)} of the running time</> : 'point at a day'}</span></div>
       <div className="flex" style={{ height: 190 }}>
         <div className="relative shrink-0 text-fs-11 text-slate-500" style={{ width: 30 }}>{[0, 0.5, 1].map((f) => <span key={f} className="absolute right-1.5 font-mono" style={{ bottom: `calc(${f * 100}% - 7px)` }}>{nf(top * f)}</span>)}</div>
         <div className="relative flex min-w-0 flex-1 items-end gap-[3px]" style={{ borderBottom: '1px solid #94A3B8' }} onMouseLeave={() => setAt(null)}>
           {[0.5, 1].map((f) => <span key={f} aria-hidden className="absolute left-0 right-0" style={{ bottom: `${f * 100}%`, borderTop: '1px solid #E2E8F0' }} />)}
           {days.map((d, i) => (
-            <button key={d.date} type="button" onMouseEnter={() => setAt(i)} onFocus={() => setAt(i)} onClick={() => open('mntbd')} aria-label={`${dm(d.date)}: ${nf(d.min)} min`} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end" style={{ background: at === i ? '#EFF6FF' : undefined }}>
+            <button key={d.date} type="button" onMouseEnter={() => setAt(i)} onFocus={() => setAt(i)} onClick={() => onDay(d.date)} aria-label={`${dm(d.date)}: ${nf(d.min)} min`} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end" style={{ background: at === i ? '#EFF6FF' : undefined }}>
               {d.min > 0 && <span className="font-mono text-fs-11 font-bold text-slate-700">{nf(d.min)}</span>}
               {ids.filter((l) => d.lines[l]?.min).map((l, k) => <span key={l} aria-hidden style={{ width: '72%', maxWidth: 26, height: `${(d.lines[l].min / top) * 88}%`, minHeight: 3, marginTop: k ? 2 : 0, background: lc(l), borderRadius: k ? 0 : '4px 4px 0 0' }} />)}
             </button>))}
@@ -52,7 +52,7 @@ function Trend({ days, ids }) {
     </div>);
 }
 /** bars with a name, a figure and what is behind it */
-function Bars({ rows, color = '#1F4E8C', empty }) {
+export function Bars({ rows, color = '#1F4E8C', empty }) {
   const max = Math.max(1, ...rows.map((r) => r.v)); if (!rows.length) return <p className="py-3 text-fs-13 text-slate-500">{empty}</p>;
   return <div className="flex flex-col gap-2">{rows.map((r) => <div key={r.name} title={r.tip || ''}><div className="flex items-baseline gap-2 text-fs-13"><span className="lp-nopill min-w-0 flex-1 truncate font-semibold text-slate-800">{r.name}</span><b className="whitespace-nowrap font-mono">{r.t}</b><span className="lp-nopill whitespace-nowrap text-fs-12 text-slate-500" style={{ minWidth: 64, textAlign: 'right' }}>{r.sub}</span></div><span aria-hidden className="mt-1 block" style={{ height: 8, background: '#EEF2F7', borderRadius: 4 }}><span style={{ display: 'block', height: 8, width: `${Math.max(1.5, (r.v / max) * 100)}%`, background: r.c || color, borderRadius: 4 }} /></span></div>)}</div>;
 }

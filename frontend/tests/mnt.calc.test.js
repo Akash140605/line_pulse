@@ -21,7 +21,7 @@ describe('the maintenance pages (28-12-2026)', () => {
   it('the menu: its own folder after KPI, also in folders saved before; not made twice', () => {
     const old = FOLDER_DEFAULT.filter((f) => !['Maintenance', 'SAP'].includes(f.name)).map((f) => (f.name === 'KPI' ? { ...f, ids: ['kpiall', 'maint', 'mntsys', 'kpimnt'] } : f.name === 'Admin' ? { ...f, ids: ['mntsap', ...f.ids] } : f));
     const n = normalizeFolders(old, 3), k = n.findIndex((f) => f.name === 'KPI');
-    expect(n[k + 1]).toEqual({ name: 'Maintenance', ids: [...MNT_ORDER, 'mntsys'] }); expect(n[k].ids.includes('maint')).toBe(false); expect(n[k + 2]).toEqual({ name: 'SAP', ids: ['mntsap'] }); expect(n.find((f) => f.name === 'Admin').ids.includes('mntsap')).toBe(false); expect(n.length).toBe(17);
+    expect(n[k + 1]).toEqual({ name: 'Maintenance', ids: [...MNT_ORDER, 'mntsys'] }); expect(n[k].ids.includes('maint')).toBe(false); expect(n[k + 2]).toEqual({ name: 'SAP', ids: ['mntsap'] }); expect(n.find((f) => f.name === 'Admin').ids.includes('mntsap')).toBe(false); expect(n[k + 3]).toEqual({ name: 'Departments', ids: ['dept'] }); expect(n.length).toBe(18);
     expect(normalizeFolders(n, 3)).toEqual(n);
   });
   it('a login ticked Maintenance: all its pages and nothing else', () => {

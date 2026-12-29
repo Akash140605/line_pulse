@@ -5956,5 +5956,17 @@
     "t": "3D machine looks real: soft edges, light and shadow, dial marks, corrugated drain pipe, labels in their place; the names stand on the machine (click = details); Cut open, Run, Take apart in one click and Full screen"
    }
   ]
+ },
+ {
+  "id": "r703",
+  "at": "2026-12-29 10:40",
+  "rel": "r703",
+  "items": [
+   {
+    "k": "new",
+    "a": "Departments",
+    "t": "Department dashboard: every department has a page like Maintenance — minutes lost because of it, day by day, reasons, hours, lines, rejection and rework, what to do now, CAPA with PDF, Excel; All departments side by side; a login with a department sees only its own"
+   }
+  ]
  }
 ]

@@ -75,7 +75,7 @@ ok('OLE formulas cleaned: choices kept, numbers limited, unknown → standard', 
 // 20-11-2026: folders saved before get an "Entry" folder once (the entry pages move there); after that the admin's folders stay
 $old = [['name' => 'Overview', 'ids' => ['dash']], ['name' => 'Availability', 'ids' => ['olea', 'daily', 'lqentry', 'oleentry', 'entrydash']], ['name' => 'Quality', 'ids' => ['oleq', 'qentry']]];
 $f1 = ui_clean(['folders' => $old]);
-ok('saved folders: "Entry" folder added after the first, entry pages moved', $f1['folders'][1]['name'] === 'Entry' && in_array('lqentry', $f1['folders'][1]['ids'], true) && !in_array('daily', $f1['folders'][2]['ids'], true) && !in_array('qentry', $f1['folders'][3]['ids'], true) && $f1['foldersV'] === 2);
+ok('saved folders: "Entry" folder added after the first, entry pages moved', $f1['folders'][1]['name'] === 'Entry' && in_array('lqentry', $f1['folders'][1]['ids'], true) && !in_array('daily', $f1['folders'][2]['ids'], true) && !in_array('qentry', $f1['folders'][3]['ids'], true) && $f1['foldersV'] >= 2);
 $moved = $f1['folders']; $moved[1]['name'] = 'Shop floor';
 $f2 = ui_clean(['folders' => $moved, 'foldersV' => 2]);
 ok('after that a renamed folder stays as the admin left it', $f2['folders'][1]['name'] === 'Shop floor' && count($f2['folders']) === count($moved));

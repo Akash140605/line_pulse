@@ -58,6 +58,10 @@ describe('SAWM KPI report', () => {
   it('no M/P in the morning entry → no UPPH', () => {
     expect(make({ setups: {} })[0].lines[1].mp).toBeNull();
   });
+  it('no M/P that day: no average over nothing in the total row (30-12-2026: #DIV/0! in Excel)', () => {
+    const f = (o) => (new TextDecoder().decode(buildKpiXlsx(make(o))).match(/<f>AVERAGEIF\([FGHI]3:/g) || []).map((x) => x.slice(-3, -2)).sort().join('');
+    expect(f({})).toBe('FGHI'); expect(f({ setups: {} })).toBe('FG');
+  });
   it('workbook: zip with Summary, FTY & RTY and one sheet per day; plant file name', () => {
     const bytes = buildKpiXlsx(make());
     expect(bytes[0]).toBe(0x50); expect(bytes[1]).toBe(0x4b);

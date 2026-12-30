@@ -6043,5 +6043,22 @@
     "t": "3D comparison: two machines side by side (ours, the competitor, or the competitor of a saved comparison), turning together; a click shows the part in both with weight, material, source and readings"
    }
   ]
+ },
+ {
+  "id": "r709",
+  "at": "2026-12-30 16:30",
+  "rel": "r709",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Reports",
+    "t": "SAWM KPI report: a day without manpower (Sunday 20-12) shows an empty UPPH average, not #DIV/0!, in Excel"
+   },
+   {
+    "k": "fix",
+    "a": "CAPA & RCA",
+    "t": "CAPA dashboard, performance loss: the tile says Performance loss (it said Idle time); an empty list says that only what needs a CAPA is meant"
+   }
+  ]
  }
 ]

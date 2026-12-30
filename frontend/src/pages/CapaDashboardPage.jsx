@@ -116,10 +116,10 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
             <Tile testid="cd-closure" name="Closure" value={pc(T.closure)} tone={T.closure == null ? 'text-slate-500' : T.closure >= 0.9 ? 'text-emerald-700' : T.closure >= 0.6 ? 'text-amber-700' : 'text-red-700'} />
             {kind === 'rework'
               ? <Tile testid="cd-rty" name="Days RTY < 97%" value={nf(lowRty)} tone={lowRty ? 'text-red-700' : 'text-emerald-700'} />
-              : <Tile testid="cd-idle" name="Idle time" value={hm(T.value)} tone="text-red-700" />}
+              : <Tile testid="cd-idle" name={KL} value={hm(T.value)} tone="text-red-700" />}
           </section>
 
-          {!all.length ? <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : KL.toLowerCase()} in {periodText}.</div> : (<>
+          {!all.length ? <div className={`${card} text-fs-14 font-semibold text-slate-600`}>No {kind === 'rework' ? 'rework or rejection' : KL.toLowerCase()} that needs a CAPA in {periodText}.{kind === 'perf' ? ' A model change of 10 minutes or less in a day needs none.' : ''}</div> : (<>
             <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 560px), 1fr))' }}>
               <section className={card} aria-label="Daily CAPA day by day">
                 <H3>Day by day</H3>

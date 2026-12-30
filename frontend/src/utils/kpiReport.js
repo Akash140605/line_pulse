@@ -107,7 +107,7 @@ function grid() {
       const row = rows.get(r) || {}; rows.set(r, row);
       const cell = row[c] || { s: 0 };
       if (v && typeof v === 'object' && 'f' in v) row[c] = { ...cell, f: v.f, v: v.v };
-      else row[c] = { ...cell, v };
+      else { const { f: _f, ...rest } = cell; row[c] = { ...rest, v }; }   // 30-12-2026: a plain value (or nothing) takes the formula away — it stayed and showed #DIV/0! for a day without M/P
     },
     style(r, c, s) { const row = rows.get(r) || {}; rows.set(r, row); row[c] = { ...(row[c] || {}), s }; },
     merge(ref) { if (!/^([A-Z]+)(\d+):\1\2$/.test(ref)) merges.push(ref); },

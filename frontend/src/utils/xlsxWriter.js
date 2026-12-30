@@ -296,7 +296,9 @@ export function zipStored(files) {
 
 // ── public API ────────────────────────────────────────────────────────────────
 /** Build an .xlsx file. Returns the file bytes (Uint8Array). */
-export function buildXlsx(sheets) {
+export function buildXlsx(sheetsIn) {
+  // 30-12-2026: a day off has no line sheet — Excel cannot open a workbook without a sheet, so it says there is nothing
+  const sheets = sheetsIn && sheetsIn.length ? sheetsIn : [{ name: 'No data', rows: [['Nothing in this period.']] }];
   const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>

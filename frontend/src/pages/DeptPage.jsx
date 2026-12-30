@@ -10,7 +10,7 @@ import MntCapa, { CapaOpen, wroteOf } from '../components/MntCapa';
 import { Trend, Bars, Health } from '../components/MntDashboard';
 import { LINE_COLOR } from '../theme';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
-import { dFull, dName, deptCapas, deptEvents, deptTable, deptTabs, deptView, deptLoss, deptQual, deptMenu, DEPT_SUBS, setDept, setDeptTabs, setDeptMine, useDept } from '../utils/deptDash';
+import { dFull, dName, deptCapas, deptEvents, deptTable, deptTabs, deptView, deptLoss, deptMc, deptQual, deptMenu, DEPT_SUBS, setDept, setDeptTabs, setDeptMine, useDept } from '../utils/deptDash';
 
 /**
  * Department dashboard (29-12-2026, plant: "maintenance ki tarah aur department ka bhi bana do, jo nahi hai unke liye"): All departments side by
@@ -26,9 +26,9 @@ const Head = ({ children, sub, right }) => <div className="mb-2 flex items-basel
 const red = (v, c = RED) => (v ? { color: c, fontWeight: 800 } : { color: '#64748B' });
 const go = (page) => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page } }));
 
-function All({ table, total }) {
+function All({ table, total, mc }) {
   return (<>
-    <section className={card}><Head sub="minutes the lines lost because of each department · click one to open it">All departments</Head>
+    <section className={card}><Head sub="minutes the lines lost because of each department · click one to open it" right={mc > 0 && <span className="text-fs-13 text-slate-600" data-testid="dept-mc">Total {nf(total)} min = idle time {nf(total - mc)} + model change {nf(mc)} (OLE counts it in Performance)</span>}>All departments</Head>
       <div className="overflow-x-auto"><table className="w-full border-collapse" style={{ minWidth: 980 }} data-testid="dept-all"><thead><tr>{[['Department'], ['Lost min', 1], ['Share', 1], ['Times', 1], ['Biggest reason'], ['Rejection', 1], ['Rework', 1], ['CAPA not filled', 1], ['Action late', 1], ['Action open', 1], ['Closed', 1]].map(([h, r]) => <th key={h} className={`${th} ${r ? 'text-right' : 'text-left'}`} style={thS}>{h}</th>)}</tr></thead><tbody>
         {table.map((o) => <tr key={o.dept} className="cursor-pointer hover:bg-sky-50" onClick={() => setDept(o.dept)} data-testid="dept-row"><td className={`${td} font-bold`} style={{ color: NAVY }}><button type="button" className="hover:underline">{dFull(o.dept)}</button><span aria-hidden className="mt-1 block h-1.5 rounded" style={{ width: `${Math.max(o.min ? 3 : 0, (o.min / Math.max(1, table[0].min)) * 100)}%`, background: '#1F4E8C' }} /></td>
           <td className={`${num} font-bold`}>{nf(o.min)}</td><td className={num}>{pc(o.share, 1)}</td><td className={num}>{o.n}</td><td className={td}>{o.top || '—'}</td><td className={num}>{nf(o.rej)}</td><td className={num}>{nf(o.rw)}</td><td className={num} style={red(o.pending)}>{o.pending}</td><td className={num} style={red(o.overdue)}>{o.overdue}</td><td className={num} style={red(o.open, AMBER)}>{o.open}</td><td className={num} style={{ color: GREEN }}>{o.closed}</td></tr>)}
@@ -132,7 +132,7 @@ export default function DeptPage() {
           {mine ? <b className="lp-nopill text-fs-16" style={{ color: NAVY }}>{dFull(mine)}</b> : <select value={cur} onChange={(e) => setDept(e.target.value, cur ? sub : 'dash')} aria-label="Department" data-testid="dept-pick" className="h-9 rounded-md border-2 bg-white px-2 text-fs-14 font-extrabold" style={{ borderColor: NAVY, color: NAVY }}><option value="">All departments</option>{menu.map((d) => <option key={d} value={d}>{dFull(d)}</option>)}</select>}
           {cur && <span className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={`Pages of ${dFull(cur)}`}>{DEPT_SUBS.map(([k, l]) => { const on = sub === k, n = k === 'capa' ? own.filter((c) => c.st === 'pending' || c.st === 'overdue').length : 0; return <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setDept(cur, k)} data-testid={`dept-s-${k}`} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-fs-13 font-bold" style={on ? { background: NAVY, color: '#fff', borderColor: NAVY } : { background: '#fff', color: '#334155', borderColor: '#CBD5E1' }}>{l}{n ? <span className="rounded px-1 text-fs-12" style={{ background: RED, color: '#fff' }}>{n}</span> : null}</button>; })}</span>}
           {cur === 'Maint' && !mine && <button type="button" onClick={() => go('maint')} className="ml-auto text-fs-13 font-bold underline" style={{ color: NAVY }}>Open Maintenance (PM, spares, tickets)</button>}</section>
-        {cur ? <One key={cur} sub={sub} M={M} dept={cur} V={V} capas={own} reload={() => M.D.reloadEnt()} /> : table.length ? <All table={table} total={table.reduce((a, o) => a + o.min, 0)} /> : <section className={`${card} text-fs-14 text-slate-600`}>The lines wrote no loss, rejection or rework in this period.</section>}
+        {cur ? <One key={cur} sub={sub} M={M} dept={cur} V={V} capas={own} reload={() => M.D.reloadEnt()} /> : table.length ? <All mc={deptMc(events)} table={table} total={table.reduce((a, o) => a + o.min, 0)} /> : <section className={`${card} text-fs-14 text-slate-600`}>The lines wrote no loss, rejection or rework in this period.</section>}
       </>}
     </div>);
 }

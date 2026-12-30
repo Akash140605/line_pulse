@@ -6072,5 +6072,27 @@
     "t": "Every department stands in the side menu as Maintenance does, with its own pages: Dashboard, CAPA entry, Loss % and reasons, Rejection and rework, All entries"
    }
   ]
+ },
+ {
+  "id": "r711",
+  "at": "2026-12-30 21:30",
+  "rel": "r711",
+  "items": [
+   {
+    "k": "fix",
+    "a": "KPI",
+    "t": "Loss Minutes: the list of reasons no longer has model change (a performance loss), so the reasons add up to the total"
+   },
+   {
+    "k": "new",
+    "a": "Departments",
+    "t": "All departments says how much of the lost time is idle time and how much model change; Maintenance is always in the list"
+   },
+   {
+    "k": "fix",
+    "a": "Reports",
+    "t": "Daily production report of a day with no production: the Excel opens and says there is nothing, before it could not be opened"
+   }
+  ]
  }
 ]

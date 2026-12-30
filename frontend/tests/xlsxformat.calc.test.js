@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { formatCell, generalText, BUILTIN } from '../src/utils/xlsxFormat';
+import { buildXlsx } from '../src/utils/xlsxWriter';
 
 // 20-11-2026: cells shown as Excel shows them (the Report compare preview) — the formats of the plant files and ours
 describe('Excel number formats', () => {
@@ -64,3 +65,4 @@ describe('Excel number formats', () => {
     expect(formatCell('150', '[>=100]"big";"small"')).toBe('150');
   });
 });
+describe('a workbook with nothing in it (30-12-2026)', () => { it('still has one sheet, so Excel opens it', async () => { const b = buildXlsx([]); const t = new TextDecoder('latin1').decode(b instanceof Blob ? new Uint8Array(await b.arrayBuffer()) : b); expect(t.includes('xl/worksheets/sheet1.xml')).toBe(true); }); });

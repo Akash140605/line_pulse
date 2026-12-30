@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { deptName } from './lossan';
-import { normEntry, needsRca, issuesOf } from './ole';
+import { normEntry, needsRca, issuesOf, isModelChange } from './ole';
 import { deptOfRow } from './deptRules';
 import { bdDays, bdPareto } from './mnt';
 /**
@@ -16,6 +16,8 @@ export const dFull = (d) => FULL[d] || d;
 const ORDER = ['Prod', 'Moulding', 'Moulding QA', 'Moulding Store', 'Kitting Store', 'Sub Assy', 'Quality', 'IQC', 'Supplier', 'IT', 'PPC', 'Logistics', 'Outsourcing', 'R&D', 'Engineering', 'Utility', 'Maint'];
 const at = (d) => { const i = ORDER.indexOf(d); return i < 0 ? 99 : i; };
 
+/** 30-12-2026: the minutes of model change among the losses — OLE and the KPI count them in Performance, not in idle time */
+export const deptMc = (events) => events.reduce((a, e) => a + (e.kind === 'loss' && isModelChange(e.reason) ? e.v : 0), 0);
 /** what the line wrote beside a reason: note, cause, part, action (the entry as it was saved — normEntry keeps only the figures) */
 const said = (raw, kind, x) => { const l = raw?.[{ loss: 'losses', reject: 'rejects', rework: 'rework' }[kind]]; const o = (Array.isArray(l) ? l : []).find((y) => (y.reason || '') === (x.reason || '') && (y.model || '') === (x.model || '')) || x; return [o.cause, o.note || o.remark, o.opfb && `Operator: ${o.opfb}`, o.part && `Part: ${o.part}`, o.action].map((t) => String(t || '').trim()).filter(Boolean).join(' · '); };
 /** every row the lines wrote: [{ date, line, hour, kind: loss|reject|rework, reason, dept, model, v, note }] (planned stops are no department's loss) */
@@ -67,7 +69,7 @@ export function deptQual(E, dates) {
 }
 /** 30-12-2026 (plant: "baki department kahan aa rahe hain"): every department stands in the side menu as Maintenance does — with these pages */
 export const DEPT_SUBS = [['dash', 'Dashboard'], ['capa', 'CAPA Entry'], ['loss', 'Loss % & Reasons'], ['qual', 'Rejection & Rework'], ['rows', 'All Entries']];
-const BASE = ['Prod', 'Moulding', 'Moulding QA', 'Moulding Store', 'Kitting Store', 'Sub Assy', 'Quality', 'IQC', 'Supplier', 'IT', 'PPC', 'Logistics', 'Outsourcing'];
+const BASE = ['Prod', 'Moulding', 'Moulding QA', 'Moulding Store', 'Kitting Store', 'Sub Assy', 'Quality', 'IQC', 'Supplier', 'IT', 'PPC', 'Logistics', 'Outsourcing', 'Maint'];
 /** the departments of the menu: the plant's own always, others once the lines wrote something on them */
 export const deptMenu = (tabs) => [...new Set([...BASE, ...(tabs || []).filter(Boolean)])].sort((a, b) => at(a) - at(b) || a.localeCompare(b));
 /** the departments shown as tabs: those with something in the period, in the plant's order */

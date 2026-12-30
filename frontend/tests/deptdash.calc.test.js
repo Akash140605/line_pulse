@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dName, deptEvents, deptCapas, deptTable, deptView, deptTabs, deptLoss, deptQual, deptMenu } from '../src/utils/deptDash';
+import { dName, deptEvents, deptCapas, deptTable, deptView, deptTabs, deptLoss, deptQual, deptMenu, deptMc } from '../src/utils/deptDash';
 // 29-12-2026 (plant: "maintenance ki tarah aur department ka bhi bana do")
 const row = (hour, entry) => ({ hour, entry });
 const days = [
@@ -19,4 +19,5 @@ describe('dashboard of every department', () => {
     const Q = deptQual(ev.filter((e) => e.dept === 'Moulding'), ['2026-12-27', '2026-12-28']); expect(Q.days.map((d) => d.rw)).toEqual([0, 3]); expect(Q.stations[0].qty).toBe(3);
     const M = deptMenu(['', 'Utility', 'IT']); expect(M.slice(0, 2)).toEqual(['Prod', 'Moulding']); expect(M).toContain('Utility'); expect(new Set(M).size).toBe(M.length); expect(dName('Store Moulding')).toBe('Moulding Store');
   });
+  it('model change is told apart: OLE counts it in Performance (30-12-2026)', () => { expect(deptMc([{ kind: 'loss', reason: 'Model Change', v: 12 }, { kind: 'loss', reason: 'Tub shortage', v: 5 }, { kind: 'rework', reason: 'Model Change', v: 9 }])).toBe(12); expect(deptMenu([])).toContain('Maint'); });
 });

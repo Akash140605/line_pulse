@@ -14,6 +14,7 @@ import { peCycles } from './peCycle';
 import { masterFor, masterAnyFor } from './targetMethods';
 import { scheduleTwoWays } from './prodBoard';   // 26-12-2026: one matching of plan names and line names
 import { deptOfRow } from './deptRules';
+import { isPerfLoss } from './ole';
 import { uphDay } from './lossCost';   // 26-12-2026: UPH as the UPH page (one rule)
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -117,7 +118,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   for (const [k, e] of Object.entries(ent?.entries || {})) {
     const [d, ln] = k.split('|');
     if (!inRange(d, start, end) || !want.has(ln)) continue;
-    for (const r of e.losses || []) { const o = lossBy.get(r.reason || 'Not written') || { qty: 0, dept: r.dept || '' }; o.qty += num(r.min); lossBy.set(r.reason || 'Not written', o); }
+    for (const r of e.losses || []) { if (r?.type === 'perf' || isPerfLoss(r)) continue;   /* 30-12-2026: the reasons add up to Loss Minutes — a model change is a performance loss, not idle time */ const o = lossBy.get(r.reason || 'Not written') || { qty: 0, dept: r.dept || '' }; o.qty += num(r.min); lossBy.set(r.reason || 'Not written', o); }
     // 15-12-2026 (plant: "breakdown jo maintenance ke department me line 1, 2 ke log ja rahe hain woh show hon"): every idle
     // loss written against the Maintenance department is a breakdown of that line and hour
     const hr = k.split('|')[2];

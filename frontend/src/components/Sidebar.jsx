@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useDept, setDept, dFull } from '../utils/deptDash';
+import { useDept, setDept, dFull, deptMenu, DEPT_SUBS } from '../utils/deptDash';
 import { useCcm, setCcmTab, ccmTabs } from '../utils/ccmTabs';
 import { LiveBadge } from './LiveBanner';
 import useMediaQuery from '../hooks/useMediaQuery';
@@ -163,7 +163,7 @@ const SIDE_NAME = { adash: ['Availability dashboard', 'Dashboard'], pdash: ['Per
     // 05-12-2026: in the KPI folder the area alone
     kpiprod: ['KPI · Production', 'Production'], kpiline: ['KPI · Line performance', 'Line performance'], kpiqual: ['KPI · Quality', 'Quality'], kpitest: ['KPI · Testing & traceability', 'Testing & traceability'],
     trsup: ['Supervisor desk', 'Supervisor desk'], trlive: ['Live line (traceability)', 'Live line'], trace: ['Traceability search', 'Search'], trsetup: ['Traceability setup', 'Setup'],
-    maint: ['Maintenance', 'Dashboard'], mntent: ['Maintenance entry', 'Entry'], kpiman: ['KPI · Manpower', 'Manpower'], kpimnt: ['KPI · Maintenance', 'Maintenance'], kpisap: ['KPI · SAP / compliance', 'SAP / compliance'] };
+    dept: ['Department dashboard', 'All Departments'], maint: ['Maintenance', 'Dashboard'], mntent: ['Maintenance entry', 'Entry'], kpiman: ['KPI · Manpower', 'Manpower'], kpimnt: ['KPI · Maintenance', 'Maintenance'], kpisap: ['KPI · SAP / compliance', 'SAP / compliance'] };
 const inFolderName = (id, label) => { const x = SIDE_NAME[id]; return x && String(label).toLowerCase() === x[0].toLowerCase() ? x[1] : label; };
 /** the name a page carries in the side menu: short inside its folder, "Assembly Line 1, 2, 3 & 4 / 1 & 2" for the live pages */
 export const sideName = (id, label) => (/^live lines\s*\[(\d+)\]$/i.test(String(label).trim()) ? `Assembly Line ${/\[2\]/.test(label) ? '1 & 2' : '1, 2, 3 & 4'}` : inFolderName(id, label));
@@ -204,6 +204,7 @@ const jump = (id) => {
   if (el) { el.style.scrollMarginTop = `${Math.round(stuckHeight(el)) + 10}px`; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   return !!el;
 };
+const DEPT_ICON = { Prod: Boxes, Moulding: Box, 'Moulding QA': BadgeCheck, 'Moulding Store': Package, 'Kitting Store': Package, 'Sub Assy': Layers, Quality: ShieldCheck, IQC: ClipboardCheck, IT: Database, PPC: CalendarCheck2, Maint: Wrench };
 const OPEN_KEY = 'ems.side.closed';
 
 export default function Sidebar({ page, onChange, focusDate, loading, pages: pagesIn = PAGES, brand = null, sections = false, folders = null }) {
@@ -245,6 +246,7 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
     const sec = secs.find((x) => x.g === g); if (sec) sec.items.push(p); else secs.push({ g, items: [p] }); }
   const needle = q.trim().toLowerCase();
   // 14-12-2026: the search finds the pages inside KPI Overview too (they are not in the menu)
+  const hasDept = pagesIn.some((p) => p.id === 'dept'), foundDept = needle && hasDept ? 1 : 0;
   const found = needle ? pagesIn.filter((p) => !RETIRED_PAGES.has(p.id) && p.label.toLowerCase().includes(needle)) : null;
 
   const tree0 = true;
@@ -252,12 +254,12 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
   // (the whole name stays on hover, in search and in Ctrl+K). A name the admin gave is shown as given.
   const inFolder = inFolderName;
   const item = ({ id, label, icon: Icon }, tree = true, folder = false) => {
-    const active = page === id || (id === 'kpiall' && kpiTab && KPI_INSIDE.has(page));
+    const active = (page === id && !(id === 'dept' && !collapsed && (dep.pick || dep.mine))) || (id === 'kpiall' && kpiTab && KPI_INSIDE.has(page));
     return (
       <button
         key={id}
         type="button"
-        onClick={() => onChange(id)}
+        onClick={() => { if (id === 'dept' && !collapsed) setDept(''); onChange(id); }}
         title={label}
         aria-current={active ? 'page' : undefined}
         className={`lp-side-item ${tree ? 'lp-side-leaf' : ''} ${collapsed ? 'justify-center' : ''} relative flex w-full items-center gap-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2E75B6] ${active ? 'is-on' : ''}`}
@@ -275,7 +277,11 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
   const ccm = useCcm();   // 28-12-2026 (plant: "iske side bar me bhi do tab"): the tabs of CCM in the menu
   const dep = useDept();   // 29-12-2026: the departments of the Department dashboard, one click each
   const side = (label, testid, list, cur, set) => <div className="lp-side-subs" role="group" aria-label={label} data-testid={testid}>{list.map(([k, l]) => { const on = cur === k; return <button key={k || 'all'} type="button" className="lp-side-sub" aria-current={on ? 'true' : undefined} onClick={() => set(k)} style={{ minHeight: 28, ...(on ? { background: '#DCE8F7', color: '#0F2554', fontWeight: 800, borderRadius: 8 } : null) }}>{l}</button>; })}</div>;
-  const subs = (id) => (id === 'dept' && !collapsed && page === id && dep.tabs.length > 1 ? side('Departments', 'side-dept', dep.tabs.map((d) => [d, d ? dFull(d) : 'All departments']), dep.pick, setDept) : id === 'ccm' && !collapsed && page === id ? (
+  // 30-12-2026 (plant: "baki department kahan aa rahe hain"): every department in the menu, always there; the open one shows its pages as Maintenance does
+  const deptItems = (only = null) => <div role="group" aria-label="Departments" data-testid="side-dept">{(dep.mine ? [dep.mine] : deptMenu(dep.tabs).filter((d) => d !== 'Maint' || !pagesIn.some((p) => p.id === 'maint'))).filter((d) => !only || dFull(d).toLowerCase().includes(only)).map((d) => { const on = page === 'dept' && (dep.mine || dep.pick) === d, Ic = DEPT_ICON[d] || Building2; const open = (k) => { setDept(d, k); if (page !== 'dept') onChange('dept'); }; return (
+    <React.Fragment key={d}><button type="button" onClick={() => open('dash')} title={dFull(d)} aria-expanded={on} aria-current={on ? 'page' : undefined} data-testid={`side-d-${d}`} className={`lp-side-item lp-side-leaf relative flex w-full items-center gap-2.5 text-left transition-colors ${on ? 'is-on' : ''}`}><Ic size={15} strokeWidth={2} className="shrink-0" /><span className="min-w-0 break-words leading-tight">{dFull(d)}</span></button>
+      {on && side(`Pages of ${dFull(d)}`, 'side-dept-subs', DEPT_SUBS, dep.sub, open)}</React.Fragment>); })}</div>;
+  const subs = (id) => (id === 'dept' && !collapsed ? deptItems() : id === 'ccm' && !collapsed && page === id ? (
     <div className="lp-side-subs" role="group" aria-label="Tabs of CCM" data-testid="side-ccm">
       {ccmTabs(ccm.cost).map(([k, l]) => { const on = ccm.tab === k; return <button key={k} type="button" className="lp-side-sub" aria-current={on ? 'true' : undefined} onClick={() => setCcmTab(k)} style={{ minHeight: 30, ...(on ? { background: '#DCE8F7', color: '#0F2554', fontWeight: 800, borderRadius: 8 } : null) }}>{l}</button>; })}
     </div>
@@ -329,13 +335,13 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
             </React.Fragment>
           )) : found ? (
             <div className="lp-side-box">
-              {found.length ? found.map((p) => item(p)) : <p className="px-2 py-2 text-[12px] text-[#777]">No page called “{q}”.</p>}
+              {foundDept ? deptItems(needle) : null}{found.length ? found.map((p) => item(p)) : foundDept && deptMenu(dep.tabs).some((d) => dFull(d).toLowerCase().includes(needle)) ? null : <p className="px-2 py-2 text-[12px] text-[#777]">No page called “{q}”.</p>}
             </div>
           ) : secs.map(({ g, items }) => {
             const hasOn = items.some((p) => p.id === page || (p.id === 'kpiall' && kpiTab && KPI_INSIDE.has(page)));
             const open = hasOn || !closed.includes(g);
             // 26-11-2026: a folder with one page (a management login) — no folder to open: its name as a small caption, the page under it
-            if (items.length === 1) return (
+            if (items.length === 1 && (collapsed || items[0].id !== 'dept')) return (
               <section key={g} className="lp-side-sec lp-side-solo" aria-label={`Pages: ${g}`}>
                 <div className="lp-side-cap" aria-hidden>{g}</div>
                 {item(items[0], false, true)}{subs(items[0].id)}

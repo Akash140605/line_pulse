@@ -8,7 +8,7 @@ import { bdDays, bdPareto } from './mnt';
  * lines write — the minutes they lost because of it (Loss entry), the pieces rejected and reworked because of it (Quality entry) and its CAPA.
  */
 // one name a department: the lists of Loss entry and of the rework sheet write some of them differently
-const SAME = { 'moulding production': 'Moulding', moulding: 'Moulding', purchase: 'Supplier', 'production assembly': 'Prod', assembly: 'Prod', maint: 'Maint', maintenance: 'Maint' };
+const SAME = { 'moulding production': 'Moulding', moulding: 'Moulding', purchase: 'Supplier', 'production assembly': 'Prod', assembly: 'Prod', maint: 'Maint', maintenance: 'Maint', 'store moulding': 'Moulding Store', 'feeding store': 'Feeding Store' };
 export const dName = (d) => { const n = deptName(d); return SAME[String(n).toLowerCase()] || n; };
 const FULL = { Prod: 'Production', Maint: 'Maintenance', IT: 'IT', IQC: 'IQC', PPC: 'PPC', 'R&D': 'R&D' };
 export const dFull = (d) => FULL[d] || d;
@@ -54,11 +54,28 @@ export function deptView(R, events, dept, ids) {
   return { E, days, why, lines, min, n: L.length, avail, pct: avail ? (min / avail) * 100 : null, rej: E.reduce((a, e) => a + (e.kind === 'reject' ? e.v : 0), 0), rw: E.reduce((a, e) => a + (e.kind === 'rework' ? e.v : 0), 0),
     defects: [...q.values()].map((o) => ({ ...o, lines: [...o.lines].sort(), qty: o.rej + o.rw })).sort((a, b) => b.qty - a.qty), hours: Object.entries(hours).map(([h, v]) => ({ h: Number(h), v })).sort((a, b) => a.h - b.h) };
 }
+/** the losses of a department, reason by reason and line by line; model by model: [{ name, min, n, lines: { line: min }, last }] — the most minutes first */
+export function deptLoss(E) {
+  const g = (key) => { const m = new Map(); for (const e of E) if (e.kind === 'loss') { const k = key(e); const o = m.get(k) || { name: k, min: 0, n: 0, lines: {}, last: '' }; o.min += e.v; o.n += 1; o.lines[e.line] = (o.lines[e.line] || 0) + e.v; if (e.date > o.last) o.last = e.date; m.set(k, o); } return [...m.values()].sort((a, b) => b.min - a.min || a.name.localeCompare(b.name)); };
+  return { why: g((e) => e.reason), models: g((e) => e.model || 'No model written') };
+}
+/** its rejection and rework in pieces: day by day (every production day), station by station, model by model */
+export function deptQual(E, dates) {
+  const Q = E.filter((e) => e.kind !== 'loss'), at = (e) => (e.kind === 'reject' ? 'rej' : 'rw'); const by = Object.fromEntries((dates || []).map((d) => [d, { date: d, rej: 0, rw: 0 }])); for (const e of Q) { const o = by[e.date] || (by[e.date] = { date: e.date, rej: 0, rw: 0 }); o[at(e)] += e.v; }
+  const g = (key) => { const m = new Map(); for (const e of Q) { const k = key(e); const o = m.get(k) || { name: k, rej: 0, rw: 0 }; o[at(e)] += e.v; m.set(k, o); } return [...m.values()].map((o) => ({ ...o, qty: o.rej + o.rw })).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name)); };
+  return { days: Object.values(by).sort((a, b) => a.date.localeCompare(b.date)), stations: g((e) => e.station || 'No stage written'), models: g((e) => e.model || 'No model written') };
+}
+/** 30-12-2026 (plant: "baki department kahan aa rahe hain"): every department stands in the side menu as Maintenance does — with these pages */
+export const DEPT_SUBS = [['dash', 'Dashboard'], ['capa', 'CAPA Entry'], ['loss', 'Loss % & Reasons'], ['qual', 'Rejection & Rework'], ['rows', 'All Entries']];
+const BASE = ['Prod', 'Moulding', 'Moulding QA', 'Moulding Store', 'Kitting Store', 'Sub Assy', 'Quality', 'IQC', 'Supplier', 'IT', 'PPC', 'Logistics', 'Outsourcing'];
+/** the departments of the menu: the plant's own always, others once the lines wrote something on them */
+export const deptMenu = (tabs) => [...new Set([...BASE, ...(tabs || []).filter(Boolean)])].sort((a, b) => at(a) - at(b) || a.localeCompare(b));
 /** the departments shown as tabs: those with something in the period, in the plant's order */
 export const deptTabs = (table) => table.map((o) => o.dept).sort((a, b) => at(a) - at(b) || a.localeCompare(b));
 
 // the department that is open, shared by the page and the side menu
-const KEY = 'ems.dept'; let S = { pick: (() => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } })(), tabs: [] }; const F = new Set(); const put = (x) => { S = { ...S, ...x }; F.forEach((f) => f()); };
-export const setDept = (pick) => { try { localStorage.setItem(KEY, pick); } catch { /* storage blocked */ } put({ pick }); };
+const KEY = 'ems.dept'; let S = { pick: (() => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } })(), sub: 'dash', tabs: [], mine: '' }; const F = new Set(); const put = (x) => { S = { ...S, ...x }; F.forEach((f) => f()); };
+export const setDept = (pick, sub = 'dash') => { try { localStorage.setItem(KEY, pick); } catch { /* storage blocked */ } put({ pick, sub }); };
 export const setDeptTabs = (tabs) => { if (tabs.join('|') !== S.tabs.join('|')) put({ tabs }); };
+export const setDeptMine = (mine) => { if (mine !== S.mine) put({ mine }); };
 export const useDept = () => useSyncExternalStore((f) => { F.add(f); return () => F.delete(f); }, () => S);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dName, deptEvents, deptCapas, deptTable, deptView, deptTabs } from '../src/utils/deptDash';
+import { dName, deptEvents, deptCapas, deptTable, deptView, deptTabs, deptLoss, deptQual, deptMenu } from '../src/utils/deptDash';
 // 29-12-2026 (plant: "maintenance ki tarah aur department ka bhi bana do")
 const row = (hour, entry) => ({ hour, entry });
 const days = [
@@ -14,4 +14,9 @@ describe('dashboard of every department', () => {
   it('the table adds up to all losses; CAPA by its state', () => {
     const c0 = deptCapas(days, {}, '2026-12-29'); const k = c0.find((c) => c.reason === 'Base shortage').key; const c = deptCapas(days, { [k]: { status: 'open', targetDate: '2026-12-28' } }, '2026-12-29'); const T = deptTable(ev, c);
     expect(T.reduce((a, o) => a + o.min, 0)).toBe(50); expect(T[0]).toMatchObject({ dept: 'Moulding Store', min: 45, n: 3, pending: 2, overdue: 1, top: 'Tub shortage' }); expect(T.find((o) => o.dept === 'Moulding')).toMatchObject({ rw: 3, min: 0 }); expect(deptTabs(T)).toEqual(['Moulding', 'Moulding QA', 'Moulding Store', 'Maint']); });
+  it('the pages of a department (30-12-2026): reasons line by line, pieces by day; the menu has every department', () => {
+    const E = ev.filter((e) => e.dept === 'Moulding Store'), L = deptLoss(E); expect(L.why.reduce((a, r) => a + r.min, 0)).toBe(45); expect(L.why.every((r) => Object.values(r.lines).reduce((a, x) => a + x, 0) === r.min)).toBe(true); expect(L.models.reduce((a, r) => a + r.min, 0)).toBe(45);
+    const Q = deptQual(ev.filter((e) => e.dept === 'Moulding'), ['2026-12-27', '2026-12-28']); expect(Q.days.map((d) => d.rw)).toEqual([0, 3]); expect(Q.stations[0].qty).toBe(3);
+    const M = deptMenu(['', 'Utility', 'IT']); expect(M.slice(0, 2)).toEqual(['Prod', 'Moulding']); expect(M).toContain('Utility'); expect(new Set(M).size).toBe(M.length); expect(dName('Store Moulding')).toBe('Moulding Store');
+  });
 });

@@ -6060,5 +6060,17 @@
     "t": "CAPA dashboard, performance loss: the tile says Performance loss (it said Idle time); an empty list says that only what needs a CAPA is meant"
    }
   ]
+ },
+ {
+  "id": "r710",
+  "at": "2026-12-30 17:50",
+  "rel": "r710",
+  "items": [
+   {
+    "k": "new",
+    "a": "Departments",
+    "t": "Every department stands in the side menu as Maintenance does, with its own pages: Dashboard, CAPA entry, Loss % and reasons, Rejection and rework, All entries"
+   }
+  ]
  }
 ]

@@ -12,6 +12,7 @@ import { isAlt, groupOf } from '../utils/ccmAlt';
 import { useCcm, setCcmTab, setCcmCost, ccmTabs } from '../utils/ccmTabs';
 import { cmpRows, loadCmp, clearComp, hasComp } from '../utils/ccmCmp';
 
+const Ccm3DPair = lazy(() => import('../components/Ccm3DPair'));   // 30-12-2026: two machines side by side
 const Ccm3D = lazy(() => import('../components/Ccm3D'));   // 28-12-2026: the 3D machine — its drawing library loads only when the tab is opened
 
 /**
@@ -53,6 +54,7 @@ export default function CcmPage() {
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   // 28-12-2026 (plant: "cost ka bhi hide kar do"): the part list opens as ours vs competitor, without the cost columns
+  const [pair, setPair] = useState('');   // the kept comparison the 3D comparison opens with
   const [find, setFind] = useState('');   // the part the 3D machine sends to Parts
   const [nSaved, setNSaved] = useState(0); const [keep, setKeep] = useState(false);   // 28-12-2026: the kept comparisons · the popup that keeps one
   useEffect(() => { api.ccmCmps().then((j) => setNSaved((j.cmps || []).length)).catch(() => {}); }, []);
@@ -135,8 +137,9 @@ export default function CcmPage() {
 
       {keep && <CcmSaveCmp rows={rowsNow()} cmp={D.cmp} onClose={() => setKeep(false)} onSaved={keptCmp} />}
       {tab === '3d' && <Suspense fallback={<div className="p-6 text-center text-fs-14 text-slate-500">Building the machine …</div>}><Ccm3D D={D} R={B} partsById={partsById} matName={matName} models={models} our={D.cmp?.our || 'Dixon'} comp={D.cmp?.comp || 'Competitor'} edit={edit} goParts={(p) => { setFind(p.code || p.name); setTab('parts'); }} /></Suspense>}
+      {tab === '3dc' && <Suspense fallback={<div className="p-6 text-center text-fs-14 text-slate-500">Building the two machines …</div>}><Ccm3DPair key={pair} start={pair} D={D} R={B} partsById={partsById} matName={matName} models={models} our={D.cmp?.our || 'Dixon'} comp={D.cmp?.comp || 'Competitor'} edit={edit} onFill={() => { try { localStorage.setItem('ems.ccm.side', 'c'); } catch { /* storage blocked */ } setTab('parts'); }} /></Suspense>}
       {tab === 'sum' && <CcmSummary rows={rowsNow()} our={D.cmp?.our || 'Dixon'} comp={D.cmp?.comp || 'Competitor'} title={D.cmp?.name || ''} onSave={() => setKeep(true)} onFill={() => { try { localStorage.setItem('ems.ccm.side', 'c'); } catch { /* storage blocked */ } setTab('parts'); }} />}
-      {tab === 'saved' && <CcmSaved cur={D.cmp?.id || ''} onCount={setNSaved} onEdit={editCmp} />}
+      {tab === 'saved' && <CcmSaved cur={D.cmp?.id || ''} onCount={setNSaved} onEdit={editCmp} onSee={(c) => { setPair(c.id); setTab('3dc'); }} />}
       {tab === 'rates' && cost && <RatesTab D={D} A={A} aName={vName(aId)} edit={edit} vers={vers} delVersion={delVersion} live0={doc?.fxLive || null} setMsg={setMsg} />}
       {tab === 'parts' && !cost && <CcmCompare D={D} R={B} edit={edit} partsById={partsById} matName={matName} used={used} uid={uid} put={(x) => setDraft(x)} setMsg={setMsg} openImport={() => setImp({ model: '' })} models={models} onKeep={() => setKeep(true)} onNew={newCmp} find={find} onFind={setFind} />}
       {tab === 'parts' && cost && <PartsTab D={D} A={A} B={B} aName={vName(aId)} bName={vName(bId)} edit={edit} used={used} matName={matName} setMsg={setMsg} partsById={partsById} put={(x) => setDraft(x)} openImport={() => setImp({ model: '' })} models={models} />}

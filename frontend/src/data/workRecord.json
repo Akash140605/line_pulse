@@ -6031,5 +6031,17 @@
     "t": "A second report of the same dates opens and downloads (before, it stayed on Making)"
    }
   ]
+ },
+ {
+  "id": "r708",
+  "at": "2026-12-30 09:45",
+  "rel": "r708",
+  "items": [
+   {
+    "k": "new",
+    "a": "CCM",
+    "t": "3D comparison: two machines side by side (ours, the competitor, or the competitor of a saved comparison), turning together; a click shows the part in both with weight, material, source and readings"
+   }
+  ]
  }
 ]

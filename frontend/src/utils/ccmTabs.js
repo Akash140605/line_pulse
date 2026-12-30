@@ -9,7 +9,7 @@ export const setCcmTab = (tab) => put({ tab });
 export const setCcmCost = (cost) => { try { localStorage.setItem('ems.ccm.cost', cost ? '1' : '0'); } catch { /* storage blocked */ } put({ cost, tab: !cost && (S.tab === 'cmp' || S.tab === 'rates') ? 'parts' : S.tab }); };
 export const useCcm = () => useSyncExternalStore((f) => { L.add(f); return () => L.delete(f); }, () => S);
 /** [key, name] of the tabs, the same in the page and in the side menu */
-export const ccmTabs = (cost) => [['parts', 'Parts'], ['3d', '3D machine'], ['sum', 'Summary'], ['saved', 'Saved comparisons'], ...(cost ? [['model', 'Model cost'], ['cmp', 'Rate comparison'], ['rates', 'Rates']] : [['model', 'Model BOM']])];
+export const ccmTabs = (cost) => [['parts', 'Parts'], ['3d', '3D machine'], ['3dc', '3D comparison'], ['sum', 'Summary'], ['saved', 'Saved comparisons'], ...(cost ? [['model', 'Model cost'], ['cmp', 'Rate comparison'], ['rates', 'Rates']] : [['model', 'Model BOM']])];
 /** a column copied from Excel → the values, one a row ('' = an empty cell, left as it is); null = not a column */
 export function pasted(text, number = true) {
   const rows = String(text || '').replace(/\r/g, '').replace(/\n+$/, '').split('\n'); if (rows.length < 2) return null;

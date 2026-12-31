@@ -6152,5 +6152,17 @@
     "t": "RCA form: Before photo and After photo, both optional (up to 3 each); they come on the CAPA PDF and in the Before / After boxes of the Counter measure sheet"
    }
   ]
+ },
+ {
+  "id": "r716",
+  "at": "2026-12-31 14:40",
+  "rel": "r716",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Attendance",
+    "t": "Daily report upload: a PAYCODE that lost its zeros in front finds its person, every day sheet of the file is read, and people not in the sheet are absent that day"
+   }
+  ]
  }
 ]

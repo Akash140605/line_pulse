@@ -25,6 +25,8 @@ export function catOf(company, cadre) {
 }
 
 /** rows of the sheet ([[cells]]) → the kept summary { dates, people, groups: { key: { dept, sub, heads, cats, days } } } */
+/** 31-12-2026: a PAYCODE is 6 digits; a sheet where Excel made it a number has lost its zeros in front (021456 → 21456) */
+export const padCode = (v) => { const s = String(v ?? '').trim(); return /^\d{4,5}$/.test(s) ? s.padStart(6, '0') : s; };
 export function parseMuster(rows) {
   const hi = (rows || []).findIndex((r) => r && r.some((c) => up(c) === 'PAYCODE') && r.some((c) => up(c) === 'NAME'));
   if (hi < 0) throw new Error('This is not the attendance sheet: no PAYCODE / NAME heading found');
@@ -46,7 +48,7 @@ export function parseMuster(rows) {
   const cell = (r, i) => (i >= 0 ? String(r[i] ?? '').trim() : '');
   for (const r of rows.slice(hi + 1)) {
     if (!r || !String(r[cCode] ?? '').trim()) continue;
-    const code = String(r[cCode]).trim(); if (seen.has(code)) continue; seen.add(code); people += 1;
+    const code = padCode(r[cCode]); if (seen.has(code)) continue; seen.add(code); people += 1;
     const dept = up(r[cDept]) || '—', sub = up(r[cSub]) || '—';
     const cat = catOf(r[cComp], r[cCadre]);
     const key = `${dept}|${sub}`;

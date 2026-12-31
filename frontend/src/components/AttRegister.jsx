@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Download, FileUp, Grid3x3, Building2, Save, Undo2, Search, MapPin, CheckCircle2, Wand2, ChevronDown, ChevronRight } from 'lucide-react';
 import { api } from '../api';
-import { readSheetFile } from '../utils/sheetRead';
+import { readSheetFile, readWorkbook } from '../utils/sheetRead';
 import { deptCalc } from '../utils/budget';
 import { parseMuster, unpackPersons, planAbsent, partialOf } from '../utils/attendance';
 import { PartialNote } from './BudgetHead';
@@ -153,15 +153,18 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
   const onFile = async (f) => {
     if (!f) return; setMsg(null);
     try {
-      const a = parseMuster(await readSheetFile(f));
+      // 31-12-2026: a daily report can hold a sheet for each day (29.12.26, 30.12.26) — all of them are read
+      const all = /\.xlsx$/i.test(f.name) && kindRef.current !== 'month' ? (await readWorkbook(await f.arrayBuffer())).map((s) => { try { return parseMuster(s.rows); } catch { return null; } }).filter((x) => x && x.dates.length) : [];
+      const a = all.length ? all[all.length - 1] : parseMuster(await readSheetFile(f)); const days = all.length ? all : [a];
       const m = a.month || month;
       const base = m === month ? (saved || []) : await load(m);
       if (m !== month) { setMonth(m); setSaved(base); }
       if (kindRef.current === 'month') {
         setDraft(a.persons); setInfo({ kind: 'month', file: f.name, people: a.persons.length, days: a.dates, was: base.length, left: a.left.length });
       } else {
-        const r = mergeDays(base, a.persons, m);
-        setDraft(r.persons); setInfo({ kind: 'day', file: f.name, people: a.persons.length, days: r.days, added: r.added, changed: r.changed, same: r.same });
+        const r = { persons: base, days: [], added: 0, changed: 0, same: 0, absent: 0 };
+        for (const x of days.filter((y) => y.month === m)) { const k = mergeDays(r.persons, x.persons, m); r.persons = k.persons; r.days.push(...k.days); for (const z of ['added', 'changed', 'same', 'absent']) r[z] += k[z]; }
+        setDraft(r.persons); setInfo({ kind: 'day', file: f.name, people: a.persons.length, days: [...new Set(r.days)].sort(), added: r.added, changed: r.changed, same: r.same, absent: r.absent });
       }
       setWhy(f.name);
       setDate(a.dates[a.dates.length - 1] || date); setView('day');
@@ -237,7 +240,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
         <div className="sticky flex flex-wrap items-center gap-2 rounded-lg border-2 px-3 py-2" style={{ bottom: 44, zIndex: 30, borderColor: NAVY, background: '#EEF2FF' }} data-testid="ar-savebar">
           <div className="mr-auto text-fs-13" style={{ color: NAVY }}>
             {info?.kind === 'month' && <><b>Month sheet {info.file}</b> — {info.people} people, {dmy(info.days[0])} to {dmy(info.days[info.days.length - 1])}. It <b>replaces</b> the month kept now ({info.was} people).{info.left ? ` ${info.left} people who had left and never came this month are not taken.` : ''}</>}
-            {info?.kind === 'day' && <><b>Day sheet {info.file}</b> — {info.days.map((d) => dmy(d)).join(', ')} · {info.people} people · {info.added} new · {info.changed} days changed · other days stay as they are.</>}
+            {info?.kind === 'day' && <><b>Day sheet {info.file}</b> — {info.days.map((d) => dmy(d)).join(', ')} · {info.people} people · {info.added} new · {info.changed} days changed{info.absent ? ` · ${info.absent} not in the sheet, put absent` : ''} · other days stay as they are.</>}
             {!info && <><b>{nEdits} cell{nEdits === 1 ? '' : 's'} corrected</b> — not saved yet.</>}
           </div>
           <button type="button" onClick={() => { setDraft(null); setInfo(null); }} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ar-undo"><Undo2 size={14} /> Discard</button>

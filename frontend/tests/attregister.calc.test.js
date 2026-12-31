@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { padCode } from '../src/utils/attendance';
 import { autoPlace, deptOn, attFromPersons, packRegister, mergeDays, setCell, dayRegister, monthByDept, payOf } from '../src/utils/attRegister';
 
 // 25-12-2026 (plant: "daily ka attendence register manage krenge for costing ot normal hours and departmental cost")
@@ -93,4 +94,15 @@ describe('attendance register', () => {
     expect(open[0]).toEqual({ code: 'B', name: 'Bala', dept: 'APPLIANS', sub: 'ASSEMBLY', desig: 'OPERATOR', cat: 'Skilled', act: true });   // B (in the list): no empty company / cadre / DOJ
     expect(open[1]).toEqual({ code: 'N', name: 'New', company: '', dept: 'APPLIANS', sub: 'ASSEMBLY', desig: '', cadre: '', cat: 'Unskilled', doj: '', act: true });   // not in the list: the whole row
   });
+});
+
+describe('the daily report of the plant (31-12-2026)', () => {
+  const row = (c, n, st) => ({ c, n, x: { '2026-12-30': ['G84', '08:30', '19:30', '10:30', st, 2] } });
+  it('who is not in the sheet was absent; who had left stays out', () => {
+    const old = [...Array(60)].map((_, i) => ({ c: `1000${10 + i}`, n: `P${i}`, x: { '2026-12-29': ['G84', '', '', '', 'P-P', 0] } })); old.push({ c: '200001', n: 'Gone', x: { '2026-12-05': ['G84', '', '', '', 'P-P', 0] } });
+    const r = mergeDays(old, old.slice(0, 55).map((p) => row(p.c, p.n, 'P-P')), '2026-12');
+    expect(r.absent).toBe(5); expect(r.persons[59].x['2026-12-30'][4]).toBe('A-A'); expect(r.persons[60].x['2026-12-30']).toBeUndefined(); expect(r.persons[59].x['2026-12-29'][4]).toBe('P-P');
+  });
+  it('a few people, or a sheet that has its absent: nobody is made absent', () => { const old = [row('100001', 'A', 'P-P'), { c: '100002', n: 'B', x: { '2026-12-29': ['G', '', '', '', 'P-P', 0] } }]; expect(mergeDays(old, [old[0]], '2026-12').absent).toBe(0); });
+  it('PAYCODE of 6 digits', () => { expect(padCode(21456)).toBe('021456'); expect(padCode('551544')).toBe('551544'); expect(padCode('A1')).toBe('A1'); });
 });

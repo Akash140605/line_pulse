@@ -86,7 +86,15 @@ export function mergeDays(old, inc, month) {
       o.x[d] = v;
     }
   }
-  return { persons: [...map.values()], days: [...days].sort(), added, changed, same };
+  // 31-12-2026: the daily report lists only the people who came (nobody absent in it) — the others of the rolls were absent that day
+  let absent = 0; const DAY = [...days].sort();
+  for (const d of DAY) {
+    const came = (inc || []).filter((p) => p.x?.[d]); if (came.length < 50 || came.some((p) => p.x[d][4] === 'A-A')) continue;
+    const here = new Set(came.map((p) => p.c)); const n0 = {}; for (const p of map.values()) for (const x of Object.keys(p.x)) if (x < d) n0[x] = (n0[x] || 0) + 1;
+    const last = Object.keys(n0).filter((x) => n0[x] >= 50).sort().pop();   // the day before in the register: who stood there is still on the rolls
+    for (const p of map.values()) { if (here.has(p.c)) continue; const was = p.x[d], b = was || p.x[last]; if (!b || was?.[4] === 'A-A') continue; p.x[d] = [b[0], was?.[1] || '', was?.[2] || '', '', 'A-A', 0]; absent += 1; }
+  }
+  return { persons: [...map.values()], days: DAY, added, changed, same, absent };
 }
 
 /** one cell changed by hand (status / OT / in / out); a list person not in the sheet is added from the list */

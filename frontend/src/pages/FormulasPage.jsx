@@ -79,6 +79,8 @@ const SECTIONS = [
     ['Performance  P', 'OLE_P', 'OLE_PNOTE', 'Setup → Masters → OLE formulas → Performance ='],
     ['Quality  Q', 'OLE_Q', '', 'Setup → Masters → OLE formulas'],
     ['OLE', 'A × P × Q', '', ''],
+    ['Actual CT of a line, day or period', 'Run time ÷ Actual Qty', 'Every piece made, models with too few pieces too. Run time = idle time out, only the hours that have a plan (an hour with nothing made and no loss written is not a cycle).'],
+    ['Std CT of a line, day or period', 'Run time ÷ Plan Qty', 'The average std cycle the plan was made with, so Std CT ÷ Actual CT = Actual Qty ÷ Plan Qty = Performance on every page (31-12-2026). One model keeps the std cycle of the Model master.'],
     ['Actual cycle time of a model (Actual CT)', 'Std CT × Target Qty ÷ Actual Qty', 'ONE number on every page that names the actual cycle of a model (26-12-2026): Plant Efficiency, Performance dashboard, Monthly OLE, Model cost, Master CT vs Actual CT, KPI 8, Cycle time vs takt and Dixon AI. It is the run time the model\'s target was made from ÷ the qty made, so Actual CT ÷ Std CT = 1 ÷ Achieved. A model with too few qty has no cycle of its own (—).', 'utils/peCycle · utils/ole modelPerf'],
     ['Performance loss', '100 % − Performance', 'Slow cycles and short stops not written on Loss entry. Time the line stood is not here — it is Availability loss. Click Performance for the hour-wise and model-wise loss (Target, Produced, Short, Actual CT vs Std CT).', ''],
     ['Loss written against a model', 'OLE_PLOSS', 'The model ran below its std: stays in the run time, lowers Performance (not Availability).', 'Loss entry · Setup → OLE formulas'],

@@ -401,7 +401,9 @@ export default function FactorDashboardPage({ factor = 'A' }) {
             const tq = hs.reduce((a, h) => a + h.qty, 0), tSec = hs.reduce((a, h) => a + (h.actSec || 0), 0), tStd = hs.reduce((a, h) => a + (h.std ? h.qty * h.std : 0), 0);
             // 02-12-2026: the actual cycle from the scans (hours with scan cycles); Run Time stays the run-time share
             const cH = hs.filter((h) => h.cycSec != null), cQ = cH.reduce((a, h) => a + h.qty, 0);
-            const tAct = cQ ? cH.reduce((a, h) => a + h.cycSec, 0) / cQ : null, tStdCt = tq && tStd ? tStd / tq : null, tVar = tAct != null && tStdCt ? (tAct - tStdCt) / tStdCt : null;
+            // 31-12-2026: every hour shown = the model's own row (one Actual CT, one target)
+            const whole = hs.length === hs0.length && !mdl.few && mdl.act != null;
+            const tAct = whole ? mdl.act : cQ ? cH.reduce((a, h) => a + h.cycSec, 0) / cQ : null, tStdCt = whole && mdl.std ? mdl.std : tq && tStd ? tStd / tq : null, tVar = tAct != null && tStdCt ? (tAct - tStdCt) / tStdCt : null;
             const tLost = hs.reduce((a, h) => a + Math.max(0, h.lostMin || 0), 0);
             const vText = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`);
             return (
@@ -436,7 +438,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                     </tbody>
                     <tfoot><tr className="bg-slate-100 font-bold">
                       <td className={td} colSpan={2}>Total · {hs.length} hours</td>
-                      <td className={`${td} text-right font-mono`}>{tTgt > 0 ? nf(Math.round(tTgt)) : '—'}</td><td className={`${td} text-right font-mono`}>{nf(tq)}</td>
+                      <td className={`${td} text-right font-mono`}>{whole && mdl.target != null ? nf(mdl.target) : tTgt > 0 ? nf(Math.round(tTgt)) : '—'}</td><td className={`${td} text-right font-mono`}>{nf(tq)}</td>
                       <td className={`${td} text-right font-mono`}>{sec(tStdCt)}</td>
                       <td className={`${td} text-right font-mono ${tVar > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{sec(tAct)}</td>
                       <td className={`${td} text-right font-mono ${tVar > 0.005 ? 'text-red-700' : 'text-emerald-700'}`}>{vText(tVar)}</td>

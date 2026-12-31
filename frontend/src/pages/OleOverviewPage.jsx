@@ -9,7 +9,7 @@ import { TARGET_GREY, ACH_GREEN, achColor } from '../utils/achieve';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
 import { modelHours } from '../utils/factorDash';
-import { isPerfLoss, oleRange, oleSum, lossSummary, qualityOf, hm, hm2, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, runTargetOf, normEntry, goodOf, inQtyOf, fitHours, fx, pctShort } from '../utils/ole';
+import { isPerfLoss, oleRange, oleSum, lossSummary, qualityOf, hm, hm2, okFrom, watchFrom, oleConfig, modelPerf, planTargetOf, runTargetOf, normEntry, goodOf, inQtyOf, fitHours, fx, pctShort, stdCtOf, actCtOf } from '../utils/ole';
 import { deptOfRow } from '../utils/deptRules';
 import { openOleDrill, openOleFocus } from '../utils/drillLink';
 import { LINE_COLOR, DEFAULT_QUALITY, nf, dmy, p2, useOleLines, groupNameOf, useOleData, Gauge, band, plantOf, plantsText, companyOf, CompanyCell } from '../components/OleParts';
@@ -1235,7 +1235,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                   : (!hrsL.length ? noProd
                   : fx === 'A' ? <Grid rows={hrsL} cols={aCols(C.hours[0])} label={`Line ${win.line} hours`} total={aTotal('hour', th)} />
                   : fx === 'Q' ? <Grid rows={hrsL} cols={qCols(C.hours[0])} label={`Line ${win.line} hours`} total={qTotal('hour', th)} />
-                  : <Grid rows={hrsL} cols={fx === 'P' ? C.hours.filter((c) => !NOT_P.includes(c.k)) : C.hours} label={`Line ${win.line} hours`} total={{ hour: 'Total', target: tt ? nf(Math.round(tt)) : '—', qty: nf(th.qty), short: tt ? <b className={th.qty < tt ? 'text-red-700' : 'text-emerald-700'}>{signed(Math.round(th.qty - tt))}</b> : '—', ach: tt ? achChip(th.qty / tt) : '—', std: secText(stdCt(th)), act: secText(th.qty > 0 && th.actualMin > 0 ? (th.actualMin * 60) / th.qty : null), run: hr2(th.actualMin), loss: hr2(th.stopMin + th.lossMin), slow: th.speedMin == null ? '—' : hr2(th.speedMin), A: pc1(th.A), P: pc1(th.P), Q: pc1(th.Q ?? (th.qty > 0 ? 1 : null)), ole: pc1(th.ole) }} />)}
+                  : <Grid rows={hrsL} cols={fx === 'P' ? C.hours.filter((c) => !NOT_P.includes(c.k)) : C.hours} label={`Line ${win.line} hours`} total={{ hour: 'Total', target: tt ? nf(Math.round(tt)) : '—', qty: nf(th.qty), short: tt ? <b className={th.qty < tt ? 'text-red-700' : 'text-emerald-700'}>{signed(Math.round(th.qty - tt))}</b> : '—', ach: tt ? achChip(th.qty / tt) : '—', std: secText(stdCtOf(th)), act: secText(actCtOf(th)), run: hr2(th.actualMin), loss: hr2(th.stopMin + th.lossMin), slow: th.speedMin == null ? '—' : hr2(th.speedMin), A: pc1(th.A), P: pc1(th.P), Q: pc1(th.Q ?? (th.qty > 0 ? 1 : null)), ole: pc1(th.ole) }} />)}
               </Window>
             );
           })()}
@@ -1337,7 +1337,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
                     { k: 'var', label: 'Var.', right: true, render: (r) => varCell(r.var) },
                     { k: 'lost', label: 'Time Lost', right: true, render: (r) => lostCell(r.lostMin) },
                     { k: 'others', label: 'Other Models In The Hour', render: (r) => <OthersCell ms={r.others} co={co} /> }]}
-                    total={{ date: 'Total', qty: nf(q), target: m.target == null ? '—' : nf(m.target), ach: m.target ? achChip(q / m.target) : '—',   /* 08–09 pieces counted */ std: secText(sQ ? sS / sQ : null), act: secText(aQ ? aS / aQ : null), /* 17-12-2026 (plant: "actual mein do kyun, CT ek hi rakho"): one Actual CT — all the time ÷ all the pieces, as the row above */ lost: lostCell(lost) }} />}
+                    total={{ date: 'Total', qty: nf(q), target: m.target == null ? '—' : nf(m.target), ach: m.target ? achChip(q / m.target) : '—',   /* 08–09 pieces counted */ std: secText(sQ ? sS / sQ : null), act: secText(!m.few && m.act != null ? m.act : aQ ? aS / aQ : null), /* 17-12-2026 (plant: "actual mein do kyun, CT ek hi rakho"): one Actual CT — all the time ÷ all the pieces, as the row above */ lost: lostCell(!m.few && m.lostMin != null ? m.lostMin : lost) }} />}
               </Window>
             );
           })()}

@@ -6,7 +6,7 @@ import { targetOf } from './targets';
  *   R   = oleRange(...) of the period · ids = the lines shown
  * → plain objects, no React (tests/factorDash.calc.test.js)
  */
-import { isPerfLoss, oleSum, normEntry, modelPerf, planTargetOf, oleConfig, goodOf, scanCycleOf, hourPlanShares, inQtyOf } from './ole';
+import { isPerfLoss, oleSum, normEntry, modelPerf, planTargetOf, oleConfig, goodOf, scanCycleOf, hourPlanShares, inQtyOf, stdCtOf, actCtOf } from './ole';
 import { deptOfRow } from './deptRules';
 
 const ranT = (t) => !!t && ((t.plannedMin || 0) > 0 || (t.qty || 0) > 0);
@@ -74,8 +74,7 @@ export function availDash(R, ids0) {
 }
 
 /* ───────────── Performance ───────────── */
-const stdCt = (t) => { const n = (t?.qty || 0) - (t?.noStdQty || 0); return n > 0 && t.stdSec > 0 ? t.stdSec / n : null; };
-const actCt = (t) => (t?.qty > 0 && t.actualMin > 0 ? (t.actualMin * 60) / t.qty : null);
+const stdCt = stdCtOf, actCt = actCtOf;   // 31-12-2026: one pair for every page (utils/ole)
 
 export function perfDash(R, ids0) {
   const ids = (ids0 || []).map(String);

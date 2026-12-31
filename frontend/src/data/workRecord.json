@@ -6227,5 +6227,17 @@
     "t": "A too-few model shows its plan qty and achieved %, and the models table has a total row that matches the line above"
    }
   ]
+ },
+ {
+  "id": "r721",
+  "at": "2026-12-31 18:10",
+  "rel": "r721",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Performance, Plant Efficiency",
+    "t": "Std CT of a line = run time ÷ plan qty and Actual CT = run time ÷ qty, so Std ÷ Actual = Achieved = Performance; the hour-by-hour window of a model ends on the same figures as its row"
+   }
+  ]
  }
 ]

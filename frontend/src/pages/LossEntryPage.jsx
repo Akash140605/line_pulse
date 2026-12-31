@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import { PageLoader } from '../components/Loader';
 import MesDrawer from '../components/MesDrawer';
 import HeaderBar, { segGroup, segBtn, arrowBtn, fieldCls } from '../components/HeaderBar';
@@ -237,7 +238,7 @@ export default function LossEntryPage({ canEdit = false, isAdmin = false, mode =
           <button type="button" aria-pressed={date === addDays(today, -1)} onClick={go(() => setDate(addDays(today, -1)))} className={segBtn(date === addDays(today, -1))}>Yesterday</button>
         </div>
         <button type="button" aria-label="Day before" title="Day before" onClick={go(() => setDate(addDays(date, -1)))} className={arrowBtn}><ChevronLeft size={15} aria-hidden /></button>
-        <input type="date" aria-label="Choose day" max={today} value={date} onChange={(e) => e.target.value && go(() => setDate(e.target.value))()} className={fieldCls} />
+        <DateField aria-label="Choose day" max={today} value={date} onChange={(e) => e.target.value && go(() => setDate(e.target.value))()} className={fieldCls} />
         <button type="button" aria-label="Day after" title="Day after" disabled={date >= today} onClick={go(() => setDate(addDays(date, 1)))} className={arrowBtn}><ChevronRight size={15} aria-hidden /></button>
         {/* 23-11-2026: the two actions of the day in the top bar (no row of their own) */}
         {L && canEdit && nextEmpty && EM.nextEmpty && <button type="button" title="Fill the next hour that still needs an entry" onClick={go(() => (three ? setSel(nextEmpty.hour) : setFill(nextEmpty)))} className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-700 px-3 text-fs-13 font-bold text-white hover:bg-blue-800"><PencilLine size={14} aria-hidden /> Next empty ({p2(nextEmpty.hour)}:00)</button>}

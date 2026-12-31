@@ -26,7 +26,7 @@ describe('roadmap plan sheet: statuses', () => {
     expect(actualStatus({ start: '2026-12-13', target: '2026-12-20' }, T).label).toBe('Running');
     expect(actualStatus(items[4], T).label).toBe('');
   });
-  it('% and duration (both ends counted)', () => { expect(pctOf({ pct: 140 })).toBe(100); expect(durOf('2026-12-08', '2026-12-10')).toBe(3); expect(dMy('2026-12-14')).toBe('14-Dec-26'); });
+  it('% and duration (both ends counted)', () => { expect(pctOf({ pct: 140 })).toBe(100); expect(durOf('2026-12-08', '2026-12-10')).toBe(3); expect(dMy('2026-12-14')).toBe('14-12-2026'); });
 });
 describe('roadmap plan sheet: phases, header, chart', () => {
   it('phases with WBS numbers; a "not considered" point without a plan left out', () => {

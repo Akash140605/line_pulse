@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import useMasterRow from '../hooks/useMasterRow';
 import { serverNow } from '../utils/serverTime';
 import { LiveBadge } from './LiveBanner';
@@ -1609,7 +1610,7 @@ export default function LiveLine({ total, hourLabel, hourQty, model, company, av
   // paused = latest day, but live updates switched off by the user; SNAPSHOT = an older day (it cannot change)
   // line server offline: numbers come from the backup / last saved data (offline = { upTo, syncedAt, kind })
   const offTime = offline ? backupShort(offline, focusDate) : '';
-  const status = oldDay && pickedDay ? [`DAY ${String(oldDay).slice(8, 10)}-${String(oldDay).slice(5, 7)}${lastScanAt ? ` · LAST SCAN ${lastScanAt}` : ''}`, 'bg-slate-600 text-white'] : oldDay ? [`NO SCANS TODAY · LAST ${String(oldDay).slice(8, 10)}-${String(oldDay).slice(5, 7)}`, 'bg-amber-500 text-white'] : offline ? [compact ? 'OFFLINE' : `OFFLINE${offTime ? ` · DATA UP TO ${offTime}` : ''}`, 'bg-red-600 text-white ring-2 ring-red-300/60'] : paused ? ['PAUSED', 'bg-slate-500/25 text-slate-200'] : !active ? ['SNAPSHOT', 'bg-slate-500/30 text-slate-200'] : (hourQty > 0 ? ['RUNNING', 'bg-sky-500/25 text-sky-300'] : ['WAITING FOR SCANS', 'bg-slate-500/25 text-slate-300']);
+  const status = oldDay && pickedDay ? [`DAY ${ddt(String(oldDay).slice(0, 10))}${lastScanAt ? ` · LAST SCAN ${lastScanAt}` : ''}`, 'bg-slate-600 text-white'] : oldDay ? [`NO SCANS TODAY · LAST ${ddt(String(oldDay).slice(0, 10))}`, 'bg-amber-500 text-white'] : offline ? [compact ? 'OFFLINE' : `OFFLINE${offTime ? ` · DATA UP TO ${offTime}` : ''}`, 'bg-red-600 text-white ring-2 ring-red-300/60'] : paused ? ['PAUSED', 'bg-slate-500/25 text-slate-200'] : !active ? ['SNAPSHOT', 'bg-slate-500/30 text-slate-200'] : (hourQty > 0 ? ['RUNNING', 'bg-sky-500/25 text-sky-300'] : ['WAITING FOR SCANS', 'bg-slate-500/25 text-slate-300']);
   // 18-12-2026 (plant: "TV par RUNNING theek se dikhta nahi — running green, lunch mein LUNCH, band hone par STOP laal"):
   // the state of a line that is live today, by the plant clock: lunch time → LUNCH, after the shift with nothing this hour → STOP
   const nowM = (() => { const d = serverNow(); return d.getHours() * 60 + d.getMinutes(); })();

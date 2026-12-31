@@ -1,3 +1,4 @@
+import { ddt } from './utils/fmt';
 import HeaderBar, { segGroup, segBtn, HeaderActions, FilterShell } from './components/HeaderBar';
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { lazy } from './utils/lazyRetry';   // 26-12-2026: a page file that did not come is asked again
@@ -809,7 +810,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
           {OWN_PERIOD_PAGES.includes(page) ? null : d.range ? (embedded ? null : (
             // Filters and outlier settings in one compact card (two thin rows). Live status is in the header.
             // 25-11-2026: on a phone the card folds behind one "Filters" line, so the page's numbers come first
-            <PhoneFold lead={<div className="mb-2"><LineSwitch line={line} onChange={onLineChange} /></div>} summary={`${line === 'all' ? 'Overall' : `Line ${line}`} · ${d.range.start === d.range.end ? d.range.start.split('-').reverse().join('-') : `${d.range.start.slice(8)}-${d.range.start.slice(5, 7)} → ${d.range.end.slice(8)}-${d.range.end.slice(5, 7)}`} · ${(d.companies || []).find((c) => String(c.CompanyId) === String(d.companyId))?.CompanyTitle || 'All companies'} · ${(d.models || []).find((m) => String(m.mmId) === String(d.mmId))?.model || 'All models'}`}>
+            <PhoneFold lead={<div className="mb-2"><LineSwitch line={line} onChange={onLineChange} /></div>} summary={`${line === 'all' ? 'Overall' : `Line ${line}`} · ${d.range.start === d.range.end ? d.range.start.split('-').reverse().join('-') : ddt(`${d.range.start} → ${d.range.end}`)} · ${(d.companies || []).find((c) => String(c.CompanyId) === String(d.companyId))?.CompanyTitle || 'All companies'} · ${(d.models || []).find((m) => String(m.mmId) === String(d.mmId))?.model || 'All models'}`}>
             <div className="rounded-xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-100">
               {!embedded && <FilterBar bare hideMinQty={page === 'hourly'}
                 companies={d.companies} models={d.models} companyId={d.companyId} mmId={d.mmId}

@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, Save, RotateCcw, Copy, Pencil, X, History, ArrowUp, ArrowDown, Box, Users } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
@@ -56,7 +57,7 @@ export default function EscalationSetupPage() {
     <div className="flex flex-col gap-3" data-testid="esc-setup">
       <section className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
         <h2 className="mr-2 text-fs-18 font-extrabold text-[#1F3864]">Line breakdown escalation</h2>
-        <span className="text-fs-13 text-slate-500">{levels.length} levels · {levels.reduce((a, l) => a + l.boxes.length, 0)} boxes{cfg.updatedAt ? ` · saved ${cfg.updatedAt} by ${cfg.updatedBy}` : ' · plant default, not saved yet'}</span>
+        <span className="text-fs-13 text-slate-500">{levels.length} levels · {levels.reduce((a, l) => a + l.boxes.length, 0)} boxes{cfg.updatedAt ? ` · saved ${ddt(cfg.updatedAt)} by ${cfg.updatedBy}` : ' · plant default, not saved yet'}</span>
         <div className="ml-auto flex flex-wrap gap-1" role="tablist" aria-label="Escalation setup">
           {[['chart', 'Chart'], ['people', 'People'], ['types', 'Breakdown types'], ['history', 'History']].filter(([k]) => canEdit || k === 'chart' || k === 'people').map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setEdit(null); }} className={`${btn} ${tab === k ? 'bg-[#1F3864] text-white' : 'border border-slate-300 bg-white text-slate-700'}`}>{l}</button>
@@ -212,7 +213,7 @@ export default function EscalationSetupPage() {
           {(cfg.history || []).length ? (
             <table className="w-full text-fs-13">
               <thead><tr className="bg-slate-50 text-left text-slate-600"><th className="px-2 py-1.5">When</th><th className="px-2 py-1.5">Who</th><th className="px-2 py-1.5">What</th></tr></thead>
-              <tbody>{cfg.history.map((h, i) => <tr key={i} className="border-t border-slate-100"><td className="px-2 py-1.5 font-mono">{h.at}</td><td className="px-2 py-1.5">{h.by}</td><td className="px-2 py-1.5">{h.what}</td></tr>)}</tbody>
+              <tbody>{cfg.history.map((h, i) => <tr key={i} className="border-t border-slate-100"><td className="px-2 py-1.5 font-mono">{ddt(h.at)}</td><td className="px-2 py-1.5">{h.by}</td><td className="px-2 py-1.5">{h.what}</td></tr>)}</tbody>
             </table>
           ) : <p className="text-fs-13 text-slate-500">Not changed yet — the plant default is in use.</p>}
           <button type="button" disabled={busy} onClick={() => { if (window.confirm('Put the plant default back for every line? Own line matrices are removed.')) api.resetEscMatrix().then((j) => { setCfg(j); setTypes(clone(j.types)); setMsg('Plant default put back'); }).catch((e) => setMsg(`Not done: ${e.message || e}`)); }}

@@ -48,11 +48,11 @@ describe('mergeBackupState', () => {
 describe('backupNotice', () => {
   it('explains which line, up to when, and when the copy was made', () => {
     const t = backupNotice('2', { upTo: '2026-10-25 22:41:07', syncedAt: '2026-10-26 10:05:00' });
-    expect(t).toBe('Line 2 server is offline. Showing data from the local backup: scans up to 25 Oct 2026, 22:41 (backup updated 26 Oct 2026, 10:05).');
+    expect(t).toBe('Line 2 server is offline. Showing data from the local backup: scans up to 25-10-2026, 22:41 (backup updated 26-10-2026, 10:05).');
   });
   it('without a copy time', () => {
     expect(backupNotice('4', { upTo: '2026-10-25 22:41:07', syncedAt: null }))
-      .toBe('Line 4 server is offline. Showing data from the local backup: scans up to 25 Oct 2026, 22:41.');
+      .toBe('Line 4 server is offline. Showing data from the local backup: scans up to 25-10-2026, 22:41.');
   });
 });
 
@@ -62,11 +62,11 @@ describe('last data read from the line (snapshot)', () => {
     expect(mergeBackupState({}, ['3'], parseBackupHeader(S))).toEqual({ 3: { upTo: '2026-11-03 08:41:10', syncedAt: '2026-11-03 08:42:00', kind: 'snapshot' } });
   });
   it('notice says it is the last data read, not a backup copy', () => {
-    expect(backupNotice('3', parseBackupHeader(S)['3'])).toBe('Line 3 server is offline. Showing the last data read from the line: scans up to 3 Nov 2026, 08:41 (read 3 Nov 2026, 08:42).');
+    expect(backupNotice('3', parseBackupHeader(S)['3'])).toBe('Line 3 server is offline. Showing the last data read from the line: scans up to 03-11-2026, 08:41 (read 03-11-2026, 08:42).');
   });
   it('short time: only HH:MM on the same day, with the date otherwise', () => {
     expect(backupShort({ upTo: '2026-11-03 08:41:10' }, '2026-11-03')).toBe('08:41');
-    expect(backupShort({ upTo: '2026-11-02 20:05:00' }, '2026-11-03')).toBe('2 Nov, 20:05');
+    expect(backupShort({ upTo: '2026-11-02 20:05:00' }, '2026-11-03')).toBe('02-11-2026, 20:05');
   });
   it('age of the data', () => {
     expect(backupAgeMin({ upTo: '2026-11-03 08:41:10' }, new Date(2026, 10, 3, 9, 11, 10))).toBe(30);

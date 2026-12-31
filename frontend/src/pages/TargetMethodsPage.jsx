@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from '../components/DateField';
 import { LINE_COLOR, fs } from '../theme';
 import HeaderBar, { segGroup, segBtn, fieldCls } from '../components/HeaderBar';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -33,7 +35,7 @@ function exportXlsx(cmp, rows, opts, range) {
   const MS = cmp.methods || METHODS;
   const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
   const r0 = (v) => (v == null ? null : Math.round(v));
-  const title = (t, n) => ({ rows: [[{ v: t, s: 'title' }], [{ v: `${range.start} to ${range.end} · Method A: most common cycle (gaps ${opts.lowA ?? 1}–${opts.capA} s) · Method B: ${opts.pctB} % of qty within (gaps ${opts.lowA ?? 1}–${opts.capA} s) · Method C: control chart mean (gaps ${opts.lowA ?? 1}–${opts.capA} s) · Method D: Model master cycle + ${opts.addD ?? 0} s`, s: 'subtitle' }], []], merges: [`A1:${colName(n - 1)}1`, `A2:${colName(n - 1)}2`] });
+  const title = (t, n) => ({ rows: [[{ v: t, s: 'title' }], [{ v: `${ddt(range.start)} to ${ddt(range.end)} · Method A: most common cycle (gaps ${opts.lowA ?? 1}–${opts.capA} s) · Method B: ${opts.pctB} % of qty within (gaps ${opts.lowA ?? 1}–${opts.capA} s) · Method C: control chart mean (gaps ${opts.lowA ?? 1}–${opts.capA} s) · Method D: Model master cycle + ${opts.addD ?? 0} s`, s: 'subtitle' }], []], merges: [`A1:${colName(n - 1)}1`, `A2:${colName(n - 1)}2`] });
   const L = [['Line', 12], ['Actual qty', 12], ...MS.flatMap((m) => [[`Target ${m}`, 12], [`Achieved ${m} %`, 11], [`Short ${m}`, 11], [`Loss ${m} ₹`, 14]]), ['Target in force (by date)', 14], ['Achieved in force %', 12]];
   const s1 = title('Target methods — line comparison', L.length);
   const h1 = s1.rows.length + 1;
@@ -127,7 +129,7 @@ export default function TargetMethodsPage({ latestDate, fixedLine = null, canApp
   return (
     <div className="flex flex-col gap-3">
       {ctOpen && <CtSummaryDialog rows={rows} opts={opts} range={range} lineText={lineSel === 'all' ? 'All lines' : `Line ${lineSel}`} onClose={() => setCtOpen(false)} />}
-      <Card title="A vs B vs C vs D" sub={`${range.start} → ${range.end} · three ways to set the target cycle of each model from its own scans, and D: the cycle time of the Model master.`}
+      <Card title="A vs B vs C vs D" sub={`${ddt(range.start)} → ${ddt(range.end)} · three ways to set the target cycle of each model from its own scans, and D: the cycle time of the Model master.`}
         right={(
           <div className="flex flex-wrap gap-1.5">
             <button type="button" onClick={() => load(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-fs-13 font-bold hover:bg-slate-50"><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Reload</button>
@@ -163,9 +165,9 @@ export default function TargetMethodsPage({ latestDate, fixedLine = null, canApp
           <div className={segGroup} role="group" aria-label="Period">
             {PERIODS.map(([k, l]) => <button key={k} type="button" aria-pressed={!custom && days === k} onClick={() => { setCustom(null); setDays(k); }} className={segBtn(!custom && days === k)}>{l}</button>)}
           </div>
-          <input type="date" aria-label="From date" className={fieldCls} value={range.start} max={range.end} onChange={(e) => e.target.value && setCustom({ start: e.target.value, end: range.end })} />
+          <DateField aria-label="From date" className={fieldCls} value={range.start} max={range.end} onChange={(e) => e.target.value && setCustom({ start: e.target.value, end: range.end })} />
           <span className="text-slate-400" aria-hidden>→</span>
-          <input type="date" aria-label="To date" className={fieldCls} value={range.end} max={latestDate} onChange={(e) => e.target.value && setCustom({ start: range.start, end: e.target.value })} />
+          <DateField aria-label="To date" className={fieldCls} value={range.end} max={latestDate} onChange={(e) => e.target.value && setCustom({ start: range.start, end: e.target.value })} />
         </HeaderBar>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div className="w-full sm:w-60"><div className="text-fs-13 font-semibold text-slate-700 mb-1">Company</div><MultiSelect label="Company" options={coOpts} selected={coSel} onChange={(v) => { setCoSel(v); setMoSel([]); }} /></div>

@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import { LINE_COLOR, fs } from '../theme';
 import { useSharedState } from '../utils/sharedFilter';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -132,9 +133,9 @@ export default function LossRecordPage({ latestDate }) {
             {periods.map((p) => <button key={p.key} type="button" aria-pressed={active === p.key} onClick={() => setRange({ start: p.start, end: p.end })} className={`px-3 py-1.5 ${active === p.key ? 'bg-dixon-navy text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}>{p.label}</button>)}
           </div>
           <div className="flex items-center gap-1.5">
-            <input type="date" aria-label="From date" className={inp} value={range.start} max={latestDate} onChange={(e) => e.target.value && setRange({ ...range, start: e.target.value })} />
+            <DateField aria-label="From date" className={inp} value={range.start} max={latestDate} onChange={(e) => e.target.value && setRange({ ...range, start: e.target.value })} />
             <span className="text-slate-500">→</span>
-            <input type="date" aria-label="To date" className={inp} value={range.end} max={latestDate} onChange={(e) => e.target.value && setRange({ ...range, end: e.target.value })} />
+            <DateField aria-label="To date" className={inp} value={range.end} max={latestDate} onChange={(e) => e.target.value && setRange({ ...range, end: e.target.value })} />
           </div>
           <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden text-fs-13 font-bold" role="group" aria-label="Line">
             {[['all', 'All lines'], ...LINE_IDS.map((l) => [l, `Line ${l}`])].map(([k, l]) => <button key={k} type="button" aria-pressed={lineSel === k} onClick={() => setLineSel(k)} className={`px-2.5 py-1.5 ${lineSel === k ? 'bg-dixon-navy text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}>{l}</button>)}

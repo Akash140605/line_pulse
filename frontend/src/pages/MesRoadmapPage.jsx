@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from '../components/DateField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Map as MapIcon, Pencil, Plus, RefreshCw, Trash2, X, CalendarCheck } from 'lucide-react';
 import { api } from '../api';
@@ -12,7 +14,7 @@ import RoadmapTracker from '../components/RoadmapTracker';
  */
 const card = 'rounded-xl border border-slate-200 bg-white shadow-sm';
 const MARK = { done: ['#16A34A', 'Done'], cons: ['#EAB308', 'Considered'], not: ['#DC2626', 'Not considered'] };
-const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(2, 4)}` : '');
+const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : '');
 const CSS = `
 @keyframes rmPulse { 0% { box-shadow: 0 0 0 0 rgba(22,163,74,.55) } 70% { box-shadow: 0 0 0 7px rgba(22,163,74,0) } 100% { box-shadow: 0 0 0 0 rgba(22,163,74,0) } }
 @keyframes rmBlink { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
@@ -61,11 +63,11 @@ function Editor({ it, groups, onClose, onSave, onDelete, busy }) {
             <label className={lab}>MEI<select className={inp} value={f.mei} onChange={(e) => set('mei', e.target.value)}>{Object.entries(MARK).map(([k, [, l]]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <label className={lab}>Dixon<select className={inp} value={f.dixon} onChange={(e) => set('dixon', e.target.value)}>{Object.entries(MARK).map(([k, [, l]]) => <option key={k} value={k}>{l}</option>)}</select></label>
           </div>
-          <label className={lab}>Plan start<input type="date" className={inp} value={f.pstart || ''} onChange={(e) => set('pstart', e.target.value)} /></label>
+          <label className={lab}>Plan start<DateField className={inp} value={f.pstart || ''} onChange={(e) => set('pstart', e.target.value)} /></label>
           <label className={lab}>% done<input type="number" min="0" max="100" step="5" className={inp} value={f.status === 'live' ? 100 : (f.pct ?? 0)} disabled={f.status === 'live'} onChange={(e) => set('pct', e.target.value)} /></label>
-          <label className={lab}>Started on (actual)<input type="date" className={inp} value={f.start} onChange={(e) => set('start', e.target.value)} /></label>
-          <label className={lab}>Target date (plan end)<input type="date" className={inp} value={f.target} onChange={(e) => set('target', e.target.value)} data-testid="rm-target" /></label>
-          <label className={lab}>Live on (completed)<input type="date" className={inp} value={f.live} onChange={(e) => set('live', e.target.value)} data-testid="rm-live" /></label>
+          <label className={lab}>Started on (actual)<DateField className={inp} value={f.start} onChange={(e) => set('start', e.target.value)} /></label>
+          <label className={lab}>Target date (plan end)<DateField className={inp} value={f.target} onChange={(e) => set('target', e.target.value)} data-testid="rm-target" /></label>
+          <label className={lab}>Live on (completed)<DateField className={inp} value={f.live} onChange={(e) => set('live', e.target.value)} data-testid="rm-live" /></label>
           <label className={lab}>Owner<input className={inp} value={f.owner} onChange={(e) => set('owner', e.target.value)} placeholder="who does it" /></label>
         </div>
         <label className={lab}>Remark<textarea className="min-h-16 w-full rounded-md border border-slate-300 p-2 text-fs-13" value={f.remark} onChange={(e) => set('remark', e.target.value)} placeholder="what is done, what is left" /></label>
@@ -192,7 +194,7 @@ export default function MesRoadmapPage() {
           </div>
           <b className="mt-3 block text-fs-13 text-[#1F3864]">Changes</b>
           <div className="mt-1 overflow-auto text-fs-12" style={{ maxHeight: 180 }}>
-            {(doc?.log || []).slice(0, 60).map((l, i) => <div key={i} className="border-b border-slate-100 py-0.5"><span className="font-mono text-slate-500">{String(l.at).slice(0, 16)}</span> · <b>{l.sub}</b> · {l.what} <span className="text-slate-400">({l.by})</span></div>)}
+            {(doc?.log || []).slice(0, 60).map((l, i) => <div key={i} className="border-b border-slate-100 py-0.5"><span className="font-mono text-slate-500">{ddt(String(l.at).slice(0, 16))}</span> · <b>{l.sub}</b> · {l.what} <span className="text-slate-400">({l.by})</span></div>)}
             {!(doc?.log || []).length && <span className="text-slate-500">No change yet.</span>}
           </div>
         </div>

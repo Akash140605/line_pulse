@@ -1,3 +1,4 @@
+import DateField from './DateField';
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
 import { addDays } from '../utils/mainFilter';
@@ -97,9 +98,9 @@ export function PeriodBar({ today, range, setRange, text, busy, compact = false,
   );
   const rangeBox = (
     <div className={`flex items-center overflow-hidden rounded-md border ${kind === 'range' || kind === 'day' ? 'border-blue-600 ring-1 ring-blue-600' : 'border-slate-300'} ${compact ? 'min-w-0' : ''}`} role="group" aria-label="Date range">
-      <input type="date" aria-label="From" max={today} value={range.start} onChange={(e) => e.target.value && put(e.target.value, range.end)} className={`${date} ${compact ? 'min-w-0 flex-1' : ''}`} />
+      <DateField aria-label="From" max={today} value={range.start} onChange={(e) => e.target.value && put(e.target.value, range.end)} className={`${date} ${compact ? 'min-w-0 flex-1' : ''}`} />
       <span className={`px-1 ${compact ? 'text-fs-12' : 'text-fs-13'} text-slate-500`}>{compact ? '–' : 'to'}</span>
-      <input type="date" aria-label="To" max={today} value={range.end} onChange={(e) => e.target.value && put(range.start, e.target.value)} className={`${date} ${compact ? 'min-w-0 flex-1' : ''}`} />
+      <DateField aria-label="To" max={today} value={range.end} onChange={(e) => e.target.value && put(range.start, e.target.value)} className={`${date} ${compact ? 'min-w-0 flex-1' : ''}`} />
     </div>
   );
   const yearPick = yearMode?.on && (
@@ -151,7 +152,7 @@ export function PeriodBar({ today, range, setRange, text, busy, compact = false,
               </div>
             ) : isDay || kind === 'yesterday' ? (
               <label className="flex items-center gap-1.5"><span className={lab}>Date:</span>
-                <input type="date" aria-label="Day" max={today} value={range.start} onChange={(e) => { if (e.target.value) { setWant(null); put(e.target.value, e.target.value); } }} className={sel2} />
+                <DateField aria-label="Day" max={today} value={range.start} onChange={(e) => { if (e.target.value) { setWant(null); put(e.target.value, e.target.value); } }} className={sel2} />
               </label>
             ) : (
               <div className="flex items-center gap-1.5"><span className={lab}>{kind === 'week' && !showDates ? 'Week:' : 'From:'}</span>{rangeBox}</div>

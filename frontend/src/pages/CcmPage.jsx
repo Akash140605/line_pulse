@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Trash2, Save, Upload, Download, Copy, History, Search, ChevronDown, ChevronRight, AlertTriangle, Cpu, X, EyeOff, Eye, Pencil } from 'lucide-react';
 import { api } from '../api';
@@ -200,7 +201,7 @@ function RatesTab({ D, A, aName, edit, vers, delVersion, live0, setMsg }) {
             <label className="flex items-center gap-1.5 font-bold" style={{ color: NAVY }}><input type="checkbox" checked={!!D.fxAuto} onChange={(e) => edit((x) => { x.fxAuto = e.target.checked; if (e.target.checked && live?.rates) for (const c of Object.keys(x.fx)) if (live.rates[c]) x.fx[c] = live.rates[c]; })} data-testid="ccm-fx-auto" /> Always the live rate (updated every hour)</label>
             <button type="button" onClick={useLive} disabled={!live?.rates || D.fxAuto} className={`${btn} h-8 border-emerald-300 bg-emerald-50 text-emerald-800 disabled:opacity-40`} data-testid="ccm-fx-use">Use live rate now</button>
             <button type="button" onClick={() => getLive(true)} disabled={lBusy} className={`${btn} h-8 border-slate-300 bg-white text-slate-700 disabled:opacity-40`}>{lBusy ? 'Reading …' : 'Refresh live'}</button>
-            <span className="text-slate-500" style={{ textTransform: 'none' }}>{live?.rates ? `Live: ${live.src} · read ${String(live.at || '').slice(0, 16)}${live.upd ? ` · rate of ${live.upd.replace(/ \+0000$/, ' UTC')}` : ''}${live.stale ? ' · could not refresh, last rate shown' : ''}` : lBusy ? 'Reading the live rate …' : 'Live rate not read yet'}</span>
+            <span className="text-slate-500" style={{ textTransform: 'none' }}>{live?.rates ? `Live: ${live.src} · read ${ddt(String(live.at || '').slice(0, 16))}${live.upd ? ` · rate of ${live.upd.replace(/ \+0000$/, ' UTC')}` : ''}${live.stale ? ' · could not refresh, last rate shown' : ''}` : lBusy ? 'Reading the live rate …' : 'Live rate not read yet'}</span>
           </div>
         </section>
         <section className={card} data-testid="ccm-ohd">
@@ -216,7 +217,7 @@ function RatesTab({ D, A, aName, edit, vers, delVersion, live0, setMsg }) {
           <div className="mb-2 text-fs-12 text-slate-500" style={{ textTransform: 'none' }}>Press "Keep rates as version" (top) when rates are fixed for a month or a quote — later changes are compared against it.</div>
           {!vers.length && <div className="text-fs-13 text-slate-500">No version kept yet.</div>}
           {vers.slice().reverse().map((v) => (
-            <div key={v.id} className="flex items-center gap-2 border-t border-slate-100 py-1.5 text-fs-13"><b>{v.name}</b><span className="text-slate-500">{String(v.at).slice(0, 16)} · {v.by}</span>
+            <div key={v.id} className="flex items-center gap-2 border-t border-slate-100 py-1.5 text-fs-13"><b>{v.name}</b><span className="text-slate-500">{ddt(String(v.at).slice(0, 16))} · {v.by}</span>
               <button type="button" onClick={() => delVersion(v)} className="ml-auto text-slate-400 hover:text-red-600" aria-label={`Remove ${v.name}`}><Trash2 size={15} /></button></div>))}
         </section>
       </div>

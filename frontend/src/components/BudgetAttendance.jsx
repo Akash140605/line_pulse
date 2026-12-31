@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import { api } from '../api';
@@ -367,7 +368,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
               <span>P-P = 1 day, P-A / A-P = half a day, MIS (punch missing, came in) = present, OFF = weekly off. Absent = plan − present of every working day (a department with its plan or more has none). Budget = budget of a working day × {t.workDays} working days (a day with fewer than 30% of the people is not a working day).</span>
               {t.notIn.length > 0 && <span>Not in the budget: {t.notIn.map((r) => r.name).join(', ')} — ₹ {i0(t.unmappedRs)} shown, not in the totals.</span>}
               {missing.length > 0 && <span>Budget departments with nobody in the sheet: {missing.map((d) => d.name).join(', ')}.</span>}
-              {!draft && att?.at && <span>Sheet: {att.file} · uploaded {att.at.slice(0, 16)} by {att.by}.</span>}
+              {!draft && att?.at && <span>Sheet: {att.file} · uploaded {ddt(att.at.slice(0, 16))} by {att.by}.</span>}
             </div>
           </details>
         </section>

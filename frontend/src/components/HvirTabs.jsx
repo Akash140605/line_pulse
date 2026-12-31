@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import { hvirFetch } from '../utils/hvirAll';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
@@ -16,7 +17,7 @@ const nf = (v, d = 0) => (v == null || Number.isNaN(v) ? '—' : Number(v).toLoc
 /** seconds as "1m 25s" / "42s" */
 export const dur = (s) => { if (s == null) return '—'; const r = Math.round(s); return r >= 60 ? `${Math.floor(r / 60)}m ${String(r % 60).padStart(2, '0')}s` : `${r}s`; };
 const hm = (at) => String(at || '').slice(11, 16);
-const dm = (at) => { const s = String(at || ''); return s ? `${s.slice(8, 10)}-${s.slice(5, 7)} ${s.slice(11, 16)}` : '—'; };
+const dm = (at) => { const s = String(at || ''); return s ? `${s.slice(8, 10)}-${s.slice(5, 7)}-${s.slice(0, 4)} ${s.slice(11, 16)}` : '—'; };
 const nowSecOf = () => { const d = serverNow(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()) / 1000; };
 
 function Partial({ shown, total }) {
@@ -174,7 +175,7 @@ export function HvirFailTab({ rows, ci, total }) {
           <b className="text-fs-13 text-[#1F3864]">Fail trend by day</b>
           <div className="mt-2 flex h-44 items-end gap-1 overflow-x-auto" aria-label="Fails by day">
             {F.days.map((d) => (
-              <div key={d.day} className="flex flex-col items-center" style={{ minWidth: 26, flex: 1, maxWidth: 48 }} title={`${d.day}: ${d.n} tests, ${d.fail} fail (${nf(d.n ? (d.fail / d.n) * 100 : 0, 1)}%)`}>
+              <div key={d.day} className="flex flex-col items-center" style={{ minWidth: 26, flex: 1, maxWidth: 48 }} title={`${ddt(d.day)}: ${d.n} tests, ${d.fail} fail (${nf(d.n ? (d.fail / d.n) * 100 : 0, 1)}%)`}>
                 <span className="text-[10px] font-bold text-red-700">{d.fail ? `${nf((d.fail / d.n) * 100, 1)}%` : ''}</span>
                 <div className="flex w-full flex-col justify-end" style={{ height: 120 }}>
                   <div className="w-full rounded-t-sm bg-red-500" style={{ height: `${(d.fail / maxD) * 120}px` }} />
@@ -215,7 +216,7 @@ export function HvirLiveScreen() {
       <style>{'.hvl-bg{background:#0B1730;color:#fff}.hvl-card{background:#12244A}.hvl-s1{color:#E0F2FE}.hvl-s2{color:#BAE6FD}.hvl-s3{color:#7DD3FC}.hvl-g{color:#6EE7B7}.hvl-r{color:#FCA5A5}'}</style>
       <div className="flex items-center gap-3">
         <b className="text-fs-24 tracking-wide">HVIR · LIVE</b>
-        <span className="font-mono text-fs-17 hvl-s2">{now.toLocaleDateString('en-IN')} {now.toLocaleTimeString('en-IN', { hour12: false })}</span>
+        <span className="font-mono text-fs-17 hvl-s2">{`${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}`} {now.toLocaleTimeString('en-IN', { hour12: false })}</span>
         <span className="text-fs-12 hvl-s3">today · reads every 15 s</span>
         <button type="button" onClick={toggle} className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-fs-13 font-bold hvl-s1" style={{ borderColor: 'rgba(125,211,252,.4)' }} data-testid="hvir-live-full">
           {full ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />} {full ? 'Exit full screen' : 'Full screen (TV)'}</button>

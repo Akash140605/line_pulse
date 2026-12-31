@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { NotebookPen, Pencil, Plus, RefreshCw, Trash2, X, Pin, Search, RotateCcw } from 'lucide-react';
 import { api } from '../api';
@@ -37,7 +38,7 @@ function Editor({ it, onClose, onSave, busy, err }) {
         <p className="rounded-md bg-amber-50 px-2 py-1 text-fs-12 text-amber-900">Do not write passwords, keys or tokens here — a note that looks like one is not saved.</p>
         {err && <p className="rounded-md bg-red-50 px-2 py-1 text-fs-13 font-bold text-red-700" role="alert">{err}</p>}
         <div className="flex items-center gap-2">
-          {it?.updatedAt && <span className="text-fs-11 text-slate-500">last changed {it.updatedAt} · {it.updatedBy}</span>}
+          {it?.updatedAt && <span className="text-fs-11 text-slate-500">last changed {ddt(it.updatedAt)} · {it.updatedBy}</span>}
           <button type="button" className="ml-auto h-9 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700" onClick={onClose}>Cancel</button>
           <button type="button" disabled={busy || !f.title.trim()} className="h-9 rounded-lg bg-[#1F3864] px-4 text-fs-13 font-bold text-white disabled:opacity-50" onClick={() => onSave(f)} data-testid="an-save">{busy ? 'Saving…' : 'Save'}</button>
         </div>
@@ -58,7 +59,7 @@ function NoteCard({ n, onEdit, onDelete, busy }) {
       </div>
       <div className="an-body text-fs-13 text-slate-700">{n.body}</div>
       <div className="an-noprint mt-auto flex items-center gap-2 border-t border-slate-100 pt-2">
-        <span className="text-fs-11 text-slate-500">{n.updatedAt ? `${n.updatedAt} · ${n.updatedBy || ''}` : ''}</span>
+        <span className="text-fs-11 text-slate-500">{n.updatedAt ? `${ddt(n.updatedAt)} · ${n.updatedBy || ''}` : ''}</span>
         <button type="button" className="ml-auto inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2 text-fs-12 font-bold text-slate-700 hover:bg-slate-50" onClick={() => onEdit(n)} data-testid="an-edit"><Pencil size={13} />Edit</button>
         <button type="button" disabled={busy} className={`inline-flex h-8 items-center gap-1 rounded-md border px-2 text-fs-12 font-bold ${sure ? 'border-red-600 bg-red-600 text-white' : 'border-red-300 text-red-700 hover:bg-red-50'}`}
           onClick={() => (sure ? onDelete(n) : setSure(true))} data-testid="an-delete"><Trash2 size={13} />{sure ? 'Sure? Delete' : 'Delete'}</button>
@@ -127,7 +128,7 @@ export default function AdminNotesPage() {
       {showLog && (
         <div className={`${card} p-3`}>
           <table className="w-full text-fs-12"><thead><tr className="text-left text-slate-500"><th className="py-1">When</th><th>Who</th><th>Note</th><th>What</th></tr></thead>
-            <tbody>{(doc.log || []).slice(0, 100).map((l, i) => <tr key={i} className="border-t border-slate-100"><td className="py-1 font-mono">{l.at}</td><td>{l.by}</td><td>{l.title}</td><td>{l.what}</td></tr>)}</tbody></table>
+            <tbody>{(doc.log || []).slice(0, 100).map((l, i) => <tr key={i} className="border-t border-slate-100"><td className="py-1 font-mono">{ddt(l.at)}</td><td>{l.by}</td><td>{l.title}</td><td>{l.what}</td></tr>)}</tbody></table>
         </div>
       )}
       {edit && <Editor it={edit} busy={busy} err={err} onClose={() => { setEdit(null); setErr(''); }} onSave={(f) => send({ action: 'save', item: { id: f.id, cat: f.cat, title: f.title, body: f.body, pinned: !!f.pinned } }, () => setEdit(null))} />}

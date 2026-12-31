@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Save, Lock, CheckCircle2 } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
@@ -267,7 +268,7 @@ export default function LineTargetsPage({ canEdit = false }) {
       {canEdit ? (
         <div className="sticky bottom-2 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-blue-200 bg-blue-50/95 px-4 py-3 shadow-md">
           <label className="text-fs-14 font-semibold text-slate-800">Use from
-            <input type="date" aria-label="Use the method from" value={fromDate} disabled={allDays} onChange={(e) => e.target.value && setFromDate(e.target.value)} className="ml-1.5 h-10 rounded-lg border border-slate-300 bg-white px-2 text-fs-14 font-semibold disabled:opacity-50" />
+            <DateField aria-label="Use the method from" value={fromDate} disabled={allDays} onChange={(e) => e.target.value && setFromDate(e.target.value)} className="ml-1.5 h-10 rounded-lg border border-slate-300 bg-white px-2 text-fs-14 font-semibold disabled:opacity-50" />
           </label>
           <label className="inline-flex items-center gap-1.5 text-fs-13 font-semibold text-slate-700" title="Also the days before (the line's starting method; its dated changes are removed)">
             <input type="checkbox" checked={allDays} onChange={(e) => setAllDays(e.target.checked)} className="h-4 w-4" /> All dates (the past too)

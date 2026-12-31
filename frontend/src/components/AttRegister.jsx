@@ -185,8 +185,8 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
     const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
     if (DR) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayDepts.map(([bd, o]) => ({ Department: nm(bd), Plan: workDay ? planOf[bd]?.q ?? '' : '', 'On roll': o.n, Present: o.pres, 'Absent (plan − present)': abOf(bd, o), 'Absent on roll': o.abs, Off: o.off, 'Paid days': o.pay, 'Normal h': +o.normal.toFixed(1), 'OT h': +o.ot.toFixed(1), 'OT people': o.otP, 'Wage ₹': Math.round(o.wage), 'OT ₹': Math.round(o.otRs), 'Total ₹': Math.round(o.total), 'Budget ₹': workDay && planOf[bd]?.rs != null ? Math.round(planOf[bd].rs) : '' }))), `Departments ${dmy(date).slice(0, 5)}`);
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayRows.map((r) => ({ PAYCODE: r.code, Name: r.name, Department: nm(r.bd), Category: r.cat, Shift: r.v?.[0] || '', In: r.v?.[1] || '', Out: r.v?.[2] || '', Worked: r.v?.[3] || '', Status: r.st, 'Normal h': r.normal, 'OT h': r.ot, 'Wage ₹': Math.round(r.wage), 'OT ₹': Math.round(r.otRs), 'Total ₹': Math.round(r.total) }))), `Register ${dmy(date).slice(0, 5)}`);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayDepts.map(([bd, o]) => ({ Department: nm(bd), Plan: workDay ? planOf[bd]?.q ?? '' : '', 'On roll': o.n, Present: o.pres, 'Absent (plan − present)': abOf(bd, o), 'Absent on roll': o.abs, Off: o.off, 'Paid days': o.pay, 'Normal h': +o.normal.toFixed(1), 'OT h': +o.ot.toFixed(1), 'OT people': o.otP, 'Wage ₹': Math.round(o.wage), 'OT ₹': Math.round(o.otRs), 'Total ₹': Math.round(o.total), 'Budget ₹': workDay && planOf[bd]?.rs != null ? Math.round(planOf[bd].rs) : '' }))), `Departments ${dmy(date)}`);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dayRows.map((r) => ({ PAYCODE: r.code, Name: r.name, Department: nm(r.bd), Category: r.cat, Shift: r.v?.[0] || '', In: r.v?.[1] || '', Out: r.v?.[2] || '', Worked: r.v?.[3] || '', Status: r.st, 'Normal h': r.normal, 'OT h': r.ot, 'Wage ₹': Math.round(r.wage), 'OT ₹': Math.round(r.otRs), 'Total ₹': Math.round(r.total) }))), `Register ${dmy(date)}`);
     }
     const M = MD || monthByDept(ruled, fullDays, people, rateFor);
     const [, fmt] = METRIC[metric];
@@ -237,7 +237,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
         <div className="sticky flex flex-wrap items-center gap-2 rounded-lg border-2 px-3 py-2" style={{ bottom: 44, zIndex: 30, borderColor: NAVY, background: '#EEF2FF' }} data-testid="ar-savebar">
           <div className="mr-auto text-fs-13" style={{ color: NAVY }}>
             {info?.kind === 'month' && <><b>Month sheet {info.file}</b> — {info.people} people, {dmy(info.days[0])} to {dmy(info.days[info.days.length - 1])}. It <b>replaces</b> the month kept now ({info.was} people).{info.left ? ` ${info.left} people who had left and never came this month are not taken.` : ''}</>}
-            {info?.kind === 'day' && <><b>Day sheet {info.file}</b> — {info.days.map((d) => dmy(d).slice(0, 5)).join(', ')} · {info.people} people · {info.added} new · {info.changed} days changed · other days stay as they are.</>}
+            {info?.kind === 'day' && <><b>Day sheet {info.file}</b> — {info.days.map((d) => dmy(d)).join(', ')} · {info.people} people · {info.added} new · {info.changed} days changed · other days stay as they are.</>}
             {!info && <><b>{nEdits} cell{nEdits === 1 ? '' : 's'} corrected</b> — not saved yet.</>}
           </div>
           <button type="button" onClick={() => { setDraft(null); setInfo(null); }} className={`${btn} border-slate-300 bg-white text-slate-700`} data-testid="ar-undo"><Undo2 size={14} /> Discard</button>

@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from './DateField';
 import React, { useMemo, useRef, useState } from 'react';
 import { Upload, History, X, Download, CheckCircle2, ChevronDown, ChevronRight } from 'lucide-react';
 import { api } from '../api';
@@ -162,7 +164,7 @@ export default function MasterRevisions({ revs = [], today, readOnly = false, on
             <legend className="px-1 text-fs-12 font-extrabold text-slate-700">Impact of this revision</legend>
             <label className="inline-flex items-center gap-1.5 font-semibold"><input type="radio" name="revfrom" checked={fromK === 'today'} onChange={() => setFromK('today')} />From today ({dmy(today)}) — the past days keep the old cycle</label>
             <label className="inline-flex items-center gap-1.5 font-semibold"><input type="radio" name="revfrom" checked={fromK === 'date'} onChange={() => setFromK('date')} />From a date
-              <input type="date" className="h-8 rounded border border-slate-300 px-1" value={fromD} onChange={(e) => { setFromD(e.target.value); setFromK('date'); }} aria-label="Revision from date" /></label>
+              <DateField className="h-8 rounded border border-slate-300 px-1" value={fromD} onChange={(e) => { setFromD(e.target.value); setFromK('date'); }} aria-label="Revision from date" /></label>
             <label className="inline-flex items-center gap-1.5 font-semibold text-red-800"><input type="radio" name="revfrom" checked={fromK === 'all'} onChange={() => setFromK('all')} />Every day — the past too (earlier reports change)</label>
           </fieldset>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -183,7 +185,7 @@ export default function MasterRevisions({ revs = [], today, readOnly = false, on
                   <tr className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => show(r)} data-testid={`mm-rev-${r.rev}`}>
                     <td className="px-2">{open?.rev === r.rev ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</td>
                     <td className="px-2 py-1.5"><span className="rounded bg-[#1F3864] px-2 py-0.5 font-mono font-extrabold text-white">R{r.rev}</span></td>
-                    <td className="px-2 font-mono font-bold">{fromText(r.from)}{r.moved?.length ? <div className="text-fs-11 font-semibold text-slate-500" title={r.moved.map((m) => `${m.at} ${m.by}: ${fromText(m.from)} → ${fromText(m.to)}`).join('\n')}>moved from {fromText(r.moved[0].from)}</div> : null}</td>
+                    <td className="px-2 font-mono font-bold">{fromText(r.from)}{r.moved?.length ? <div className="text-fs-11 font-semibold text-slate-500" title={r.moved.map((m) => `${ddt(m.at)} ${m.by}: ${fromText(m.from)} → ${fromText(m.to)}`).join('\n')}>moved from {fromText(r.moved[0].from)}</div> : null}</td>
                     <td className="px-2 font-mono text-fs-12 text-slate-600">{String(r.at || '').replace(/^(\d{4})-(\d\d)-(\d\d)/, '$3-$2-$1')}</td>
                     <td className="px-2">{r.by}</td>
                     <td className="px-2 text-fs-12">{[r.file, r.note].filter(Boolean).join(' · ') || '—'}</td>
@@ -194,7 +196,7 @@ export default function MasterRevisions({ revs = [], today, readOnly = false, on
                           <select className="h-7 rounded border border-slate-300 px-1" value={move.k} onChange={(e) => setMove({ ...move, k: e.target.value })} aria-label={`Revision ${r.rev} counts from`}>
                             <option value="all">every day (past too)</option><option value="date">a date</option><option value="today">today</option>
                           </select>
-                          {move.k === 'date' && <input type="date" className="h-7 rounded border border-slate-300 px-1" value={move.d} onChange={(e) => setMove({ ...move, d: e.target.value })} aria-label="Date" />}
+                          {move.k === 'date' && <DateField className="h-7 rounded border border-slate-300 px-1" value={move.d} onChange={(e) => setMove({ ...move, d: e.target.value })} aria-label="Date" />}
                           <button type="button" className={`${btnB} h-7`} disabled={busy} onClick={doMove}>Apply</button>
                           <button type="button" className={`${btnW} h-7`} onClick={() => setMove(null)}>Cancel</button>
                         </span>

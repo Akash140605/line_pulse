@@ -6,6 +6,7 @@
  * the company rows of those companies only; the models list is filtered by company. Rejections have no company
  * in the database, so they stay for all companies (the page says so).
  */
+import { ddt } from './fmt';
 import { ymd, periodStart } from './period';
 
 const parse = (ds) => { const [y, m, d] = String(ds).split('-').map(Number); return new Date(y, m - 1, d); };
@@ -37,7 +38,7 @@ export const matchPeriod = (today, range) => quickPeriods(today).find((p) => p.s
 /** Readable period: "Yesterday · 2026-10-25", "Last 7 days · 2026-10-20 → 2026-10-26", "2026-10-01 → 2026-10-15". */
 export function periodText(today, range) {
   const p = matchPeriod(today, range);
-  const dates = range.start === range.end ? range.start : `${range.start} → ${range.end}`;
+  const dates = ddt(range.start === range.end ? range.start : `${range.start} → ${range.end}`);
   return p ? `${p.label} · ${dates}` : dates;
 }
 

@@ -1,3 +1,4 @@
+import DateField from './DateField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { useOleLines, useOleData } from './OleParts';
@@ -264,8 +265,8 @@ export default function DixonAiLines() {
             <button key={k} type="button" onClick={() => setMode(k)} className="h-8 rounded-md px-3 text-fs-13 font-bold"
               style={mode === k ? { background: '#fff', color: NAVY } : { background: 'rgba(255,255,255,.12)', color: '#fff', border: '1px solid rgba(255,255,255,.3)' }}>{l}</button>))}
           {mode === 'range' && (<>
-            <input type="date" value={rng.start} max={rng.end} onChange={(e) => setRng((r) => ({ ...r, start: e.target.value || r.start }))} className="h-8 rounded-md px-2 text-fs-13 text-slate-900" aria-label="From" />
-            <input type="date" value={rng.end} max={today} min={rng.start} onChange={(e) => setRng((r) => ({ ...r, end: e.target.value || r.end }))} className="h-8 rounded-md px-2 text-fs-13 text-slate-900" aria-label="To" />
+            <DateField value={rng.start} max={rng.end} onChange={(e) => setRng((r) => ({ ...r, start: e.target.value || r.start }))} className="h-8 rounded-md px-2 text-fs-13 text-slate-900" aria-label="From" />
+            <DateField value={rng.end} max={today} min={rng.start} onChange={(e) => setRng((r) => ({ ...r, end: e.target.value || r.end }))} className="h-8 rounded-md px-2 text-fs-13 text-slate-900" aria-label="To" />
           </>)}
         </div>
       </div>

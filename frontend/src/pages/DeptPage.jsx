@@ -24,7 +24,7 @@ const NAVY = '#1F3864', RED = '#B91C1C', AMBER = '#B45309', GREEN = '#15803D';
 const nf = (v, d = 0) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: d })), pc = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : `${v.toFixed(d)}%`);
 const card = 'min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm', th = 'whitespace-nowrap px-2.5 py-2 text-fs-12 font-bold', thS = { background: NAVY, color: '#fff' }, td = 'border-b border-slate-100 px-2.5 py-2 text-fs-14', num = `${td} text-right font-mono`;
 const btn = 'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold';
-const hh = (h) => `${String(h).padStart(2, '0')}–${String(h + 1).padStart(2, '0')}`; const dm = (d) => `${d.slice(8, 10)}-${d.slice(5, 7)}`;
+const hh = (h) => `${String(h).padStart(2, '0')}–${String(h + 1).padStart(2, '0')}`; const dm = (d) => `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}`;
 const Head = ({ children, sub, right }) => <div className="mb-2 flex items-baseline gap-2"><b className="whitespace-nowrap text-fs-15" style={{ color: NAVY }}>{children}</b>{sub && <span className="min-w-0 truncate text-fs-12 text-slate-500">{sub}</span>}{right && <span className="ml-auto">{right}</span>}</div>;
 const red = (v, c = RED) => (v ? { color: c, fontWeight: 800 } : { color: '#64748B' });
 const go = (page) => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page } }));

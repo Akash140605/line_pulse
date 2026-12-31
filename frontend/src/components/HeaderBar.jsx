@@ -51,7 +51,7 @@ export function filterSummary(el) {
   const add = (t) => { t = String(t || '').replace(/\s+/g, ' ').trim(); if (t && t.length <= 28 && !out.includes(t)) out.push(t); };
   el.querySelectorAll('[aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], button.bg-dixon-navy, button.bg-blue-600').forEach((b) => add(b.textContent));
   el.querySelectorAll('select').forEach((x) => add(x.options?.[x.selectedIndex]?.text));
-  const dates = [...el.querySelectorAll('input[type="date"]')].map((i) => i.value).filter(Boolean).map((v) => `${v.slice(8, 10)}-${v.slice(5, 7)}`);
+  const dates = [...el.querySelectorAll('input[type="date"]')].map((i) => i.value).filter(Boolean).map((v) => `${v.slice(8, 10)}-${v.slice(5, 7)}-${v.slice(0, 4)}`);
   if (dates.length) add(dates.length === 2 && dates[0] !== dates[1] ? `${dates[0]} → ${dates[1]}` : dates[0]);
   return out.slice(0, 5).join(' · ');
 }

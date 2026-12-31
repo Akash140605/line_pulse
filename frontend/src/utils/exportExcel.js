@@ -1,3 +1,4 @@
+import { ddt } from './fmt';
 import { serverNow } from './serverTime';
 // Builds Excel sheets from the data already on screen (same numbers as the dashboard). xlsx is loaded only on click.
 const r1 = (v, d = 1) => (v === null || v === undefined ? '' : Math.round(v * 10 ** d) / 10 ** d);
@@ -9,7 +10,7 @@ export function buildSheets({ range, focusDate, filters, settings, summary, dail
   const o = filters || {};
   sheets['Info'] = [
     ['Report', 'Dixon MES — shopfloor analytics'],
-    ['Date range', range ? `${range.start} to ${range.end}` : ''],
+    ['Date range', range ? ddt(`${range.start} to ${range.end}`) : ''],
     ['Focus day', focusDate || ''],
     ['Company filter', companyName || 'All'],
     ['Model filter', modelName || 'All'],

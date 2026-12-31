@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from './DateField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Factory, Check, RotateCcw } from 'lucide-react';
 import { api } from '../api';
@@ -80,7 +82,7 @@ export default function MaintLineIdle({ period = null, pickLine = null }) {   //
       </span>);
     if (a) return (
       <span className="flex items-center gap-1.5">
-        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-fs-11 font-extrabold text-emerald-800" title={`${a.action || ''} — ${a.by}, ${a.at}`}>SOLVED</span>
+        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-fs-11 font-extrabold text-emerald-800" title={`${a.action || ''} — ${a.by}, ${ddt(a.at)}`}>SOLVED</span>
         <span className="truncate text-fs-12 text-slate-600" style={{ maxWidth: 200 }} title={a.action}>{a.action || '—'} · {a.by}</span>
         {can && <button type="button" title="Back to not solved" className="text-slate-400 hover:text-slate-700" onClick={() => send({ action: 'reopen', key: x.key })}><RotateCcw size={13} /></button>}
       </span>);
@@ -120,8 +122,8 @@ export default function MaintLineIdle({ period = null, pickLine = null }) {   //
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {!period && <>
           {[['today', 'Today'], ['yday', 'Yesterday'], ['week', 'Last 7 days'], ['month', 'This month']].map(([k, l]) => <button key={k} type="button" className={chip(per === k)} aria-pressed={per === k} onClick={() => pick(k)} data-testid={`mnt-li-${k}`}>{l}</button>)}
-          <label className="ml-1 inline-flex items-center gap-1 text-fs-13">From <input type="date" className="h-8 rounded-md border border-slate-300 px-2" value={from} max={today} onChange={(e) => { if (e.target.value) { setFrom(e.target.value); setPer('range'); if (e.target.value > to) setTo(e.target.value); } }} data-testid="mnt-li-from" /></label>
-          <label className="inline-flex items-center gap-1 text-fs-13">To <input type="date" className="h-8 rounded-md border border-slate-300 px-2" value={to} max={today} onChange={(e) => { if (e.target.value) { setTo(e.target.value); setPer('range'); if (e.target.value < from) setFrom(e.target.value); } }} data-testid="mnt-li-to" /></label>
+          <label className="ml-1 inline-flex items-center gap-1 text-fs-13">From <DateField className="h-8 rounded-md border border-slate-300 px-2" value={from} max={today} onChange={(e) => { if (e.target.value) { setFrom(e.target.value); setPer('range'); if (e.target.value > to) setTo(e.target.value); } }} data-testid="mnt-li-from" /></label>
+          <label className="inline-flex items-center gap-1 text-fs-13">To <DateField className="h-8 rounded-md border border-slate-300 px-2" value={to} max={today} onChange={(e) => { if (e.target.value) { setTo(e.target.value); setPer('range'); if (e.target.value < from) setFrom(e.target.value); } }} data-testid="mnt-li-to" /></label>
           </>}
           <select className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={stat} onChange={(e) => setStat(e.target.value)} aria-label="Status"><option value="all">Solved and not solved</option><option value="open">Not solved only</option><option value="done">Solved only</option></select>
         </div>

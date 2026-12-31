@@ -36,7 +36,7 @@ export function mergeBackupState(prev, lines, fromHeader) {
 
 const fmt = (s) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || '');
-  return m ? `${+m[3]} ${MON[+m[2] - 1]} ${m[1]}, ${m[4]}:${m[5]}` : s;
+  return m ? `${m[3]}-${m[2]}-${m[1]}, ${m[4]}:${m[5]}` : s;
 };
 
 export function backupNotice(line, info) {
@@ -53,7 +53,7 @@ export function backupShort(info, today = '') {
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(info?.upTo || '');
   if (!m) return '';
   const d = `${m[1]}-${m[2]}-${m[3]}`;
-  return d === today ? `${m[4]}:${m[5]}` : `${+m[3]} ${MON[+m[2] - 1]}, ${m[4]}:${m[5]}`;
+  return d === today ? `${m[4]}:${m[5]}` : `${m[3]}-${m[2]}-${m[1]}, ${m[4]}:${m[5]}`;
 }
 
 /** How old the newest data is, in minutes (null when unknown). now = Date in DB time. */

@@ -871,7 +871,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
       return { k, future, ole: ran ? r1(t.ole) : null, A: ran ? r1(t.A) : null, P: ran ? r1(t.P) : null, Q: ran ? r1(t.Q ?? (t.qty > 0 ? 1 : null)) : null, target: tg, actual: ran ? t.qty : null };
     };
     if (mode === 'year') return months.map((x) => pt(x.n, x.t, x.future));
-    const dLabel = (ds) => `${ds.slice(8, 10)} ${MONTHS[Number(ds.slice(5, 7)) - 1]}`;
+    const dLabel = (ds) => `${ds.slice(8, 10)}-${ds.slice(5, 7)}-${ds.slice(0, 4)}`;
     if (grain === 'day') {
       const pts = TR.days.map((d) => pt(dLabel(d.date), d.total));
       // a month (1st … today): the rest of the month on the axis, empty

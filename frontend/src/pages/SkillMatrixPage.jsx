@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, GraduationCap, History, ListChecks, Pencil, Plus, Save, Trash2, Users, X, HelpCircle, ClipboardList } from 'lucide-react';
 import SkillQuiz from '../components/SkillQuiz';
@@ -170,7 +171,7 @@ export default function SkillMatrixPage() {
               <button type="button" onClick={() => { const name = window.prompt('Skill name (e.g. Leakage)'); if (!name) return; const crit = window.confirm('Critical skill? OK = Critical · Cancel = Technical'); change((x) => { const k = newId('s'); x.skills.push({ k, name: name.trim().slice(0, 40), group: crit ? 'Critical' : 'Technical' }); x.emps.forEach((p) => { p.req = { ...(p.req || {}), [k]: 4 }; p.pres = { ...(p.pres || {}), [k]: 0 }; }); }); }} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700"><Plus size={13} /> Skill</button>
               <span className="text-fs-12 text-amber-800">Edit mode: click a ball to change it (○ → ◔ → ◑ → ◕ → ● → ○), then Save.</span>
             </> : <>{canEdit && <button type="button" onClick={() => setPerson({ id: newId('e'), name: '', code: '', stage: '', qual: '', exp: null, req: Object.fromEntries(skills.map((s) => [s.k, 4])), pres: Object.fromEntries(skills.map((s) => [s.k, 0])) })} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700" data-testid="skill-new-person"><Plus size={13} /> New person</button>}
-              <span className="text-fs-12 text-slate-500">{m.title} · {monthName(m.asOf)} · last change {m.updatedBy || ''} {String(m.updatedAt || '').slice(0, 16)}</span></>}
+              <span className="text-fs-12 text-slate-500">{m.title} · {monthName(m.asOf)} · last change {m.updatedBy || ''} {ddt(String(m.updatedAt || '').slice(0, 16))}</span></>}
           </div>
           {view === 'cards' && <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }} data-testid="skill-cards">
             {people.map((p) => { const sc = p.score; return (

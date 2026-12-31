@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Copy, Download, Minus, Pencil, Plus, Save, Search } from 'lucide-react';
 import { api } from '../api';
@@ -149,7 +150,7 @@ export default function ManStationPage() {
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`mps-tab-${k}`} className="h-9 px-3 text-fs-13 font-bold" style={tab === k ? { background: '#1F3864', color: '#fff' } : { background: '#fff', color: '#334155' }}>{l}</button>))}
         </div>
         {tab === 'entry' && (<>
-          <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Date" />
+          <DateField value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Date" />
           <select value={line} onChange={(e) => setLine(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2 text-fs-13 font-bold" aria-label="Line">{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select>
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
             {[['Std', std, '#1F3864'], ['Actual', act, tone(std ? act / std : null)], ['Man / station', pc(std ? act / std : null), tone(std ? act / std : null)], ['Short', st.filter((s) => (Number(count[s.code]) || 0) < (Number(s.stdMan) || 0)).length, '#B91C1C']].map(([k, v, c]) => (
@@ -260,8 +261,8 @@ export default function ManStationPage() {
 
       {tab === 'report' && (<>
         <div className={`${card} flex flex-wrap items-end gap-2`}>
-          <label><span className={lbl}>From</span><input type="date" value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng({ ...rng, from: e.target.value })} className={inp} aria-label="From" /></label>
-          <label><span className={lbl}>To</span><input type="date" value={rng.to} min={rng.from} max={today} onChange={(e) => e.target.value && setRng({ ...rng, to: e.target.value })} className={inp} aria-label="To" /></label>
+          <label><span className={lbl}>From</span><DateField value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng({ ...rng, from: e.target.value })} className={inp} aria-label="From" /></label>
+          <label><span className={lbl}>To</span><DateField value={rng.to} min={rng.from} max={today} onChange={(e) => e.target.value && setRng({ ...rng, to: e.target.value })} className={inp} aria-label="To" /></label>
           <button type="button" disabled={!M?.rows.length} onClick={excel} data-lp-xl="keep" className="ml-auto inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-700 px-3 text-fs-13 font-bold text-white disabled:opacity-40"><Download size={14} /> Excel</button>
         </div>
         {!M ? <div className={card}>Reading the lines…</div> : (<>

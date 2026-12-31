@@ -1,3 +1,4 @@
+import DateField from './DateField';
 import React, { useMemo, useRef, useState } from 'react';
 import { Plus, Pencil, Trash2, Save, X, FileSpreadsheet } from 'lucide-react';
 import { api } from '../api';
@@ -103,7 +104,7 @@ export default function KpiRecords({ coll, def, rows, setRows, canFill, lines, m
         <div className="border-b border-blue-200 bg-blue-50/40 p-3" role="group" aria-label={`${form.id ? 'Change' : 'New'} entry: ${def.label}`}>
           <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
             <label className="flex flex-col gap-0.5 text-fs-12 font-bold text-slate-600">Date *
-              <input type="date" aria-label="Date" value={form.date || ''} max={defDate} onChange={(e) => setForm((x) => ({ ...x, date: e.target.value }))} className={inpCls} /></label>
+              <DateField aria-label="Date" value={form.date || ''} max={defDate} onChange={(e) => setForm((x) => ({ ...x, date: e.target.value }))} className={inpCls} /></label>
             <label className="flex flex-col gap-0.5 text-fs-12 font-bold text-slate-600">Line *
               <select aria-label="Line" value={form.line || ''} onChange={(e) => setForm((x) => ({ ...x, line: e.target.value }))} className={inpCls}>
                 <option value="">Line…</option>{lines.map((l) => <option key={l} value={l}>Line {l}</option>)}

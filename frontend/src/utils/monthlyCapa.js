@@ -44,7 +44,7 @@ export function weeksOf(from, to) {
   const out = [];
   for (let m = mondayOf(from); m <= to; m = addD(m, 7)) {
     const a = m < from ? from : m, b = addD(m, 6) > to ? to : addD(m, 6);
-    const dm = (x) => `${x.slice(8, 10)}-${x.slice(5, 7)}`;
+    const dm = dmy;
     out.push({ key: m, label: `Week ${isoWeek(m)} (${dm(a)} – ${dm(b)})`, short: `W${isoWeek(m)}`, year: Number(m.slice(0, 4)), week: true, from: a, to: b });
   }
   return out;
@@ -53,7 +53,7 @@ export function weeksOf(from, to) {
 /** 'Aug–Nov 2026', 'Nov 2026', 'Dec 2026–Jan 2027' */
 export function periodLabel(months, long = false) {
   if (!months.length) return '';
-  if (months[0].week) { const a = months[0], b = months[months.length - 1]; return a.key === b.key ? `${a.short} ${a.year} (${a.from.slice(8, 10)}-${a.from.slice(5, 7)} – ${a.to.slice(8, 10)}-${a.to.slice(5, 7)})` : `${a.short}–${b.short} ${b.year} (weekly)`; }
+  if (months[0].week) { const a = months[0], b = months[months.length - 1]; return a.key === b.key ? `${a.short} ${a.year} (${dmy(a.from)} – ${dmy(a.to)})` : `${a.short}–${b.short} ${b.year} (weekly)`; }
   const a = months[0], b = months[months.length - 1];
   const n = (x) => (long ? x.label : x.short);
   if (a.key === b.key) return `${n(a)} ${a.year}`;

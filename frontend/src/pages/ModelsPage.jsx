@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import { fs } from '../theme';
 import React, { useMemo, useState } from 'react';
 import {
@@ -483,9 +484,9 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
               options={[['dash', 'Dashboard'], ['1', 'Day'], ['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['custom', 'Dates']]} />
             {tf.per === 'custom' && (
               <span className="inline-flex items-center gap-1.5">
-                <input type="date" aria-label="Table from date" value={tf.start} max={tf.end || undefined} onChange={(e) => setTf((t) => ({ ...t, start: e.target.value }))} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-fs-13 font-semibold" />
+                <DateField aria-label="Table from date" value={tf.start} max={tf.end || undefined} onChange={(e) => setTf((t) => ({ ...t, start: e.target.value }))} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-fs-13 font-semibold" />
                 <span className="text-slate-700">→</span>
-                <input type="date" aria-label="Table to date" value={tf.end} min={tf.start || undefined} onChange={(e) => setTf((t) => ({ ...t, end: e.target.value }))} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-fs-13 font-semibold" />
+                <DateField aria-label="Table to date" value={tf.end} min={tf.start || undefined} onChange={(e) => setTf((t) => ({ ...t, end: e.target.value }))} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-fs-13 font-semibold" />
               </span>
             )}
           </div>

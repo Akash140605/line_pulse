@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import { LINE_COLOR } from '../theme';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, LINE_IDS } from '../api';
@@ -101,7 +102,7 @@ function LineTile({ t }) {
   }
   const s = ST[t.st];
   const off = t.backup;
-  const offAt = off?.upTo ? (String(off.upTo).slice(0, 10) === t.today ? String(off.upTo).slice(11, 16) : `${String(off.upTo).slice(8, 10)}-${String(off.upTo).slice(5, 7)} ${String(off.upTo).slice(11, 16)}`) : '';
+  const offAt = off?.upTo ? (String(off.upTo).slice(0, 10) === t.today ? String(off.upTo).slice(11, 16) : `${String(off.upTo).slice(8, 10)}-${String(off.upTo).slice(5, 7)}-${String(off.upTo).slice(0, 4)} ${String(off.upTo).slice(11, 16)}`) : '';
   return (
     <section className={`rounded-2xl bg-white border shadow-sm overflow-hidden flex flex-col ${off ? 'border-red-400 ring-2 ring-red-200' : 'border-slate-200'}`} aria-label={t.name}>
       {off && (
@@ -116,7 +117,7 @@ function LineTile({ t }) {
       </div>
       <div className="px-4 pt-2 flex items-end justify-between gap-3">
         <div>
-          <div className="text-fs-13 font-semibold text-slate-600">{off ? (t.day === t.today ? `Today up to ${offAt || '—'}` : `Day ${t.day}`) : 'Today vs plan'}</div>
+          <div className="text-fs-13 font-semibold text-slate-600">{off ? (t.day === t.today ? `Today up to ${offAt || '—'}` : `Day ${ddt(t.day)}`) : 'Today vs plan'}</div>
           <div className="font-mono text-fs-40 font-bold leading-none tabular-nums" style={{ color: s.fg }}>{pctTxt(t.pct)}</div>
         </div>
         <div className="text-right font-mono tabular-nums">
@@ -245,7 +246,7 @@ export default function CommandView({ settings: view = DEFAULT_VIEW }) {
     <div className="flex flex-col gap-2.5" aria-label="Management one view">
       {/* status row */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
-        <span className="text-fs-18 font-bold text-slate-900">{new Date(`${today}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })}</span>
+        <span className="text-fs-18 font-bold text-slate-900">{new Date(`${today}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'long' })}, {ddt(today)}</span>
         <span className={`inline-flex items-center gap-2 rounded-full px-3 py-0.5 text-fs-13 font-bold ${stale ? 'bg-amber-400 text-slate-900' : 'bg-emerald-600 text-white'}`} role="status">
           <span className={`h-2 w-2 rounded-full ${stale ? 'bg-slate-900' : 'bg-white animate-pulse'}`} />{stale ? 'Connection lost · last data' : 'Live'}
         </span>

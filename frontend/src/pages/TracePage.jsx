@@ -10,7 +10,7 @@ import { printLabels, STATUS_TONE, TEST_LABEL, PART_LABEL } from '../utils/trace
  */
 const KIND_ORDER = ['MAIN', 'TUB', 'BASE', 'CT', 'CP'];
 const KIND_NAME = { MAIN: 'Machine', TUB: 'Tub', BASE: 'Base', CT: 'Control table', CP: 'Control panel' };
-const dt = (t) => (t ? `${t.slice(8, 10)}-${t.slice(5, 7)} ${t.slice(11, 19)}` : '—');
+const dt = (t) => (t ? `${t.slice(8, 10)}-${t.slice(5, 7)}-${t.slice(0, 4)} ${t.slice(11, 19)}` : '—');
 const evText = (e) => {
   const i = e.info || {};
   if (e.kind === 'PART') return `${PART_LABEL[i.part] || i.part} ${i.qr}${i.checked === false ? ' (no rule — not checked)' : ''}`;

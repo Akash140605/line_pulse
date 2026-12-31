@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, IndianRupee, Save } from 'lucide-react';
 import { api } from '../api';
@@ -71,8 +72,8 @@ export default function LabourCostPage() {
           <span className="text-fs-12 text-slate-500">(wages + OT cost) ÷ pieces made · man-hours: manpower entry, else Morning entry (OT after {ui?.hpr?.otFrom || '18:00'}), else std manpower</span></div>
       </div>
       <div className={`${card} flex flex-wrap items-end gap-2`}>
-        <label><span className={lbl}>From</span><input type="date" value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng({ ...rng, from: e.target.value })} className={inp} aria-label="From" /></label>
-        <label><span className={lbl}>To</span><input type="date" value={rng.to} min={rng.from} max={today} onChange={(e) => e.target.value && setRng({ ...rng, to: e.target.value })} className={inp} aria-label="To" /></label>
+        <label><span className={lbl}>From</span><DateField value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng({ ...rng, from: e.target.value })} className={inp} aria-label="From" /></label>
+        <label><span className={lbl}>To</span><DateField value={rng.to} min={rng.from} max={today} onChange={(e) => e.target.value && setRng({ ...rng, to: e.target.value })} className={inp} aria-label="To" /></label>
         <label><span className={lbl}>Line</span><select value={rng.line} onChange={(e) => setRng({ ...rng, line: e.target.value })} className={inp} aria-label="Line"><option value="all">All lines</option>{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></label>
         {[['month', 'This month'], ['last', 'Last month']].map(([k, l]) => <button key={k} type="button" onClick={() => { const [a, b] = quick(k); setRng({ ...rng, from: a, to: b }); setRun({ from: a, to: b }); }} className="h-9 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700">{l}</button>)}
         <button type="button" onClick={() => setRun({ from: rng.from, to: rng.to })} className="h-9 rounded-lg bg-[#1F3864] px-3 text-fs-13 font-bold text-white" data-testid="lc-show">Show</button>
@@ -94,7 +95,7 @@ export default function LabourCostPage() {
           </div>
           <div className={card}>
             <b className="mb-2 block text-fs-14 text-[#1F3864]">₹ / unit day by day</b>
-            <div className="flex flex-col gap-1">{L.byDay.map((d) => <div key={d.key} className="flex items-center gap-2 text-fs-12"><span className="w-20 shrink-0 font-mono">{dmy(d.key).slice(0, 5)}</span>
+            <div className="flex flex-col gap-1">{L.byDay.map((d) => <div key={d.key} className="flex items-center gap-2 text-fs-12"><span className="w-20 shrink-0 font-mono">{dmy(d.key)}</span>
               <div className="h-3 flex-1 overflow-hidden rounded bg-slate-100"><div style={{ width: `${((d.perUnit || 0) / maxDay) * 100}%`, height: '100%', background: '#EA580C' }} /></div>
               <span className="w-20 shrink-0 text-right font-mono font-bold">{rs(d.perUnit)}</span></div>)}
               {!L.byDay.length && <span className="text-fs-12 text-slate-500">No production in this period.</span>}</div>

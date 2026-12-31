@@ -1,3 +1,4 @@
+import { ddt } from './fmt';
 import { buildXlsx, downloadXlsx, colName, zebra } from './xlsxWriter';
 
 /**
@@ -42,7 +43,7 @@ export function exportCycleSummary(rows, opts, range, lineText, sel = null) {
   const lc = colName(head.length - 1);
   const mk = (name, list) => {
     const sheet = [
-      [{ v: `Cycle time summary — ${name} · ${lineText} · ${range.start} to ${range.end}`, s: 'title' }],
+      [{ v: `Cycle time summary — ${name} · ${lineText} · ${ddt(range.start)} to ${ddt(range.end)}`, s: 'title' }],
       [{ v: `Valid scans = gaps ${lo}–${hi} s (below ${lo} s and above ${hi} s eliminated) · Method A and Avg on the valid scans · Method B: ${opts.pctB} % CT contribution of the same valid scans · Max achieved CT % = valid scans at the Method A second or faster`, s: 'subtitle' }],
       [null, null, null, null, null, null, { v: `Valid scan rule: ${lo}–${hi} s`, s: 'head' }, { v: null, s: 'head' }, { v: null, s: 'head' }, { v: `<${lo} & >${hi} sec eliminated`, s: 'head' }, { v: null, s: 'head' }, { v: `As per NNP Sir · ${opts.pctB}% CT Contribution`, s: 'head' }, { v: null, s: 'head' }, { v: `<${lo} & >${hi} sec eliminated`, s: 'head' }, { v: null, s: 'head' }],
       head.map((h) => ({ v: h, s: 'head' })),

@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import HeaderBar, { segGroup, segBtn, fieldCls } from '../components/HeaderBar';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Boxes, FileSpreadsheet, RefreshCw, Search, X } from 'lucide-react';
@@ -140,9 +141,9 @@ export default function MainModelsPage({ latestDate }) {
           <div className={segGroup} role="group" aria-label="Period">
             {PERIODS.map(([k, l]) => <button key={k} type="button" aria-pressed={!custom && days === k} onClick={() => { setCustom(null); setDays(k); }} className={segBtn(!custom && days === k)}>{l}</button>)}
           </div>
-          <input type="date" aria-label="From date" value={range.start} max={range.end} onChange={(e) => e.target.value && setCustom({ start: e.target.value, end: range.end })} className={fieldCls} />
+          <DateField aria-label="From date" value={range.start} max={range.end} onChange={(e) => e.target.value && setCustom({ start: e.target.value, end: range.end })} className={fieldCls} />
           <span className="text-slate-400" aria-hidden>→</span>
-          <input type="date" aria-label="To date" value={range.end} max={latestDate} onChange={(e) => e.target.value && setCustom({ start: range.start, end: e.target.value })} className={fieldCls} />
+          <DateField aria-label="To date" value={range.end} max={latestDate} onChange={(e) => e.target.value && setCustom({ start: range.start, end: e.target.value })} className={fieldCls} />
         </HeaderBar>
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 xl:flex xl:flex-wrap xl:items-start gap-3 border-t border-slate-100 px-4 sm:px-5 py-3.5 bg-slate-50/60 rounded-b-2xl">
           <div className="xl:w-56 [&>div>button]:h-9"><span className={lbl}>Customer</span><MultiSelect label="Customer" options={coOpts} selected={coSel} onChange={setCoSel} /></div>

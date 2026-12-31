@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSharedState } from '../utils/sharedFilter';
 import { ChevronDown, ChevronRight, FileSpreadsheet, History, RefreshCw, Search, Timer } from 'lucide-react';
@@ -23,7 +24,7 @@ const DAY = 864e5;
 const ymdOf = (t) => new Date(t).toISOString().slice(0, 10);
 const ms = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
 const add = (d, n) => ymdOf(ms(d) + n * DAY);
-const dm = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(2, 4)}` : '');
+const dm = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : '');
 const s1 = (v) => (v == null ? '—' : Number(v).toFixed(1));
 const s2 = (v) => (v == null ? '—' : Number(v).toFixed(2));   // 26-12-2026: a cycle as Plant Efficiency writes it (17.39)
 const pc = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`);
@@ -159,8 +160,8 @@ export default function TaktCyclePage() {
             className={`h-8 px-2.5 text-fs-12 font-bold ${per === k ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}>{l}</button>)}
         </div>
         <span className="inline-flex items-center gap-1 text-fs-12">
-          <input type="date" value={start} max={end} onChange={(e) => { if (e.target.value) { setPer(''); setRange([e.target.value, end]); } }} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="From" />
-          –<input type="date" value={end} min={start} max={today} onChange={(e) => { if (e.target.value) { setPer(''); setRange([start, e.target.value]); } }} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="To" />
+          <DateField value={start} max={end} onChange={(e) => { if (e.target.value) { setPer(''); setRange([e.target.value, end]); } }} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="From" />
+          –<DateField value={end} min={start} max={today} onChange={(e) => { if (e.target.value) { setPer(''); setRange([start, e.target.value]); } }} className="h-8 rounded-md border border-slate-300 px-1.5" aria-label="To" />
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button type="button" onClick={refresh} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 px-2.5 text-fs-12 font-bold text-slate-700"><RefreshCw size={13} className={busy ? 'animate-spin' : ''} /> Refresh</button>

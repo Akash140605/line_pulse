@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from '../components/DateField';
 import HeaderBar, { fieldCls } from '../components/HeaderBar';
 import MesDrawer from '../components/MesDrawer';
 import Evidence from '../components/Evidence';
@@ -50,7 +52,7 @@ export default function RcaPage({ isAdmin = false, myDept = '' }) {
         {range.start < RCA_FROM && (
           <button type="button" aria-pressed={old} onClick={() => setOld((v) => !v)} title={`RCAs start on ${RCA_FROM.split('-').reverse().join('-')}; the losses before it are kept and can be seen here`}
             className={`h-9 rounded-lg border px-3 text-fs-13 font-bold whitespace-nowrap ${old ? 'border-amber-600 bg-amber-100 text-amber-900' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'}`}>
-            {old ? `Showing older RCAs (before ${RCA_FROM.slice(8, 10)}-${RCA_FROM.slice(5, 7)}) — back to current` : `Older RCAs (before ${RCA_FROM.slice(8, 10)}-${RCA_FROM.slice(5, 7)})`}
+            {old ? `Showing older RCAs (before ${ddt(RCA_FROM)}) — back to current` : `Older RCAs (before ${ddt(RCA_FROM)})`}
           </button>
         )}
         {myDept && <span className="whitespace-nowrap text-fs-13 font-semibold text-slate-600">You write for <b>{myDept}</b></span>}
@@ -287,12 +289,12 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved, mnt = fal
             <legend className={leg}>Implementation of action plan</legend>
             <label className={L}>Corrective action<textarea disabled={!canWrite} className={ta} value={f.action} onChange={(e) => set('action', e.target.value)} maxLength={1000} aria-label="Corrective action" /></label>
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className={L}>Target date<input type="date" disabled={!canWrite} className={inp} value={f.targetDate} onChange={(e) => { set('targetDate', e.target.value); setC('caTarget', e.target.value); }} aria-label="Corrective action target date" /></label>
+              <label className={L}>Target date<DateField disabled={!canWrite} className={inp} value={f.targetDate} onChange={(e) => { set('targetDate', e.target.value); setC('caTarget', e.target.value); }} aria-label="Corrective action target date" /></label>
               <label className={L}>Responsibility<input disabled={!canWrite} className={inp} value={f.owner} maxLength={60} onChange={(e) => { set('owner', e.target.value); setC('caResp', e.target.value); }} aria-label="Corrective action responsibility" /></label>
             </div>
             <label className={L}>Preventive action <span className="font-normal text-slate-500">(so it does not come again)</span><textarea disabled={!canWrite} className={ta} value={f.preventive} onChange={(e) => set('preventive', e.target.value)} maxLength={1000} aria-label="Preventive action" /></label>
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className={L}>Target date<input type="date" disabled={!canWrite} className={inp} value={f.capa.paTarget} onChange={(e) => setC('paTarget', e.target.value)} aria-label="Preventive action target date" /></label>
+              <label className={L}>Target date<DateField disabled={!canWrite} className={inp} value={f.capa.paTarget} onChange={(e) => setC('paTarget', e.target.value)} aria-label="Preventive action target date" /></label>
               <label className={L}>Responsibility<input disabled={!canWrite} className={inp} value={f.capa.paResp} maxLength={80} onChange={(e) => setC('paResp', e.target.value)} aria-label="Preventive action responsibility" /></label>
             </div>
           </fieldset>
@@ -304,7 +306,7 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved, mnt = fal
                   <option value="">— not checked yet</option><option value="yes">Yes</option><option value="partly">Partly</option><option value="no">No</option>
                 </select></label>
               <label className={L}>Verified by (sign)<input disabled={!canWrite} className={inp} value={f.capa.verifiedBy} maxLength={80} onChange={(e) => setC('verifiedBy', e.target.value)} aria-label="Verified by" /></label>
-              <label className={L}>Verified on<input type="date" disabled={!canWrite} className={inp} value={f.capa.verifyDate} max={serverToday()} onChange={(e) => setC('verifyDate', e.target.value)} aria-label="Verified on" /></label>
+              <label className={L}>Verified on<DateField disabled={!canWrite} className={inp} value={f.capa.verifyDate} max={serverToday()} onChange={(e) => setC('verifyDate', e.target.value)} aria-label="Verified on" /></label>
             </div>
             <label className={L}>Verification note<input disabled={!canWrite} className={inp} value={f.capa.verifyNote} maxLength={300} onChange={(e) => setC('verifyNote', e.target.value)} aria-label="Verification note" /></label>
           </fieldset>
@@ -331,7 +333,7 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved, mnt = fal
             <label className={L} style={{ maxWidth: 260 }}>After improvement qty<input disabled={!canWrite} className={inp} value={f.capa.cmAfterQty} maxLength={20} onChange={(e) => setC('cmAfterQty', e.target.value)} aria-label="After improvement qty" /></label>
             <span className="text-fs-12 text-slate-500">Photos: tag an evidence photo "before" / "after" — they go in the Before / After boxes; another photo is the problem picture.</span>
           </fieldset>}
-          <label className={L} style={{ maxWidth: 260 }}>Close date <span className="font-normal text-slate-500">(when closed; today if empty)</span><input type="date" disabled={!canWrite} className={inp} value={f.closeDate} max={serverToday()} onChange={(e) => set('closeDate', e.target.value)} aria-label="Close date" /></label>
+          <label className={L} style={{ maxWidth: 260 }}>Close date <span className="font-normal text-slate-500">(when closed; today if empty)</span><DateField disabled={!canWrite} className={inp} value={f.closeDate} max={serverToday()} onChange={(e) => set('closeDate', e.target.value)} aria-label="Close date" /></label>
           {mnt ? <div className="grid gap-3 sm:grid-cols-2">{[['before', 'Photos — before (the breakdown)'], ['after', 'Photos — after (repaired)']].map(([t, h]) => { const own = (e) => (e.tag === 'after' ? 'after' : 'before') === t; return <Evidence key={t} title={h} max={5} empty="No photo yet — they come on the CAPA PDF" testid={`rca-ev-${t}`} list={f.evidence.filter(own)} canEdit={canWrite} onChange={(l) => setF((o) => ({ ...o, evidence: [...o.evidence.filter((e) => !own(e)), ...l.map((e) => ({ ...e, tag: t }))] }))} />; })}</div>
             : <Evidence list={f.evidence} canEdit={canWrite} onChange={(l) => set('evidence', l)} />}
           {err && <div role="alert" className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}

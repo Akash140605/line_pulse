@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from '../components/DateField';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazy } from '../utils/lazyRetry';   // 26-12-2026: a page file that did not come is asked again
 import { UserCog, ScanLine, ClipboardList, BookOpen, Plus, Trash2, Save, Copy, RotateCcw, CheckCircle2, AlertTriangle, Printer } from 'lucide-react';
@@ -153,8 +155,8 @@ function Plans({ line }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-        <label className="flex items-center gap-2 text-fs-13 font-bold text-slate-700">Day<input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2" /></label>
-        <span className="text-fs-12 text-slate-500">{d?.sub?.by ? `sub-assembly plans saved by ${d.sub.by} · ${String(d.sub.at).slice(0, 16)}` : 'no sub-assembly plan saved for this day — every sub-assembly follows the Assembly plan'}</span>
+        <label className="flex items-center gap-2 text-fs-13 font-bold text-slate-700">Day<DateField value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="h-9 rounded-md border border-slate-300 px-2" /></label>
+        <span className="text-fs-12 text-slate-500">{d?.sub?.by ? `sub-assembly plans saved by ${d.sub.by} · ${ddt(String(d.sub.at).slice(0, 16))}` : 'no sub-assembly plan saved for this day — every sub-assembly follows the Assembly plan'}</span>
         {can && <button type="button" disabled={!dirty || busy} onClick={save} className={`${btn} ml-auto bg-blue-700 text-white hover:bg-blue-800`}><Save size={15} aria-hidden /> Save plans</button>}
         {dirty && <button type="button" onClick={read} className={`${btn} border border-slate-300 bg-white text-slate-700`}><RotateCcw size={15} aria-hidden /> Undo</button>}
       </div>

@@ -110,7 +110,7 @@ describe('forecast', () => {
 describe('day report', () => {
   const b = brief(ctxPast);
   it('headline, score and sections', () => {
-    expect(b.headline).toMatch(new RegExp(`Line 2: ${total} qty on 23 Oct`));
+    expect(b.headline).toMatch(new RegExp(`Line 2: ${total} qty on 23-10-2026`));
     expect(b.headline).toMatch(/of the day target \(678 qty/);
     expect(b.score).toBeGreaterThan(0);
     expect(b.score).toBeLessThan(100);
@@ -146,8 +146,8 @@ describe('questions (English and Hinglish)', () => {
     expect(ask('15-16 me kitna bana', ctxPast).title).toBe('15-16: 50 qty');
   });
   it('another day of the period', () => {
-    expect(ask('kal kitna bana', ctxPast).title).toBe('22 Oct: 660 qty');
-    expect(ask('20-10 ka production', ctxPast).title).toBe('20 Oct: 650 qty');
+    expect(ask('kal kitna bana', ctxPast).title).toBe('22-10-2026: 660 qty');
+    expect(ask('20-10 ka production', ctxPast).title).toBe('20-10-2026: 650 qty');
     expect(ask('1-10 ka production', ctxPast).title).toMatch(/^No data for/);
   });
   it('reasons, actions, stops, rejection, cycle, model by name, top models', () => {

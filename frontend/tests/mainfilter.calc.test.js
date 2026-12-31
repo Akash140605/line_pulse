@@ -49,8 +49,8 @@ describe('quick periods (local calendar, no UTC shift)', () => {
   it('matching period and readable text', () => {
     expect(matchPeriod('2026-10-26', { start: '2026-10-25', end: '2026-10-25' }).key).toBe('yesterday');
     expect(matchPeriod('2026-10-26', { start: '2026-10-02', end: '2026-10-09' })).toBe(null);
-    expect(periodText('2026-10-26', { start: '2026-10-25', end: '2026-10-25' })).toBe('Yesterday · 2026-10-25');
-    expect(periodText('2026-10-26', { start: '2026-10-02', end: '2026-10-09' })).toBe('2026-10-02 → 2026-10-09');
+    expect(periodText('2026-10-26', { start: '2026-10-25', end: '2026-10-25' })).toBe('Yesterday · 25-10-2026');
+    expect(periodText('2026-10-26', { start: '2026-10-02', end: '2026-10-09' })).toBe('02-10-2026 → 09-10-2026');
   });
 });
 

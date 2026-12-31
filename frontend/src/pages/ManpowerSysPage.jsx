@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Users, Save, Grid3x3 } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
@@ -98,7 +99,7 @@ export default function ManpowerSysPage() {
         <h1 className="mr-2 flex items-center gap-2 text-fs-20 font-extrabold text-dixon-navy"><Users size={20} aria-hidden /> Manpower</h1>
         {[['dep', 'Deployment & attendance', Users], ['skill', 'Skill matrix', Grid3x3]].map(([k, l, I]) => <button key={k} type="button" onClick={() => setTab(k)} className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-fs-13 font-bold ${tab === k ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}><I size={14} aria-hidden /> {l}</button>)}
         <span className="ml-auto" />
-        <input type="date" className={`${inp} h-9`} value={date} max={serverToday()} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Day" />
+        <DateField className={`${inp} h-9`} value={date} max={serverToday()} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Day" />
         <select className={`${inp} h-9`} value={line} onChange={(e) => setLine(e.target.value)} aria-label="Line">{LINE_IDS.map((l) => <option key={l} value={l}>Line {l}</option>)}</select>
         {shifts.length > 0 && <select className={`${inp} h-9`} value={shift} onChange={(e) => setShift(e.target.value)} aria-label="Shift">{shifts.map((s) => <option key={s.code} value={s.code}>Shift {s.code} {s.start}–{s.end}</option>)}</select>}
       </div>

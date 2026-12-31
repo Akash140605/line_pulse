@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRightLeft, Calculator, CalendarDays, CheckCircle2, ClipboardPaste, Database, Download, FileUp, History, Pencil, Search, ShieldCheck, UserMinus, UserPlus, UserCheck, Users, X } from 'lucide-react';
 import { api } from '../api';
@@ -345,7 +346,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog, admi
               <tr key={i} className="border-b border-slate-100">
                 <td className="px-2 py-1 font-mono text-fs-12">{String(m.date || '').split('-').reverse().join('-')}</td><td className="px-2 py-1 font-mono text-fs-12">{m.code}</td><td className="px-2 py-1 font-semibold">{m.name}</td>
                 <td className="px-2 py-1 text-fs-12">{name[m.from] || m.from}</td><td className="px-2 py-1 text-fs-12 font-bold text-blue-800">{name[m.to] || m.to}</td><td className="px-2 py-1 text-fs-12 text-slate-600">{m.why || '—'}</td>
-                <td className="px-2 py-1 text-fs-12">{m.by}</td><td className="px-2 py-1 font-mono text-fs-11 text-slate-500">{String(m.at || '').slice(0, 16).replace('T', ' ')}</td>
+                <td className="px-2 py-1 text-fs-12">{m.by}</td><td className="px-2 py-1 font-mono text-fs-11 text-slate-500">{ddt(String(m.at || '').slice(0, 16))}</td>
               </tr>)) : <tr><td colSpan={8} className="px-2 py-6 text-center text-slate-500">No transfer yet — People → tick people (or the ⇄ button of a row) → Transfer.</td></tr>}</tbody>
           </table></div>
         </section>)}
@@ -520,7 +521,7 @@ export default function DeptPeople({ depts, people, setPeople, log, setLog, admi
         <section className={card}>
           <div className="mb-1 text-fs-12 font-extrabold text-slate-600">Changes</div>
           <div className="max-h-40 overflow-y-auto text-fs-12 text-slate-600">
-            {[...log].reverse().map((l, i) => <div key={i}><span className="font-mono text-slate-400">{String(l.at).slice(0, 16).replace('T', ' ')}</span> · <b>{l.by}</b> · {l.what}</div>)}
+            {[...log].reverse().map((l, i) => <div key={i}><span className="font-mono text-slate-400">{ddt(String(l.at).slice(0, 16))}</span> · <b>{l.by}</b> · {l.what}</div>)}
           </div>
         </section>)}
     </div>

@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useMemo, useState } from 'react';
 import { CalendarClock, Plus, Pencil, Trash2, Save, X, CheckCircle2 } from 'lucide-react';
 import { LINE_IDS } from '../api';
@@ -145,7 +146,7 @@ export default function MethodPlanPage({ canEdit = false }) {
           </div>
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <label className="text-fs-13 font-bold text-slate-700">From date
-              <input type="date" aria-label="From date of the change" value={form.from} onChange={(e) => e.target.value && setForm((f) => ({ ...f, from: e.target.value }))} className={`${inp} mt-1 block`} />
+              <DateField aria-label="From date of the change" value={form.from} onChange={(e) => e.target.value && setForm((f) => ({ ...f, from: e.target.value }))} className={`${inp} mt-1 block`} />
             </label>
             <label className="text-fs-13 font-bold text-slate-700">Allowance (s)
               <input type="number" min="0" max="30" step="0.5" aria-label="Allowance seconds of the change" placeholder={String(form.method === 'A' ? rule.add : 0)} value={form.add} onChange={(e) => setForm((f) => ({ ...f, add: e.target.value }))} className={`${inp} mt-1 block w-24`} />

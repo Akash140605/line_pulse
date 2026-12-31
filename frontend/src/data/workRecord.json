@@ -6128,5 +6128,17 @@
     "t": "One side menu only: the settings stand on top (groups, then their pages), the page has the whole width"
    }
   ]
+ },
+ {
+  "id": "r714",
+  "at": "2026-12-31 13:00",
+  "rel": "r714",
+  "items": [
+   {
+    "k": "change",
+    "a": "All pages",
+    "t": "One date format, DD-MM-YYYY, on every page: the date boxes (they followed the PC's language before), tables, charts, drill-downs and saved-by times"
+   }
+  ]
  }
 ]

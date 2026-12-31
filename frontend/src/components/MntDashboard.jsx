@@ -15,7 +15,7 @@ import { bdDays, bdPareto, everyText, lowSpares, mtLines, mtMachines, pmBoard, s
 const NAVY = '#1F3864', RED = '#B91C1C', GREEN = '#15803D', AMBER = '#B45309';
 const open = (page) => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page } }));
 const nf = (v, d = 0) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: d })); const pc = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : `${v.toFixed(d)}%`);
-const dm = (d) => `${d.slice(8, 10)}-${d.slice(5, 7)}`; const WD = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']; const wd = (d) => WD[new Date(`${d}T00:00:00Z`).getUTCDay()];
+const dm = (d) => `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}`; const WD = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']; const wd = (d) => WD[new Date(`${d}T00:00:00Z`).getUTCDay()];
 const card = 'min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm'; const lc = (l) => LINE_COLOR[l] || '#475569';
 const link = 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-fs-13 font-bold hover:underline';
 const Head = ({ children, sub, to, label }) => <div className="mb-2 flex items-baseline gap-2"><b className="text-fs-15" style={{ color: NAVY }}>{children}</b>{sub && <span className="min-w-0 truncate text-fs-12 text-slate-500">{sub}</span>}{to && <button type="button" onClick={() => open(to)} className={`${link} ml-auto`} style={{ color: '#1D4ED8' }}>{label} <ArrowRight size={13} aria-hidden /></button>}</div>;

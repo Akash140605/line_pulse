@@ -20,10 +20,10 @@ export const ms = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8
 export const ymd = (t) => new Date(t).toISOString().slice(0, 10);
 export const addDays = (d, n) => ymd(ms(d) + n * DAY);
 export const daysBetween = (a, b) => Math.round((ms(b) - ms(a)) / DAY);
-export const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(2, 4)}` : '');
+export const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : '');
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** 14-Dec-26, as the plant's sheet */
-export const dMy = (d) => (d ? `${d.slice(8, 10)}-${MON[+d.slice(5, 7) - 1]}-${d.slice(2, 4)}` : '');
+export const dMy = dmy;   // 31-12-2026: one date format
 /** days of a span, both ends counted (08 → 10 = 3) */
 export const durOf = (a, b) => (a && b && b >= a ? daysBetween(a, b) + 1 : null);
 const HOLIDAYS = ['01-01', '01-26', '08-15', '10-02', '12-25'];

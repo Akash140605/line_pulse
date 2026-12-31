@@ -194,7 +194,7 @@ export default function BudgetMisPage() {
       const people = Object.fromEntries(Object.entries(draft.people).map(([k, { net, ...p }]) => [k, p]));   // eslint-disable-line no-unused-vars
       const j = await api.budgetMisSave({ month: draft.month, to: draft.to, file: draft.file, total: draft.total, people });
       if (draft.month !== D.month) D.setMonth(draft.month); else D.setMis(misOf(j));
-      setMsg({ t: `Saved: ${draft.file} — ${Object.keys(people).length} people, to ${draft.to}-${draft.month.slice(5)}.` }); setDraft(null);
+      setMsg({ t: `Saved: ${draft.file} — ${Object.keys(people).length} people, to ${draft.to}-${draft.month.slice(5)}-${draft.month.slice(0, 4)}.` }); setDraft(null);
     } catch (e) { setMsg({ bad: true, t: `Not saved: ${e.message || e}` }); }
     setBusy(false);
   };
@@ -213,7 +213,7 @@ export default function BudgetMisPage() {
 
   return (
     <div className="flex flex-col gap-3 p-2" data-testid="bdmis">
-      <BudgetHead page="bdmis" month={D.month} months={D.months} setMonth={D.setMonth} range={D.range} setRange={D.setRange} last={full ? `${D.month}-${String(full).padStart(2, '0')}` : null} info={M ? `${M.rows.length} people · attendance to ${attTo || '—'}-${mm}` : null}
+      <BudgetHead page="bdmis" month={D.month} months={D.months} setMonth={D.setMonth} range={D.range} setRange={D.setRange} last={full ? `${D.month}-${String(full).padStart(2, '0')}` : null} info={M ? `${M.rows.length} people · attendance to ${attTo || '—'}-${mm}-${D.month.slice(0, 4)}` : null}
         extra={<>
           <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={(e) => pick(e.target.files?.[0])} aria-label="MIS file" data-testid="mis-file" />
           <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold disabled:opacity-50" style={{ color: NAVY }} data-testid="mis-up"><Upload size={14} /> Upload HR's MIS</button>
@@ -240,7 +240,7 @@ export default function BudgetMisPage() {
       {S && tab === 'calc' && <CalcTab M={M} S={S} from={from} to={to} mm={mm} raw={D.raw} who={who} setWho={setWho} />}
       {S && tab === 'mis' && (<>
         <section className={`${card} flex flex-wrap items-center gap-2`}>
-          <b className="text-fs-15" style={{ color: NAVY }} data-testid="mis-span">MIS {String(from).padStart(2, '0')}-{mm} to {String(to).padStart(2, '0')}-{mm}</b>
+          <b className="text-fs-15" style={{ color: NAVY }} data-testid="mis-span">MIS {String(from).padStart(2, '0')}-{mm}-{D.month.slice(0, 4)} to {String(to).padStart(2, '0')}-{mm}-{D.month.slice(0, 4)}</b>
           <span className="text-fs-13 text-slate-600">From the attendance sheet by the MIS rules, no hand changes{to > full ? ' · the last day is still running (punch-outs missing)' : ''}</span>
           <button type="button" disabled={busy} onClick={excel} className="ml-auto inline-flex h-10 items-center gap-1.5 rounded-md px-4 text-fs-14 font-bold text-white disabled:opacity-50" style={{ background: GREEN }} data-testid="mis-excel" data-lp-xl="keep"><Download size={16} /> {busy ? 'Making…' : 'Excel (HR format)'}</button>
         </section>

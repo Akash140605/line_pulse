@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RW_DEPTS, rwDept, rwKeep } from '../utils/reworkLists';
 import { CheckCircle2, XCircle, RotateCcw, RefreshCw, ChevronLeft, ChevronRight, ShieldCheck, PencilLine, Plus, Trash2 } from 'lucide-react';
@@ -134,7 +135,7 @@ export default function QualityVerifyPage({ canVerify = true }) {
           <button type="button" aria-pressed={date === addDays(today, -1)} onClick={() => setDate(addDays(today, -1))} className={segBtn(date === addDays(today, -1), 'navy')}>Yesterday</button>
         </div>
         <button type="button" aria-label="Previous day" onClick={() => setDate(addDays(date, -1))} className={arrowBtn}><ChevronLeft size={16} /></button>
-        <input type="date" aria-label="Date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className={fieldCls} />
+        <DateField aria-label="Date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className={fieldCls} />
         <button type="button" aria-label="Next day" disabled={date >= today} onClick={() => setDate(addDays(date, 1))} className={arrowBtn}><ChevronRight size={16} /></button>
         <button type="button" onClick={load} disabled={busy} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-fs-13 font-semibold text-slate-700 hover:bg-slate-100"><RefreshCw size={14} className={busy ? 'animate-spin' : ''} aria-hidden /> Refresh</button>
       </HeaderBar>

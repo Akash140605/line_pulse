@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import { fs } from '../theme';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine, Cell } from 'recharts';
@@ -30,7 +31,7 @@ const CSS = `
 
 const f1 = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
 const int = (v) => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString());
-const shortDate = (s) => { const d = new Date(`${s}T00:00:00`); return isNaN(d) ? s : d.toLocaleDateString([], { day: '2-digit', month: 'short' }); };
+const shortDate = (s) => { const d = new Date(`${s}T00:00:00`); return isNaN(d) ? s : ddt(String(s).slice(0, 10)); };
 
 function readKg() { try { return JSON.parse(localStorage.getItem(LS_KG) || '{}'); } catch { return {}; } }
 function writeKg(o) { try { localStorage.setItem(LS_KG, JSON.stringify(o)); } catch { /* storage unavailable */ } }

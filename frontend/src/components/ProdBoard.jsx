@@ -12,7 +12,7 @@ const nf = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : Math.round
 const p1 = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v.toFixed(1)}%`);
 const d1 = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(1));
 const sg = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${nf(v)}`);
-const dm = (d) => `${d.slice(8, 10)}-${d.slice(5, 7)}`;
+const dm = (d) => `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}`;
 const GRID = '#E2E8F0', NAVY = '#1F3864', BLUE = '#2E75B6', PLAN = '#8EA9CC';
 const tick = () => ({ fontSize: fs(12), fill: '#334155' });
 const pctTone = (p, t = 100) => (p == null ? 'text-slate-500' : p >= t ? 'text-emerald-700' : p >= t * 0.85 ? 'text-amber-700' : 'text-red-700');

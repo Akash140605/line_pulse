@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import { LINE_COLOR, fs } from '../theme';
 import HeaderBar, { segGroup, segBtn, fieldCls } from '../components/HeaderBar';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -178,9 +179,9 @@ export default function ModelExplorerPage({ line, latestDate, range: rangeProp }
                     className={segBtn(own.preset === p)}>{l}</button>
                 ))}
               </div>
-              <input type="date" value={own.start} max={own.end || undefined} onChange={(e) => setOwn((o) => ({ ...o, preset: '', start: e.target.value }))} className={fieldCls} aria-label="From" />
+              <DateField value={own.start} max={own.end || undefined} onChange={(e) => setOwn((o) => ({ ...o, preset: '', start: e.target.value }))} className={fieldCls} aria-label="From" />
               <span className="text-slate-400">→</span>
-              <input type="date" value={own.end} min={own.start || undefined} onChange={(e) => setOwn((o) => ({ ...o, preset: '', end: e.target.value }))} className={fieldCls} aria-label="To" />
+              <DateField value={own.end} min={own.start || undefined} onChange={(e) => setOwn((o) => ({ ...o, preset: '', end: e.target.value }))} className={fieldCls} aria-label="To" />
             </HeaderBar>
           )}
           <button type="button" onClick={exportXl} disabled={!shown.length}

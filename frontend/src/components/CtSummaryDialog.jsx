@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useEffect, useMemo, useState } from 'react';
 import MesDrawer from './MesDrawer';
 import { createPortal } from 'react-dom';
@@ -29,7 +30,7 @@ export default function CtSummaryDialog({ rows, opts, range, lineText, onClose }
   const hasElim = inSel.some((r) => r.belowLow != null);
 
   return (
-    <MesDrawer title="CT summary — choose customers" sub={`${lineText} · ${range?.start} to ${range?.end} · ${list.length} customers with enough scans`} icon={FileSpreadsheet}
+    <MesDrawer title="CT summary — choose customers" sub={`${lineText} · ${ddt(range?.start)} to ${ddt(range?.end)} · ${list.length} customers with enough scans`} icon={FileSpreadsheet}
       onClose={onClose} label="CT summary customers" method="center" width={36} canExpand={false}
       footer={<>
           <span className="mr-auto text-fs-13 text-slate-600">{nSheets} sheet{nSheets === 1 ? '' : 's'} · Samsung, Voltas, Godrej each get their own</span>

@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useEffect, useMemo, useState } from 'react';
 import { fmtDate, fs } from '../theme';
 import { ResponsiveContainer, ComposedChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Cell } from 'recharts';
@@ -226,7 +227,7 @@ function ModelHistory({ models, targets, running, filters, latestDate, onEditTar
   }, [pick, mmId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hist = useMemo(() => historyRows(rows, tc), [rows, tc]);
-  const chart = useMemo(() => [...hist].reverse().map((r) => ({ ...r, label: r.date.slice(5) })), [hist]);
+  const chart = useMemo(() => [...hist].reverse().map((r) => ({ ...r, label: ddt(r.date) })), [hist]);
   const tot = hist.reduce((a, r) => ({ qty: a.qty + r.qty, hrs: a.hrs + (r.activeHours || 0), cs: a.cs + (r.cycle || 0) * r.qty, cq: a.cq + (r.cycle ? r.qty : 0) }), { qty: 0, hrs: 0, cs: 0, cq: 0 });
   const avgC = tot.cq ? tot.cs / tot.cq : null;
 

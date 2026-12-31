@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Card } from '../components/UiKit';
 import { windowHours } from '../utils/analysis';
@@ -246,7 +247,7 @@ function InForce({ lines }) {
       <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <div className={chip}><div className={label}>Data window (A, B, C)</div><div className="font-mono font-extrabold text-slate-900 text-fs-14">{dmy(rule.from)} → {dmy(rule.to)}</div><div className="text-fs-12 text-slate-600">Target rule & check</div></div>
         <div className={chip}><div className={label}>Valid gaps</div><div className="font-mono font-extrabold text-slate-900 text-fs-14">{rule.low} s – {rule.cap} s</div><div className="text-fs-12 text-slate-600">at least {rule.min} gaps per model</div></div>
-        <div className={chip}><div className={label}>Model master</div><div className="font-mono font-extrabold text-slate-900 text-fs-14">{mAt ? String(mAt).slice(0, 16).replace('T', ' ') : 'read when a line uses Method D'}</div><div className="text-fs-12 text-slate-600">Method D targets, segment, details</div></div>
+        <div className={chip}><div className={label}>Model master</div><div className="font-mono font-extrabold text-slate-900 text-fs-14">{mAt ? ddt(String(mAt).slice(0, 16)) : 'read when a line uses Method D'}</div><div className="text-fs-12 text-slate-600">Method D targets, segment, details</div></div>
         <div className={chip}><div className={label}>Shift, lunch, tea breaks</div><div className="font-extrabold text-slate-900 text-fs-14">Setup → Masters</div><div className="text-fs-12 text-slate-600">Shift & lunch of each line</div></div>
       </div>
     </Card>

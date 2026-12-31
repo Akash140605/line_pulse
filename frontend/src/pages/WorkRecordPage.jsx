@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useMemo, useState } from 'react';
 import { History, Search, Printer, Bug, Sparkles, Wrench } from 'lucide-react';
 import data from '../data/workRecord.json';
@@ -68,9 +69,9 @@ export default function WorkRecordPage() {
           <option value="all">All areas</option>
           {areas.map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
-        <input type="date" className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" />
+        <DateField className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" />
         <span className="text-slate-400">→</span>
-        <input type="date" className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" />
+        <DateField className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" />
         <label className="relative ml-auto"><Search size={14} className="absolute left-2 top-2 text-slate-400" />
           <input className="h-8 w-64 rounded-md border border-slate-300 pl-7 pr-2 text-fs-13" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search (e.g. HVIR, target, r380)" aria-label="Search the record" data-testid="wr-search" />
         </label>

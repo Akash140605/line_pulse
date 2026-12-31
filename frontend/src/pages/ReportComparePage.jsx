@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { GitCompare, FileUp, Download, AlertTriangle, CheckCircle2, ListChecks, Info, X, Eye, Columns3 } from 'lucide-react';
 import { serverToday, serverNow } from '../utils/serverTime';
@@ -454,8 +455,8 @@ export default function ReportComparePage() {
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           {has.date && <>
-            <label className="text-fs-13 font-bold text-slate-700">From<input type="date" aria-label="Compare from" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inp} mt-1 block`} /></label>
-            <label className="text-fs-13 font-bold text-slate-700">To<input type="date" aria-label="Compare to" value={to} onChange={(e) => setTo(e.target.value)} className={`${inp} mt-1 block`} /></label>
+            <label className="text-fs-13 font-bold text-slate-700">From<DateField aria-label="Compare from" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inp} mt-1 block`} /></label>
+            <label className="text-fs-13 font-bold text-slate-700">To<DateField aria-label="Compare to" value={to} onChange={(e) => setTo(e.target.value)} className={`${inp} mt-1 block`} /></label>
           </>}
           <button type="button" onClick={compare} disabled={!their?.P || !!busy} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-blue-700 px-4 text-fs-14 font-bold text-white hover:bg-blue-800 disabled:opacity-50"><GitCompare size={16} aria-hidden /> {mode === 'lp' ? 'Make Dixon MES report & compare' : 'Compare'}</button>
           {made?.bytes && <button type="button" onClick={() => downloadXlsx(made.bytes, made.fileName)} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-blue-600 bg-white px-3 text-fs-14 font-bold text-blue-800 hover:bg-blue-50"><Download size={16} aria-hidden /> Dixon MES file</button>}

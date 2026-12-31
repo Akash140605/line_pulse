@@ -18,7 +18,7 @@ export function schedChartData(S, line = 'all') {
     dm.set(d.date, x);
   }
   const days = [...dm.values()].sort((a, b) => a.date.localeCompare(b.date))
-    .map((x) => ({ ...x, label: `${x.date.slice(8, 10)}-${x.date.slice(5, 7)}`, qtyPct: pct(x.made, x.plan), mixPct: pct(x.met, x.plan), ctPct: pct(x.ctMade, x.ct), short: Math.max(0, x.plan - x.met) }));
+    .map((x) => ({ ...x, label: `${x.date.slice(8, 10)}-${x.date.slice(5, 7)}-${x.date.slice(0, 4)}`, qtyPct: pct(x.made, x.plan), mixPct: pct(x.met, x.plan), ctPct: pct(x.ctMade, x.ct), short: Math.max(0, x.plan - x.met) }));
   const lines = (S.lines || []).map((x) => ({ line: x.line, label: `Line ${x.line}`, qtyPct: x.qtyPct != null ? Math.round(x.qtyPct * 10) / 10 : null, mixPct: x.mixPct != null ? Math.round(x.mixPct * 10) / 10 : null, ctPct: x.ctPct != null ? Math.round(x.ctPct * 10) / 10 : null, plan: x.plan, made: x.made }));
   const st = new Map();
   const bump = (l, k) => { const x = st.get(l) || { line: l, label: `Line ${l}`, ...Object.fromEntries(STATUS_KEYS.map((s) => [s, 0])) }; x[k] += 1; st.set(l, x); };

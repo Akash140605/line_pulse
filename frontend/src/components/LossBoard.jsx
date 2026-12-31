@@ -18,7 +18,7 @@ const COLORS = LINE_COLOR;
 const nf = (v) => (v == null ? '—' : Math.round(v).toLocaleString('en-IN'));
 const pctT = (v) => (v == null ? '—' : `${Math.round(v)}%`);
 const hm = (sec) => { if (sec == null) return '—'; const m = Math.round(sec / 60); return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
-const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}` : '');
+const dmy = (d) => (d ? `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}` : '');
 const pctTone = (p) => (p == null ? 'text-slate-500' : p >= 100 ? 'text-sky-700' : p >= 90 ? 'text-slate-700' : 'text-red-700');
 const inp = 'h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-fs-14 font-mono font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 

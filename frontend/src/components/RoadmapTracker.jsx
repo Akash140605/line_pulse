@@ -124,7 +124,7 @@ export default function RoadmapTracker({ items, today, meta, onSave, onActions, 
           <b className="tracking-wide text-slate-700" style={{ fontSize: 22 }}>{meta?.planTitle || PLAN_TITLE}</b></div>
       </div>
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-slate-400 bg-white px-2 py-1.5 text-fs-12">
-        {[['Status Date (today)', dMy(today)], ['', `${H.pct}%`], ['Plan Start', dMy(H.planStart)], ['Plan Finish', dMy(H.planFinish)], ['Tasks Completed', `${H.done} / ${H.total}`], ['Delayed Items', H.delayed], ['Days left to 15-Feb', H.daysLeft]].map(([l, v], i) => (
+        {[['Status Date (today)', dMy(today)], ['', `${H.pct}%`], ['Plan Start', dMy(H.planStart)], ['Plan Finish', dMy(H.planFinish)], ['Tasks Completed', `${H.done} / ${H.total}`], ['Delayed Items', H.delayed], ['Days left to 15-02-2027', H.daysLeft]].map(([l, v], i) => (
           <span key={i} className="inline-flex items-stretch overflow-hidden rounded border border-slate-300">
             {l && <span className="bg-slate-50 px-2 py-1 font-bold text-slate-700">{l}</span>}
             <span className={`px-2 py-1 font-mono font-bold ${i === 1 ? 'bg-emerald-50 text-emerald-800' : i === 5 && H.delayed ? 'bg-red-50 text-red-700' : 'text-[#1F3864]'}`} data-testid={i === 1 ? 'rmt-overall' : undefined}>{v}</span>

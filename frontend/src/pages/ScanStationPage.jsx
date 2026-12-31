@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
@@ -17,7 +18,7 @@ const BLUE = '#2563EB';
 const nf = (v) => (v == null ? '—' : Number(v).toLocaleString('en-IN'));
 const pct = (a, b) => (b > 0 ? ((a / b) * 100).toFixed(1) : '—');
 const hhmm = (t) => String(t || '').slice(11, 19);
-const dmy = (d) => { const [y, m, dd] = String(d).split('-'); const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m) - 1]; return `${dd}-${mon}-${y}`; };
+const dmy = (d) => { const [y, m, dd] = String(d).split('-'); return `${dd}-${m}-${y}`; };
 const wd = (d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(`${d}T00:00:00`).getDay()];
 const addDays = (d, n) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const STEPS = [[1, 'MODEL'], [2, 'SERIAL NO.'], [3, 'CARTON']];
@@ -433,8 +434,8 @@ function Reports({ line, models, companies, today }) {
       <div className="flex flex-wrap items-center gap-2">
         <b>Data</b>
         <select value={src} onChange={(e) => setSrc(e.target.value)} className={fld} data-testid="rep-src"><option value="test">TEST database (this station's test scans)</option><option value="line">Line {line} — production (line database, read only)</option></select>
-        <b>From</b><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={fld} />
-        <b>To</b><input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={fld} />
+        <b>From</b><DateField value={from} onChange={(e) => setFrom(e.target.value)} className={fld} />
+        <b>To</b><DateField value={to} onChange={(e) => setTo(e.target.value)} className={fld} />
         <button type="button" className={qb} onClick={() => quick(today, today)}>Today</button>
         <button type="button" className={qb} onClick={() => quick(addDays(today, -1), addDays(today, -1))}>Yesterday</button>
         <button type="button" className={qb} onClick={() => quick(addDays(today, -6), today)}>Last 7 days</button>

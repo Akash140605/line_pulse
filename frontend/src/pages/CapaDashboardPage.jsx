@@ -70,7 +70,7 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
   const open = pts.filter((p) => p.st !== 'closed').sort((a, b) => (b.overdue - a.overdue) || String(a.date).localeCompare(String(b.date)));
   const chart = useMemo(() => {
     const m = new Map();
-    for (const p of pts) { const o = m.get(p.date) || { date: p.date, day: dmy(p.date).slice(0, 5), closed: 0, saved: 0, pending: 0 }; o[p.st] += 1; m.set(p.date, o); }
+    for (const p of pts) { const o = m.get(p.date) || { date: p.date, day: dmy(p.date), closed: 0, saved: 0, pending: 0 }; o[p.st] += 1; m.set(p.date, o); }
     return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
   }, [pts]);
   const lowRty = (P?.perDay || []).reduce((a, d) => a + d.lowRty, 0);

@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Save, ClipboardList } from 'lucide-react';
 import HeaderBar, { arrowBtn, fieldCls } from '../components/HeaderBar';
@@ -83,7 +84,7 @@ export default function KpiEntryPage() {
     <div className="flex flex-col gap-3" role="region" aria-label="KPI entry">
       <HeaderBar label="KPI entry filters">
         <button type="button" className={arrowBtn} aria-label="Previous day" onClick={() => setDate((d) => addDays(d, -1))}>‹</button>
-        <input type="date" className={fieldCls} aria-label="Day" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value > today ? today : e.target.value)} />
+        <DateField className={fieldCls} aria-label="Day" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value > today ? today : e.target.value)} />
         <button type="button" className={arrowBtn} aria-label="Next day" disabled={date >= today} onClick={() => setDate((d) => (addDays(d, 1) > today ? today : addDays(d, 1)))}>›</button>
         {date !== today && <button type="button" className={`${fieldCls} font-bold text-blue-700`} onClick={() => setDate(today)}>Today</button>}
         <span className="text-fs-13 font-semibold text-slate-600"><ClipboardList size={14} className="mr-1 inline align-[-2px]" aria-hidden />{dmy(date)} · {filled} of {ids.length} lines filled</span>

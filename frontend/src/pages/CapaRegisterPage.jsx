@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FileDown, Download, Search, X, Settings2, RefreshCw, Camera } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn, fieldCls } from '../components/HeaderBar';
@@ -92,8 +93,8 @@ export default function CapaRegisterPage() {
         <div className={segGroup} role="group" aria-label="Period">
           {[['month', 'This month'], ['3m', '3 months'], ['year', 'This year'], ['all', 'All']].map(([k, t]) => <button key={k} type="button" aria-pressed={preset === k} onClick={() => pick(k)} className={segBtn(preset === k, 'navy')}>{t}</button>)}
         </div>
-        <input type="date" className={fieldCls} value={from} max={to} onChange={(e) => { setPreset(''); e.target.value && setFrom(e.target.value); }} aria-label="From" />
-        <input type="date" className={fieldCls} value={to} min={from} max={today} onChange={(e) => { setPreset(''); e.target.value && setTo(e.target.value); }} aria-label="To" />
+        <DateField className={fieldCls} value={from} max={to} onChange={(e) => { setPreset(''); e.target.value && setFrom(e.target.value); }} aria-label="From" />
+        <DateField className={fieldCls} value={to} min={from} max={today} onChange={(e) => { setPreset(''); e.target.value && setTo(e.target.value); }} aria-label="To" />
         <div className={segGroup} role="group" aria-label="Lines">
           <button type="button" aria-pressed={line === 'all'} onClick={() => setLine('all')} className={segBtn(line === 'all', 'navy')}>All lines</button>
           {IDS.map((l) => <button key={l} type="button" aria-pressed={line === l} onClick={() => setLine(l)} className={segBtn(line === l, 'navy')}>Line {l}</button>)}

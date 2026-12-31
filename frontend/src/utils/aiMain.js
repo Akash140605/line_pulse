@@ -8,6 +8,7 @@
  * Numbers come from all_lines.php (day × hour × model), live_lines.php (last scan, running model), the line settings
  * (shift, model targets, ₹ rates) and the loss registers — the same sources as the Main page tables.
  */
+import { ddt } from './fmt';
 import { lossMatrix, rupees, hasRates, sumLoss } from './money';
 import { fmtMin, normShift } from './shift';
 import { serverNow } from './serverTime';
@@ -16,7 +17,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const nf = (v) => (v == null ? '—' : Math.round(v).toLocaleString('en-IN'));
 const pc = (v) => (v == null ? '—' : `${Math.round(v)}%`);
 const hm = (sec) => { if (sec == null) return '—'; const m = Math.round(sec / 60); return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
-const fmtDay = (d) => { if (!d) return ''; const t = new Date(`${d}T00:00:00`); return isNaN(t) ? d : t.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }); };
+const fmtDay = (d) => { if (!d) return ''; const t = new Date(`${d}T00:00:00`); return isNaN(t) ? d : ddt(String(d).slice(0, 10)); };
 const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 export function plantContext({ lines = [], settings = {}, live = null, losses = {}, now = serverNow(), range = null }) {

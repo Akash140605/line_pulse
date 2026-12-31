@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Save, UserX, Clock } from 'lucide-react';
 import { api } from '../api';
@@ -188,7 +189,7 @@ export default function AttendOtPage({ mode = 'absent' }) {
       <div className={card}>
         <div className="flex flex-wrap items-end gap-3">
           <Icon size={20} className="mb-2 text-[#1F3864]" aria-hidden />
-          <label className="text-fs-12 font-bold text-slate-600">Date<input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="mt-0.5 block h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Entry date" /></label>
+          <label className="text-fs-12 font-bold text-slate-600">Date<DateField value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="mt-0.5 block h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="Entry date" /></label>
           {/* 26-12-2026 phones: the note takes its own row under the date (it was a 50 px column, one word a line) */}
           <div className="text-fs-12 text-slate-500" style={{ flex: '1 1 260px', minWidth: 0 }}>{isOt ? `Line estimate from the scans: everyone present × OT from ${otFrom} to the line's last scan — none under 45 min, then to the nearest half hour (the shift rules) · ₹ ${rateL(ALL[0]).ot}/h OT, ₹ ${rateL(ALL[0]).n}/h normal${rateL(ALL[0]).std ? ' (budget Unskilled rate)' : ''}` : 'Absenteeism = (planned − present) ÷ planned headcount × 100'} · target {target != null ? `${target}%` : '—'} (lower is better)</div>
           {canFill && <button type="button" onClick={save} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-fs-13 font-bold text-white" style={{ background: '#1F3864' }} data-testid="att-save"><Save size={15} /> Save {dmy(date)}</button>}
@@ -225,8 +226,8 @@ export default function AttendOtPage({ mode = 'absent' }) {
       <div className={card}>
         <div className="flex flex-wrap items-end gap-2">
           <b className="mr-2 text-fs-14 text-[#1F3864]">Report · line by line (estimate from the scans)</b>
-          <label className="text-fs-12 font-bold text-slate-600">From<input type="date" value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng((r) => ({ ...r, from: e.target.value }))} className="mt-0.5 block h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="From" /></label>
-          <label className="text-fs-12 font-bold text-slate-600">To<input type="date" value={rng.to} max={today} onChange={(e) => e.target.value && setRng((r) => ({ ...r, to: e.target.value }))} className="mt-0.5 block h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="To" /></label>
+          <label className="text-fs-12 font-bold text-slate-600">From<DateField value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng((r) => ({ ...r, from: e.target.value }))} className="mt-0.5 block h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="From" /></label>
+          <label className="text-fs-12 font-bold text-slate-600">To<DateField value={rng.to} max={today} onChange={(e) => e.target.value && setRng((r) => ({ ...r, to: e.target.value }))} className="mt-0.5 block h-9 rounded-md border border-slate-300 px-2 text-fs-13" aria-label="To" /></label>
           <button type="button" onClick={excel} disabled={!rows.length} data-lp-xl="keep" className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700 disabled:opacity-40" data-testid="att-excel"><Download size={14} /> Excel</button>
         </div>
         <div className="mt-3 grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>

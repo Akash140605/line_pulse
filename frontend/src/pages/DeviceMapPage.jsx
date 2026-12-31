@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MonitorSmartphone, Pencil, Save, X, Plus, Trash2, MapPin, RefreshCw, Globe, LayoutGrid, LocateFixed } from 'lucide-react';
 import { api } from '../api';
@@ -127,7 +128,7 @@ export default function DeviceMapPage() {
             pins={[
               ...map.zones.filter((z) => z.lat != null).map((z) => ({ id: `area:${z.id}`, kind: 'area', lat: z.lat, lon: z.lon, color: z.color, label: z.name })),
               ...shownIps.filter((ip) => map.places[ip]?.lat != null).map((ip) => { const s = byIp.get(ip), st = stateOf(s); return { id: `pc:${ip}`, kind: 'pc', lat: map.places[ip].lat, lon: map.places[ip].lon, color: COL[st], blink: st === 'active', state: st, label: nameOf(ip) || ip, sub: `${nameOf(ip) ? ip : ''}${s ? ` · ${s.display || s.user}` : ''}`, title: `${nameOf(ip) || 'PC'} · ${ip}\n${s ? `Last: ${agoText(s.ago)}` : 'Not seen yet'}` }; }),
-              ...shownIps.filter((ip) => byIp.get(ip)?.geo?.lat != null).map((ip) => { const s = byIp.get(ip), g = s.geo, st = stateOf(s); return { id: `br:${ip}`, kind: 'browser', lat: g.lat, lon: g.lon, ring: g.acc || 0, color: st === 'off' ? '#7C3AED' : COL[st], blink: st === 'active', state: st, label: `${nameOf(ip) || g.user || ip}`, sub: `browser · ±${g.acc ?? '?'} m · ${g.at?.slice(5, 16) || ''}`, title: `Sent by the browser of ${ip} (${g.user}) at ${g.at}\naccuracy ±${g.acc ?? '?'} m` }; }),
+              ...shownIps.filter((ip) => byIp.get(ip)?.geo?.lat != null).map((ip) => { const s = byIp.get(ip), g = s.geo, st = stateOf(s); return { id: `br:${ip}`, kind: 'browser', lat: g.lat, lon: g.lon, ring: g.acc || 0, color: st === 'off' ? '#7C3AED' : COL[st], blink: st === 'active', state: st, label: `${nameOf(ip) || g.user || ip}`, sub: `browser · ±${g.acc ?? '?'} m · ${ddt(g.at?.slice(0, 16) || '')}`, title: `Sent by the browser of ${ip} (${g.user}) at ${ddt(g.at)}\naccuracy ±${g.acc ?? '?'} m` }; }),
             ]} />
           <div className="flex flex-wrap gap-3 text-fs-12 font-semibold text-slate-600">
             <span className="inline-flex items-center gap-1"><span className="ip-on inline-block h-3 w-3 rounded-full" style={{ background: COL.active }} />Active now — blinks</span>
@@ -149,7 +150,7 @@ export default function DeviceMapPage() {
             ))}
             {placed.map((ip) => {
               const p = map.places[ip], s = byIp.get(ip), st = stateOf(s);
-              const tip = [`${nameOf(ip) || 'PC'} · ${ip}`, s ? `Last: ${agoText(s.ago)} (${s.at})` : 'Not seen yet', s ? `Login: ${(s.users || [s.user]).join(', ')}` : '', s ? [osOf(s.ua), browserOf(s.ua)].filter(Boolean).join(' · ') : '', s?.remote ? 'Over the remote link' : ''].filter(Boolean).join('\n');
+              const tip = [`${nameOf(ip) || 'PC'} · ${ip}`, s ? `Last: ${agoText(s.ago)} (${ddt(s.at)})` : 'Not seen yet', s ? `Login: ${(s.users || [s.user]).join(', ')}` : '', s ? [osOf(s.ua), browserOf(s.ua)].filter(Boolean).join(' · ') : '', s?.remote ? 'Over the remote link' : ''].filter(Boolean).join('\n');
               return (
                 <div key={ip} className="absolute -translate-x-1/2 -translate-y-1/2 select-none" style={{ left: `${p.x}%`, top: `${p.y}%`, touchAction: 'none' }} title={tip} data-testid={`ipmap-pin-${ip}`} data-state={st}
                   onPointerDown={(e) => { if (!edit) return; e.stopPropagation(); drag.current = ip; e.currentTarget.setPointerCapture?.(e.pointerId); }}>

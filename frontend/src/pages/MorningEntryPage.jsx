@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from '../components/DateField';
 import React, { useRef, useEffect, useMemo, useState } from 'react';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { Save, Sunrise, CheckCircle2, CalendarOff } from 'lucide-react';
@@ -188,7 +190,7 @@ function MorningGrid({ ids, date, today, setups, settings, lastMp, canEdit, isAd
                 <th key={l} className={`${narrow ? '' : 'min-w-[200px]'} px-3 py-2`} aria-label={`Line ${l}`}>
                   <span className="inline-flex items-center gap-2 text-fs-16 font-extrabold">Line {l}</span>
                   {offs[`${date}|${l}`] && <span data-testid={`me-off-${l}`} className="ml-2 inline-flex items-center gap-1 rounded bg-slate-700 px-1.5 py-0.5 text-fs-12 font-bold text-white" title={offs[`${date}|${l}`].note || ''}><CalendarOff size={12} aria-hidden />Line off · {offs[`${date}|${l}`].reason}</span>}
-                  {sv && <span className="ml-2 inline-flex items-center gap-1 text-fs-12 font-bold text-emerald-700" title={`Morning entry saved${sv.by ? ` by ${sv.by}` : ''}${sv.at ? ` at ${sv.at}` : ''}`}><CheckCircle2 size={12} aria-hidden />Saved {String(sv.at || '').slice(11, 16)}{sv.by ? ` · ${sv.by}` : ''}</span>}
+                  {sv && <span className="ml-2 inline-flex items-center gap-1 text-fs-12 font-bold text-emerald-700" title={`Morning entry saved${sv.by ? ` by ${sv.by}` : ''}${sv.at ? ` at ${ddt(sv.at)}` : ''}`}><CheckCircle2 size={12} aria-hidden />Saved {String(sv.at || '').slice(11, 16)}{sv.by ? ` · ${sv.by}` : ''}</span>}
                 </th>
               );
             })}
@@ -263,7 +265,7 @@ export default function MorningEntryPage() {
     <div className="flex flex-col gap-3" role="region" aria-label="Morning entry">
       <HeaderBar label="Morning entry filters">
         <button type="button" className={arrowBtn} aria-label="Previous day" onClick={() => setDate((d) => addDays(d, -1))}>‹</button>
-        <input type="date" className={fieldCls} aria-label="Day" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value > today ? today : e.target.value)} />
+        <DateField className={fieldCls} aria-label="Day" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value > today ? today : e.target.value)} />
         <button type="button" className={arrowBtn} aria-label="Next day" disabled={date >= today} onClick={() => setDate((d) => (addDays(d, 1) > today ? today : addDays(d, 1)))}>›</button>
         {date !== today && <button type="button" className={`${fieldCls} font-bold text-blue-700`} onClick={() => setDate(today)}>Today</button>}
         <span className="text-fs-13 font-semibold text-slate-600"><Sunrise size={14} className="mr-1 inline align-[-2px]" aria-hidden />{dmy(date)} · {filled} of {ids.length} lines filled</span>

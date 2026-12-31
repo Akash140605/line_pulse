@@ -1,3 +1,4 @@
+import DateField from './DateField';
 import { describeLoadError } from '../utils/offline';
 import { liveTitle, LiveBadge, HeaderTotal } from './LiveBanner';
 import DixonLogo from './DixonLogo';
@@ -58,7 +59,7 @@ const STATUS = {
 
 /** All four production lines on one screen: four live animated lines + combined hourly output. */
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const whenText = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || ''); return m ? `${+m[3]} ${MON[+m[2] - 1]} ${m[1]}, ${m[4]}:${m[5]}` : '—'; };
+const whenText = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || ''); return m ? `${m[3]}-${m[2]}-${m[1]}, ${m[4]}:${m[5]}` : '—'; };
 
 /** A line whose server does not answer and has not produced today: OFFLINE, no old numbers. */
 export function OfflineToday({ l, tv, accent = '#64748B', noPlan = false }) {
@@ -146,7 +147,7 @@ function DayPick({ day, setDay }) {
     <span className="inline-flex items-center gap-1" role="group" aria-label="Day" data-daypick="1">
       <button type="button" aria-pressed={!day} onClick={() => setDay(null)} className={b(!day)}>Today</button>
       <button type="button" aria-pressed={day === yest} onClick={() => setDay(yest)} className={b(day === yest)}>Yesterday</button>
-      <input type="date" aria-label="Pick a day" max={today} value={day || today} onChange={(e) => { const v = e.target.value; setDay(!v || v >= today ? null : v); }}
+      <DateField aria-label="Pick a day" max={today} value={day || today} onChange={(e) => { const v = e.target.value; setDay(!v || v >= today ? null : v); }}
         className={`h-8 rounded-[3px] border px-1.5 text-fs-13 font-semibold ${day && day !== yest ? 'border-[#1F3864] text-[#1F3864]' : 'border-[#BFBFBF] text-slate-700'}`} />
     </span>
   );

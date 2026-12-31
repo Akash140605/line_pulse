@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from '../components/DateField';
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useSharedState } from '../utils/sharedFilter';
 import { Download, RefreshCw, X, ChevronLeft, ChevronDown, ChevronRight, Search, Table2, BarChart3, Factory, ArrowUpDown, ShieldCheck, ClipboardList } from 'lucide-react';
@@ -348,8 +350,8 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
             <button key={p.key} type="button" aria-pressed={period?.key === p.key} className={segBtn(period?.key === p.key)} onClick={() => changeRange({ start: p.start, end: p.end })}>{p.label}</button>
           ))}
         </Seg>
-        <input type="date" className={fieldCls} aria-label="From" value={range.start} max={range.end} onChange={(e) => e.target.value && changeRange({ ...range, start: e.target.value })} />
-        <input type="date" className={fieldCls} aria-label="To" value={range.end} min={range.start} max={today} onChange={(e) => e.target.value && changeRange({ ...range, end: e.target.value > today ? today : e.target.value })} />
+        <DateField className={fieldCls} aria-label="From" value={range.start} max={range.end} onChange={(e) => e.target.value && changeRange({ ...range, start: e.target.value })} />
+        <DateField className={fieldCls} aria-label="To" value={range.end} min={range.start} max={today} onChange={(e) => e.target.value && changeRange({ ...range, end: e.target.value > today ? today : e.target.value })} />
         <label className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-semibold text-slate-700">
           <input type="checkbox" className="h-4 w-4 accent-blue-700" checked={compare} onChange={(e) => setCompare(e.target.checked)} aria-label="Compare with the previous period" /> vs previous
         </label>
@@ -527,7 +529,7 @@ export default function QualityAnalysisPage({ kind = 'reject', onOpen = null, ca
                           <tr className="bg-blue-50/40"><td colSpan={9} className="px-4 py-2">
                             <div className="grid gap-2 text-fs-12 md:grid-cols-2">
                               <div>
-                                <div><b>Written by</b> {f.by || '—'}{f.at ? ` · ${f.at}` : ''}</div>
+                                <div><b>Written by</b> {f.by || '—'}{f.at ? ` · ${ddt(f.at)}` : ''}</div>
                                 <div><b>Note of the hour</b> {f.note || '—'}</div>
                                 <div><b>Station</b> {f.station}</div>
                                 <div><b>Category</b> {f.cat || '—'}{f.dismantle > 0 ? ` · ${f.dismantle} dismantled` : ''}</div>

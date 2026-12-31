@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from './DateField';
 import { LINE_COLOR, fs } from '../theme';
 import { useSharedState } from '../utils/sharedFilter';
 import { describeLoadError } from '../utils/offline';
@@ -132,7 +134,7 @@ export default function MainOverview({ latestDate, simple = false }) {
   const dailyRows = useMemo(() => {
     const m = new Map();
     for (const l of shown) for (const r of l.daily) {
-      const o = m.get(r.d) || { d: r.d, label: r.d.slice(5), total: 0 };
+      const o = m.get(r.d) || { d: r.d, label: ddt(r.d), total: 0 };
       o[`L${l.line}`] = r.q; o.total += r.q; m.set(r.d, o);
     }
     return [...m.values()].sort((a, b) => (a.d < b.d ? -1 : 1));
@@ -186,9 +188,9 @@ export default function MainOverview({ latestDate, simple = false }) {
               ))}
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <input type="date" aria-label="From date" className={inpCls} value={range.start} max={latestDate} onChange={(e) => e.target.value && setRange({ ...range, start: e.target.value })} />
+              <DateField aria-label="From date" className={inpCls} value={range.start} max={latestDate} onChange={(e) => e.target.value && setRange({ ...range, start: e.target.value })} />
               <span className="text-slate-600 font-bold">→</span>
-              <input type="date" aria-label="To date" className={inpCls} value={range.end} max={latestDate} onChange={(e) => e.target.value && setRange({ ...range, end: e.target.value })} />
+              <DateField aria-label="To date" className={inpCls} value={range.end} max={latestDate} onChange={(e) => e.target.value && setRange({ ...range, end: e.target.value })} />
               <button type="button" onClick={() => setRange({ start: range.end, end: range.end })} title="Show only the 'to' date"
                 className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-fs-13 font-bold text-slate-700 hover:bg-slate-50">Single day</button>
               <span className={`text-fs-13 font-bold ${rangeOk ? 'text-slate-600' : 'text-red-600'}`}>{rangeOk ? `${spanDays} day${spanDays === 1 ? '' : 's'}` : 'Range must be 1–400 days'}</span>
@@ -344,7 +346,7 @@ export default function MainOverview({ latestDate, simple = false }) {
                     ticks={dailyAxis.ticks} domain={dailyAxis.domain} tickFormatter={(v) => v.toLocaleString()} />
                   <Tooltip labelFormatter={(l, p) => p?.[0]?.payload?.d || l} />
                   <Legend wrapperStyle={{ fontSize: fs(13) }} />
-                  {hour?.date && dailyRows.some((r) => r.d === hour.date) && <ReferenceArea x1={hour.date.slice(5)} x2={hour.date.slice(5)} fill="#0F172A" fillOpacity={0.12} />}
+                  {hour?.date && dailyRows.some((r) => r.d === hour.date) && <ReferenceArea x1={ddt(hour.date)} x2={ddt(hour.date)} fill="#0F172A" fillOpacity={0.12} />}
                   {series.map((id) => <Bar key={id} dataKey={`L${id}`} name={`Line ${id}`} stackId="a" fill={COLORS[id]} />)}
                 </BarChart>
               </ResponsiveContainer>

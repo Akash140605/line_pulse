@@ -1,3 +1,4 @@
+import DateField from './DateField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Eye, Grid3x3, Pencil, RefreshCw, Search, X } from 'lucide-react';
 import { api } from '../api';
@@ -174,8 +175,8 @@ export default function AccessMatrix({ ui, onActivity = null }) {
         <div className="mr-auto"><h2 className="flex items-center gap-2 text-fs-18 font-extrabold" style={{ color: '#1F3864' }}><Grid3x3 size={20} /> Access matrix</h2>
           <div className="text-fs-12 text-slate-500">Who can open and fill which page, and what each login did in the period (from the activity log).</div></div>
         <div className="flex flex-wrap gap-1">{PERIODS.map(([k, l, f, tt]) => <button key={k} type="button" onClick={() => { setFrom(f); setTo(tt); }} aria-pressed={period === k} className={`${btn} h-8 ${period === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l}</button>)}</div>
-        <label className="text-fs-11 font-bold uppercase text-slate-500">From<input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className={`${inp} block`} /></label>
-        <label className="text-fs-11 font-bold uppercase text-slate-500">To<input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} className={`${inp} block`} /></label>
+        <label className="text-fs-11 font-bold uppercase text-slate-500">From<DateField value={from} max={to} onChange={(e) => setFrom(e.target.value)} className={`${inp} block`} /></label>
+        <label className="text-fs-11 font-bold uppercase text-slate-500">To<DateField value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} className={`${inp} block`} /></label>
         <button type="button" onClick={() => setN((x) => x + 1)} className={`${btn} border-slate-300 bg-white text-slate-700`} title="Read again"><RefreshCw size={14} className={busy ? 'animate-spin' : ''} /></button>
         <button type="button" onClick={excel} disabled={!mcols.length} className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800 disabled:opacity-50`} data-testid="am-excel" data-lp-xl="keep"><Download size={14} /> Excel</button>
       </section>

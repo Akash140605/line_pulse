@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Upload, ClipboardPaste, Download, Plus, Trash2, Save, Search, X, Target, RotateCcw, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
@@ -489,7 +490,7 @@ export default function ModelMasterPage({ readOnly = false }) {
                       <td className="px-1 py-1 whitespace-nowrap">
                         <button type="button" onClick={() => edit(r.id, { active: r.active === false })} title={r.active === false ? `Inactive${r.inactiveFrom ? ` from ${r.inactiveFrom.split('-').reverse().join('-')}` : ''} — click to make it active from today` : 'Active — click to make it inactive from today (no target from today; the days before keep the cycle)'}
                           className={`rounded px-1.5 py-0.5 text-fs-11 font-extrabold ${r.active === false ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`} aria-label={`Status of ${r.model || 'new model'}`}>
-                          {r.active === false ? `Inactive${r.inactiveFrom ? ` ${r.inactiveFrom.slice(8, 10)}-${r.inactiveFrom.slice(5, 7)}` : ''}` : 'Active'}
+                          {r.active === false ? `Inactive${r.inactiveFrom ? ` ${ddt(r.inactiveFrom.slice(0, 10))}` : ''}` : 'Active'}
                         </button>
                       </td>
                       <td className="w-28 px-1 py-1"><input className={`${inp} font-mono ${r.active === false ? 'text-slate-400 line-through' : ''}`} inputMode="decimal" value={r.cycle ?? ''} onChange={(e) => edit(r.id, { cycle: e.target.value })} aria-label={`Cycle time of ${r.model || 'new model'}`} /></td>

@@ -7,6 +7,7 @@
  * target date and status — saved as the RCA of that loss (same record as RCA Entry, so the RCA dashboard and the
  * CAPA register see it). Cause / action typed on the rework grid start the row.
  */
+import DateField from '../components/DateField';
 import { setDevTag } from '../components/Header';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { lazy } from '../utils/lazyRetry';
@@ -225,7 +226,7 @@ function SimpleEntry({ i, t, r, k, can, miss, set, setWhy, addWhy, dropWhy, dept
             {[...new Set([r.dept, t.dept, ...deptList].filter(Boolean))].map((d) => <option key={d} value={d}>{d}</option>)}
           </select></label>
         <label className={lbl}>Responsibility<input aria-label={`Row ${i + 1} responsibility`} disabled={!can} maxLength={60} value={r.owner || ''} onChange={(e) => set(k, 'owner', e.target.value)} placeholder="Name" className={`${inp} ${miss.includes('responsibility') ? 'lp-capa-miss' : ''}`} /></label>
-        <label className={lbl}>Target date<input type="date" aria-label={`Row ${i + 1} target date`} disabled={!can} value={r.targetDate || ''} onChange={(e) => set(k, 'targetDate', e.target.value)} className={inp} /></label>
+        <label className={lbl}>Target date<DateField aria-label={`Row ${i + 1} target date`} disabled={!can} value={r.targetDate || ''} onChange={(e) => set(k, 'targetDate', e.target.value)} className={inp} /></label>
         <div className={lbl}>Status<span className="text-fs-13 font-extrabold text-slate-800">{r.status || 'pending'}</span></div>
       </div>
       <fieldset className="lp-capa-col" data-testid="capa-whys">
@@ -334,7 +335,7 @@ function CmEntry({ i, t, r, k, can, miss, set, setCm, setWhy, addWhy, dropWhy, d
           onChange={(l) => set(k, 'evidence', [...(r.evidence || []).filter((e) => (e.tag || 'before') !== 'after'), ...l.map((e) => ({ ...e, tag: 'after' }))])} />
       </div>
       <div className="lp-cm-cell lp-cm-c4">
-        <label className={lbl}>Target date<input type="date" aria-label={`Row ${i + 1} target date`} disabled={!can} value={r.targetDate || ''} onChange={(e) => set(k, 'targetDate', e.target.value)} className={inp} /></label>
+        <label className={lbl}>Target date<DateField aria-label={`Row ${i + 1} target date`} disabled={!can} value={r.targetDate || ''} onChange={(e) => set(k, 'targetDate', e.target.value)} className={inp} /></label>
         <label className={lbl}>Responsibility<input aria-label={`Row ${i + 1} responsibility`} disabled={!can} maxLength={60} value={r.owner || ''} onChange={(e) => set(k, 'owner', e.target.value)} placeholder="Name" className={`${inp} ${miss.includes('responsibility') ? 'lp-capa-miss' : ''}`} /></label>
         <div className={lbl}>Status<span className="text-fs-13 font-extrabold text-slate-800">{r.status || 'pending'}</span></div>
         <label className={lbl}>After improvement qty<input aria-label={`Row ${i + 1} after improvement qty`} disabled={!can} maxLength={20} value={c.cmAfterQty || ''} onChange={(e) => setCm(k, 'cmAfterQty', e.target.value)} className={inp} /></label>
@@ -711,7 +712,7 @@ function DailyCapaSheet({ kind = 'rework', isAdmin = true, myDept = '', tabs = n
                         <input aria-label={`Row ${i + 1} responsibility`} disabled={!can} maxLength={60} value={r.owner || ''} onChange={(e) => set(k, 'owner', e.target.value)} placeholder="Name" title={r.from?.owner || ''} className={`${inp} ${r.from?.owner ? 'lp-autofill' : ''} ${miss.includes('responsibility') ? 'lp-capa-miss' : ''}`} />
                         {r.from?.owner && <span className="text-fs-10 font-normal text-slate-500">{r.from.owner}</span>}</label>
                       <label className="lp-capa-lbl">Target date
-                        <input type="date" aria-label={`Row ${i + 1} target date`} disabled={!can} value={r.targetDate || ''} onChange={(e) => set(k, 'targetDate', e.target.value)} title={r.from?.targetDate || ''} className={`${inp} ${r.from?.targetDate ? 'lp-autofill' : ''}`} /></label>
+                        <DateField aria-label={`Row ${i + 1} target date`} disabled={!can} value={r.targetDate || ''} onChange={(e) => set(k, 'targetDate', e.target.value)} title={r.from?.targetDate || ''} className={`${inp} ${r.from?.targetDate ? 'lp-autofill' : ''}`} /></label>
                     </div>
                     <fieldset className="lp-capa-col" data-testid="capa-whys">
                       <legend className="lp-capa-lbl">Why-why <span className={`font-mono ${nW >= MIN_WHY ? 'text-emerald-700' : 'text-red-700'}`}>{nW}/{MIN_WHY}</span></legend>

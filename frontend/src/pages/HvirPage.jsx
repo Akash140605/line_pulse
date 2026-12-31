@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from '../components/DateField';
 import { hvirFetch } from '../utils/hvirAll';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Zap, RefreshCw, Download, Search, Settings } from 'lucide-react';
@@ -106,7 +108,7 @@ export default function HvirPage() {
     const sum = {
       name: 'Summary', cols: [26, 12, 12, 12, 10].map((width) => ({ width })),
       rows: [
-        [{ v: `HVIR tests ${f.from}${f.to !== f.from ? ` to ${f.to}` : ''}`, s: 'textBold' }],
+        [{ v: ddt(`HVIR tests ${f.from}${f.to !== f.from ? ` to ${f.to}` : ''}`), s: 'textBold' }],
         ['', 'Tests', 'Pass', 'Fail', 'Pass %'].map((v) => ({ v, s: 'head' })),
         [{ v: 'All', s: 'textBold' }, { v: S.total, s: 'int' }, { v: S.pass, s: 'int' }, { v: S.fail, s: 'int' }, { v: pc(S.pass, S.total), s: 'text' }],
         ...S.byLine.map((x) => [{ v: `Line ${x.k}`, s: 'text' }, { v: Number(x.n), s: 'int' }, { v: Number(x.n) - Number(x.fail), s: 'int' }, { v: Number(x.fail), s: 'int' }, { v: pc(Number(x.n) - Number(x.fail), Number(x.n)), s: 'text' }]),
@@ -179,8 +181,8 @@ export default function HvirPage() {
       <div className={`${card} flex flex-wrap items-center gap-2 p-3`} aria-label="Filters">
         {quick.map(([l, a, b]) => <button key={l} type="button" className={chip(!f.all && f.from === a && f.to === b)} onClick={() => setF((o) => ({ ...o, from: a, to: b, all: '' }))}>{l}</button>)}
         <button type="button" className={chip(!!f.all)} onClick={() => set('all', f.all ? '' : '1')} title="Every test, whatever its date (a tester PC with a wrong clock)" data-testid="hvir-all">All dates</button>
-        <label className="ml-1 inline-flex items-center gap-1 text-fs-13">From <input type="date" className="h-8 rounded-md border border-slate-300 px-2" value={f.from} max={today} onChange={(e) => e.target.value && set('from', e.target.value)} /></label>
-        <label className="inline-flex items-center gap-1 text-fs-13">To <input type="date" className="h-8 rounded-md border border-slate-300 px-2" value={f.to} max={today} onChange={(e) => e.target.value && set('to', e.target.value)} /></label>
+        <label className="ml-1 inline-flex items-center gap-1 text-fs-13">From <DateField className="h-8 rounded-md border border-slate-300 px-2" value={f.from} max={today} onChange={(e) => e.target.value && set('from', e.target.value)} /></label>
+        <label className="inline-flex items-center gap-1 text-fs-13">To <DateField className="h-8 rounded-md border border-slate-300 px-2" value={f.to} max={today} onChange={(e) => e.target.value && set('to', e.target.value)} /></label>
         <select className="h-8 rounded-md border border-slate-300 px-2 text-fs-13" value={f.result} onChange={(e) => set('result', e.target.value)} aria-label="Final result"><option value="">Pass and Fail</option><option value="Pass">Pass only</option><option value="Fail">Fail only</option></select>
         <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Assy line">
           {['', ...lines].map((l) => <button key={l || 'all'} type="button" aria-pressed={f.line === l} onClick={() => set('line', l)} className={`h-8 px-3 text-fs-13 font-bold ${f.line === l ? 'bg-[#1F3864] text-white' : 'bg-white text-slate-700'} ${l ? 'border-l border-slate-300' : ''}`}>{l ? `Line ${l}` : 'All lines'}</button>)}
@@ -203,7 +205,7 @@ export default function HvirPage() {
         <div className={`${card} flex flex-wrap items-center gap-2 p-3 text-fs-12`} data-testid="hvir-last">
           <b className="text-fs-13 text-[#1F3864]">Last test of each assy line</b>
           {lastBy.map((x) => { const day = String(x.last || '').slice(0, 10), old = day && day < addDays(today, -1); return (
-            <span key={x.k} className={`rounded-md border px-2 py-1 ${old ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-slate-200 bg-slate-50 text-slate-700'}`} title={`${nf(x.n)} tests in all · first ${x.first}`}>
+            <span key={x.k} className={`rounded-md border px-2 py-1 ${old ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-slate-200 bg-slate-50 text-slate-700'}`} title={`${nf(x.n)} tests in all · first ${ddt(x.first)}`}>
               <b>Line {x.k ?? '—'}</b> · {x.last || '—'}{old ? ' · no test today' : ''}</span>); })}
           {lastBy.some((x) => String(x.last || '').slice(0, 4) !== today.slice(0, 4)) && <span className="text-amber-800">A line whose last test is in another year: its tester PC clock may be wrong — press <b>All dates</b> to see its tests.</span>}
         </div>
@@ -318,7 +320,7 @@ export default function HvirPage() {
 /** how many times a panel was tested (unique view) */
 function TimesBadge({ t }) {
   if (!t || t.n < 2) return null;
-  return <span className="ml-1.5 px-1 text-[11px] font-extrabold" style={{ background: t.fail ? '#FEE2E2' : '#FEF3C7', color: t.fail ? '#991B1B' : '#92400E' }} title={`Tested ${t.n} times${t.fail ? ` (${t.fail} failed)` : ''} — first ${fmt(t.first)}`} data-testid="hvir-times">×{t.n}</span>;
+  return <span className="ml-1.5 px-1 text-[11px] font-extrabold" style={{ background: t.fail ? '#FEE2E2' : '#FEF3C7', color: t.fail ? '#991B1B' : '#92400E' }} title={`Tested ${t.n} times${t.fail ? ` (${t.fail} failed)` : ''} — first ${ddt(fmt(t.first))}`} data-testid="hvir-times">×{t.n}</span>;
 }
 
 function TestTable({ rows, ci, busy, serialOn, U }) {
@@ -341,8 +343,8 @@ function TestTable({ rows, ci, busy, serialOn, U }) {
               <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12 font-semibold">{fmt(get(r, 'PanelCode'))}{U && <TimesBadge t={U.times.get(U.key(r))} />}</td>
               {serialOn && (() => { const p0 = hvirSerialOf(get(r, 'PanelCode'), get(r, 'AssyLine'), fmt(get(r, 'TestDateTime')), get(r, 'SerialNo') ?? get(r, 'AutoSerialNo'))   /* 12-12-2026: the serial stored in our copy first */; const p = get(r, 'ModelName') ? { ...p0, model: get(r, 'ModelName'), full: get(r, 'FullCode') || p0.full } : p0   /* 12-12-2026: the model of a barcode (our copy) */; return (<>
                 <td className="whitespace-nowrap px-2 py-1 font-semibold">{p.model}</td>
-                <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{p.ok ? <span title={`line ${p.line} · ${p.date}`}>{p.serial} <span className="text-slate-500">· {p.date}</span></span>
-                  : p.auto ? <span data-testid="hvir-auto-serial" title={`Numbered by this page (test ${Number(p.serial)} of this model on line ${p.line} on ${p.date}): ${p.full}. The tester wrote the model only; a panel tested again gets the next number.`}>{p.serial} <span className="text-slate-500">· {p.date}</span> <span className="rounded bg-slate-100 px-1 text-[10px] font-bold text-slate-500">auto</span></span>
+                <td className="whitespace-nowrap px-2 py-1 font-mono text-fs-12">{p.ok ? <span title={`line ${p.line} · ${ddt(p.date)}`}>{p.serial} <span className="text-slate-500">· {ddt(p.date)}</span></span>
+                  : p.auto ? <span data-testid="hvir-auto-serial" title={`Numbered by this page (test ${Number(p.serial)} of this model on line ${p.line} on ${ddt(p.date)}): ${p.full}. The tester wrote the model only; a panel tested again gets the next number.`}>{p.serial} <span className="text-slate-500">· {ddt(p.date)}</span> <span className="rounded bg-slate-100 px-1 text-[10px] font-bold text-slate-500">auto</span></span>
                   : <span className="text-slate-400">—</span>}</td>
               </>); })()}
               <td className="px-2 py-1 font-bold">{fmt(get(r, 'AssyLine'))}</td>

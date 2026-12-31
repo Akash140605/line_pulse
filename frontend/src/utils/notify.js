@@ -5,6 +5,7 @@
  * The alerts are worked out in the browser from data the screens already read (live lines, entries, morning entries);
  * nothing is written anywhere and the line databases are only read.
  */
+import { ddt } from './fmt';
 import { missingOf } from '../components/MissingCycleWatch';
 import { masterTargetOf } from './targetMethods';
 import { hourPlanOf } from './targets';
@@ -101,7 +102,7 @@ export function buildNotices({ date, nowMin, rows = null, lineSet = {}, entries 
     for (const r of rows) {
       const L = String(r.line);
       if (at != null && nowMin >= at && (Number(r.total) || 0) > 0 && !setups[`${date}|${L}`]) {
-        push('morning', L, { id: `morning|${date}|${L}`, at, title: `${nameOf(L)}: morning entry not submitted`, text: `The manpower and shift of today have not been entered (due by ${R.morning.at}).` });
+        push('morning', L, { id: `morning|${date}|${L}`, at, title: `${nameOf(L)}: morning entry not submitted`, text: `The manpower and shift of today have not been entered (due by ${ddt(R.morning.at)}).` });
       }
     }
   }

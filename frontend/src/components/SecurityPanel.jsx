@@ -16,7 +16,7 @@ const EV = { refused: ['Refused', 'bg-red-100 text-red-800'], login: ['Login', '
 const ROLE = { admin: 'Admin', management: 'Office', tv: 'TV' };
 // 25-11-2026: "remote" = the remote access door (Cloudflare tunnel, read only from outside the plant)
 const ipOk = (s) => /^(\d{1,3}\.){3}\d{1,3}$/.test(s) || /^(\d{1,3}\.){1,3}\*$/.test(s) || s === '::1' || s === 'remote';
-const dmyt = (s) => (s ? `${s.slice(8, 10)}-${s.slice(5, 7)} ${s.slice(11, 16)}` : '');
+const dmyt = (s) => (s ? `${s.slice(8, 10)}-${s.slice(5, 7)}-${s.slice(0, 4)} ${s.slice(11, 16)}` : '');
 
 export default function SecurityPanel() {
   const [d, setD] = useState(null);

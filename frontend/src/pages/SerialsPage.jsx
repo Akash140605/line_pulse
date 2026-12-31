@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Search, PackageCheck, Barcode, Boxes, Clock, AlertTriangle, RefreshCw } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn, arrowBtn, fieldCls } from '../components/HeaderBar';
@@ -83,7 +84,7 @@ export default function SerialsPage() {
           <button type="button" aria-pressed={date === addDays(today, -1)} onClick={() => setDate(addDays(today, -1))} className={segBtn(date === addDays(today, -1))}>Yesterday</button>
         </div>
         <button type="button" aria-label="Day before" title="Day before" onClick={() => setDate(addDays(date, -1))} className={arrowBtn}><ChevronLeft size={15} aria-hidden /></button>
-        <input type="date" aria-label="Choose day" max={today} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={fieldCls} />
+        <DateField aria-label="Choose day" max={today} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={fieldCls} />
         <button type="button" aria-label="Day after" title="Day after" disabled={date >= today} onClick={() => setDate(addDays(date, 1))} className={arrowBtn}><ChevronRight size={15} aria-hidden /></button>
         <button type="button" onClick={download} disabled={!rows.length} data-lp-xl="keep" data-testid="ser-excel" title="Download the day as an Excel file (Serial & carton + By model; the filtered list when a search is on)" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-700 px-3 text-fs-13 font-bold text-white hover:bg-blue-800 disabled:opacity-50"><Download size={14} aria-hidden /> Download Excel</button>
       </HeaderBar>

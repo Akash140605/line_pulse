@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from '../components/DateField';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardList, Plus, Trash2, Save, Upload, ClipboardPaste, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
@@ -113,12 +115,12 @@ export default function AssemblyPlanPage() {
         <ClipboardList size={20} className="text-dixon-navy" aria-hidden="true" />
         <label className="flex items-center gap-2 text-fs-13 font-bold text-slate-700">Plan date
           <button type="button" onClick={() => go(-1)} className={`${btn} border border-slate-300 bg-white px-2 text-slate-700`} aria-label="Day before">‹</button>
-          <input type="date" value={date} onChange={(e) => e.target.value && change(e.target.value)} data-testid="ap-date" className={`${inp} w-auto`} />
+          <DateField value={date} onChange={(e) => e.target.value && change(e.target.value)} data-testid="ap-date" className={`${inp} w-auto`} />
           <button type="button" onClick={() => go(1)} className={`${btn} border border-slate-300 bg-white px-2 text-slate-700`} aria-label="Day after">›</button>
         </label>
         {!rows.length && !busy && <button type="button" onClick={copyLast} data-testid="ap-copy" className={`${btn} border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100`}><ClipboardList size={15} aria-hidden="true" /> Copy last plan</button>}
         {dirty && <span className="rounded-md bg-amber-100 px-2 py-1 text-fs-12 font-bold text-amber-800" data-testid="ap-dirty">Not saved yet</span>}
-        <span className="text-fs-12 text-slate-500">{saved ? `saved by ${saved.by || 'admin'} · ${String(saved.at || '').slice(0, 16).replace('T', ' ')}` : 'no plan saved for this day'}</span>
+        <span className="text-fs-12 text-slate-500">{saved ? `saved by ${saved.by || 'admin'} · ${ddt(String(saved.at || '').slice(0, 16))}` : 'no plan saved for this day'}</span>
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <input ref={fileRef} type="file" accept=".xlsx,.csv,.txt,.tsv,image/*" className="hidden" onChange={onFile} aria-label="Plan file" />
           <button type="button" data-testid="ap-paste-open" onClick={() => setShowPaste((v) => !v)} className={`${btn} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}><ClipboardPaste size={15} aria-hidden="true" /> Paste from Excel</button>

@@ -301,7 +301,7 @@ export function exportModelXlsx(rows, totals, daily, meta) {
   const dCols = [{ width: 5 }, { width: 22 }, ...dates.map(() => ({ width: 8 })), { width: 10 }];
   const dLast = colName(dates.length + 2);
   const dRows = [[{ v: `Daily production by model — ${meta.lineLabel} · ${dmy(meta.start)} to ${dmy(meta.end)}`, s: 'subtitle' }], [],
-    [{ v: '#', s: 'head' }, { v: 'Model', s: 'head' }, ...dates.map((d) => ({ v: dmy(d).slice(0, 5), s: 'head' })), { v: 'Total', s: 'head' }]];
+    [{ v: '#', s: 'head' }, { v: 'Model', s: 'head' }, ...dates.map((d) => ({ v: dmy(d), s: 'head' })), { v: 'Total', s: 'head' }]];
   rows.forEach((r, i) => dRows.push([
     { v: r.rank, s: i % 2 ? zebra('center') : 'center' }, { v: r.model, s: i % 2 ? zebra('textBold') : 'textBold' },
     ...r.trend.map((v) => ({ v: v || null, s: i % 2 ? zebra('int') : 'int' })), { v: r.qty, s: i % 2 ? zebra('int') : 'int' },

@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import { LINE_COLOR } from '../theme';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles, ShieldCheck, Copy, Check, Download, RefreshCw, MessageSquare } from 'lucide-react';
@@ -212,7 +213,7 @@ function EntriesCard({ x }) {
   );
   const tot = (k, unit) => { const t = x.totals[k]; return `${Math.round(t.now)} ${unit}${t.prev ? ` (${t.now >= t.prev ? '+' : ''}${Math.round((t.now / t.prev - 1) * 100)}%)` : ''}`; };
   return (
-    <Card title="Losses & quality — this week vs last week" sub={`From the Loss / Quality entry pages: ${x.week.from} → ${x.week.to} against ${x.week.prevFrom} → ${x.week.prevTo}.`}>
+    <Card title="Losses & quality — this week vs last week" sub={`From the Loss / Quality entry pages: ${ddt(x.week.from)} → ${ddt(x.week.to)} against ${ddt(x.week.prevFrom)} → ${ddt(x.week.prevTo)}.`}>
       <div className="mt-2 flex flex-wrap gap-1.5 text-fs-12 font-semibold" aria-label="Entries totals">
         <span className="rounded-full bg-slate-100 px-2 py-0.5">Loss {tot('loss', 'min')}</span>
         {x.rejects?.length > 0 && <span className="rounded-full bg-slate-100 px-2 py-0.5">Rejection {tot('reject', 'qty')}</span>}

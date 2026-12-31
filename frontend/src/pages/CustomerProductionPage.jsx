@@ -204,7 +204,7 @@ export default function CustomerProductionPage() {
                     <tr>
                       <th className={`${th} text-left`} style={{ position: 'sticky', left: 0, zIndex: 2, minWidth: 200 }}>Customer / model</th>
                       <th className={th}>Total</th>
-                      {days.map((d) => <th key={d} className={`${th} whitespace-nowrap`}>{dmy(d).slice(0, 5)}</th>)}
+                      {days.map((d) => <th key={d} className={`${th} whitespace-nowrap`}>{dmy(d)}</th>)}
                     </tr>
                   </thead>
                   <tbody>

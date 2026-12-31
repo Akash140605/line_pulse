@@ -282,7 +282,7 @@ export function bucketsOf(from, to, grain) {
     let s = bucketOf(from, 'week');
     while (s <= to) {
       const e = addDays(s, 6);
-      out.push({ key: s, from: s < from ? from : s, to: e > to ? to : e, label: `${dmy(s < from ? from : s).slice(0, 5)} – ${dmy(e > to ? to : e).slice(0, 5)}`, short: dmy(s < from ? from : s).slice(0, 5) });
+      out.push({ key: s, from: s < from ? from : s, to: e > to ? to : e, label: `${dmy(s < from ? from : s)} – ${dmy(e > to ? to : e)}`, short: dmy(s < from ? from : s) });
       s = addDays(s, 7);
     }
     return out;

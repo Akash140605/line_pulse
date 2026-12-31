@@ -10,6 +10,7 @@
  * Every number comes from the dashboard's own APIs (day_overview, range_overview, line settings, loss register),
  * so the text always matches the charts.
  */
+import { ddt } from './fmt';
 import { buildTargetDay, targetOf, pphOf, requiredRate } from './targets';
 import { normShift, fmtMin, shiftHours, workSecInHour } from './shift';
 import { serverNow } from './serverTime';
@@ -47,7 +48,7 @@ function stdev(arr) {
 const fmtDay = (d) => {
   if (!d) return '';
   const t = new Date(`${d}T00:00:00`);
-  return isNaN(t) ? d : t.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+  return isNaN(t) ? d : ddt(String(d).slice(0, 10));
 };
 
 /* ───────────────────────── context ───────────────────────── */

@@ -1,3 +1,4 @@
+import DateField from './DateField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { History, RefreshCw, Download, Search, LogIn, LogOut, ShieldAlert, Pencil, Eye, Ban, X, Bug } from 'lucide-react';
 import { api } from '../api';
@@ -133,8 +134,8 @@ export default function ActivityLog({ user: userIn = '', onUser = null }) {
           <div className="flex flex-wrap overflow-hidden rounded-lg border border-slate-300" role="group" aria-label="Period">
             {PERIODS.map(([k, label, f, t]) => <button key={k} type="button" aria-pressed={period === k} onClick={() => { setFrom(f); setTo(t); }} className={`h-9 border-r border-slate-300 px-3 text-fs-13 font-semibold last:border-r-0 ${period === k ? 'bg-blue-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>{label}</button>)}
           </div>
-          <label className="text-fs-12 font-bold text-slate-700">From<input type="date" aria-label="From" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className={`${inp} ml-1`} /></label>
-          <label className="text-fs-12 font-bold text-slate-700">To<input type="date" aria-label="To" value={to} min={from} onChange={(e) => setTo(e.target.value)} className={`${inp} ml-1`} /></label>
+          <label className="text-fs-12 font-bold text-slate-700">From<DateField aria-label="From" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className={`${inp} ml-1`} /></label>
+          <label className="text-fs-12 font-bold text-slate-700">To<DateField aria-label="To" value={to} min={from} onChange={(e) => setTo(e.target.value)} className={`${inp} ml-1`} /></label>
           <label className="text-fs-12 font-bold text-slate-700">Login
             <select aria-label="Login" value={user} onChange={(e) => pickUser(e.target.value)} className={`${inp} ml-1 max-w-[220px]`}>
               <option value="">Every login</option>

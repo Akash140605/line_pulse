@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import { normShift, workSecInHour, fmtMin, SHIFT_DEFAULT, splitHours } from '../utils/shift';
 import { ACH_ORANGE_FROM } from '../utils/achieve';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -532,7 +533,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
           {legend('transparent', `Below ${minQty} qty`, { border: '1.5px dashed #64748B' })}
         </div>
         {/* 11-12-2026 (plant: "last scan ka time kahin dikha do") */}
-        {lastScan && <span className="ml-auto inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-fs-12 font-bold text-blue-900" data-testid="hm-last-scan" title={`Last scan of the line: ${lastScan}`}>Last scan {String(lastScan).slice(11, 19)}{String(lastScan).slice(0, 10) !== serverToday() ? ` · ${String(lastScan).slice(8, 10)}-${String(lastScan).slice(5, 7)}` : ''}</span>}
+        {lastScan && <span className="ml-auto inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-fs-12 font-bold text-blue-900" data-testid="hm-last-scan" title={`Last scan of the line: ${ddt(lastScan)}`}>Last scan {String(lastScan).slice(11, 19)}{String(lastScan).slice(0, 10) !== serverToday() ? ` · ${ddt(String(lastScan).slice(0, 10))}` : ''}</span>}
         {/* 11-12-2026 (plant: clean dashboard): no Hour min qty / How box here — the min qty stays 10 */}
       </div>
 
@@ -583,7 +584,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
                 return (
                   <th key={date} className={`hm2-h ${isT ? 'hm2-today' : ''}`} style={{ position: 'sticky', top: 0, zIndex: 20 }} title={fmtDate(date)}>
                     <div className="text-fs-15 font-extrabold leading-tight">{dense ? date.slice(8, 10) : fmtDate(date)}</div>
-                    <div className="text-fs-11 font-semibold uppercase leading-tight opacity-80">{isT ? 'Today' : `${new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { month: 'short' })} · ${new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short' })}`}</div>
+                    <div className="text-fs-11 font-semibold uppercase leading-tight opacity-80">{isT ? 'Today' : new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short' })}</div>
                   </th>
                 );
               })}
@@ -681,7 +682,7 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
               // 16-12-2026 (plant: "cycle time hta do dono jgh se"): no Avg cycle row, no cycle under the hour's average
               // 12-12-2026 (plant: "har day ka last scan chahiye"): the time of each day's last scan; the last column: the latest of all
               ...(lastScanByDay ? [['Last scan', 'Time of the day\'s last scan (the models in the filter)', (d) => { const v = dayLastScan(d); return v ? v.slice(11, 19) : '—'; },
-                (() => { const v = days.map(dayLastScan).filter(Boolean).sort().pop(); return v ? `${v.slice(8, 10)}-${v.slice(5, 7)} ${v.slice(11, 16)}` : '—'; })(), () => '#1E3A8A']] : []),
+                (() => { const v = days.map(dayLastScan).filter(Boolean).sort().pop(); return v ? `${ddt(v.slice(0, 10))} ${v.slice(11, 16)}` : '—'; })(), () => '#1E3A8A']] : []),
             ].map(([label, tip, val, all, color], i, arr) => {
               const k = arr.length - 1 - i;   // distance from the bottom (sticky offset)
               const st = (o) => ({ ...o, bottom: k * FOOT });

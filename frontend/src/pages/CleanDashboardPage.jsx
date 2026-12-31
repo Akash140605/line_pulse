@@ -157,7 +157,7 @@ function Drill({ id, R, IDS, oneDay, day, line, setLine, LS, issues, pending, on
   const ids = line ? [line] : IDS;
   const slots = oneDay
     ? hoursOf(day?.byLine, ids).map((h) => ({ k: `${p2(h)}:00`, t: oleSum(ids.map((l) => day?.byLine[l]?.rows.find((r) => r.hour === h))) })).filter((x) => x.t.totalMin > 0 || x.t.qty > 0)
-    : R.days.map((d) => ({ k: dmy(d.date).slice(0, 5), t: oleSum(ids.map((l) => d.byLine[l]?.total)) }));
+    : R.days.map((d) => ({ k: dmy(d.date), t: oleSum(ids.map((l) => d.byLine[l]?.total)) }));
   const data = slots.map((x) => ({ k: x.k, v: cols ? PLOT[id](x.t) : null }));
   const reasons = id === 'rej' ? LS.reason.filter((x) => x.unit === 'qty' && x.value > 0)
     : id === 'stop' ? LS.reason.filter((x) => x.unit === 'min' && x.value > 0 && x.kind === '-')

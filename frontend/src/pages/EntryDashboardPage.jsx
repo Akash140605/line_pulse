@@ -298,7 +298,7 @@ function EntryStatus({ IDS, range, today, D, settings, onOpen, canOpen }) {
               <li key={i}>
                 <button type="button" disabled={!onOpen || !canOpen.includes(target(x.what))} onClick={() => go(x.line, x.date, x.hour, x.what)}
                   className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-fs-12 font-bold text-amber-900 hover:bg-amber-100 disabled:cursor-default">
-                  {days.length > 1 && <span className="font-mono">{dmy(x.date).slice(0, 5)}</span>} Line {x.line}{x.hour != null ? ` · ${p2(x.hour)}:00` : ''} · {x.what}
+                  {days.length > 1 && <span className="font-mono">{dmy(x.date)}</span>} Line {x.line}{x.hour != null ? ` · ${p2(x.hour)}:00` : ''} · {x.what}
                 </button>
               </li>
             ))}

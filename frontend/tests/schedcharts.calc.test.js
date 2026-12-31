@@ -20,7 +20,7 @@ describe('schedule adherence graphs', () => {
   };
   it('day by day, all lines summed; the CT % only of line-days with a CT target', () => {
     const d = schedChartData(S).days;
-    expect(d.map((x) => [x.label, x.qtyPct, x.mixPct, x.ctPct])).toEqual([['01-12', 100, 90, 90], ['02-12', 100, 100, 100]]);
+    expect(d.map((x) => [x.label, x.qtyPct, x.mixPct, x.ctPct])).toEqual([['01-12-2026', 100, 90, 90], ['02-12-2026', 100, 100, 100]]);
   });
   it('one line, status per line, top short models', () => {
     const c = schedChartData(S, '1');

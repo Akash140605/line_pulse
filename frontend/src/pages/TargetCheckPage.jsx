@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, AlertTriangle, Clock, Lock, Unlock, RefreshCw, Search, Save, BarChart3 } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
@@ -284,8 +285,8 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
         
         {canEdit && (
           <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-blue-200 bg-blue-50/60 px-3.5 py-3" role="group" aria-label="Change the rule">
-            <label className="text-fs-13 font-semibold text-slate-700">Data from<input type="date" aria-label="Data from" value={form.from} max={to} onChange={(e) => setForm({ ...form, from: e.target.value })} className={`${inp} block mt-1`} /></label>
-            <label className="text-fs-13 font-semibold text-slate-700">Data to <span className="font-normal text-slate-500">(empty = today)</span><input type="date" aria-label="Data to" value={form.to || ''} min={form.from} max={to} onChange={(e) => setForm({ ...form, to: e.target.value })} className={`${inp} block mt-1`} /></label>
+            <label className="text-fs-13 font-semibold text-slate-700">Data from<DateField aria-label="Data from" value={form.from} max={to} onChange={(e) => setForm({ ...form, from: e.target.value })} className={`${inp} block mt-1`} /></label>
+            <label className="text-fs-13 font-semibold text-slate-700">Data to <span className="font-normal text-slate-500">(empty = today)</span><DateField aria-label="Data to" value={form.to || ''} min={form.from} max={to} onChange={(e) => setForm({ ...form, to: e.target.value })} className={`${inp} block mt-1`} /></label>
             <label className="text-fs-13 font-semibold text-slate-700">Eliminate gaps below (s)<input type="number" min="0" max="60" step="0.1" aria-label="Lowest valid gap seconds" title="Gaps shorter than this (double scans, glitches) are eliminated" value={form.low ?? 1} onChange={(e) => setForm({ ...form, low: e.target.value })} className={`${inp} block mt-1 w-24`} /></label>
             <label className="text-fs-13 font-semibold text-slate-700">Eliminate gaps above (s)<input type="number" min="5" max="120" aria-label="Gap limit seconds" value={form.cap} onChange={(e) => setForm({ ...form, cap: e.target.value })} className={`${inp} block mt-1 w-24`} /></label>
             <label className="text-fs-13 font-semibold text-slate-700">Min. gaps for a target<input type="number" min="5" max="500" aria-label="Minimum valid gaps" value={form.min} onChange={(e) => setForm({ ...form, min: e.target.value })} className={`${inp} block mt-1 w-24`} /></label>

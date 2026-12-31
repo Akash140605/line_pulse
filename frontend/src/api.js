@@ -620,7 +620,7 @@ export function fmtDate(dateStr) {
   if (!dateStr) return '—';
   const d = new Date(`${dateStr}T00:00:00`);
   if (isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString([], { day: '2-digit', month: 'short' });
+  return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;   // 31-12-2026 (plant): one date format on every screen
 }
 
 /** shift a YYYY-MM-DD string by N days (local time, no UTC drift) */

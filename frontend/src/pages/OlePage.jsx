@@ -1,3 +1,4 @@
+import DateField from '../components/DateField';
 import { PageLoader } from '../components/Loader';
 import HeaderBar, { segGroup, segBtn, fieldCls } from '../components/HeaderBar';
 import React, { useMemo, useState } from 'react';
@@ -56,7 +57,7 @@ export default function OlePage() {
               <button type="button" aria-pressed={date === today} onClick={() => setDate(today)} className={segBtn(date === today)}>Today</button>
               <button type="button" aria-pressed={date === addDays(today, -1)} onClick={() => setDate(addDays(today, -1))} className={segBtn(date === addDays(today, -1))}>Yesterday</button>
             </div>
-            <input type="date" aria-label="Choose day" max={today} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={fieldCls} />
+            <DateField aria-label="Choose day" max={today} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={fieldCls} />
           </>
         ) : (
           <input type="month" aria-label="Choose month" max={monthOf(today)} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className={fieldCls} />

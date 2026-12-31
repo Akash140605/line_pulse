@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Siren, Clock3, CheckCircle2, ArrowUpCircle, Users } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
@@ -117,7 +118,7 @@ export default function EscalationDashPage() {
                       style={{ background: e.told.includes(l.level) ? LEVEL_COLORS[Math.min(9, l.level - 1)] : '#E2E8F0', color: e.told.includes(l.level) ? '#fff' : '#64748B' }}>L{l.level}</span>
                   ))}
                   <span className="ml-2 font-mono text-fs-14 font-extrabold text-red-700">{fmtMin(e.mins)} down</span>
-                  <span className="text-fs-12 text-slate-500">since {t.start}{t.date !== today ? ` (${t.date})` : ''}</span>
+                  <span className="text-fs-12 text-slate-500">since {t.start}{t.date !== today ? ` (${ddt(t.date)})` : ''}</span>
                 </div>
                 <p className="text-fs-13 text-slate-700">
                   <b>Told:</b> {e.level ? e.levels.filter((l) => e.told.includes(l.level)).flatMap((l) => l.boxes.map((b) => `${b.role} (${peopleFor(cfg, b.role, t.line).people.map((p) => p.display).join(', ') || b.name || 'admin'})`)).join(', ') : 'nobody yet'}

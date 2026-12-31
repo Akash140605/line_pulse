@@ -1,3 +1,4 @@
+import DateField from './DateField';
 import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Minus, UserPlus, UserMinus, Pencil, HelpCircle } from 'lucide-react';
 import { BALLS } from '../utils/skillMatrix';
@@ -63,8 +64,8 @@ export default function SkillRevisions({ doc, m, mid }) {
           <select value={kind} onChange={(e) => setKind(e.target.value)} className={inp} aria-label="Kind of change">
             <option value="all">All changes</option><option value="up">Improved (level up)</option><option value="down">Level down</option>
             {Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
-        <label className="flex flex-col"><span className="text-fs-11 font-bold uppercase text-slate-500">From</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inp} aria-label="From" /></label>
-        <label className="flex flex-col"><span className="text-fs-11 font-bold uppercase text-slate-500">To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inp} aria-label="To" /></label>
+        <label className="flex flex-col"><span className="text-fs-11 font-bold uppercase text-slate-500">From</span><DateField value={from} onChange={(e) => setFrom(e.target.value)} className={inp} aria-label="From" /></label>
+        <label className="flex flex-col"><span className="text-fs-11 font-bold uppercase text-slate-500">To</span><DateField value={to} onChange={(e) => setTo(e.target.value)} className={inp} aria-label="To" /></label>
         <label className="flex flex-col"><span className="text-fs-11 font-bold uppercase text-slate-500">Search</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="name, code, skill, by…" className={inp} aria-label="Search" /></label>
         <div className="ml-auto flex gap-2 text-fs-13">
           <span className="rounded-lg bg-slate-100 px-2.5 py-1.5 font-bold text-slate-700">{shown.length} changes</span>

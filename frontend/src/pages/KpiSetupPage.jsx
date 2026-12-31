@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from '../components/DateField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Save, Plus, Trash2, Wand2, Search, RefreshCw } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
@@ -160,7 +162,7 @@ function AliasTab({ setup, lines: ALL }) {
     <section className="rounded-[3px] border border-slate-200 bg-white" aria-label="Model mapping">
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-2">
         <label className="flex items-center gap-1.5 text-fs-13 font-bold text-slate-600">Written since
-          <input type="date" aria-label="Written since" value={from} max={today} onChange={(e) => e.target.value && setFrom(e.target.value)} className={`${inpCls} w-auto`} /></label>
+          <DateField aria-label="Written since" value={from} max={today} onChange={(e) => e.target.value && setFrom(e.target.value)} className={`${inpCls} w-auto`} /></label>
         <label className="flex items-center gap-1.5 text-fs-13 font-bold text-slate-600"><input type="checkbox" className="h-4 w-4 accent-blue-700" checked={only} onChange={(e) => setOnly(e.target.checked)} data-testid="alias-only" />Only names not mapped yet</label>
         <span className="relative"><Search size={14} className="absolute left-2 top-2.5 text-slate-400" aria-hidden /><input type="search" aria-label="Search names" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} className={`${inpCls} w-44 pl-7`} /></span>
         <button type="button" onClick={() => setTick((t) => t + 1)} className={`${btn} h-8 border border-slate-300 bg-white text-fs-13 text-slate-700`}><RefreshCw size={14} aria-hidden /> Read again</button>
@@ -296,7 +298,7 @@ export default function KpiSetupPage() {
         <div className={segGroup} role="tablist" aria-label="KPI setup parts">
           {TABS.map(([id, t]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} data-testid={`kpi-tab-${id}`} className={segBtn(tab === id, 'navy')}>{t}</button>)}
         </div>
-        <span className="text-fs-13 font-semibold text-slate-600">{K.setup.at ? `Last saved ${K.setup.at} by ${K.setup.by}` : 'Not saved yet — the starting targets are used'}</span>
+        <span className="text-fs-13 font-semibold text-slate-600">{K.setup.at ? `Last saved ${ddt(K.setup.at)} by ${K.setup.by}` : 'Not saved yet — the starting targets are used'}</span>
       </HeaderBar>
       {tab === 'kpis' && <KpiTab setup={K.setup} />}
       {tab === 'sources' && <SourcesTab />}

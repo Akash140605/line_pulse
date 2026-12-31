@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ArrowRightLeft, Check, CheckCircle2, MessageSquareWarning, Search, ShieldCheck, Undo2, X } from 'lucide-react';
 import DateInput from './DateInput';
@@ -98,7 +99,7 @@ export function CheckBar({ date, depts, checks }) {
     <section className={card} data-testid="df-checkbar">
       <div className="mb-1.5 text-fs-13"><b style={{ color: NAVY }}>{dmy(date)} · checked by the departments: {c.done} of {depts.length}</b></div>
       <div className="flex flex-wrap gap-1.5">{depts.map((d) => { const k = checks[`${date}|${d.id}`]; return (
-        <span key={d.id} className="lp-nopill rounded-md border px-2 py-1 text-fs-12 font-semibold" title={k ? `${k.by} · ${String(k.at).slice(0, 16)}` : 'not checked yet'} style={k ? (k.note ? { borderColor: '#FCA5A5', background: '#FEF2F2', color: '#991B1B' } : { borderColor: '#86EFAC', background: '#F0FDF4', color: '#166534' }) : { borderColor: '#CBD5E1', background: '#F8FAFC', color: '#475569' }}>{k ? (k.note ? '! ' : '✓ ') : ''}{d.name}</span>); })}</div>
+        <span key={d.id} className="lp-nopill rounded-md border px-2 py-1 text-fs-12 font-semibold" title={k ? `${k.by} · ${ddt(String(k.at).slice(0, 16))}` : 'not checked yet'} style={k ? (k.note ? { borderColor: '#FCA5A5', background: '#FEF2F2', color: '#991B1B' } : { borderColor: '#86EFAC', background: '#F0FDF4', color: '#166534' }) : { borderColor: '#CBD5E1', background: '#F8FAFC', color: '#475569' }}>{k ? (k.note ? '! ' : '✓ ') : ''}{d.name}</span>); })}</div>
       {notes.length > 0 && <div className="mt-2 flex flex-col gap-1">{notes.map((d) => { const k = checks[`${date}|${d.id}`]; return <div key={d.id} className="flex items-start gap-1.5 text-fs-13 text-red-900"><MessageSquareWarning size={15} className="mt-0.5 shrink-0" /><span><b className="lp-nopill">{d.name}</b> — {k.note} <span className="text-slate-500">({k.by})</span></span></div>; })}</div>}
     </section>);
 }

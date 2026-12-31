@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from './DateField';
 import { fs } from '../theme';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -791,8 +793,8 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
 
   const setMode = (mode) => setOpt((o) => ({ ...o, mode, k: MODES[mode].k ?? o.k }));
   const pickPreset = (n) => { setMonths(n); setRange({ start: monthsBack(latestDate, n), end: latestDate }); };
-  const xFmt = (l) => (by === 'week' ? `wk ${String(l).slice(5)}` : String(l).slice(5));
-  const xTitle = by === 'week' ? 'Week starting (month-day)' : 'Date (month-day)';
+  const xFmt = (l) => (by === 'week' ? `wk ${ddt(l)}` : ddt(l));
+  const xTitle = by === 'week' ? 'Week starting' : 'Date';
 
   const exportCsv = () => {
     if (!cur) return;
@@ -853,9 +855,9 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
                           <button key={n} type="button" disabled={!latestDate} onClick={() => pickPreset(n)}
                             className={`h-9 rounded-md border px-2.5 text-fs-13 font-semibold ${months === n ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>{l}</button>
                         ))}
-                        <input type="date" className={`${inpCls} w-[9.25rem]`} value={range.start} onChange={(e) => { setMonths(0); setRange({ ...range, start: e.target.value }); }} />
+                        <DateField className={`${inpCls} w-[9.25rem]`} value={range.start} onChange={(e) => { setMonths(0); setRange({ ...range, start: e.target.value }); }} />
                         <span className="text-slate-600">–</span>
-                        <input type="date" className={`${inpCls} w-[9.25rem]`} value={range.end} onChange={(e) => { setMonths(0); setRange({ ...range, end: e.target.value }); }} />
+                        <DateField className={`${inpCls} w-[9.25rem]`} value={range.end} onChange={(e) => { setMonths(0); setRange({ ...range, end: e.target.value }); }} />
                       </div>
                     )}
                     {!isAll && companyProp === undefined && (
@@ -902,7 +904,7 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
           </div>
 
           <span className={`text-fs-13 font-medium ${rangeOk ? 'text-slate-600' : 'font-semibold text-red-600'}`}>
-            {rangeOk ? `${range.start} to ${range.end} · ${spanDays} days` : 'Range must be 1–400 days'}
+            {rangeOk ? `${ddt(range.start)} to ${ddt(range.end)} · ${spanDays} days` : 'Range must be 1–400 days'}
           </span>
           <div className="ml-auto flex items-center gap-2">
             <Segmented value={D ? 'detail' : 'simple'} onChange={(v) => setDetail(v === 'detail')} options={[['simple', 'Simple'], ['detail', 'Detailed']]} />

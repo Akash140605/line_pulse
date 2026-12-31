@@ -8,6 +8,7 @@
  * Saved on the same RCA record (capa.implemented / verifiedBy / verifyDate / verifyNote), so the CAPA register and the
  * PDF show it too.
  */
+import DateField from '../components/DateField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, FileDown, RefreshCw, X } from 'lucide-react';
 import HeaderBar, { fieldCls } from '../components/HeaderBar';
@@ -250,7 +251,7 @@ export function VerifyDialog({ r, onClose, onSaved, onPdf }) {
         </fieldset>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={L}>Verified by (sign)<input className={inp} maxLength={80} value={v.verifiedBy} onChange={(e) => setV((o) => ({ ...o, verifiedBy: e.target.value }))} aria-label="Verified by" /></label>
-          <label className={L}>Verified on<input type="date" className={inp} max={today} value={v.verifyDate} onChange={(e) => setV((o) => ({ ...o, verifyDate: e.target.value }))} aria-label="Verified on" /></label>
+          <label className={L}>Verified on<DateField className={inp} max={today} value={v.verifyDate} onChange={(e) => setV((o) => ({ ...o, verifyDate: e.target.value }))} aria-label="Verified on" /></label>
         </div>
         <label className={L}>Verification note <span className="font-normal text-slate-500">(what was seen on the line)</span><textarea className={`${inp} h-auto py-1.5`} style={{ minHeight: 56 }} maxLength={300} value={v.verifyNote} onChange={(e) => setV((o) => ({ ...o, verifyNote: e.target.value }))} aria-label="Verification note" /></label>
         {err && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}

@@ -1,3 +1,5 @@
+import { ddt } from '../utils/fmt';
+import DateField from '../components/DateField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { FileText, CheckCheck, ChevronLeft, ChevronRight, ClipboardList, Download, FileCheck2, ListChecks, Save, ShieldCheck, Trash2, LayoutDashboard } from 'lucide-react';
 import { api } from '../api';
@@ -53,7 +55,7 @@ function SheetView({ doc }) {
           <tr><td colSpan={3} className={td}><b>MODEL</b> {doc.model}<br /><b>BRAND</b> {doc.brand || '—'}<br /><b>DATE</b> {dmy(doc.date)} · Line {doc.line}</td>
             <td colSpan={3} className={`${td} text-center`}><b className="text-fs-14">{FPA_DOC.title}</b><br />{FPA_DOC.company}</td>
             <td colSpan={2} className={td}><b>INSPECTED BY</b><br />{inspectors(doc) || '—'}</td>
-            <td colSpan={2} className={td}><b>CHECKED BY</b><br />{doc.checkedBy ? `${doc.checkedBy} · ${String(doc.checkedAt || '').slice(0, 16)}` : <span className="text-amber-700">not checked</span>}</td>
+            <td colSpan={2} className={td}><b>CHECKED BY</b><br />{doc.checkedBy ? `${doc.checkedBy} · ${ddt(String(doc.checkedAt || '').slice(0, 16))}` : <span className="text-amber-700">not checked</span>}</td>
             <td className={`${td} text-fs-11`}>{FPA_DOC.doc}<br />{FPA_DOC.rev}</td></tr>
           <tr>{['S.No', 'Resp.', 'Stage', 'Parameter', 'Specification', 'Method'].map((h) => <th key={h} className={th} style={TH}>{h}</th>)}
             {FPA_SLOTS.map((s) => <th key={s.k} className={`${th} text-center`} style={TH}>{s.label}{slots[s.k] && <span className="block text-fs-11 font-normal">{slots[s.k].type} · {slots[s.k].by}</span>}</th>)}</tr>
@@ -214,7 +216,7 @@ export default function FpaAuditPage() {
         {/* 15-12-2026 (plant: "isko single page me easy Excel format me kar do, ek hi screen par pura page dikhe"): the
             heading in one row, every check point of every stage in one Excel-like sheet, OK / NG / NA in their own columns */}
         <div className={`${card} flex flex-wrap items-end gap-2`} style={{ padding: 8 }}>
-          <label style={{ width: 150 }}><span className={lbl}>Date</span><input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className={inp} aria-label="Date" /></label>
+          <label style={{ width: 150 }}><span className={lbl}>Date</span><DateField value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className={inp} aria-label="Date" /></label>
           <label style={{ width: 100 }}><span className={lbl}>Line</span><select value={line} onChange={(e) => setLine(e.target.value)} className={inp} aria-label="Line" data-testid="fpa-line">{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></label>
           <label style={{ flex: '1 1 260px' }}><span className={lbl}>Model {brand ? `· ${brand}` : ''}</span>
             <select value={model} onChange={(e) => setModel(e.target.value)} className={inp} aria-label="Model" data-testid="fpa-model">
@@ -360,8 +362,8 @@ export default function FpaAuditPage() {
       {mode === 'register' && (<>
         <div className={card}>
           <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
-            <label><span className={lbl}>From</span><input type="date" value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng({ ...rng, from: e.target.value })} className={inp} aria-label="Register from" /></label>
-            <label><span className={lbl}>To</span><input type="date" value={rng.to} min={rng.from} max={today} onChange={(e) => e.target.value && setRng({ ...rng, to: e.target.value })} className={inp} aria-label="Register to" /></label>
+            <label><span className={lbl}>From</span><DateField value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng({ ...rng, from: e.target.value })} className={inp} aria-label="Register from" /></label>
+            <label><span className={lbl}>To</span><DateField value={rng.to} min={rng.from} max={today} onChange={(e) => e.target.value && setRng({ ...rng, to: e.target.value })} className={inp} aria-label="Register to" /></label>
             <label><span className={lbl}>Line</span><select value={rng.line} onChange={(e) => setRng({ ...rng, line: e.target.value })} className={inp} aria-label="Register line"><option value="all">All lines</option>{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></label>
             <label><span className={lbl}>Status</span><select value={rng.status} onChange={(e) => setRng({ ...rng, status: e.target.value })} className={inp} aria-label="Register status"><option value="all">All</option><option value="pending">Not checked</option><option value="checked">Checked</option><option value="ng">With NG</option></select></label>
             <label><span className={lbl}>Model</span><input value={rng.q} onChange={(e) => setRng({ ...rng, q: e.target.value })} placeholder="search" className={inp} aria-label="Register model" /></label>
@@ -389,7 +391,7 @@ export default function FpaAuditPage() {
                   <td className={`${td} text-right font-mono`}>{x.compliance == null ? '—' : `${(x.compliance * 100).toFixed(1)}%`}</td>
                   <td className={`${td} text-right font-mono`} style={{ color: x.ng ? '#B91C1C' : undefined }}>{x.ng}</td>
                   <td className={td}>{inspectors(d)}</td>
-                  <td className={td}>{d.checkedBy ? <span style={{ color: '#15803D' }}>{d.checkedBy}<span className="block text-fs-11 text-slate-500">{String(d.checkedAt || '').slice(0, 16)}</span></span> : <span className="text-amber-700">pending</span>}</td>
+                  <td className={td}>{d.checkedBy ? <span style={{ color: '#15803D' }}>{d.checkedBy}<span className="block text-fs-11 text-slate-500">{ddt(String(d.checkedAt || '').slice(0, 16))}</span></span> : <span className="text-amber-700">pending</span>}</td>
                   <td className={td}><button type="button" onClick={() => { setOpenKey(d.key); setMode('check'); }} className="h-7 rounded-md border border-slate-300 px-2 text-fs-11 font-bold text-slate-700">Open</button></td>
                 </tr>))}
               {!listDocs.length && <tr><td colSpan={12} className={`${td} text-slate-500`}>No audit sheet in this period.</td></tr>}
@@ -414,7 +416,7 @@ function FpaDashboard({ docs, rng, setRng, ALL, today, lbl, inp }) {
       const S = sheetSummary({ ...d, slots: slotsOf(d) });
       if (!d.checkedBy) t.pending += 1;
       const L = lines.get(String(d.line)) || { line: String(d.line), sheets: 0, FPA: 0, LPA: 0, Process: 0, ok: 0, ng: 0, ngRounds: 0, pending: 0 };
-      const Dy = days.get(d.date) || { date: d.date, label: `${d.date.slice(8, 10)}-${d.date.slice(5, 7)}`, okR: 0, ngR: 0, openR: 0 };
+      const Dy = days.get(d.date) || { date: d.date, label: ddt(d.date), okR: 0, ngR: 0, openR: 0 };
       L.sheets += 1; if (!d.checkedBy) L.pending += 1;
       for (const r of S.rounds) {
         const ty = r.type || 'Process'; t.rounds += 1; t[ty] = (t[ty] || 0) + 1; L[ty] = (L[ty] || 0) + 1;
@@ -442,8 +444,8 @@ function FpaDashboard({ docs, rng, setRng, ALL, today, lbl, inp }) {
   return (
     <div className="flex flex-col gap-2" data-testid="fpa-dash">
       <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-        <label><span className={lbl}>From</span><input type="date" value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng({ ...rng, from: e.target.value })} className={inp} aria-label="Dashboard from" /></label>
-        <label><span className={lbl}>To</span><input type="date" value={rng.to} min={rng.from} max={today} onChange={(e) => e.target.value && setRng({ ...rng, to: e.target.value })} className={inp} aria-label="Dashboard to" /></label>
+        <label><span className={lbl}>From</span><DateField value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng({ ...rng, from: e.target.value })} className={inp} aria-label="Dashboard from" /></label>
+        <label><span className={lbl}>To</span><DateField value={rng.to} min={rng.from} max={today} onChange={(e) => e.target.value && setRng({ ...rng, to: e.target.value })} className={inp} aria-label="Dashboard to" /></label>
         <label><span className={lbl}>Line</span><select value={rng.line} onChange={(e) => setRng({ ...rng, line: e.target.value })} className={inp} aria-label="Dashboard line"><option value="all">All lines</option>{ALL.map((l) => <option key={l} value={l}>Line {l}</option>)}</select></label>
       </div>
       <section className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>

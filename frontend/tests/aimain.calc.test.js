@@ -72,10 +72,10 @@ describe('brief and text', () => {
 describe('questions', () => {
   it('biggest loss, line status, compare, period loss, yesterday, stopped, forecast, help', () => {
     expect(plantAsk('sabse zyada loss kis line ka', ctx).title).toBe('Biggest loss: Line 2');
-    expect(plantAsk('line 2 kaisi chal rahi hai', ctx).title).toBe('Line 2 — 27 Oct');
+    expect(plantAsk('line 2 kaisi chal rahi hai', ctx).title).toBe('Line 2 — 27-10-2026');
     expect(plantAsk('line 1 vs line 2', ctx).table.rows.length).toBe(2);
     expect(plantAsk('is period ka total loss', ctx).title).toMatch(/^Period loss: ₹/);
-    expect(plantAsk('kal kitna bana', ctx).title).toBe('26 Oct: 1,150 qty');
+    expect(plantAsk('kal kitna bana', ctx).title).toBe('26-10-2026: 1,150 qty');
     expect(plantAsk('kaunsi line band hai', ctx).bullets.length).toBe(2);
     expect(plantAsk('target poora hoga?', ctx).title).toBe('Forecast to shift end');
     expect(plantAsk('help', ctx).bullets.length).toBeGreaterThan(3);

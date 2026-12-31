@@ -1,3 +1,4 @@
+import { ddt } from '../utils/fmt';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, X } from 'lucide-react';
@@ -206,7 +207,7 @@ export function AttRevisions({ att }) {
           <div key={`${r.at}-${i}`} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <button type="button" onClick={() => setOpen(on ? -1 : i)} className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left" style={{ background: on ? '#EEF4FC' : '#fff' }} aria-expanded={on}>
               <span className="rounded-md px-2 py-0.5 text-fs-12 font-extrabold text-white" style={{ background: i === 0 ? GREEN : '#64748B' }}>{i === 0 ? 'Current' : `Rev ${revs.length - i}`}</span>
-              <b className="text-fs-13" style={{ color: NAVY }}>{r.at?.slice(0, 16)}</b>
+              <b className="text-fs-13" style={{ color: NAVY }}>{ddt(r.at?.slice(0, 16))}</b>
               <span className="text-fs-12 text-slate-600">by {r.by} · {r.file} · {dmy(r.from)} – {dmy(r.to)} · {i0(r.people)} people</span>
               <span className="ml-auto flex flex-wrap gap-1 text-fs-11 font-bold">
                 {r.first ? <span className="rounded-full px-2 py-0.5" style={{ background: '#E2E8F0', color: '#334155' }}>first upload</span> : <>

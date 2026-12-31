@@ -23,3 +23,9 @@ export const achLegend = (target = 'Target') => [
   { value: `${ACH_ORANGE_FROM}–99 %`, type: 'square', color: ACH_ORANGE, id: 'o' },
   { value: `Below ${ACH_ORANGE_FROM} %`, type: 'square', color: ACH_RED, id: 'r' },
 ];
+
+/**
+ * 31-12-2026: is a figure on its target AS IT IS SHOWN — an RTY of 96.998 % stands as "97.00" beside "target 97", so it is on target
+ * (it was red). step = half of the last digit shown: 0.005 for two decimals of a percent, 0.00005 when 1 = 100 %.
+ */
+export const meets = (a, t, step = 0.005) => a != null && t != null && Number(a) >= Number(t) - step - 1e-9;

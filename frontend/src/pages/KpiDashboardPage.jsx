@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLastScans } from '../hooks/useLastScans';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell, LabelList } from 'recharts';
-import { TARGET_GREY, achColor, achLegend } from '../utils/achieve';
+import { TARGET_GREY, achColor, achLegend, meets } from '../utils/achieve';
 import { FileSpreadsheet, Download, Users } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
 import { PageLoader } from '../components/Loader';
@@ -35,8 +35,8 @@ const C_PLAN = '#9DB7D5', C_ACT = '#1F3864', GRID = '#E2E8F0';
 const d1 = (v) => (v == null ? '—' : v.toFixed(1));
 const d2 = (v) => (v == null ? '—' : v.toFixed(2));
 const money = (v) => (v == null ? '—' : `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`);
-const tone = (a, t) => (a == null || t == null ? 'text-slate-900' : a >= t ? 'text-emerald-700' : 'text-red-700');
-const cellTone = (a, t) => (a == null || t == null ? '' : a >= t ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800');
+const tone = (a, t) => (a == null || t == null ? 'text-slate-900' : meets(a, t) ? 'text-emerald-700' : 'text-red-700');
+const cellTone = (a, t) => (a == null || t == null ? '' : meets(a, t) ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800');
 const tick = () => ({ fontSize: fs(12), fill: '#334155' });
 const faOf = (l) => KPI_LINES.find((k) => k.line === String(l)) || { fa: `FA-0${l}`, sap: '', label: `Line-${l}` };
 
@@ -58,8 +58,8 @@ function Tile({ name, actual, target = null, fmt = d1, unit = '', sub = null, no
       <div className={`mt-1 whitespace-nowrap font-mono text-fs-28 font-extrabold leading-none tabular-nums ${tone(actual, target)}`}>{fmt(actual)}{(none || unit) && <span className="ml-1 text-fs-13 font-semibold text-slate-500">{none ? 'not entered' : unit}</span>}</div>
       {target != null && (
         <>
-          <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${((r ?? 0) / 1.2) * 100}%`, background: actual >= target ? '#059669' : '#DC2626' }} /><i className="absolute inset-y-0 w-0.5 bg-slate-900" style={{ left: `${(1 / 1.2) * 100}%` }} /></div>
-          <div className="mt-1 text-fs-12 font-semibold text-slate-600">Target <b className="font-mono text-slate-900">{fmt(target)}</b>{actual != null && <> · <span className={tone(actual, target)}>{actual >= target ? 'Met' : `${fmt(target - actual)} short`}</span></>}</div>
+          <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${((r ?? 0) / 1.2) * 100}%`, background: meets(actual, target) ? '#059669' : '#DC2626' }} /><i className="absolute inset-y-0 w-0.5 bg-slate-900" style={{ left: `${(1 / 1.2) * 100}%` }} /></div>
+          <div className="mt-1 text-fs-12 font-semibold text-slate-600">Target <b className="font-mono text-slate-900">{fmt(target)}</b>{actual != null && <> · <span className={tone(actual, target)}>{meets(actual, target) ? 'Met' : `${fmt(target - actual)} short`}</span></>}</div>
         </>
       )}
       {sub && <div className="mt-1 text-fs-12 leading-snug text-slate-600">{sub}</div>}
@@ -121,6 +121,7 @@ export default function KpiDashboardPage() {
   const byLine = oneDay && IDS.length > 1;
   const pt = (k, title, a) => ({ k, title, plan: a.plan ? Math.round(a.plan) : null, actual: a.qty || null, upphT: a.upphT, upphA: a.upphA, uphT: a.uphT, uphA: a.uphA });
   const trend = byLine ? perLine.filter((x) => x.a.qty > 0 || x.a.plan).map(({ l, a }) => pt(`Line ${l}`, `Line ${l}`, a)) : S.map((d) => pt(d.date.slice(8), dmy(d.date), d.total));
+  const prodAx = niceTicks(Math.max(1, ...trend.flatMap((x) => [x.plan || 0, x.actual || 0])), 4);
   const upphAx = niceTicks(Math.max(0.5, ...trend.flatMap((x) => [x.upphT || 0, x.upphA || 0])), 4), barText = { fontSize: fs(12), fontWeight: 700, fill: '#0F172A' };
   const periodText = oneDay ? `${range.start === today ? 'Today' : 'Day'} · ${dmy(range.start)}` : `${dmy(range.start)} – ${dmy(range.end)}`;
   const group = sel === 'all' ? groupNameOf(ALL) : `Line ${sel}`;
@@ -270,7 +271,7 @@ export default function KpiDashboardPage() {
                     <BarChart data={trend} margin={{ top: byLine ? 20 : 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%" barGap={2}>
                       <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                       <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
-                      <YAxis tick={tick()} tickLine={false} axisLine={false} width={48} />
+                      <YAxis tick={tick()} tickLine={false} axisLine={false} width={52} domain={[0, prodAx.top]} ticks={prodAx.ticks} tickFormatter={nf} />
                       <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} content={<Tip rows={(r) => [['Plan', nf(r.plan)], ['Actual', nf(r.actual)], ['Achieved', r.plan ? `${((r.actual / r.plan) * 100).toFixed(1)}%` : '—']]} />} />
                       <Legend wrapperStyle={{ fontSize: fs(12) }} payload={achLegend('Plan')} />
                       <Bar dataKey="plan" name="Plan" fill={TARGET_GREY} radius={[4, 4, 0, 0]} maxBarSize={byLine ? 56 : 22} isAnimationActive={false}>

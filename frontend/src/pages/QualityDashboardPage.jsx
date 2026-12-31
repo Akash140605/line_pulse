@@ -1,3 +1,4 @@
+import { meets } from '../utils/achieve';
 import React, { useMemo, useRef, useState } from 'react';
 import { Download, FileSpreadsheet } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
@@ -175,7 +176,7 @@ export default function QualityDashboardPage({ onOpen = null, canOpen = [] }) {
   const group = sel === 'all' ? groupNameOf(ALL) : `Line ${sel}`;
   const go = (id) => (onOpen && canOpen.includes(id) ? () => onOpen(id) : undefined);
   const rateTone = (v) => (v == null ? 'text-slate-500' : v <= limit ? 'text-emerald-700' : 'text-red-700');
-  const yTone = (v, t) => (v == null ? 'text-slate-500' : v >= t ? 'text-emerald-700' : 'text-red-700');
+  const yTone = (v, t) => (v == null ? 'text-slate-500' : meets(v, t, 0.00005) ? 'text-emerald-700' : 'text-red-700');
   const excel = () => downloadXlsx(buildXlsx(qualitySheets(Q, { title: `Quality — ${group}`, period: periodText, lineName, companyOf: coOf })), `Quality dashboard ${group} ${range.start}${oneDay ? '' : `_${range.end}`}.xlsx`);
 
   if (!ALL.length) return <div className={`${card} text-fs-14 font-semibold text-slate-600`}>This login has no line.</div>;
@@ -329,7 +330,7 @@ function FtyTable({ rows, rtyT, target }) {
                   {r.stages.map((n, s) => <td key={`n${s}`} className={`${C} ${n ? 'font-bold text-red-700' : ''}`}>{n || ''}</td>)}
                   {r.fpy.map((v, s) => <td key={`f${s}`} className={`${C} ${v != null && v < 1 ? 'text-slate-900' : 'text-slate-400'}`}>{p2d(v)}</td>)}
                   <td className={`${C} text-slate-500`}>{Number(target).toFixed(2)}%</td>
-                  <td className={C}><span className={`lp-pill ${r.rty >= rtyT ? 'lp-pill-ok' : 'lp-pill-bad'}`}>{p2d(r.rty)}</span></td>
+                  <td className={C}><span className={`lp-pill ${meets(r.rty, rtyT, 0.00005) ? 'lp-pill-ok' : 'lp-pill-bad'}`}>{p2d(r.rty)}</span></td>
                 </tr>
               )))}
             </tbody>
@@ -344,7 +345,7 @@ function FtyTable({ rows, rtyT, target }) {
                   {T.stages.map((n, s2) => <td key={`tn${s2}`} className={`${C} ${n ? 'text-red-700' : ''}`}>{n || ''}</td>)}
                   {T.fpy.map((v, s2) => <td key={`tf${s2}`} className={C}>{p2d(v)}</td>)}
                   <td className={C}>{Number(target).toFixed(2)}%</td>
-                  <td className={C}><span className={`lp-pill ${T.rty >= rtyT ? 'lp-pill-ok' : 'lp-pill-bad'}`}>{p2d(T.rty)}</span></td>
+                  <td className={C}><span className={`lp-pill ${meets(T.rty, rtyT, 0.00005) ? 'lp-pill-ok' : 'lp-pill-bad'}`}>{p2d(T.rty)}</span></td>
                 </tr>
               </tfoot>
             ); })()}
@@ -361,7 +362,7 @@ const ypc = (v) => (v == null ? "—" : `${fx(v, 2)}%`);   // as the SAWM KPI FT
 function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
   const a = S.all;
   const stT = (i) => stageTgt(qs, i);   // 17-12-2026: each stage against its own target (HVIR 99.5, Leakage 98, Functional 97, Front / Pre final / Final 99)
-  const tone = (v, t) => (v == null ? 'text-slate-500' : v >= t ? 'text-emerald-700' : 'text-red-700');
+  const tone = (v, t) => (v == null ? 'text-slate-500' : meets(v, t, 0.00005) ? 'text-emerald-700' : 'text-red-700');
   const bar = (v, t) => (v == null ? '#CBD5E1' : v >= t ? '#16A34A' : '#EB5757');
   const worst = a.fpy.map((v, i) => [v, i]).filter(([v]) => v != null && v < 1).sort((p, q) => p[0] - q[0])[0];
   const totalDef = a.stages.reduce((x, n) => x + n, 0);
@@ -389,8 +390,8 @@ function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
             </React.Fragment>
           );
         })}
-        <div role="listitem" style={{ minWidth: 176 }} className={`lp-rtycard flex-1 ${a.rty != null && a.rty >= rtyT ? 'lp-rty-ok' : 'lp-rty-bad'}`} title="Rolled throughput yield: the share of qty that pass all six stages first time">
-          <div className="flex items-center gap-2 text-fs-12 font-extrabold uppercase tracking-wide text-white/80">RTY<span className="lp-rtypill ml-auto">{a.rty == null ? '—' : a.rty >= rtyT ? '▲ on target' : '▼ below target'}</span></div>
+        <div role="listitem" style={{ minWidth: 176 }} className={`lp-rtycard flex-1 ${meets(a.rty, rtyT, 0.00005) ? 'lp-rty-ok' : 'lp-rty-bad'}`} title="Rolled throughput yield: the share of qty that pass all six stages first time">
+          <div className="flex items-center gap-2 text-fs-12 font-extrabold uppercase tracking-wide text-white/80">RTY<span className="lp-rtypill ml-auto">{a.rty == null ? '—' : meets(a.rty, rtyT, 0.00005) ? '▲ on target' : '▼ below target'}</span></div>
           <div className="mt-1 text-fs-12 font-semibold text-white/80">Target <b className="font-mono text-white">{qs.rtyTarget}%</b></div>
           <div className="mt-0.5 flex items-baseline gap-1.5"><span className="text-fs-11 font-bold uppercase text-white/80">Actual</span><span className="font-mono text-fs-28 font-extrabold leading-none tabular-nums text-white">{ypc(a.rty)}</span></div>
           <div className="mt-2 text-fs-12 font-semibold text-white/80" data-testid="qd-rty-qty">Total qty {nf(a.qty)}</div>
@@ -413,7 +414,7 @@ function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
                     {r.qty ? ypc(v) : '—'}{r.stages[i] ? <span className="ml-1 text-fs-11 font-semibold text-slate-600">({r.stages[i]})</span> : null}
                   </td>
                 ))}
-                <td className="px-2 py-1.5 text-right"><span className={`lp-pill font-mono ${r.rty != null && r.rty >= rtyT ? 'lp-pill-ok' : 'lp-pill-bad'}`}>{ypc(r.rty)}</span></td>
+                <td className="px-2 py-1.5 text-right"><span className={`lp-pill font-mono ${r.rty != null && meets(r.rty, rtyT, 0.00005) ? 'lp-pill-ok' : 'lp-pill-bad'}`}>{ypc(r.rty)}</span></td>
               </tr>
             ))}
           </tbody>
@@ -505,7 +506,7 @@ function StageDrawer({ S, sheet, stations, pick, setPick, onClose, fpyT, qs, gro
       </div>
     ));
   const tiles = [
-    ['Stage FPY', idx >= 0 ? ypc(fpy) : '—', fpy == null ? 'text-slate-700' : fpy >= stT ? 'text-emerald-700' : 'text-red-700', idx >= 0 ? `target ${(stT * 100).toFixed(1)}%` : 'not one of the 6 stages'],
+    ['Stage FPY', idx >= 0 ? ypc(fpy) : '—', fpy == null ? 'text-slate-700' : meets(fpy, stT, 0.00005) ? 'text-emerald-700' : 'text-red-700', idx >= 0 ? `target ${(stT * 100).toFixed(1)}%` : 'not one of the 6 stages'],
     ['Defect qty', nf(d.total), d.total ? 'text-red-700' : 'text-slate-900', `of ${nf(made)} made`],
     ['Share', allDef ? `${Math.round((d.total / allDef) * 100)}%` : '—', 'text-slate-900', `of all ${nf(allDef)} defects`],
     ['Dismantle', nf(d.dismantle), d.dismantle ? 'text-red-700' : 'text-slate-900', d.total ? `${Math.round((d.dismantle / d.total) * 100)}% of these` : '—'],
@@ -555,7 +556,7 @@ function StageDrawer({ S, sheet, stations, pick, setPick, onClose, fpyT, qs, gro
                           <td className="py-1 font-bold">{lineLbl(r.line)}</td>
                           <td className="py-1 text-right font-mono">{nf(r.qty)}</td>
                           <td className={`py-1 text-right font-mono font-bold ${g?.total ? 'text-red-700' : 'text-slate-400'}`}>{nf(g?.total || 0)}</td>
-                          <td className={`py-1 text-right font-mono font-bold ${v == null ? 'text-slate-400' : v >= stT ? 'text-emerald-700' : 'text-red-700'}`}>{idx >= 0 && r.qty ? ypc(v) : '—'}</td>
+                          <td className={`py-1 text-right font-mono font-bold ${v == null ? 'text-slate-400' : meets(v, stT, 0.00005) ? 'text-emerald-700' : 'text-red-700'}`}>{idx >= 0 && r.qty ? ypc(v) : '—'}</td>
                           <td className="py-1 text-right font-mono">{nf(g?.dismantle || 0)}</td>
                         </tr>
                       );

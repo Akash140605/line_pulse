@@ -4,6 +4,7 @@ import { niceTicks, pctTicks } from '../src/utils/axisTicks';
 import { prodBoard } from '../src/utils/prodBoard';
 import { buildKpiContext, computeKpis } from '../src/utils/kpiCalc';
 import { manpowerDays, otFromScans } from '../src/utils/kpiDash';
+import { meets } from '../src/utils/achieve';
 
 // 31-12-2026: the axes of every chart, and KPI 1 / the KPI dashboard's manpower and OT boxes
 const month = Array.from({ length: 31 }, (_, i) => `${String(i + 1).padStart(2, '0')}-12-2026`);
@@ -74,4 +75,9 @@ describe('manpower and OT of the KPI dashboard', () => {
     expect(o.byLine).toEqual({ 1: 100 * 2 + 102 * 2, 3: 98 * 2 + 98 * 2 }); expect(o.total).toBe(796);
     expect(otFromScans([], {}, ['1']).total).toBe(null);
   });
+});
+
+describe('on target as it is shown', () => {
+  it('97.00 against 97 is on target, 96.99 is not', () => { expect([meets(96.9984, 97), meets(96.99, 97), meets(97, 97)]).toEqual([true, false, true]); });
+  it('1 = 100 %: the step is a hundredth of a percent', () => { expect([meets(0.96998, 0.97, 0.00005), meets(0.9699, 0.97, 0.00005), meets(null, 0.97, 0.00005)]).toEqual([true, false, false]); });
 });

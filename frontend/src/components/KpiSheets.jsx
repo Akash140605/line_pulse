@@ -3,6 +3,7 @@ import { fx } from '../utils/ole';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ComposedChart, BarChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Legend, LabelList, Cell } from 'recharts';
 import { nf, dmy } from './OleParts';
+import { meets } from '../utils/achieve';
 import { KPI_STAGES } from '../utils/kpiReport';
 import { summaryTable, dayTable, ftyTable, ftyPeriod, KPI_RTY_T } from '../utils/kpiSheets';
 
@@ -22,7 +23,7 @@ const d2 = (v) => (v == null ? '—' : v.toFixed(2));
 const pc = (v) => (v == null ? '—' : `${fx(v, 2)}%`);
 const rs = (v) => (v == null ? '—' : `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`);
 const cr = (v) => (v == null ? '—' : (v / 1e7).toFixed(3));
-const tone = (a, t) => (a == null || t == null ? '' : a >= t ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800');
+const tone = (a, t) => (a == null || t == null ? '' : meets(a, t) ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800');
 
 function Head({ title, right }) {
   return (
@@ -46,7 +47,7 @@ function Stat({ name, value, sub, cls = 'text-slate-900', testid }) {
 // 26-11-2026: RTY chart — a number only on a day below the target (red bar), written upright above the bar, so
 // neighbouring days never overlap (every day's "100.0" ran into one line); every day's value is in the tooltip
 const rtyLabel = ({ x, y, width, value }) => {
-  if (value == null || value >= KPI_RTY_T) return null;
+  if (value == null || meets(value, KPI_RTY_T)) return null;
   const cx = x + width / 2;
   return <text x={cx} y={y - 4} transform={`rotate(-90 ${cx} ${y - 4})`} fontSize={11} fontWeight={700} fill="#B91C1C">{Number(value).toFixed(1)}</text>;
 };
@@ -88,7 +89,7 @@ function SummaryCharts({ S }) {
           <CartesianGrid stroke={G} vertical={false} /><XAxis dataKey="k" tick={tk} interval={0} /><YAxis tick={tk} width={44} domain={[(m) => Math.min(KPI_RTY_T - 1, Math.floor(m)), 100]} unit="%" />
           <Tooltip labelFormatter={(_, p) => lab(p)} formatter={(v) => [v == null ? '—' : `${v}%`, 'RTY']} />
           <ReferenceLine y={KPI_RTY_T} stroke="#EB5757" strokeDasharray="5 4" />
-          <Bar dataKey="rty" name="RTY" maxBarSize={18} isAnimationActive={false}>{D.map((d) => <Cell key={d.k} fill={d.rty == null ? '#CBD5E1' : d.rty >= KPI_RTY_T ? '#16A34A' : '#EB5757'} />)}<LabelList dataKey="rty" content={rtyLabel} /></Bar>
+          <Bar dataKey="rty" name="RTY" maxBarSize={18} isAnimationActive={false}>{D.map((d) => <Cell key={d.k} fill={d.rty == null ? '#CBD5E1' : meets(d.rty, KPI_RTY_T) ? '#16A34A' : '#EB5757'} />)}<LabelList dataKey="rty" content={rtyLabel} /></Bar>
         </ComposedChart>
       ))}
       {box('OS&D (₹)', 'reported each day · month to date', (
@@ -129,7 +130,7 @@ export function KpiSummarySheet({ K, ids }) {
           <Stat name="Plan" value={d0(P.plan)} sub={`${P.days} day(s)`} />
           <Stat name="Actual" value={d0(P.qty)} cls={P.ach == null ? '' : P.ach >= 100 ? 'text-emerald-700' : 'text-red-700'} testid="sum-actual" />
           <Stat name="Achieved" value={P.ach == null ? '—' : `${P.ach.toFixed(1)}%`} cls={P.ach == null ? '' : P.ach >= 100 ? 'text-emerald-700' : 'text-red-700'} />
-          <Stat name="RTY (avg)" value={P.rty == null ? '—' : `${P.rty.toFixed(2)}%`} sub={`target ${KPI_RTY_T}%`} cls={P.rty == null ? '' : P.rty >= KPI_RTY_T ? 'text-emerald-700' : 'text-red-700'} />
+          <Stat name="RTY (avg)" value={P.rty == null ? '—' : `${P.rty.toFixed(2)}%`} sub={`target ${KPI_RTY_T}%`} cls={P.rty == null ? '' : meets(P.rty, KPI_RTY_T) ? 'text-emerald-700' : 'text-red-700'} />
         </div>
         <SummaryCharts S={S} />
         <div className="overflow-auto" style={{ maxHeight: 640 }}>

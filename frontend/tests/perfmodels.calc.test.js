@@ -14,8 +14,8 @@ const co = (m) => CO[m] || '';
 const keys = (f) => filterPerfModels(M, { ...PERF_MODEL_F0, ...f }, co).map((m) => m.key);
 
 describe('Performance dashboard: model filters', () => {
-  it('nothing set: every model but the too-few ones (hidden by default, 02-12-2026), in the order given', () => {
-    expect(keys({})).toEqual(['1|A', '2|B', '2|C', '2|D']);
+  it('nothing set: every model, the too-few ones too (31-12-2026), in the order given', () => {
+    expect(keys({})).toEqual(['1|A', '2|B', '2|C', '2|D', '1|E']);
     expect(keys({ few: true })).toEqual(['1|A', '2|B', '2|C', '2|D', '1|E']);
   });
   it('line, company (a model without one is "—"), and a part of the model or company name', () => {

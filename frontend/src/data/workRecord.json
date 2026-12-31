@@ -6215,5 +6215,17 @@
     "t": "The login page says only User ID; e-mail, punch ID and phone still log in"
    }
   ]
+ },
+ {
+  "id": "r720",
+  "at": "2026-12-31 17:05",
+  "rel": "r720",
+  "items": [
+   {
+    "k": "change",
+    "a": "Performance dashboard",
+    "t": "A too-few model shows its plan qty and achieved %, and the models table has a total row that matches the line above"
+   }
+  ]
  }
 ]

@@ -227,7 +227,7 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved, mnt = fal
       icon={Wrench} onClose={onClose} label="RCA" method="center" width={58} canExpand={false}>
         <div className="p-4 grid gap-3">
           <div className="flex flex-wrap items-center gap-2 text-fs-13 text-slate-600">
-            {x && <><StatusChip st={rcaStatus(x)} /> by {x.updatedBy} · {x.updatedAt}{x.closedBy ? ` · closed by ${x.closedBy}` : ''}</>}
+            {x && <><StatusChip st={rcaStatus(x)} /> by {x.updatedBy} · {ddt(x.updatedAt)}{x.closedBy ? ` · closed by ${x.closedBy}` : ''}</>}
             <span className="ml-auto rounded bg-slate-100 px-2 py-0.5 text-fs-12 font-semibold text-slate-600">{head.title} · Doc {mnt ? MNT_HEAD.docNo : head.docNo}</span>
           </div>
           {/* 27-11-2026: the 6M category of the root cause — one click, required */}
@@ -298,6 +298,10 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved, mnt = fal
               <label className={L}>Responsibility<input disabled={!canWrite} className={inp} value={f.capa.paResp} maxLength={80} onChange={(e) => setC('paResp', e.target.value)} aria-label="Preventive action responsibility" /></label>
             </div>
           </fieldset>
+          {/* 31-12-2026 (plant: "RCA me before after ka image upload ka optional option"): two photo boxes of their own; they come on the CAPA PDF and in the Before / After boxes of the Counter measure sheet */}
+          <div className="grid gap-3 sm:grid-cols-2" data-testid="rca-photos">{[['before', mnt ? 'Before photo (the breakdown)' : 'Before photo'], ['after', mnt ? 'After photo (repaired)' : 'After photo']].map(([t, h]) => { const own = (e) => (mnt ? (e.tag === 'after' ? 'after' : 'before') : e.tag) === t; return (
+            <Evidence key={t} title={h} photoOnly={!mnt} note="optional" max={Math.min(mnt ? 5 : 3, 10 - f.evidence.filter((e) => !own(e)).length)} empty={t === 'before' ? 'Photo of the problem' : 'Photo after the action'} testid={`rca-ev-${t}`} list={f.evidence.filter(own)} canEdit={canWrite}
+              onChange={(l) => setF((o) => ({ ...o, evidence: [...o.evidence.filter((e) => !own(e)), ...l.map((e) => ({ ...e, tag: t }))] }))} />); })}</div>
           <fieldset className={sec} aria-label="Verification">
             <legend className={leg}>Verification of implemented action plan</legend>
             <div className="grid gap-2 sm:grid-cols-3">
@@ -331,11 +335,10 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved, mnt = fal
               <label className={L}>After improvement<textarea disabled={!canWrite} className={ta} value={f.capa.cmAfter} maxLength={500} onChange={(e) => setC('cmAfter', e.target.value)} aria-label="After improvement" /></label>
             </div>
             <label className={L} style={{ maxWidth: 260 }}>After improvement qty<input disabled={!canWrite} className={inp} value={f.capa.cmAfterQty} maxLength={20} onChange={(e) => setC('cmAfterQty', e.target.value)} aria-label="After improvement qty" /></label>
-            <span className="text-fs-12 text-slate-500">Photos: tag an evidence photo "before" / "after" — they go in the Before / After boxes; another photo is the problem picture.</span>
+            <span className="text-fs-12 text-slate-500">The Before and After photos above come in the Before / After boxes; an evidence photo is the problem picture.</span>
           </fieldset>}
           <label className={L} style={{ maxWidth: 260 }}>Close date <span className="font-normal text-slate-500">(when closed; today if empty)</span><DateField disabled={!canWrite} className={inp} value={f.closeDate} max={serverToday()} onChange={(e) => set('closeDate', e.target.value)} aria-label="Close date" /></label>
-          {mnt ? <div className="grid gap-3 sm:grid-cols-2">{[['before', 'Photos — before (the breakdown)'], ['after', 'Photos — after (repaired)']].map(([t, h]) => { const own = (e) => (e.tag === 'after' ? 'after' : 'before') === t; return <Evidence key={t} title={h} max={5} empty="No photo yet — they come on the CAPA PDF" testid={`rca-ev-${t}`} list={f.evidence.filter(own)} canEdit={canWrite} onChange={(l) => setF((o) => ({ ...o, evidence: [...o.evidence.filter((e) => !own(e)), ...l.map((e) => ({ ...e, tag: t }))] }))} />; })}</div>
-            : <Evidence list={f.evidence} canEdit={canWrite} onChange={(l) => set('evidence', l)} />}
+          {!mnt && <Evidence title="Evidence" empty="Other photos and files — the 5-Why sheet, a test report …" max={Math.max(0, 10 - f.evidence.filter((e) => e.tag).length)} testid="rca-ev-other" list={f.evidence.filter((e) => !e.tag)} canEdit={canWrite} onChange={(l) => setF((o) => ({ ...o, evidence: [...o.evidence.filter((e) => e.tag), ...l] }))} />}
           {err && <div role="alert" className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-fs-13 font-semibold text-red-800">{err}</div>}
           <div className="flex flex-wrap gap-2 justify-end">
             <button type="button" disabled={!!pdfBusy} onClick={pdf} className="inline-flex h-10 items-center gap-1.5 rounded-lg border bg-white px-4 text-fs-14 font-bold text-red-700 hover:bg-red-50 disabled:opacity-60" style={{ borderColor: '#B91C1C' }} title="The CAPA form as a PDF, with the evidence photos"><FileDown size={15} aria-hidden />{pdfBusy === true ? 'Making PDF…' : 'PDF'}</button>

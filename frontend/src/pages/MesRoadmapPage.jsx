@@ -75,7 +75,7 @@ function Editor({ it, groups, onClose, onSave, onDelete, busy }) {
         {f.status === 'live' && !f.live && <p className="rounded-md bg-amber-50 px-2 py-1 text-fs-12 text-amber-900">Fill “Live on” to show since when it runs.</p>}
         <div className="flex items-center gap-2">
           {it?.id && <button type="button" disabled={busy} className="inline-flex h-9 items-center gap-1 rounded-lg border border-red-300 px-3 text-fs-13 font-bold text-red-700 hover:bg-red-50" onClick={() => onDelete(it.id)}><Trash2 size={14} /> Remove</button>}
-          {it?.updatedAt && <span className="text-fs-11 text-slate-500">last changed {it.updatedAt} · {it.updatedBy}</span>}
+          {it?.updatedAt && <span className="text-fs-11 text-slate-500">last changed {ddt(it.updatedAt)} · {it.updatedBy}</span>}
           <button type="button" className="ml-auto h-9 rounded-lg border border-slate-300 px-3 text-fs-13 font-bold text-slate-700" onClick={onClose}>Cancel</button>
           <button type="button" disabled={busy || !f.sub.trim() || !f.group.trim()} className="h-9 rounded-lg bg-[#1F3864] px-4 text-fs-13 font-bold text-white disabled:opacity-50" onClick={() => onSave(f)} data-testid="rm-save">Save</button>
         </div>

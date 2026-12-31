@@ -1,3 +1,4 @@
+import { ddt } from './fmt';
 /**
  * 24-11-2026: the plant's paper "CORRECTIVE AND PREVENTIVE ACTION PLAN" (CAPA) for an RCA, and its PDF.
  *   capaHead()   the form header (doc no, revision …) — mirrors capa_head in backend/lib/capa.php
@@ -52,7 +53,7 @@ export function capaRows(r = {}, head = {}, mnt = false) {
     corrective: { text: r.action || '', target: dmy(c.caTarget || r.targetDate), resp: c.caResp || r.owner || '' },
     preventive: { text: r.preventive || '', target: dmy(c.paTarget), resp: c.paResp || '' },
     verify: { implemented: IMPL_TEXT[c.implemented] || (r.status === 'closed' ? 'Yes — closed' : ''), sign: [c.verifiedBy || r.closedBy || '', dmy(c.verifyDate || r.closeDate)].filter(Boolean).join(' · '), note: c.verifyNote || '' },
-    foot: [`Line ${r.line ?? ''}`, KIND[r.kind] || '', r.reason || '', r.dept ? `Dept: ${r.dept}` : '', r.status ? `Status: ${r.status}` : '', r.updatedBy ? `Last saved by ${r.updatedBy} ${r.updatedAt || ''}` : ''].filter(Boolean).join('  ·  '),
+    foot: [`Line ${r.line ?? ''}`, KIND[r.kind] || '', r.reason || '', r.dept ? `Dept: ${r.dept}` : '', r.status ? `Status: ${r.status}` : '', r.updatedBy ? `Last saved by ${r.updatedBy} ${ddt(r.updatedAt || '')}` : ''].filter(Boolean).join('  ·  '),
   };
 }
 
@@ -232,7 +233,7 @@ export async function capaPages(list, head, fileUrl = async () => null, { mnt = 
     const ev = (r.evidence || []).filter((e) => /^image\//.test(e.type || '') || /\.(jpe?g|png|webp|gif)$/i.test(e.name || ''));
     const other = (r.evidence || []).filter((e) => !ev.includes(e));
     // 01-12-2026: the before photos first, then the after photos, each marked
-    ev.sort((a, b) => (a.tag === 'after' ? 1 : 0) - (b.tag === 'after' ? 1 : 0));
+    const rank = (e) => (e.tag === 'before' ? 0 : e.tag === 'after' ? 1 : 2); ev.sort((a, b) => rank(a) - rank(b));   // the other evidence photos last
     const photos = await Promise.all(ev.map(async (e) => ({ name: `${e.tag ? `${e.tag.toUpperCase()} · ` : ''}${e.name}`, img: await loadImg(await fileUrl(e.id).catch(() => null)) })));
     const pages = 1 + Math.ceil(photos.length / 4);
     // page 1: shrink the text until the form fits on the page

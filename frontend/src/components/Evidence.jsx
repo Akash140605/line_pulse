@@ -68,7 +68,7 @@ function Viewer({ f, url, onClose }) {
 /**
  * list = [{ id, name, type, size }]; onChange(list) when files are added / removed (canEdit), shows them read-only otherwise.
  */
-export default function Evidence({ list = [], onChange, canEdit = false, title = 'Evidence', empty = null, max = EVIDENCE_MAX, testid = undefined }) {
+export default function Evidence({ list = [], onChange, canEdit = false, title = 'Evidence', empty = null, max = EVIDENCE_MAX, testid = undefined, photoOnly = false, note = null }) {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [view, setView] = useState(null);
@@ -80,6 +80,7 @@ export default function Evidence({ list = [], onChange, canEdit = false, title =
     const pick = [...files].slice(0, Math.max(0, room));
     if (files.length > pick.length) setErr(`At most ${max} files here.`);
     for (const file of pick) {
+      if (photoOnly && !isImage(file.type, file.name)) { setErr(`${file.name}: only a photo here — other files go in Evidence below.`); continue; }
       if (!OK_EXT.test(file.name) && !isImage(file.type)) { setErr(`${file.name}: only photos, PDF, Excel, Word, PowerPoint, CSV or text files.`); continue; }
       setBusy(`Adding ${file.name} …`);
       try {
@@ -96,7 +97,7 @@ export default function Evidence({ list = [], onChange, canEdit = false, title =
   const pickBtn = 'inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-fs-13 font-bold text-slate-800 hover:border-blue-500 disabled:opacity-50';
   return (
     <fieldset className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50/60 p-2.5" aria-label={title} data-testid={testid}>
-      <legend className="px-1 text-fs-13 font-extrabold text-slate-800">{title} <span className="font-normal normal-case text-slate-500">(photo or file{canEdit ? `, up to ${max}` : ''})</span></legend>
+      <legend className="px-1 text-fs-13 font-extrabold text-slate-800">{title} <span className="font-normal normal-case text-slate-500">({note || (photoOnly ? 'photo' : 'photo or file')}{canEdit ? `, up to ${max}` : ''})</span></legend>
       {list.length > 0 ? (
         <ul className="flex flex-wrap gap-3">
           {list.map((f) => <Thumb key={f.id} f={f} onOpen={(x, url) => (isImage(x.type, x.name) || x.type === 'application/pdf' ? setView({ f: x, url }) : Object.assign(document.createElement('a'), { href: url, download: x.name }).click())}
@@ -106,9 +107,9 @@ export default function Evidence({ list = [], onChange, canEdit = false, title =
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={pickBtn} disabled={!!busy || list.length >= max} onClick={() => camRef.current?.click()}><Camera size={15} aria-hidden /> Take photo</button>
-          <button type="button" className={pickBtn} disabled={!!busy || list.length >= max} onClick={() => fileRef.current?.click()}><Paperclip size={15} aria-hidden /> Add photo / file</button>
+          <button type="button" className={pickBtn} disabled={!!busy || list.length >= max} onClick={() => fileRef.current?.click()}><Paperclip size={15} aria-hidden /> {photoOnly ? 'Choose photo' : 'Add photo / file'}</button>
           <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Take a photo" onChange={(e) => { add(e.target.files || []); e.target.value = ''; }} />
-          <input ref={fileRef} type="file" accept={ACCEPT} multiple className="hidden" aria-label="Evidence files" onChange={(e) => { add(e.target.files || []); e.target.value = ''; }} />
+          <input ref={fileRef} type="file" accept={photoOnly ? 'image/*' : ACCEPT} multiple className="hidden" aria-label="Evidence files" onChange={(e) => { add(e.target.files || []); e.target.value = ''; }} />
           {busy && <span className="text-fs-13 font-semibold text-blue-800" role="status">{busy}</span>}
         </div>
       )}

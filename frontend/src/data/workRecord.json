@@ -6140,5 +6140,17 @@
     "t": "One date format, DD-MM-YYYY, on every page: the date boxes (they followed the PC's language before), tables, charts, drill-downs and saved-by times"
    }
   ]
+ },
+ {
+  "id": "r715",
+  "at": "2026-12-31 13:20",
+  "rel": "r715",
+  "items": [
+   {
+    "k": "new",
+    "a": "CAPA & RCA",
+    "t": "RCA form: Before photo and After photo, both optional (up to 3 each); they come on the CAPA PDF and in the Before / After boxes of the Counter measure sheet"
+   }
+  ]
  }
 ]

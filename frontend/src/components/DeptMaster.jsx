@@ -13,7 +13,7 @@ export default function DeptMaster({ names, depts, reasons, today, onReasons, er
   const load = () => api.users().then((j) => { setU(j?.users || []); setUErr(''); }).catch((e) => setUErr(e.message)); useEffect(() => { load(); }, []);
   const rows = masterRows({ names, depts, reasons, users: U, today }), free = U.filter((u) => u.role === 'management' && !u.dept && u.active !== false);
   const run = async (fn, ok) => { setBusy(true); setMsg(null); try { await fn(); setMsg([1, ok]); } catch (e) { setMsg([0, `Not saved: ${e.message}`]); } setBusy(false); };
-  const give = (u, dept) => run(async () => { await api.saveUser(u.user, { display: u.display, lines: u.lines, dept }); await load(); }, dept ? `${u.display || u.user} now manages ${dFull(dept)}.` : `${u.display || u.user} has no department now.`);
+  const give = (u, dept) => run(async () => { await api.saveUser(u.user, { display: u.display, lines: u.lines, dept, ...(u.pages?.length ? { pages: dept ? [...new Set([...u.pages, 'dept'])] : u.pages.length > 1 ? u.pages.filter((x) => x !== 'dept') : u.pages } : {}) }); await load(); }, dept ? `${u.display || u.user} now manages ${dFull(dept)}.` : `${u.display || u.user} has no department now.`);
   const add = () => run(async () => { await postDept({ action: 'add', dept: name }); setName(''); }, `Department "${name.trim()}" added.`);
   const miss = rows.filter((r) => !r.hide && !r.logins.length).length;
   return (<div className="grid gap-3" data-testid="dept-master">

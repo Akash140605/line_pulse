@@ -320,7 +320,8 @@ export const api = {
   saveUser: (user, { display, lines, oleEdit, dept, pages, rights, active, pass } = {}) => post('auth.php', {}, { action: 'user', user, display, lines, ...(oleEdit != null ? { oleEdit: !!oleEdit } : {}), ...(dept != null ? { dept } : {}), ...(pages != null ? { pages } : {}), ...(rights != null ? { rights } : {}), ...(active != null ? { active: !!active } : {}), ...(pass ? { pass } : {}) }),
   /** Admin: switch a management or TV login off (cannot log in, open logins end) or on again. */
   setActive: (user, on) => post('auth.php', {}, { action: 'active', user, on }),
-  setPosition: (user, { position = '', phone = '', email = '' } = {}) => post('auth.php', {}, { action: 'position', user, position, phone, email }),
+  setPosition: (user, { position = '', phone = '', email = '', punch } = {}) => post('auth.php', {}, { action: 'position', user, position, phone, email, ...(punch != null ? { punch } : {}) }),
+  setMaster: (old, nw) => post('auth.php', {}, { action: 'master', old, new: nw }),   // 31-12-2026: the admin's master password ('' = take it away)
   removeUser: (user) => post('auth.php', {}, { action: 'userremove', user }),
 
   /** 20-11-2026 (admin): the activity log — logins, failed logins, log outs, pages opened and every change, of the days from … to */

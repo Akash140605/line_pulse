@@ -61,11 +61,12 @@ function auth_data(): array
     return $d;
 }
 
-function auth_token_make(string $user, array $u, ?int $now = null, ?int $ttl = null): array
+function auth_token_make(string $user, array $u, ?int $now = null, ?int $ttl = null, int $master = 0): array
 {
     $ttl = $ttl ?? auth_ttl_for((string)($u['role'] ?? ''));
     $now = $now ?? time();
     $claims = ['u' => $user, 'r' => $u['role'], 'v' => (int)($u['v'] ?? 1), 'exp' => $now + $ttl];
+    if ($master) $claims['m'] = $master;                       // made with the master password of this version
     // 25-11-2026: an office login is bound to the PC it logged in on (a TV login is not: a TV may get a new address)
     if (($u['role'] ?? '') !== 'tv' && PHP_SAPI !== 'cli') $claims['ip'] = sec_ip_tag();
     $p = auth_b64(json_encode($claims));
@@ -83,13 +84,14 @@ function auth_token_check(string $token, ?int $now = null): ?array
     if (!is_array($c) || ($c['exp'] ?? 0) < ($now ?? time())) return null;
     // no login without typing (16-11-2026): a key that lives longer than a normal login (the old TV links) is refused
     if (($c['exp'] ?? 0) - ($now ?? time()) > auth_ttl_for((string)($c['r'] ?? '')) + 86400) return null;
-    $u = auth_data()['users'][$c['u'] ?? ''] ?? null;
+    $all = auth_data(); $u = $all['users'][$c['u'] ?? ''] ?? null; $m = (int)($c['m'] ?? 0);
+    if ($m && ($m !== (int)($all['master']['v'] ?? 0) || empty($all['master']['hash']) || store_remote())) return null;   // master password changed or removed
     if (!$u || (int)($u['v'] ?? 1) !== (int)($c['v'] ?? 0) || $u['role'] !== ($c['r'] ?? '')) return null;
     if (!auth_user_active($u)) return null;                                     // switched off by the admin
     // 25-11-2026: an office key is bound to the PC it was made on — a key copied to another PC, or an older key without
     // its PC (made before this rule), is refused: log in once more
     if (($u['role'] ?? '') !== 'tv' && PHP_SAPI !== 'cli' && (!isset($c['ip']) || !hash_equals((string)$c['ip'], sec_ip_tag()))) return null;
-    return ['user' => $c['u'], 'role' => $u['role'], 'display' => $u['display'] ?? $c['u'], 'exp' => $c['exp']] + auth_user_info($u);
+    return ['user' => $c['u'], 'role' => $u['role'], 'display' => ($u['display'] ?? $c['u']) . ($m ? ' (master)' : ''), 'exp' => $c['exp']] + ($m ? ['master' => true] : []) + auth_user_info($u);
 }
 
 /** A login switched off by the admin cannot log in (its open logins end at once). Admins are always on. */
@@ -129,12 +131,57 @@ function auth_user_rights(array $u): array
  */
 function auth_user_pos(array $u): array
 {
-    if (($u['role'] ?? '') === 'tv') return ['position' => '', 'phone' => '', 'email' => ''];
-    return ['position' => auth_pos_txt($u['position'] ?? ''), 'phone' => auth_phone_txt($u['phone'] ?? ''), 'email' => auth_email_txt($u['email'] ?? '')];
+    if (($u['role'] ?? '') === 'tv') return ['position' => '', 'phone' => '', 'email' => '', 'punch' => ''];
+    return ['position' => auth_pos_txt($u['position'] ?? ''), 'phone' => auth_phone_txt($u['phone'] ?? ''), 'email' => auth_email_txt($u['email'] ?? ''), 'punch' => auth_punch_txt($u['punch'] ?? '')];
 }
 function auth_pos_txt($v): string { return mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string)$v))), 0, 40); }
 function auth_phone_txt($v): string { return substr(trim(preg_replace('/[^0-9+ \-]/', '', (string)$v)), 0, 20); }
 function auth_email_txt($v): string { $e = trim((string)$v); return filter_var($e, FILTER_VALIDATE_EMAIL) ? substr($e, 0, 80) : ''; }
+
+function auth_punch_txt($v): string { return substr((string)preg_replace('/[^A-Za-z0-9-]/', '', (string)$v), 0, 15); }
+
+/**
+ * 31-12-2026 (plant: "email, punch id, phone number kisi se bhi login ho, password ek rahe"): the login that a typed text means —
+ * its user ID first, else the one login with this e-mail, phone (the last 10 digits) or punch ID (zeros in front do not count).
+ * Two logins with the same one: none of them (null).
+ */
+function auth_same_id(array $u, string $typed): bool
+{
+    if (($u['role'] ?? '') === 'tv') return false;
+    $t = strtolower(trim($typed)); if ($t === '') return false;
+    if (strtolower(auth_email_txt($u['email'] ?? '')) === $t) return true;
+    $pn = strtolower(auth_punch_txt($u['punch'] ?? '')); if ($pn !== '' && ($pn === $t || (ctype_digit($pn) && ctype_digit($t) && ltrim($pn, '0') === ltrim($t, '0')))) return true;
+    if (!preg_match('/^[0-9+ \-]+$/', $t)) return false;
+    $a = preg_replace('/\D/', '', $t); $b = preg_replace('/\D/', '', auth_phone_txt($u['phone'] ?? ''));
+    return strlen($a) >= 10 && strlen($b) >= 10 && substr($a, -10) === substr($b, -10);
+}
+function auth_find(string $typed, array $users): ?string
+{
+    $t = strtolower(trim($typed)); if ($t === '') return null;
+    if (isset($users[$t])) return $t;
+    $hit = []; foreach ($users as $name => $u) if (auth_same_id((array)$u, $t)) $hit[] = (string)$name;
+    return count($hit) === 1 ? $hit[0] : null;
+}
+/** the other login that already uses this e-mail, phone or punch ID (or has it as its user ID), null = free */
+function auth_id_taken(string $typed, string $self, array $users): ?string
+{
+    if (trim($typed) === '') return null;
+    foreach ($users as $name => $u) if ((string)$name !== $self && ((string)$name === strtolower(trim($typed)) || auth_same_id((array)$u, $typed))) return (string)$name;
+    return null;
+}
+
+/**
+ * The master password (31-12-2026, plant: "admin ko ek password do jisse woh saare login kar le"): set by the admin, kept as a hash
+ * only. It opens every view and TV login — never an admin login, never from outside the plant — for 12 hours, and what is done
+ * with it is written as "(master)". A new or removed master password ends the logins made with it.
+ */
+const AUTH_TTL_MASTER = 12 * 3600;
+function auth_master_ok(string $pass, array $u, array $data): bool
+{
+    $h = (string)($data['master']['hash'] ?? '');
+    return $h !== '' && ($u['role'] ?? '') !== 'admin' && !store_remote() && password_verify($pass, $h);
+}
+function auth_master_problem(string $p): ?string { return strlen($p) < 10 ? 'Master password must have at least 10 characters' : auth_password_problem($p); }
 
 /**
  * Lines a login may see: [] = every line. Only management logins are limited (admin and TV see every line).

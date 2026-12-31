@@ -426,6 +426,7 @@ function activity_what(string $script, string $action, array $b, array $before, 
                 if ($action === 'password') $what[] = 'Password changed for ' . $nm($o, $u ?: '?');
                 elseif ($action === 'userremove' || $action === 'tvremove') $what[] = ($action === 'tvremove' ? 'TV login ' : 'Login ') . $nm($o, $u) . ' removed';
                 elseif ($action === 'active') $what[] = 'Login ' . $nm($o, $u) . (!empty($b['on']) ? ' switched on' : ' switched off');
+                elseif ($action === 'master') $what[] = 'Master password ' . (($b['new'] ?? '') !== '' ? 'set' : 'removed');
                 elseif ($action === 'enforce') $what[] = 'Server protection ' . (!empty($b['on']) ? 'on (every page needs a login)' : 'off');
                 elseif ($action === 'tvuser') $what[] = ($o ? 'TV login ' . $u . ': password changed' : 'New TV login ' . $u);
                 elseif ($action === 'user') {

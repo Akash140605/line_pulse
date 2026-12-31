@@ -6176,5 +6176,32 @@
     "t": "Department dashboard tick asks which department: one department (the login opens and manages only that one) or all departments, see only"
    }
   ]
+ },
+ {
+  "id": "r718",
+  "at": "2026-12-31 15:20",
+  "rel": "r718",
+  "items": [
+   {
+    "k": "change",
+    "a": "Users & logins",
+    "t": "Position (GM, AGM, DM, AM, Engineer …) is set in Edit; the list shows and filters by position, the Supervisor / View / Department tags are gone"
+   },
+   {
+    "k": "change",
+    "a": "Users & logins",
+    "t": "A login with its own page list opens only the pages that are ticked; the Department dashboard is not added by itself any more"
+   },
+   {
+    "k": "new",
+    "a": "Login",
+    "t": "Log in with the user ID, e-mail, punch ID or phone — the same password; punch ID, phone and e-mail are filled in Edit"
+   },
+   {
+    "k": "new",
+    "a": "Users & logins",
+    "t": "Master password of the admin: opens every login except the admins', inside the plant only, for 12 hours, and what is saved shows (master)"
+   }
+  ]
  }
 ]

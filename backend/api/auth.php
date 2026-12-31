@@ -59,13 +59,13 @@ if ($body === null) {
         $list = [];
         foreach ($d['users'] as $name => $u) $list[] = ['user' => $name, 'role' => $u['role'], 'display' => $u['display'] ?? $name, 'active' => auth_user_active($u),
             'lastLogin' => $u['lastLogin'] ?? null, 'createdAt' => $u['createdAt'] ?? null, 'changedAt' => $u['changedAt'] ?? null] + auth_user_info($u);
-        echo json_encode(['users' => $list, 'enforce' => $d['enforce']]);
+        echo json_encode(['users' => $list, 'enforce' => $d['enforce'], 'master' => !empty($d['master']['hash']) ? ['at' => $d['master']['at'] ?? '', 'by' => $d['master']['by'] ?? ''] : null]);
         exit;
     }
     // 24-11-2026: a screen that stays open (the TVs) keeps its login — a login older than a day gets a fresh 7-day token
     // here (the screen asks every few hours); a screen switched off for more than 7 days still logs in again
     $out = $me + ['enforce' => auth_data()['enforce']];
-    if ((int)($me['exp'] ?? 0) - time() < auth_ttl_for((string)($me['role'] ?? '')) - 86400) {
+    if (empty($me['master']) && (int)($me['exp'] ?? 0) - time() < auth_ttl_for((string)($me['role'] ?? '')) - 86400) {
         $u = auth_data()['users'][$me['user']] ?? null;
         if ($u && auth_user_active($u)) $out['renew'] = auth_token_make((string)$me['user'], $u);
     }
@@ -80,12 +80,13 @@ if (store_remote() && !in_array($action, ['login', 'logout'], true)) auth_fail(4
 try {
     if ($action === 'login') {
         // 20-11-2026: every login (and every failed one) goes to the activity log — never the password (lib/activity.php)
-        $user = strtolower(trim((string)($body['user'] ?? '')));
+        $all = auth_data(); $typed = strtolower(trim((string)($body['user'] ?? '')));
+        $user = auth_find($typed, $all['users']) ?? $typed;         // 31-12-2026: user ID, e-mail, punch ID or phone
         sec_check(null, $user);                                    // a login locked to its PCs cannot log in elsewhere
         if (auth_throttled($ip)) { activity_login_fail($user, 'throttled', (store_file_read('users')['users'] ?? [])[$user] ?? null); auth_fail(429, 'Too many wrong passwords. Wait 30 seconds and try again.'); }
         $pass = (string)($body['pass'] ?? '');
-        $u = auth_data()['users'][$user] ?? null;
-        if (!$u || !password_verify($pass, (string)$u['hash'])) {
+        $u = $all['users'][$user] ?? null; $own = $u && password_verify($pass, (string)$u['hash']); $master = $u && !$own && auth_master_ok($pass, $u, $all);
+        if (!$own && !$master) {
             auth_note_fail($ip);
             if (auth_throttled($ip)) alert_raise('login-fail', 'User ID tried: ' . ($u ? $user : '(not a login)'), $u ? $user : '', $ip);
             elseif ($u && ($u['role'] ?? '') === 'admin') alert_raise('login-fail', 'Wrong password for the admin login', $user, $ip);
@@ -94,15 +95,16 @@ try {
             auth_fail(401, 'Wrong user ID or password.');
         }
         if (!auth_user_active($u)) { activity_login_fail($user, 'off', $u); auth_fail(403, 'This login is switched off. Ask the admin.'); }
-        $t = auth_token_make($user, $u);
-        try { store_update('users', function (array $d) use ($user) { if (isset($d['users'][$user])) $d['users'][$user]['lastLogin'] = ems_now(); return $d; }); } catch (Throwable $e) { /* not important */ }
+        if ($master) $u['display'] = ($u['display'] ?? $user) . ' (master)';
+        $t = $master ? auth_token_make($user, $u, null, AUTH_TTL_MASTER, (int)($all['master']['v'] ?? 1)) : auth_token_make($user, $u);
+        if (!$master) try { store_update('users', function (array $d) use ($user) { if (isset($d['users'][$user])) $d['users'][$user]['lastLogin'] = ems_now(); return $d; }); } catch (Throwable $e) { /* not important */ }
         activity_login($user, $u);
         // 25-11-2026: the admin login on a PC it was never used on → alert
         if (($u['role'] ?? '') === 'admin') {
             $seen = array_filter((array)(store_file_read('security_log', ['log' => []])['log'] ?? []), fn($e) => ($e['ev'] ?? '') === 'login' && ($e['user'] ?? '') === $user);
             if ($seen && !array_filter($seen, fn($e) => ($e['ip'] ?? '') === $ip)) alert_raise('admin-new-pc', 'Admin login from ' . $ip, $user, $ip);
         }
-        sec_note('login', 'ok', $user, (string)($u['role'] ?? ''));   // the security log has every login, TV logins too
+        sec_note('login', $master ? 'master password' : 'ok', $user, (string)($u['role'] ?? ''));   // the security log has every login, TV logins too
         if (store_remote()) alert_raise('remote-login', 'Login from outside the plant (remote access): ' . $user . ' · ' . $ip, $user, $ip);   // 25-11-2026
         echo json_encode(['token' => $t['token'], 'exp' => $t['exp'], 'user' => $user, 'role' => $u['role'], 'display' => $u['display'] ?? $user] + auth_user_info($u));
         exit;
@@ -184,6 +186,7 @@ try {
         $pass = (string)($body['pass'] ?? '');
         if (!$cur && $pass === '') store_fail(400, 'Give a password for the new login');
         if ($pass !== '' && ($p = auth_password_problem($pass))) store_fail(400, $p);
+        if (!$cur && ($t = auth_id_taken($user, $user, auth_data()['users']))) store_fail(400, "\"$user\" is already the e-mail, phone or punch ID of \"$t\".");
         store_update('users', function (array $d) use ($user, $display, $lines, $pass, $oleEdit, $dept, $pages, $active, $rights) {
             $u = $d['users'][$user] ?? ['role' => 'management', 'v' => 0];
             $u['role'] = 'management';
@@ -223,11 +226,35 @@ try {
         $phone = auth_phone_txt($body['phone'] ?? '');
         $email = auth_email_txt($body['email'] ?? '');
         if (trim((string)($body['email'] ?? '')) !== '' && $email === '') store_fail(400, 'The e-mail is not right.');
-        store_update('users', function (array $d) use ($user, $pos, $phone, $email) {
+        $punch = array_key_exists('punch', $body) ? auth_punch_txt($body['punch']) : auth_punch_txt($cur['punch'] ?? '');   // 31-12-2026; not sent = keep
+        // one e-mail, phone or punch ID = one login (it can be typed to log in); what this login already has is not asked again
+        foreach ([['e-mail', $email, auth_email_txt($cur['email'] ?? '')], ['phone', $phone, auth_phone_txt($cur['phone'] ?? '')], ['punch ID', $punch, auth_punch_txt($cur['punch'] ?? '')]] as [$l, $v, $was])
+            if ($v !== $was && ($t = auth_id_taken($v, $user, auth_data()['users']))) store_fail(400, "This $l is already used by the login \"$t\".");
+        store_update('users', function (array $d) use ($user, $pos, $phone, $email, $punch) {
+            $d['users'][$user]['punch'] = $punch;
             $d['users'][$user]['position'] = $pos; $d['users'][$user]['phone'] = $phone; $d['users'][$user]['email'] = $email;
             return $d;
         });
-        echo json_encode(['ok' => true, 'user' => $user, 'position' => $pos, 'phone' => $phone, 'email' => $email], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => true, 'user' => $user, 'position' => $pos, 'phone' => $phone, 'email' => $email, 'punch' => $punch], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    // 31-12-2026: the master password of the admin (lib/auth.php) — new = '' takes it away; the admin's own password is asked
+    if ($action === 'master') {
+        if ($me['role'] !== 'admin') auth_fail(403, 'Only the admin can do this.');
+        $all = auth_data(); $new = (string)($body['new'] ?? '');
+        if (auth_throttled($ip)) auth_fail(429, 'Too many wrong passwords. Wait 30 seconds and try again.');
+        if (!password_verify((string)($body['old'] ?? ''), (string)($all['users'][$me['user']]['hash'] ?? ''))) { auth_note_fail($ip); auth_fail(403, 'Your own password is not right.'); }
+        if ($new !== '') {
+            if ($p = auth_master_problem($new)) store_fail(400, $p);
+            foreach ($all['users'] as $n => $u) if (($u['role'] ?? '') === 'admin' && password_verify($new, (string)($u['hash'] ?? ''))) store_fail(400, 'Take another password than the one of an admin login.');
+        }
+        store_update('users', function (array $d) use ($new, $me) {
+            $d['master'] = ['hash' => $new === '' ? '' : password_hash($new, PASSWORD_DEFAULT), 'v' => (int)($d['master']['v'] ?? 0) + 1, 'at' => ems_now(), 'by' => (string)$me['user']];
+            return $d;
+        });
+        sec_note('change', $new === '' ? 'master password removed' : 'master password set', (string)$me['user'], 'admin');
+        alert_raise('security', $new === '' ? 'Master password removed' : 'Master password set', (string)$me['user'], $ip);
+        echo json_encode(['ok' => true, 'on' => $new !== '']);
         exit;
     }
     if (in_array($action, ['alertsRead', 'mailSave', 'mailTest'], true)) {
@@ -265,7 +292,7 @@ try {
         echo json_encode(['ok' => true, 'enforce' => $on]);
         exit;
     }
-    store_fail(400, 'action must be login, password, enforce, security, alertsRead, mailSave, mailTest, user, userremove, active, position, tvuser, tvremove or tvlink');
+    store_fail(400, 'action must be login, password, enforce, security, alertsRead, mailSave, mailTest, user, userremove, active, position, master, tvuser, tvremove or tvlink');
 } catch (InvalidArgumentException $e) {
     store_fail(400, $e->getMessage());
 } catch (Throwable $e) {

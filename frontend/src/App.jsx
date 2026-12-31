@@ -1090,8 +1090,9 @@ function ManagementView() {
   useEffect(() => { let on = true; if (me?.role === 'management') api.budgetMy().then((j) => { if (on) setDeptN(j?.mgr ? 0 : (j?.depts || []).length); }).catch(() => {}); return () => { on = false; }; }, [me?.user]); // eslint-disable-line react-hooks/exhaustive-deps
   const own0 = own00; const msOn = msForLogin(own00, me?.rights);   // 28-12-2026: Man / Station only when given
   // 31-12-2026 (plant): a login with a department always has the page of its department, and opens on it (one that fills the entries of a line keeps its own home)
-  const myDept = !!me?.dept && !(own0 || []).includes(KPI_ONLY_FLAG);
-  const own1 = own0 ? [...new Set([...own0, ...(deptN ? ['bdentry'] : []), ...(myDept ? ['dept'] : [])])] : own0;
+  // 31-12-2026 14:32 (plant: "single page hai to sirf wahi khulna chahiye"): with its own page list only when the page is ticked there
+  const myDept = !!me?.dept && (!own0 || (own0.includes('dept') && !own0.includes(KPI_ONLY_FLAG)));
+  const own1 = own0 ? [...new Set([...own0, ...(deptN ? ['bdentry'] : [])])] : own0;
   // 19-12-2026: a login with Budget vs actual also gets the budget pages made from it (dashboard, people & punches, revisions)
   const own = withMnt(own1 && own1.includes('bdlive') ? [...new Set(own1.flatMap((id) => (id === 'bdlive' ? ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis'] : [id])))] : own1);   // 28-12-2026: “Maintenance” brings its pages
   // 15-12-2026 (plant: "ek login us type ka banao, bas KPI dikhe, sidebar hata kar full screen"): a KPI-only login — no side

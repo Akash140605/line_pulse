@@ -375,8 +375,11 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                       {/* 31-12-2026 (plant: "too few dikhao aur plan qty bhi, jisse calculation sahi aaye"): the total = the line table above */}
                       <tfoot className="sticky bottom-0 z-10">{(() => {
                         const sum = (L, k) => L.reduce((a, m) => a + (Number(m[k]) || 0), 0), hid = X.models.filter((m) => !mList.includes(m)), T = sum(mList, 'target'), Q = sum(mList, 'qty');
+                        const whole = !hid.length, L = mList.filter((m) => m.std && m.target), rnS = L.reduce((a, m) => a + m.target * m.std, 0), stQ = sum(L, 'target'), mdQ = sum(L, 'qty');
+                        const aStd = whole ? X.total.std : stQ ? rnS / stQ : null, aAct = whole ? X.total.act : mdQ ? rnS / mdQ : null, aVar = aStd && aAct ? (aAct - aStd) / aStd : null;
                         const tf = { borderTop: '2px solid #1F3864', background: '#EEF2F7' };
-                        return <tr data-testid="pd-mod-total" className="font-bold"><td className={td} style={tf} colSpan={6}>Total of {mList.length} model{mList.length === 1 ? '' : 's'}{hid.length > 0 && <span className="ml-2 text-fs-12 font-semibold text-amber-800">{hid.length} not shown: plan {nf(sum(hid, 'target'))} · made {nf(sum(hid, 'qty'))}</span>}</td>
+                        return <tr data-testid="pd-mod-total" className="font-bold"><td className={td} style={tf} colSpan={3}>Total of {mList.length} model{mList.length === 1 ? '' : 's'}{hid.length > 0 && <span className="ml-2 text-fs-12 font-semibold text-amber-800">{hid.length} not shown: plan {nf(sum(hid, 'target'))} · made {nf(sum(hid, 'qty'))}</span>}</td>
+                          <td className={`${td} text-right font-mono`} style={tf} title="Std CT of the Model master, average by plan qty">{sec(aStd)}</td><td className={`${td} text-right font-mono`} style={tf}>{sec(aAct)}</td><td className={`${td} text-right font-mono`} style={tf}>{aVar == null ? '—' : `${aVar > 0 ? '+' : ''}${(aVar * 100).toFixed(1)}%`}</td>
                           <td className={`${td} text-right font-mono`} style={tf}>{nf(T)}</td><td className={`${td} text-right font-mono`} style={tf}>{nf(Q)}</td><td className={`${td} text-right font-mono`} style={tf}>{T > 0 ? pct(Q / T) : '—'}</td><td className={`${td} text-right font-mono`} style={tf}>{dur(sum(mList.filter((m) => !m.few).map((m) => ({ x: Math.max(0, m.lostMin || 0) })), 'x'))}</td></tr>;
                       })()}</tfoot>
                     </table>

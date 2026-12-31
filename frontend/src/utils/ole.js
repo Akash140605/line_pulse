@@ -203,7 +203,7 @@ export function oleOf(t) {
   return { ...t, A, P, Q, ole, speedMin, Praw };
 }
 
-const ZERO = () => ({ totalMin: 0, stopMin: 0, plannedMin: 0, lossMin: 0, perfLossMin: 0, idleAuto: 0, actualMin: 0, qty: 0, stdSec: 0, noStdQty: 0, rejects: 0, rework: 0, dismantle: 0, planQty: 0, freeQty: 0, shiftPlanQty: 0, extraPlanQty: 0, planRunMin: 0 });
+const ZERO = () => ({ totalMin: 0, stopMin: 0, plannedMin: 0, lossMin: 0, perfLossMin: 0, idleAuto: 0, actualMin: 0, qty: 0, stdSec: 0, noStdQty: 0, rejects: 0, rework: 0, dismantle: 0, planQty: 0, freeQty: 0, shiftPlanQty: 0, extraPlanQty: 0, planRunMin: 0, planStdSec: 0, planStdQty: 0 });
 /** 25-11-2026: Plan Target Qty of a total (a line-day, a period, an hour): the HPR / SAWM KPI plan (planQty); a total
  *  without it (no target on any hour) falls back to the pieces ÷ performance as before. → whole pieces | null */
 /** 08-12-2026: the pieces of a total made in hours with a target (pieces before 09:00 left out) — Short / Excess and
@@ -223,13 +223,15 @@ export const planTargetOf = (t) => runTargetOf(t);
 /**
  * 31-12-2026 (plant: "line ka Actual CT = run time ÷ piece sahi hai — sab jagah barabar aur justify ho"): the cycles of a line,
  * a day or a period, both from the same run time, so Std CT ÷ Actual CT = Actual Qty ÷ Plan Qty = Performance:
- *   Actual CT = run time ÷ Actual Qty        Std CT = run time ÷ Plan Qty (the plan was made as run time ÷ std cycle)
+ *   Actual CT = run time ÷ Actual Qty        Std CT = Σ (Target Qty × Std of the Model master) ÷ Σ Target Qty
  * Run time = the hours that have a plan (planRunMin): an hour in which nothing was made and no loss was written is no cycle time.
  * Without a plan the std cycles of the pieces made, weighted by qty (as before).
  */
 const cycMin = (t) => (t?.planQty > 0 && t.planRunMin > 0 ? t.planRunMin : t?.actualMin || 0);
 export const actCtOf = (t) => (t?.qty > 0 && cycMin(t) > 0 ? (cycMin(t) * 60) / t.qty : null);
-export const stdCtOf = (t) => { if (t?.planQty > 0 && cycMin(t) > 0) return (cycMin(t) * 60) / t.planQty; const n = (t?.qty || 0) - (t?.noStdQty || 0); return n > 0 && t.stdSec > 0 ? t.stdSec / n : null; };
+// 31-12-2026 (plant: "standard CT to master se aayegi", "performance = run time ka target qty aur actual qty"): the Std CT of the
+// Model master, averaged over the models by their run-time Target Qty (the target is run time ÷ this Std CT)
+export const stdCtOf = (t) => { if (t?.planStdQty > 0 && t.planStdSec > 0) return t.planStdSec / t.planStdQty; const n = (t?.qty || 0) - (t?.noStdQty || 0); return n > 0 && t.stdSec > 0 ? t.stdSec / n : null; };
 export function oleSum(list) {
   const t = ZERO();
   for (const x of list || []) if (x) for (const k of Object.keys(t)) t[k] += x[k] || 0;
@@ -382,7 +384,8 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
   // 14-12-2026 (plant, HPR sheet: Line 1 12-12 Tgt 1,557 · 114.07 %): the HPR is the master — its hour plan (utils/dayPlan.js,
   // the last hour up to the last scan) is the Plan Target Qty on every screen (shiftPlanQty: idle minutes in) and, with the
   // idle minutes out, the plan Performance is worked out on (planQty). Hourly Analysis cuts the last hour the same way.
-  if (plan) out = out.map((r) => (plan.byHour[r.hour] ? oleOf({ ...r, planQty: runPlan(r, plan.byHour[r.hour]), shiftPlanQty: plan.byHour[r.hour], planRunMin: r.actualMin || 0 }) : r));
+  const planStd = (r, p) => { const n = r.qty - (r.noStdQty || 0); return n > 0 && r.stdSec > 0 && p > 0 ? { planStdSec: (p * r.stdSec) / n, planStdQty: p } : {}; };   // the hour's target × the master Std of its models
+  if (plan) out = out.map((r) => (plan.byHour[r.hour] ? oleOf({ ...r, planQty: runPlan(r, plan.byHour[r.hour]), shiftPlanQty: plan.byHour[r.hour], planRunMin: r.actualMin || 0, ...planStd(r, runPlan(r, plan.byHour[r.hour])) }) : r));
   // 01-12-2026 (plant): an extra hour (before / after the shift) has no plan of its own — its target is the pieces it
   // made, so pieces made before 09:00 neither lift nor pull Performance, Achieved and Short / Excess of the day
   // 08-12-2026 (plant): 08:00–09:00 has NO target at all (not "target = its pieces") — its pieces stay in Actual Qty and

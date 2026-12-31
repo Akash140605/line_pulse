@@ -6,7 +6,7 @@ import { ChevronRight, X } from 'lucide-react';
 import { PageLoader } from '../components/Loader';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, issuesOf, groupIssues, rcaStatus, needsRca, lossSummary, hoursOf, okFrom, watchFrom, hm, goodOf, hm2, fx, perfText, planTargetOf, oleConfig } from '../utils/ole';
+import { oleRange, oleSum, issuesOf, groupIssues, rcaStatus, needsRca, lossSummary, hoursOf, okFrom, watchFrom, hm, goodOf, hm2, fx, perfText, planTargetOf, oleConfig, stdCtOf, actCtOf } from '../utils/ole';
 import { LINE_COLOR, nf, dmy, p2, useOleLines, groupNameOf, useOleData, Gauge, band } from '../components/OleParts';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { openLossAnalysis } from '../utils/drillLink';
@@ -132,7 +132,7 @@ const COLS = {
     const gap = (t) => { const g = planTargetOf(t); return g == null ? null : (t.qty || 0) - g; };
     return [['Target (run time)', (t) => (planTargetOf(t) == null ? '—' : nf(planTargetOf(t)))], ['Actual qty', (t) => nf(t.qty)],
       ['Short / Excess', (t) => { const g = gap(t); return g == null ? '—' : `${g > 0 ? '+' : g < 0 ? '−' : ''}${nf(Math.abs(g))}`; }, (t) => ((gap(t) ?? 0) < 0 ? 'text-red-700' : '')],
-      ['Run time', (t) => hms(t.actualMin)], ['Performance', (t) => pc(t.P), (t) => `font-extrabold ${tone(t.P)}`]];
+      ['Run time', (t) => hms(t.actualMin)], ...(oleConfig().pMode === 'run' ? [['Std CT', (t) => (stdCtOf(t) == null ? '—' : `${stdCtOf(t).toFixed(2)}s`)], ['Actual CT', (t) => (actCtOf(t) == null ? '—' : `${actCtOf(t).toFixed(2)}s`)]] : []), ['Performance', (t) => pc(t.P), (t) => `font-extrabold ${tone(t.P)}`]];
   },
   Q: [['Made', (t) => nf(t.qty)], ['Rejected', (t) => nf(t.rejects), (t) => (t.rejects ? 'text-red-700' : '')], ['Reworked', (t) => nf(t.rework || 0)], ['Good', (t) => nf(goodOf(t))], ['Quality', (t) => pc(t.Q), (t) => `font-extrabold ${tone(t.Q)}`]],
   lost: [['Idle time', (t) => hm2(Math.max(0, t.lossMin || 0))], ['Slow running', (t) => hms(t.speedMin)], ['Lost time', (t) => hms(lost(t)), () => 'font-extrabold text-red-700']],

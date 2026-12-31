@@ -6239,5 +6239,22 @@
     "t": "Std CT of a line = run time ÷ plan qty and Actual CT = run time ÷ qty, so Std ÷ Actual = Achieved = Performance; the hour-by-hour window of a model ends on the same figures as its row"
    }
   ]
+ },
+ {
+  "id": "r722",
+  "at": "2026-12-31 19:40",
+  "rel": "r722",
+  "items": [
+   {
+    "k": "change",
+    "a": "Performance (every page)",
+    "t": "Std CT of a line comes from the Model master (average by target qty); Performance stays Actual Qty ÷ Target Qty of the run time, so Std CT ÷ Actual CT = Performance"
+   },
+   {
+    "k": "new",
+    "a": "Performance dashboard, Main dashboard",
+    "t": "Std CT and Actual CT in the total row of the models table and beside Performance"
+   }
+  ]
  }
 ]

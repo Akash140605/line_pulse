@@ -698,6 +698,8 @@ function FormulaTab({ t, lines, settings, group = '', period = '', rtyTarget = 9
     ['Performance', 'Actual Qty', 'Qty scanned at the end of the line (all hours, overtime too)', nf(t.qty)],
     ...(t.freeQty > 0 ? [['Performance', 'of which 08–09', 'Pieces made before 09:00 — no target of their own; counted in Actual Qty, Short / Excess and Performance', nf(t.freeQty)]] : []),
     ['Performance', 'Short / Excess', 'Actual Qty − Plan Target Qty', plan != null ? `${nf(inQtyOf(t))} − ${nf(plan)} = ${inQtyOf(t) - plan >= 0 ? '+' : ''}${nf(inQtyOf(t) - plan)}` : '—'],
+    ['Performance', 'Std CT', 'Σ (Target Qty × Std CT of the Model master) ÷ Σ Target Qty', secText(stdCtOf(t))],
+    ['Performance', 'Actual CT', 'Run time ÷ Actual Qty (an hour with nothing made and no loss written left out)', secText(actCtOf(t))],
     ['Performance', 'Performance %', `Actual Qty (08–09 too) ÷ Plan Target Qty${C.pCap ? ' (shown at most 100 %)' : ''}`, plan ? `${nf(inQtyOf(t))} ÷ ${nf(plan)} = ${pc(inQtyOf(t) / plan)}${C.pCap && inQtyOf(t) > plan ? ' → 100.0%' : ''}` : '—'],
     ['Performance', 'Speed loss', 'Run time − std time of the qty (qty × Model master cycle)', t.speedMin != null ? hrs(t.speedMin) : '—'],
     ...(t.perfLossMin > 0 ? [['Performance', 'Model change', 'Minutes written as a model change (Loss entry) stay in the Run time — they lower Performance, not Availability', hm2(t.perfLossMin)]] : []),

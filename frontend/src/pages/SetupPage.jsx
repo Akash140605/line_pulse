@@ -450,8 +450,22 @@ export default function SetupPage() {
   return (
     <div className="flex flex-col gap-3" aria-label="Setup">
       <StoreBadge />
+      {/* 31-12-2026 (plant: "isme double double side bar aa rahe hain"): the sections stand on top — the groups, then the pages of the open group */}
+      <nav className="rounded-xl border border-slate-200 bg-white p-2 shadow-sm" aria-label="Setup sections" data-testid="setup-nav">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {GROUPS.map(([g, ids]) => { const on = !findQ.trim() && ids.includes(tab); return (
+            <button key={g} type="button" aria-pressed={on} onClick={() => { setFindQ(''); if (!ids.includes(tab)) setTab(ids[0]); }} data-testid={`setup-group-${ids[0]}`} className="h-9 whitespace-nowrap rounded-md border px-3.5 text-fs-14 font-extrabold" style={on ? { background: '#1F3864', color: '#fff', borderColor: '#1F3864' } : { background: '#fff', color: '#334155', borderColor: '#CBD5E1' }}>{g}</button>); })}
+          <input value={findQ} onChange={(e) => setFindQ(e.target.value)} placeholder="Search settings…" aria-label="Search settings" data-testid="setup-search" className="ml-auto h-9 min-w-0 rounded-md border border-slate-300 bg-white px-2.5 text-fs-13" style={{ width: 200 }} />
+        </div>
+        {(() => { const ql = findQ.trim().toLowerCase(); const list = ql ? TABS.filter(([k, l]) => `${l} ${ABOUT[k] || ''}`.toLowerCase().includes(ql)) : (GROUPS.find(([, ids]) => ids.includes(tab))?.[1] || []).map((k) => TABS.find(([x]) => x === k)).filter(Boolean); return (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-2" role="tablist" aria-label="Setup pages">
+            {(ql || list.length > 1) && list.map(([k, l, Icon]) => <button key={k} type="button" role="tab" aria-selected={tab === k} title={ABOUT[k]} onClick={() => { setTab(k); setFindQ(''); }} data-testid={`setup-tab-${k}`} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-fs-13 font-bold" style={tab === k ? { background: '#DCE6F2', color: '#1F3864', borderColor: '#1F3864' } : { background: '#fff', color: '#334155', borderColor: '#E2E8F0' }}><Icon size={15} aria-hidden />{l}</button>)}
+            {ql && !list.length && <span className="text-fs-13 text-slate-600">No setting called “{findQ}”.</span>}
+          </div>); })()}
+        {!findQ.trim() && <p className="mt-1.5 px-1 text-fs-13 text-slate-600" data-testid="setup-title">{ABOUT[tab]}</p>}
+      </nav>
       {/* header */}
-      <section className={`rounded-2xl border border-slate-200 bg-white shadow-sm px-5 py-4 flex-wrap items-center gap-x-4 gap-y-3 ${tab === 'users' || tab === 'masters' || tab === 'activity' || tab === 'security' || tab === 'access' || tab === 'matrix' ? 'hidden' : 'flex'}`}>
+      <section className={`rounded-2xl border border-slate-200 bg-white shadow-sm px-3 py-2 flex-wrap items-center gap-x-4 gap-y-3 ${tab === 'users' || tab === 'masters' || tab === 'activity' || tab === 'security' || tab === 'access' || tab === 'matrix' ? 'hidden' : 'flex'}`}>
         <div className="min-w-0 mr-auto">
           
         </div>
@@ -471,35 +485,8 @@ export default function SetupPage() {
         {!loaded && <div className="basis-full text-fs-13 text-slate-600">Reading the saved setup…</div>}
       </section>
 
-      {/* 24-12-2026: the sections in groups on the left (search on top), the section on the right */}
-      <div className="lp-setup-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 250px) minmax(0, 1fr)', gap: 12, alignItems: 'start' }}>
-        <nav className="lp-setup-nav border border-slate-200 bg-white" style={{ position: 'sticky', top: 8 }} aria-label="Setup sections" data-testid="setup-nav">
-          <div className="border-b border-slate-200 p-2">
-            <input value={findQ} onChange={(e) => setFindQ(e.target.value)} placeholder="Search settings…" aria-label="Search settings" data-testid="setup-search"
-              className="h-9 w-full border border-slate-300 bg-white px-2.5 text-fs-13" />
-          </div>
-          {GROUPS.map(([g, ids]) => {
-            const ql = findQ.trim().toLowerCase();
-            const list = ids.map((k) => TABS.find(([x]) => x === k)).filter(Boolean).filter(([k, l]) => !ql || `${l} ${ABOUT[k] || ''} ${g}`.toLowerCase().includes(ql));
-            if (!list.length) return null;
-            return (
-              <div key={g} className="border-b border-slate-100 py-1 last:border-b-0">
-                <div className="px-3 pb-1 pt-2 text-fs-11 font-extrabold uppercase tracking-wide text-slate-500">{g}</div>
-                {list.map(([k, l, Icon]) => (
-                  <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`setup-tab-${k}`}
-                    className="flex w-full items-start gap-2 px-3 py-2 text-left" style={tab === k ? { background: '#1F3864', color: '#fff' } : { color: '#1E293B' }}>
-                    <Icon size={16} className="mt-0.5 shrink-0" />
-                    <span className="min-w-0"><span className="block text-fs-14 font-bold leading-tight">{l}</span>
-                      <span className="block text-fs-11 font-medium leading-snug" style={{ color: tab === k ? '#CBD5E1' : '#64748B', textTransform: 'none' }}>{ABOUT[k]}</span></span>
-                  </button>))}
-              </div>);
-          })}
-        </nav>
+      <div>
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="border border-slate-200 bg-white px-4 py-2.5" data-testid="setup-title">
-            <div className="text-fs-18 font-extrabold" style={{ color: '#1F3864' }}>{TABS.find(([k]) => k === tab)?.[1]}</div>
-            <div className="text-fs-13 text-slate-600">{ABOUT[tab]}</div>
-          </div>
       {tab === 'users' && <UserManager onActivity={(u) => { setActUser(u); setTab('activity'); }} />}
       {tab === 'matrix' && <AccessMatrix ui={saved} onActivity={(u) => { setActUser(u); setTab('activity'); }} />}
       {tab === 'activity' && <ActivityLog user={actUser} onUser={setActUser} />}
@@ -691,7 +678,6 @@ export default function SetupPage() {
       )}
         </div>
       </div>
-      <style>{'@media (max-width: 900px){.lp-setup-grid{grid-template-columns:1fr!important}.lp-setup-nav{position:static!important}}'}</style>
     </div>
   );
 }

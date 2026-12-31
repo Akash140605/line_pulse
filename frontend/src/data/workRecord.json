@@ -6116,5 +6116,17 @@
     "t": "A loss whose department was corrected in the CAPA counts on the corrected department"
    }
   ]
+ },
+ {
+  "id": "r713",
+  "at": "2026-12-31 11:00",
+  "rel": "r713",
+  "items": [
+   {
+    "k": "change",
+    "a": "Setup",
+    "t": "One side menu only: the settings stand on top (groups, then their pages), the page has the whole width"
+   }
+  ]
  }
 ]

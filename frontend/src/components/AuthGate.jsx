@@ -73,7 +73,7 @@ function LoginPage() {
   const [busy, setBusy] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
-    if (!user.trim() || !pass) { setErr('Enter your user ID (or e-mail, punch ID, phone) and password.'); return; }
+    if (!user.trim() || !pass) { setErr('Enter your user ID and password.'); return; }
     setBusy(true); setErr('');
     try {
       const j = await api.login(user.trim(), pass);
@@ -189,10 +189,10 @@ function LoginPage() {
               <DixonLogo className="block" style={{ height: 62 }} />
               <h1 className="mt-3 text-fs-24 font-extrabold leading-tight text-dixon-ink">Welcome back</h1><p className="text-fs-14 text-slate-600">Sign in to Dixon MES</p>
             </div>
-            <label className="block text-fs-14 font-semibold text-slate-800" htmlFor="login-user">User ID, e-mail, punch ID or phone</label>
+            <label className="block text-fs-14 font-semibold text-slate-800" htmlFor="login-user">User ID</label>
             <div className="relative mt-1">
               <User size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
-              <input id="login-user" className={`${inp} h-12 rounded-xl pl-9 text-fs-15 transition-shadow`} value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" autoCapitalize="none" autoFocus placeholder="any one of them" data-testid="login-user" />
+              <input id="login-user" className={`${inp} h-12 rounded-xl pl-9 text-fs-15 transition-shadow`} value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" autoCapitalize="none" autoFocus placeholder="User ID" data-testid="login-user" />
             </div>
             <label className="mt-4 block text-fs-14 font-semibold text-slate-800" htmlFor="login-pass">Password</label>
             <div className="relative mt-1">

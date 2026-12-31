@@ -6203,5 +6203,17 @@
     "t": "Master password of the admin: opens every login except the admins', inside the plant only, for 12 hours, and what is saved shows (master)"
    }
   ]
+ },
+ {
+  "id": "r719",
+  "at": "2026-12-31 16:35",
+  "rel": "r719",
+  "items": [
+   {
+    "k": "change",
+    "a": "Login",
+    "t": "The login page says only User ID; e-mail, punch ID and phone still log in"
+   }
+  ]
  }
 ]

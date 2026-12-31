@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import MesDrawer from './MesDrawer';
 import { UserPlus, Search, ShieldCheck, ShieldAlert, KeyRound, Pencil, Trash2, Tv, User, Users, Building2, UserRound, History, Power, Briefcase, MoreVertical, ChevronDown, ChevronRight, Copy, Save, LayoutList, CheckSquare } from 'lucide-react';
 import { api } from '../api';
-import { useAuth, linesText, PRESETS, LinePick, DeptInput, OleEditBox, PasswordForm } from './AuthGate';
+import { useAuth, linesText, PRESETS, LinePick, OleEditBox, PasswordForm } from './AuthGate';
 import { MGMT_CATALOG, RETIRED_PAGES, FOLDER_DEFAULT, MNT_SUBS } from '../utils/uiSettings';
 import { fmtDateTime } from '../theme';
 import { matrixRoles } from '../utils/escalation';
+import { dFull, dName, deptMenu } from '../utils/deptDash';
+import { useDeptMaster } from '../utils/deptMaster';
 import { KPI_ONLY_PAGES, KPI_ONLY_FLAG } from '../utils/kpiCatalog';
 
 /**
@@ -47,13 +49,23 @@ function Modal({ title, onClose, children, wide = false, footer = null }) {
   return <MesDrawer title={title} icon={UserRound} onClose={onClose} method="center" width={wide ? 60 : 32} canExpand={false} footer={footer} bodyClass="p-4">{children}</MesDrawer>;
 }
 
+/** 31-12-2026 (plant: "department dashboard me kaun se department ka access dena hai"): the department of a login, chosen by name */
+function DeptPick({ value, onChange, none, testid }) {
+  const DM = useDeptMaster(); const cur = value ? dName(value) : '', names = deptMenu([], DM.depts); const L = cur && !names.includes(cur) ? [...names, cur] : names;
+  return <select value={cur} onChange={(e) => onChange(e.target.value)} aria-label="Department of the login" data-testid={testid} className="h-10 rounded-lg border border-slate-300 bg-white px-2 text-fs-14 font-bold text-slate-800" style={{ minWidth: 220, maxWidth: '100%' }}><option value="">{none}</option>{L.map((d) => <option key={d} value={d}>{dFull(d)}</option>)}</select>;
+}
+
 /** Page tick boxes of a login: none = the pages of Setup → Management view. */
-function PagePick({ value, onChange, rights = [], onRights = () => {}, others = [] }) {
+function PagePick({ value, onChange, rights = [], onRights = () => {}, others = [], dept = '', onDept = () => {} }) {
   const [shut, setShut] = useState(() => new Set()); const [only, setOnly] = useState(false);
   // 28-12-2026 (plant: "day by day ka symbol sirf admin ko, koi maange to admin de de — Plant Efficiency ki sub category")
   const dayBox = <label className="flex items-center gap-2 rounded-md py-1 pl-6 pr-2 text-fs-13 font-semibold text-slate-700" style={{ background: rights.includes('peday') ? '#EFF6FF' : undefined }}><input type="checkbox" checked={rights.includes('peday')} onChange={() => onRights(rights.includes('peday') ? rights.filter((r) => r !== 'peday') : [...rights, 'peday'])} aria-label="Plant Efficiency: Day by day" data-testid="right-peday" className="h-4 w-4 accent-blue-700" />↳ {value.length > 0 && !value.includes(KPI_ONLY_FLAG) ? '' : 'Plant Efficiency: '}Day by day (calendar)</label>;
   const own = value.length > 0;
-  const flip = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  // a login with a department always has its dashboard: the tick and the choice go together
+  const deptOn = !!dept || value.includes('dept');
+  const deptBox = <div className="grid gap-1 rounded-md px-2 py-1.5" style={{ gridColumn: '1 / -1', background: '#EFF6FF' }}><span className="flex flex-wrap items-center gap-2 text-fs-13 font-bold text-slate-700">Which department?<DeptPick value={dept} onChange={onDept} none={own ? 'All departments (see only)' : 'No department'} testid="pg-dept" /></span>
+    <span className="text-fs-12 text-slate-600">{dept ? `Opens on ${dFull(dName(dept))} only: its dashboard, CAPA, losses, rejection and rework, and Manage. It writes the RCA of this department only.` : own ? 'Sees every department, changes nothing. Choose one to give only that department.' : 'Choose one to give the login its department dashboard.'}</span></div>;
+  const flip = (id) => id === 'dept' && deptOn ? (onDept(''), onChange(value.filter((x) => x !== 'dept'))) : onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
   const flipR = (k) => onRights(rights.includes(k) ? rights.filter((r) => r !== k) : [...rights, k]);
   // 28-12-2026 (plant: "jisko man/station ka access diya hai usi ko show ho"): a login on the Management view gets it with this tick
   const msBox = <label className="flex items-center gap-2 rounded-md py-1 pl-6 pr-2 text-fs-13 font-semibold text-slate-700" style={{ background: rights.includes('mpstation') ? '#EFF6FF' : undefined }}><input type="checkbox" checked={rights.includes('mpstation')} onChange={() => flipR('mpstation')} aria-label="Man / Station" data-testid="right-mpstation" className="h-4 w-4 accent-blue-700" />Man / Station (see and fill)</label>;
@@ -67,7 +79,7 @@ function PagePick({ value, onChange, rights = [], onRights = () => {}, others = 
         {/* 15-12-2026: KPI only — the KPI page full screen without the side menu, with the pages its KPIs open */}
         <button type="button" role="radio" aria-checked={value.includes(KPI_ONLY_FLAG)} onClick={() => onChange(KPI_ONLY_PAGES)} data-testid="pages-kpionly" className={`h-8 rounded-lg border px-2.5 text-fs-13 font-bold ${value.includes(KPI_ONLY_FLAG) ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>KPI only — full screen</button>
       </div>
-      {(!own || value.includes(KPI_ONLY_FLAG)) && <div><span className="text-fs-12 font-bold text-slate-600">Only the logins ticked here have these</span>{!own && msBox}{dayBox}</div>}
+      {(!own || value.includes(KPI_ONLY_FLAG)) && <div><span className="text-fs-12 font-bold text-slate-600">Only the logins ticked here have these</span>{!own && msBox}{dayBox}{!own && deptBox}</div>}
       {value.includes(KPI_ONLY_FLAG) && <p className="text-fs-12 text-slate-600">This login opens on the KPI page, full screen, without the side menu. A KPI opens its own page inside the KPI frame. It gets the KPI page, the 7 area pages and the pages its KPIs open, and a Live lines button — nothing to choose.</p>}
       {/* 15-12-2026 (plant: "KPI only karen to page choose karne ka option hi na aaye") */}
       {own && !value.includes(KPI_ONLY_FLAG) && (
@@ -80,22 +92,22 @@ function PagePick({ value, onChange, rights = [], onRights = () => {}, others = 
           </div>
           {others.length > 0 && <label className="flex flex-wrap items-center gap-2 text-fs-13 font-semibold text-slate-700"><Copy size={14} aria-hidden /> Same pages as another login<select value="" onChange={(e) => { const o = others.find((x) => x.user === e.target.value); if (o) { onChange([...o.pages]); onRights([...(o.rights || [])]); } }} className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-fs-13" aria-label="Copy the pages of a login" data-testid="pg-copy"><option value="">Choose a login …</option>{others.map((o) => <option key={o.user} value={o.user}>{o.display || o.user} ({o.pages.length} pages)</option>)}</select></label>}
           {groups.map((g) => {
-            const list = g.pages.filter((p) => (!q || p.label.toLowerCase().includes(q.toLowerCase())) && (!only || value.includes(p.id)));
+            const list = g.pages.filter((p) => (!q || p.label.toLowerCase().includes(q.toLowerCase())) && (!only || value.includes(p.id) || (p.id === 'dept' && deptOn)));
             if (!list.length) return null;
-            const on = g.pages.filter((p) => value.includes(p.id)).length;
+            const has = (id) => (id === 'dept' ? deptOn : value.includes(id)), on = g.pages.filter((p) => has(p.id)).length;
             return (
               <div key={g.name} className="rounded-lg border border-slate-200" data-testid={`pg-group-${g.name}`}>
                 <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-2 py-1">
                   <button type="button" onClick={() => setShut((x) => { const y = new Set(x); if (y.has(g.name)) y.delete(g.name); else y.add(g.name); return y; })} aria-expanded={!shut.has(g.name)} className="inline-flex items-center gap-1 text-fs-13 font-extrabold text-[#1F3864]">{shut.has(g.name) ? <ChevronRight size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}{g.name}</button>
                   <span className="text-fs-12 font-semibold text-slate-500">{on}/{g.pages.length}</span>
                   <button type="button" onClick={() => onChange([...new Set([...value, ...g.pages.map((p) => p.id)])])} className="ml-auto rounded px-2 py-0.5 text-fs-12 font-bold text-blue-700 hover:bg-blue-50">All</button>
-                  <button type="button" onClick={() => onChange(value.filter((id) => !g.pages.some((p) => p.id === id)))} className="rounded px-2 py-0.5 text-fs-12 font-bold text-slate-600 hover:bg-slate-100">None</button>
+                  <button type="button" onClick={() => { if (g.pages.some((p) => p.id === 'dept')) onDept(''); onChange(value.filter((id) => !g.pages.some((p) => p.id === id))); }} className="rounded px-2 py-0.5 text-fs-12 font-bold text-slate-600 hover:bg-slate-100">None</button>
                 </div>
                 <div className="grid grid-cols-2 gap-1 p-1.5 sm:grid-cols-3" style={shut.has(g.name) && !q ? { display: 'none' } : undefined}>
                   {list.map((p) => (
-                    <React.Fragment key={p.id}><label className={`flex items-center gap-2 rounded-md px-2 py-1 text-fs-13 font-semibold ${value.includes(p.id) ? 'bg-blue-50 text-blue-900' : 'text-slate-700 hover:bg-slate-50'}`}>
-                      <input type="checkbox" checked={value.includes(p.id)} onChange={() => flip(p.id)} aria-label={`Page ${p.label}`} className="h-4 w-4 accent-blue-700" />{p.label}
-                    </label>{p.id === 'oleview' && value.includes('oleview') && dayBox}</React.Fragment>
+                    <React.Fragment key={p.id}><label className={`flex items-center gap-2 rounded-md px-2 py-1 text-fs-13 font-semibold ${has(p.id) ? 'bg-blue-50 text-blue-900' : 'text-slate-700 hover:bg-slate-50'}`}>
+                      <input type="checkbox" checked={has(p.id)} onChange={() => flip(p.id)} aria-label={`Page ${p.label}`} className="h-4 w-4 accent-blue-700" />{p.label}
+                    </label>{p.id === 'oleview' && value.includes('oleview') && dayBox}{p.id === 'dept' && deptOn && deptBox}</React.Fragment>
                   ))}
                 </div>
               </div>
@@ -129,7 +141,7 @@ function LoginEditor({ u, taken, others = [], onClose, onSaved, tab0 = 'who' }) 
     setBusy(true);
     try {
       await api.saveUser(user, { display: f.display.trim() || user, lines: f.lines, oleEdit: f.oleEdit, dept: f.dept.trim(), pages: f.pages, rights: f.rights, active: f.active, pass: f.pass || undefined });
-      onSaved(`${isNew ? 'Login made' : 'Saved'}: "${user}" — ${linesText(f.lines)}${f.oleEdit ? ', fills OLE' : ''}${f.dept.trim() ? `, RCA of ${f.dept.trim()}` : ''}${f.pages.length ? `, ${f.pages.length} pages` : ''}${f.active ? '' : ' (switched off)'}.`);
+      onSaved(`${isNew ? 'Login made' : 'Saved'}: "${user}" — ${linesText(f.lines)}${f.oleEdit ? ', fills OLE' : ''}${f.dept.trim() ? `, department ${dFull(dName(f.dept))}` : ''}${f.pages.length ? `, ${f.pages.length} pages` : ''}${f.active ? '' : ' (switched off)'}.`);
     } catch (x) { setErr(`Could not save: ${x.message}`); setBusy(false); }
   };
   const row = 'grid gap-1 text-fs-13 font-bold text-slate-600';
@@ -152,10 +164,10 @@ function LoginEditor({ u, taken, others = [], onClose, onSaved, tab0 = 'who' }) 
           </div>
           <div className={row}>Lines it sees<LinePick value={f.lines} onChange={(v) => set('lines', v)} label="Lines of the login" /></div>
           <OleEditBox value={f.oleEdit} onChange={(v) => set('oleEdit', v)} label="Login can fill OLE entries" />
-          <DeptInput value={f.dept} onChange={(v) => set('dept', v)} label="Department of the login" />
+          <label className={row}>Department (its dashboard and RCA)<DeptPick value={f.dept} onChange={(v) => set('dept', v)} none="No department" testid="um-dept" /></label>
           <label className="flex items-center gap-2 text-fs-14 font-bold text-slate-700"><input type="checkbox" checked={f.active} onChange={(e) => set('active', e.target.checked)} aria-label="Login is switched on" className="h-5 w-5 accent-blue-700" /> Switched on (can log in)</label>
         </>}
-        {tab === 'pages' && <PagePick value={f.pages} onChange={(v) => set('pages', v)} rights={f.rights} onRights={(v) => set('rights', v)} others={others.filter((o) => o.user !== u?.user)} />}
+        {tab === 'pages' && <PagePick value={f.pages} onChange={(v) => set('pages', v)} rights={f.rights} onRights={(v) => set('rights', v)} others={others.filter((o) => o.user !== u?.user)} dept={f.dept} onDept={(v) => set('dept', v)} />}
         {tab === 'pass' && <div className="grid gap-3 sm:grid-cols-2">
           <label className={row}>{isNew ? 'Password' : 'New password (empty = keep)'}<input type="password" className={inp} aria-label="Password of the login" value={f.pass} onChange={(e) => set('pass', e.target.value)} placeholder="8+ characters, letters and digits" autoComplete="new-password" /></label>
           <label className={row}>Repeat password<input type="password" className={inp} aria-label="Repeat password of the login" value={f.pass2} onChange={(e) => set('pass2', e.target.value)} autoComplete="new-password" /></label>
@@ -326,7 +338,7 @@ export default function UserManager({ onActivity = null }) {
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ background: '#E8EEF7', color: NAVY }}><I size={17} aria-hidden /></span>
                 <div className="min-w-0"><b className="block truncate text-fs-15 text-slate-900">{u.display || u.user}{self && <span className="ml-1.5 text-fs-12 font-bold text-blue-700">you</span>}</b><div className="flex flex-wrap items-center gap-1.5 text-fs-12 text-slate-500"><span className="font-mono">{u.user}</span><span className={`whitespace-nowrap rounded-full px-2 text-fs-12 font-bold ${KIND_CLS[k]}`}>{KIND_TEXT[k]}</span>{u.position && <b className="text-blue-900">{u.position}</b>}{off && <b className="text-red-700">Switched off</b>}</div></div>
               </div>
-              <div className="text-fs-13 text-slate-700" style={{ flex: '0 1 150px' }}><b>{can ? linesText(u.lines) : 'All lines'}</b><div className="text-fs-12 text-slate-500">{u.role === 'tv' ? '' : u.role === 'admin' || u.oleEdit ? 'can fill entries' : 'only sees'}{u.dept ? ` · RCA ${u.dept}` : ''}</div></div>
+              <div className="text-fs-13 text-slate-700" style={{ flex: '0 1 150px' }}><b>{can ? linesText(u.lines) : 'All lines'}</b><div className="text-fs-12 text-slate-500">{u.role === 'tv' ? '' : u.role === 'admin' || u.oleEdit ? 'can fill entries' : 'only sees'}{u.dept ? ` · ${dFull(dName(u.dept))}` : ''}</div></div>
               <div className="min-w-0" style={{ flex: '2 1 260px' }}><Access u={u} /></div>
               <div className="text-fs-12 text-slate-500" style={{ flex: '0 0 112px' }}>Last login<div className="text-fs-13 font-semibold text-slate-700">{u.lastLogin ? fmtDateTime(u.lastLogin) : 'never'}</div></div>
               <div className="relative ml-auto flex items-center gap-1.5" onClick={(e) => e.stopPropagation()} data-um-menu>

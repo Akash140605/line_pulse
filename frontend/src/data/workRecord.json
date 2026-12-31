@@ -6164,5 +6164,17 @@
     "t": "Daily report upload: a PAYCODE that lost its zeros in front finds its person, every day sheet of the file is read, and people not in the sheet are absent that day"
    }
   ]
+ },
+ {
+  "id": "r717",
+  "at": "2026-12-31 14:50",
+  "rel": "r717",
+  "items": [
+   {
+    "k": "new",
+    "a": "Users & logins",
+    "t": "Department dashboard tick asks which department: one department (the login opens and manages only that one) or all departments, see only"
+   }
+  ]
  }
 ]

@@ -245,6 +245,7 @@ export default function OleCalendarPage() {
   const co = useMemo(() => companyOf(D.al), [D.al]);
   const byDate = useMemo(() => Object.fromEntries((R?.days || []).map((d) => [d.date, d])), [R]);
   const T = R?.total || oleSum([]);
+  const ranAny = T.qty > 0 || T.plannedMin > 0;   // 31-12-2026: the first morning of a month — "—", not an OLE of 0.0 %
   const group = groupNameOf(IDS);
   const move = (k) => { const d = new Date(y, m - 1 + k, 1); setYm(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`); setPick(null); };
 
@@ -409,11 +410,11 @@ export default function OleCalendarPage() {
             <section className="rounded-[2px] border border-[#BFBFBF] bg-white shadow-[0_1px_3px_rgba(15,29,36,0.10)]">
               <h3 className="border-b border-[#D4D4D4] px-3 py-2"><span className="border-l-4 border-[#1F3864] pl-2 text-fs-14 font-bold text-[#1F3864]">Month at a glance</span></h3>
               <div className="flex items-center gap-3 border-b border-[#D4D4D4] px-3 py-2.5">
-                <Ring v={T.ole} size={78} label="OLE" />
+                <Ring v={T.ole} size={78} label="OLE" none={!ranAny} />
                 <div className="min-w-0 flex-1 space-y-1.5">
                   {FACT.map(([k, n]) => (
                     <div key={k}>
-                      <div className="flex items-baseline justify-between text-fs-13"><b className="text-[#1F3864]">{n}</b><b className="tabular-nums" style={{ color: T[k] == null ? '#666' : bandInk(T[k], k) }}>{pc(T[k] ?? 0)}</b></div>
+                      <div className="flex items-baseline justify-between text-fs-13"><b className="text-[#1F3864]">{n}</b><b className="tabular-nums" style={{ color: T[k] == null ? '#666' : bandInk(T[k], k) }}>{ranAny ? pc(T[k] ?? 0) : '—'}</b></div>
                       <div className="h-1.5 overflow-hidden rounded-[2px] bg-[#E7ECF2]"><div className="h-full" style={{ width: `${Math.min(100, (T[k] ?? 0) * 100)}%`, background: band(T[k], k) }} /></div>
                     </div>
                   ))}
@@ -427,7 +428,7 @@ export default function OleCalendarPage() {
                     : ['Rework', nf(T.rework || 0), T.qty ? `${Math.round(((T.rework || 0) / T.qty) * 1000) / 10}% of production` : '0% of production', '#C00000'],
                   ['Good', nf(goodOf(T)), 'qty OK', '#006100'],
                   ['Available', hms(T.plannedMin), 'planned time', '#1F3864'],
-                  ['Down time', hm2(Math.max(0, T.lossMin || 0)), T.plannedMin ? `${Math.round((T.lossMin / T.plannedMin) * 1000) / 10}% of planned` : '0% of planned', '#C00000'],
+                  ['Idle time', hm2(Math.max(0, T.lossMin || 0)), T.plannedMin ? `${Math.round((T.lossMin / T.plannedMin) * 1000) / 10}% of planned` : '0% of planned', '#C00000'],
                 ].map(([k, v, sub, c]) => (
                   <div key={k} className="min-w-0 px-3 py-1.5">
                     <div className="text-[11px] font-bold tracking-[0.08em] text-[#555] lp-caps">{k}</div>
@@ -474,18 +475,18 @@ export default function OleCalendarPage() {
 }
 
 /** a ring with the % in the middle (Month at a glance, the lines) */
-function Ring({ v, size = 78, label = '' }) {
+function Ring({ v, size = 78, label = '', none = false }) {
   const r = size / 2 - (size > 50 ? 6 : 4), c = 2 * Math.PI * r, w = size > 50 ? 7 : 4.5;
   const col = v == null ? '#C8CED6' : band(v);
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }} aria-label={`${label || 'OLE'} ${pc(v ?? 0)}`}>
+    <div className="relative shrink-0" style={{ width: size, height: size }} aria-label={`${label || 'OLE'} ${none ? 'no production' : pc(v ?? 0)}`}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#E7ECF2" strokeWidth={w} />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={col} strokeWidth={w} strokeDasharray={`${Math.min(1, Math.max(0, v ?? 0)) * c} ${c}`} strokeLinecap="butt" />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center leading-none">
         <div>
-          <div className={`font-bold tabular-nums ${size > 50 ? 'text-[17px]' : 'text-[11px] tracking-[-0.04em]'}`} style={{ color: inkOf(col) }}>{pc(v ?? 0)}</div>
+          <div className={`font-bold tabular-nums ${size > 50 ? 'text-[17px]' : 'text-[11px] tracking-[-0.04em]'}`} style={{ color: inkOf(col) }}>{none ? '—' : pc(v ?? 0)}</div>
           {label && <div className="mt-0.5 text-[11px] font-semibold text-[#777]">{label}</div>}
         </div>
       </div>

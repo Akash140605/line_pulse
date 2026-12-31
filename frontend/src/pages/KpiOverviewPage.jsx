@@ -37,7 +37,7 @@ const STATUS = {
   bad: { bar: '#DC2626', bg: '#FEF2F2', text: '#991B1B', label: 'Below target' },
   none: { bar: '#94A3B8', bg: '#F8FAFC', text: '#475569', label: 'No target / data' },
 };
-const unitText = (u) => (u === '%' || u === '₹' || u === 'min' || u === 'count' ? '' : u);
+const unitText = (u) => (u === '₹/pc' ? '/ unit' : u === '%' || u === '₹' || u === 'min' || u === 'count' ? '' : u);
 const COLL_NAME = { stationct: 'Station cycle time', tests: 'Test results (function / HVIR / leak)', scrap: 'Scrap', trace: 'Traceability', childpart: 'Child part scans', fpa: 'FPA / LPA audits', manpower: 'Manpower & attendance', deploy: 'Station deployment', breakdown: 'Breakdowns', pm: 'PM done', spares: 'Spare stock count', sapord: 'SAP production orders', fg: 'FG transfer' };
 const ALL_COLLS = [...new Set(KPI_GROUPS.flatMap((g) => collsOfPage(g.page)))];
 
@@ -106,7 +106,7 @@ const READY_UI = {
 // hardware / pending / development as above, else waiting for data
 const readyOf = (k, v) => { const r = READY[k.id]; if (r?.[2]) return { key: r[0], why: r[1], held: true }; if (v?.value != null && Number.isFinite(v.value)) return { key: 'live', why: '' }; return r ? { key: r[0], why: r[1] } : { key: 'wait', why: 'No entry / data for this period yet' }; };
 /** on / near / below target — 'none' for a KPI held pending (not counted in the health) */
-export const stOf = (k, v, setup) => (READY[k.id]?.[2] ? 'none' : kpiStatus(v?.value, kpiSetupOf(setup, k.id).target, k.better));
+export const stOf = (k, v, setup) => (READY[k.id]?.[2] ? 'none' : kpiStatus(v?.value, kpiSetupOf(setup, k.id, v).target, k.better));
 const Badge = ({ r, n }) => { const U = READY_UI[r.key]; const I = U.icon; return <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: U.bg, color: U.fg }} title={r.why || U.label}><I size={11} aria-hidden />{n != null ? `${n} · ` : ''}{U.label}</span>; };
 
 const countsOf = (kpis, V, setup) => {
@@ -142,7 +142,7 @@ function AreaCard({ g, i, kpis, V, setup, onOpen, tall = false }) {
           const numTxt = has ? fmtKpi(v.value, k.unit) : '';
           const uTxt = has ? (unitText(k.unit) || '').replace(/^₹\s*\/\s*/, '/') : '';
           const valTxt = has ? `${fmtKpi(v.value, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : r.key === 'hw' ? 'Hardware' : r.key === 'dev' ? 'In dev' : r.key === 'pend' ? 'Pending' : '—';
-          const f = has ? towards(v.value, kpiSetupOf(setup, k.id).target, k.better) : null;
+          const f = has ? towards(v.value, kpiSetupOf(setup, k.id, v).target, k.better) : null;
           return (
             <li key={k.id} className="flex flex-col justify-center border-b border-slate-100 py-1 last:border-b-0" style={tall ? { flex: '1 1 0', maxHeight: 84 } : undefined}>
               {tall ? (<>
@@ -247,7 +247,7 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
         const k = kpis[j]; if (!k) return <span key={`e${j}`} aria-hidden />;
         const v = V?.[k.id]; const r = readyOf(k, v); const sk = stOf(k, v, setup);
         const has = v?.value != null && Number.isFinite(v.value) && !r.held;
-        const t = kpiSetupOf(setup, k.id).target;
+        const t = kpiSetupOf(setup, k.id, v).target;
         const f = has ? towards(v.value, t, k.better) : null;
         const S = STATUS[has ? sk : 'none'];
         const U = !has && r.key !== 'live' ? READY_UI[r.key] : null;
@@ -290,7 +290,7 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
 
 /** level 2: the KPIs of one area as cards — value against target; a click opens the KPI on its page */
 function KpiCard({ k, g, v, setup, canOpen, onOpen }) {
-  const sv = kpiSetupOf(setup, k.id);
+  const sv = kpiSetupOf(setup, k.id, v);
   const sk = stOf(k, v, setup); const S = STATUS[sk];
   const has = v?.value != null && Number.isFinite(v.value);
   const r = readyOf(k, v);
@@ -337,7 +337,7 @@ function Attention({ areas, V, setup, onOpen }) {
   for (const { g, kpis } of areas) for (const k of kpis) {
     const v = V?.[k.id]; const sk = stOf(k, v, setup);
     if (sk !== 'bad' && sk !== 'watch') continue;
-    const t = kpiSetupOf(setup, k.id).target; const f = towards(v?.value, t, k.better) ?? 0;
+    const t = kpiSetupOf(setup, k.id, v).target; const f = towards(v?.value, t, k.better) ?? 0;
     list.push({ g, k, v, sk, t, f });
   }
   list.sort((a, b) => (a.sk === b.sk ? a.f - b.f : a.sk === 'bad' ? -1 : 1));
@@ -371,7 +371,7 @@ function useWide(px = 1100) {
  * area page ready to fill), its own page, and the KPI setup for its target.
  */
 function PendingPanel({ onClose, areas, V, setup, schema, canOpen, onKpi }) {
-  const rows = areas.map(({ g, kpis }, i) => ({ g, i, list: kpis.map((k) => ({ k, r: readyOf(k, V?.[k.id]) })).filter(({ k, r }) => r.key !== 'live' || r.held || kpiSetupOf(setup, k.id).target == null) })).filter((x) => x.list.length);
+  const rows = areas.map(({ g, kpis }, i) => ({ g, i, list: kpis.map((k) => ({ k, r: readyOf(k, V?.[k.id]) })).filter(({ k, r }) => r.key !== 'live' || r.held || kpiSetupOf(setup, k.id, V?.[k.id]).target == null) })).filter((x) => x.list.length);
   const n = rows.reduce((a, x) => a + x.list.length, 0);
   return (
     <div className="fixed inset-0 z-[90] flex justify-end bg-slate-900/40" onClick={onClose} role="dialog" aria-modal="true" aria-label="Set up pending KPIs">
@@ -386,7 +386,7 @@ function PendingPanel({ onClose, areas, V, setup, schema, canOpen, onKpi }) {
             <div key={g.page} className="mb-4">
               <div className="mb-1.5 flex items-center gap-1.5 text-fs-12 font-extrabold uppercase tracking-wide" style={{ color: A.c1 }}><Icon size={13} aria-hidden />KPI {i + 1} · {g.name}</div>
               <div className="flex flex-col gap-1.5">
-                {list.map(({ k, r }) => { const U = READY_UI[r.held ? r.key : r.key === 'live' ? 'live' : r.key]; const noT = kpiSetupOf(setup, k.id).target == null; return (
+                {list.map(({ k, r }) => { const U = READY_UI[r.held ? r.key : r.key === 'live' ? 'live' : r.key]; const noT = kpiSetupOf(setup, k.id, V?.[k.id]).target == null; return (
                   <div key={k.id} className="rounded-lg border border-slate-200 px-3 py-2" data-testid={`kpia-pend-${k.id}`}>
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[11px] font-bold text-slate-400">{k.no}</span>
@@ -412,7 +412,7 @@ function PendingPanel({ onClose, areas, V, setup, schema, canOpen, onKpi }) {
 function KpiDetail({ id, areas, V, setup, onClose }) {
   const hit = areas.map((a, i) => ({ ...a, i, k: a.kpis.find((x) => x.id === id) })).find((a) => a.k); if (!hit) return null;
   const { k, g, i } = hit; const v = V?.[k.id]; const r = readyOf(k, v); const sk = stOf(k, v, setup); const S = STATUS[sk];
-  const has = v?.value != null && Number.isFinite(v.value) && !r.held; const t = kpiSetupOf(setup, k.id).target;
+  const has = v?.value != null && Number.isFinite(v.value) && !r.held; const t = kpiSetupOf(setup, k.id, v).target;
   const A = AREA[g.page] || AREA.kpiprod; const U = READY_UI[r.key];
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={k.name}>
@@ -540,7 +540,7 @@ export default function KpiOverviewPage() {
   const trailOf = (a, i) => ({
     area: a.g.page, areaNo: i + 1, areaName: a.g.name, period: periodText,
     items: a.kpis.map((k) => {
-      const sv = kpiSetupOf(setup, k.id); const v = V?.[k.id]?.value; const has = v != null && Number.isFinite(v);
+      const sv = kpiSetupOf(setup, k.id, V?.[k.id]); const v = V?.[k.id]?.value; const has = v != null && Number.isFinite(v);
       return { id: k.id, no: k.no, name: k.name, page: k.link && canOpen(k.link) ? k.link : a.g.page, at: k.link && canOpen(k.link) ? k.at || null : null, v: has ? `${fmtKpi(v, k.unit)}${unitText(k.unit) ? ` ${unitText(k.unit)}` : ''}` : '', t: sv.target != null ? fmtKpi(sv.target, k.unit) : '', sk: stOf(k, V?.[k.id], setup) };
     }),
   });

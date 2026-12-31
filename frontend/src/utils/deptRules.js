@@ -41,10 +41,37 @@ export function guessDept(kind, reason, cat = '') {
   return QUALITY.has(kind) ? 'Quality' : 'Prod';
 }
 
-/** the department of an entry row: as written, else the guess — never empty */
+/**
+ * 31-12-2026: ONE name per department on every page. The lines write it by hand: "Moulding production" stood beside "Moulding
+ * Production", "Production Assy" / "Production" beside "Prod", "Maintenance" beside "Maint" — the same department in two rows.
+ */
+const DEPT_NAMES = ['Prod', 'Maint', 'IT', 'Moulding Store', 'Kitting Store', 'Moulding QA', 'Moulding Production', 'Supplier', 'IQC', 'Sub Assy', 'R&D', 'Outsourcing', 'Logistics', 'Quality', 'PPC', 'Utility', 'Engineering', 'Purchase'];
+const DEPT_ALIAS = { ...Object.fromEntries(DEPT_NAMES.map((d) => [d.toLowerCase(), d])),
+  production: 'Prod', 'production assy': 'Prod', maintenance: 'Maint', 'store moulding': 'Moulding Store',   // 07-12-2026: the rework list's Production Assy = the Prod login
+  'stores / scm': 'Kitting Store', 'sqa / purchase': 'Supplier' };
+export const deptName = (d) => DEPT_ALIAS[tidy(d).replace(/\s+/g, ' ').toLowerCase()] || tidy(d);
+
+/** the department of an entry row: as written (one spelling), else the guess — never empty */
 // 28-12-2026: "Not set" is no department — it is worked out as an empty one
 export const noDept = (d) => /^(|not set|not given|-|—)$/i.test(tidy(d));
-export const deptOfRow = (x, kind, written = (d) => tidy(d)) => (noDept(x?.dept) ? '' : written(x?.dept)) || guessDept(kind, x?.reason, x?.cat);
+export const deptOfRow = (x, kind, written = deptName) => (noDept(x?.dept) ? '' : written(x?.dept)) || guessDept(kind, x?.reason, x?.cat);
+
+/**
+ * 31-12-2026: the department shown beside a reason = the one with the MOST minutes / pieces of it, not the department of its first
+ * entry (30-12: "Tub Shortage" stood under Moulding with 3 min, though Moulding Store had 13 of its 16 min).
+ *   addDept(o, dept, v) keeps the amounts on o.deptBy · deptMost(o) → the name (a tie: the first one written)
+ */
+export function addDept(o, dept, v) {
+  if (!o.deptBy) o.deptBy = new Map();
+  o.deptBy.set(dept, (o.deptBy.get(dept) || 0) + (Number(v) || 0));
+  o.dept = deptMost(o);
+  return o;
+}
+export function deptMost(o) {
+  let best = o?.dept || '', max = -1;
+  for (const [d, v] of o?.deptBy || []) if (v > max) { best = d; max = v; }
+  return best;
+}
 
 /** 6M — the category of a root cause (RCA / CAPA) */
 export const RCA_CATS = ['Man', 'Machine', 'Material', 'Method', 'Measurement', 'Environment'];

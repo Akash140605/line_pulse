@@ -41,13 +41,13 @@ export function taktRows({ lines = [], ids = [], start, end, stdOf = () => null,
 
 /** the qty-weighted totals of some rows (only rows that have both an actual and a std cycle count) */
 export function taktTotal(rows) {
-  let q = 0, qa = 0, qs = 0, extra = 0, all = 0, noStd = 0;
+  let q = 0, qa = 0, qs = 0, extra = 0, all = 0, noStd = 0, fq = 0, fs = 0;   // fq: pieces of models with a std but too few pieces for a cycle
   for (const r of rows) {
     all += r.qty;
-    if (r.act == null || !r.std) { if (!r.std) noStd += r.qty; continue; }
+    if (r.act == null || !r.std) { if (!r.std) noStd += r.qty; else { fq += r.qty; fs += r.qty * r.std; } continue; }
     q += r.qty; qa += r.qty * r.act; qs += r.qty * r.std; extra += r.extraMin;
   }
-  return { qty: q, allQty: all, noStdQty: noStd, act: q ? qa / q : null, std: q ? qs / q : null, pct: qs ? (qa / qs) * 100 : null, extraMin: extra };
+  return { qty: q, allQty: all, noStdQty: noStd, few: !q && fq > 0, act: q ? qa / q : null, std: q ? qs / q : fq ? fs / fq : null, pct: qs ? (qa / qs) * 100 : null, extraMin: extra };
 }
 
 /** rows grouped by 'line' | 'company' | 'model' (model: across lines), each with its totals, slowest first */

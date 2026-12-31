@@ -1,6 +1,7 @@
 import { availDash, perfDash } from './factorDash';
 import { lossRs } from './lossan';
 import { oleSum, normEntry } from './ole';
+import { addDept } from './deptRules';
 
 /**
  * 30-11-2026: every loss of the lines in rupees, on one page ("Loss in ₹") — by the plant's HPR formula.
@@ -56,7 +57,7 @@ export function uphDay(B) {
     idleMin += num(r.lossMin);
     const pm = num(r.plannedMin); planned += pm;
     const hp = num(r.shiftPlanQty) || num(r.planQty);   // the hour's plan (an extra hour: its own pieces)
-    if (hp > 0) { plan += hp; plannedRun += pm; }
+    if (hp > 0) { plan += hp; plannedRun += num(r.planMin ?? r.plannedMin); }   // planMin (31-12-2026): the minutes the hour plan is for, without a stop written after the last scan
   }
   const target = plan > 0 && plannedRun > 0 ? plan * (planned / plannedRun) : 0;
   const hours = planned / 60, qty = num(B?.total?.qty);
@@ -139,7 +140,7 @@ export function lossCost(R, ids0, { setups = {}, hpr = {}, cost = null } = {}) {
     // the ₹ of an idle minute of this line on average (the written reasons: their minutes × this)
     const perMin = T.idleCosted > 0 ? T.availRs / T.idleCosted : 0;
     for (const d of A.depts) { const o = depts.get(d.name) || { name: d.name, min: 0, rs: 0 }; o.min += d.min; o.rs += d.min * perMin; depts.set(d.name, o); }
-    for (const r of A.reasons) { const o = reasons.get(r.name) || { name: r.name, dept: r.dept, min: 0, rs: 0 }; o.min += r.min; o.rs += r.min * perMin; reasons.set(r.name, o); }
+    for (const r of A.reasons) { const o = reasons.get(r.name) || { name: r.name, dept: r.dept, min: 0, rs: 0 }; o.min += r.min; o.rs += r.min * perMin; for (const [d, v] of r.deptBy || [[r.dept, r.min]]) addDept(o, d, v); reasons.set(r.name, o); }
     const nw = Math.max(0, (A.total.idle || 0) - (A.total.written || 0));
     if (nw > 0) { const o = depts.get('Not written') || { name: 'Not written', min: 0, rs: 0 }; o.min += nw; o.rs += nw * perMin; depts.set('Not written', o); }
     // performance: the models that ran slower than their standard cycle — their lost minutes at the line's ₹ per speed-loss minute

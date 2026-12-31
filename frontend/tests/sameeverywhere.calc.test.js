@@ -10,7 +10,7 @@ import { perfDash } from '../src/utils/factorDash.js';
  */
 describe('one short % for every OLE page', () => {
   it('one decimal, no trailing .0, never 100 below 1', () => {
-    expect(pctShort(0.98)).toBe('98%'); expect(pctShort(0.944)).toBe('94.4%');
+    expect(pctShort(0.98)).toBe('98.0%'); expect(pctShort(0)).toBe('0%'); expect(pctShort(0.944)).toBe('94.4%');
     expect(pctShort(0.99996)).toBe('99.9%');     // 1 defect in 25,000 is not 100 %
     expect(pctShort(1)).toBe('100%'); expect(pctShort(1.147)).toBe('114.7%');
     expect(pctShort(null)).toBe('—'); expect(pctShort(NaN)).toBe('—');

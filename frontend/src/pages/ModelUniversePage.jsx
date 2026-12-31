@@ -6,6 +6,9 @@ import { PeriodBar } from '../components/PeriodBar';
 import { serverToday } from '../utils/serverTime';
 import { nf, dmy, useOleData, useOleLines, groupNameOf } from '../components/OleParts';
 import { api } from '../api';
+import { useAllLineSettings } from '../hooks/useLineSettings';
+import { oleRange } from '../utils/ole';
+import { peCycles, peAct } from '../utils/peCycle';
 import { setMasterRows, masterAnyFor } from '../utils/targetMethods';
 import { buildUniverse, filterUniverse, universeTotals, layoutUniverse, bandOf, CYCLE_BANDS, NO_STD } from '../utils/modelUniverse';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
@@ -123,8 +126,15 @@ export default function ModelUniversePage() {
     return () => { live = false; };
   }, []);
 
-  const all = useMemo(() => (D.al && master ? buildUniverse({ lines: D.al.lines, ids: IDS, masterOf: masterAnyFor, masterRows: master, withMaster }) : null),
-    [D.al, master, IDS.join(), withMaster]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 31-12-2026: one actual cycle time everywhere — the one of Plant Efficiency (run time of the model ÷ its pieces)
+  const settings = useAllLineSettings(ALL);
+  const cycleOf = useMemo(() => {
+    if (!D.al || !master) return null;
+    const pe = peCycles(oleRange({ lines: D.al.lines, settings, entries: D.ent.entries, days: D.ent.days, setups: D.ent.setup, start: range.start, end: range.end, today, nowMin: D.endMin, ids: ALL }), ALL);
+    return (l, model, mmId) => peAct(pe(l, model, mmId));
+  }, [D.al, D.ent, D.endMin, settings, master, range.start, range.end, today, ALL.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const all = useMemo(() => (D.al && master ? buildUniverse({ lines: D.al.lines, ids: IDS, masterOf: masterAnyFor, masterRows: master, withMaster, cycleOf }) : null),
+    [D.al, master, IDS.join(), withMaster, cycleOf]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(() => (all ? filterUniverse(all, { company, q, band }) : null), [all, company, q, band]);
   const T = useMemo(() => (shown ? universeTotals(shown) : null), [shown]);
   // floor about square: ~√n plates per row (6 companies → 3 a row, 40 → 7)

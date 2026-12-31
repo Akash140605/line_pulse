@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, AlertTriangle } from 'lucide-react';
 import { api } from '../api';
-import { KIND_TEXT } from '../utils/ole';
+import { kindText } from '../utils/ole';
 import { deptName } from '../utils/lossan';
 import { rcaEffect, effectTotals, EFFECT_STATUS, addDaysYmd } from '../utils/rcaEffect';
 
@@ -95,7 +95,7 @@ export default function RcaEffect({ ids, dept = null, today }) {
                       <React.Fragment key={r.key}>
                         <tr className={`cursor-pointer text-center hover:bg-[#DDEBF7]/50 ${r.status === 'not' ? 'bg-red-50/60' : ''}`} onClick={() => setOpen(open === r.key ? null : r.key)} aria-label={`Effect ${r.reason}`} aria-expanded={open === r.key}>
                           <td className={td}><span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-fs-12 font-bold ring-1 ${s.tone}`}>{s.label}</span></td>
-                          <td className={td}>{KIND_TEXT[r.kind] || r.kind}</td>
+                          <td className={td}>{kindText(r) || r.kind}</td>
                           <td className={`${td} text-left font-semibold`}><ChevronRight size={12} className={`mr-1 inline text-slate-400 transition-transform ${open === r.key ? 'rotate-90' : ''}`} aria-hidden />{r.reason}</td>
                           <td className={td}>{deptName(r.dept)}</td>
                           <td className={`${td} whitespace-nowrap`}>{r.lines.map((l) => `L${l}`).join(', ')}</td>

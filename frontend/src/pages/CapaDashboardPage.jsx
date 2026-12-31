@@ -1,3 +1,4 @@
+import { dayAxis } from '../utils/dayAxis';
 import React, { useMemo, useRef, useState } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
@@ -127,7 +128,7 @@ export default function CapaDashboardPage({ fixedKind = null, onOpenSheet = null
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={chart} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
                       <CartesianGrid vertical={false} stroke="#E5E7EB" />
-                      <XAxis dataKey="day" tick={{ fontSize: 12 }} />
+                      <XAxis dataKey="day" tick={{ fontSize: 12 }} {...dayAxis(chart.map((x) => x.day))} />
                       <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
                       <Tooltip />
                       <Legend wrapperStyle={{ fontSize: 12 }} />

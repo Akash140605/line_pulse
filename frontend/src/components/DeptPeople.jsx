@@ -128,7 +128,7 @@ function CostTab({ people, depts, name }) {
         <button type="button" onClick={excel} disabled={!rows.length} data-lp-xl="keep" className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800 disabled:opacity-50`}><Download size={14} /> Export</button>
       </section>
       {err && <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-fs-13 font-semibold text-red-800">{/403/.test(err) || /admin/i.test(err) ? 'The ₹ figures need a login with Budget vs actual (the budget rates).' : `Not read: ${err}`}</div>}
-      {persons && !persons.length && !err && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900">No attendance sheet uploaded for {month} yet (Budget vs actual → upload the attendance sheet).</div>}
+      {persons && !persons.length && !err && <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-fs-13 text-amber-900">No attendance sheet uploaded for {monthLabel(month)} yet (Budget vs actual → upload the attendance sheet).</div>}
       <PartialNote days={partial} here />
       {rows.length > 0 && (
         <section className={card}>

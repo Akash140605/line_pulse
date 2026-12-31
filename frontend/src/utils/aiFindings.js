@@ -95,10 +95,13 @@ export function aiFindings(S) {
 
   // money and manpower
   if (fin(T.pl) && Math.round(T.pl) !== 0) {
-    const wl = [...lines].filter((x) => fin(x.pl)).sort((a, b) => b.pl - a.pl)[0];
+    const byPl = [...lines].filter((x) => fin(x.pl)).sort((a, b) => b.pl - a.pl), wl = byPl[0], bl = byPl[byPl.length - 1];   // pl > 0 = loss
+    // 31-12-2026: a profit names the line that earned most (it named the one that lost: "Profit ₹18,718 — most from Line 4 (₹481)")
+    const from = T.pl > 0 ? (wl && wl.pl > 0 ? `Most from Line ${wl.line} (${rs(wl.pl)}).` : '')
+      : bl && bl.pl < 0 ? `Most from Line ${bl.line} (${rs(bl.pl)})${wl && wl.pl > 0 ? `; Line ${wl.line} lost ${rs(wl.pl)}` : ''}.` : '';
     points.push({ key: 'pl', tone: T.pl > 0 ? 'bad' : 'good', weight: T.pl > 0 ? T.pl / 500 : 0,
       title: T.pl > 0 ? `Loss ${rs(T.pl)}` : `Profit ${rs(T.pl)}`,
-      text: [wl && wl.pl > 0 ? `Most from Line ${wl.line} (${rs(wl.pl)}).` : '', fin(T.achUpph) && fin(T.tgtUpph) ? `UPPH ${T.achUpph.toFixed(2)} against ${T.tgtUpph.toFixed(2)}.` : ''].filter(Boolean).join(' ') || 'From the P&L page.' });
+      text: [from, fin(T.achUpph) && fin(T.tgtUpph) ? `UPPH ${T.achUpph.toFixed(2)} against ${T.tgtUpph.toFixed(2)}.` : ''].filter(Boolean).join(' ') || 'From the P&L page.' });
   }
 
   const order = { bad: 0, warn: 1, good: 2 };

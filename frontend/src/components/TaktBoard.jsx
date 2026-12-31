@@ -27,7 +27,7 @@ export default function TaktBoard({ rows = [] }) {
   const rs = useMemo(() => rows.filter((r) => (line === 'all' || r.line === line) && (co === 'all' || (r.company || 'No company') === co)), [rows, line, co]);
   const tot = useMemo(() => taktTotal(rs), [rs]);
   const list = useMemo(() => (view === 'detail'
-    ? [...rs].sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.qty - a.qty).map((r) => ({ key: `${r.line}|${r.model}`, name: r.model, line: r.line, company: r.company, qty: r.qty, std: r.std, act: r.act, pct: r.pct, extraMin: r.extraMin }))
+    ? [...rs].sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.qty - a.qty).map((r) => ({ key: `${r.line}|${r.model}`, name: r.model, line: r.line, company: r.company, qty: r.qty, std: r.std, act: r.act, few: r.act == null && !!r.std, pct: r.pct, extraMin: r.extraMin }))
     : taktGroups(rs, view).map((g) => ({ key: g.name, ...g }))), [rs, view]);
   const chip = (on) => `h-8 rounded-full border px-3 text-fs-12 font-bold ${on ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`;
   if (!rows.length) return <p className="rounded-md bg-slate-50 px-3 py-3 text-fs-13 font-semibold text-slate-500">No scans in this period.</p>;
@@ -63,7 +63,7 @@ export default function TaktBoard({ rows = [] }) {
                 {view !== 'detail' && <td className="px-2 text-right font-mono">{r.n}</td>}
                 <td className="px-2 text-right font-mono">{nf(view === 'detail' ? r.qty : r.allQty)}</td>
                 <td className="px-2 text-right font-mono">{r.std ? (view === 'detail' ? f2(r.std) : f1(r.std)) : <span className="text-amber-700">no std</span>}</td>
-                <td className="px-2 text-right font-mono">{view === 'detail' ? f2(r.act) : f1(r.act)}</td>
+                <td className="px-2 text-right font-mono">{r.few ? <span className="text-slate-500" title="too few pieces for an actual cycle of its own">too few</span> : view === 'detail' ? f2(r.act) : f1(r.act)}</td>
                 <td className="px-2 text-right"><Pct p={r.pct} /></td>
                 <td className="px-2"><div className="relative h-2 rounded bg-slate-100"><div className="absolute inset-y-0 left-0 rounded" style={{ width: `${Math.min(100, ((r.pct || 0) / maxP) * 100)}%`, background: tone(r.pct).ink }} /><div className="absolute w-px bg-slate-500" style={{ top: -2, bottom: -2, left: `${(100 / maxP) * 100}%` }} title="Standard (100 %)" /></div></td>
                 <td className="px-2 text-right font-mono" style={{ color: (r.extraMin || 0) > 0 ? '#991B1B' : '#166534' }}>{r.extraMin == null ? '—' : nf(r.extraMin)}</td>

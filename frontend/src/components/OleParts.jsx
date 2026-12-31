@@ -2,8 +2,9 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { PencilLine, ChevronRight, Building2, RefreshCw } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
 import { getAuth } from '../auth';
+import { companyName } from '../utils/company';
 import { serverNow, serverToday } from '../utils/serverTime';
-import { OLE_LINES, lossSummary, groupIssues, splitText, rcaStatus, KIND_TEXT, pct, hm, normStation, stationLabel, offLabels, okFrom, watchFrom, setOleStations, oleConfig, perfText } from '../utils/ole';
+import { OLE_LINES, lossSummary, groupIssues, splitText, rcaStatus, kindText, pct, hm, normStation, stationLabel, offLabels, okFrom, watchFrom, setOleStations, oleConfig, perfText } from '../utils/ole';
 
 /** Shared pieces of the OLE dashboard, the Loss entry page and the RCA page. */
 import { LINE_COLOR, fmtDate, BAND } from '../theme';
@@ -78,8 +79,9 @@ export function companyOf(al) {
   const byName = new Map(), byId = new Map();
   for (const L of al?.lines || []) for (const m of L.models || []) {
     if (!m?.company) continue;
-    if (m.model) byName.set(String(m.model).trim().toUpperCase(), m.company);
-    if (m.mmId != null) byId.set(String(m.mmId), m.company);
+    const co = companyName(m.company);   // 31-12-2026: one spelling per company (KANSTAR = KENSTAR)
+    if (m.model) byName.set(String(m.model).trim().toUpperCase(), co);
+    if (m.mmId != null) byId.set(String(m.mmId), co);
   }
   return (model, mmId = null) => (mmId != null && byId.get(String(mmId))) || byName.get(String(model || '').trim().toUpperCase()) || '';
 }
@@ -526,19 +528,19 @@ export function DeptDrill({ issues, rca, title, onDay = null }) {
         <nav aria-label="Drill down" className="flex flex-wrap items-center text-fs-13 text-sky-800">
           <button type="button" className={crumb} onClick={() => { setDept(null); setReason(null); }}>{by === 'line' ? 'All lines' : 'All departments'}</button>
           {D && <><ChevronRight size={14} className="text-slate-400" /><button type="button" className={crumb} onClick={() => setReason(null)}>{D.name}</button></>}
-          {R && <><ChevronRight size={14} className="text-slate-400" /><span className="px-1.5 font-bold text-slate-800">{KIND_TEXT[R.kind]} · {R.name}</span></>}
+          {R && <><ChevronRight size={14} className="text-slate-400" /><span className="px-1.5 font-bold text-slate-800">{kindText(R)} · {R.name}</span></>}
         </nav>
       </div>
       {!issues.length && <p className="mt-2 text-fs-14 text-slate-500">No loss, rejection or rework entered for this period.</p>}
       {issues.length > 0 && !D && (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-fs-13 tabular-nums" aria-label={by === 'line' ? 'Lines' : 'Departments'}>
-            <thead><tr className="border-b-2 border-slate-300 text-left text-fs-12 text-slate-600 whitespace-nowrap"><th className="py-1.5 pr-2">{by === 'line' ? 'Line' : 'Department'}</th><th className="px-2">{by === 'line' ? 'Departments' : 'Lines'}</th><th className="px-2">Idle time</th><th className="px-2 min-w-[120px] w-[30%]" /><th className="px-2">Planned stop</th><th className="px-2">Rejection</th><th className="px-2">Rework</th><th className="px-2">Losses</th><th className="px-2">RCA</th><th /></tr></thead>
+            <thead><tr className="border-b-2 border-slate-300 text-left text-fs-12 text-slate-600 whitespace-nowrap"><th className="py-1.5 pr-2">{by === 'line' ? 'Line' : 'Department'}</th><th className="px-2">{by === 'line' ? 'Departments' : 'Lines'}</th><th className="px-2">Idle time</th><th className="px-2" style={{ minWidth: 110, width: '22%' }} /><th className="px-2">Planned stop</th><th className="px-2">Rejection</th><th className="px-2">Rework</th><th className="px-2">Losses</th><th className="px-2">RCA</th><th /></tr></thead>
             <tbody>
               {depts.map((d) => (
                 <tr key={d.key} onClick={() => setDept(d.key)} className="cursor-pointer border-b border-slate-100 hover:bg-sky-50" aria-label={by === 'line' ? d.name : `Department ${d.name}`}>
                   <td className="py-2 pr-2 font-bold text-slate-900 whitespace-nowrap">{d.name}</td>
-                  <td className="px-2 py-1.5"><Split items={d.items} /></td>
+                  <td className="px-2 py-1.5" style={{ minWidth: 190 }}><Split items={d.items} /></td>
                   <td className="px-2 font-mono whitespace-nowrap">{d.lossMin ? `${nf(d.lossMin)} min` : '—'}</td>
                   <td className="px-2"><div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100" title="idle time (dark) + planned stop (light)"><div className="h-full bg-sky-600" style={{ width: `${(d.lossMin / maxMin) * 100}%` }} /><div className="h-full bg-sky-200" style={{ width: `${(d.stopMin / maxMin) * 100}%` }} /></div></td>
                   <td className="px-2 font-mono whitespace-nowrap">{d.stopMin ? `${nf(d.stopMin)} min` : '—'}</td>
@@ -560,7 +562,7 @@ export function DeptDrill({ issues, rca, title, onDay = null }) {
             <tbody>
               {reasons.map((r) => (
                 <tr key={r.key} onClick={() => setReason(r.key)} className="cursor-pointer border-b border-slate-100 hover:bg-sky-50" aria-label={`Reason ${r.name}`}>
-                  <td className="py-2 pr-2 text-slate-600">{KIND_TEXT[r.kind]}</td>
+                  <td className="py-2 pr-2 text-slate-600">{kindText(r)}</td>
                   <td className="px-2 font-bold text-slate-900">{r.name}</td>
                   <td className="px-2 py-1.5">{by === 'line' ? <span className="text-slate-700">{r.dept}</span> : <Split items={r.items} />}</td>
                   <td className="px-2 font-mono whitespace-nowrap">{valText(r)}</td>

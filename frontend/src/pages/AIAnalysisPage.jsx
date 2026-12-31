@@ -1,3 +1,4 @@
+import { dayAxis } from '../utils/dayAxis';
 import { fs } from '../theme';
 import { AdvisorFor } from '../components/AdvisorPanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -107,7 +108,7 @@ export function ForecastCard({ f, isToday }) {
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={data} margin={{ top: 6, right: 8, left: -12, bottom: 0 }}>
               <CartesianGrid stroke="#E2E8F0" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: fs(11), fill: '#475569' }} interval="preserveStartEnd" />
+              <XAxis dataKey="label" tick={{ fontSize: fs(11), fill: '#475569' }} interval="preserveStartEnd" {...dayAxis(data.map((x) => x.label))} />
               <YAxis tick={{ fontSize: fs(11), fill: '#475569' }} />
               <Tooltip formatter={(v, n) => [fmtN(v), n]} />
               <Legend wrapperStyle={{ fontSize: fs(12) }} />

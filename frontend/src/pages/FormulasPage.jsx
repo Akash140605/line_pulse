@@ -39,6 +39,8 @@ const SECTIONS = [
   ]),
   S('daily', 'Morning entry, loss analysis & HPR', 'The supervisor\'s morning entry, the management loss Pareto and the plant HPR Excel.', [
     ['Morning entry', 'manpower, line start, lunch, tea breaks and close time of one line for one day', 'For that day it replaces the shift master: hour targets, live screens, OLE and the HPR use these times. A line without an entry keeps the shift master.', 'Morning entry page'],
+    ['Overtime (OT)', 'people of the line × hours from the OT time to its last scan', 'Paid by the shift rules: under 45 min nothing, then to the nearest half hour. No Morning entry that day: the standard manpower. The same number on the Overtime page, KPI 28, the KPI dashboard and Labour cost / unit.', 'Setup → HPR (OT time) · Shift & wage rules'],
+    ['Target vs Actual (KPI 1)', 'Actual Qty ÷ plan', 'Plan of a line and day = its Assembly plan, else its hour target (a day without an uploaded plan).', 'Assembly plan page'],
     ['Loss ₹ (lost time)', 'rate × minutes lost ÷ 60 × manpower × (overtime factor from the overtime time)', 'Manpower = that day\'s morning entry of the line; a line-day without it has no ₹. Default ₹65 per man-hour, ×2 from 18:00.', 'Setup → Masters → Loss ₹ & HPR'],
     ['Department Pareto', 'Σ minutes (or ₹ / qty) of the entered losses per department, biggest first; cumulative % = running sum ÷ total', 'Blue bars make up the first 80 %. Click a department for the Pareto of its reasons.', 'Loss analysis page'],
     ['Drill-down', 'every click adds a step (department, reason, line, day, week, hour, model, owner, part); all charts and tables show only that slice', 'A list keeps all its own values (the picked one marked) so another can be picked; a second click or Back steps out. Compared with the same number of days just before.', 'Loss analysis page'],
@@ -69,7 +71,7 @@ const SECTIONS = [
     ['Needed per hour', '(day target − qty) ÷ remaining working hours', 'Qty per hour still needed to reach the day target.', ''],
   ]),
   S('ole', 'OLE — Overall OLE, OLE calendar, OLE dashboard', 'OLE = Availability × Performance × Quality.', [
-    ['Total time', 'working time of the shift (lunch and tea breaks out)', 'Today: up to the last scan. A finished day: OLE_AEND', 'Setup → Masters → Shift & lunch / OLE formulas'],
+    ['Total time', 'working time of the shift (lunch and tea breaks out)', 'Today: up to the last scan. A finished day: OLE_AEND A stop written in an hour after the last scan is added here and to the idle time; run time and target stay.', 'Setup → Masters → Shift & lunch / OLE formulas'],
     ['Idle time (loss)', 'OLE_ALOSS', 'Each reason has its department.', 'Loss entry'],
     ['Run time', 'OLE_RUN', '', ''],
     ['Plan Target Qty (shift)', 'Σ hour plans of the shift (working seconds × share ÷ target cycle)', 'Before the idle minutes come off: only for the lost time and the loss ₹.', ''],

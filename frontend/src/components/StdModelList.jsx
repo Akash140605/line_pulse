@@ -24,7 +24,7 @@ const CHART_ROWS = 25;
 
 const r1 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10) / 10);
 const f1 = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2));
-const int = (v) => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString());
+const int = (v) => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString('en-IN'));
 
 const PRINT_CSS = `
 @media print {

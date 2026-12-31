@@ -312,7 +312,7 @@ export default function AttRegister({ people: master, depts, name, onSavePeople,
       )}
 
       {saved && !persons.length && !draft && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-fs-13 text-amber-900">No attendance kept for {month} yet. <b>Upload month sheet</b> for the month so far, or <b>Upload day sheet</b> every day — the days add up.</div>
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-fs-13 text-amber-900">No attendance kept for {monthLabel(month)} yet. <b>Upload month sheet</b> for the month so far, or <b>Upload day sheet</b> every day — the days add up.</div>
       )}
 
       {view === 'day' && persons.length > 0 && DR && (<>

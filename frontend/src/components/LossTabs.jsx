@@ -1,3 +1,5 @@
+import { dayAxis } from '../utils/dayAxis';
+import { pctTicks } from '../utils/axisTicks';
 import React, { useMemo, useState } from 'react';
 import { rs } from '../utils/lossCost';
 import { BarChart, Bar as RBar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine, ReferenceArea, LabelList, Cell } from 'recharts';
@@ -52,8 +54,8 @@ export function ManpowerTab({ X, setups, rate }) {
                 <td className={`${td} text-right font-mono font-bold`}>{r.avgAct == null ? 'not punched' : f1(r.avgAct)}</td>
                 <td className={`${td} text-right font-mono font-extrabold`} style={{ color: r.diff > 0.05 ? '#B91C1C' : r.diff < -0.05 ? '#B45309' : '#047857' }}>{r.diff == null ? '—' : `${r.diff > 0 ? '+' : r.diff < 0 ? '−' : ''}${Math.abs(r.diff).toFixed(1)}`}</td>
                 <td className={`${td} text-right font-mono`}>{r.entered} of {r.days.length}</td>
-                <td className={`${td} text-right font-mono`}>{r.entered ? signed(r.diffMh) : '—'}</td>
-                <td className={`${td} text-right font-mono`}>{r.entered ? `${r.diffRs > 0 ? '+' : r.diffRs < 0 ? '−' : ''}${rs(Math.abs(Math.round(r.diffRs)))}` : '—'}</td>
+                <td className={`${td} text-right font-mono`}>{r.entered ? `${r.diffMh > 0.05 ? '+' : r.diffMh < -0.05 ? '−' : ''}${Math.abs(r.diffMh).toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : '—'}</td>
+                <td className={`${td} text-right font-mono`}>{r.entered ? `${r.diffRs > 0 ? '+' : r.diffRs < 0 ? '−' : ''}${rs(Math.round(Math.abs(r.diffRs)))}` : '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -162,23 +164,22 @@ const Bar = ({ v }) => <span className="block h-1.5 w-full overflow-hidden round
 function LineCard({ r, label, c, total, ct = false }) {
   return (
     <div className={`flex flex-col gap-2 rounded-xl border p-3 ${total ? 'border-[#1F3864] bg-[#F4F7FC]' : 'border-slate-200 bg-white'}`} data-testid={total ? 'lc-sched-total' : `lc-sched-${r.line}`}>
-      <div className="flex items-baseline justify-between"><b className="text-fs-15 text-[#1F3864]">{label}</b><span className="font-mono text-fs-12 text-slate-500">Plan {nf(r.plan)} · Actual {nf(r.made)}</span></div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1"><b className="whitespace-nowrap text-fs-15 text-[#1F3864]">{label}</b><span className="whitespace-nowrap font-mono text-fs-12 text-slate-500">Plan {nf(r.plan)} · Actual {nf(r.made)}</span></div>
       <div className="grid grid-cols-2 gap-3">
         <div><div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">By quantity</div><div className="font-mono text-fs-22 font-extrabold" style={{ color: tone(r.qtyPct) }}>{pc(r.qtyPct)}</div><Bar v={r.qtyPct} /></div>
         <div><div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">By model mix</div><div className="font-mono text-fs-22 font-extrabold" style={{ color: tone(r.mixPct) }}>{pc(r.mixPct)}</div><Bar v={r.mixPct} /></div>
       </div>
       {ct && (
         <div className="border-t border-slate-200 pt-2" data-testid="lc-sched-ct">
-          <div className="flex items-baseline justify-between"><span className="text-fs-11 font-bold uppercase tracking-wide text-slate-500" title="Actual ÷ the cycle-time target: the run time of each model ÷ its cycle time (as the Performance card's Plan Target Qty)">By cycle-time target</span><span className="font-mono text-fs-12 text-slate-500">CT target {r.ct > 0 ? nf(Math.round(r.ct)) : '—'}</span></div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2"><span className="text-fs-11 font-bold uppercase tracking-wide text-slate-500" title="Actual ÷ the cycle-time target: the run time of each model ÷ its cycle time (as the Performance card's Plan Target Qty)">By cycle-time target</span><span className="whitespace-nowrap font-mono text-fs-12 text-slate-500">CT target {r.ct > 0 ? nf(Math.round(r.ct)) : '—'}</span></div>
           <div className="flex items-center gap-2"><span className="font-mono text-fs-20 font-extrabold" style={{ color: tone(r.ctPct) }}>{pc(r.ctPct)}</span><span className="flex-1"><Bar v={r.ctPct} /></span></div>
         </div>
       )}
       {(r.bl > 0 || r.fr > 0) && (
-        <div className="grid grid-cols-2 gap-3 border-t border-slate-200 pt-2" data-testid="lc-sched-blfr">
+        <div className="flex flex-col gap-1.5 border-t border-slate-200 pt-2" data-testid="lc-sched-blfr">
           {[['Backlog', r.blMet, r.bl, r.blPct, 'made first from the actual'], ['Fresh', r.frMet, r.fr, r.frPct, 'what is left after the backlog']].map(([k, m, p, v, t]) => (
             <div key={k} title={`${k}: ${t}`}>
-              <div className="flex items-baseline justify-between"><span className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">{k}</span><span className="font-mono text-fs-11 text-slate-500">{nf(m)} / {nf(p)}</span></div>
-              <div className="font-mono text-fs-18 font-extrabold" style={{ color: p > 0 ? tone(v) : '#94A3B8' }}>{p > 0 ? pc(v) : '—'}</div>
+              <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">{k}</span><span className="font-mono text-fs-15 font-extrabold" style={{ color: p > 0 ? tone(v) : '#94A3B8' }}>{p > 0 ? pc(v) : '—'}</span><span className="ml-auto whitespace-nowrap font-mono text-fs-11 text-slate-500">{nf(m)} / {nf(p)}</span></div>
               <Bar v={p > 0 ? v : 0} />
             </div>))}
         </div>
@@ -197,7 +198,7 @@ export function ScheduleTab({ S, loading }) {
   const many = new Set(S.days.map((d) => d.date)).size > 1;
   return (
     <div className="flex flex-col gap-3" data-testid="lc-tab-sched">
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 205px), 1fr))' }}>
         {S.lines.length > 1 && <LineCard r={S.total} label="All lines" c={countOf(S)} total ct={S.hasCt} />}
         {S.lines.map((r) => <LineCard key={r.line} r={r} label={`Line ${r.line}`} c={countOf(S, r.line)} ct={S.hasCt} />)}
       </div>
@@ -317,13 +318,13 @@ const Key = ({ c, t, line = false, dash = false }) => (
     {t}
   </span>);
 const BANDS = <><Key c="#16A34A" t={`≥ ${TGT}% on target`} /><Key c="#F59E0B" t={`${NEAR}–${TGT}% near`} /><Key c="#DC2626" t={`< ${NEAR}% below`} /><Key c="#16A34A" t={`target ${TGT}%`} line dash /></>;
-function ChartBox({ title, sub, children, h = 280, wide = false, keys = null, stats = null }) {
+function ChartBox({ title, sub, children, h = 280, wide = false, keys = null, stats = null, minW = 0 }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3" style={wide ? { gridColumn: '1 / -1' } : undefined}>
       <div className="mb-0.5 flex flex-wrap items-baseline gap-2"><b className="text-fs-14" style={{ color: '#1F3864' }}>{title}</b></div>
       {stats && <div className="mb-1 flex flex-wrap gap-x-4 gap-y-0.5 text-fs-13" data-testid="sched-stats">{stats}</div>}
       {keys && <div className="mb-1 flex flex-wrap gap-x-3 gap-y-0.5 rounded-md bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600" data-testid="sched-key">{keys}</div>}
-      <div style={{ height: h }}>{children}</div>
+      <div style={{ overflowX: minW ? 'auto' : undefined }}><div style={{ height: h, minWidth: minW || undefined }}>{children}</div></div>{/* minW: a month of days on a phone scrolls sideways */}
     </div>
   );
 }
@@ -347,7 +348,7 @@ function SchedCharts({ S, many }) {
   const sum = (k) => D.days.reduce((a, x) => a + (Number(x[k]) || 0), 0);
   const P = sum('plan'), M = sum('made'), SH = sum('short');
   const Stat = ({ l, v, c }) => <span className="whitespace-nowrap"><span className="text-slate-500">{l} </span><b style={{ color: c || '#0F172A' }}>{v}</b></span>;
-  const trendStats = dd.length ? <><Stat l="Average" v={`${Math.round(dd.reduce((a, x) => a + x.qtyPct, 0) / dd.length)}%`} /><Stat l="On target" v={`${dd.filter((x) => x.qtyPct >= TGT).length} of ${dd.length} days`} c="#15803D" /><Stat l="Best" v={`${Math.round(best.qtyPct)}% (${best.label})`} c={band(best.qtyPct)} /><Stat l="Worst" v={`${Math.round(worst.qtyPct)}% (${worst.label})`} c={band(worst.qtyPct)} /></> : null;
+  const trendStats = dd.length ? <><Stat l="Period" v={P ? `${Math.round((M / P) * 1000) / 10}%` : '—'} /><Stat l="On target" v={`${dd.filter((x) => x.qtyPct >= TGT).length} of ${dd.length} days`} c="#15803D" /><Stat l="Best" v={`${Math.round(best.qtyPct)}% (${best.label})`} c={band(best.qtyPct)} /><Stat l="Worst" v={`${Math.round(worst.qtyPct)}% (${worst.label})`} c={band(worst.qtyPct)} /></> : null;
   const planStats = P ? <><Stat l="Plan" v={nf(P)} /><Stat l="Actual" v={`${nf(M)} (${Math.round((M / P) * 100)}%)`} c={band((M / P) * 100)} /><Stat l="Short model-wise" v={nf(SH)} c="#B91C1C" /></> : null;
   const fmtPct = (v) => (v == null ? '—' : `${v}%`);
   return (
@@ -356,11 +357,12 @@ function SchedCharts({ S, many }) {
         <b className="mr-1 text-fs-15" style={{ color: '#1F3864' }}>Analysis</b>
         {['all', ...lines].map((l) => <button key={l} type="button" aria-pressed={ln === l} onClick={() => setLn(l)} className="h-7 rounded-md px-2.5 text-fs-12 font-bold" style={ln === l ? { background: '#1F3864', color: '#fff' } : { border: '1px solid #CBD5E1', background: '#fff', color: '#334155' }}>{l === 'all' ? 'All lines' : `Line ${l}`}</button>)}
       </div>
-      <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))' }}>
+      {/* 31-12-2026: never more than two columns — with three, the fourth chart stood alone beside an empty two thirds */}
+      <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, max(460px, 40%)), 1fr))' }}>
         {many && (
           <ChartBox title="Adherence trend — day by day" sub="% of the plan made, each day · hover a day for its numbers" keys={<>{BANDS}<span className="text-slate-400">· dot colour = By quantity band</span></>} stats={trendStats}>
             <ResponsiveContainer><LineChart data={D.days} margin={{ top: 18, right: 64, left: -8, bottom: 0 }}>
-              <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} tickFormatter={pctTick} domain={[0, (max) => Math.max(110, Math.ceil(max / 10) * 10)]} />
+              <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} {...dayAxis(D.days.map((d) => d.label))} /><YAxis tick={ax} tickFormatter={pctTick} {...pctTicks(D.days.flatMap((d) => [d.qtyPct, d.mixPct, d.ctPct]))} />
               <Tooltip {...tip} formatter={(v) => fmtPct(v)} />
               <ReferenceArea y1={TGT} y2={200} fill="#16A34A" fillOpacity={0.05} ifOverflow="hidden" />
               <ReferenceLine y={TGT} stroke="#16A34A" strokeDasharray="5 4" label={{ value: `Target ${TGT}%`, position: 'right', fontSize: 10, fill: '#15803D', fontWeight: 700 }} />
@@ -370,9 +372,9 @@ function SchedCharts({ S, many }) {
             </LineChart></ResponsiveContainer>
           </ChartBox>)}
         {many && (
-          <ChartBox title="Plan vs actual — day by day" sub="qty · hover a day for its numbers" stats={planStats} keys={<><Key c={C.plan} t="Plan qty" /><Key c={C.made} t="Actual qty" /><Key c={C.short} t="Short — planned models not made" /></>}>
+          <ChartBox minW={D.days.length > 12 ? D.days.length * 22 : 0} title="Plan vs actual — day by day" sub="qty · hover a day for its numbers" stats={planStats} keys={<><Key c={C.plan} t="Plan qty" /><Key c={C.made} t="Actual qty" /><Key c={C.short} t="Short — planned models not made" /></>}>
             <ResponsiveContainer><BarChart data={D.days} maxBarSize={28} margin={{ top: 18, right: 12, left: 0, bottom: 0 }} barGap={2}>
-              <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} /><YAxis tick={ax} tickFormatter={(v) => nf(v)} />
+              <CartesianGrid stroke="#EEF2F7" vertical={false} /><XAxis dataKey="label" tick={ax} {...dayAxis(D.days.map((d) => d.label))} /><YAxis tick={ax} tickFormatter={(v) => nf(v)} />
               <Tooltip {...tip} formatter={(v) => nf(v)} />
               <RBar dataKey="plan" name="Plan" fill={C.plan} radius={[3, 3, 0, 0]} />
               <RBar dataKey="made" name="Actual" fill={C.made} radius={[3, 3, 0, 0]} />
@@ -397,7 +399,7 @@ function SchedCharts({ S, many }) {
               <Tooltip {...tip} />
               {STATUS_KEYS.map((k, i) => (
                 <RBar key={k} dataKey={k} stackId="s" fill={STC[k]} stroke="#fff" strokeWidth={1} radius={i === STATUS_KEYS.length - 1 ? [3, 3, 0, 0] : 0}>
-                  <LabelList dataKey={k} content={(p) => (!p.value || p.height < 13 ? null : <text x={p.x + p.width / 2} y={p.y + p.height / 2 + 4} textAnchor="middle" fontSize={11} fontWeight={800} fill={k === 'Not in plan' || k === 'Short' ? '#1F2937' : '#fff'}>{p.value}</text>)} />
+                  <LabelList dataKey={k} content={(p) => (!p.value || p.height < 17 ? null : <text x={p.x + p.width / 2} y={p.y + p.height / 2 + 4} textAnchor="middle" fontSize={11} fontWeight={800} fill={k === 'Not in plan' || k === 'Short' ? '#1F2937' : '#fff'}>{p.value}</text>)} />
                 </RBar>))}
             </BarChart></ResponsiveContainer>
           </ChartBox>)}

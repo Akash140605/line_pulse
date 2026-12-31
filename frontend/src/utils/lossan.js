@@ -12,7 +12,9 @@
  * not known (noMpMin says how many minutes are without ₹).
  */
 import { normEntry } from './ole';
-import { deptOfRow } from './deptRules';
+import { deptOfRow, deptName } from './deptRules';
+
+export { deptName };   // 31-12-2026: the names live in utils/deptRules (one spelling per department)
 
 export const LOSS_KINDS = [
   { id: 'loss', label: 'Idle time', list: 'losses', num: 'min', unit: 'min' },
@@ -31,10 +33,6 @@ export function lossRs(min, mp, hour, hpr = {}) {
 }
 
 const tidy = (s) => String(s || '').trim();
-// department names before the HPR list: old entries are counted under today's name
-const DEPT_ALIAS = { production: 'Prod', 'production assy': 'Prod', maintenance: 'Maint',   // 07-12-2026: the rework list's Production Assy = the Prod login
-  'stores / scm': 'Kitting Store', 'sqa / purchase': 'Supplier' };
-export const deptName = (d) => DEPT_ALIAS[tidy(d).toLowerCase()] || tidy(d);
 const ownerFrom = (reasons, kind, name) => {
   const list = (reasons && reasons[kind]) || [];
   const r = list.find((x) => tidy(x.reason || x.name || x[0]).toLowerCase() === tidy(name).toLowerCase());

@@ -4,7 +4,7 @@ import { fmtDate, fs } from '../theme';
 import { ResponsiveContainer, ComposedChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Cell } from 'recharts';
 import { Target, Settings2, History, Clock, Utensils } from 'lucide-react';
 import { api, shiftDate } from '../api';
-import { buildTargetDay, requiredRate, targetOf, pphOf, historyRows, splitHour, modelDay, modelActualCycles } from '../utils/targets';
+import { buildTargetDay, dayCompare, requiredRate, targetOf, pphOf, historyRows, splitHour, modelDay, modelActualCycles } from '../utils/targets';
 import { currentRule } from '../hooks/useAutoTargets';
 import { fmtMin, normShift, shiftText } from '../utils/shift';
 import { serverNow } from '../utils/serverTime';
@@ -90,6 +90,7 @@ const ranText = (min) => { if (min == null) return ''; const m = Math.round(min)
 const HEAD_TIP = { 'Stopped': 'Working time of the hour that the line did not run: working minutes − Run time (stops, changeovers, waiting). This is why an hour can miss its target even when the models run faster than their target cycle.', 'Run time': 'How long the model ran in the hour: sum of the gaps between its qty of 1 s up to the gap limit (stops, changeovers and other models left out)', 'Avg cycle': 'Hour row: the hour as a whole. Model row: that model\'s own average cycle in the hour (gaps up to the gap limit)' };
 
 function HourTable({ day, shift, actual = null, cap = 22 }) {
+  const T = dayCompare(day);
   const s = normShift(shift);
   const lunchAfter = s.lunchStart != null ? Math.floor(s.lunchStart / 60) : null;
   const md = modelDay(day);
@@ -145,9 +146,9 @@ function HourTable({ day, shift, actual = null, cap = 22 }) {
           ))}
           <tr className="bg-slate-100 font-mono font-extrabold border-t-2 border-slate-300 text-slate-950">
             <td className="px-2 py-2 font-sans">Day</td><td />
-            <td className="px-2">{nf(day.total.qty)}{day.total.noTgtQty > 0 && <span className="block font-sans text-fs-11 font-bold text-slate-600" title="Qty of models without a target: not counted against the target">{nf(day.total.noTgtQty)} no target</span>}</td><td className="px-2 whitespace-nowrap">{ranText(day.rows.reduce((a, r) => a + (hourRun(r, actual) || 0), 0) || null)}</td><td className="px-2 whitespace-nowrap text-red-700">{ranText(day.rows.reduce((a, r) => a + (stopMin(r, actual) || 0), 0) || null)}</td><td className="px-2">{nf(day.total.plan)}</td>
-            <td className={`px-2 ${TONE[day.total.status ?? 'null']}`}>{signed(day.total.diff)}</td>
-            <td className={`px-2 ${TONE[day.total.status ?? 'null']}`}>{day.total.pct != null ? `${nf(day.total.pct)}%` : ''}</td>
+            <td className="px-2">{nf(day.total.qty)}{T.noStd > 0 && <span className="block font-sans text-fs-11 font-bold text-slate-600" title="Qty of models without a target: not counted against the target">{nf(T.noStd)} no target</span>}</td><td className="px-2 whitespace-nowrap">{ranText(day.rows.reduce((a, r) => a + (hourRun(r, actual) || 0), 0) || null)}</td><td className="px-2 whitespace-nowrap text-red-700">{ranText(day.rows.reduce((a, r) => a + (stopMin(r, actual) || 0), 0) || null)}</td><td className="px-2">{nf(T.plan)}</td>
+            <td className={`px-2 ${TONE[T.status ?? 'null']}`}>{signed(T.diff)}</td>
+            <td className={`px-2 ${TONE[T.status ?? 'null']}`}>{T.pct != null ? `${nf(T.pct, 1)}%` : ''}</td>
             <td colSpan={3} />
           </tr>
         </tbody>
@@ -352,6 +353,8 @@ export default function TargetBoard({ hours, focusDate, latestDate, isToday, run
     api.controlData(focusDate, focusDate, null, {}, line).then((j) => { if (alive) setActual(modelActualCycles(j?.models, focusDate, cap)); }).catch(() => {});
     return () => { alive = false; };
   }, [line, focusDate, cap, hourKey]);
+  const T = dayCompare(day);   // the day against its target, as the live board on top
+  const made = new Set(day.rows.flatMap((r) => r.models.filter((m) => m.qty > 0).map((m) => String(m.mmId ?? m.model)))).size;   // models of the day (a past day has no running model)
   const cur = day.rows.find((r) => r.running) || [...day.rows].reverse().find((r) => r.qty > 0) || null;
   const need = requiredRate(day.total);
   const company = running?.company || models.find((m) => String(m.mmId) === String(running?.mmId))?.companyTitle;
@@ -366,7 +369,7 @@ export default function TargetBoard({ hours, focusDate, latestDate, isToday, run
           <div className="flex items-center gap-2 text-fs-13 font-extrabold uppercase tracking-wide text-slate-700"><Target size={15} aria-hidden /> {isToday ? 'Running model vs target' : `Model vs target · ${fmtDate(focusDate)}`}</div>
           <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
             {company && <span className="rounded-md bg-slate-100 border border-slate-300 px-2 py-0.5 text-fs-16 font-extrabold text-slate-900">{company}</span>}
-            <span className="font-mono text-fs-24 font-extrabold text-slate-950 break-words">{running?.model || 'No production yet'}</span>
+            <span className="font-mono text-fs-24 font-extrabold text-slate-950 break-words">{running?.model || (day.total.qty > 0 ? (isToday ? 'No model running now' : `${made} model${made === 1 ? '' : 's'} · ${nf(day.total.qty)} qty`) : isToday ? 'No production yet' : 'No production')}</span>
           </div>
           <div className="mt-1 text-fs-14 font-bold text-slate-800">
             {tc ? <>Target <span className="font-mono">{nf(pphOf(tc), 0)} qty/hr</span> · <span className="font-mono">{tc.toFixed(2)} s</span> per unit</>
@@ -393,14 +396,14 @@ export default function TargetBoard({ hours, focusDate, latestDate, isToday, run
       <div className="mt-3 grid grid-cols-2 lg:grid-cols-5 gap-2">
         <Kpi hint={`Qty made in this hour (lunch scans not counted). Target = working seconds of the hour so far ÷ target cycle${cur?.targetCycle ? ` ${cur.targetCycle.toFixed(2)} s` : ''}; it rises through the hour.`} label={cur ? `This hour ${cur.label}` : 'This hour'} value={cur ? nf(cur.qty) : '—'} status={cur?.status === 'future' ? null : cur?.status}
           tone={TONE[cur?.status ?? 'null']} sub={cur?.plan != null ? `target ${nf(cur.plan)}${cur.running ? ' till now' : ''} · ${signed(cur.diff)}` : 'no target'} />
-        <Kpi hint="Qty made today against the target of the working time so far (shift minus lunch, hour by hour, each hour at the target cycle of its models). Qty of a model without a target are not counted against it." label={isToday ? 'Today so far' : 'Day total'} value={nf(day.total.qty)} status={day.total.status} tone={TONE[day.total.status ?? 'null']}
-          sub={day.total.plan != null ? `target ${nf(day.total.plan)} · ${signed(day.total.diff)} (${nf(day.total.pct)} %)${day.total.noTgtQty > 0 ? ` · ${nf(day.total.noTgtQty)} no target` : ''}` : 'no target'} />
-        <Kpi hint="Target for the whole shift: every working second of the day (lunch left out) ÷ target cycle. Need = qty/hr still required in the time left to reach it." label="Day target (full shift)" value={nf(day.total.planFull)} sub={isToday ? (need != null ? `need ${nf(need, 0)} qty/hr for the remaining ${Math.floor(workLeft / 60)} h ${workLeft % 60} min` : '') : day.total.planFull != null ? `achieved ${nf(((day.total.tgtQty ?? day.total.qty) / day.total.planFull) * 100)} %` : ''} />
+        <Kpi hint="Every qty made today (08–09 too) against the target of the hours worked so far — each hour at the target cycle of its models, lunch and breaks out. Qty of a model without a cycle time are not counted against it." label={isToday ? 'Today so far' : 'Day total'} value={nf(day.total.qty)} status={T.status} tone={TONE[T.status ?? 'null']}
+          sub={T.plan != null ? `target ${nf(T.plan)} · ${signed(T.diff)} (${nf(T.pct, 1)} %)${T.early > 0 ? ` · ${nf(T.early)} made 08–09` : ''}${T.noStd > 0 ? ` · ${nf(T.noStd)} no target` : ''}` : 'no target'} />
+        <Kpi hint="Target for the whole shift: every working second of the day (lunch and breaks left out) ÷ target cycle. Need = qty/hr still required in the time left to reach it." label="Day target (full shift)" value={nf(T.planFull)} sub={isToday ? (need != null ? `need ${nf(need, 0)} qty/hr for the remaining ${Math.floor(workLeft / 60)} h ${workLeft % 60} min` : '') : T.planFull != null ? `achieved ${nf((T.qty / T.planFull) * 100, 1)} %` : ''} />
         <Kpi hint="Average gap between two qty in this hour while the line runs (long stops left out), against the target cycle of the running model." label="Running cycle this hour" value={sec(cur?.cycle)} tone={cycTone(cur?.cycleDiff, cur?.targetCycle)}
           sub={cur?.targetCycle ? `target ${cur.targetCycle.toFixed(2)} s · ${cur.cycleDiff != null ? `${signed(cur.cycleDiff, 1)} s` : ''}` : 'no target'} />
-        <Kpi hint="Qty short of the target so far today. Minutes = those qty × target cycle: the production time lost." label="Short of target (qty)" value={day.total.diff != null && day.total.diff < 0 ? nf(-day.total.diff) : day.total.diff != null ? '0' : '—'}
-          tone={day.total.diff != null && day.total.diff < 0 ? 'text-red-700' : 'text-sky-700'}
-          sub={day.total.diff != null && day.total.diff < 0 && tc ? `≈ ${Math.round((-day.total.diff * tc) / 60)} min at target cycle` : day.total.diff != null ? 'on or above target' : ''} />
+        <Kpi hint="Qty short of the target so far today. Minutes = those qty × target cycle: the production time lost." label="Short of target (qty)" value={T.diff != null && T.diff < 0 ? nf(-T.diff) : T.diff != null ? '0' : '—'}
+          tone={T.diff != null && T.diff < 0 ? 'text-red-700' : 'text-sky-700'}
+          sub={T.diff != null && T.diff < 0 && tc ? `≈ ${Math.round((-T.diff * tc) / 60)} min at target cycle` : T.diff != null ? 'on or above target' : ''} />
       </div>
 
       {/* segments */}

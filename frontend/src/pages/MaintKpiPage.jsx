@@ -76,11 +76,11 @@ export default function MaintKpiPage() {
                 <thead><tr>{['Line', 'Breakdowns', 'Minutes', 'Breakdown %', 'MTTR', 'Top reason'].map((h) => <th key={h} className={th} style={thS}>{h}</th>)}</tr></thead>
                 <tbody>{ALL.map((l) => { const x = (VL?.[l]?.V?.bdreasons?.list || []); const mins = x.reduce((a, r) => a + (r.down || 0), 0); const top = VL?.[l]?.V?.bdreasons?.top?.[0]; return (
                   <tr key={l} className={sel === l ? 'bg-sky-50' : ''}>
-                    <td className={`${td} font-bold`}><button type="button" onClick={() => setSel(l)} className="hover:underline">Line {l}</button></td>
+                    <td className={`${td} whitespace-nowrap font-bold`}><button type="button" onClick={() => setSel(l)} className="hover:underline">Line {l}</button></td>
                     <td className={`${td} text-right font-mono font-bold`}>{x.length}</td>
                     <td className={`${td} text-right font-mono`}>{nf(mins)}</td>
                     <td className={`${td} text-right font-mono font-bold`} style={{ color: mins > 0 ? '#B91C1C' : '#15803D' }}>{VL?.[l]?.planned > 0 ? `${((mins / VL[l].planned) * 100).toFixed(1)}%` : '—'}</td>
-                    <td className={`${td} text-right font-mono`}>{x.length ? `${nf(mins / x.length, 0)} min` : '—'}</td>
+                    <td className={`${td} whitespace-nowrap text-right font-mono`}>{x.length ? `${nf(mins / x.length, 0)} min` : '—'}</td>
                     <td className={td}>{top ? `${top.name} (${nf(top.min ?? top.qty)}${top.min != null ? ' min' : ''})` : '—'}</td>
                   </tr>); })}</tbody>
               </table>

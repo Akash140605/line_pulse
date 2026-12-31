@@ -65,7 +65,8 @@ export default function ManpowerSysPage() {
 
   const S = deploySummary(stations, assign, operators);
   const planned = extra.planned === '' ? S.std : Number(extra.planned);
-  const absent = Math.max(0, planned - S.present);
+  const nobody = !(S.present > 0);   // 31-12-2026: no operator put on a station yet — nothing is known about absence (it said "Absent 101 · 100%")
+  const absent = nobody ? null : Math.max(0, planned - S.present);
   const add = (st, code) => setAssign((a) => ({ ...a, [st]: [...new Set([...(a[st] || []), code])] }));
   const rem = (st, code) => setAssign((a) => ({ ...a, [st]: (a[st] || []).filter((c) => c !== code) }));
   const used = new Set(Object.values(assign).flat());
@@ -109,7 +110,7 @@ export default function ManpowerSysPage() {
       {tab === 'dep' && (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-            {[['Standard', S.std], ['Planned', planned], ['Present', S.present], ['Absent', absent], ['Absent %', planned ? `${Math.round((absent / planned) * 1000) / 10}%` : '—'], ['Deployed', S.deployed], ['Skilled', `${S.skilled} (${S.deployed ? Math.round((S.skilled / S.deployed) * 100) : 0}%)`], ['Stations short', S.short]].map(([l, v]) => (
+            {[['Standard', S.std], ['Planned', planned], ['Present', S.present], ['Absent', absent ?? '—'], ['Absent %', planned && absent != null ? `${Math.round((absent / planned) * 1000) / 10}%` : '—'], ['Deployed', S.deployed], ['Skilled', S.deployed ? `${S.skilled} (${Math.round((S.skilled / S.deployed) * 100)}%)` : '—'], ['Stations short', nobody ? '—' : S.short]].map(([l, v]) => (
               <div key={l} className="rounded-lg border border-slate-200 bg-white px-3 py-2"><div className="text-fs-12 font-bold text-slate-500">{l}</div><div className={`text-fs-20 font-extrabold ${l === 'Stations short' && S.short ? 'text-red-700' : 'text-slate-900'}`}>{v}</div></div>
             ))}
           </div>
@@ -119,7 +120,7 @@ export default function ManpowerSysPage() {
               <tbody>{stations.map((s) => {
                 const list = assign[s.code] || []; const shortS = list.length < (Number(s.stdMan) || 0);
                 return (
-                  <tr key={s.code} className={`border-b border-slate-100 ${shortS ? 'bg-red-50' : ''}`}>
+                  <tr key={s.code} className={`border-b border-slate-100 ${shortS && !nobody ? 'bg-red-50' : ''}`}>
                     <td className="px-2 py-1.5"><b>{s.code}</b> <span className="text-slate-600">{s.name}</span></td>
                     <td className="px-2 text-right">{s.stdMan || 0}</td><td className={`px-2 text-right font-bold ${shortS ? 'text-red-700' : ''}`}>{list.length}</td>
                     <td className="px-2">{list.map((c) => { const o = operators.find((x) => x.code === c) || (M.operators || []).find((x) => x.code === c); const ok = skillsOf(o).includes(String(s.code).toUpperCase());

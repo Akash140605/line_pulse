@@ -1,3 +1,5 @@
+import { thinLabel } from '../utils/thinLabel';
+import { dayAxis } from '../utils/dayAxis';
 import DateField from '../components/DateField';
 import { fs } from '../theme';
 import React, { useMemo, useState } from 'react';
@@ -172,7 +174,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
   const daily = useMemo(() => (a ? dailyByModel(a, rows, 6) : []), [a, rows]);
 
   if (modelsAll) return <AllLinesModels rows={allRows} loading={cdAll.loading} range={range} q={q} setQ={setQ}>{children}</AllLinesModels>;
-  if (!a) return <PageLoading loading={loading} error={error} />;
+  if (!a || !totals) return <PageLoading loading={loading} error={error} />;
 
   const line = getLine();
   const lineLabel = line === 'all' ? 'All lines' : `Line ${line}`;
@@ -361,7 +363,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
                   <ReferenceLine yAxisId="p" y={95} stroke={PAL.amber} strokeDasharray="5 3" />
                   <Bar yAxisId="v" dataKey="qty" radius={[4, 4, 0, 0]} maxBarSize={44} cursor="pointer" onClick={(d) => onPickModel(d?.mmId ?? d?.payload?.mmId)}>
                     {pq.map((d) => <Cell key={d.mmId} fill={CLS_COLOR[d.cls]} />)}
-                    {pq.length <= 40 && <LabelList dataKey="qty" position="top" formatter={(v) => n0(v)} style={{ fontSize: fs(10.5), fill: '#334155', fontWeight: 700 }} />}
+                    {pq.length <= 40 && <LabelList dataKey="qty" content={thinLabel({ size: fs(11), fmt: n0 })} />}
                   </Bar>
                   <Line yAxisId="p" type="monotone" dataKey="cumPct" stroke={PAL.violet} strokeWidth={2.2} dot={{ r: 3, fill: PAL.violet, stroke: '#fff', strokeWidth: 1 }} isAnimationActive={false} />
                 </ComposedChart>
@@ -379,13 +381,13 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
             <ResponsiveContainer width="100%" height={300}>
               <ComposedChart data={dailyData} margin={{ top: 18, right: 6, left: 0, bottom: 4 }}>
                 <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
-                <XAxis dataKey="label" tick={{ ...tick, fontSize: fs(11) }} tickLine={false} interval={0} />
+                <XAxis dataKey="label" tick={{ ...tick, fontSize: fs(11) }} tickLine={false} interval={0} {...dayAxis(dailyData.map((d) => d.label))} />
                 <YAxis tick={tick} tickLine={false} axisLine={false} width={50} tickFormatter={(v) => n0(v)} />
                 <Tooltip content={<Tip rows={(p) => [[null, `${dmy(p.date)} · ${n0(p.total)} qty`], ...heads.map((m) => (p[`m${m.mmId}`] ? [m.model, n0(p[`m${m.mmId}`])] : null)), p.others ? ['Others', n0(p.others)] : null]} />} />
                 <Legend wrapperStyle={{ fontSize: fs(11.5), fontFamily: 'monospace' }} iconSize={10} />
                 {heads.map((m, i) => <Bar key={m.mmId} dataKey={`m${m.mmId}`} name={m.model} stackId="d" fill={SERIES[i % SERIES.length]} maxBarSize={46} isAnimationActive={false} />)}
                 <Bar dataKey="others" name="Others" stackId="d" fill="#94A3B8" maxBarSize={46} isAnimationActive={false}>
-                  {dailyData.length <= 31 && <LabelList dataKey="total" position="top" formatter={(v) => n0(v)} style={{ fontSize: fs(10.5), fill: '#0F172A', fontWeight: 800 }} />}
+                  {dailyData.length <= 31 && <LabelList dataKey="total" content={thinLabel({ size: fs(11), fmt: n0, fill: '#0F172A', weight: 800 })} />}
                 </Bar>
               </ComposedChart>
             </ResponsiveContainer>
@@ -399,14 +401,14 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
             <ResponsiveContainer width="100%" height={300}>
               <ComposedChart data={dailyData} margin={{ top: 18, right: 10, left: 0, bottom: 4 }}>
                 <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
-                <XAxis dataKey="label" tick={{ ...tick, fontSize: fs(11) }} tickLine={false} interval={0} />
+                <XAxis dataKey="label" tick={{ ...tick, fontSize: fs(11) }} tickLine={false} interval={0} {...dayAxis(dailyData.map((d) => d.label))} />
                 <YAxis tick={tick} tickLine={false} axisLine={false} width={44} tickFormatter={(v) => `${v}s`} domain={[(min) => Math.max(0, Math.floor(min * 0.85)), (max) => Math.ceil(Math.max(max, globalTakt || 0) * 1.08)]} />
                 <Tooltip content={<Tip rows={(p) => [[null, dmy(p.date)], ['Qty', n0(p.total)], ['Avg cycle', s1(p.mean), 'text-sky-700 font-bold'], ['Median', s1(p.median)], ['P90', s1(p.p90)]]} />} />
                 <Legend wrapperStyle={{ fontSize: fs(11.5) }} iconSize={10} />
                 {totals.avgCycle != null && <ReferenceLine y={totals.avgCycle} stroke="#0F766E" strokeDasharray="6 4" />}
                 {globalTakt && <ReferenceLine y={globalTakt} stroke={PAL.red} strokeWidth={1.5} label={{ value: `takt ${s1(globalTakt)}`, position: 'insideBottomRight', fill: PAL.red, fontSize: fs(11) }} />}
                 <Line type="linear" dataKey="mean" name="Avg cycle" stroke={PAL.teal} strokeWidth={2.5} dot={multiDay ? { r: 3.5, fill: PAL.teal, stroke: '#fff', strokeWidth: 1.5 } : { r: 6, fill: PAL.teal }} connectNulls isAnimationActive={false}>
-                  {dailyData.length <= 31 && <LabelList dataKey="mean" position="top" formatter={(v) => (v == null ? '' : Number(v).toFixed(1))} style={{ fontSize: fs(10.5), fill: '#0F766E', fontWeight: 700 }} />}
+                  {dailyData.length <= 31 && <LabelList dataKey="mean" content={thinLabel({ size: fs(11), fmt: (v) => Number(v).toFixed(1), fill: '#0F766E' })} />}
                 </Line>
                 <Line type="linear" dataKey="median" name="Median" stroke={PAL.blue} strokeWidth={1.5} strokeDasharray="4 3" dot={false} connectNulls isAnimationActive={false} />
               </ComposedChart>
@@ -432,7 +434,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
                   {globalTakt && <ReferenceLine y={globalTakt} stroke={PAL.red} strokeWidth={1.5} label={{ value: `takt ${s1(globalTakt)}`, position: 'insideTopRight', fill: PAL.red, fontSize: fs(11) }} />}
                   <Bar dataKey="mean" radius={[4, 4, 0, 0]} maxBarSize={40} cursor="pointer" onClick={(d) => onPickModel(d?.mmId ?? d?.payload?.mmId)} isAnimationActive={false}>
                     {cyc.map((d) => <Cell key={d.mmId} fill={d.ratio == null ? PAL.teal : d.ratio <= 1 ? PAL.green : d.ratio <= 1.1 ? PAL.amber : PAL.red} />)}
-                    {cyc.length <= 40 && <LabelList dataKey="mean" position="top" formatter={(v) => Number(v).toFixed(2)} style={{ fontSize: fs(10.5), fill: '#334155', fontWeight: 700 }} />}
+                    {cyc.length <= 40 && <LabelList dataKey="mean" content={thinLabel({ size: fs(11), fmt: (v) => Number(v).toFixed(2) })} />}
                   </Bar>
                   <Line dataKey="median" stroke={PAL.blue} strokeWidth={0} dot={{ r: 3.5, fill: '#fff', stroke: PAL.blue, strokeWidth: 2 }} activeDot={false} isAnimationActive={false} legendType="none" />
                 </ComposedChart>

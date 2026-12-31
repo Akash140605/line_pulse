@@ -25,7 +25,7 @@ export function costDay(p, d) {
   const c = p.rt; return { p: pay, paid: pay, ot, w: c && n(c.wDiv) ? (n(c.wage) / n(c.wDiv)) * pay : 0, o: c && n(c.otDiv) ? (n(c.otRate) / n(c.otDiv) / 8) * ot * (n(c.otX) || 1) : 0 };
 }
 /** the people of a department row (attVsBudget row of placed people) */
-export const peopleOfRow = (row, persons) => { const ids = new Set((row.depts || []).map((d) => `@${d.id}`)); return (persons || []).filter((p) => ids.has(p.d)); };
+export const peopleOfRow = (row, persons) => { if (row.unplaced) return (persons || []).filter((p) => String(p.d || '').replace('@', '') === ''); const ids = new Set((row.depts || []).map((d) => `@${d.id}`)); return (persons || []).filter((p) => ids.has(p.d)); };
 
 /** → { bud, act, v, reasons: [{ k, rs, wage|ot }], days: [{ date, work, bud, act, v, cum, p, paid, ot, w, o, half }], people: [{ p, days, ot, sunOt, w, o, rs }], q: { … figures of the text } } */
 export function whyOf(depts, persons, workDays, dates) {

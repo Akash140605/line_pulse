@@ -5,6 +5,7 @@ import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
 import { isPerfLoss, oleRange, oleSum, hm, okFrom, watchFrom, oleConfig, pctShort } from '../utils/ole';
 import { LINE_COLOR, nf, dmy, p2, useOleLines, useOleData, groupNameOf, plantsText } from '../components/OleParts';
+import { deptOfRow, addDept } from '../utils/deptRules';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { takeOleDrill } from '../utils/drillLink';
 import HeaderBar, { useHeaderSlot } from '../components/HeaderBar';
@@ -19,9 +20,15 @@ import { useLastScans } from '../hooks/useLastScans';
 const card = 'rounded-md border border-slate-300 bg-white shadow-sm';
 const FACTORS = {
   A: { name: 'Availability', loss: 'Idle time', unit: 'min', of: (t) => t.lossMin || 0 },
-  P: { name: 'Performance', loss: 'Performance loss', unit: 'min', of: (t) => t.speedMin || 0 },
-  Q: { name: 'Quality', loss: 'Rejected', unit: 'qty', of: (t) => t.rejects || 0 },
+  // 31-12-2026: the minutes of the hours that ran below the standard, added up — a day faster than its standard showed 0.00 h over reasons of
+  // 0.15 h (fast hours covered the slow ones); the rows below, the card and the reasons now add up to one number
+  P: { name: 'Performance', loss: 'Slow running', unit: 'min', of: (t) => t.slowMin ?? t.speedMin ?? 0 },
+  // 31-12-2026: the pieces Quality % loses — the rework too, as it counts them (was "Rejected: 0 qty" beside 97.6 %)
+  Q: { name: 'Quality', loss: 'Rework / rejected', unit: 'qty', of: (t) => badOf(t) },
 };
+const badOf = (t) => (t.rejects || 0) + (oleConfig().qMode === 'rejRework' ? t.rework || 0 : 0);
+/** a scope's total with the slow minutes of its hours */
+const sumRows = (rows) => ({ ...oleSum(rows), slowMin: rows.reduce((a, r) => a + (r.speedMin || 0), 0) });
 const pc = (v) => pctShort(v);   // 26-12-2026: the shared short % (never 100 below 1)
 const tone = (v) => (v == null ? 'text-slate-400' : v >= okFrom() ? 'text-emerald-700' : v >= watchFrom() ? 'text-amber-700' : 'text-red-700');
 const bar = (v) => (v == null ? '#CBD5E1' : v >= okFrom() ? '#059669' : v >= watchFrom() ? '#D97706' : '#DC2626');
@@ -30,19 +37,19 @@ const lossTxt = (f, v) => (FACTORS[f].unit === 'min' ? hm(Math.max(0, v)) : `${n
 /** reasons of the chosen factor in some hour rows: A = idle rows (no model), P = model rows + not written, Q = defects */
 function reasonsOf(f, rows) {
   const m = new Map();
-  const add = (k, dept, v) => { if (!(v > 0)) return; const o = m.get(k) || { k, dept, v: 0, n: 0 }; o.v += v; o.n += 1; m.set(k, o); };
+  const add = (k, x, v) => { if (!(v > 0)) return; const o = m.get(k) || { k, dept: '', v: 0, n: 0 }; o.v += v; o.n += 1; if (x) addDept(o, deptOfRow(x, f === 'Q' ? 'rework' : 'loss'), v); m.set(k, o); };
   let written = 0, speed = 0;
   for (const r of rows) {
     const e = r.e || {};
     if (f === 'A') {
-      for (const x of e.stops || []) if (!isPerfLoss(x, true)) add(x.reason || 'Not given', x.dept, x.min);
-      for (const x of e.losses || []) if (!isPerfLoss(x)) add(x.reason || 'Not given', x.dept, x.min);
-      if (r.idleAuto > 0) add('No scans, nothing written', '', r.idleAuto);
+      for (const x of e.stops || []) if (!isPerfLoss(x, true)) add(x.reason || 'Not given', x, x.min);
+      for (const x of e.losses || []) if (!isPerfLoss(x)) add(x.reason || 'Not given', x, x.min);
+      if (r.idleAuto > 0) add('No scans, nothing written', null, r.idleAuto);
     } else if (f === 'P') {
-      for (const x of [...(e.stops || []).filter((y) => isPerfLoss(y, true)), ...(e.losses || []).filter((y) => isPerfLoss(y))]) { add(x.reason || 'Not given', x.dept, x.min); written += x.min; }
+      for (const x of [...(e.stops || []).filter((y) => isPerfLoss(y, true)), ...(e.losses || []).filter((y) => isPerfLoss(y))]) { add(x.reason || 'Not given', x, x.min); written += x.min; }
       speed += r.speedMin || 0;
     } else {
-      for (const x of e.rejects || []) add(`${x.reason || 'Not given'}${x.station ? ` · ${x.station}` : ''}`, x.dept, x.qty);
+      for (const x of [...(e.rejects || []), ...(oleConfig().qMode === 'rejRework' ? e.rework || [] : [])]) add(`${x.reason || 'Not given'}${x.station ? ` · ${x.station}` : ''}`, x, x.qty);
     }
   }
   const out = [...m.values()].sort((a, b) => b.v - a.v);
@@ -94,20 +101,20 @@ export default function OleDrillPage() {
   const rowsOf = (line, date, hour) => (R?.days || []).filter((d) => !date || d.date === date).flatMap((d) => (line ? [line] : ALL)
     .flatMap((l) => (d.byLine[l]?.rows || []).filter((r) => !r.future && (hour == null || r.hour === hour)).map((r) => ({ ...r, line: l, date: d.date }))));
   const scopeRows = useMemo(() => rowsOf(path.line, path.date, path.hour), [R, path.line, path.date, path.hour]); // eslint-disable-line react-hooks/exhaustive-deps
-  const T = useMemo(() => oleSum(scopeRows), [scopeRows]);
+  const T = useMemo(() => sumRows(scopeRows), [scopeRows]);
 
   // the list of the level below: lines → days → hours → models
   const level = !path.line ? 'line' : !path.date ? 'day' : path.hour == null ? 'hour' : !path.model ? 'model' : 'entry';
   const items = useMemo(() => {
     if (!R) return [];
-    if (level === 'line') return ALL.map((l) => { const t = oleSum(rowsOf(l)); return { key: l, label: `Line ${l}`, t, color: LINE_COLOR[l], go: () => set({ line: l }) }; });
-    if (level === 'day') return R.days.map((d) => { const t = oleSum(rowsOf(path.line, d.date)); return { key: d.date, label: dmy(d.date), t, go: () => set({ date: d.date }) }; }).filter((x) => x.t.totalMin > 0 || x.t.qty > 0);
+    if (level === 'line') return ALL.map((l) => { const t = sumRows(rowsOf(l)); return { key: l, label: `Line ${l}`, t, color: LINE_COLOR[l], go: () => set({ line: l }) }; });
+    if (level === 'day') return R.days.map((d) => { const t = sumRows(rowsOf(path.line, d.date)); return { key: d.date, label: dmy(d.date), t, go: () => set({ date: d.date }) }; }).filter((x) => x.t.totalMin > 0 || x.t.qty > 0);
     if (level === 'hour') return rowsOf(path.line, path.date).map((r) => ({ key: r.hour, label: `${p2(r.hour)}:00–${p2(r.hour + 1)}:00`, t: r, go: () => set({ hour: r.hour }) }));
     if (level === 'model') {
       const r = scopeRows[0]; if (!r) return [];
       return (r.models || []).map((m) => {
         const loss = (r.e?.losses || []).filter((x) => x.model === m.model).reduce((a, x) => a + x.min, 0);
-        const rej = (r.e?.rejects || []).filter((x) => x.model === m.model).reduce((a, x) => a + x.qty, 0);
+        const rej = [...(r.e?.rejects || []), ...(oleConfig().qMode === 'rejRework' ? r.e?.rework || [] : [])].filter((x) => x.model === m.model).reduce((a, x) => a + x.qty, 0);
         return { key: m.model, label: m.model, qty: Number(m.quantity) || 0, std: m.std, loss, rej, go: () => set({ model: m.model }) };
       }).sort((a, b) => b.qty - a.qty);
     }
@@ -116,7 +123,7 @@ export default function OleDrillPage() {
   // worst first for the chosen factor (a line / day / hour without a value goes last)
   const sorted = level === 'model' ? items : [...items].sort((a, b) => (a.t[f] ?? 9) - (b.t[f] ?? 9));
   const reasons = useMemo(() => {
-    const rs = path.model ? scopeRows.map((r) => ({ ...r, e: { ...r.e, stops: [], losses: (r.e?.losses || []).filter((x) => x.model === path.model), rejects: (r.e?.rejects || []).filter((x) => x.model === path.model) }, speedMin: 0, idleAuto: 0 })) : scopeRows;
+    const rs = path.model ? scopeRows.map((r) => ({ ...r, e: { ...r.e, stops: [], losses: (r.e?.losses || []).filter((x) => x.model === path.model), rejects: (r.e?.rejects || []).filter((x) => x.model === path.model), rework: (r.e?.rework || []).filter((x) => x.model === path.model) }, speedMin: 0, idleAuto: 0 })) : scopeRows;
     return reasonsOf(f, rs);
   }, [f, scopeRows, path.model]);
   const entriesOfModel = path.model && scopeRows[0] ? [
@@ -173,7 +180,7 @@ export default function OleDrillPage() {
                     <table className="w-full text-fs-14" aria-label={`${levelName} table`}>
                       <thead>
                         <tr className="bg-[#e3ecf8] text-left text-fs-12 text-dixon-navy">
-                          {(level === 'model' ? ['Model', 'Qty', 'Std cycle', 'Loss written', 'Rejected', ''] : [level === 'line' ? 'Line' : level === 'day' ? 'Day' : 'Hour', F.name, F.loss, 'A', 'P', 'Q', 'OLE', 'Qty', ''])
+                          {(level === 'model' ? ['Model', 'Qty', 'Std cycle', 'Loss written', 'Rework / rejected', ''] : [level === 'line' ? 'Line' : level === 'day' ? 'Day' : 'Hour', F.name, F.loss, 'A', 'P', 'Q', 'OLE', 'Qty', ''])
                             .map((h, i) => <th key={h + i} className={`whitespace-nowrap border-b border-slate-300 px-3 py-2 font-extrabold ${i ? 'text-right' : ''}`}>{h}</th>)}
                         </tr>
                       </thead>
@@ -222,7 +229,7 @@ export default function OleDrillPage() {
             <section className={`${card} min-w-0 overflow-hidden`} aria-label={`${F.loss} reasons`}>
               <div className="flex items-baseline justify-between gap-2 border-b border-slate-200 px-4 py-2">
                 <h3 className="text-fs-16 font-extrabold text-dixon-navy">{F.loss} · reasons</h3>
-                <span className="font-mono text-fs-14 font-bold text-slate-900">{lossTxt(f, path.model ? reasons.reduce((a, r) => a + r.v, 0) : F.of(T))}</span>
+                <span className="font-mono text-fs-14 font-bold text-slate-900">{lossTxt(f, path.model || f === 'P' ? reasons.reduce((a, r) => a + r.v, 0) : F.of(T))}</span>
               </div>
               {!reasons.length ? <p className="px-4 py-6 text-center text-fs-14 text-slate-500">No {F.loss.toLowerCase()} here.</p> : (
                 <ul className="divide-y divide-slate-100 px-4 py-1">

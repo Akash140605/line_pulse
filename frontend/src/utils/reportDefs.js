@@ -6,6 +6,7 @@
 import { api } from '../api';
 import { issuesOf, rcaStatus, needsRca } from './ole';
 import { KPI_LINES } from './kpiStages';
+import { lineVals } from './kpiReport';
 import { colName } from './xlsxWriter';
 import { hourSpanLabel } from './shift';
 import { dprRows, custRows } from './prodReports';
@@ -41,10 +42,10 @@ export const REPORTS = [
     id: 'kpi', name: 'SAWM KPI report', src: 'ole', kpi: true,
     about: 'The plant\'s SAWM KPI Excel in its own design: Summary, FTY & RTY and one sheet per day (model-wise plan, actual, UPH, UPPH, RTY, loss reason). OS&D, BOM, OT, WO, TRC, WIP and dismantle come from the KPI entry page; PKG and SMT stay blank.',
     cols: [['date', 'Date', 12, 'text', (r) => dmy(r.date)], ['fa', 'Line No.', 9, 'text'], ['sap', 'SAP Location', 11, 'int'], ['plan', 'Plan', 9, 'int'], ['qty', 'Actual', 9, 'int'],
-      ['uphT', 'UPH target', 10, 'dec1'], ['uphA', 'UPH actual', 10, 'dec1'], ['upphT', 'UPPH target', 11, 'dec1'], ['upphA', 'UPPH actual', 11, 'dec1'], ['rty', 'RTY %', 8, 'dec1'], ['osd', 'OS&D ₹', 11, 'dec1'], ['otPlan', 'OT planned', 10, 'dec1'], ['otUnplan', 'OT unplanned', 11, 'dec1'], ['wo7', '>7 days WO', 10, 'int'], ['trc3', 'TRC >3 days ₹', 12, 'dec1'], ['wip7', 'WIP >7 days ₹', 12, 'dec1'], ['dismantle', 'Dismantle', 9, 'int'], ['reasons', 'Loss reason', 40, 'text']],
+      ['uphT', 'UPH target', 10, 'dec1'], ['uphA', 'UPH actual', 10, 'dec1'], ['upphT', 'UPPH target', 11, 'dec2'], ['upphA', 'UPPH actual', 11, 'dec2'], ['rty', 'RTY %', 8, 'dec2'], ['osd', 'OS&D ₹', 11, 'dec1'], ['otPlan', 'OT planned', 10, 'dec1'], ['otUnplan', 'OT unplanned', 11, 'dec1'], ['wo7', '>7 days WO', 10, 'int'], ['trc3', 'TRC >3 days ₹', 12, 'dec1'], ['wip7', 'WIP >7 days ₹', 12, 'dec1'], ['dismantle', 'Dismantle', 9, 'int'], ['reasons', 'Loss reason', 40, 'text']],
     rows: ({ K }) => (K || []).flatMap((d) => KPI_LINES.filter((k) => d.lines[k.line] || d.kpi?.[k.line]).map((k) => {
       const x = d.lines[k.line] || { qty: 0, plan: null, hours: 0, mp: null, rty: null, reasons: '' }; const e = d.kpi?.[k.line] || {};
-      const uphT = x.plan && x.hours > 0 ? x.plan / x.hours : null, uphA = (x.spanH > 0 ? x.spanH : x.hours) > 0 ? (x.qtyIn ?? x.qty) / (x.spanH > 0 ? x.spanH : x.hours) : null;   // 10-12-2026: first → last scan
+      const { uphT, uphA } = lineVals(x);   // 31-12-2026: the same numbers as the Excel and the KPI dashboard (one UPH rule)
       const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
       return { date: d.date, fa: k.fa, sap: k.sap, plan: x.plan == null ? null : Math.round(x.plan), qty: x.qty, uphT: r1(uphT), uphA: r1(uphA), upphT: r2(uphT && x.mp ? uphT / x.mp : null), upphA: r2(uphA && x.mp ? uphA / x.mp : null), rty: x.rty == null ? null : r2(x.rty * 100), osd: e.osd ?? null, otPlan: e.otPlan ?? null, otUnplan: e.otUnplan ?? null, wo7: e.wo7 ?? null, trc3: e.trc3 ?? null, wip7: e.wip7 ?? null, dismantle: e.dismantle ?? null, reasons: x.reasons };
     })),

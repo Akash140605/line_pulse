@@ -1,4 +1,6 @@
+import { thinLabel } from '../utils/thinLabel';
 import React, { useMemo, useRef, useState } from 'react';
+import { pctTicks } from '../utils/axisTicks';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, Cell, ReferenceLine, ComposedChart, Line } from 'recharts';
 import { FileSpreadsheet } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
@@ -239,12 +241,12 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                       onClick={(e) => { const d0 = e?.activePayload?.[0]?.payload?.date; if (d0 && !oneDay) openDay(d0); }} style={{ cursor: 'pointer' }}>
                       <CartesianGrid stroke={GRID} vertical={false} />
                       <XAxis dataKey="day" tick={tick()} />
-                      <YAxis tick={tick()} width={44} unit="%" domain={[0, (max) => Math.max(100, Math.ceil(max / 10) * 10)]} />
+                      <YAxis tick={tick()} width={48} unit="%" {...pctTicks(X.days.map((d) => (v(d) == null ? 0 : v(d) * 100)))} />
                       <Tooltip formatter={(x) => [`${x}%`, name]} labelFormatter={(_, p) => (p?.[0] ? dmy(p[0].payload.date) : '')} />
                       <ReferenceLine y={ok * 100} stroke="#16A34A" strokeDasharray="5 4" label={{ value: `target ${(ok * 100).toFixed(0)}%`, position: 'insideTopRight', fill: '#166534', fontSize: fs(11) }} />
                       <Bar dataKey="v" maxBarSize={36} radius={[4, 4, 0, 0]} isAnimationActive={false}>
                         {X.days.map((d) => <Cell key={d.date} fill={fill(v(d))} />)}
-                        <LabelList dataKey="v" position="top" style={{ fontSize: fs(11), fill: '#334155', fontWeight: 700 }} formatter={(x) => (x == null ? '' : Math.round(x))} />
+                        <LabelList dataKey="v" content={thinLabel({ size: fs(11), fmt: (x) => Math.round(x) })} />
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
@@ -268,7 +270,7 @@ export default function FactorDashboardPage({ factor = 'A' }) {
                           <td className={`${td} text-right font-mono`}>{hh(r.run)}</td>
                           <td className={`${td} text-right font-mono font-bold ${r.idle > 0 ? 'text-red-700' : 'text-slate-500'}`}><DataBar frac={r.idle / Math.max(1e-9, ...X.lines.map((x) => x.idle || 0))} color="#F87171">{hm2(r.idle)}</DataBar></td>
                           <td className={`${td} text-right font-mono font-extrabold ${tone(r.A)}`}><DataBar frac={r.A || 0} color={fill(r.A)}>{pct(r.A)}</DataBar></td>
-                          <td className={`${td} font-semibold`}>{r.topReason || '—'}</td>
+                          <td className={`${td} font-semibold`} style={{ minWidth: 96 }} title={r.topReason || undefined}><span className="lp-clamp2">{r.topReason || '—'}</span></td>
                           <td className={td}>{r.topDept && r.topDept !== 'Not set' ? r.topDept : '—'}</td>
                         </tr>
                       ))}

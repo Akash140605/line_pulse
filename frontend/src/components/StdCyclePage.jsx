@@ -1,3 +1,4 @@
+import { dayAxis } from '../utils/dayAxis';
 import { ddt } from '../utils/fmt';
 import { fs } from '../theme';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -30,7 +31,7 @@ const CSS = `
 `;
 
 const f1 = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
-const int = (v) => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString());
+const int = (v) => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString('en-IN'));
 const shortDate = (s) => { const d = new Date(`${s}T00:00:00`); return isNaN(d) ? s : ddt(String(s).slice(0, 10)); };
 
 function readKg() { try { return JSON.parse(localStorage.getItem(LS_KG) || '{}'); } catch { return {}; } }
@@ -306,7 +307,7 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={A.daily.map((r) => ({ d: shortDate(r.date), mean: Number(r.mean.toFixed(2)), n: r.n }))} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                      <XAxis dataKey="d" tick={{ fontSize: fs(11), fill: '#334155', fontWeight: 600 }} interval="preserveStartEnd" />
+                      <XAxis dataKey="d" tick={{ fontSize: fs(11), fill: '#334155', fontWeight: 600 }} interval="preserveStartEnd" {...dayAxis(A.daily.map((r) => shortDate(r.date)))} />
                       <YAxis tick={{ fontSize: fs(11), fill: '#334155' }} unit=" s" width={48} />
                       <Tooltip formatter={(v, n, p) => [`${ct1(v)} s (${p.payload.n} cycles)`, 'Daily mean']} />
                       {A.mean != null && <ReferenceLine y={A.mean} stroke="#0F766E" strokeDasharray="6 4" strokeWidth={2} label={{ value: `Standard ${A.mean.toFixed(2)} s`, position: 'insideTopRight', fill: '#0F766E', fontSize: fs(12), fontWeight: 700 }} />}

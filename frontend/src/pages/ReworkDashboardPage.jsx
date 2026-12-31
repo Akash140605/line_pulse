@@ -1,3 +1,5 @@
+import { dayAxis } from '../utils/dayAxis';
+import { thinLabel } from '../utils/thinLabel';
 import React, { useMemo, useRef, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, Cell } from 'recharts';
 import { FileSpreadsheet, Download } from 'lucide-react';
@@ -101,7 +103,7 @@ export default function ReworkDashboardPage() {
   const hours = (S?.hours || []).map((h) => ({ k: hourCol(h), n: rows.reduce((a, r) => a + (r.hours[h] || 0), 0) }));
   // 26-11-2026: every date of the period (up to today), a day with nothing shows 0 — a click on a day filters to it
   const dayN = new Map(groupRows(rows, 'date').map((d) => [d.key, d.total]));
-  const days = datesBetween(range.start, range.end < today ? range.end : today).map((d) => ({ date: d, k: d.slice(8), title: dmy(d), n: dayN.get(d) || 0 }));
+  const days = datesBetween(range.start, range.end < today ? range.end : today).map((d) => ({ date: d, k: dmy(d), title: dmy(d), n: dayN.get(d) || 0 }));
   const setP = (field) => (key) => setPick((p) => (p && p.field === field && p.key === key ? null : { field, key }));
   const act = (field) => (pick?.field === field ? pick.key : null);
   const bodyRef = useRef(null);
@@ -164,7 +166,7 @@ export default function ReworkDashboardPage() {
                     <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} angle={hours.length > 12 ? -35 : 0} textAnchor={hours.length > 12 ? 'end' : 'middle'} height={hours.length > 12 ? 44 : 24} />
                     <YAxis tick={tick()} tickLine={false} axisLine={false} width={34} allowDecimals={false} />
                     <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} formatter={(v) => [nf(v), 'Qty']} />
-                    <Bar dataKey="n" fill={NAVY} radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false}><LabelList dataKey="n" position="top" style={{ fontSize: fs(11), fill: '#334155', fontWeight: 700 }} formatter={(v) => (v ? v : '')} /></Bar>
+                    <Bar dataKey="n" fill={NAVY} radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false}><LabelList dataKey="n" content={thinLabel({ size: fs(11) })} /></Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -177,12 +179,12 @@ export default function ReworkDashboardPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={days} margin={{ top: 18, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%" onClick={(e) => { const d = e?.activePayload?.[0]?.payload?.date; if (d) setP('date')(d); }} style={{ cursor: 'pointer' }}>
                       <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
-                      <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} />
+                      <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} {...dayAxis(days.map((d) => d.k))} />
                       <YAxis tick={tick()} tickLine={false} axisLine={false} width={34} allowDecimals={false} />
                       <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} labelFormatter={(_, p) => p?.[0]?.payload?.title || ''} formatter={(v) => [nf(v), 'Qty']} />
                       <Bar dataKey="n" fill="#5B8DC9" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
                         {days.map((d) => <Cell key={d.date} fill={act('date') === d.date ? '#1F3864' : '#5B8DC9'} />)}
-                        <LabelList dataKey="n" position="top" style={{ fontSize: fs(10.5), fill: '#334155', fontWeight: 700 }} formatter={(v) => (v ? v : '')} />
+                        <LabelList dataKey="n" content={thinLabel({ size: fs(11) })} />
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>

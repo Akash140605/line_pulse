@@ -13,6 +13,7 @@
  *
  * Pure functions: data in, rows / xlsx sheets (utils/xlsxWriter buildXlsx) out.
  */
+import { companyName } from './company';
 import { colName } from './xlsxWriter';
 
 const dmy = (d) => `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}`;
@@ -25,7 +26,7 @@ export function daysOf(from, to) {
   return out;
 }
 const tidy = (s) => String(s ?? '').trim();
-const coName = (s) => tidy(s).replace(/\s+/g, ' ').toUpperCase() || 'NOT SET';
+const coName = (s) => companyName(s) || 'NOT SET';   // 31-12-2026: one spelling per company
 
 // ── 1. daily production report ─────────────────────────────────────────────────
 

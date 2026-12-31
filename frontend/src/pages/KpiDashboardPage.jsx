@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLastScans } from '../hooks/useLastScans';
-import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell, LabelList } from 'recharts';
 import { TARGET_GREY, achColor, achLegend } from '../utils/achieve';
 import { FileSpreadsheet, Download, Users } from 'lucide-react';
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
@@ -17,7 +17,9 @@ import { nf, dmy, useOleData, useOleLines, groupNameOf } from '../components/Ole
 import { kpiDays, buildKpiXlsx, kpiFileName, KPI_LINES } from '../utils/kpiReport';
 import { downloadXlsx } from '../utils/xlsxWriter';
 import { exportPanel } from '../utils/domExcel';
-import { kpiAgg, kpiEntryAgg, kpiSummaryDays, manpowerDays, KPI_RTY_TARGET } from '../utils/kpiDash';
+import { kpiAgg, kpiEntryAgg, kpiSummaryDays, manpowerDays, otFromScans, KPI_RTY_TARGET } from '../utils/kpiDash';
+import useUiSettings from '../hooks/useUiSettings';
+import { niceTicks } from '../utils/axisTicks';
 import { fs } from '../theme';
 import { KpiSummarySheet, KpiDaySheet, KpiFtySheet } from '../components/KpiSheets';
 
@@ -48,12 +50,12 @@ function Title({ children, right = null }) {
 }
 
 /** One KPI box: actual big, target under it, a bar of actual ÷ target. */
-function Tile({ name, actual, target = null, fmt = d1, unit = '', sub = null, testid }) {
+function Tile({ name, actual, target = null, fmt = d1, unit = '', sub = null, note = null, none = false, testid }) {
   const r = actual != null && target ? Math.max(0, Math.min(1.2, actual / target)) : null;
   return (
     <div className="lp-tile min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm" data-testid={testid}>
       <div className="text-fs-13 font-bold text-slate-600">{name}</div>
-      <div className={`mt-1 whitespace-nowrap font-mono text-fs-28 font-extrabold leading-none tabular-nums ${tone(actual, target)}`}>{fmt(actual)}{unit && <span className="ml-1 text-fs-13 font-semibold text-slate-500">{unit}</span>}</div>
+      <div className={`mt-1 whitespace-nowrap font-mono text-fs-28 font-extrabold leading-none tabular-nums ${tone(actual, target)}`}>{fmt(actual)}{(none || unit) && <span className="ml-1 text-fs-13 font-semibold text-slate-500">{none ? 'not entered' : unit}</span>}</div>
       {target != null && (
         <>
           <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${((r ?? 0) / 1.2) * 100}%`, background: actual >= target ? '#059669' : '#DC2626' }} /><i className="absolute inset-y-0 w-0.5 bg-slate-900" style={{ left: `${(1 / 1.2) * 100}%` }} /></div>
@@ -61,6 +63,8 @@ function Tile({ name, actual, target = null, fmt = d1, unit = '', sub = null, te
         </>
       )}
       {sub && <div className="mt-1 text-fs-12 leading-snug text-slate-600">{sub}</div>}
+      {/* 31-12-2026: what the reader must know to read the number (an entry that is missing, an estimate) — always shown */}
+      {note && <p className="mt-1.5 text-fs-12 font-bold leading-snug text-amber-700">{note}</p>}
     </div>
   );
 }
@@ -83,6 +87,7 @@ export default function KpiDashboardPage() {
   const [sel, setSel] = useSharedState('line', 'all', (v) => v === 'all' || ALL.includes(v));   // 01-12-2026: the same line on every page
   // 25-11-2026: the SAWM KPI report's sheets as screens — Dashboard / Summary / Day / FPY & RTY
   const [view, setView] = useState('dash');
+  const { ui } = useUiSettings();
   const IDS = sel === 'all' ? ALL : [sel];
   const settings = useAllLineSettings(ALL);
   const D = useOleData({ start: range.start, end: range.end, ids: ALL });
@@ -110,12 +115,19 @@ export default function KpiDashboardPage() {
   const S = useMemo(() => kpiSummaryDays(K, IDS), [K, IDS.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const std = { ...Object.fromEntries(IDS.map((l) => [l, stdMpOf(null, l)])), ...(oleConfig().stdMp || {}) };   // 09-12-2026: the plant's standard manpower unless Setup → OLE formulas has one
   const MP = useMemo(() => manpowerDays(R?.days, setups, IDS, std), [R, setups, IDS.join(), JSON.stringify(std)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const trend = S.map((d) => ({ k: d.date.slice(8), title: dmy(d.date), plan: d.total.plan ? Math.round(d.total.plan) : null, actual: d.total.qty || null, upphT: d.total.upphT, upphA: d.total.upphA, uphT: d.total.uphT, uphA: d.total.uphA }));
   const bodyRef = useRef(null);
   const oneDay = range.start === range.end;
+  // 31-12-2026: one day (all lines) → a bar per line; one lone bar / dot of the day said nothing. Several days: day by day.
+  const byLine = oneDay && IDS.length > 1;
+  const pt = (k, title, a) => ({ k, title, plan: a.plan ? Math.round(a.plan) : null, actual: a.qty || null, upphT: a.upphT, upphA: a.upphA, uphT: a.uphT, uphA: a.uphA });
+  const trend = byLine ? perLine.filter((x) => x.a.qty > 0 || x.a.plan).map(({ l, a }) => pt(`Line ${l}`, `Line ${l}`, a)) : S.map((d) => pt(d.date.slice(8), dmy(d.date), d.total));
+  const upphAx = niceTicks(Math.max(0.5, ...trend.flatMap((x) => [x.upphT || 0, x.upphA || 0])), 4), barText = { fontSize: fs(12), fontWeight: 700, fill: '#0F172A' };
   const periodText = oneDay ? `${range.start === today ? 'Today' : 'Day'} · ${dmy(range.start)}` : `${dmy(range.start)} – ${dmy(range.end)}`;
   const group = sel === 'all' ? groupNameOf(ALL) : `Line ${sel}`;
-  const ot = (E.otPlan || 0) + (E.otUnplan || 0);
+  const ot = (E.otPlan || 0) + (E.otUnplan || 0), otEntered = E.otPlan != null || E.otUnplan != null;
+  // 31-12-2026: no OT in the KPI entry → the OT of the OT page (last scan × the shift rules), marked — the box stood on "—" while the OT page had the hours
+  const otS = useMemo(() => otFromScans(R?.days, setups, IDS, std, ui?.hpr?.otFrom || '18:00'), [R, setups, IDS.join(), JSON.stringify(std), ui?.hpr?.otFrom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mpMiss = MP.last?.missing || [];
 
   if (!ALL.length) return <div className={`${card} text-fs-14 font-semibold text-slate-600`}>This login has no line.</div>;
   return (
@@ -147,29 +159,32 @@ export default function KpiDashboardPage() {
             <Tile testid="kpi-uph" name="UPH" actual={T.uphA} target={T.uphT} sub="qty per hour" />
             <Tile testid="kpi-upph" name="UPPH" actual={T.upphA} target={T.upphT} fmt={d2} sub={T.manHours ? `qty per man-hour · ${nf(T.manHours)} man-hr` : 'needs the manpower of the morning entry'} />
             <Tile testid="kpi-rty" name="RTY" actual={T.rty} target={KPI_RTY_TARGET} fmt={(v) => (v == null ? '—' : `${v.toFixed(2)}%`)} sub="average of the line-days" />
-            <Tile testid="kpi-mp" name="Manpower" actual={MP.last?.total ?? null} fmt={nf} unit="persons" sub={<>{MP.last ? `at open, ${dmy(MP.last.date)}` : 'No morning entry'}{MP.stdTot ? <> · std <b className="font-mono">{nf(MP.stdTot)}</b></> : null}{MP.avg ? <> · avg <b className="font-mono">{nf(MP.avg)}</b></> : null}</>} />
-            <Tile testid="kpi-ot" name="Actual OT" actual={E.otPlan == null && E.otUnplan == null ? null : ot} fmt={(v) => (v == null ? '—' : v.toLocaleString('en-IN', { maximumFractionDigits: 1 }))} unit="man-hr" sub={E.otPlan == null && E.otUnplan == null ? 'KPI entry not filled' : <>Planned <b className="font-mono">{d1(E.otPlan ?? 0)}</b> · Unplanned <b className="font-mono">{d1(E.otUnplan ?? 0)}</b></>} />
+            {/* 31-12-2026: several days → the average people a day (the last day's total stood here: 204 of 398 while two lines were not entered) */}
+            <Tile testid="kpi-mp" name={oneDay ? 'Manpower' : 'Avg manpower'} actual={oneDay ? MP.last?.total ?? null : MP.avg} fmt={nf} unit="persons" note={!MP.last ? 'No Morning entry' : oneDay && mpMiss.length ? `Line ${mpMiss.join(', ')}: no Morning entry` : null} />
+            <Tile testid="kpi-ot" name="Actual OT" actual={otEntered ? ot : otS.total} fmt={(v) => (v == null ? '—' : v.toLocaleString('en-IN', { maximumFractionDigits: 1 }))} unit="man-hr" sub={otEntered ? <>Planned <b className="font-mono">{d1(E.otPlan ?? 0)}</b> · Unplanned <b className="font-mono">{d1(E.otUnplan ?? 0)}</b></> : null} note={!otEntered && otS.total != null ? 'from the last scans' : null} />
           </section>
           <section className="lp-kpis grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="Stock and OS&D">
-            <Tile testid="kpi-osd" name="OS&D (period)" actual={E.osd} fmt={money} sub="sum of the KPI entries" />
-            <Tile testid="kpi-wo" name=">7 days WO" actual={E.wo7?.value ?? null} fmt={nf} unit="bal qty" sub={E.wo7 ? `as on ${dmy(E.wo7.date)}` : 'KPI entry not filled'} />
-            <Tile testid="kpi-trc" name="TRC lying >3 days" actual={E.trc3?.value ?? null} fmt={money} sub={E.trc3 ? `as on ${dmy(E.trc3.date)}` : 'KPI entry not filled'} />
-            <Tile testid="kpi-wip" name="WIP lying >7 days" actual={E.wip7?.value ?? null} fmt={money} sub={E.wip7 ? `as on ${dmy(E.wip7.date)}` : 'KPI entry not filled'} />
+            <Tile testid="kpi-osd" name="OS&D (period)" actual={E.osd} fmt={money} sub="sum of the KPI entries" none={E.osd == null} />
+            <Tile testid="kpi-wo" name=">7 days WO" actual={E.wo7?.value ?? null} fmt={nf} unit="bal qty" none={!E.wo7} />
+            <Tile testid="kpi-trc" name="TRC lying >3 days" actual={E.trc3?.value ?? null} fmt={money} none={!E.trc3} />
+            <Tile testid="kpi-wip" name="WIP lying >7 days" actual={E.wip7?.value ?? null} fmt={money} none={!E.wip7} />
           </section>
 
           {/* manpower line by line (morning entry) */}
           <section className={card} aria-label="Manpower">
             <Title right="Morning entry: manpower at open / close · std = Setup → OLE formulas">
-              <span className="inline-flex items-center gap-1.5"><Users size={16} />Manpower — line wise</span>
+              <span className="inline-flex items-center gap-1.5"><Users size={16} />Manpower — line wise{MP.last ? ` · ${dmy(MP.last.date)}` : ''}</span>
             </Title>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
               {IDS.map((l) => {
                 const x = MP.last?.lines?.[l] || {}; const a = perLine.find((p) => p.l === l)?.a || {};
                 const gap = x.open != null && x.std ? x.open - x.std : null;
+                const none = x.open == null && MP.last ? (mpMiss.includes(l) ? 'No Morning entry' : MP.last.date === today ? 'No scan yet' : 'Line did not run') : null;
                 return (
                   <div key={l} className="rounded-lg border border-slate-200 p-3" data-testid={`mp-line-${l}`}>
                     <div className="flex items-baseline justify-between gap-2"><b className="text-fs-14 text-slate-900">{faOf(l).fa} · Line {l}</b><span className="text-fs-12 text-slate-500">{faOf(l).label}</span></div>
                     <div className="mt-1 flex items-end gap-2"><span className="font-mono text-fs-34 font-extrabold leading-none text-dixon-navy">{x.open ?? '—'}</span><span className="pb-1 text-fs-13 font-semibold text-slate-600">at open{x.std ? <> / std <b className="font-mono">{x.std}</b></> : ''}</span></div>
+                    {none && <div className={`mt-0.5 text-fs-12 font-bold ${mpMiss.includes(l) ? 'text-amber-700' : 'text-slate-500'}`}>{none}</div>}
                     {gap != null && gap !== 0 && <div className={`mt-0.5 text-fs-12 font-bold ${gap < 0 ? 'text-red-700' : 'text-amber-700'}`}>{gap < 0 ? `${-gap} short of std` : `${gap} over std`}</div>}
                     <dl className="mt-2 grid grid-cols-3 gap-1 text-fs-12">
                       <div><dt className="text-slate-500">At close</dt><dd className="font-mono font-bold text-slate-900">{x.close ?? '—'}</dd></div>
@@ -252,15 +267,18 @@ export default function KpiDashboardPage() {
                 <Title right={group}>Production — plan vs actual</Title>
                 <div className="h-[240px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={trend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%" barGap={2}>
+                    <BarChart data={trend} margin={{ top: byLine ? 20 : 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%" barGap={2}>
                       <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                       <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
                       <YAxis tick={tick()} tickLine={false} axisLine={false} width={48} />
                       <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} content={<Tip rows={(r) => [['Plan', nf(r.plan)], ['Actual', nf(r.actual)], ['Achieved', r.plan ? `${((r.actual / r.plan) * 100).toFixed(1)}%` : '—']]} />} />
                       <Legend wrapperStyle={{ fontSize: fs(12) }} payload={achLegend('Plan')} />
-                      <Bar dataKey="plan" name="Plan" fill={TARGET_GREY} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
-                      <Bar dataKey="actual" name="Actual" fill={C_ACT} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false}>
+                      <Bar dataKey="plan" name="Plan" fill={TARGET_GREY} radius={[4, 4, 0, 0]} maxBarSize={byLine ? 56 : 22} isAnimationActive={false}>
+                        {byLine && <LabelList dataKey="plan" position="top" formatter={(v) => (v == null ? '' : nf(v))} style={barText} />}
+                      </Bar>
+                      <Bar dataKey="actual" name="Actual" fill={C_ACT} radius={[4, 4, 0, 0]} maxBarSize={byLine ? 56 : 22} isAnimationActive={false}>
                         {trend.map((r, i) => <Cell key={i} fill={achColor(r.actual, r.plan, C_ACT)} />)}
+                        {byLine && <LabelList dataKey="actual" position="top" formatter={(v) => (v == null ? '' : nf(v))} style={barText} />}
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
@@ -270,6 +288,20 @@ export default function KpiDashboardPage() {
                 <Title right="qty per man-hour">UPPH — target vs actual</Title>
                 {!trend.some((r) => r.upphA != null) ? <p className="grid h-[240px] place-items-center text-center text-fs-14 font-semibold text-slate-500">UPPH needs the manpower of the Morning entry for these days.</p> : <div className="h-[240px]">
                   <ResponsiveContainer width="100%" height="100%">
+                    {byLine ? (
+                      <BarChart data={trend} margin={{ top: 20, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%" barGap={2}>
+                        <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
+                        <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
+                        <YAxis tick={tick()} tickLine={false} axisLine={false} width={40} domain={[0, upphAx.top]} ticks={upphAx.ticks} />
+                        <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} content={<Tip rows={(r) => [['UPPH target', d2(r.upphT)], ['UPPH actual', d2(r.upphA)], ['UPH target', d1(r.uphT)], ['UPH actual', d1(r.uphA)]]} />} />
+                        <Legend wrapperStyle={{ fontSize: fs(12) }} payload={achLegend('Target')} />
+                        <Bar dataKey="upphT" name="Target" fill={TARGET_GREY} radius={[4, 4, 0, 0]} maxBarSize={56} isAnimationActive={false}><LabelList dataKey="upphT" position="top" formatter={(v) => (v == null ? '' : d2(v))} style={barText} /></Bar>
+                        <Bar dataKey="upphA" name="Actual" fill={C_ACT} radius={[4, 4, 0, 0]} maxBarSize={56} isAnimationActive={false}>
+                          {trend.map((r, i) => <Cell key={i} fill={achColor(r.upphA, r.upphT, C_ACT)} />)}
+                          <LabelList dataKey="upphA" position="top" formatter={(v) => (v == null ? '' : d2(v))} style={barText} />
+                        </Bar>
+                      </BarChart>
+                    ) : (
                     <LineChart data={trend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                       <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                       <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
@@ -279,6 +311,7 @@ export default function KpiDashboardPage() {
                       <Line dataKey="upphT" name="Target" stroke={C_PLAN} strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls isAnimationActive={false} />
                       <Line dataKey="upphA" name="Actual" stroke={C_ACT} strokeWidth={2} dot={{ r: 4 }} connectNulls isAnimationActive={false} />
                     </LineChart>
+                    )}
                   </ResponsiveContainer>
                 </div>}
               </section>

@@ -1,3 +1,4 @@
+import { dayAxis } from '../utils/dayAxis';
 import { fs } from '../theme';
 import React from 'react';
 import {
@@ -108,7 +109,7 @@ export function SpcChart({ labels, result, height = 260, fmt = fmtSeconds }) {
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={data} margin={{ top: 10, right: narrow ? 8 : 64, left: -4, bottom: 4 }}>
         {grid}
-        <XAxis dataKey="label" tick={tick} tickLine={false} interval="preserveStartEnd" minTickGap={16} />
+        <XAxis dataKey="label" tick={tick} tickLine={false} interval="preserveStartEnd" minTickGap={16} {...dayAxis(data.map((r) => r.label))} />
         <YAxis tick={tick} tickLine={false} axisLine={false} tickFormatter={fmt === fmtSeconds ? fmtSecondsTick : fmt} domain={[(d) => Math.max(0, Math.floor(Math.min(d, result.lcl) * 0.95)), (d) => Math.ceil(Math.max(d, result.ucl) * 1.05)]} />
         <Tooltip content={<Tip rows={(p) => [['Value', fmt(p.v)], p.out ? ['Signal', 'Outside limits', 'text-red-600'] : p.run ? ['Signal', '7-point run', 'text-slate-600'] : null]} />} />
         <ReferenceLine y={result.ucl} stroke={PAL.red} strokeDasharray="5 3" label={{ value: narrow ? 'UCL' : `UCL ${fmt(result.ucl)}`, position: narrow ? 'insideTopRight' : 'right', fill: PAL.red, fontSize: fs(12) }} />

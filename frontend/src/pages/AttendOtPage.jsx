@@ -13,14 +13,15 @@ import { stdMpOf } from '../utils/lossCost';
 import { kpiSetupOf } from '../utils/kpiCatalog';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { rateOf, otRateOf } from '../utils/labourCost';
-import { morningOf, tm } from '../utils/otScan';
+import { morningOf, tm, otPaid } from '../utils/otScan';
+import { useAllLineSettings } from '../hooks/useLineSettings';
 import AttSheetMp from '../components/AttSheetMp';
 import { wageRow, WAGE_SEED } from '../utils/shiftRules';
 
 // 22-12-2026 (plant: "manpower wale page bhi sahi kr do"): OT of a person as the shift rules pay it — nothing under 45 min after
 // the OT time, then to the nearest half hour; without a wage rate in KPI setup, the budget's Unskilled rate (HR basic 13,134 →
 // ₹ 65.81 / h, OT ₹ 115.20 / h) instead of ₹ 65 / ₹ 130
-const otRule = (min) => (min >= 45 ? Math.floor((min + 15) / 30) / 2 : 0);
+const otRule = otPaid;   // 31-12-2026: one rule with KPI 28 and the labour cost (utils/otScan)
 const BUD = wageRow(WAGE_SEED[0], 30, 2);
 export { morningOf };
 
@@ -48,6 +49,7 @@ export default function AttendOtPage({ mode = 'absent' }) {
   const ALL = useOleLines();
   const me = useAuth() || {};
   const K = useKpiSetup();
+  const settings = useAllLineSettings(ALL);
   const { ui } = useUiSettings();
   const otFrom = ui?.hpr?.otFrom || '18:00';
   const canFill = me.role === 'admin' || (K.can?.fill || []).includes('manpower');
@@ -78,7 +80,8 @@ export default function AttendOtPage({ mode = 'absent' }) {
   const setup = { ...(D.ent?.setup || {}), ...daySet };
   // 15-12-2026 (plant: "standard to bata hi rakhi hai, morning entry se baaki cheezein le lo"): no Morning entry for a line-day →
   // its std manpower on the plant's day (09:00–21:00, lunch, tea break), so the OT and absent columns are never empty
-  const suOf = (d, l) => setup[`${d}|${l}`] || (stdMpOf(cost, l) ? { ...SHIFT_PLANT, mp: stdMpOf(cost, l), breaks: (SHIFT_PLANT.breaks || []).map((b) => ({ start: b.start, end: b.end })), std: true } : null);
+  // 31-12-2026: … on the LINE's own shift (its lunch and tea break), as Plant Efficiency — the plant's day only when it has none
+  const suOf = (d, l) => { const sh = settings[l]?.shift || SHIFT_PLANT; const mp = stdMpOf(cost, l); return setup[`${d}|${l}`] || (mp ? { ...sh, mp, breaks: (sh.breaks || []).map((b) => ({ start: b.start, end: b.end })), std: true } : null); };
   const read = () => api.kpiRecs(['manpower'], from, to).then((j) => setRecs(j.rows?.manpower || [])).catch(() => setRecs([]));
   useEffect(() => { read(); }, [from, to]); // eslint-disable-line react-hooks/exhaustive-deps
   const target = kpiSetupOf(K.setup || {}, isOt ? 'ot' : 'absent').target;
@@ -154,33 +157,34 @@ export default function AttendOtPage({ mode = 'absent' }) {
   const rows = useMemo(() => {
     const out = [];
     for (const d of daysOf(rng.from, rng.to)) for (const l of ALL) {
-      const r = recOf(d, l); const m = morningOf(setup[`${d}|${l}`], otFrom, lastMinOf(d, l)); const std = stdMpOf(cost, l) || null;   // report: the days the line ran (Morning entry) only
+      const own = setup[`${d}|${l}`]; const r = recOf(d, l); const m = morningOf(own || (isOt && lastMinOf(d, l) != null ? suOf(d, l) : null), otFrom, lastMinOf(d, l)); const std = stdMpOf(cost, l) || null;   // report: the days the line ran — 31-12-2026: a day it ran without a Morning entry counts with the std manpower
       if (isOt) {
         // the scans first (people at open × OT time → last scan); a saved entry only for a day without scans
         const sc = m && lastMinOf(d, l) != null && m.normalHrs > 0; const ent = r && (num(r.normalHrs) || num(r.otHrs));
         const ppl = num(r?.otPeople) > 0 ? num(r.otPeople) : m?.mp;
         const nH = sc ? m.normalHrs : ent ? num(r.normalHrs) : null; const oH = sc ? otRule(((m.otHrs || 0) / m.mp) * 60) * ppl : ent ? num(r.otHrs) || 0 : 0;
         if (!(nH > 0)) continue;   // a day without scans and without an entry: no OT
-        out.push({ date: d, line: l, src: sc ? `Morning entry · last scan ${hhmmOf(lastMinOf(d, l))}` : 'entry', a: nH, b: oH || 0, people: sc ? ppl : num(r?.otPeople), v: ((oH || 0) / nH) * 100, otRs: (oH || 0) * rateL(l).ot, nRs: nH * rateL(l).n });
+        out.push({ date: d, line: l, src: sc ? `${own ? 'Morning entry' : 'std manpower'} · last scan ${hhmmOf(lastMinOf(d, l))}` : 'entry', a: nH, b: oH || 0, people: sc ? ppl : num(r?.otPeople), v: ((oH || 0) / nH) * 100, otRs: (oH || 0) * rateL(l).ot, nRs: nH * rateL(l).n });
       } else {
         const pl = r && num(r.planned) ? num(r.planned) : std; const pr = r && num(r.present) != null ? num(r.present) : m?.mp;
         if (!(pl > 0) || pr == null) continue;
-        out.push({ date: d, line: l, src: r && num(r.planned) ? 'entry' : 'Morning entry / std', a: pl, b: pr, v: (Math.max(0, pl - pr) / pl) * 100 });
+        out.push({ date: d, line: l, src: r && num(r.planned) ? 'entry' : 'Morning entry / std', a: pl, b: pr, ab: Math.max(0, pl - pr), v: (Math.max(0, pl - pr) / pl) * 100 });
       }
     }
     return out;
   }, [recs, D.ent, daySet, scans, cost, rng.from, rng.to, ALL.join(), isOt, otFrom, wages]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tot = rows.reduce((o, r) => ({ a: o.a + r.a, b: o.b + r.b, otRs: o.otRs + (r.otRs || 0), nRs: o.nRs + (r.nRs || 0) }), { a: 0, b: 0, otRs: 0, nRs: 0 });
-  const totV = tot.a > 0 ? (isOt ? (tot.b / tot.a) * 100 : (Math.max(0, tot.a - tot.b) / tot.a) * 100) : null;
-  const byLine = ALL.map((l) => { const x = rows.filter((r) => r.line === l); const a = x.reduce((s, r) => s + r.a, 0), b = x.reduce((s, r) => s + r.b, 0); return { l, a, b, otRs: x.reduce((s, r) => s + (r.otRs || 0), 0), v: a > 0 ? (isOt ? (b / a) * 100 : (Math.max(0, a - b) / a) * 100) : null }; });
-  const byDay = daysOf(rng.from, rng.to).map((d) => { const x = rows.filter((r) => r.date === d); const a = x.reduce((s, r) => s + r.a, 0), b = x.reduce((s, r) => s + r.b, 0); return { d, v: a > 0 ? (isOt ? (b / a) * 100 : (Math.max(0, a - b) / a) * 100) : null }; }).filter((x) => x.v != null);
+  // 31-12-2026: the absent of a period = the shortage of every line and day added up — people to spare on one line do not hide another's
+  const sumOf = (x) => { const o = x.reduce((t, r) => ({ a: t.a + r.a, b: t.b + r.b, ab: t.ab + (r.ab || 0), otRs: t.otRs + (r.otRs || 0), nRs: t.nRs + (r.nRs || 0) }), { a: 0, b: 0, ab: 0, otRs: 0, nRs: 0 }); return { ...o, v: o.a > 0 ? ((isOt ? o.b : o.ab) / o.a) * 100 : null }; };
+  const tot = sumOf(rows), totV = tot.v;
+  const byLine = ALL.map((l) => ({ l, ...sumOf(rows.filter((r) => r.line === l)) }));
+  const byDay = daysOf(rng.from, rng.to).map((d) => ({ d, v: sumOf(rows.filter((r) => r.date === d)).v })).filter((x) => x.v != null);
   const maxDay = Math.max(target || 0, ...byDay.map((x) => x.v), 1);
   const excel = () => {
     const H = (v) => ({ v, s: 'hprHead' }), C = (v) => ({ v: v ?? '', s: 'hprText' });
     const head = isOt ? ['Date', 'Line', 'From', 'Normal man-h', 'OT people', 'OT man-h', 'OT %', 'OT ₹', 'Normal ₹'] : ['Date', 'Line', 'From', 'Planned', 'Present', 'Absent', 'Absent %'];
     downloadXlsx(buildXlsx([{ name: isOt ? 'OT %' : 'Absenteeism', freezeRow: 1, cols: [12, 8, 18, 12, 10, 10, 10, 12, 12].map((width) => ({ width })),
       rows: [head.map(H), ...rows.map((r) => (isOt ? [dmy(r.date), `Line ${r.line}`, r.src, f1(r.a), r.people ?? '', f1(r.b), pcT(r.v), Math.round(r.otRs), Math.round(r.nRs)] : [dmy(r.date), `Line ${r.line}`, r.src, r.a, r.b, Math.max(0, r.a - r.b), pcT(r.v)]).map(C)),
-        ['Total', '', '', isOt ? f1(tot.a) : tot.a, isOt ? '' : tot.b, isOt ? f1(tot.b) : Math.max(0, tot.a - tot.b), pcT(totV), ...(isOt ? [Math.round(tot.otRs), Math.round(tot.nRs)] : [])].map(H)] }]), `${isOt ? 'OT' : 'Absenteeism'}_${rng.from}_${rng.to}.xlsx`);
+        ['Total', '', '', isOt ? f1(tot.a) : tot.a, isOt ? '' : tot.b, isOt ? f1(tot.b) : tot.ab, pcT(totV), ...(isOt ? [Math.round(tot.otRs), Math.round(tot.nRs)] : [])].map(H)] }]), `${isOt ? 'OT' : 'Absenteeism'}_${rng.from}_${rng.to}.xlsx`);
   };
   const Icon = isOt ? Clock : UserX;
 
@@ -237,14 +241,18 @@ export default function AttendOtPage({ mode = 'absent' }) {
             <div className="rounded-lg border border-slate-200 p-2.5" style={{ borderTop: '4px solid #C2410C' }} data-testid="att-ot-rs"><div className="text-fs-11 font-bold uppercase text-slate-500">OT cost</div><b className="font-mono text-fs-24" style={{ color: '#C2410C' }}>{rs(tot.otRs)}</b><div className="text-fs-11 text-slate-500">at ₹ {rateL(ALL[0]).ot}/h OT{rateL(ALL[0]).std ? ' (budget rate)' : ''} · normal {rs(tot.nRs)}</div></div>
             <div className="rounded-lg border border-slate-200 p-2.5"><div className="text-fs-11 font-bold uppercase text-slate-500">OT share of wages</div><b className="font-mono text-fs-24 text-[#1F3864]">{tot.nRs + tot.otRs > 0 ? pcT((tot.otRs / (tot.nRs + tot.otRs)) * 100) : '—'}</b><div className="text-fs-11 text-slate-500">total {rs(tot.nRs + tot.otRs)}</div></div>
           </>}
-          {byLine.map((x) => <div key={x.l} className="rounded-lg border border-slate-200 p-2.5"><div className="text-fs-11 font-bold uppercase text-slate-500">Line {x.l}</div><b className="font-mono text-fs-20" style={{ color: tone(x.v) }}>{pcT(x.v)}</b><div className="text-fs-11 text-slate-500">{isOt ? `${f1(x.b)} OT h of ${f1(x.a)} · ${rs(x.otRs)}` : `${Math.max(0, x.a - x.b)} absent of ${x.a}`}</div></div>)}
+          {byLine.map((x) => (
+            <div key={x.l} className="rounded-lg border border-slate-200 p-2.5" style={{ borderTop: `4px solid ${tone(x.v)}` }}>
+              <div className="flex items-center justify-between gap-2"><span className="text-fs-12 font-bold">Line {x.l}</span><b className="font-mono text-fs-20" style={{ color: tone(x.v) }}>{pcT(x.v)}</b></div>
+              <div className="mt-1 text-fs-11 text-slate-500">{isOt ? <>{f1(x.b)} OT h of {f1(x.a)}<span className="block whitespace-nowrap font-bold text-slate-700">{rs(x.otRs)}</span></> : `${x.ab} absent of ${x.a.toLocaleString('en-IN')} man-days`}</div>
+            </div>))}
         </div>
         {byDay.length > 0 && (
           <div className="mt-3 flex items-end gap-1 overflow-x-auto pb-5" style={{ height: 150 }} role="img" aria-label={`${isOt ? 'OT %' : 'Absenteeism'} by day`}>
             {byDay.map((x) => (
               <div key={x.d} className="relative flex h-full flex-1 flex-col items-center justify-end" style={{ minWidth: 24 }} title={`${dmy(x.d)}: ${pcT(x.v)}`}>
                 <span className="mb-0.5 font-mono text-[9px] text-slate-500">{x.v.toFixed(1)}</span>
-                <div className="w-full rounded-t" style={{ height: `${Math.max(3, (x.v / maxDay) * 100)}%`, background: tone(x.v) }} />
+                <div className="w-full rounded-t" style={{ height: `${Math.max(3, (x.v / maxDay) * 100)}%`, background: tone(x.v), maxWidth: 64 }} />
                 <span className="absolute font-mono text-[9px] text-slate-400" style={{ bottom: -16 }}>{x.d.slice(8, 10)}</span>
               </div>))}
           </div>)}

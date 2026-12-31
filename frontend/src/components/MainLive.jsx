@@ -40,7 +40,7 @@ import PhoneLineCards from './PhoneLineCards';
 
 const LIVE_MS = 10000; // every 10 s (the server keeps a 4 s shared copy for several viewers)
 const pad = (n) => String(n).padStart(2, '0');
-const nf = (v) => (v == null ? '—' : Number(v).toLocaleString());
+const nf = (v) => (v == null ? '—' : Number(v).toLocaleString('en-IN'));
 const COLORS = LINE_COLOR;
 const tick = { fontSize: fs(13), fill: '#1E293B', fontFamily: '"IBM Plex Mono", ui-monospace, monospace' };
 // 24-11-2026: the same strip in the light filter row of the page header (not on the TV)

@@ -65,3 +65,31 @@ export function secLabel(v) {
   const m = v / 60;
   return `${Number.isInteger(m) ? m : m.toFixed(1)}m`;
 }
+
+/**
+ * 31-12-2026: round steps for an axis from 0 — 0 · 1,00,000 · 2,00,000 · 3,00,000 · 4,00,000 instead of a quarter of the highest value
+ * (1,12,523 · 2,25,046 · 3,37,569). → { ticks, top } (top = the last tick, at or above the value)
+ */
+export function niceTicks(value, n = 4) {
+  const v = Number(value) > 0 ? Number(value) : 1;
+  const raw = v / Math.max(1, n), p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * p).find((k) => k >= raw - 1e-9) || 10 * p;
+  const m = Math.ceil(v / step - 1e-9);
+  return { ticks: Array.from({ length: m + 1 }, (_, i) => Math.round(i * step * 1e6) / 1e6), top: Math.round(m * step * 1e6) / 1e6 };
+}
+
+/**
+ * 31-12-2026: a percent axis with even steps — 0 · 25 · 50 · 75 · 100, one step more when a value is over 100 (112 → 125).
+ * The chart's own steps on a fixed top were 0 · 35 · 70 · 125. → props of a recharts YAxis { domain, ticks }
+ */
+export function pctTicks(values, { min = 100, step = 25, zoom = false } = {}) {
+  const v = (values || []).filter((x) => x != null && x !== '').map(Number).filter((x) => Number.isFinite(x));
+  const top = Math.max(min, ...v);
+  // zoom (line charts only): from the ten below the lowest value, in tens — 88 … 110 on 80 · 90 · 100 · 110 instead of a flat band at the top of 0 – 125
+  if (zoom && v.length) {
+    const lo = Math.max(0, Math.floor((Math.min(...v) - 2) / 10) * 10), hi = Math.ceil(top / 10 - 1e-9) * 10;
+    if (hi - lo <= 60) return { domain: [lo, hi], ticks: Array.from({ length: (hi - lo) / 10 + 1 }, (_, i) => lo + i * 10) };
+  }
+  const n = Math.ceil(top / step - 1e-9), s = n > 8 ? step * Math.ceil(n / 6) : step, m = Math.ceil(top / s - 1e-9);
+  return { domain: [0, m * s], ticks: Array.from({ length: m + 1 }, (_, i) => i * s) };
+}

@@ -1,25 +1,25 @@
 /**
- * OLE — Overall Line Effectiveness of one line and one day, hour by hour. Every OLE screen uses this file.
+ * OLE (Plant Efficiency) of one line and one day, hour by hour. Every OLE screen, KPI and report uses this file.
  *
  * Time of an hour
- *   Total time   = the minutes of the hour inside the shift, minus lunch and tea breaks (shift master, or that day's
- *                  Morning entry). Today: only up to the line's last scan. A finished day: up to the last hour with
- *                  pieces or with a loss written (admin option "Day ends at": last scan / shift close).
- *   Idle time    = the minutes written on Loss entry for the hour (every row is a loss).
- *   Run time     = Total time − Idle time
- *   Std time     = Σ pieces of each model × its std cycle (the line's target cycle; with the manpower sync on:
- *                  std cycle × std manpower ÷ the day's manpower)
+ *   Planned time = the minutes of the hour from the shift start (Morning entry, else the shift master) to the line's LAST SCAN,
+ *                  lunch and tea breaks out. A finished day closes at its last scan, also when that is after the shift end.
+ *                  Idle minutes written after the last scan (the line stood and made nothing more) are added to it.
+ *   Idle time    = the minutes written on Loss entry — a model change is no idle time (it lowers Performance).
+ *   Run time     = Planned time − Idle time
+ *   Target Qty   = the hour's plan (planned minutes ÷ the qty-weighted std cycle of the Model master) × Run ÷ Planned time
  *
  * The three factors (the admin can switch each one: Setup → Masters → OLE formulas, see setOleConfig)
- *   Availability A = Run time ÷ Total time
- *   Performance  P = Std time ÷ Run time        (only the pieces whose model has a std cycle; not capped at 100 %)
- *   Quality      Q = (Pieces − Rejected) ÷ Pieces
+ *   Availability A = Run time ÷ Planned time
+ *   Performance  P = Actual Qty ÷ Target Qty       (not capped at 100 %; the pieces made 08–09 count, they have no target)
+ *   Quality      Q = (Actual Qty − Rejection − Rework) ÷ Actual Qty
  *   OLE            = A × P × Q
+ * Std CT of a line = Σ (Target Qty × std cycle) ÷ Σ Target Qty · Actual CT = Run time ÷ Actual Qty, so Std ÷ Actual = P.
  *
  * A day, a line group, a month: add the minutes and pieces first, then the same formulas (never an average of %).
  *
- * Extra hours (pieces before the shift or after it): their pieces count, their time is the std time of those pieces,
- * so they never move OLE. Closed day (no piece, and nothing written or "line off all day"): no OLE at all.
+ * Extra hours (pieces before the shift start): their pieces count, they have no time and no target. Closed day (no piece, and
+ * nothing written or "line off all day"): no OLE at all.
  * Entries keep the keys `stops` (old "planned stop" rows) and `losses` so saved data keeps working.
  */
 import { groupDhm } from './money';
@@ -28,7 +28,7 @@ import { modelWeights, targetOf, FIRST_TARGET_HOUR, mixTarget } from './targets'
 import { masterTargetOf } from './targetMethods';   // 21-11-2026: Method D target from the master when a line's set is missing
 import { normShift, offMinOf, shiftOfDay, closeAtLastScan, SHIFT_PLANT, workSecInHour } from './shift';
 import { dayPlanOf } from './dayPlan';   // 25-11-2026: one plan of a line-day (screens = reports)
-import { deptOfRow } from './deptRules';
+import { deptOfRow, addDept } from './deptRules';
 
 /** Fallback shift (minutes) when a line has none saved: 09:00–21:00, lunch 13:00–13:30. */
 export const OLE_SHIFT = { start: 9 * 60, end: 21 * 60, lunchStart: 13 * 60, lunchEnd: 13 * 60 + 30, breaks: [], off: [[13 * 60, 13 * 60 + 30]] };
@@ -94,8 +94,8 @@ export function lossSummary(rows, stationList = null) {
         add(dept, deptOfRow(x, kind), f, x[num]);
         add(model, x.model || 'Model not given', f, x[num]);
         const k = `${kind}|${x.reason || 'Not given'}`;
-        const o = reason.get(k) || { kind, name: x.reason || 'Not given', dept: deptOfRow(x, kind), value: 0, unit: num === 'min' ? 'min' : 'qty', byModel: new Map() };
-        o.value += x[num]; reason.set(k, o);
+        const o = reason.get(k) || { kind, name: x.reason || 'Not given', dept: '', value: 0, unit: num === 'min' ? 'min' : 'qty', byModel: new Map() };
+        o.value += x[num]; addDept(o, deptOfRow(x, kind), x[num]); reason.set(k, o);
         if (x.model) o.byModel.set(x.model, (o.byModel.get(x.model) || 0) + x[num]);   // 20-11-2026: the models the reason was written on
         if (num === 'qty') {
           const sk = (look && look.get(String(x.station || '').toLowerCase())?.reason) || x.station || 'Station not given';
@@ -110,7 +110,7 @@ export function lossSummary(rows, stationList = null) {
   }
   const by = (a) => [...a.values()].sort((p, q) => (q.stopMin + q.lossMin + q.rejQty + q.rwQty) - (p.stopMin + p.lossMin + p.rejQty + p.rwQty));
   const st = by(station).map((o) => ({ ...o, defects: [...o.defects.entries()].map(([k, qty]) => ({ kind: k.slice(0, 3), name: k.slice(4), qty })).sort((a, b) => b.qty - a.qty) }));
-  const reasons = [...reason.values()].map(({ byModel, ...o }) => ({ ...o, models: [...byModel.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value) }));
+  const reasons = [...reason.values()].map(({ byModel, deptBy, ...o }) => ({ ...o, models: [...byModel.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value) }));
   return { dept: by(dept), reason: reasons.sort((p, q) => q.value - p.value), model: by(model), station: st };
 }
 
@@ -278,7 +278,10 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
   const base = shiftHours(sh);
   // hours before 09:00 / from 21:00 with pieces count too (early start, overtime) so the day's qty = all the scans
   const extra = (hours || []).filter((h) => Number(h.quantity) > 0 && !base.includes(Number(h.hour))).map((h) => Number(h.hour));
-  const list = [...new Set([...base, ...extra])].sort((a, b) => a - b);
+  // 31-12-2026: an hour that has an entry but no row of its own is still the day's: Line 4 on 30-12 made its last piece at 16:56,
+  // "Base Moulding online" 13 min and 3 reworked pieces were written in 17–18 — the loss pages counted them, OLE did not
+  const late = Object.entries(entries || {}).filter(([h, v]) => { const x = normEntry(v); return Number.isInteger(Number(h)) && x.stopMin + x.lossMin + x.rejQty + x.rwQty > 0; }).map(([h]) => Number(h)).filter((h) => !base.includes(h) && !extra.includes(h));
+  const list = [...new Set([...base, ...extra, ...late])].sort((a, b) => a - b);
   // a finished day runs up to its last hour with pieces or with a loss written; the shift hours after it are not
   // working time (today is cut at the last scan by the caller: nowMin / endMin)
   let lastH = null;
@@ -304,15 +307,24 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
     if (t1Min != null) to = Math.min(to, t1Min);
     return to <= from ? 0 : to - from - offMinOf(sh, from, to);
   };
+  const lastCut = nowMin ?? t1Min ?? sh.end;   // the minute the day is counted up to (today and a finished day: the line's last scan)
+  const idleWritten = (e) => e.stops.reduce((a, x) => a + (isPerfLoss(x, true) ? 0 : x.min), 0) * (CFG.aLoss === 'unplanned' ? 0 : 1) + e.losses.reduce((a, x) => a + (isPerfLoss(x) ? 0 : x.min), 0);
   let rows = list.map((h) => {
-    const isExtra = !base.includes(h);
+    const isLate = late.includes(h);
+    const isExtra = !base.includes(h) && !isLate;
     const beforeFirst = !isExtra && t0Min != null && (h + 1) * 60 <= t0Min;
     const afterLast = !isExtra && ((lastH != null && h > lastH) || (t1Min != null && h * 60 >= t1Min));
     const full = isExtra ? 60 : hourTotalMin(h, null, sh);
-    const totalMin = afterLast || beforeFirst ? 0 : isExtra ? extraHourMin(h, nowMin) : winMin(h);
-    const future = totalMin === 0 && full > 0 && !afterLast && !beforeFirst;
     const raw = entries[h] || entries[String(h)] || null;
     const e = normEntry(raw);
+    const winM = afterLast || beforeFirst || isLate ? 0 : isExtra ? extraHourMin(h, nowMin) : winMin(h);
+    // 31-12-2026: idle minutes written past the line's last scan (the line stood and made no piece any more) lengthen the planned time
+    // by themselves — planned = the minutes up to the last scan + the written idle, never more than the hour's working minutes; the
+    // run time and the target of the hour stay those of the minutes up to the last scan. Before the shift opens there is no time.
+    const overMin = isExtra || beforeFirst || h * 60 + 60 <= sh.start || !(lastCut == null || h * 60 + 60 > lastCut) ? 0 : idleWritten(e);
+    const totalMin = overMin > winM ? Math.min(Math.max(winM, 60 - offMinOf(sh, h * 60, h * 60 + 60)), winM + overMin) : winM;
+    const lateLoss = totalMin > winM;
+    const future = totalMin === 0 && full > 0 && !afterLast && !beforeFirst && !(e.stopMin + e.lossMin + e.rejQty + e.rwQty > 0);   // an hour with something written is shown and counted
     // every minute written is idle time (lunch and tea breaks are already out of the total time);
     // admin option "Old planned stop not loss": rows saved as planned stops come off the time instead
     const mcStop = e.stops.reduce((a, x) => a + (isPerfLoss(x, true) ? x.min : 0), 0);   // a model change written as a planned stop: performance
@@ -340,12 +352,12 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
     const fin = CFG.qStations === 'final' ? (x) => { const st = stationLookup(STATIONS).get(String(x.station || '').toLowerCase()); return st?.type === 'final'; } : null;
     const rejQ = fin ? e.rejects.filter(fin).reduce((a, x) => a + x.qty, 0) : e.rejQty;
     const rwQ = fin ? e.rework.filter(fin).reduce((a, x) => a + x.qty, 0) : e.rwQty;
-    const rejects = Math.min(qty, rejQ);
+    const rejects = rejQ;   // 31-12-2026: as written (was never more than the hour's pieces: a rejection of an hour without pieces was lost)
     // 26-11-2026: pieces dismantled (written on the rework / rejection rows) — shown with the rework in Quality
     const disQ = [...e.rejects, ...e.rework].filter(fin || (() => true)).reduce((a, x) => a + (Number(x.dismantle) || 0), 0);
     const lunch = !isExtra && sh.lunchStart != null && overlap(h * 60, h * 60 + 60, sh.lunchStart, sh.lunchEnd) > 0;
     const breakMin = isExtra ? 0 : Math.round(offMinOf(sh, Math.max(h * 60, sh.start), Math.min(h * 60 + 60, sh.end)));   // lunch + tea breaks
-    return { hour: h, extra: isExtra, afterLast, beforeFirst, fullMin: full, future, lunch, breakMin, models, entry: raw, e, ...oleOf({ totalMin, stopMin, plannedMin, lossMin, perfLossMin: Math.min(perfLossMin, plannedMin - lossMin), actualMin: plannedMin - lossMin, qty, stdSec, noStdQty, rejects, rework: rwQ, dismantle: disQ, idleAuto: lossMin !== lossW ? lossMin : 0 }) };
+    return { hour: h, extra: isExtra, afterLast: afterLast && !lateLoss, beforeFirst, fullMin: full, future, lunch, breakMin, models, entry: raw, e, ...(lateLoss ? { planMin: winM } : {}), ...oleOf({ totalMin, stopMin, plannedMin, lossMin, perfLossMin: Math.min(perfLossMin, plannedMin - lossMin), actualMin: plannedMin - lossMin, qty, stdSec, noStdQty, rejects, rework: rwQ, dismantle: disQ, idleAuto: lossMin !== lossW ? lossMin : 0 }) };
   });
   // extra hours: time = std time of their pieces, so they never move OLE up or down
   rows = rows.map((r) => {
@@ -380,7 +392,7 @@ export function oleLineDay({ hours = [], targets = {}, entries = {}, nowMin = nu
   const plan = closed ? null : dayPlanOf({ rows: out, targets, shift: shift || SHIFT_PLANT, endMin: nowMin != null ? nowMin : endMin });
   // 26-11-2026 (plant): the target of an hour is for its RUN time — the plan of the working minutes × run ÷ planned (idle
   // minutes out): a stopped line is Availability loss only, Performance = pieces ÷ the pieces the run time could make
-  const runPlan = (r, hp) => (CFG.pMode === 'run' && r.plannedMin > 0 ? Math.round((hp * Math.max(0, r.actualMin)) / r.plannedMin) : hp);   // 'plan': the shift plan as it is
+  const runPlan = (r, hp) => { const pm = r.planMin ?? r.plannedMin; return CFG.pMode === 'run' && pm > 0 ? Math.round((hp * Math.min(pm, Math.max(0, r.actualMin))) / pm) : hp; };   // 'plan': the shift plan as it is
   // 14-12-2026 (plant, HPR sheet: Line 1 12-12 Tgt 1,557 · 114.07 %): the HPR is the master — its hour plan (utils/dayPlan.js,
   // the last hour up to the last scan) is the Plan Target Qty on every screen (shiftPlanQty: idle minutes in) and, with the
   // idle minutes out, the plan Performance is worked out on (planQty). Hourly Analysis cuts the last hour the same way.
@@ -423,6 +435,8 @@ export function perfText(t, { time = hm, num = (v) => Math.round(v).toLocaleStri
     const name = CFG.pMode === 'plan' ? 'Shift plan' : 'Target (run time)';
     return { what: CFG.pMode === 'plan' ? 'Qty made ÷ the shift plan' : 'Qty made ÷ the target of the run time', how: `Actual ÷ ${name} = ${num(t.qty)} ÷ ${num(tg)}`, sub: `${num(t.qty)} made of a target of ${num(tg)}` };
   }
+  // 31-12-2026: nothing made yet (a morning before the first scan, a day off): the rule in force with a "—", not another formula with 0.00 h ÷ 0.00 h
+  if (CFG.pMode !== 'std' && !(t?.qty > 0)) return { what: CFG.pMode === 'plan' ? 'Qty made ÷ the shift plan' : 'Qty made ÷ the target of the run time', how: 'Actual ÷ Target (run time) = 0 ÷ —', sub: 'nothing made yet' };
   const base = CFG.pBase === 'planned' ? (t?.plannedMin ?? t?.totalMin) : t?.actualMin;
   return { what: 'Std time of the qty made ÷ the time they took', how: `Std time ÷ ${CFG.pBase === 'planned' ? 'Planned' : 'Run'} time = ${time((t?.stdSec || 0) / 60)} ÷ ${time(base)}`, sub: `Std time ${time((t?.stdSec || 0) / 60)} in ${time(base)}` };
 }
@@ -476,8 +490,9 @@ export function oleDayLines({ lines, settings, entries = {}, days = {}, setups =
 /** 17-12-2026 (plant: "1 defect hai to 100 % kyun"): a share below 1 never shows as 100 — 0.99998 → 99.99, not 100.00 */
 export const fx = (v, dec = 1) => { const s = (v * 100).toFixed(dec); return v < 1 && Number(s) >= 100 ? (100 - 10 ** -dec).toFixed(dec) : s; };
 export const pct = (v, dec = 1) => (v == null ? '—' : `${fx(v, dec)}%`);
-/** 26-12-2026: the same share for a small tile — one decimal without a trailing ".0" (98 %, 94.4 %); still never 100 below 1 */
-export const pctShort = (v) => (v == null || !Number.isFinite(v) ? '—' : `${Number(fx(v, 1))}%`);
+/** 26-12-2026: the same share for a small tile; still never 100 below 1. 31-12-2026: always one decimal (98.0 %, 97.6 % — a column of
+ *  98 %, 98.2 % did not line up), only a full 100 % and a 0 % stand without it. */
+export const pctShort = (v) => { if (v == null || !Number.isFinite(v)) return '—'; const s = fx(v, 1); return `${Number(s) === 100 || Number(s) === 0 ? Number(s) : s}%`; };
 // every time on the OLE screens in hours with one decimal ("6.3 h", 15 min = "0.3 h") — or "6h 18m" (admin)
 /** 01-12-2026: idle time with two digits after the point (1.42 h), as asked; the "h m" form stays as it is */
 export const hm2 = (min) => {
@@ -494,7 +509,10 @@ export const hr1 = hm;
 
 /* ───────────── losses as "issues" (one reason of one kind, on one line and day) — the unit of an RCA ───────────── */
 
-export const KIND_TEXT = { stop: 'Idle time', loss: 'Idle time', reject: 'Rejection', rework: 'Rework', bd: 'Breakdown' };
+export const KIND_TEXT = { stop: 'Idle time', loss: 'Idle time', perf: 'Performance loss', reject: 'Rejection', rework: 'Rework', bd: 'Breakdown' };
+/** 31-12-2026: the kind of an issue in words — a model change is a performance loss on every page (the RCA pages called it idle time: 135 there, 131 on Loss analysis) */
+export const isPerfIssue = (i) => (i.kind === 'loss' || i.kind === 'stop') && (i.perf === true || isModelChange(i.reason));
+export const kindText = (i) => (isPerfIssue(i) ? KIND_TEXT.perf : KIND_TEXT[i.kind]);
 export const rcaKey = (i) => `${i.date}|${i.line}|${i.kind}|${i.reason}`;
 /** A planned stoppage was meant to happen: it needs no RCA. Unplanned loss, rejection and rework do. */
 // 23-11-2026: RCAs start from this day — older losses are no longer listed or counted as pending (their records stay saved)
@@ -533,8 +551,9 @@ export function issuesOf(days) {
           for (const x of list) {
             const it = { date: d.date, line: String(line), kind, reason: x.reason || 'Not given' };
             const k = rcaKey(it);
-            const o = m.get(k) || { ...it, key: k, dept: deptOfRow(x, kind), value: 0, unit: num === 'min' ? 'min' : 'qty', hours: [], models: [] };
-            o.value += x[num];
+            const o = m.get(k) || { ...it, key: k, dept: '', value: 0, unit: num === 'min' ? 'min' : 'qty', hours: [], models: [] };
+            o.value += x[num]; addDept(o, deptOfRow(x, kind), x[num]);
+            if ((kind === 'loss' || kind === 'stop') && isPerfLoss(x, kind === 'stop')) o.perf = true;
             if (!o.hours.includes(r.hour)) o.hours.push(r.hour);
             if (x.model && !o.models.includes(x.model)) o.models.push(x.model);
             m.set(k, o);
@@ -543,7 +562,7 @@ export function issuesOf(days) {
       }
     }
   }
-  return [...m.values()].sort((a, b) => b.date.localeCompare(a.date) || b.value - a.value);
+  return [...m.values()].map(({ deptBy, ...o }) => o).sort((a, b) => b.date.localeCompare(a.date) || b.value - a.value);
 }
 
 /** Issues grouped: by department ('dept'), by line ('line') → { name, stopMin, lossMin, rejQty, rwQty, issues, pending … } ; by reason inside one ('reason'). */
@@ -551,7 +570,7 @@ export function groupIssues(issues, rca = {}, by = 'dept') {
   const m = new Map();
   for (const i of issues || []) {
     const k = by === 'dept' ? i.dept : by === 'line' ? `L${i.line}` : `${i.kind}|${i.reason}`;
-    const o = m.get(k) || { key: k, name: by === 'dept' ? i.dept : by === 'line' ? `Line ${i.line}` : i.reason, line: i.line, kind: i.kind, dept: i.dept, stopMin: 0, lossMin: 0, rejQty: 0, rwQty: 0, issues: 0, pending: 0, submitted: 0, closed: 0, items: [] };
+    const o = m.get(k) || { key: k, name: by === 'dept' ? i.dept : by === 'line' ? `Line ${i.line}` : i.reason, line: i.line, kind: i.kind, perf: isPerfIssue(i), dept: i.dept, stopMin: 0, lossMin: 0, rejQty: 0, rwQty: 0, issues: 0, pending: 0, submitted: 0, closed: 0, items: [] };
     o[{ stop: 'stopMin', loss: 'lossMin', reject: 'rejQty', rework: 'rwQty' }[i.kind]] += i.value;
     o.issues += 1;
     if (needsRca(i)) o[rcaStatus(rca[i.key])] += 1;   // planned stoppage: no RCA

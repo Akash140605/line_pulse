@@ -279,23 +279,28 @@ export function attVsBudget(att, plan) {
     const budget = bDay * days.length;
     const pW = days.reduce((s, d) => s + (byDay[d]?.p || 0), 0);
     const name = depts.length ? depts.map((d) => d.name).join(' + ') : att.placed ? 'Not placed' : `${groups[0].sub} (${groups[0].dept})`;
-    return { key, name, rot, days, workSet: WR, sl: depts.length ? Math.min(...depts.map((d) => plan.depts.indexOf(d))) + 1 : 999, sheet: groups.map((g) => `${g.dept} · ${g.sub}`), heads, depts, inBudget: depts.length > 0, planHc, planOtDay, bDay, a, actual, budget,
+    return { key, name, rot, days, workSet: WR, sl: depts.length ? Math.min(...depts.map((d) => plan.depts.indexOf(d))) + 1 : 999, sheet: groups.map((g) => `${g.dept} · ${g.sub}`), heads, depts, inBudget: depts.length > 0,
+      // 31-12-2026: somebody of the sheet with no department yet ("Not placed") is paid too: his ₹ and days are in the actual of the plant —
+      // they were in the wages, the OT and the running total but not in the Actual (₹ 90,70,482 beside ₹ 90,71,221)
+      unplaced: !!att.placed && !depts.length, counted: depts.length > 0 || !!att.placed, planHc, planOtDay, bDay, a, actual, budget,
       variance: depts.length ? actual - budget : null, avgP: days.length ? pW / days.length : 0,
       absPct: wp + wa ? (wa / (wp + wa)) * 100 : 0, wp, wa, short: shortOf(depts.length ? planHc : null, days, byDay, wa, wp + wa, rot), otBudget: planOtDay * days.length, cats, byDay };
   }).sort((x, y) => Number(y.inBudget) - Number(x.inBudget) || y.actual - x.actual);
   const daily = dates.map((d) => {
-    const o = rows.reduce((s, r) => { const b = r.byDay[d]; return b ? { p: s.p + b.p, ot: s.ot + b.ot, rs: s.rs + b.rs } : s; }, { p: 0, ot: 0, rs: 0 });
+    const o = rows.reduce((s, r) => { const b = r.counted && r.byDay[d]; return b ? { p: s.p + b.p, ot: s.ot + b.ot, rs: s.rs + b.rs } : s; }, { p: 0, ot: 0, rs: 0 });
     return { date: d, work: W.has(d), ...o, budget: rows.reduce((s, r) => s + (r.workSet.has(d) ? r.bDay : 0), 0) };
   });
-  const s = (f, only) => rows.filter((r) => !only || r.inBudget).reduce((t, r) => t + f(r), 0);
-  const inB = rows.filter((r) => r.inBudget);
+  // only = the departments with a budget; else everybody counted (with the people not placed yet; a sheet group outside the plan is not)
+  const s = (f, only) => rows.filter((r) => (only ? r.inBudget : r.counted)).reduce((t, r) => t + f(r), 0);
+  const inB = rows.filter((r) => r.inBudget), open = rows.filter((r) => r.unplaced);
   const t = {
     people: att.people, days: dates.length, workDays: workDays.length,
-    actual: s((r) => r.actual), actualIn: s((r) => r.actual, true), budget: s((r) => r.budget, true),
+    actual: rows.reduce((x, r) => x + r.actual, 0), actualIn: s((r) => r.actual), budget: s((r) => r.budget, true),
     wage: s((r) => r.a.wage), otRs: s((r) => r.a.otRs), ot: s((r) => r.a.ot), otBudget: s((r) => r.otBudget, true),
     manDays: s((r) => r.a.p), planManDays: s((r) => r.planHc * r.days.length, true),
     absPct: (() => { const p = s((r) => r.wp), a = s((r) => r.wa); return p + a ? (a / (p + a)) * 100 : 0; })(),   // working days only (holidays left out)
-    mis: s((r) => r.a.mis), notIn: rows.filter((r) => !r.inBudget), unmappedRs: s((r) => (r.inBudget ? 0 : r.actual)),
+    mis: s((r) => r.a.mis), notIn: rows.filter((r) => !r.counted), unmappedRs: rows.reduce((x, r) => x + (r.counted ? 0 : r.actual), 0),
+    unplacedRs: open.reduce((x, r) => x + r.actual, 0), unplacedN: open.reduce((x, r) => x + r.heads, 0),
     short: (() => { const days = inB.reduce((x, r) => x + r.short.days, 0), due = inB.reduce((x, r) => x + r.planHc * r.days.length, 0); return { days, pct: due ? (days / due) * 100 : 0 }; })(),
     planHc: inB.reduce((x, r) => x + r.planHc, 0), avgP: s((r) => r.avgP),
   };
@@ -331,7 +336,7 @@ export function sheetView(R, plan) {
   // budget departments nobody of the attendance sheet falls on stay in, with no actual (the sheet's 425 heads by its columns)
   const seen = new Set(R.rows.flatMap((r) => r.depts));
   const blank = (plan?.depts || []).filter((d) => !seen.has(d)).map((d) => ({ key: `plan:${d.id}`, name: d.name, depts: [d], cats: {}, inBudget: true, none: true }));
-  const rows = [...R.rows.filter((r) => r.inBudget), ...blank].map((r) => {
+  const rows = [...R.rows.filter((r) => r.counted), ...blank].map((r) => {
     const B = SHEET_CATS.map(zero), A = SHEET_CATS.map(zero), wd = r.days?.length ?? WD;
     for (const d of r.depts) (d.cols || []).forEach((c, i) => {
       const k = [0, 1, 2, 4][Math.min(i, 3)]; const x = colDay(c);   // the budget sheet's 4 columns; it has none for Highly skilled
@@ -343,7 +348,7 @@ export function sheetView(R, plan) {
     }
     const tB = B.reduce((t, x) => add(t, x), zero()), tA = A.reduce((t, x) => add(t, x), zero());
     const sl = Math.min(...r.depts.map((d) => (plan?.depts || []).indexOf(d)).filter((i) => i >= 0));
-    return { key: r.key, name: r.name, rot: !!r.rot, wd, none: !!r.none, sl: Number.isFinite(sl) ? sl + 1 : 999, B, A, tB, tA, budget: tB.wage + tB.otRs, actual: tA.wage + tA.otRs };
+    return { key: r.key, name: r.name, rot: !!r.rot, wd, none: !!r.none, unplaced: !!r.unplaced, sl: Number.isFinite(sl) ? sl + 1 : 999, B, A, tB, tA, budget: tB.wage + tB.otRs, actual: tA.wage + tA.otRs };
   }).sort((a, b) => a.sl - b.sl);
   const T = { B: zero(), A: zero() };
   for (const r of rows) { add(T.B, r.tB); add(T.A, r.tA); }

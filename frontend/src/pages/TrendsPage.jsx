@@ -1,3 +1,4 @@
+import { dayAxis } from '../utils/dayAxis';
 import { fs } from '../theme';
 import React from 'react';
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer, Cell, Legend } from 'recharts';
@@ -10,13 +11,15 @@ const tick = { fontSize: fs(11), fill: '#64748B' };
 const grid = <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />;
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
-export default function TrendsPage({ a, summary, takt, focusDate, loading, error }) {
-  if (!a) return <PageLoading loading={loading} error={error} />;
+export default function TrendsPage({ a: a0, summary, takt, focusDate, loading, error }) {
+  if (!a0?.daily) return <PageLoading loading={loading} error={error} />;
+  const a = a0.rejection?.daily ? a0 : { ...a0, rejection: { rate: 0, total: 0, ...(a0.rejection || {}), daily: [] } };   // an answer without rejections: the page still opens
   const days = a.daily;
   const rejByDay = Object.fromEntries(a.rejection.daily.map((d) => [d.date, d.rate]));
   const data = days.map((d) => ({
     label: fmtDate(d.date), qty: d.qty, mean: d.mean, rej: rejByDay[d.date] ?? 0, stop: Math.round((d.idleSeconds || 0) / 60),
   }));
+  const dx = dayAxis(data.map((d) => d.label));   // the days under the charts
   const qtys = data.map((d) => d.qty);
   const mean = avg(qtys);
   const ma = movingAvg(qtys, 3);
@@ -44,7 +47,7 @@ export default function TrendsPage({ a, summary, takt, focusDate, loading, error
         <Card title="Daily output & cycle time" formula="avg cycle(day) = Σ valid gaps ÷ count of valid gaps · qty = scans of the day">
           <ResponsiveContainer width="100%" height={270}>
             <ComposedChart data={data} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
-              {grid}<XAxis dataKey="label" tick={tick} tickLine={false} />
+              {grid}<XAxis dataKey="label" tick={tick} tickLine={false} {...dx} />
               <YAxis yAxisId="q" tick={tick} tickLine={false} axisLine={false} />
               <YAxis yAxisId="c" orientation="right" tick={tick} tickLine={false} axisLine={false} tickFormatter={fmtSeconds} />
               <Tooltip formatter={(v, n) => (n === 'Avg cycle' ? fmtSeconds(v) : v)} /><Legend wrapperStyle={{ fontSize: fs(12) }} />
@@ -57,7 +60,7 @@ export default function TrendsPage({ a, summary, takt, focusDate, loading, error
         <Card title="Rejection rate & line idle" sub="Quality aur downtime ka daily trend" formula="rejection % = false scans ÷ (good scans + false scans) · idle = Σ (no-scan intervals ≥ idle threshold) ÷ 60, each stop counted once">
           <ResponsiveContainer width="100%" height={270}>
             <ComposedChart data={data} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
-              {grid}<XAxis dataKey="label" tick={tick} tickLine={false} />
+              {grid}<XAxis dataKey="label" tick={tick} tickLine={false} {...dx} />
               <YAxis yAxisId="s" tick={tick} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}m`} />
               <YAxis yAxisId="r" orientation="right" tick={tick} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
               <Tooltip /><Legend wrapperStyle={{ fontSize: fs(12) }} />
@@ -83,7 +86,7 @@ export default function TrendsPage({ a, summary, takt, focusDate, loading, error
         <Card title="Quantity vs 3-day moving average" sub="Noise hata kar real trend" formula="MA3(t) = (qty[t] + qty[t−1] + qty[t−2]) ÷ 3 · dashed line = average of all days">
           <ResponsiveContainer width="100%" height={250}>
             <ComposedChart data={dev} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
-              {grid}<XAxis dataKey="label" tick={tick} tickLine={false} /><YAxis tick={tick} tickLine={false} axisLine={false} />
+              {grid}<XAxis dataKey="label" tick={tick} tickLine={false} {...dx} /><YAxis tick={tick} tickLine={false} axisLine={false} />
               <Tooltip /><Legend wrapperStyle={{ fontSize: fs(12) }} />
               <Bar dataKey="qty" name="Qty" fill="#93C5FD" radius={[4, 4, 0, 0]} maxBarSize={36} />
               <Line type="monotone" dataKey="ma" name="3-day MA" stroke={PAL.violet} strokeWidth={2.5} dot={false} connectNulls />
@@ -94,7 +97,7 @@ export default function TrendsPage({ a, summary, takt, focusDate, loading, error
         <Card title="Day vs average (%)" formula="deviation % = (qty − average daily qty) ÷ average daily qty × 100">
           <ResponsiveContainer width="100%" height={250}>
             <ComposedChart data={dev} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
-              {grid}<XAxis dataKey="label" tick={tick} tickLine={false} /><YAxis tick={tick} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
+              {grid}<XAxis dataKey="label" tick={tick} tickLine={false} {...dx} /><YAxis tick={tick} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
               <Tooltip formatter={(v) => `${Number(v).toFixed(1)}%`} /><ReferenceLine y={0} stroke="#94A3B8" />
               <Bar dataKey="dev" name="Deviation" radius={[4, 4, 0, 0]} maxBarSize={36}>
                 {dev.map((d, i) => <Cell key={i} fill={d.dev >= 0 ? PAL.green : PAL.red} />)}

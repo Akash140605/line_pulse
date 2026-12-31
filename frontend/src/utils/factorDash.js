@@ -7,7 +7,7 @@ import { targetOf } from './targets';
  * → plain objects, no React (tests/factorDash.calc.test.js)
  */
 import { isPerfLoss, oleSum, normEntry, modelPerf, planTargetOf, oleConfig, goodOf, scanCycleOf, hourPlanShares, inQtyOf, stdCtOf, actCtOf } from './ole';
-import { deptOfRow } from './deptRules';
+import { deptOfRow, addDept } from './deptRules';
 
 const ranT = (t) => !!t && ((t.plannedMin || 0) > 0 || (t.qty || 0) > 0);
 const top = (m) => [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
@@ -47,7 +47,8 @@ export function availDash(R, ids0) {
       const L = lines[l]; stops += 1; written += min; L.stops += 1; L.written += min;
       const k = x.reason || 'Not given', dk = deptOfRow(x, 'stop');
       add(L.reasons, k, min); add(L.depts, dk, min);
-      const o = reasons.get(k) || { name: k, dept: dk, min: 0, n: 0, lines: new Set(), models: new Map() };
+      const o = reasons.get(k) || { name: k, dept: '', min: 0, n: 0, lines: new Set(), models: new Map() };
+      addDept(o, dk, min);   // the department with the most minutes of the reason
       o.min += min; o.n += 1; o.lines.add(l); if (x.model) add(o.models, x.model, min); reasons.set(k, o);
       (o.items = o.items || []).push({ date: d.date, line: String(l), hour: r.hour, model: x.model || '', dept: dk, min });   // 27-11-2026: a reason clicked → its entries
       const dp = depts.get(dk) || { name: dk, min: 0, n: 0, reasons: new Map() }; dp.min += min; dp.n += 1; add(dp.reasons, k, min); depts.set(dk, dp);

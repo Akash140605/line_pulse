@@ -1,3 +1,5 @@
+import { niceTicks } from '../utils/axisTicks';
+import { companyName } from '../utils/company';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Search } from 'lucide-react';
 import BudgetHead from '../components/BudgetHead';
@@ -52,7 +54,8 @@ function DayCost({ daily, height = 280 }) {
   const [ref, bw0] = useBoxWidth(900);
   const n = daily.length || 1;
   const W = Math.max(bw0, 56 + n * 34), H = height, P = { l: 72, r: 12, t: 22, b: 40 };
-  const max = Math.max(1, ...daily.map((d) => Math.max(d.lineCost, d.actCost, d.stdMade))) * 1.15;
+  const topV = Math.max(1, ...daily.map((d) => Math.max(d.lineCost, d.actCost, d.stdMade))), nice = niceTicks(topV);
+  const max = Math.max(nice.top, topV * 1.08);
   const step = (W - P.l - P.r) / n, bw = Math.min(40, step * 0.7);
   const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
   const fs = step >= 34 ? 12 : step >= 26 ? 11 : 10;
@@ -60,7 +63,7 @@ function DayCost({ daily, height = 280 }) {
   return (
     <div ref={ref} style={{ width: '100%', overflowX: W > bw0 ? 'auto' : 'hidden' }}>
       <svg width={W} height={H} style={{ display: 'block' }} role="img" aria-label="Cost day by day">
-        {[0, 0.25, 0.5, 0.75, 1].map((k) => k * max).map((v) => <g key={v}><line x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} stroke="#EEF2F7" /><text x={P.l - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="#64748B">{L(v)}</text></g>)}
+        {nice.ticks.map((v) => <g key={v}><line x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} stroke="#EEF2F7" /><text x={P.l - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="#64748B">{L(v)}</text></g>)}
         {daily.map((d, i) => {
           const x = P.l + i * step + (step - bw) / 2; const ran = d.qty > 0 || d.lineCost > 0;
           const over = d.stdMade > 0 && d.actStd > d.stdMade;
@@ -170,11 +173,14 @@ export default function BudgetModelPage() {
     const rows = d.rows.filter((r) => lineF === 'all' || r.line === lineF), ls = d.lines.filter((l) => lineF === 'all' || l.line === lineF);
     const s = (a, k) => a.reduce((t, x) => t + (Number(x[k]) || 0), 0);
     const w = rows.filter((r) => r.variance != null);
-    return { date: d.date, planQty: s(rows, 'planQty'), qty: s(rows, 'qty'), actCost: s(rows, 'actCost'), stdMade: s(w, 'stdMade'), actStd: s(w, 'actCost'), lineCost: s(ls, 'lineCost'), idle: s(ls, 'idleCost') };
+    // 31-12-2026: made on the lines that have an Assembly plan that day — a day without one stood as pieces against no plan
+    const onPlan = [...new Set(rows.map((r) => r.line))].reduce((t, l) => { const lr = rows.filter((r) => r.line === l); return s(lr, 'planQty') > 0 ? t + s(lr, 'qty') : t; }, 0);
+    return { date: d.date, planQty: s(rows, 'planQty'), onPlan, qty: s(rows, 'qty'), actCost: s(rows, 'actCost'), stdMade: s(w, 'stdMade'), actStd: s(w, 'actCost'), lineCost: s(ls, 'lineCost'), idle: s(ls, 'idleCost') };
   }) : []), [C, lineF]);
+  const onPlanQ = q.trim() ? T.qty : daily.reduce((t, d) => t + d.onPlan, 0), noPlanQty = Math.max(0, Math.round(T.qty - onPlanQ)), vsPlan = T.planQty > 0 ? onPlanQ / T.planQty : 0;
   const custs = useMemo(() => {
     const m = new Map();
-    for (const r of shown) { const k = r.customer || '—'; const o = m.get(k) || { name: k, models: 0, planQty: 0, qty: 0, planCost: 0, stdMade: 0, actCost: 0, variance: 0 }; o.models += 1; for (const f of ['planQty', 'qty', 'planCost', 'stdMade', 'actCost', 'variance']) o[f] += Number(r[f]) || 0; m.set(k, o); }
+    for (const r of shown) { const k = companyName(r.customer) || '—'; const o = m.get(k) || { name: k, models: 0, planQty: 0, qty: 0, planCost: 0, stdMade: 0, actCost: 0, variance: 0 }; o.models += 1; for (const f of ['planQty', 'qty', 'planCost', 'stdMade', 'actCost', 'variance']) o[f] += Number(r[f]) || 0; m.set(k, o); }
     return [...m.values()].sort((a, b) => b.actCost - a.actCost);
   }, [shown]);
 
@@ -222,7 +228,7 @@ export default function BudgetModelPage() {
 
       {!C ? <div className={`${card} p-6 text-center text-fs-14 text-slate-500`}>{D.err ? `Line data: ${D.err}` : 'Reading the lines, the Assembly plan and the Model master…'}</div> : (<>
         <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 185px), 1fr))' }}>
-          <Tile label="Plan qty / actual" value={`${i0(T.planQty)} / ${i0(T.qty)}`} sub={T.planQty ? `${((T.qty / T.planQty) * 100).toFixed(1)}% of the plan` : 'no Assembly plan in the period'} color={T.planQty && T.qty < T.planQty ? AMBER : GREEN} />
+          <Tile label="Plan qty / actual" value={`${i0(T.planQty)} / ${i0(T.qty)}`} sub={T.planQty ? `${(vsPlan * 100).toFixed(1)}% of the plan${noPlanQty > 0 ? ` · ${i0(noPlanQty)} made on days without one` : ''}` : 'no Assembly plan in the period'} color={T.planQty && vsPlan < 1 ? AMBER : GREEN} />
           <Tile label="Plan cost (std)" value={lk(T.planCost)} sub={T.planU ? `₹ ${r2(T.planU)} a unit` : '—'} />
           <Tile label="Std cost of made" value={lk(T.stdMade)} sub={T.stdU ? `₹ ${r2(T.stdU)} a unit (master CT)` : '—'} />
           <Tile label="Actual cost (run)" value={lk(T.actCost)} sub={T.actU ? `₹ ${r2(T.actU)} a unit (actual cycle)` : '—'} color={T.variance > 0 ? RED : GREEN} />

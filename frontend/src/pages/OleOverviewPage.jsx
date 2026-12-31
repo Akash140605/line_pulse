@@ -1,3 +1,6 @@
+import { dayAxis } from '../utils/dayAxis';
+import { pctTicks } from '../utils/axisTicks';
+import { thinLabel } from '../utils/thinLabel';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useLastScans } from '../hooks/useLastScans';
 import { lossCost } from '../utils/lossCost';
@@ -395,13 +398,13 @@ function qualityTables(rows, Q) {
   const QD = Q.rej + Q.rwk;
   const disOf = new Map(), disModel = new Map(), disLine = new Map();   // 26 / 27-11-2026: dismantled per defect, model and line
   const causeOf = new Map(), actionOf = new Map(), deptOf = new Map();   // 27-11-2026: cause / action written on the rework, per defect
-  const tally = (m, k, t) => { t = String(t || '').trim(); if (!t) return; const o = m.get(k) || new Map(); o.set(t, (o.get(t) || 0) + 1); m.set(k, o); };
+  const tally = (m, k, t, w = 1) => { t = String(t || '').trim(); if (!t) return; const o = m.get(k) || new Map(); o.set(t, (o.get(t) || 0) + w); m.set(k, o); };
   const topTexts = (m, k) => [...(m.get(k) || new Map()).entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t);
   for (const r of rows || []) {
     const e = r.e || normEntry(r.entry);
     for (const [list, kind] of [[e.rejects, 'Rejection'], [e.rework, 'Rework']]) for (const x of list) {
       const k = x.reason || 'Not given', d = deptOfRow(x, kind);
-      tally(causeOf, k, x.cause); tally(actionOf, k, x.action); tally(deptOf, k, d === 'Not set' ? '' : d);
+      tally(causeOf, k, x.cause); tally(actionOf, k, x.action); tally(deptOf, k, d === 'Not set' ? '' : d, Number(x.qty) || 0);   // 31-12-2026: the department of the most pieces first
       const n = Number(x.dismantle) || 0;
       if (n > 0) { disOf.set(k, (disOf.get(k) || 0) + n); if (x.model) disModel.set(x.model, (disModel.get(x.model) || 0) + n); if (r.line != null) disLine.set(String(r.line), (disLine.get(String(r.line)) || 0) + n); }
     }
@@ -564,10 +567,8 @@ const barLabel = (dense, inside) => function BarLbl({ x, y, width, height, value
   const cx = x + width / 2; const cy = y + 5;
   return <text x={cx} y={cy} transform={`rotate(-90 ${cx} ${cy})`} textAnchor="end" dominantBaseline="central" fontSize={11} fontWeight={700} fill={inside}>{t}</text>;
 };
-const pointLabel = (m, good) => function PtLbl({ x, y, value, index }) {
-  if (value == null || x == null || y == null) return null;
-  return <text key={index} x={x} y={y - 10} textAnchor="middle" fontSize={11} fontWeight={700} fill={value >= good ? '#047857' : '#B91C1C'}>{`${Math.round(value)}%`}</text>;
-};
+// 31-12-2026: a phone has room for every third day's figure — one that would run into the one before it is left out
+const pointLabel = (m, good) => thinLabel({ size: 11, dy: 10, zero: true, fmt: (v) => `${Math.round(v)}%`, fill: (v) => (v >= good ? '#047857' : '#B91C1C') });
 
 function Trend({ data, small = false, title, label, gid }) {
   const [m, setM] = useState('ole');
@@ -578,7 +579,7 @@ function Trend({ data, small = false, title, label, gid }) {
   const best = !tva ? data.reduce((b, x) => (x[m] != null && (b == null || x[m] > b[m]) ? x : b), null) : null;
   const TABS = [['ole', 'OLE'], ['A', 'Availability'], ['P', 'Performance'], ['Q', 'Quality'], ['tva', 'Target vs Actual']];
   // 02-12-2026: every day of the month under the chart, as 1 2 3 … (the month is in the title) — none hidden
-  const dayAxis = data.length > 10 && data.every((x) => /^\d\d [A-Z][a-z]{2}$/.test(String(x.k)));
+  const days = dayAxis(data.map((x) => x.k));   // 31-12-2026: 28 full dates stood on top of each other (utils/dayAxis)
   return (
     <section className={`${card} px-4 ${small ? 'py-2' : 'py-3'}`} aria-label={label}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -598,7 +599,7 @@ function Trend({ data, small = false, title, label, gid }) {
             {tva ? (
               <ComposedChart data={data} margin={{ top: data.length > 12 ? 10 : 20, right: 16, left: 0, bottom: 0 }} barGap={2}>
                 <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
-                <XAxis dataKey="k" interval={0} tick={{ fontSize: dayAxis ? 12 : 13, fill: '#334155' }} tickFormatter={dayAxis ? (v) => String(Number(String(v).slice(0, 2))) : undefined} tickLine={false} />
+                <XAxis dataKey="k" interval={0} tick={{ fontSize: days.interval ? 12 : 13, fill: '#334155' }} tickLine={false} padding={{ left: 8, right: 14 }} {...days} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 13, fill: '#334155' }} tickLine={false} axisLine={false} width={48} />
                 <Tooltip formatter={(v, n) => [nf(v), n === 'target' ? 'Target' : 'Actual']} />
                 <Bar dataKey="target" fill={TARGET_GREY} radius={[2, 2, 0, 0]} isAnimationActive={false}>
@@ -613,8 +614,8 @@ function Trend({ data, small = false, title, label, gid }) {
               <ComposedChart data={data} margin={{ top: small ? 10 : 22, right: 16, left: 0, bottom: 0 }}>
                 <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#2E75B6" stopOpacity={0.35} /><stop offset="100%" stopColor="#2E75B6" stopOpacity={0.04} /></linearGradient></defs>
                 <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
-                <XAxis dataKey="k" interval={0} tick={{ fontSize: dayAxis ? 12 : 13, fill: '#334155' }} tickFormatter={dayAxis ? (v) => String(Number(String(v).slice(0, 2))) : undefined} tickLine={false} />
-                <YAxis domain={[0, (mx) => Math.max(100, Math.ceil(mx / 25) * 25)]} allowDecimals={false} tick={{ fontSize: 13, fill: '#334155' }} tickLine={false} axisLine={false} width={40} />
+                <XAxis dataKey="k" interval={0} tick={{ fontSize: days.interval ? 12 : 13, fill: '#334155' }} tickLine={false} padding={{ left: data.length > 1 ? 24 : 8, right: 18 }} {...days} />
+                <YAxis {...pctTicks(data.map((x) => x[m]))} allowDecimals={false} tick={{ fontSize: 13, fill: '#334155' }} tickLine={false} axisLine={false} width={40} />
                 <Tooltip formatter={(v) => [`${v}%`, TABS.find(([k]) => k === m)[1]]} labelFormatter={(l) => (/^\d+$/.test(String(l)) ? `Day ${l}` : l)} />
                 <ReferenceLine y={good} stroke="#C00000" strokeDasharray="6 4" />
                 <Area type="monotone" dataKey={m} stroke="#2E75B6" strokeWidth={2.5} fill={`url(#${gid})`} connectNulls={false} isAnimationActive={false}

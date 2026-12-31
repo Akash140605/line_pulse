@@ -7,12 +7,13 @@ import { createPortal } from 'react-dom';
 import { Clock, Timer, AlertTriangle, Gauge as GaugeIcon, Target, Package, PackageX, CheckCircle2, RotateCcw, TrendingDown, Activity } from 'lucide-react';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { isPerfLoss, oleRange, oleSum, hm, okFrom, watchFrom, normEntry, planTargetOf, goodOf, oleConfig, inQtyOf, fx } from '../utils/ole';
+import { isPerfLoss, oleRange, oleSum, hm, okFrom, watchFrom, normEntry, planTargetOf, goodOf, oleConfig, inQtyOf, fx, pctShort } from '../utils/ole';
 import { LINE_COLOR, nf, dmy, useOleLines, groupNameOf, useOleData, band, inkOf, plantOf, plantsText, companyOf, CompanyCell } from '../components/OleParts';
 import { PeriodBar, periodKind } from '../components/PeriodBar';
 import { useHeaderSlot } from './CleanDashboardPage';
 import MesDrawer from '../components/MesDrawer';
 import { takeOleFocus } from '../utils/drillLink';
+import { deptOfRow, addDept } from '../utils/deptRules';
 import { perfDash } from '../utils/factorDash';   // 26-12-2026: the models as Plant Efficiency and the Performance dashboard (one calculation)
 
 import { ct1 } from '../utils/ct';
@@ -25,7 +26,7 @@ import { ct1 } from '../utils/ct';
  */
 const NAVY = '#1F3864', RED = '#EB5757', GREEN = '#138A36', AMBER = '#D98E04', STEEL = '#2E75B6', HAIR = '#D4D4D4';
 const card = 'rounded-[2px] border border-[#BFBFBF] bg-white shadow-[0_1px_3px_rgba(15,29,36,0.10)]';
-const pc = (v, d = 1) => (v == null || !Number.isFinite(v) ? '—' : `${Number(fx(v, d))}%`);   // 26-12-2026: as every OLE page (never 100 below 1)
+const pc = (v, d = 1) => (d === 1 ? pctShort(v) : v == null || !Number.isFinite(v) ? '—' : `${Number(fx(v, d))}%`);   // 26-12-2026: as every OLE page (never 100 below 1)
 const hrs = (min) => hm(Math.max(0, Number(min) || 0));
 const toneOf = (v, k = null) => (v == null ? '#777' : v >= okFrom(k) ? GREEN : v >= watchFrom(k) ? AMBER : RED);
 const PALETTE = ['#1F3864', '#2E75B6', '#EB5757', '#ED7D31', '#70AD47', '#FFC000', '#7030A0', '#5B9BD5', '#A5A5A5', '#264478'];
@@ -105,15 +106,17 @@ export function Pareto({ rows, fmt = nf, unit = '', color = STEEL, empty, time =
   // 26-11-2026: names that do not fit under a bar (long model codes) — the Pareto lies down: name · bar · value · cumulative %
   if (narrow || onPick || all || u.some((r) => String(r.label).split(/\s+/).some((w) => w.length > per + 1)) || lab.some((l) => l.length > 3)) {
     const hi = Math.max(...u.map((r) => r.value));
+    // 31-12-2026: on a phone the name has the row and the bar lies under it — beside the bar it had 60 px and was cut inside the words
+    const cols = narrow ? 'minmax(0,1fr) 5rem 3rem' : 'minmax(0,1.1fr) minmax(0,1.6fr) 5.5rem 3.5rem';
     return (
       <div>
-        <div className="mb-1 grid items-center gap-2 px-1 text-[11.5px] font-bold uppercase tracking-wide text-[#777]" style={{ gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,1.6fr) 5.5rem 3.5rem' }}><span>Name</span><span />{/* 16-12-2026 (plant: "value ki jgh time kr do") */}<span className="text-right">{time ? 'Time' : 'Qty'}</span><span className="text-right">Cum. %</span></div>
+        <div className="mb-1 grid items-center gap-2 px-1 text-[11.5px] font-bold uppercase tracking-wide text-[#777]" style={{ gridTemplateColumns: cols }}><span>Name</span>{!narrow && <span />}{/* 16-12-2026 (plant: "value ki jgh time kr do") */}<span className="text-right">{time ? 'Time' : 'Qty'}</span><span className="text-right">Cum. %</span></div>
         <div className="flex flex-col gap-1" role="list" aria-label="Pareto list">
           {u.map((r, i) => (
-            <div key={r.label} role="listitem" className={`grid items-center gap-2 rounded px-1 py-0.5 text-[13px] ${onPick ? 'cursor-pointer hover:bg-[#EAF2FB]' : ''}`} style={{ gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,1.6fr) 5.5rem 3.5rem', ...(i === vitalH - 1 ? { borderBottom: '2px dashed #C00000', paddingBottom: 4 } : {}) }} title={`${r.label}: ${fmt(r.value)}${unit} · ${Math.round(r.cum)}% so far${onPick ? ' — click for details' : ''}`}
+            <div key={r.label} role="listitem" className={`grid items-center gap-2 rounded px-1 py-0.5 text-[13px] ${onPick ? 'cursor-pointer hover:bg-[#EAF2FB]' : ''}`} style={{ gridTemplateColumns: cols, ...(narrow ? { rowGap: 3 } : {}), ...(i === vitalH - 1 ? { borderBottom: '2px dashed #C00000', paddingBottom: 4 } : {}) }} title={`${r.label}: ${fmt(r.value)}${unit} · ${Math.round(r.cum)}% so far${onPick ? ' — click for details' : ''}`}
               {...(onPick ? { tabIndex: 0, 'data-testid': `pareto-pick-${i}`, onClick: () => onPick(r.key ?? r.label), onKeyDown: (e) => { if (e.key === 'Enter') onPick(r.key ?? r.label); } } : {})}>
               <span className={`break-words font-semibold leading-tight ${onPick ? 'text-[#1F3864]' : 'text-[#222]'}`}>{r.label}</span>
-              <span className="h-3.5 overflow-hidden rounded-[2px] bg-[#EEF2F7]"><span className="block h-full rounded-[2px]" style={{ width: `${Math.max(2, (r.value / hi) * 100)}%`, background: i < vitalH ? color : '#9DB7D5' }} /></span>
+              <span className="h-3.5 overflow-hidden rounded-[2px] bg-[#EEF2F7]" style={narrow ? { gridColumn: '1 / -1', gridRow: 2, height: 8 } : undefined}><span className="block h-full rounded-[2px]" style={{ width: `${Math.max(2, (r.value / hi) * 100)}%`, background: i < vitalH ? color : '#9DB7D5' }} /></span>
               <b className="text-right tabular-nums text-[#111]">{fmt(r.value)}{unit}</b>
               <span className="text-right tabular-nums text-[#555]">{Math.round(r.cum)}%</span>
             </div>
@@ -173,13 +176,14 @@ export function Donut({ rows, fmt = nf, unit = '', centre = 'Total', empty, top 
   };
   const seg = parts.map((r, i) => { const a = (r.value / total) * Math.PI * 2; const s = { ...r, from: a0, to: a0 + Math.max(a - 0.0001, 0.0001), color: r.label === 'Others' ? '#A5A5A5' : PALETTE[i % PALETTE.length], pct: (r.value / total) * 100 }; a0 += a; return s; });
   return (
-    <div className="flex flex-wrap items-center gap-4">
+    <div className="flex flex-wrap items-center justify-center gap-4">
       <svg viewBox="0 0 160 160" className="shrink-0" style={{ width: 140, height: 140 }} role="img" aria-label="Share chart">
         {seg.map((s) => <path key={s.label} d={arc(s.from, s.to)} fill={s.color} stroke="#fff" strokeWidth="1.5" onClick={onPick ? () => onPick(s.label) : undefined} style={onPick ? { cursor: 'pointer' } : undefined}><title>{`${s.label}: ${fmt(s.value)}${unit}${onPick ? ' — click for details' : ''}`}</title></path>)}
         <text x={C} y={C - 2} textAnchor="middle" fontSize="17" fontWeight="700" fill={NAVY}>{fmt(total)}</text>
         <text x={C} y={C + 15} textAnchor="middle" fontSize="11" fill="#666">{centre}</text>
       </svg>
-      <ul className="min-w-[12rem] flex-1 space-y-1">
+      {/* 31-12-2026: a narrow card puts the names under the ring — beside it they were cut inside the word ("Function-al") */}
+      <ul className="flex-1 space-y-1" style={{ minWidth: 'min(100%, 230px)' }}>
         {(top && !all ? seg.slice(0, top) : seg).map((s) => (
           <li key={s.label} className="text-[13px]">
             {/* 27-11-2026: a department (any slice) opens its details */}
@@ -314,7 +318,7 @@ function Table({ cols, rows: all, empty, label, top = 20 }) {
         <tbody>
           {rows.map((r, i) => (
             <tr key={r.key ?? i} className="even:bg-[#F7F9FC] hover:bg-[#EAF2FB]">
-              {cols.map((c) => <td key={c.label} className={`border border-[#E1E4E8] px-2.5 py-1.5 tabular-nums ${c.right ? 'text-right' : ''}`}>{c.get(r, i)}</td>)}
+              {cols.map((c) => <td key={c.label} className={`border border-[#E1E4E8] px-2.5 py-1.5 tabular-nums ${c.right ? 'whitespace-nowrap text-right' : ''}`}>{c.get(r, i)}</td>)}
             </tr>
           ))}
         </tbody>
@@ -352,9 +356,10 @@ function figures(R, IDS) {
         lr.stops += 1; stops += 1; lr.idle += min;
         const k = x.reason || 'Not given';
         lr.top.set(k, (lr.top.get(k) || 0) + min);
-        const o = reasonsA.get(k) || { label: k, dept: x.dept || 'Not set', value: 0, n: 0, mm: new Map() }; o.value += min; o.n += 1; reasonsA.set(k, o);
+        const dk = deptOfRow(x, 'stop');   // 31-12-2026: the department as every other page (written, else worked out — never "Not set")
+        const o = reasonsA.get(k) || { label: k, dept: '', value: 0, n: 0, mm: new Map() }; o.value += min; o.n += 1; addDept(o, dk, min); reasonsA.set(k, o);
         if (x.model) o.mm.set(x.model, (o.mm.get(x.model) || 0) + min);   // 20-11-2026: the models the reason was written on
-        const dk = x.dept || 'Not set'; deptA.set(dk, (deptA.get(dk) || 0) + min); { const m = deptR.get(dk) || new Map(); const rk = x.reason || 'Not given'; const o = m.get(rk) || { label: rk, value: 0, n: 0 }; o.value += min; o.n += 1; m.set(rk, o); deptR.set(dk, m); }
+        deptA.set(dk, (deptA.get(dk) || 0) + min); { const m = deptR.get(dk) || new Map(); const rk = x.reason || 'Not given'; const o = m.get(rk) || { label: rk, value: 0, n: 0 }; o.value += min; o.n += 1; m.set(rk, o); deptR.set(dk, m); }
       }
       addH(hoursA, r.hour, (r.lossMin || 0) + (r.stopMin || 0));
       if (r.speedMin > 0) addH(hoursP, r.hour, r.speedMin);
@@ -370,12 +375,14 @@ function figures(R, IDS) {
       }
       for (const x of e.rework) lr.rwk += Number(x.qty) || 0;   // (rework pieces, also counted in the defects above)
       // models: pieces, run time share, std time
-      if (r.qty > 0 && r.actualMin > 0) {
+      // 31-12-2026: the pieces of 08–09 count here too (Made of a model = its Actual Qty on every page); they have no run time
+      if (r.qty > 0) {
         for (const m0 of r.models || []) {
           const q = Number(m0.quantity) || 0; if (!q) continue;
           const mk = `${l}|${m0.model}`;
           const m = models.get(mk) || { key: mk, line: l, model: m0.model || '—', qty: 0, rej: 0, actSec: 0, stdSec: 0, stdQty: 0 };
-          m.qty += q; m.actSec += r.actualMin * 60 * (q / r.qty);
+          m.qty += q; if (!(r.actualMin > 0)) { models.set(mk, m); continue; }
+          m.runQty = (m.runQty || 0) + q; m.actSec += r.actualMin * 60 * (q / r.qty);
           if (m0.std) { m.stdSec += q * m0.std; m.stdQty += q; }
           models.set(mk, m);
         }
@@ -386,9 +393,9 @@ function figures(R, IDS) {
   }
   const hours = (m) => Array.from({ length: 24 }, (_, h) => m.get(h) || { hour: h, value: 0, any: false });
   const M = [...models.values()].map((o) => {
-    const std = o.stdQty ? o.stdSec / o.stdQty : null, act = o.qty ? o.actSec / o.qty : null;
+    const std = o.stdQty ? o.stdSec / o.stdQty : null, act = o.runQty ? o.actSec / o.runQty : null;
     const target = std ? Math.round(o.actSec / std) : null;
-    const lostMin = std ? Math.max(0, (o.actSec * (o.stdQty / o.qty) - o.stdSec) / 60) : null;
+    const lostMin = std ? Math.max(0, (o.actSec * (o.stdQty / (o.runQty || o.qty)) - o.stdSec) / 60) : null;
     return { ...o, std, act, target, lostMin, perf: target ? o.qty / target : null };
   });
   return {

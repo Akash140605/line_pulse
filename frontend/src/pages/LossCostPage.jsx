@@ -63,7 +63,7 @@ const plw = (v) => {
 };
 /** one line in plain words: idle → loss, running faster / slower → profit / loss, rework → loss, = net */
 function LineWhy({ x, rw }) {
-  const r = (v) => rs(Math.abs(Math.round(v)));
+  const r = (v) => rs(Math.round(Math.abs(v)));
   const g = { color: '#047857', fontWeight: 800 }, b = { color: '#B91C1C', fontWeight: 800 };
   return (
     <li className="leading-relaxed" data-testid={`lc-why-${x.line}`}>
@@ -372,7 +372,7 @@ export default function LossCostPage({ view = null }) {   // 09-12-2026: view = 
                         </tr>
                       </thead>
                       <tbody>
-                        {!K.rows.length && <tr><td className={`${td} whitespace-normal text-slate-500`} colSpan={3}>{K.key === 'A' ? 'No idle time in the period.' : K.key === 'P' ? (K.rs < 0 ? 'The line ran faster than its target while running — a gain, not a loss.' : 'No time lost while running in the period.') : 'No rework entered in the period.'}</td></tr>}
+                        {!K.rows.length && <tr><td className={`${td} text-slate-500`} style={{ whiteSpace: 'normal' }} colSpan={3}>{K.key === 'A' ? 'No idle time in the period.' : K.key === 'P' ? (K.rs < 0 ? 'The line ran faster than its target while running — a gain, not a loss.' : 'No time lost while running in the period.') : 'No rework entered in the period.'}</td></tr>}
                         {rows.map((r) => { const id = `${K.key}|${r.name}`; const isOpen = treeOpen === 'all' || treeOpen.has(id); const has = r.rows.length > 0; return (
                           <React.Fragment key={id}>
                             <tr data-testid="lc-tree-row" role={has ? 'button' : undefined} tabIndex={has ? 0 : undefined} aria-expanded={has ? isOpen : undefined} onClick={has ? () => toggleTree(id) : undefined} onKeyDown={has ? (e) => e.key === 'Enter' && toggleTree(id) : undefined} className={has ? 'cursor-pointer hover:bg-sky-50' : ''}>

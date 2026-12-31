@@ -1,13 +1,15 @@
+import { thinLabel } from '../utils/thinLabel';
 import React, { useMemo, useState } from 'react';
 import { useLastScans } from '../hooks/useLastScans';
 import { BarChart, Bar, Cell, LabelList, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer } from 'recharts';
 import AchKey from '../components/AchKey';
+import { pctTicks, niceTicks } from '../utils/axisTicks';
 import { TARGET_GREY, achColor } from '../utils/achieve';
 import { ChevronLeft, ChevronRight, CalendarDays, Factory } from 'lucide-react';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, oleSum, hm, okFrom, watchFrom, modelPerf, planTargetOf, hm2, pctShort } from '../utils/ole';
+import { oleRange, oleSum, hm, okFrom, watchFrom, modelPerf, planTargetOf, hm2, pctShort, oleConfig } from '../utils/ole';
 import MesDrawer from '../components/MesDrawer';
 import { LINE_COLOR, nf, useOleLines, groupNameOf, useOleData, band, plantOf, plantsText, companyOf } from '../components/OleParts';
 import HeaderBar, { segGroup, segBtn, arrowBtn, fieldCls } from '../components/HeaderBar';
@@ -38,7 +40,7 @@ const hrs = (min) => hm(Math.max(0, Number(min) || 0));
 const pts = (d) => (d == null ? '—' : `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(r1(d))} pts`);
 const short = (v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v));
 const tick = () => ({ fontSize: fs(12), fill: '#334155' });
-const pctAxis = { domain: [0, (m) => Math.max(100, Math.ceil(m / 25) * 25)], allowDecimals: false, tickFormatter: (v) => `${v}%` };
+const pctAxis = (rows, keys, opt) => ({ ...pctTicks(rows.flatMap((r) => keys.map((k) => r[k])), opt), tickFormatter: (v) => `${v}%` });
 
 /** section title: navy bar on the left, upper case; the chart's key on the right */
 function Head({ title, children }) {
@@ -118,6 +120,11 @@ function Skeleton({ label, lines }) {
   );
 }
 
+/** the pieces Quality % loses: rejected, and reworked as the setup counts them */
+const badOf = (t) => (t.rejects || 0) + (oleConfig().qMode === 'rejRework' ? t.rework || 0 : 0);
+/** minutes lost to slow running: the hours that ran below their standard, added up */
+const slowOf = (days, ids) => days.reduce((a, d) => a + ids.reduce((b, l) => b + (d.byLine[l]?.rows || []).reduce((c, r) => c + (r.future || r.closed ? 0 : r.speedMin || 0), 0), 0), 0);
+
 export default function OleMonthlyPage() {
   const ALL = useOleLines();
   const today = serverToday();
@@ -158,8 +165,13 @@ export default function OleMonthlyPage() {
         qty: run ? t.qty : null, qtyIn: run ? t.qty : null, rejects: run ? t.rejects : null,   // qtyIn: without 08–09 (no target)
         // target pieces = what the run time could make at the std cycle (same as "Plan Target Qty" of Overall OLE)
         target: run ? planTargetOf(t) : null,
-        idleH: run ? r1((t.lossMin || 0) / 60) : null, slowH: run ? r1((t.speedMin || 0) / 60) : null,
-        rej: run && t.qty ? Math.round((t.rejects / t.qty) * 1000) / 10 : null,
+        // 31-12-2026: slow running = the minutes of the hours that ran below the standard, added up (as the OLE drill-down) — the month's
+        // net figure hid them behind the fast hours, and the year's total was not the sum of its months
+        slowMin: slowOf(ds, IDS), idleH: run ? r1((t.lossMin || 0) / 60) : null, slowH: run ? r1(slowOf(ds, IDS) / 60) : null,
+        // the defects Quality % counts: rework + rejection (was rejection only: 0 % in every month beside a Quality of 97.7 %)
+        bad: run ? badOf(t) : null, rej: run && t.qty && badOf(t) > 0 ? Math.round((badOf(t) / t.qty) * 1000) / 10 : null,
+        // nothing written in the whole month: Availability / Quality are 100 % only because no loss / rework was entered
+        noA: run > 0 && !(t.lossMin > 0 || t.perfLossMin > 0), noQ: run > 0 && !(badOf(t) > 0),
       };
       for (const l of IDS) {
         const lt = oleSum(ds.map((d) => d.byLine[l]?.total));
@@ -170,6 +182,10 @@ export default function OleMonthlyPage() {
     const first = out.findIndex((r) => r.run > 0);
     return first > 0 ? out.slice(first) : out;
   }, [R, year, today, IDS]);
+  // 31-12-2026: Performance = Actual ÷ Target of the run time — the same figure stood twice (Achieved, in red, beside Performance, in amber).
+  // Achieved stays only when the admin's formula makes Performance another number (a cap, the std-time formula)
+  const showAch = rows.some((r) => r.on && r.target && r.t.P != null && Math.abs(r.qtyIn / r.target - r.t.P) > 0.0006);
+  const rejAx = niceTicks(Math.max(1, ...rows.map((r) => r.rej || 0)), 4);
   const narrow = useMediaQuery('(max-width: 640px)');
   const labels = !narrow || rows.length <= 6;   // value labels on the bars only where they fit
 
@@ -241,12 +257,12 @@ export default function OleMonthlyPage() {
                 <BarChart data={rows} margin={{ top: 24, right: 12, left: 0, bottom: 0 }} barCategoryGap="26%">
                   <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                   <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
-                  <YAxis {...pctAxis} tick={tick()} tickLine={false} axisLine={false} width={46} />
+                  <YAxis {...pctAxis(rows, ['ole'])} tick={tick()} tickLine={false} axisLine={false} width={46} />
                   <Tooltip {...tipProps} content={<MonthTip rows={(r) => [['OLE', val(r.ole), COL.ole], ['Availability', val(r.A), COL.A], ['Performance', val(r.P), COL.P], ['Quality', val(r.Q), COL.Q], ['Qty', nf(r.qty)], ['Days run', r.run]]} />} />
                   <ReferenceLine y={good} stroke={BENCH} strokeDasharray="6 4" ifOverflow="extendDomain" />
                   <Bar dataKey="ole" name="OLE" radius={[4, 4, 0, 0]} maxBarSize={56} isAnimationActive={false}>
                     {rows.map((r) => <Cell key={r.ym} fill={band(r.on ? r.t.ole : null)} />)}
-                    {labels && <LabelList dataKey="ole" position="top" formatter={(v) => (v == null ? '' : `${v}%`)} style={{ fontSize: fs(12), fontWeight: 700, fill: '#0F172A' }} />}
+                    {labels && <LabelList dataKey="ole" content={thinLabel({ size: fs(12), fmt: (v) => `${v}%`, fill: '#0F172A' })} />}
                   </Bar>
                 </BarChart>
               </ChartCard>
@@ -257,7 +273,7 @@ export default function OleMonthlyPage() {
                 <LineChart data={rows} margin={{ top: 14, right: 18, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                   <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} padding={{ left: 18, right: 18 }} />
-                  <YAxis {...pctAxis} tick={tick()} tickLine={false} axisLine={false} width={46} />
+                  <YAxis {...pctAxis(rows, SERIES.map(([k]) => k), { zoom: true })} tick={tick()} tickLine={false} axisLine={false} width={46} />
                   <Tooltip {...tipProps} cursor={{ stroke: '#94A3B8', strokeDasharray: '3 3' }} content={<MonthTip rows={(r) => SERIES.map(([k, n, c]) => [n, val(r[k]), c])} />} />
                   <ReferenceLine y={good} stroke={BENCH} strokeDasharray="6 4" ifOverflow="extendDomain" />
                   {SERIES.map(([k, n, c]) => (
@@ -275,7 +291,7 @@ export default function OleMonthlyPage() {
                     <BarChart data={rows} margin={{ top: 14, right: 12, left: 0, bottom: 0 }} barCategoryGap="20%" barGap={2}>
                       <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                       <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
-                      <YAxis {...pctAxis} tick={tick()} tickLine={false} axisLine={false} width={46} />
+                      <YAxis {...pctAxis(rows, IDS.map((l) => `L${l}`))} tick={tick()} tickLine={false} axisLine={false} width={46} />
                       <Tooltip {...tipProps} content={<MonthTip rows={(r) => IDS.map((l) => [`Line ${l}`, val(r[`L${l}`]), LINE_COLOR[l]])} />} />
                       <ReferenceLine y={good} stroke={BENCH} strokeDasharray="6 4" ifOverflow="extendDomain" />
                       {IDS.map((l) => <Bar key={l} dataKey={`L${l}`} name={`Line ${l}`} fill={LINE_COLOR[l]} radius={[3, 3, 0, 0]} maxBarSize={22} isAnimationActive={false} />)}
@@ -288,7 +304,7 @@ export default function OleMonthlyPage() {
                     <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                     <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
                     <YAxis allowDecimals={false} tickFormatter={(v) => `${v} h`} tick={tick()} tickLine={false} axisLine={false} width={50} />
-                    <Tooltip {...tipProps} content={<MonthTip rows={(r) => [['Idle time', hm2(Math.max(0, r.t.lossMin || 0)), COL.A], ['Slow running', hrs(r.t.speedMin), COL.P], ['Lost time', hrs((r.t.lossMin || 0) + (r.t.speedMin || 0))]]} />} />
+                    <Tooltip {...tipProps} content={<MonthTip rows={(r) => [['Idle time', hm2(Math.max(0, r.t.lossMin || 0)), COL.A], ['Slow running', hrs(r.slowMin), COL.P], ['Lost time', hrs((r.t.lossMin || 0) + (r.slowMin || 0))]]} />} />
                     <Bar dataKey="idleH" name="Idle time" stackId="t" fill={COL.A} stroke="#fff" strokeWidth={1} maxBarSize={48} isAnimationActive={false} />
                     <Bar dataKey="slowH" name="Slow running" stackId="t" fill={COL.P} stroke="#fff" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false} />
                   </BarChart>
@@ -304,17 +320,17 @@ export default function OleMonthlyPage() {
                     <Bar dataKey="target" name="Target" fill={TGT} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} cursor="pointer" onClick={(e) => e?.payload?.run && setPick(e.payload)} />
                     <Bar dataKey="qty" name="Actual" fill={QTY} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} cursor="pointer" onClick={(e) => e?.payload?.run && setPick(e.payload)}>
                       {rows.map((r, i) => <Cell key={i} fill={achColor(r.qtyIn, r.target, QTY)} />)}
-                      {labels && <LabelList dataKey="qty" position="top" formatter={(v) => (v ? short(v) : '')} style={{ fontSize: fs(11), fontWeight: 700, fill: '#334155' }} />}
+                      {labels && <LabelList dataKey="qty" content={thinLabel({ size: fs(11), fmt: short })} />}
                     </Bar>
                   </BarChart>
                 </ChartCard>
-                <ChartCard title="Rejection %" label={`Rejected qty as % of the qty made, per month ${fy}`}>
+                <ChartCard title="Defect % (rework + rejection)" label={`Reworked and rejected qty as % of the qty made, per month ${fy}`}>
                   <LineChart data={rows} margin={{ top: 14, right: 18, left: 0, bottom: 0 }}>
                     <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
                     <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} padding={{ left: 18, right: 18 }} />
-                    <YAxis domain={[0, (m) => Math.max(1, Math.ceil(m))]} tickFormatter={(v) => `${v}%`} tick={tick()} tickLine={false} axisLine={false} width={46} />
-                    <Tooltip {...tipProps} cursor={{ stroke: '#94A3B8', strokeDasharray: '3 3' }} content={<MonthTip rows={(r) => [['Rejection', val(r.rej), COL.Q], ['Rejected', nf(r.rejects)], ['Qty', nf(r.qty)]]} />} />
-                    <Line type="monotone" dataKey="rej" name="Rejection %" stroke={COL.Q} strokeWidth={2} connectNulls={false} isAnimationActive={false}
+                    <YAxis domain={[0, rejAx.top]} ticks={rejAx.ticks} tickFormatter={(v) => `${v}%`} tick={tick()} tickLine={false} axisLine={false} width={46} />
+                    <Tooltip {...tipProps} cursor={{ stroke: '#94A3B8', strokeDasharray: '3 3' }} content={<MonthTip rows={(r) => [['Defect %', r.rej == null ? 'no entry' : val(r.rej), COL.Q], ['Rework + rejected', r.rej == null ? '—' : nf(r.bad)], ['Qty', nf(r.qty)]]} />} />
+                    <Line type="monotone" dataKey="rej" name="Defect %" stroke={COL.Q} strokeWidth={2} connectNulls={false} isAnimationActive={false}
                       dot={{ r: 4, fill: '#fff', stroke: COL.Q, strokeWidth: 2 }} activeDot={{ r: 5, fill: COL.Q, stroke: '#fff', strokeWidth: 2 }} />
                   </LineChart>
                 </ChartCard>
@@ -327,7 +343,7 @@ export default function OleMonthlyPage() {
                   <table className="w-full text-fs-14" aria-label={`OLE month by month ${fy}`}>
                     <thead>
                       <tr className="bg-[#e3ecf8] text-left text-fs-12 text-dixon-navy">
-                        {['Month', 'Days run', 'Target', 'Qty', 'Achieved', 'Availability', 'Performance', 'Quality', 'OLE', 'vs last month', 'Idle time', 'Slow running', 'Rejection %'].map((h, i) => (
+                        {['Month', 'Days run', 'Target', 'Qty', ...(showAch ? ['Achieved'] : []), 'Availability', 'Performance', 'Quality', 'OLE', 'vs last month', 'Idle time', 'Slow running', 'Defect %'].map((h, i) => (
                           <th key={h} className={`whitespace-nowrap border-b border-slate-300 px-3 py-2 font-extrabold ${i ? 'text-right' : ''}`}>{h}</th>
                         ))}
                       </tr>
@@ -342,11 +358,11 @@ export default function OleMonthlyPage() {
                             <td className="px-3 text-right font-mono">{r.run || '—'}</td>
                             <td className="px-3 text-right font-mono">{r.target != null ? nf(r.target) : '—'}</td>
                             <td className="px-3 text-right font-mono">{r.run ? nf(r.qty) : '—'}</td>
-                            <td className={`px-3 text-right font-mono font-bold ${r.target ? (r.qtyIn >= r.target ? 'text-emerald-700' : 'text-red-700') : ''}`}>{r.target ? `${Math.round((r.qtyIn / r.target) * 1000) / 10}%` : '—'}</td>
-                            {['A', 'P', 'Q', 'ole'].map((k) => <td key={k} className={`px-3 text-right font-mono font-bold ${r.on ? cellTone(r.t[k]) : ''}`}>{r.on ? pc(r.t[k]) : '—'}</td>)}
+                            {showAch && <td className={`px-3 text-right font-mono font-bold ${r.target ? tone(r.qtyIn / r.target) : ''}`}>{r.target ? `${Math.round((r.qtyIn / r.target) * 1000) / 10}%` : '—'}</td>}
+                            {['A', 'P', 'Q', 'ole'].map((k) => { const no = (k === 'A' && r.noA) || (k === 'Q' && r.noQ); return <td key={k} className={`px-3 text-right font-mono font-bold ${no ? 'text-slate-400' : r.on ? cellTone(r.t[k]) : ''}`} title={no ? `No ${k === 'A' ? 'loss' : 'rework / rejection'} was entered in ${r.full}` : undefined}>{r.on ? pc(r.t[k]) : '—'}{r.on && no ? <sup>*</sup> : null}</td>; })}
                             <td className={`whitespace-nowrap px-3 text-right font-mono font-semibold ${d == null ? '' : d >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>{d == null ? '—' : pts(d)}</td>
                             <td className="whitespace-nowrap px-3 text-right font-mono">{r.run ? hm2(Math.max(0, r.t.lossMin || 0)) : '—'}</td>
-                            <td className="whitespace-nowrap px-3 text-right font-mono">{r.run ? hrs(r.t.speedMin) : '—'}</td>
+                            <td className="whitespace-nowrap px-3 text-right font-mono">{r.run ? hrs(r.slowMin) : '—'}</td>
                             <td className="px-3 text-right font-mono">{r.rej == null ? '—' : `${r.rej}%`}</td>
                           </tr>
                         );
@@ -358,16 +374,17 @@ export default function OleMonthlyPage() {
                         <td className="px-3 text-right font-mono">{rows.reduce((a, r) => a + r.run, 0)}</td>
                         <td className="px-3 text-right font-mono">{planTargetOf(T) != null ? nf(planTargetOf(T)) : '—'}</td>
                         <td className="px-3 text-right font-mono">{nf(T.qty)}</td>
-                        <td className="px-3 text-right font-mono">{(T.Praw ?? T.P) > 0 ? `${Math.round((T.Praw ?? T.P) * 1000) / 10}%` : '—'}</td>
+                        {showAch && <td className="px-3 text-right font-mono">{(T.Praw ?? T.P) > 0 ? `${Math.round((T.Praw ?? T.P) * 1000) / 10}%` : '—'}</td>}
                         {['A', 'P', 'Q', 'ole'].map((k) => <td key={k} className={`px-3 text-right font-mono ${cellTone(T[k])}`}>{pc(T[k])}</td>)}
                         <td className="px-3 text-right font-mono">—</td>
                         <td className="whitespace-nowrap px-3 text-right font-mono">{hm2(Math.max(0, T.lossMin || 0))}</td>
-                        <td className="whitespace-nowrap px-3 text-right font-mono">{hrs(T.speedMin)}</td>
-                        <td className="px-3 text-right font-mono">{T.qty ? `${Math.round((T.rejects / T.qty) * 1000) / 10}%` : '—'}</td>
+                        <td className="whitespace-nowrap px-3 text-right font-mono">{hrs(rows.reduce((a, r) => a + (r.run ? r.slowMin : 0), 0))}</td>
+                        <td className="px-3 text-right font-mono">{(() => { const x = rows.filter((r) => r.rej != null), q = x.reduce((a, r) => a + r.qty, 0); return q ? `${Math.round((x.reduce((a, r) => a + r.bad, 0) / q) * 1000) / 10}%` : '—'; })()}</td>
                       </tr>
                     </tfoot>
                   </table>
                 </div>
+                {rows.some((r) => r.noA || r.noQ) && <p className="border-t border-slate-200 px-3 py-2 text-fs-12 text-slate-600" data-testid="om-noentry"><b>*</b> 100% because nothing was entered: {[[rows.filter((r) => r.noA), 'no idle time'], [rows.filter((r) => r.noQ), 'no rework / rejection']].filter(([l]) => l.length).map(([l, t]) => `${t} in ${l.length === 1 ? l[0].full : `${l[0].k} – ${l[l.length - 1].full}`}`).join(' · ')} — the OLE of these months is their Performance only.</p>}
               </section>
             </>
           )}
@@ -382,7 +399,7 @@ export default function OleMonthlyPage() {
 function MonthModels({ row, R, ids, onClose, co = () => '' }) {
   const Rm = { days: (R.days || []).filter((d) => d.date.startsWith(row.ym)) };
   const list = modelPerf(Rm, ids).sort((a, b) => Number(a.line) - Number(b.line) || b.qty - a.qty);
-  const tot = list.reduce((a, x) => ({ qty: a.qty + x.qty, free: a.free + (x.freeQty || 0), target: a.target + (x.target || 0), lost: a.lost + (x.lostMin || 0) }), { qty: 0, free: 0, target: 0, lost: 0 });
+  const tot = list.reduce((a, x) => ({ qty: a.qty + x.qty, free: a.free + (x.freeQty || 0), target: a.target + (x.target || 0), lost: a.lost + (x.few ? 0 : Math.max(0, x.lostMin || 0)) }), { qty: 0, free: 0, target: 0, lost: 0 });
   const sec = (v) => (v == null ? '—' : `${ct1(v)}s`);
   const se = (v) => (v == null ? '—' : v > 0 ? `+${nf(v)}` : v < 0 ? `−${nf(-v)}` : '0');
   const th = 'whitespace-nowrap border border-[#BFBFBF] px-2 py-1.5 font-bold';

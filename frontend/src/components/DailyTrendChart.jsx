@@ -1,3 +1,4 @@
+import { dayAxis } from '../utils/dayAxis';
 import { fs } from '../theme';
 import React, { useMemo } from 'react';
 import {
@@ -115,9 +116,9 @@ export default function DailyTrendChart({ days, focusDate, onSelectDay }) {
               <linearGradient id="dailyQtyBest" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#12866F" stopOpacity={0.95} /><stop offset="100%" stopColor="#12866F" stopOpacity={0.8} /></linearGradient>
             </defs>
             <CartesianGrid stroke="#CBD5E1" strokeDasharray="3 4" vertical={false} />
-            <XAxis dataKey="date" tickFormatter={fmtDate} tick={tick} axisLine={{ stroke: '#CBD5E1' }} tickLine={false} interval="preserveStartEnd" padding={{ left: 12, right: 12 }} />
+            <XAxis dataKey="date" tick={tick} axisLine={{ stroke: '#CBD5E1' }} tickLine={false} padding={{ left: 12, right: 12 }} {...dayAxis(chartData.map((r) => r.date))} />
             <YAxis yAxisId="qty" tick={tick} axisLine={false} tickLine={false} width={64} allowDecimals={false} interval={0}
-              ticks={qtyAxis.ticks} domain={qtyAxis.domain} allowDataOverflow tickFormatter={(v) => v.toLocaleString()} />
+              ticks={qtyAxis.ticks} domain={qtyAxis.domain} allowDataOverflow tickFormatter={(v) => v.toLocaleString('en-IN')} />
             <YAxis yAxisId="cycle" orientation="right" tickFormatter={(v) => fmtSecondsTick(v)} tick={{ ...tick, fill: '#9A3412' }} axisLine={false} tickLine={false} width={72} />
             <Tooltip content={<CustomTooltip avgQty={stats?.avgQty} />} cursor={{ fill: 'rgba(6, 182, 212, 0.06)' }} />
             <Legend verticalAlign="top" align="right" iconType="plainline"

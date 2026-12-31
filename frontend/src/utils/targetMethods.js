@@ -161,8 +161,8 @@ function pickOf(c, comp) {
  * 11-12-2026 (plant: "model code ke base pe cycle time — nomenclature wali dikkat"): the models of the 4 line databases
  * (api models.php: name, model code, company). One product is often written with several names on the lines
  * (80DBLG/FLRS5 · WTT80DBLG/FLRS5 · 80DBLG/FLRS5 M, all code 1200256); a name the master does not know takes the cycle
- * time of another name with the SAME company and model code — only a code of 6 or more letters / digits ("SD", "Z6" are
- * shared by different capacities) and only when every such name gives the same cycle time. The row then has viaCode.
+ * time of another name with the SAME company and model code — only a code of 6 or more letters / digits or a 5-digit number
+ * ("SD", "Z6" are shared by different capacities) and only when every such name gives the same cycle time. The row has viaCode.
  */
 let LINE_MODELS = { ver: 0, byCode: new Map(), codeOf: new Map() };
 export function setLineModels(list) {
@@ -172,7 +172,7 @@ export function setLineModels(list) {
     if (!a) continue;
     if (code && !codeOf.has(`${comp}|${a}`)) codeOf.set(`${comp}|${a}`, code);
     if (code && !codeOf.has(`|${a}`)) codeOf.set(`|${a}`, code);
-    if (code.length < 6) continue;
+    if (!isProductCode(code)) continue;
     const k = `${comp}|${code}`;
     if (!byCode.has(k)) byCode.set(k, new Map());
     byCode.get(k).set(a, { model: x.model, company: x.companyTitle || x.company, modelCode: x.modelCode });
@@ -180,13 +180,15 @@ export function setLineModels(list) {
   LINE_MODELS = { ver: LINE_MODELS.ver + 1, byCode, codeOf };
 }
 export const lineModelsReady = () => LINE_MODELS.ver > 0;
-function byCodeOf(M, m, a, comp) {
+/** a code that names ONE product: 6 letters / digits or more, or a number of 5 digits (GODREJ 00576; "SD", "Z6" are shared) */
+const isProductCode = (code) => code.length >= 6 || /^\d{5}$/.test(code);
+function byCodeOf(M, m, a, comp, match) {
   const code = an(m.modelCode) || LINE_MODELS.codeOf.get(`${comp}|${a}`) || LINE_MODELS.codeOf.get(`|${a}`) || '';
-  if (code.length < 6) return null;
+  if (!isProductCode(code)) return null;
   const sibs = LINE_MODELS.byCode.get(`${comp}|${code}`) || (comp ? null : [...LINE_MODELS.byCode.entries()].find(([k]) => k.endsWith(`|${code}`))?.[1]);
   if (!sibs) return null;
   const hits = [];
-  for (const [sa, sm] of sibs) { if (sa === a) continue; const r = matchName(M, sm); if (r) hits.push([r, sm.model]); }
+  for (const [sa, sm] of sibs) { if (sa === a) continue; const r = match(M, sm); if (r) hits.push([r, sm.model]); }
   const cyc = new Set(hits.map(([r]) => Number(r.cycle) || 0));
   if (!hits.length || cyc.size !== 1) return null;   // none, or names of this code with different cycle times: no guess
   return { ...hits[0][0], viaCode: hits[0][1], viaCodeNo: code };
@@ -196,8 +198,10 @@ function matchIn(M, m) {
   const a = an(m.model); const comp = an(m.company);
   const key = `${an(m.modelCode)}|${comp}|${a}|${LINE_MODELS.ver}`;
   if (M.memo.has(key)) return M.memo.get(key);
+  // 31-12-2026: the model code before the family: GODREJ "UNO 1005.0TB3 DX" (code 00576) took 20 s from the 7 kg "UNO …"
+  // family although the same code runs on Line 2 as WSEDGERIO100 5.0TB3DXSLGR, a 10 kg model of 24 s
   let hit = matchName(M, m);
-  if (!hit && a) hit = byCodeOf(M, m, a, comp);
+  if (!hit && a) hit = byCodeOf(M, m, a, comp, matchName) || matchFamily(M, m) || byCodeOf(M, m, a, comp, (x, y) => matchName(x, y) || matchFamily(x, y));
   M.memo.set(key, hit || null);
   return hit || null;
 }
@@ -214,19 +218,24 @@ function matchName(M, m) {
     if (b.length >= 5) hit = pickOf(M.list.filter((x) => okComp(x) && x.base.length >= 5 && (x.base === b || x.base.endsWith(b) || b.endsWith(x.base))), comp);
   }
   if (!hit && a.length >= 6) hit = pickOf(M.list.filter((x) => okComp(x) && x.a.length >= 6 && a.startsWith(x.a)), comp);
-  // 17-12-2026 (plant: "iski cycle time aa rahi thi" — WTT90UDXGTD on Line 2, master rows WTT90UDX/BKSSDG5GTD …): the model's family
-  // — the master rows of its company that start like it (8 letters at least, the longest such start) — when every row of the
-  // family has the same cycle time, that one (a family with different cycle times: no guess)
-  if (!hit && a.length >= 8) {
-    for (let n = a.length - 1; n >= 8 && !hit; n--) {
-      const fam = M.list.filter((x) => okComp(x) && x.a.startsWith(a.slice(0, n)));
-      if (!fam.length) continue;
-      const cyc = new Set(fam.map((x) => Number(x.r.cycle) || 0));
-      if (cyc.size === 1 && [...cyc][0] > 0) hit = { ...fam[0].r, viaFamily: a.slice(0, n) };
-      break;
-    }
-  }
   return hit || null;
+}
+/**
+ * 17-12-2026 (plant: "iski cycle time aa rahi thi" — WTT90UDXGTD on Line 2, master rows WTT90UDX/BKSSDG5GTD …): the model's
+ * family — the master rows of its company that start like it (8 letters at least, the longest such start) — when every row
+ * of the family has the same cycle time, that one (a family with different cycle times: no guess)
+ */
+function matchFamily(M, m) {
+  const a = an(m.model); const comp = an(m.company);
+  if (a.length < 8) return null;
+  const okComp = (x) => !comp || !x.comp || x.comp === comp || x.comp.startsWith(comp) || comp.startsWith(x.comp);
+  for (let n = a.length - 1; n >= 8; n--) {
+    const fam = M.list.filter((x) => okComp(x) && x.a.startsWith(a.slice(0, n)));
+    if (!fam.length) continue;
+    const cyc = new Set(fam.map((x) => Number(x.r.cycle) || 0));
+    return cyc.size === 1 && [...cyc][0] > 0 ? { ...fam[0].r, viaFamily: a.slice(0, n) } : null;
+  }
+  return null;
 }
 /** The master row with a cycle time (Method D target) of a line model, or null. */
 export const masterFor = (m, day = null) => matchIn(day ? indexOn(day) : MASTER, m);

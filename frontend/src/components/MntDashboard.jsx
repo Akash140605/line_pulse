@@ -85,7 +85,7 @@ export default function MntDashboard({ M, capas, rec, unsolved, target, mttrTarg
   const bd = V.bdpct?.value, mtbf = V.mtbf?.value, mttr = V.mttr?.value, B = B0.n;
   const todo = [
     ...tickets.map((t) => ({ k: `t${t.id}`, c: RED, tag: 'Breakdown', text: `${t.machine} — ${t.reason}`, sub: `Line ${t.line} · since ${t.start}${t.attend ? ' · attended' : ' · waiting'}`, go: () => open('mntrep') })),
-    ...late.map((s) => ({ k: `p${s.r.p.machine}${s.due}`, c: RED, tag: 'PM late', text: `${s.r.m?.name || s.r.p.machine} — ${s.r.p.task}`, sub: `${s.days} days late · planned ${dm(s.due)}`, go: () => setPm(s) })),
+    ...late.map((s) => ({ k: `p${s.r.p.machine}${s.due}`, c: RED, tag: 'PM late', text: `${s.r.m?.name || s.r.p.machine} — ${s.r.p.task}`, sub: `${s.days} day${s.days === 1 ? '' : 's'} late · planned ${dm(s.due)}`, go: () => setPm(s) })),
     ...low.map((s) => ({ k: `s${s.code}`, c: RED, tag: 'Spare low', text: s.name, sub: `${s.stock} left, minimum ${s.min}${s.uom ? ` ${s.uom}` : ''}`, go: () => open('mntsp') })),
     ...due.filter((s) => s.st === 'today').map((s) => ({ k: `d${s.r.p.machine}${s.due}`, c: '#1D4ED8', tag: 'PM today', text: `${s.r.m?.name || s.r.p.machine} — ${s.r.p.task}`, sub: everyText(s.r.p.freqDays), go: () => setPm(s) })),
     ...need.map((c) => ({ k: `c${c.key}`, c: AMBER, tag: c.st === 'overdue' ? 'Action late' : 'CAPA', text: c.reason, sub: `Line ${c.line} · ${dm(c.date)} · ${Math.round(c.value)} min`, go: () => setCap(c) })),

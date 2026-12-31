@@ -3,6 +3,7 @@
  * shared by Reports (download) and Report compare (the same report made again to compare with the plant's file).
  * ctx = { R (oleRange), D (useOleData), ids, settings } as OleSource hands it; auto = loadAutoTargets().
  */
+import { companyName } from './company';
 import { hprHours, workMinOf } from './hpr';
 import { shiftOfDay, SHIFT_PLANT } from './shift';
 import { kpiDays } from './kpiReport';
@@ -50,6 +51,6 @@ export function kpiDataOf(ctx, auto) {
 export function rwkDataOf(ctx, from, to) {
   if (!ctx?.D) return null;
   const co = new Map();
-  for (const L of ctx.D.al?.lines || []) for (const m of L.models || []) if (m.model && m.company) co.set(m.model, m.company);
+  for (const L of ctx.D.al?.lines || []) for (const m of L.models || []) if (m.model && m.company) co.set(m.model, companyName(m.company));
   return reworkSheet({ entries: ctx.D.ent.entries || {}, start: from, end: to, ids: ctx.ids || null, stations: ctx.D.ent.reasons?.station || [], companyOf: (m) => co.get(m) || masterAnyFor({ model: m })?.company || '', rate: RWK_RATE });   // 28-11-2026: an imported short model takes its brand from the Model master
 }

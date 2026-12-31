@@ -167,7 +167,7 @@ describe('reasons, departments, models', () => {
   it('loss by department, reason and model', () => {
     const d = oleLineDay({ hours, targets, entries: { 9: entry, 10: { stops: [{ reason: 'Breakdown', dept: 'Maintenance', min: 20, model: 'WT70' }] } } });
     const s = lossSummary(d.rows);
-    expect(s.dept[0]).toEqual({ name: 'Maintenance', stopMin: 0, lossMin: 30, rejQty: 0, rwQty: 0 });
+    expect(s.dept[0]).toEqual({ name: 'Maint', stopMin: 0, lossMin: 30, rejQty: 0, rwQty: 0 });
     expect(s.dept.find((x) => x.name === 'Quality')).toEqual({ name: 'Quality', stopMin: 0, lossMin: 0, rejQty: 3, rwQty: 2 });
     expect(s.reason[0]).toMatchObject({ kind: 'Idle time', name: 'Breakdown', value: 30, unit: 'min' });
     expect(s.model.find((x) => x.name === 'WT70')).toEqual({ name: 'WT70', stopMin: 0, lossMin: 30, rejQty: 3, rwQty: 0 });
@@ -196,7 +196,7 @@ describe('performance only over models with a std cycle, model loss', () => {
     expect(d.rows[0].lossMin).toBe(5); expect(d.total.lossMin).toBe(5); expect(d.total.perfLossMin).toBe(12);
     const s = lossSummary(d.rows);
     expect(s.model.find((x) => x.name === 'WT70').lossMin).toBe(8);
-    expect(s.dept.find((x) => x.name === 'Maintenance')).toMatchObject({ stopMin: 0, lossMin: 9 })   // every row is idle time (17-11-2026);
+    expect(s.dept.find((x) => x.name === 'Maint')).toMatchObject({ stopMin: 0, lossMin: 9 })   // every row is idle time (17-11-2026);
   });
   it('20-11-2026: every reason lists the models it was written on (most first; none when no model was given)', () => {
     const rows = [{ e: normEntry({ losses: [{ model: 'WT70', reason: 'Carton shortage', dept: 'Kitting Store', min: 8 }, { model: 'WT80', reason: 'Carton shortage', dept: 'Kitting Store', min: 12 }] }) },

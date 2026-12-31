@@ -389,7 +389,7 @@ function StageFlow({ S, fpyT, rtyT, qs, onPick }) {
             </React.Fragment>
           );
         })}
-        <div role="listitem" className={`lp-rtycard min-w-[150px] flex-1 ${a.rty != null && a.rty >= rtyT ? 'lp-rty-ok' : 'lp-rty-bad'}`} title="Rolled throughput yield: the share of qty that pass all six stages first time">
+        <div role="listitem" style={{ minWidth: 176 }} className={`lp-rtycard flex-1 ${a.rty != null && a.rty >= rtyT ? 'lp-rty-ok' : 'lp-rty-bad'}`} title="Rolled throughput yield: the share of qty that pass all six stages first time">
           <div className="flex items-center gap-2 text-fs-12 font-extrabold uppercase tracking-wide text-white/80">RTY<span className="lp-rtypill ml-auto">{a.rty == null ? '—' : a.rty >= rtyT ? '▲ on target' : '▼ below target'}</span></div>
           <div className="mt-1 text-fs-12 font-semibold text-white/80">Target <b className="font-mono text-white">{qs.rtyTarget}%</b></div>
           <div className="mt-0.5 flex items-baseline gap-1.5"><span className="text-fs-11 font-bold uppercase text-white/80">Actual</span><span className="font-mono text-fs-28 font-extrabold leading-none tabular-nums text-white">{ypc(a.rty)}</span></div>

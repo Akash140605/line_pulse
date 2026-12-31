@@ -38,7 +38,7 @@ export const KPIS = [
   K(13, 'rejpct', 'kpiqual', 'Dismantle %', 2, 'Pieces dismantled (dismantle of the rework rows + old rejection rows) ÷ produced qty × 100', '%', 'down', 'auto', { link: 'qdash', at: 'qd-lines', target: 0.5 }),
   K(14, 'rwkpct', 'kpiqual', 'Rework %', 2, 'Reworked qty ÷ produced qty × 100 — passed after rework and dismantled shown apart', '%', 'down', 'auto', { link: 'qdash', target: 2 }),
   K(15, 'defects', 'kpiqual', 'Defect-wise Analysis', 2, 'Pareto of the defects (rework + rejection) by defect, station and model', 'qty', 'down', 'auto', { link: 'qdash', at: 'qd-lines' }),
-  K(16, 'rca', 'kpiqual', 'RCA', 2, 'RCAs closed ÷ RCAs of the period × 100 (RCA entry and Daily CAPA)', '%', 'up', 'auto', { link: 'rcadash', target: 90 }),
+  K(16, 'rca', 'kpiqual', 'RCA', 2, 'RCAs closed ÷ RCAs needed (every idle reason and defect of a line and day) × 100 — as the RCA dashboard', '%', 'up', 'auto', { link: 'rcadash', target: 90 }),
   K(17, 'copq', 'kpiqual', 'COPQ', 2, 'Rework qty × ₹ 55 conversion cost (the rate of Loss in ₹ → rework)', '₹', 'down', 'auto', { link: 'lossrs' }),
   K(18, 'trace', 'kpitest', 'Serial No. Traceability', 2, 'Scans with the serial linked to its carton ÷ all scans × 100 — every scan keeps serial, carton, model, customer, line, date and time (line database); operator / station from the traceability entry', '%', 'up', 'mixed', { colls: ['trace'], link: 'serials', target: 100 }),
   K(19, 'childpart', 'kpitest', 'Child Part Scan (Poka-yoke)', 2, 'Scans right first time ÷ (good scans + scans the scanner refused) × 100 — refused: wrong part / component for the model, carton label of another qty, serial twice, wrong barcode, HVIR not tested (line database); plus the child part entries', '%', 'up', 'mixed', { colls: ['childpart'], target: 95 }),
@@ -82,11 +82,14 @@ export function collsOfPage(page) {
 }
 
 /** the setup of one KPI: on (default on), its target (admin's, else the catalog's), owner */
-export function kpiSetupOf(setup, id) {
+// 31-12-2026: v = the KPI's figures — a KPI whose target the day's plan gives (UPH, units / man-hour) is judged against it when the admin set none;
+// both stood on "No target set" while the target UPH was written right under the value
+export function kpiSetupOf(setup, id, v = null) {
   const s = setup?.kpis?.[id] || {};
   const k = KPI_BY_ID[id];
-  const t = s.target != null && Number.isFinite(Number(s.target)) ? Number(s.target) : k?.target ?? null;
-  return { on: s.on !== false, target: t, owner: s.owner || '' };
+  const own = s.target != null && s.target !== '' && Number.isFinite(Number(s.target)) ? Number(s.target) : k?.target ?? null;
+  const calc = own == null && Number(v?.target) > 0 ? Number(v.target) : null;
+  return { on: s.on !== false, target: own ?? calc, owner: s.owner || '', ...(calc != null ? { auto: true } : {}) };
 }
 
 /** good / watch / bad of a value against its target (watch = within 5 % of the target, or 1 point for a % below 10) */

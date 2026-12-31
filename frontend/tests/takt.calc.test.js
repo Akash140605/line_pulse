@@ -41,8 +41,8 @@ describe('manpower KPIs from the Morning entry', () => {
   it('absenteeism and man / station against the std manpower', () => {
     expect(Math.round(o.absent.value * 100) / 100).toBe(2.97); expect(Math.round(o.manstation.value * 10) / 10).toBe(97);
   });
-  it('OT % = man-hours after 18:00 ÷ man-hours before (lunch and tea out)', () => {
-    expect(X.morning.normalMh).toBeCloseTo(98 * 8.5); expect(X.morning.otMh).toBeCloseTo(98 * 2.75);
-    expect(Math.round(o.ot.value * 10) / 10).toBe(32.4);
+  it('OT % = paid OT hours ÷ normal hours (18:00–21:00 less tea = 2:45 → 3 h by the shift rule, 31-12-2026)', () => {
+    expect(X.morning.normalMh).toBeCloseTo(98 * 8.5); expect(X.morning.otMh).toBeCloseTo(98 * 3);
+    expect(Math.round(o.ot.value * 10) / 10).toBe(35.3);
   });
 });

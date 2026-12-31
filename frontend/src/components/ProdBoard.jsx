@@ -1,3 +1,5 @@
+import { dayAxis } from '../utils/dayAxis';
+import { niceTicks } from '../utils/axisTicks';
 import React, { useState } from 'react';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, ReferenceLine } from 'recharts';
 import { TARGET_GREY, ACH_GREEN, ACH_ORANGE, ACH_RED, ACH_ORANGE_FROM, achColor } from '../utils/achieve';
@@ -65,17 +67,18 @@ function Tip({ active, payload, label, rows }) {
 function TvABars({ data, h = 230, targetName = 'Hour target', showTarget = true, slant = false }) {
   if (!data.length) return <Empty />;
   const hasPlan = data.some((r) => r.plan > 0);
+  const ax = niceTicks(Math.max(...data.map((r) => Math.max(r.plan || 0, showTarget ? r.target || 0 : 0, r.actual || 0))), 4);   // 31-12-2026: round steps (0 · 5,000 · 10,000, not 3500 · 7000 · 10500)
   return (
     <>
       <Key items={[...(hasPlan ? [['Assembly plan', PLAN]] : []), ...(showTarget ? [[targetName, TARGET_GREY]] : []), ...achKey(hasPlan ? 'plan' : 'target'),
         ...(data.some((r) => !(r.plan > 0) && !(r.target > 0) && r.actual > 0) ? [[showTarget ? 'Actual without a target (08–09)' : 'Actual (not in the plan)', BLUE]] : [])]} />
-      <div style={{ height: h }}>
+      <div style={{ overflowX: 'auto' }}><div style={{ height: h, minWidth: data.length > 12 ? data.length * 26 : undefined }}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="20%" barGap={2}>
+          <BarChart data={data} margin={{ top: 8, right: 8, left: slant ? 34 : 0, bottom: 0 }} barCategoryGap="20%" barGap={2}>
             <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
             {slant ? <XAxis dataKey="k" tick={{ ...tick(), fontSize: fs(11) }} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} angle={-35} textAnchor="end" height={78} />
-              : <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} />}
-            <YAxis tick={tick()} tickLine={false} axisLine={false} width={48} />
+              : <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} {...dayAxis(data.map((r) => r.k))} />}
+            <YAxis tick={tick()} tickLine={false} axisLine={false} width={52} domain={[0, ax.top]} ticks={ax.ticks} tickFormatter={nf} />
             <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} content={<Tip rows={(r) => [
               ...(r.plan > 0 ? [['Assembly plan', nf(r.plan)], ['Achieved vs plan', p1((r.actual / r.plan) * 100)]] : []),
               ...(showTarget ? [[targetName, r.target > 0 ? nf(r.target) : '—']] : []), ['Actual', nf(r.actual)], ...(showTarget ? [['Gap to target', sg(r.target > 0 ? r.actual - r.target : null)], ['Achieved vs target', p1(r.target > 0 ? (r.actual / r.target) * 100 : null)]] : []), ...(r.extra || [])]} />} />
@@ -86,7 +89,7 @@ function TvABars({ data, h = 230, targetName = 'Hour target', showTarget = true,
             </Bar>
           </BarChart>
         </ResponsiveContainer>
-      </div>
+      </div></div>
     </>
   );
 }
@@ -94,6 +97,7 @@ function TvABars({ data, h = 230, targetName = 'Hour target', showTarget = true,
 /** a value per category against a target line */
 function ValueBars({ data, target = null, fmt = d1, name, h = 200, color = BLUE, slant = false }) {
   if (!data.length) return <Empty />;
+  const ax = niceTicks(Math.max(target || 0, ...data.map((r) => r.v || 0)), 4);
   return (
     <>
     <Key items={target != null ? [[`Target ${fmt(target)}`, '#64748B', 'line'], ...achKey('target').map(([l, c]) => [l.replace('Actual', name), c])] : [[name, color]]} />
@@ -102,8 +106,8 @@ function ValueBars({ data, target = null, fmt = d1, name, h = 200, color = BLUE,
         <BarChart data={data} margin={{ top: 10, right: 12, left: slant ? 24 : 0, bottom: 0 }} barCategoryGap="24%">
           <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
           {slant ? <XAxis dataKey="k" tick={{ ...tick(), fontSize: fs(11) }} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} angle={-35} textAnchor="end" height={78} />
-            : <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} />}
-          <YAxis tick={tick()} tickLine={false} axisLine={false} width={44} />
+            : <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} {...dayAxis(data.map((r) => r.k))} />}
+          <YAxis tick={tick()} tickLine={false} axisLine={false} width={48} domain={[0, ax.top]} ticks={ax.ticks} tickFormatter={(v) => v.toLocaleString('en-IN')} />
           <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} content={<Tip rows={(r) => [[name, fmt(r.v)], ...(target != null ? [['Target', fmt(target)]] : []), ...(r.extra || [])]} />} />
           {target != null && <ReferenceLine y={target} stroke="#64748B" strokeDasharray="5 4" label={{ value: `Target ${fmt(target)}`, position: 'insideTopRight', fontSize: fs(11), fill: '#475569' }} />}
           <Bar dataKey="v" name={name} radius={[4, 4, 0, 0]} maxBarSize={30} isAnimationActive={false}>
@@ -120,6 +124,7 @@ function ValueBars({ data, target = null, fmt = d1, name, h = 200, color = BLUE,
 const STACK = [NAVY, BLUE, PLAN, TARGET_GREY, '#0F766E', '#7C3AED'];
 function StackBars({ data, keys, h = 200 }) {
   if (!data.length) return <Empty />;
+  const ax = niceTicks(Math.max(...data.map((r) => keys.reduce((a, k) => a + (r[k] || 0), 0))), 4);
   return (
     <>
       <Key items={keys.map((k, i) => [k, STACK[i % STACK.length]])} />
@@ -127,8 +132,8 @@ function StackBars({ data, keys, h = 200 }) {
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="30%">
             <CartesianGrid stroke={GRID} strokeDasharray="3 4" vertical={false} />
-            <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} />
-            <YAxis tick={tick()} tickLine={false} axisLine={false} width={48} />
+            <XAxis dataKey="k" tick={tick()} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} {...dayAxis(data.map((r) => r.k))} />
+            <YAxis tick={tick()} tickLine={false} axisLine={false} width={52} domain={[0, ax.top]} ticks={ax.ticks} tickFormatter={nf} />
             <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} content={<Tip rows={(r) => [...keys.map((k) => [k, nf(r[k] || 0)]), ['Total', nf(keys.reduce((a, k) => a + (r[k] || 0), 0))]]} />} />
             {keys.map((k, i) => <Bar key={k} dataKey={k} stackId="s" fill={STACK[i % STACK.length]} maxBarSize={48} isAnimationActive={false} />)}
           </BarChart>
@@ -177,14 +182,15 @@ export default function ProdBoard({ B, only = null, targets = {}, bare = false }
     <div className={only ? 'flex flex-col gap-3' : 'grid gap-3 xl:grid-cols-2'}>
       {show('tva') && (
         <Panel bare={bare} id="tva" sr={1} title="Target vs Actual" value={p1(tvaPct)} wide={!only}
-          sub={`${nf(T.inQty)} made of ${nf(hasPlan ? T.aplan : T.target)} ${hasPlan ? 'Assembly plan' : 'hour target'}${hasPlan && T.target > 0 ? ` · vs hour target ${nf(T.target)}: ${p1(T.pct)}` : ''}`}>
+          sub={`${nf(T.inQty)} made of ${nf(hasPlan ? T.basis : T.target)} ${hasPlan ? 'planned' : 'hour target'}${hasPlan && T.target > 0 ? ` · vs hour target ${nf(T.target)}: ${p1(T.pct)}` : ''}`}>
           <TvABars data={tvaData} />
           <Table cols={lineCols([
-            ...(hasPlan ? [{ k: 'aplan', l: 'Assembly plan', r: 1, f: (r) => (r.aplan > 0 ? nf(r.aplan) : '—') }] : []),
+            ...(hasPlan ? [{ k: 'basis', l: B.noPlanDays?.length ? 'Plan' : 'Assembly plan', r: 1, f: (r) => (r.basis > 0 ? nf(r.basis) : '—') }] : []),
             { k: 'target', l: 'Hour target', r: 1, f: (r) => nf(r.target) }, { k: 'inQty', l: 'Actual', r: 1, f: (r) => nf(r.inQty) },
             ...(hasPlan ? [{ k: 'pctPlan', l: 'vs plan', r: 1, f: (r) => p1(r.pctPlan), cls: (r) => `font-bold ${pctTone(r.pctPlan)}` }] : []),
             { k: 'gap', l: 'Gap to target', r: 1, f: (r) => sg(r.gap), cls: (r) => gapTone(r.gap) }, { k: 'pct', l: 'vs target', r: 1, f: (r) => p1(r.pct), cls: (r) => `font-bold ${pctTone(r.pct)}` }])}
             rows={lineRows} foot={lineRows.length > 1 ? { ...T, k: 'Total' } : null} />
+          {hasPlan && B.noPlanDays?.length > 0 && <p className="px-2 pt-1 text-fs-12 font-semibold text-amber-800" data-testid="tva-noplan">No Assembly plan on {B.noPlanDays.slice(0, 6).map((d) => d.split('-').reverse().join('-')).join(', ')}{B.noPlanDays.length > 6 ? ` and ${B.noPlanDays.length - 6} more days` : ''} — the hour target counts as the plan of {B.noPlanDays.length === 1 ? 'that day' : 'those days'}.</p>}
         </Panel>
       )}
       {show('hourly') && (

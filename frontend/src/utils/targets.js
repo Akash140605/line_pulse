@@ -152,7 +152,7 @@ export function buildTargetDay({ hours, shift, targets, nowMin = null, fallbackC
   return {
     rows, parts: parts.map((p) => part[p.key]),
     total: {
-      qty, tgtQty, noTgtQty, lunchQty, outsideQty, plan: hasPlan ? plan : null, planFull: hasPlan ? planFull : null,
+      qty, tgtQty, noTgtQty, earlyQty: rows.reduce((s, r) => s + (r.noTgtHour ? r.qty : 0), 0), lunchQty, outsideQty, plan: hasPlan ? plan : null, planFull: hasPlan ? planFull : null,
       diff: hasPlan ? tgtQty - plan : null, pct: hasPlan && plan > 0 ? (tgtQty / plan) * 100 : null,
       status: hasPlan ? status(tgtQty, plan) : null,
       // pace: pieces still needed per remaining working hour to reach the day target
@@ -162,10 +162,28 @@ export function buildTargetDay({ hours, shift, targets, nowMin = null, fallbackC
   };
 }
 
+/**
+ * 31-12-2026: the day against its target as the live board, Plant Efficiency and the reports count it — the target is the sum of the hour
+ * targets shown (whole pieces; an hour that made nothing has none), every piece counts, also the ones made 08–09 (no target of their own);
+ * only pieces of a model without a cycle stay out. The page showed 112 % (1,865 ÷ 1,665) on top and 110 % (1,834 ÷ 1,664) under it.
+ * → { plan, planFull, qty, early, noStd, diff, pct, status }
+ */
+export function dayCompare(day) {
+  let plan = 0, planFull = 0, early = 0, noStd = 0;
+  for (const r of day?.rows || []) {
+    if (r.planFull > 0) planFull += Math.round(r.planFull);
+    if (r.noTgtHour) { early += r.qty || 0; continue; }
+    noStd += r.noTgtQty || 0;
+    if (!r.future && r.qty > 0 && r.plan > 0) plan += Math.round(r.plan);
+  }
+  const qty = (day?.total?.qty || 0) - noStd, has = !!day?.hasPlan && plan > 0;
+  return { plan: has ? plan : null, planFull: planFull > 0 ? planFull : null, qty, early, noStd, diff: has ? qty - plan : null, pct: has ? (qty / plan) * 100 : null, status: has ? status(qty, plan) : null };
+}
+
 /** Required pieces per hour for the rest of the day to still reach the day target. */
 export function requiredRate(total) {
   if (!total || total.planFull == null || !(total.remainingSec > 0)) return null;
-  return Math.max(0, total.planFull - (total.tgtQty ?? total.qty)) / (total.remainingSec / 3600);
+  return Math.max(0, total.planFull - (total.tgtQty ?? total.qty) - (total.earlyQty || 0)) / (total.remainingSec / 3600);
 }
 
 /**

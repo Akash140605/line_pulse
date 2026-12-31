@@ -1,3 +1,5 @@
+import { thinLabel } from '../utils/thinLabel';
+import { dayAxis } from '../utils/dayAxis';
 import { ddt } from '../utils/fmt';
 import DateField from './DateField';
 import { LINE_COLOR, fs } from '../theme';
@@ -20,7 +22,7 @@ import { quickPeriods, matchPeriod, periodText, companyOptions, filterLinesByCom
 import { serverNow } from '../utils/serverTime';
 
 const pad = (n) => String(n).padStart(2, '0');
-const nf = (v) => (v == null ? '—' : Number(v).toLocaleString());
+const nf = (v) => (v == null ? '—' : Number(v).toLocaleString('en-IN'));
 const f1 = (v, d = 2) => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(d));
 const tick = { fontSize: fs(13), fill: '#1E293B', fontFamily: '"IBM Plex Mono", ui-monospace, monospace' };
 const inpCls = 'h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-fs-14 font-bold font-mono text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
@@ -341,9 +343,9 @@ export default function MainOverview({ latestDate, simple = false }) {
                 <BarChart data={dailyRows} margin={{ top: 12, right: 12, left: 0, bottom: 6 }} barCategoryGap={2}
                   onClick={(st) => { const p = st?.activePayload?.[0]?.payload; if (p) pickDay(p.d); }} style={{ cursor: 'pointer' }}>
                   <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
-                  <XAxis dataKey="label" tick={tick} tickLine={false} interval="preserveStartEnd" minTickGap={24} />
+                  <XAxis dataKey="label" tick={tick} tickLine={false} interval="preserveStartEnd" minTickGap={24} {...dayAxis(dailyRows.map((r) => r.label))} />
                   <YAxis tick={tick} tickLine={false} axisLine={false} width={64} allowDecimals={false} interval={0}
-                    ticks={dailyAxis.ticks} domain={dailyAxis.domain} tickFormatter={(v) => v.toLocaleString()} />
+                    ticks={dailyAxis.ticks} domain={dailyAxis.domain} tickFormatter={(v) => v.toLocaleString('en-IN')} />
                   <Tooltip labelFormatter={(l, p) => p?.[0]?.payload?.d || l} />
                   <Legend wrapperStyle={{ fontSize: fs(13) }} />
                   {hour?.date && dailyRows.some((r) => r.d === hour.date) && <ReferenceArea x1={ddt(hour.date)} x2={ddt(hour.date)} fill="#0F172A" fillOpacity={0.12} />}
@@ -361,12 +363,12 @@ export default function MainOverview({ latestDate, simple = false }) {
                   <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
                   <XAxis dataKey="label" tick={tick} tickLine={false} />
                   <YAxis tick={tick} tickLine={false} axisLine={false} width={64} allowDecimals={false} interval={0}
-                    ticks={hourlyAxis.ticks} domain={hourlyAxis.domain} tickFormatter={(v) => v.toLocaleString()} />
+                    ticks={hourlyAxis.ticks} domain={hourlyAxis.domain} tickFormatter={(v) => v.toLocaleString('en-IN')} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: fs(13) }} />
                   {series.map((id) => <Bar key={id} dataKey={`L${id}`} name={`Line ${id}`} stackId="a" fill={COLORS[id]} />)}
                   <Line dataKey="total" stroke="none" dot={false} activeDot={false} isAnimationActive={false} legendType="none" tooltipType="none">
-                    <LabelList dataKey="total" position="top" style={{ fontSize: fs(11), fill: '#334155', fontFamily: '"IBM Plex Mono", ui-monospace, monospace' }} />
+                    <LabelList dataKey="total" content={thinLabel({ size: fs(11), fmt: nf })} />
                   </Line>
                 </ComposedChart>
               </ResponsiveContainer>

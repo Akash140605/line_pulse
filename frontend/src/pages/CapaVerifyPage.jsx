@@ -15,7 +15,7 @@ import HeaderBar, { fieldCls } from '../components/HeaderBar';
 import MesDrawer from '../components/MesDrawer';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
-import { normEntry, rcaStatus, KIND_TEXT } from '../utils/ole';
+import { normEntry, rcaStatus, kindText } from '../utils/ole';
 import { deptName } from '../utils/lossan';
 import { guessDept } from '../utils/deptRules';
 import { addDaysYmd } from '../utils/rcaEffect';
@@ -172,7 +172,7 @@ export default function CapaVerifyPage({ isAdmin = true }) {
                       {isAdmin && <td className={td}><input type="checkbox" aria-label={`Select ${r.reason} ${dmy(r.date)} Line ${r.line}`} checked={sel.has(keyOf(r))} onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(keyOf(r)); else n.delete(keyOf(r)); return n; })} /></td>}
                       <td className={`${td} whitespace-nowrap font-bold`}>{dmy(r.date)}</td>
                       <td className={`${td} whitespace-nowrap`}>Line {r.line}</td>
-                      <td className={td}><b>{r.reason}</b><div className="text-fs-11 font-semibold uppercase text-slate-500">{KIND_TEXT[r.kind]}</div></td>
+                      <td className={td}><b>{r.reason}</b><div className="text-fs-11 font-semibold uppercase text-slate-500">{kindText(r)}</div></td>
                       <td className={`${td} whitespace-nowrap`}>{r.dept}</td>
                       <td className={td} style={{ minWidth: 170 }}>{r.cat && <span className="mr-1 rounded-full bg-blue-50 px-2 py-0.5 text-fs-11 font-bold text-blue-800">{r.cat}</span>}{r.rootCause}</td>
                       <td className={`${td} text-center font-mono font-bold ${r.nWhy < 3 ? 'text-amber-700' : 'text-slate-700'}`} title={r.nWhy < 3 ? 'Less than 3 whys' : ''}>{r.nWhy}</td>
@@ -231,7 +231,7 @@ export function VerifyDialog({ r, onClose, onSaved, onPdf }) {
   const L = 'grid gap-1 text-fs-13 font-bold text-slate-700';
   const row = (k, val) => <div className="grid gap-2 border-b border-slate-100 py-1.5 text-fs-13" style={{ gridTemplateColumns: '150px minmax(0,1fr)' }}><span className="font-bold text-slate-500">{k}</span><span>{val || '—'}</span></div>;
   return (
-    <MesDrawer title={<>Verify CAPA · {r.reason}</>} sub={<>Line {r.line} · {dmy(r.date)} · {KIND_TEXT[r.kind]} · <b>{r.dept}</b></>} icon={BadgeCheck} onClose={onClose} label="Verify CAPA" method="center" width={50} canExpand={false}>
+    <MesDrawer title={<>Verify CAPA · {r.reason}</>} sub={<>Line {r.line} · {dmy(r.date)} · {kindText(r)} · <b>{r.dept}</b></>} icon={BadgeCheck} onClose={onClose} label="Verify CAPA" method="center" width={50} canExpand={false}>
       <div className="grid gap-3 p-4" data-testid="cv-dialog">
         <div>
           {row('Root cause', <>{r.cat && <b>[{r.cat}] </b>}{r.rootCause}</>)}

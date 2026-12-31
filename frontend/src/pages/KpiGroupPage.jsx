@@ -51,7 +51,7 @@ export function fmtKpi(v, unit) {
   if (unit === 's') return `${v.toFixed(1)} s`;
   return Math.round(v).toLocaleString('en-IN');
 }
-const unitText = (u) => (u === '%' || u === '₹' || u === 'min' || u === 'count' ? '' : u === 'qty' ? 'qty' : u === 'qty/h' ? 'qty/h' : u === 'qty/man-h' ? 'qty/man-h' : u);   // 07-12-2026: one word everywhere: Qty
+const unitText = (u) => (u === '₹/pc' ? '/ unit' : u === '%' || u === '₹' || u === 'min' || u === 'count' ? '' : u === 'qty' ? 'qty' : u === 'qty/h' ? 'qty/h' : u === 'qty/man-h' ? 'qty/man-h' : u);   // 07-12-2026: one word everywhere: Qty
 
 function useRecs(colls, start, end, tick) {
   const [rows, setRows] = useState({});
@@ -93,7 +93,7 @@ function useScanChecks(on, ids, start, end, tick) {
     let off = false;
     const s = start < addDays(end, -91) ? addDays(end, -91) : start;
     Promise.allSettled(ids.map((l) => api.scanChecks(l, s, end))).then((rs) => {
-      if (!off) setList(rs.map((r, i) => (r.status === 'fulfilled' ? r.value : { line: ids[i], ok: false, error: r.reason?.message || 'did not answer' })));
+      if (!off) setList(rs.map((r, i) => (r.status === 'fulfilled' && r.value?.ok ? r.value : { line: ids[i], ok: false, error: (r.status === 'fulfilled' ? r.value?.error : r.reason?.message) || 'did not answer' })));
     });
     return () => { off = true; };
   }, [on, key, start, end, tick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -112,7 +112,7 @@ function RefusedScans({ rows, catNames, failed }) {
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
         <span className="text-fs-14 font-extrabold text-[#1F3864]">Scans refused by the scanner</span>
         <span className="text-fs-12 font-semibold text-slate-500">from the line database · newest first</span>
-        {failed?.length > 0 && <span className="text-fs-12 font-bold text-red-700">{failed.map((f) => `Line ${f.line}: ${f.error}`).join(' · ')}</span>}
+        {failed?.length > 0 && <span className="text-fs-12 font-bold text-red-700">{failed.map((f) => (String(f.error).startsWith('Line ') ? f.error : `Line ${f.line}: ${f.error}`)).join(' · ')}</span>}
         {rows?.length > 0 && <button type="button" onClick={() => exportPanel(ref.current, 'Scans refused', '')} className="ml-auto inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-bold text-slate-700 hover:bg-slate-50"><FileSpreadsheet size={14} aria-hidden /> Excel</button>}
       </div>
       {rows?.length > 0 && (
@@ -257,7 +257,7 @@ export default function KpiGroupPage({ page }) {
   const go = (id) => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   if (!G) return null;
   const allColls = [...new Set(kpis.flatMap((k) => k.colls))];
-  const stOf = (k) => kpiStatus(V?.[k.id]?.value, kpiSetupOf(setup, k.id).target, k.better);
+  const stOf = (k) => kpiStatus(V?.[k.id]?.value, kpiSetupOf(setup, k.id, V?.[k.id]).target, k.better);
   const counts = { good: 0, watch: 0, bad: 0, none: 0 };
   if (V) kpis.forEach((k) => { counts[stOf(k)] += 1; });
   const topTitle = (k) => (k.id === 'childpart' ? 'Refused scans by kind' : k.id === 'lossmin' ? 'Loss reasons' : k.id === 'bdreasons' ? 'Breakdown reasons' : k.id === 'shift' ? 'Shifts' : k.id === 'takt' ? 'Station cycle (s)' : k.id === 'spares' ? 'Below minimum (last count)' : k.id === 'modelwise' ? 'Models' : 'Defects');
@@ -300,13 +300,13 @@ export default function KpiGroupPage({ page }) {
             {allColls.length > 0 && <button type="button" onClick={() => go('kpi-entries')} className={`${chipCls} ml-auto`} data-testid="kpi-view-entries">Entries <span className="rounded-full bg-blue-100 px-1.5 text-fs-11 font-extrabold text-blue-800">{allColls.length}</span></button>}
           </nav>
           <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }} data-testid="kpi-cards">
-            {kpis.map((k) => <KpiCard key={k.id} k={k} v={V[k.id]} s={kpiSetupOf(setup, k.id)} onJump={() => go(`kpi-${k.id}`)} />)}
+            {kpis.map((k) => <KpiCard key={k.id} k={k} v={V[k.id]} s={kpiSetupOf(setup, k.id, V[k.id])} onJump={() => go(`kpi-${k.id}`)} />)}
           </div>
           {/* 09-12-2026: no separate "Needs attention" list — the tiles and chips already show red / amber */}
           {/* every KPI in its own part */}
           <div className="grid items-start gap-3 xl:grid-cols-2" data-testid="kpi-parts">
             {kpis.map((k) => {
-              const v = V[k.id] || {}, sK = kpiSetupOf(setup, k.id), st = stOf(k), S = STATUS[st];
+              const v = V[k.id] || {}, sK = kpiSetupOf(setup, k.id, v), st = stOf(k), S = STATUS[st];
               const lists = [[topTitle(k), v.top, k.id === 'lossmin' ? 'min' : k.id === 'takt' ? 's' : 'qty'], ['Stations', v.stations], ['Models', v.models], ['Machines', v.machines]].filter(([, r]) => r?.length);
               const has = v.value != null && Number.isFinite(v.value);
               return (
@@ -322,7 +322,7 @@ export default function KpiGroupPage({ page }) {
                     {canOpen(k.link) && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page: k.link } }))} className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-fs-12 font-bold text-[#1F4E79] hover:bg-slate-50"><ExternalLink size={13} aria-hidden /> Detail page</button>}
                   </div>
                   <p className="rounded-md border-l-4 border-[#2E75B6] bg-[#F3F7FC] px-3 py-1.5 text-fs-13 text-slate-700"><b className="text-[#1F3864]">How it is worked out:</b> {k.formula} <span className="text-slate-500">· {SRC[k.src]}{sK.owner ? ` · Owner: ${sK.owner}` : ''}</span></p>
-                  {PB ? <ProdBoard B={PB} only={k.id} bare targets={{ [k.id]: sK.target ?? null }} />
+                  {PB ? <ProdBoard B={PB} only={k.id} bare targets={{ [k.id]: sK.auto ? null : sK.target ?? null }} />
                     : <>
                         {v.detail && <p className="text-fs-13 font-semibold text-slate-700">{v.detail}</p>}
                         {k.id === 'takt' && v.rows ? <TaktBoard rows={v.rows} /> : lists.length > 0 ? <div className="flex flex-wrap gap-3">{lists.map(([t, r, u]) => <TopList key={t} title={t} rows={r} unit={u} />)}</div>

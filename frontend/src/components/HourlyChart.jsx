@@ -187,7 +187,7 @@ export default function HourlyChart({ hours, cycleMode, onCycleModeChange, onSel
                 ticks={qtyAxis.ticks}
                 domain={qtyAxis.domain}
                 allowDataOverflow
-                tickFormatter={(v) => v.toLocaleString()}
+                tickFormatter={(v) => v.toLocaleString('en-IN')}
               />
               <YAxis
                 yAxisId="cycle"

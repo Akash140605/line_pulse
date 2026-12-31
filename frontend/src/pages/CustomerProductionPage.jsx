@@ -1,3 +1,5 @@
+import { thinLabel } from '../utils/thinLabel';
+import { dayAxis } from '../utils/dayAxis';
 import React, { useMemo, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, ReferenceLine } from 'recharts';
 import ChartScroll from '../components/ChartScroll';
@@ -132,7 +134,7 @@ export default function CustomerProductionPage() {
                     <BarChart data={daily} margin={{ top: 20, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%" style={{ cursor: 'pointer' }}
                       onClick={(e) => { const d0 = e?.activePayload?.[0]?.payload?.date; if (d0 && range.start !== range.end) setRange({ start: d0, end: d0 }); }}>
                       <CartesianGrid stroke={GRID} vertical={false} />
-                      <XAxis dataKey="d" tick={tick()} tickLine={false} axisLine={{ stroke: GRID }} interval={0} />
+                      <XAxis dataKey="d" tick={tick()} tickLine={false} axisLine={{ stroke: GRID }} interval={0} {...dayAxis(daily.map((x) => x.d))} />
                       <YAxis tick={tick()} tickLine={false} axisLine={false} width={44} tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : v)} />
                       <Tooltip cursor={{ fill: 'rgba(148,163,184,0.14)' }} isAnimationActive={false} content={({ active, payload }) => {
                         const x = active && payload?.[0]?.payload; if (!x) return null;
@@ -148,11 +150,11 @@ export default function CustomerProductionPage() {
                       {split
                         ? C.lines.map((l, i) => (
                           <Bar key={l.line} dataKey={`L${l.line}`} stackId="d" fill={LINE_COLOR[l.line] || NAVY} radius={i === C.lines.length - 1 ? [3, 3, 0, 0] : 0} maxBarSize={56} isAnimationActive={false}>
-                            {i === C.lines.length - 1 && <LabelList dataKey="total" position="top" formatter={lbl} style={{ fontSize: fs(11), fill: '#334155', fontWeight: 700 }} />}
+                            {i === C.lines.length - 1 && <LabelList dataKey="total" content={thinLabel({ size: fs(11), fmt: lbl })} />}
                           </Bar>))
                         : (
                           <Bar dataKey="total" fill={NAVY} radius={[3, 3, 0, 0]} maxBarSize={56} isAnimationActive={false}>
-                            <LabelList dataKey="total" position="top" formatter={lbl} style={{ fontSize: fs(11), fill: '#334155', fontWeight: 700 }} />
+                            <LabelList dataKey="total" content={thinLabel({ size: fs(11), fmt: lbl })} />
                           </Bar>)}
                     </BarChart>
                   </ResponsiveContainer>

@@ -8,13 +8,16 @@
 import { pmRow } from './mnt';
 import { KPIS } from './kpiCatalog';
 import { labourCost } from './labourCost';
+import { companyName } from './company';
+import { lineDayMh } from './otScan';
 import { normModel } from './modelAlias';
 import { taktRows, taktTotal } from './taktBoard';
 import { peCycles } from './peCycle';
 import { masterFor, masterAnyFor } from './targetMethods';
 import { scheduleTwoWays } from './prodBoard';   // 26-12-2026: one matching of plan names and line names
 import { deptOfRow } from './deptRules';
-import { isPerfLoss } from './ole';
+import { isPerfLoss, issuesOf, needsRca } from './ole';
+import { rcaRows, rcaTotals } from './rcaDash';
 import { uphDay } from './lossCost';   // 26-12-2026: UPH as the UPH page (one rule)
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -68,7 +71,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   for (const l of lines || []) {
     if (!want.has(String(l.line))) continue;
     const names = Object.fromEntries((l.models || []).map((m) => [m.mmId, m.model]));
-    const cos = Object.fromEntries((l.models || []).map((m) => [m.mmId, String(m.company || l.mmCo?.[m.mmId] || '').trim()]));
+    const cos = Object.fromEntries((l.models || []).map((m) => [m.mmId, companyName(m.company || l.mmCo?.[m.mmId])]));
     for (const r of l.dhm || []) {
       const [d, h, m, q] = r;
       if (!inRange(d, start, end) || !(q > 0)) continue;
@@ -97,16 +100,27 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   }
   // Assembly Plan model-wise against the scans
   let planSum = 0, planMet = 0, planDays = 0;
+  const asm = new Map();   // 'date|line' → qty of its Assembly Plan
   for (const [d, p] of Object.entries(plans || {})) {
     if (!inRange(d, start, end) || !p) continue;
     let any = false;
     for (const r of p.rows || []) {
       if (!want.has(String(r.line))) continue;
       const pl = num(r.plan); if (!(pl > 0)) continue;
-      any = true; planSum += pl;
+      any = true; planSum += pl; const k = `${d}|${r.line}`; asm.set(k, (asm.get(k) || 0) + pl);
     }
     if (any) planDays += 1;
   }
+  // 31-12-2026: KPI 1's plan line-day by line-day — the Assembly Plan of that line and day, else its hour plan (as the KPI's own text says).
+  // The pieces of a day without an uploaded plan stood against no plan: December showed 93.7 %, with 05-12 and 16-12 counted it is 88 %
+  let tvaPlan = 0; const noPlan = new Set(), ran = new Set();
+  for (const day of R?.days || []) for (const [l, L] of Object.entries(day.byLine || {})) {
+    if (!want.has(String(l)) || !L?.total) continue;
+    const k = `${day.date}|${l}`, a = asm.get(k) || 0; ran.add(k);
+    if (a > 0) tvaPlan += a;
+    else if (num(L.total.qty) > 0 || num(L.total.planQty) > 0) { tvaPlan += num(L.total.planQty); noPlan.add(day.date); }
+  }
+  for (const [k, a] of asm) if (!ran.has(k)) tvaPlan += a;   // planned, and the line did not run
   // 26-12-2026: the plan's names are the SAP ones ("WT70C3000RR/TL"), the line scans its own ("WT70C3000RR") — only equal names counted
   // here, so the card said 21.8 % while the Schedule adherence page (SAP code → Model master → similar name) said another number.
   // Now the card takes that page's matching.
@@ -133,8 +147,13 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   }
   // 15-12-2026 (plant: "RCA to hum fill kara rahe, daily CAPA bhi hai"): the RCA register and the Daily CAPA sheet write
   // the same records, keyed date|line|kind|reason — the date and line come from the key when the record has none
+  // 31-12-2026: closed ÷ NEEDED (every idle reason and defect of a line and day that needs an RCA), as the RCA dashboard — it was closed ÷
+  // the records that exist: 1 of 1 = 100 % on a day whose dashboard says 1 of 55
   let rcaN = 0, rcaClosed = 0;
-  for (const [key, r] of Object.entries(ent?.rca || {})) {
+  if (R?.days?.length) {
+    const RT = rcaTotals(rcaRows(issuesOf(R.days).filter((i) => want.has(String(i.line)) && inRange(i.date, start, end) && needsRca(i)), ent?.rca || {}, end));
+    rcaN = RT.n; rcaClosed = RT.closed;
+  } else for (const [key, r] of Object.entries(ent?.rca || {})) {
     if (!r) continue;
     const [kd, kl] = String(key).split('|');
     const d = String(r.date || kd || ''), l = String(r.line ?? kl ?? '');
@@ -158,21 +177,19 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
   // 09-12-2026 (plant: "KPI ke liye Morning entry se bhi data mil jayega"): the Morning entry of every line-day that ran —
   // manpower at open against the line's std manpower, and the shift it entered: man-hours before / after the OT time
   // (HPR setting, 18:00), lunch and breaks out
-  const tm = (v) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
-  const span = (a, b, gaps) => { if (a == null || b == null || b <= a) return 0; let x = b - a; for (const [g0, g1] of gaps) if (g0 != null && g1 != null) x -= Math.max(0, Math.min(b, g1) - Math.max(a, g0)); return Math.max(0, x); };
-  let mPresent = 0, mStd = 0, mDays = 0, mNormal = 0, mOt = 0;
-  const otM = tm(otFrom) ?? 1080;
+  let mPresent = 0, mStd = 0, mDays = 0, mNormal = 0, mOt = 0, mStdDays = 0, mShort = 0;
   for (const day of R?.days || []) for (const l of Object.keys(day.byLine || {})) {
     if (!want.has(String(l)) || !(num(day.byLine[l]?.total?.qty) > 0)) continue;
-    const su = ent?.setup?.[`${day.date}|${l}`]; const mp = num(su?.mp);
-    if (!(mp > 0)) continue;
-    mDays += 1; mPresent += mp; mStd += num(stdMp[l]);
+    const su = ent?.setup?.[`${day.date}|${l}`];
+    if (num(su?.mp) > 0) { mDays += 1; mPresent += num(su.mp); mStd += num(stdMp[l]); mShort += Math.max(0, num(stdMp[l]) - num(su.mp)); }   // mShort (31-12-2026): the shortage of each line-day, as the Absenteeism page
     // 15-12-2026 (plant: "actual scan se data lena hai"): the day ends at the line's last scan (OT = OT time → last scan)
-    const ls = num(day.byLine[l]?.lastScanMin); const a = tm(su.start), b = ls > 0 ? ls : tm(su.end);
-    const gaps = [[tm(su.lunchStart), tm(su.lunchEnd)], ...(su.breaks || []).map((x) => [tm(x.start), tm(x.end)])];
-    if (a != null && b != null) { mNormal += (mp * span(a, Math.min(b, otM), gaps)) / 60; mOt += (mp * span(Math.max(a, otM), b, gaps)) / 60; }
+    // 31-12-2026: the OT hours the shift rules pay, as the OT page and the labour cost; a line without a Morning entry: std manpower
+    const er = num(su?.mp) > 0 ? [] : rows('manpower').filter((r) => String(r.date) === day.date && String(r.line) === String(l) && num(r.normalHrs) + num(r.otHrs) > 0);
+    if (er.length) { for (const r of er) { mNormal += num(r.normalHrs); mOt += num(r.otHrs); } continue; }   // its manpower entry has the hours
+    const m = lineDayMh(su, day.byLine[l], stdMp[l], otFrom);
+    if (m) { mNormal += m.normalMh; mOt += m.otMh; if (m.src !== 'Morning entry') mStdDays += 1; }
   }
-  const morning = { days: mDays, present: mPresent, std: mStd, normalMh: mNormal, otMh: mOt, otFrom };
+  const morning = { days: mDays, present: mPresent, std: mStd, normalMh: mNormal, otMh: mOt, otFrom, stdDays: mStdDays, short: mShort };
   let otEntry = 0;
   for (const r of Object.values(ent?.kpi || {})) if (inRange(String(r.date || ''), start, end) && want.has(String(r.line))) otEntry += num(r.otPlan) + num(r.otUnplan);
   // 14-12-2026: labour cost / unit as the Labour cost tab works it out (entry wages, else man-hours × wage rates; Morning entry, else std manpower)
@@ -191,7 +208,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     plannedMin: num(T.plannedMin), actualMin: num(T.actualMin), lossMin: num(T.lossMin),
     uphH, uphT, uphQ,
     stdSec: num(T.stdSec), rejects: num(T.rejects), rework: num(T.rework), ole: T.ole ?? null, A: T.A ?? null, P: T.P ?? null, Q: T.Q ?? null,
-    hours, byModel, byShift, planSum, planMet, planDays, perLine,
+    hours, byModel, byShift, planSum, planMet, planDays, tvaPlan, tvaNoPlan: [...noPlan].sort(), perLine,
     // 12-12-2026: takt = the Model master's standard cycle; actual = scan-to-scan cycle, line × model
     // 26-12-2026 (plant: "cycle time sab jagah same ho"): the actual cycle of Plant Efficiency (utils/peCycle) when the OLE rows are here
     takt: taktRows({ lines, ids: [...want], start, end, stdOf: (m, d) => { try { return masterFor(m, d)?.cycle ?? null; } catch { return null; } }, pe: R?.days ? peCycles(R, [...want]) : null }),
@@ -272,10 +289,10 @@ export function computeKpis(X) {
   const R = X.rec;
   const sum = (a, k) => a.reduce((s, r) => s + num(r[k]), 0);
   // Production
-  const plan = X.planSum > 0 ? X.planSum : (X.shiftPlan ?? X.planQty);
+  const plan = X.planSum > 0 ? (X.tvaPlan > 0 ? X.tvaPlan : X.planSum) : (X.shiftPlan ?? X.planQty), noP = X.planSum > 0 ? (X.tvaNoPlan || []).length : 0;
   // 08-12-2026: against the hour plan, the pieces made before 09:00 (no target) are left out
   const tq = X.qty;   // 08-12-2026: the 08–09 pieces count too
-  o.tva = { value: pct(tq, plan), detail: plan > 0 ? `${fmtN(tq)} made of ${fmtN(plan)} (${X.planSum > 0 ? 'Assembly Plan' : 'hour plan'})` : 'No plan for this period' };
+  o.tva = { value: pct(tq, plan), detail: plan > 0 ? `${fmtN(tq)} made of ${fmtN(plan)} (${X.planSum > 0 ? `Assembly Plan${noP ? `; hour plan on ${noP} day${noP === 1 ? '' : 's'} without one` : ''}` : 'hour plan'})` : 'No plan for this period' };
   const hit = X.hours.filter((h) => h.qty >= h.plan).length;
   // 15-12-2026 (plant: "hourly production me 64% kyun aa raha hai"): line by line, so the line that pulls it down shows
   const byLn = new Map(); for (const h of X.hours) { const o = byLn.get(h.line) || { n: 0, hit: 0 }; o.n += 1; if (h.qty >= h.plan) o.hit += 1; byLn.set(h.line, o); }
@@ -292,8 +309,8 @@ export function computeKpis(X) {
   // 26-12-2026 (plant, 15-12: "UPH me jo UPH wala page hai woh dikha do"): the UPH of the UPH page — qty ÷ planned hours
   // (was qty ÷ running hours: 194 on the KPI page against 183 on the UPH page for the same line and day)
   const uH = X.uphH ?? 0;
-  o.uph = { value: uH > 0 ? X.uphQ / uH : null, detail: uH > 0 ? `${fmtN(X.uphQ)} qty in ${uH.toFixed(1)} planned h${X.uphT > 0 ? ` · target UPH ${(X.uphT / uH).toFixed(1)}` : ''}` : 'No planned hours with a target' };
-  o.schedule = { value: pct(X.planMet, X.planSum), detail: X.planSum > 0 ? `${fmtN(X.planMet)} of ${fmtN(X.planSum)} planned qty made model-wise · ${X.planDays} plan day(s)` : 'No Assembly Plan for this period' };
+  o.uph = { value: uH > 0 ? X.uphQ / uH : null, target: uH > 0 && X.uphT > 0 ? X.uphT / uH : null, detail: uH > 0 ? `${fmtN(X.uphQ)} qty in ${uH.toFixed(1)} planned h${X.uphT > 0 ? ` · target UPH ${(X.uphT / uH).toFixed(1)}` : ''}` : 'No planned hours with a target' };
+  o.schedule = { value: pct(X.planMet, X.planSum), detail: X.planSum > 0 ? `${fmtN(X.planMet)} of ${fmtN(X.planSum)} planned qty made model-wise · ${X.planDays} plan day${X.planDays === 1 ? '' : 's'}` : 'No Assembly Plan for this period' };
   // Line performance
   const st = R.stationct.filter((r) => num(r.cycleSec) > 0);
   const takt = st.length ? (st.find((r) => num(r.taktSec) > 0)?.taktSec || null) : null;
@@ -329,7 +346,7 @@ export function computeKpis(X) {
   o.rwkpct = { value: X.qty > 0 ? pct(X.rework, X.qty) : null, detail: `${fmtN(X.rework)} reworked of ${fmtN(X.qty)} → ${fmtN(Math.max(0, X.rework - (X.disRw || 0)))} passed · ${fmtN(X.disRw || 0)} dismantled`, passed: Math.max(0, X.rework - (X.disRw || 0)), dismantled: X.disRw || 0 };
   const defs = top(X.defBy, 8);
   o.defects = { value: X.qty || defs.length ? X.rejects + X.rework : null, detail: defs.length ? `${X.defBy.size} defects · top ${defs[0].name} ${fmtN(defs[0].qty)}` : 'No defect written', top: defs, stations: top(X.stBy, 5), models: top(X.mdBy, 5) };
-  o.rca = { value: pct(X.rcaClosed, X.rcaN), detail: X.rcaN ? `${X.rcaClosed} of ${X.rcaN} RCAs closed (RCA entry + Daily CAPA)` : 'No RCA in this period' };
+  o.rca = { value: pct(X.rcaClosed, X.rcaN), detail: X.rcaN ? `${X.rcaClosed} of ${X.rcaN} RCAs closed · ${X.rcaN - X.rcaClosed} open (RCA entry + Daily CAPA)` : 'No RCA needed in this period' };
   const scrapV = sum(R.scrap, 'value');
   const cost = Object.fromEntries((X.masters.costs || []).map((c) => [normModel(c.model), num(c.material)]));
   const rejV = [...X.rejBy.entries()].reduce((s, [m, v]) => s + v.qty * (cost[m] || 0), 0);
@@ -379,7 +396,7 @@ export function computeKpis(X) {
   // Manpower
   const mp = R.manpower;
   const mhUsed = X.mhMixed > 0 ? X.mhMixed : sum(mp, 'normalHrs') + sum(mp, 'otHrs');
-  o.upmh = { value: mhUsed > 0 ? X.qty / mhUsed : null, detail: mhUsed > 0 ? `${fmtN(X.qty)} qty ÷ ${fmtN(mhUsed)} man-h (${X.mhEntryDays ? `manpower entry for ${X.mhEntryDays} line-day(s), Morning entry for the rest` : 'Morning entry manpower'})` : 'No manpower' };
+  o.upmh = { value: mhUsed > 0 ? X.qty / mhUsed : null, target: mhUsed > 0 && X.uphT > 0 ? X.uphT / mhUsed : null, detail: mhUsed > 0 ? `${fmtN(X.qty)} qty ÷ ${fmtN(mhUsed)} man-h (${X.mhEntryDays ? `manpower entry for ${X.mhEntryDays} line-day(s), Morning entry for the rest` : 'Morning entry manpower'})` : 'No manpower' };
   const stdOf = Object.fromEntries((X.masters.stations || []).map((s) => [`${s.line || ''}|${s.code}`, num(s.stdMan)]));
   const dStd = R.deploy.reduce((s, r) => s + (num(r.std) || stdOf[`${r.line}|${r.station}`] || stdOf[`|${r.station}`] || 0), 0);
   const MO = X.morning || {};
@@ -389,14 +406,14 @@ export function computeKpis(X) {
   if (!(sum(mp, 'deployed') > 0) && X.skillMx) o.skill = { value: X.skillMx.pct, detail: `Skill matrix: ${fmtN(X.skillMx.pres)} of ${fmtN(X.skillMx.req)} skill points present · ${fmtN(X.skillMx.n)} people${X.skillMx.names ? ` (${X.skillMx.names})` : ''}` };
   const pl = sum(mp, 'planned'), pr = sum(mp, 'present');
   o.absent = pl > 0 || !(MO.std > 0) ? { value: pl > 0 ? pct(Math.max(0, pl - pr), pl) : null, detail: pl > 0 ? `${fmtN(Math.max(0, pl - pr))} absent of ${fmtN(pl)} planned` : 'No attendance entry yet' }
-    : { value: pct(Math.max(0, MO.std - MO.present), MO.std), detail: `${fmtN(Math.max(0, MO.std - MO.present))} short of ${fmtN(MO.std)} std manpower (${fmtN(MO.present)} at open, Morning entry)` };
+    : { value: pct(MO.short ?? Math.max(0, MO.std - MO.present), MO.std), detail: `${fmtN(MO.short ?? Math.max(0, MO.std - MO.present))} short of ${fmtN(MO.std)} std manpower (${fmtN(MO.present)} at open, Morning entry)` };
   const otH = sum(mp, 'otHrs'), nH = sum(mp, 'normalHrs');
   // 15-12-2026: the OT in rupees too (wage rate of KPI setup, OT = the OT rate, else double)
   const rt0 = (X.masters?.wages || []).find((x) => !x.line) || (X.masters?.wages || [])[0] || null;
   const otRs = (h) => (rt0 && h > 0 ? ` · ₹ ${fmtN(Math.round(h * (num(rt0.otPerHour) || num(rt0.perHour) * 2)))} OT at ₹ ${fmtN(num(rt0.otPerHour) || num(rt0.perHour) * 2)}/h` : '');
   // 15-12-2026 (plant: "OT simple: jitni manpower line par, 5:30 ke baad last scan tak"): from the scans first — people at
   // open × (OT time → the line's last scan, breaks out); the manpower entry / KPI entry only without Morning entry + scans
-  o.ot = MO.normalMh > 0 ? { value: pct(MO.otMh, MO.normalMh), detail: `${fmtN(MO.otMh)} OT man-h (${MO.otFrom} → last scan, everyone present) of ${fmtN(MO.normalMh)} normal man-h${otRs(MO.otMh)}` }
+  o.ot = MO.normalMh > 0 ? { value: pct(MO.otMh, MO.normalMh), detail: `${fmtN(MO.otMh)} OT man-h (${MO.otFrom} → last scan, paid by the shift rules) of ${fmtN(MO.normalMh)} normal man-h${otRs(MO.otMh)}${MO.stdDays ? ` · std manpower on ${MO.stdDays} line-day${MO.stdDays === 1 ? '' : 's'} without a Morning entry` : ''}` }
     : otH > 0 || nH > 0 ? { value: pct(otH, nH), detail: `${fmtN(otH)} OT man-h of ${fmtN(nH)} normal${otRs(otH)}` }
       : { value: X.otEntry > 0 && X.mhMorning > 0 ? pct(X.otEntry, X.mhMorning) : null, detail: X.otEntry > 0 ? `${fmtN(X.otEntry)} OT man-h (KPI entry) of ${fmtN(X.mhMorning)} man-h` : 'No OT entry yet' };
   const wage = sum(mp, 'wage') + sum(mp, 'otCost');
@@ -410,18 +427,18 @@ export function computeKpis(X) {
   }
   o.labourcost = { value: lc > 0 && X.qty > 0 ? lc / X.qty : null, detail: lc > 0 ? `₹ ${fmtN(lc)} (${how}) ÷ ${fmtN(X.qty)} qty` : 'No wages entered yet' };
   const LT = X.lab?.total;
-  if (LT && LT.cost > 0 && LT.perUnit != null) o.labourcost = { value: LT.perUnit, detail: `₹ ${fmtN(Math.round(LT.cost))} ÷ ${fmtN(LT.qty)} qty · ${fmtN(Math.round(LT.mh))} man-h${LT.noRate ? ` · ${LT.noRate} line-day(s) without a wage rate left out` : ''}` };
+  if (LT && LT.cost > 0 && LT.perUnit != null) o.labourcost = { value: LT.perUnit, detail: `₹ ${fmtN(Math.round(LT.cost))} ÷ ${fmtN(LT.qty)} qty · ${fmtN(Math.round(LT.mh))} man-h paid${LT.noRate ? ` · ${LT.noRate} line-day(s) without a wage rate left out` : ''}` };
   // Maintenance
   // breakdowns: the tickets of the Maintenance system; a line-day without tickets: its losses written to Maintenance (loss entry)
   const tk = R.breakdown.map((r) => ({ ...r, line: String(r.line ?? ''), src: 'Ticket', down: spanMin(r.start, r.end) || 0, repair: spanMin(r.attend || r.start, r.end) || 0 }));
   const tkDay = new Set(tk.map((r) => `${r.date}|${r.line}`));
   const bd = [...tk, ...(X.mntLoss || []).filter((r) => !tkDay.has(`${r.date}|${r.line}`)).map((r) => ({ ...r, src: 'Loss entry', machine: r.model || '', down: r.min, repair: r.min }))];
   const bdMin = bd.reduce((s, r) => s + r.down, 0);
-  o.bdpct = { value: bd.length || X.plannedMin ? pct(bdMin, X.plannedMin) : null, detail: `${fmtN(bdMin)} breakdown min of ${fmtN(X.plannedMin)} available · ${bd.length} breakdowns${bd.some((r) => r.src === 'Loss entry') ? ' (Maintenance losses of the loss entry)' : ''}` };
+  o.bdpct = { value: bd.length || X.plannedMin ? pct(bdMin, X.plannedMin) : null, detail: `${fmtN(bdMin)} breakdown min of ${fmtN(X.plannedMin)} available · ${bd.length} breakdown${bd.length === 1 ? '' : 's'}${bd.some((r) => r.src === 'Loss entry') ? ' (Maintenance losses of the loss entry)' : ''}` };
   const bdBy = new Map(); for (const r of bd) { const k = r.reason || 'Not written'; const x = bdBy.get(k) || { qty: 0, min: 0 }; x.qty += 1; x.min += r.down; bdBy.set(k, x); }
   const mcBy = new Map(); for (const r of bd) { const k = r.machine || '—'; const x = mcBy.get(k) || { qty: 0, min: 0 }; x.qty += 1; x.min += r.down; mcBy.set(k, x); }
   o.bdreasons = { value: bd.length || null, detail: bd.length ? `top: ${top(bdBy, 1)[0].name}` : 'No breakdown (ticket or Maintenance loss) in this period', top: top(bdBy, 8), machines: top(mcBy, 5), list: bd };
-  o.mtbf = { value: bd.length ? X.actualMin / 60 / bd.length : null, detail: bd.length ? `${(X.actualMin / 60).toFixed(1)} running h ÷ ${bd.length} breakdowns` : 'No breakdown (ticket or Maintenance loss) in this period' };
+  o.mtbf = { value: bd.length ? X.actualMin / 60 / bd.length : null, detail: bd.length ? `${(X.actualMin / 60).toFixed(1)} running h ÷ ${bd.length} breakdown${bd.length === 1 ? '' : 's'}` : 'No breakdown (ticket or Maintenance loss) in this period' };
   o.mttr = { value: bd.length ? bd.reduce((s, r) => s + r.repair, 0) / bd.length : null, detail: bd.length ? `${fmtN(bd.reduce((s, r) => s + r.repair, 0))} repair min ÷ ${bd.length}` : 'No breakdown (ticket or Maintenance loss) in this period' };
   const mLine = Object.fromEntries((X.masters.machines || []).map((m) => [m.code, m.line ? String(m.line) : '']));
   const plans = (X.masters.pmplan || []).filter((p) => !mLine[p.machine] || X.ids.includes(mLine[p.machine]));

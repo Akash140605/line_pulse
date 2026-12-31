@@ -8,6 +8,7 @@ import { dmy, useOleData, useOleLines, groupNameOf } from '../components/OlePart
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { oleRange } from '../utils/ole';
 import { reworkRate, stdMpOf } from '../utils/lossCost';
+import useBoxWidth from '../hooks/useBoxWidth';
 import useUiSettings from '../hooks/useUiSettings';
 import useKpiSetup from '../hooks/useKpiSetup';
 import { useAuth } from '../components/AuthGate';
@@ -44,7 +45,7 @@ const open = (page) => window.dispatchEvent(new CustomEvent('ems:open-page', { d
 const nf = (v, d = 0) => (v == null || !Number.isFinite(v) ? '—' : v.toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: d }));
 
 export function KpiCard({ k, v, setup, canOpen, openMap = OPEN }) {
-  const sv = kpiSetupOf(setup, k.id);
+  const sv = kpiSetupOf(setup, k.id, v);
   // Man / station has no "better" direction in the catalog: 100 % is right, short is what matters
   const better = k.better || (k.id === 'manstation' ? 'up' : null);
   const sk = kpiStatus(v?.value, sv.target, better); const S = STATUS[sk];
@@ -78,20 +79,27 @@ export function KpiCard({ k, v, setup, canOpen, openMap = OPEN }) {
 }
 
 /** a small bar chart of one value by day */
-function DayBars({ title, rows, val, fmt, color, unit, testid }) {
-  const vals = rows.map(val).filter((x) => x != null && Number.isFinite(x));
-  const max = Math.max(1e-9, ...vals);
-  const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+// tot = the figure of the whole period (31-12-2026: was the average of the days' percentages, another number than the card above)
+function DayBars({ title, rows, val, fmt, color, unit, testid, tot = null }) {
+  const pts = rows.map((r, i) => [i, val(r)]).filter(([, x]) => x != null && Number.isFinite(x));
+  const max = Math.max(1e-9, ...pts.map(([, x]) => x));
+  // 31-12-2026: a whole month fits the card (it ran out of it at 1366 px and the last days had to be scrolled to). Where the figures
+  // have no room, only the highest and the last day carry theirs; every day has it on hover
+  const [ref, W] = useBoxWidth(420);
+  const slot = W / Math.max(1, rows.length), every = Math.max(1, Math.ceil(19 / slot));
+  const show = new Set();
+  if (slot >= 31) pts.forEach(([i]) => show.add(i));
+  else { const by = [...pts].sort((a, b) => b[1] - a[1]); for (const c of [by[0], pts[pts.length - 1]]) if (c && ![...show].some((j) => Math.abs(j - c[0]) * slot < 32)) show.add(c[0]); }
   return (
     <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm" data-testid={testid}>
-      <div className="flex items-baseline gap-2"><b className="text-fs-13 text-[#1F3864]">{title}</b><span className="ml-auto text-fs-11 text-slate-500">{avg != null ? `average ${fmt(avg)}${unit ? ` ${unit}` : ''}` : 'no data'}</span></div>
+      <div className="flex items-baseline gap-2"><b className="text-fs-13 text-[#1F3864]">{title}</b><span className="ml-auto text-fs-11 text-slate-500">{tot != null && Number.isFinite(tot) ? `period ${fmt(tot)}${unit ? ` ${unit}` : ''}` : 'no data'}</span></div>
       {rows.length ? (
-        <div className="mt-2 flex items-end gap-1 overflow-x-auto pb-5" style={{ height: 150 }} role="img" aria-label={`${title} by day`}>
-          {rows.map((r) => { const x = val(r); const h = x != null && Number.isFinite(x) ? Math.max(3, (x / max) * 100) : 0; return (
-            <div key={r.key} className="relative flex h-full flex-1 flex-col items-center justify-end" style={{ minWidth: 22 }} title={`${dmy(r.key)}: ${x == null ? '—' : fmt(x)}`}>
-              {x != null && <span className="mb-0.5 font-mono text-[9px] text-slate-500">{fmt(x)}</span>}
-              <div className="w-full rounded-t" style={{ height: `${h}%`, background: color, minHeight: x != null ? 3 : 0 }} />
-              <span className="absolute font-mono text-[9px] text-slate-400" style={{ bottom: -16 }}>{r.key.slice(8, 10)}</span>
+        <div ref={ref} className="mt-2 flex items-end pb-5" style={{ height: 160, gap: slot >= 18 ? 4 : 2 }} role="img" aria-label={`${title} by day`}>
+          {rows.map((r, i) => { const x = val(r); const h = x != null && Number.isFinite(x) ? Math.max(3, (x / max) * 100) : 0; return (
+            <div key={r.key} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${dmy(r.key)}: ${x == null ? '—' : fmt(x)}`}>
+              {show.has(i) && <span className="relative mb-0.5 whitespace-nowrap font-mono text-fs-11 font-bold text-slate-700" style={{ zIndex: 1, textShadow: '0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff' }}>{fmt(x)}</span>}
+              <div className="w-full rounded-t" style={{ height: `${h}%`, background: color, minHeight: x != null ? 3 : 0, maxWidth: 64 }} />
+              {i % every === 0 && <span className="absolute font-mono text-fs-11 text-slate-500" style={{ bottom: -18 }}>{Number(r.key.slice(8, 10))}</span>}
             </div>); })}
         </div>) : <p className="mt-2 text-fs-12 text-slate-500">No production in this period.</p>}
     </section>
@@ -133,7 +141,7 @@ export default function MpKpiPage() {
   const VL = useMemo(() => {
     if (!RL) return null;
     const o = {};
-    for (const l of ALL) { try { const x = ctxOf(RL[l], [l]); o[l] = { V: computeKpis(x), qty: x.qty, mh: x.lab?.total?.mh, cost: x.lab?.total?.cost }; } catch { o[l] = null; } }
+    for (const l of ALL) { try { const x = ctxOf(RL[l], [l]); o[l] = { V: computeKpis(x), qty: x.qty, mh: x.lab?.total?.mh, workMh: x.lab?.total?.workMh, cost: x.lab?.total?.cost }; } catch { o[l] = null; } }
     return o;
   }, [RL, D.al, D.ent, recs, setup, ui?.hpr?.rate, ui?.hpr?.otFrom, cost, skillMx]); // eslint-disable-line react-hooks/exhaustive-deps
   const kpis = kpisOf('kpiman');
@@ -141,13 +149,13 @@ export default function MpKpiPage() {
   const canOpen = (id) => me?.role === 'admin' || !pages.size || pages.has(id);
   const periodText = range.start === range.end ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
   const counts = { good: 0, watch: 0, bad: 0, none: 0 };
-  if (V) kpis.forEach((k) => { counts[kpiStatus(V[k.id]?.value, kpiSetupOf(setup, k.id).target, k.better || (k.id === 'manstation' ? 'up' : null))] += 1; });
+  if (V) kpis.forEach((k) => { counts[kpiStatus(V[k.id]?.value, kpiSetupOf(setup, k.id, V[k.id]).target, k.better || (k.id === 'manstation' ? 'up' : null))] += 1; });
   const byDay = X?.lab?.byDay || [];
   const T = X?.lab?.total;
   const th = 'whitespace-nowrap px-2 py-1.5 text-left text-fs-12 font-bold';
   const thS = { background: '#1F3864', color: '#fff' };
   const cellOf = (l, k) => {
-    const v = VL?.[l]?.V?.[k.id]; const sv = kpiSetupOf(setup, k.id);
+    const v = VL?.[l]?.V?.[k.id]; const sv = kpiSetupOf(setup, k.id, v);
     const sk = kpiStatus(v?.value, sv.target, k.better || (k.id === 'manstation' ? 'up' : null));
     return <td key={k.id} className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-fs-13 font-bold tabular-nums" style={{ color: sk === 'none' ? '#334155' : STATUS[sk].text, background: sk === 'bad' ? '#FEF2F2' : undefined }} title={v?.detail || ''}>{fmtKpi(v?.value, k.unit)}</td>;
   };
@@ -166,7 +174,7 @@ export default function MpKpiPage() {
           <Users size={22} aria-hidden />
           <div className="leading-tight">
             <h2 className="text-fs-17 font-extrabold">Manpower KPIs — {kpis.length} measures</h2>
-            <div className="text-fs-11 text-white/80">{sel === 'all' ? groupNameOf(ALL) : `Line ${sel}`} · {periodText}{T ? ` · ${nf(T.qty)} qty · ${nf(T.mh)} paid man-h` : ''}</div>
+            <div className="text-fs-11 text-white/80">{sel === 'all' ? groupNameOf(ALL) : `Line ${sel}`} · {periodText}{T ? ` · ${nf(T.qty)} qty · ${nf(T.workMh)} man-h worked` : ''}</div>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {['good', 'watch', 'bad', 'none'].map((k) => (
@@ -189,18 +197,20 @@ export default function MpKpiPage() {
           <b className="text-fs-14 text-[#1F3864]">Line by line</b>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full border-collapse" data-testid="mpk-lines">
-              <thead><tr className="text-white" style={{ background: '#1F3864' }}><th className={th} style={thS}>Line</th><th className={`${th} text-right`} style={thS}>Qty</th><th className={`${th} text-right`} style={thS} title="normal + OT man-hours, as the labour cost counts them">Paid man-h<span className="block text-[10px] font-normal" style={{ color: 'rgba(255,255,255,.75)' }}>with OT</span></th>{kpis.map((k) => <th key={k.id} className={`${th} text-right`} style={thS}>{k.name}<span className="block text-[10px] font-normal" style={{ color: 'rgba(255,255,255,.75)' }}>target {fmtKpi(kpiSetupOf(setup, k.id).target, k.unit)}</span></th>)}</tr></thead>
+              <thead><tr className="text-white" style={{ background: '#1F3864' }}><th className={th} style={thS}>Line</th><th className={`${th} text-right`} style={thS}>Qty</th><th className={`${th} text-right`} style={thS} title="people × planned time (shift start to last scan, lunch and tea out) — units per man-hour stand on these">Man-h worked<span className="block text-[10px] font-normal" style={{ color: 'rgba(255,255,255,.75)' }}>breaks out</span></th><th className={`${th} text-right`} style={thS} title="normal hours + the OT hours the shift rules pay — the labour cost stands on these">Man-h paid<span className="block text-[10px] font-normal" style={{ color: 'rgba(255,255,255,.75)' }}>with OT</span></th>{kpis.map((k) => <th key={k.id} className={`${th} text-right`} style={thS}>{k.name}<span className="block text-[10px] font-normal" style={{ color: 'rgba(255,255,255,.75)' }}>target {fmtKpi(kpiSetupOf(setup, k.id, V?.[k.id]).target, k.unit)}</span></th>)}</tr></thead>
               <tbody>
                 {ALL.map((l) => (
                   <tr key={l} className={`border-b border-slate-100 ${sel === l ? 'bg-sky-50' : ''}`}>
                     <td className="whitespace-nowrap px-2 py-1.5 text-fs-13 font-bold"><button type="button" onClick={() => setSel(l)} className="hover:underline">Line {l}</button></td>
                     <td className="px-2 py-1.5 text-right font-mono text-fs-13 tabular-nums">{nf(VL?.[l]?.qty)}</td>
+                    <td className="px-2 py-1.5 text-right font-mono text-fs-13 tabular-nums">{nf(VL?.[l]?.workMh)}</td>
                     <td className="px-2 py-1.5 text-right font-mono text-fs-13 tabular-nums">{nf(VL?.[l]?.mh)}</td>
                     {kpis.map((k) => cellOf(l, k))}
                   </tr>))}
                 <tr className="bg-slate-50 font-bold">
                   <td className="px-2 py-1.5 text-fs-13">{sel === 'all' ? 'All lines' : `Line ${sel}`}</td>
                   <td className="px-2 py-1.5 text-right font-mono text-fs-13">{nf(X?.qty)}</td>
+                  <td className="px-2 py-1.5 text-right font-mono text-fs-13">{nf(T?.workMh)}</td>
                   <td className="px-2 py-1.5 text-right font-mono text-fs-13">{nf(T?.mh)}</td>
                   {kpis.map((k) => <td key={k.id} className="px-2 py-1.5 text-right font-mono text-fs-13">{fmtKpi(V[k.id]?.value, k.unit)}</td>)}
                 </tr>
@@ -210,9 +220,9 @@ export default function MpKpiPage() {
         </section>
 
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}>
-          <DayBars title="Units per paid man-hour (with OT)" rows={byDay} val={(r) => r.upmh} fmt={(x) => x.toFixed(2)} color="#2563EB" unit="qty / man-h" testid="mpk-day-upmh" />
-          <DayBars title="Labour cost per unit (₹)" rows={byDay} val={(r) => r.perUnit} fmt={(x) => x.toFixed(1)} color="#C2410C" testid="mpk-day-cost" />
-          <DayBars title="OT share of man-hours (%)" rows={byDay} val={(r) => (r.otShare == null ? null : r.otShare * 100)} fmt={(x) => x.toFixed(1)} color="#7C3AED" testid="mpk-day-ot" />
+          <DayBars title="Units per man-hour" tot={T?.upmh} rows={byDay} val={(r) => r.upmh} fmt={(x) => x.toFixed(2)} color="#2563EB" unit="qty / man-h" testid="mpk-day-upmh" />
+          <DayBars title="Labour cost per unit (₹)" tot={T?.perUnit} rows={byDay} val={(r) => r.perUnit} fmt={(x) => x.toFixed(1)} color="#C2410C" testid="mpk-day-cost" />
+          <DayBars title="OT % (OT ÷ normal hours)" tot={T?.otPct == null ? null : T.otPct * 100} rows={byDay} val={(r) => (r.otPct == null ? null : r.otPct * 100)} fmt={(x) => x.toFixed(1)} color="#7C3AED" testid="mpk-day-ot" />
         </div>
       </>)}
     </div>

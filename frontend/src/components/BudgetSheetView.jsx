@@ -61,10 +61,10 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet', persons
     for (const r of S.rows) {
       for (const [k, lab, , money] of METRICS) {
         const fm = k === 'q' ? D : N;
-        rows.push([N(r.sl), C(r.name), C(lab), ...r.B.flatMap((b, i) => [fm(b[k]), fm(r.A[i][k])]), fm(r.tB[k]), fm(r.tA[k]), fm(r.tA[k] - r.tB[k])]);
+        rows.push([r.unplaced ? C('') : N(r.sl), C(r.name), C(lab), ...r.B.flatMap((b, i) => [fm(b[k]), fm(r.A[i][k])]), fm(r.tB[k]), fm(r.tA[k]), fm(r.tA[k] - r.tB[k])]);
         void money;
       }
-      rows.push([N(r.sl), C(r.name), C('Wages + OT ₹'), ...r.B.flatMap((b, i) => [N(b.wage + b.otRs), N(r.A[i].wage + r.A[i].otRs)]), N(r.budget), N(r.actual), N(r.actual - r.budget)]);
+      rows.push([r.unplaced ? C('') : N(r.sl), C(r.name), C('Wages + OT ₹'), ...r.B.flatMap((b, i) => [N(b.wage + b.otRs), N(r.A[i].wage + r.A[i].otRs)]), N(r.budget), N(r.actual), N(r.actual - r.budget)]);
     }
     rows.push([]);
     for (const [lab, b, a] of tiles) rows.push([C(''), C(lab), C(''), ...SHEET_CATS.flatMap(() => [C(''), C('')]), N(b), N(a), N(a - b)]);
@@ -120,9 +120,9 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet', persons
               return (
                 <React.Fragment key={r.key}>
                   <tr onClick={() => toggle(r.key)} className="cursor-pointer" style={{ background: on ? '#F1F5FB' : '#fff', borderTop: '2px solid #CBD5E1' }}>
-                    <td className="px-2 py-1.5 text-fs-13 font-bold text-slate-500">{r.sl}</td>
+                    <td className="px-2 py-1.5 text-fs-13 font-bold text-slate-500">{r.unplaced ? '' : r.sl}</td>
                     <td className="lp-nopill px-2 py-1.5 text-fs-13 font-extrabold" style={{ color: NAVY }}><span className="inline-flex items-center gap-1">{on ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}{r.name}{r.rot && <span className="whitespace-nowrap rounded px-1 text-fs-11 font-bold" style={{ background: '#E0EAF8', color: '#1F3864' }} title="Runs all 7 days: the weekly off goes round, so its budget counts the Sundays too">7 days</span>}</span>
-                      <div className="text-fs-11 font-normal text-slate-500">{r.none ? <b style={{ color: AMBER }}>nobody of the attendance sheet in this department · </b> : null}{f1(r.tA.q)} of {f1(r.tB.q)} people a day · OT {i0(r.tA.ot)} of {i0(r.tB.ot)} h</div></td>
+                      <div className="text-fs-11 font-normal text-slate-500">{r.none ? <b style={{ color: AMBER }}>nobody of the attendance sheet in this department · </b> : null}{r.unplaced ? <b style={{ color: AMBER }}>no department yet — choose it in Attendance &amp; People · </b> : null}{f1(r.tA.q)} of {f1(r.tB.q)} people a day · OT {i0(r.tA.ot)} of {i0(r.tB.ot)} h</div></td>
                     {r.B.map((b, i) => (<React.Fragment key={i}>
                       <td className={`${cellB} border-l border-slate-200`}>{b.wage + b.otRs ? i0(b.wage + b.otRs) : '—'}</td>
                       <td className={cellA}>{r.A[i].wage + r.A[i].otRs ? i0(r.A[i].wage + r.A[i].otRs) : '—'}</td>
@@ -130,7 +130,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet', persons
                     <td className={`${cellB} border-l border-slate-300`} style={{ background: '#F8FAFC' }}>{i0(r.budget)}</td>
                     <td className={cellA} style={{ background: '#F8FAFC' }}>{i0(r.actual)}</td>
                     <td className="px-2 py-1 text-right text-fs-13 font-extrabold tabular-nums" style={{ background: '#F8FAFC', color: varCol(v) }}>{sg(v)}{i0(Math.abs(v))}{persons && <button type="button" onClick={(e) => { e.stopPropagation(); setWhy({ key: r.key }); }} data-testid={`why-${r.key}`} title="Why, when and who" className="ml-1.5 rounded border px-1.5 py-0.5 text-fs-11 font-bold" style={{ borderColor: NAVY, color: NAVY, background: '#fff' }}>Why?</button>}</td>
-                    <td className="px-2 py-1"><Used a={r.actual} b={r.budget} /></td>
+                    <td className="px-2 py-1">{r.unplaced ? <span className="text-fs-12 text-slate-500">no budget</span> : <Used a={r.actual} b={r.budget} />}</td>
                   </tr>
                   {on && METRICS.map(([k, lab, fm, money]) => {
                     const vv = r.tA[k] - r.tB[k];
@@ -168,7 +168,7 @@ export default function BudgetSheetView({ R, plan, month, src = 'sheet', persons
         </table>
       </div>
       <div className="mt-1.5 text-fs-11 text-slate-500"><b>Actual = the CADRE of the attendance sheet</b> (Unskilled / Semiskilled / Skilled / Highly skilled); Team Lease people stand under their own cadre too. The budget sheet has no Highly skilled column and gives Team Lease one, so compare those two in the Total. Click a department for its sheet rows (Qty, normal hrs, OT hrs, wages, OT) by column. Budget: the sheet's figures of a day (qty × wage ÷ days, qty × OT hrs × OT rate ÷ days ÷ 8 × 1 or 2) × the working days. {src === 'mis' ? "Actual: the attendance sheet by the MIS formulas, every person at their own BASIC." : "Actual: present days × the HR day wage of each person's cadre, OT hours × its OT hour (× 2), as Shift & wage rules."} The attendance sheet has one ASSEMBLY group for both lines, so Line-1 and Line-2 are one row (and so on for the other line-wise departments the sheet does not split).</div>
-      {why && <BudgetWhy rows={R.rows.filter((r) => r.inBudget)} start={why.key} persons={persons} workDays={R.workDays} dates={dates} plan={plan} month={month} onClose={() => setWhy(null)} />}
+      {why && <BudgetWhy rows={R.rows.filter((r) => r.counted)} start={why.key} persons={persons} workDays={R.workDays} dates={dates} plan={plan} month={month} onClose={() => setWhy(null)} />}
     </section>
   );
 }

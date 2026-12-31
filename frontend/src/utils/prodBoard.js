@@ -19,8 +19,12 @@ const inRange = (d, s, e) => d >= s && d <= e;
 export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, end, shifts = [] }) {
   const want = new Set(ids.map(String));
   const days = [], byLine = new Map(), byHour = new Map();
+  // 31-12-2026: the plan of a line-day = its Assembly plan, else the hour target (as KPI 1, utils/kpiCalc) — a day without an uploaded plan had
+  // its pieces against no plan at all
+  const asm = new Map(), ran = new Set(), noPlan = new Set();
+  for (const [d, p] of Object.entries(plans || {})) if (inRange(d, start, end)) for (const r of p?.rows || []) if (want.has(String(r.line)) && num(r.plan) > 0) { const k = `${d}|${r.line}`; asm.set(k, (asm.get(k) || 0) + num(r.plan)); }
   for (const day of R?.days || []) {
-    const d = { date: day.date, aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, plan: 0, uphH: 0, uphT: 0, uphQ: 0 };
+    const d = { date: day.date, aplan: 0, basis: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, plan: 0, uphH: 0, uphT: 0, uphQ: 0 };
     let any = false;
     for (const [l, L] of Object.entries(day.byLine || {})) {
       if (!want.has(String(l)) || !L?.total) continue;
@@ -29,7 +33,8 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
       if (!(q > 0) && !(tg > 0)) continue;
       any = true;
       d.target += tg; d.qty += q; d.inQty += iq; d.free += num(t.freeQty); d.std += num(t.stdSec); d.plannedMin += num(t.plannedMin); d.actualMin += num(t.actualMin);
-      const o = byLine.get(String(l)) || { line: String(l), aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, days: 0, hoursHit: 0, hoursN: 0, uphH: 0, uphT: 0, uphQ: 0 };
+      const o = byLine.get(String(l)) || { line: String(l), aplan: 0, basis: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, days: 0, hoursHit: 0, hoursN: 0, uphH: 0, uphT: 0, uphQ: 0 };
+      const ap = asm.get(`${day.date}|${l}`) || 0; ran.add(`${day.date}|${l}`); d.basis += ap || tg; o.basis += ap || tg; if (!ap && asm.size) noPlan.add(day.date);
       // 26-12-2026 (plant, 15-12: "UPH me jo UPH wala page hai woh dikha do"): the line-day's UPH figures as the UPH page —
       // planned hours, the day's target over them, every piece; a line-day without hours or a target is not counted
       const U = uphDay(L);
@@ -50,6 +55,11 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
       }
     }
     if (any) days.push(d);
+  }
+  for (const [k, q] of asm) {   // planned, and the line did not run: the plan counts, nothing was made
+    if (ran.has(k)) continue;
+    const [d0, l0] = k.split('|'), o = byLine.get(l0), dd = days.find((x) => x.date === d0);
+    if (o) o.basis += q; if (dd) dd.basis += q;
   }
   // the Assembly plan model-wise · the scans model-wise
   const made = new Map(), madeDLM = new Map(), byShift = new Map(), shiftHours = new Map();
@@ -97,7 +107,7 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
   }).sort((a, b) => b.qty - a.qty || b.plan - a.plan);
   // 09-12-2026 (plant: the card said 70 % of the Assembly plan, the chart 102 % of the hour target): Target vs Actual is
   // worked out against the Assembly plan when there is one (as the KPI card), else the hour target; both are shown
-  const fin = (o) => ({ ...o, basis: o.aplan > 0 ? o.aplan : o.target, pctPlan: pct(o.inQty, o.aplan), pct: pct(o.inQty, o.target), gap: o.target > 0 ? o.inQty - o.target : null, eff: pct(o.std / 60, o.plannedMin),
+  const fin = (o) => ({ ...o, basis: o.basis > 0 ? o.basis : o.aplan > 0 ? o.aplan : o.target, pctPlan: o.aplan > 0 || asm.size ? pct(o.inQty, o.basis > 0 ? o.basis : o.aplan) : null, pct: pct(o.inQty, o.target), gap: o.target > 0 ? o.inQty - o.target : null, eff: pct(o.std / 60, o.plannedMin),
     uph: o.uphH > 0 ? o.uphQ / o.uphH : null, uphTgt: o.uphH > 0 && o.uphT > 0 ? o.uphT / o.uphH : null });   // 26-12-2026: qty ÷ planned hours (was ÷ running hours — another number than the UPH page)
   const totShift = [...byShift.values()].reduce((a, s) => a + s.qty, 0);
   return {
@@ -108,7 +118,8 @@ export function prodBoard({ R = null, lines = [], plans = {}, ids = [], start, e
     models, schedule: sched,
     // 09-12-2026: adherence line by line over the period (one day: the chart shows the lines)
     scheduleLines: [...schedLine.values()].sort((a, b) => Number(a.line) - Number(b.line)).map((x) => ({ ...x, pct: pct(x.met, x.plan) })),
-    total: fin(days.reduce((a, d) => ({ aplan: a.aplan + (d.aplan || 0), free: a.free + d.free, target: a.target + d.target, qty: a.qty + d.qty, inQty: a.inQty + d.inQty, std: a.std + d.std, plannedMin: a.plannedMin + d.plannedMin, actualMin: a.actualMin + d.actualMin, uphH: a.uphH + d.uphH, uphT: a.uphT + d.uphT, uphQ: a.uphQ + d.uphQ }), { aplan: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, uphH: 0, uphT: 0, uphQ: 0 })),
+    noPlanDays: [...noPlan].sort(),
+    total: fin(days.reduce((a, d) => ({ aplan: a.aplan + (d.aplan || 0), basis: a.basis + (d.basis || 0), free: a.free + d.free, target: a.target + d.target, qty: a.qty + d.qty, inQty: a.inQty + d.inQty, std: a.std + d.std, plannedMin: a.plannedMin + d.plannedMin, actualMin: a.actualMin + d.actualMin, uphH: a.uphH + d.uphH, uphT: a.uphT + d.uphT, uphQ: a.uphQ + d.uphQ }), { aplan: 0, basis: 0, free: 0, target: 0, qty: 0, inQty: 0, std: 0, plannedMin: 0, actualMin: 0, uphH: 0, uphT: 0, uphQ: 0 })),
   };
 }
 

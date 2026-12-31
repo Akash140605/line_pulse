@@ -5,7 +5,7 @@
  */
 import { isPerfLoss, normEntry, freeModelChange } from './ole';
 import { deptName } from './lossan';
-import { deptOfRow } from './deptRules';
+import { deptOfRow, addDept } from './deptRules';
 
 export const TOP = 5;
 const tidy = (s) => String(s ?? '').trim();
@@ -37,7 +37,7 @@ export function topOf(rows, kind, limit = TOP) {
         if (!o.action && tidy(x.action)) o.action = tidy(x.action);
         if (tidy(x.cause)) o.causes.add(tidy(x.cause));   // 01-12-2026: every cause / action written, one per line in the sheet
         if (tidy(x.action)) o.actions.add(tidy(x.action));
-        if (!o.dept) o.dept = deptOfRow(x, k, deptName);
+        addDept(o, deptOfRow(x, k, deptName), v);   // 31-12-2026: the department with the most minutes / pieces of the reason (was the first entry's)
         if (!o.cat && x.cat) o.cat = x.cat;
         m.set(key, o);
       }

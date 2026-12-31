@@ -6256,5 +6256,82 @@
     "t": "Std CT and Actual CT in the total row of the models table and beside Performance"
    }
   ]
+ },
+ {
+  "id": "r723",
+  "at": "2026-12-31 22:15",
+  "rel": "r723",
+  "items": [
+   {
+    "k": "fix",
+    "a": "OLE, Plant Efficiency, all dashboards",
+    "t": "A stop or rework written in an hour after the line's last scan counts now (30-12 Line 4: 13 min and 3 pcs were left out)"
+   },
+   {
+    "k": "fix",
+    "a": "UPH and UPPH (KPI dashboard, KPI pages, UPH page, reports)",
+    "t": "One rule everywhere: qty and target over the same planned hours, shift start to last scan, lunch and tea out"
+   },
+   {
+    "k": "fix",
+    "a": "OT (Overtime page, KPI 28, Labour cost)",
+    "t": "One OT number: hours after the OT time up to the last scan, paid by the shift rules; days without a Morning entry use the standard manpower"
+   },
+   {
+    "k": "fix",
+    "a": "KPI 1 Target vs Actual, Model cost",
+    "t": "A day without an Assembly plan stands against its hour target; its pieces were counted against no plan (December 93.7 % -> 88.1 %)"
+   },
+   {
+    "k": "fix",
+    "a": "KPI 16 RCA",
+    "t": "Closed / needed RCAs, as the RCA dashboard (was 99 %, now 7 %)"
+   },
+   {
+    "k": "fix",
+    "a": "RCA dashboard, RCA, CAPA pages",
+    "t": "A model change is shown as performance loss, not idle time, as on Loss analysis"
+   },
+   {
+    "k": "fix",
+    "a": "Model names (targets, cycle time)",
+    "t": "A plan or line name finds its model by code, then family, so models written a little differently get their standard cycle"
+   },
+   {
+    "k": "fix",
+    "a": "Departments and customers (every page)",
+    "t": "One name each: Prod, Maint, Moulding Production ...; KENSTAR / KANSTAR / KARSTAR and other spellings are one customer"
+   },
+   {
+    "k": "fix",
+    "a": "Budget dashboard, Budget vs actual",
+    "t": "The same actual on every place; people without a department are in the total and named, absent counts on the plan"
+   },
+   {
+    "k": "fix",
+    "a": "OLE drill-down, Monthly OLE, OLE focus pages",
+    "t": "Slow running is the sum of the slow hours, so the months add up to the year; Defect % = rework + rejection; months without entries are marked"
+   },
+   {
+    "k": "change",
+    "a": "KPI 6 UPH, KPI 24 Units / man-hour",
+    "t": "Judged against the target the plan gives when the admin set none"
+   },
+   {
+    "k": "change",
+    "a": "KPI dashboard",
+    "t": "Average manpower of the period (missing Morning entry named), OT from the last scans when it is not entered, one day shown line by line"
+   },
+   {
+    "k": "change",
+    "a": "Charts of every page",
+    "t": "Days as 1 2 3 ... under a month, round and even axis steps, figures no longer drawn over each other"
+   },
+   {
+    "k": "change",
+    "a": "Dashboard, Schedule adherence, Manpower, Budget, Availability, Rework",
+    "t": "Cards and tables laid out for 1366 and 1920 px screens and phones: nothing cut, no empty halves"
+   }
+  ]
  }
 ]

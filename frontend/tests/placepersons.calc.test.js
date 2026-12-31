@@ -28,7 +28,12 @@ describe('attendance in the 24 departments of the people list (26-12-2026)', () 
     expect(P.reduce((t, x) => t + personSum(x, BUDGET_SEED, D).rs, 0)).toBeCloseTo(R.t.actual, 4);
   });
   it('the budget is the whole plan, the sheet view has 24 rows, the shift rules keep the departments', () => {
-    expect(sheetView(R, BUDGET_SEED).rows.length).toBe(24);
+    const S = sheetView(R, BUDGET_SEED);
+    expect(S.rows.filter((r) => !r.unplaced).length).toBe(24);
+    // 31-12-2026: somebody without a department has his own row and is in the total — the table, the wages + OT and the running total are one number
+    expect(S.rows.filter((r) => r.unplaced).length).toBe(R.rows.some((r) => r.unplaced) ? 1 : 0);
+    expect(S.T.actual).toBeCloseTo(R.t.actualIn, 4); expect(R.t.wage + R.t.otRs).toBeCloseTo(R.t.actualIn, 4);
+    expect(R.daily.reduce((a, d) => a + d.rs, 0)).toBeCloseTo(R.t.actualIn, 4);
     const rr = attVsBudget({ ...rulesAtt({ dates: D, people: 5 }, P).att, placed: true }, BUDGET_SEED);
     expect(rr.rows.map((r) => r.key).sort()).toEqual(R.rows.map((r) => r.key).sort());
   });

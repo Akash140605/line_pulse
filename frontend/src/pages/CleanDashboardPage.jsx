@@ -1,3 +1,5 @@
+import { dayAxis } from '../utils/dayAxis';
+import { pctTicks } from '../utils/axisTicks';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useHeaderSlot, FilterShell } from '../components/HeaderBar';
@@ -33,12 +35,15 @@ export { useHeaderSlot };
 
 /* the measures: what each one is, how it is worked out (formula with the numbers), how it is shown */
 const MEASURES = {
-  ole: { name: 'OLE', what: 'Overall line effectiveness', how: (t) => `A × P × Q = ${pc(t.A)} × ${pc(t.P)} × ${pc(t.Q ?? 1)}` },
+  ole: { name: 'OLE', what: 'Overall line effectiveness', how: (t) => (t.ole == null && !(t.qty > 0) ? 'No production yet' : `A × P × Q = ${pc(t.A)} × ${pc(t.P)} × ${pc(t.Q ?? 1)}`) },
   A: { name: 'Availability', what: 'Share of the planned time the line ran', how: (t) => `Run time ÷ Planned time = ${hms(t.actualMin)} ÷ ${hms(t.plannedMin)}` },
   // 26-12-2026: the words follow the formula in force (Actual ÷ Target of the run time; the text said Std time ÷ Run time — another number)
   P: { name: 'Performance', what: (t) => perfText(t, { time: hms, num: nf }).what, how: (t) => perfText(t, { time: hms, num: nf }).how },
   Q: { name: 'Quality', what: 'Good qty ÷ qty made', how: (t) => `Good ÷ Made = ${nf(goodOf(t))} ÷ ${nf(t.qty)}` },
 };
+
+/** the formula in a line card: short words, so it stays on one line in every card (one "h" alone on a second line pushed the rows of the cards apart) */
+const shortHow = (s) => String(s || '').replace('Run time ÷ Planned time', 'Run ÷ Planned').replace(' (run time)', '');
 
 /** Overall: one panel — OLE gauge with its formula on the left, A / P / Q beside it (loss strip removed; losses are on each line card). */
 function Hero({ t, sel, onPick, pendingN }) {
@@ -76,15 +81,16 @@ function Hero({ t, sel, onPick, pendingN }) {
 }
 
 /** One line, same format as Overall but smaller: gauge + A / P / Q with formulas, and its losses. Every value opens its details for this line. */
-function LineCard({ l, t, pendingN, sel, selLine, onPick }) {
+function LineCard({ l, t, pendingN, sel, selLine, onPick, live = false }) {
   const on = (k) => sel === k && selLine === l;
   const pick = (k) => onPick(on(k) ? null : k, l);
   const hl = (k) => (on(k) ? 'bg-blue-50 ring-2 ring-inset ring-blue-600' : 'hover:bg-slate-50');
+  const off = !(t.qty > 0) && !(t.plannedMin > 0);   // 31-12-2026: a line that did not run says so — not "Std time ÷ Run time = 0.00 h ÷ 0.00 h"
   return (
     <section className={`${card} flex min-w-0 flex-col overflow-hidden`} aria-label={`Line ${l} measures`} style={{ borderTop: `4px solid ${LINE_COLOR[l] || '#1D4ED8'}` }}>
       <div className="flex items-center justify-between gap-2 px-3 pt-2">
         <h3 className="text-fs-17 font-extrabold text-slate-900">Line {l}</h3>
-        <span className="text-fs-12 font-semibold text-slate-500">{nf(t.qty)} qty made</span>
+        <span className="text-fs-12 font-semibold text-slate-500">{off ? (live ? 'No scan yet' : 'Line did not run') : `${nf(t.qty)} qty made`}</span>
       </div>
       <div className="grid grid-cols-1 gap-0 sm:grid-cols-[auto_minmax(0,1fr)]">
         <button type="button" onClick={() => pick('ole')} aria-pressed={on('ole')} aria-label={`Line ${l} OLE ${pc(t.ole)} — show details`}
@@ -100,7 +106,7 @@ function LineCard({ l, t, pendingN, sel, selLine, onPick }) {
                 className={`flex min-w-0 flex-col gap-0.5 rounded-md px-2 py-1 text-left transition ${hl(k)}`}>
                 <span className="flex items-baseline justify-between gap-2"><span className="text-fs-13 font-bold text-slate-700">{M.name}</span><span className={`font-mono text-fs-17 font-extrabold tabular-nums ${tone(v)}`}>{pc(v)}</span></span>
                 <span className="h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full" style={{ width: `${Math.min(100, (v ?? 0) * 100)}%`, background: band(v) }} /></span>
-                <span className="lp-clamp2 font-mono text-fs-11 text-slate-500" title={M.how(t)}>{M.how(t)}</span>
+                <span className="lp-clamp2 font-mono text-fs-11 text-slate-500" title={off ? undefined : M.how(t)}>{off ? '\u00A0' : shortHow(M.how(t))}</span>
               </button>
             );
           })}
@@ -125,7 +131,7 @@ const td = 'px-2 py-1.5 font-mono text-fs-14 tabular-nums whitespace-nowrap';
 /** columns of the drill-down table for a measure */
 const COLS = {
   ole: [['Availability', (t) => pc(t.A), (t) => tone(t.A)], ['Performance', (t) => pc(t.P), (t) => tone(t.P)], ['Quality', (t) => pc(t.Q), (t) => tone(t.Q)], ['OLE', (t) => pc(t.ole), (t) => `font-extrabold ${tone(t.ole)}`]],
-  A: [['Planned time', (t) => hms(t.plannedMin)], ['Down time', (t) => hms(t.lossMin), (t) => (t.lossMin ? 'text-red-700' : '')], ['Run time', (t) => hms(t.actualMin)], ['Availability', (t) => pc(t.A), (t) => `font-extrabold ${tone(t.A)}`]],
+  A: [['Planned time', (t) => hms(t.plannedMin)], ['Idle time', (t) => hms(t.lossMin), (t) => (t.lossMin ? 'text-red-700' : '')], ['Run time', (t) => hms(t.actualMin)], ['Availability', (t) => pc(t.A), (t) => `font-extrabold ${tone(t.A)}`]],
   // 26-12-2026: the columns Performance is worked out on — Target (run time) and Actual; the std-time columns only when the admin chose that formula
   get P() {
     if (oleConfig().pMode === 'std') return [['Qty', (t) => nf(t.qty)], ['Std time', (t) => hms(t.stdSec / 60)], ['Run time', (t) => hms(t.actualMin)], ['Slow running', (t) => hms(t.speedMin), (t) => (t.speedMin ? 'text-red-700' : '')], ['Performance', (t) => pc(t.P), (t) => `font-extrabold ${tone(t.P)}`]];
@@ -169,6 +175,39 @@ function Drill({ id, R, IDS, oneDay, day, line, setLine, LS, issues, pending, on
   const drillTo = canDrill && range && ['lost', 'loss', 'stop', 'rej', 'A'].includes(id)
     ? (extra = []) => openLossAnalysis(onOpen, { start: range.start, end: range.end, type: lossType, filters: [...(line ? [{ dim: 'line', value: String(line) }] : IDS.length === 1 ? [{ dim: 'line', value: String(IDS[0]) }] : []), ...extra] })
     : null;
+  // 31-12-2026: with no reasons to list (OLE, Performance, Quality) the chart stands beside the table — the right half of the card was empty
+  const side = reasons.length > 0 || depts.length > 0;
+  const GOOD = Math.round(okFrom() * 100);   // 31-12-2026: the same benchmark as the gauges and Plant Efficiency (the line stood fixed on 85)
+  // a month of days: only the highest, the lowest and the last figure stand over the line (28 of them ran into each other); hover shows every one
+  const vs = data.map((x) => x.v).filter((v) => v != null), hi = Math.max(...vs), lo = Math.min(...vs);
+  const ptLabel = (p) => (p.value == null || (data.length > 14 && p.value !== hi && p.value !== lo && p.index !== data.length - 1) ? <g key={p.index} />
+    : <text key={p.index} x={p.x} y={p.y - 9} textAnchor="middle" fontSize={12} fontWeight={700} fill="#334155" stroke="#fff" strokeWidth={3} paintOrder="stroke">{p.value}</text>);
+  /* 2nd level: the days / hours of the chosen line (or of all lines) */
+  const chart = id === 'rca' ? null : (
+      <>
+        <div className={`${side ? 'mt-3 ' : ''}text-fs-14 font-bold text-slate-700`}>{line ? `Line ${line}` : 'All lines'} · {oneDay ? 'hour by hour' : 'day by day'}</div>
+        <div className="mt-1 h-[220px]" role="img" aria-label={`${TITLE[id]} ${oneDay ? 'per hour' : 'per day'}`}>
+          {!data.some((x) => x.v != null && x.v !== 0) ? <p className="pt-8 text-center text-fs-14 text-slate-500">Nothing to show for this period.</p> : (
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={data} margin={{ top: 18, right: 22, left: 0, bottom: 0 }}>
+                <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
+                <XAxis dataKey="k" tick={{ fontSize: 12, fill: '#334155' }} tickLine={false} interval="preserveStartEnd" padding={PCT.has(id) && data.length > 1 ? { left: 22, right: 6 } : undefined} {...dayAxis(data.map((x) => x.k))} />
+                <YAxis tick={{ fontSize: 12, fill: '#334155' }} tickLine={false} axisLine={false} width={44} {...(PCT.has(id) ? pctTicks(data.map((x) => x.v || 0)) : { domain: [0, 'auto'] })} />
+                <Tooltip formatter={(v) => [PCT.has(id) ? `${v}%` : id === 'rej' ? `${v} qty` : hms(v), TITLE[id]]} />
+                {PCT.has(id) && <ReferenceLine y={GOOD} stroke="#C00000" strokeDasharray="6 4" label={{ value: `target ${GOOD}%`, position: 'insideBottomRight', fontSize: 11, fontWeight: 700, fill: '#991B1B' }} />}
+                {PCT.has(id)
+                  ? <Area type="monotone" dataKey="v" stroke="#2E75B6" strokeWidth={2.5} fill="#2E75B6" fillOpacity={0.12} isAnimationActive={false}
+                      dot={(p) => (p.payload?.v == null || p.cy == null ? <g key={p.index} /> : <circle key={p.index} cx={p.cx} cy={p.cy} r={4} fill="#fff" stroke={p.payload.v >= GOOD ? '#059669' : '#DC2626'} strokeWidth={2.5} />)}
+                      label={ptLabel} />
+                  : <Bar dataKey="v" maxBarSize={44} isAnimationActive={false} label={{ position: 'top', fontSize: 11, fill: '#334155', formatter: (v) => (v ? (id === 'rej' ? v : hms(v)) : '') }}>
+                      {data.map((x) => <Cell key={x.k} fill={id === 'stop' ? '#64748B' : '#DC2626'} />)}
+                    </Bar>}
+              </ComposedChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      </>
+  );
   return (
     <section className={`${card} p-4`} aria-label={`${TITLE[id]} details`}>
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -211,30 +250,10 @@ function Drill({ id, R, IDS, oneDay, day, line, setLine, LS, issues, pending, on
                 </tbody>
               </table>
             </div>
-            {/* 2nd level: the days / hours of the chosen line (or of all lines) */}
-            <div className="mt-3 text-fs-14 font-bold text-slate-700">{line ? `Line ${line}` : 'All lines'} · {oneDay ? 'hour by hour' : 'day by day'}</div>
-            <div className="mt-1 h-[220px]" role="img" aria-label={`${TITLE[id]} ${oneDay ? 'per hour' : 'per day'}`}>
-              {!data.some((x) => x.v != null && x.v !== 0) ? <p className="pt-8 text-center text-fs-14 text-slate-500">Nothing to show for this period.</p> : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={data} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
-                    <XAxis dataKey="k" tick={{ fontSize: 12, fill: '#334155' }} tickLine={false} interval="preserveStartEnd" />
-                    <YAxis tick={{ fontSize: 12, fill: '#334155' }} tickLine={false} axisLine={false} width={44} domain={PCT.has(id) ? [0, Math.max(100, Math.ceil(Math.max(0, ...data.map((x) => x.v || 0)) / 25) * 25)] : [0, 'auto']} />
-                    <Tooltip formatter={(v) => [PCT.has(id) ? `${v}%` : id === 'rej' ? `${v} qty` : hms(v), TITLE[id]]} />
-                    {PCT.has(id) && <ReferenceLine y={85} stroke="#C00000" strokeDasharray="6 4" />}
-                    {PCT.has(id)
-                      ? <Area type="monotone" dataKey="v" stroke="#2E75B6" strokeWidth={2.5} fill="#2E75B6" fillOpacity={0.12} isAnimationActive={false}
-                          dot={(p) => (p.payload?.v == null || p.cy == null ? <g key={p.index} /> : <circle key={p.index} cx={p.cx} cy={p.cy} r={4} fill="#fff" stroke={p.payload.v >= 85 ? '#059669' : '#DC2626'} strokeWidth={2.5} />)}
-                          label={{ position: 'top', fontSize: 11, fill: '#334155', formatter: (v) => (v == null ? '' : `${v}`) }} />
-                      : <Bar dataKey="v" maxBarSize={44} isAnimationActive={false} label={{ position: 'top', fontSize: 11, fill: '#334155', formatter: (v) => (v ? (id === 'rej' ? v : hms(v)) : '') }}>
-                          {data.map((x) => <Cell key={x.k} fill={id === 'stop' ? '#64748B' : '#DC2626'} />)}
-                        </Bar>}
-                  </ComposedChart>
-                </ResponsiveContainer>
-              )}
-            </div>
+            {side && chart}
           </div>
           <div className="min-w-0">
+            {!side && chart}
             {reasons.length > 0 && (
               <>
                 <div className="text-fs-14 font-bold text-slate-700">{id === 'rej' ? 'Top defects' : 'Top reasons'}</div>
@@ -349,7 +368,7 @@ export default function CleanDashboardPage({ onOpen = () => {}, canOpen = [] }) 
               <h2 className="text-fs-16 font-extrabold text-slate-900">Line by line</h2>
               <div className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${IDS.length >= 3 ? '2xl:grid-cols-4' : ''}`}>
                 {IDS.map((l) => (
-                  <LineCard key={l} l={l} t={oleSum((R?.days || []).map((d) => d.byLine[l]?.total))} pendingN={pending.filter((i) => String(i.line) === String(l)).length}
+                  <LineCard key={l} l={l} live={range.start === today && range.end === today} t={oleSum((R?.days || []).map((d) => d.byLine[l]?.total))} pendingN={pending.filter((i) => String(i.line) === String(l)).length}
                     sel={sel} selLine={line} onPick={pick} />
                 ))}
               </div>

@@ -10,7 +10,7 @@
 import { topOf, TOP } from './capaTop';
 import { rcaStatus, qualityOf } from './ole';
 import { deptName } from './lossan';
-import { RCA_CATS, guessRcaCat } from './deptRules';
+import { RCA_CATS, guessRcaCat, addDept } from './deptRules';
 
 const tidy = (s) => String(s ?? '').trim();
 export const RTY_MIN = 0.97;
@@ -86,7 +86,8 @@ export function capaRepeats(points, min = 2, byValue = false) {
   const m = new Map();
   for (const p of points) {
     const k = `${p.kind}|${p.reason.toLowerCase()}`;
-    const o = m.get(k) || { reason: p.reason, kind: p.kind, dept: p.dept, dates: new Set(), lines: new Set(), value: 0, open: 0, last: '' };
+    const o = m.get(k) || { reason: p.reason, kind: p.kind, dept: '', dates: new Set(), lines: new Set(), value: 0, open: 0, last: '' };
+    addDept(o, p.dept, p.value);   // 31-12-2026: the department with the most minutes / pieces of it (Drain assy leak: Supplier 9, not Moulding QA 7)
     o.dates.add(p.date); o.lines.add(p.line); o.value += p.value; if (p.st !== 'closed') o.open += 1;
     if (p.date > o.last) o.last = p.date;
     m.set(k, o);

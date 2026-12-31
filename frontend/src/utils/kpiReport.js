@@ -12,11 +12,12 @@
  *
  * Plan of a model = the line screen's hour plan (buildTargetDay) shared over the hour's models by their pieces; an hour
  * without pieces keeps the plan of the models before it. The day's plan ends at the line's last scan (a finished day),
- * lunch and tea breaks and the idle minutes written in Loss entry (26-12-2026, as the HPR) are no plan time, pieces made outside the shift count as actual with no plan (24-11-2026). UPH target = 3600 ÷ std cycle. UPH actual = UPH target × actual ÷ plan
- * (the pieces made in the time the plan gave the model). UPPH = UPH ÷ M/P. Day UPH = pieces ÷ hours of the plan.
+ * lunch and tea breaks and the idle minutes written in Loss entry (26-12-2026, as the HPR) are no plan time, pieces made outside the shift count as actual with no plan (24-11-2026). Model: UPH target = 3600 ÷ std cycle, UPH actual = UPH target × actual ÷ plan
+ * (the pieces made in the time the plan gave the model). Line-day (31-12-2026, utils/lossCost uphDay): UPH target = the day's hour plans ÷ planned hours, UPH actual = every piece ÷ planned hours. UPPH = UPH ÷ M/P.
  */
 import { buildTargetDay, targetOf } from './targets';
 import { normEntry } from './ole';
+import { uphDay } from './lossCost';   // 31-12-2026: UPH / UPPH by the one rule of the UPH page
 import { dayPlanOf } from './dayPlan';   // 25-11-2026: one plan of a line-day for the screens and the reports
 import { zipStored, colName } from './xlsxWriter';
 import { KPI_STYLES, KPI_THEME, KPI_SHEETS } from './kpiTemplate';
@@ -77,7 +78,10 @@ export function kpiDays({ R, setups = {}, targetsOf, shiftOf, stations = [], tod
       // 10-12-2026 (plant: "UPH actual first scan aur last scan ke base pe"): the hours the line worked — first scan to last
       // scan, lunch and tea out (the OLE planned window; the hours before 09:00 have none)
       const spanH = rows.filter((r) => !r.extra).reduce((a, r) => a + (Number(r.totalMin) || 0), 0) / 60;
-      day.lines[l] = { qty, qtyIn, plan: plan > 0 ? plan : null, hours, spanH, mp, models: models.sort((a, b) => a.model.localeCompare(b.model)), defects, dismantled, stages, rty, reasons };
+      // 31-12-2026: UPH target / actual of the line-day by the ONE rule (uphDay): the day's hour plans and every piece made, both over
+      // the planned hours — this report and the KPI dashboard had target 172.0 / actual without the 08–09 pieces beside 171.8 elsewhere
+      const U = uphDay(L);
+      day.lines[l] = { qty, qtyIn, plan: plan > 0 ? plan : null, hours, spanH, uphH: U.hours, uphTgt: U.target, mp, models: models.sort((a, b) => a.model.localeCompare(b.model)), defects, dismantled, stages, rty, reasons };
     }
     if (Object.keys(day.lines).length || Object.values(day.kpi).some(Boolean)) out.push(day);
   }
@@ -155,10 +159,11 @@ const r2 = (v) => (fin(v) ? Math.round(v * 100) / 100 : null);
 /** Line values of one day as the Summary and the day sheet show them. */
 export function lineVals(x) {
   if (!x) return null;
-  const uphT = x.plan && x.hours > 0 ? x.plan / x.hours : null;
-  // 10-12-2026: actual UPH = the shift's pieces over the hours from the first scan to the last scan (else the plan's hours)
-  const hA = x.spanH > 0 ? x.spanH : x.hours;
-  const uphA = hA > 0 ? (x.qtyIn ?? x.qty) / hA : null;   // 08-12-2026: pieces of the shift (08–09 out)
+  // 31-12-2026: target and actual UPH over the same planned hours (uphDay); a line-day without them: the plan's own hours
+  const own = x.uphH > 0;
+  const uphT = own && x.uphTgt > 0 ? x.uphTgt / x.uphH : x.plan && x.hours > 0 ? x.plan / x.hours : null;
+  const hA = own ? x.uphH : x.spanH > 0 ? x.spanH : x.hours;
+  const uphA = hA > 0 ? x.qty / hA : null;
   return { plan: x.plan, qty: x.qty, uphT, uphA, upphT: uphT && x.mp ? uphT / x.mp : null, upphA: uphA && x.mp ? uphA / x.mp : null, rty: r2(x.rty * 100) };
 }
 

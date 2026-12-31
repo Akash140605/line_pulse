@@ -3,8 +3,10 @@
  * the pieces made in the period. Pure functions — the page (pages/ModelUniversePage.jsx) draws them.
  */
 
+import { companyName } from './company';   // 31-12-2026: one spelling per company
+
 const an = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const cname = (s) => String(s || '').trim().replace(/\s+/g, ' ').toUpperCase() || 'NO COMPANY';
+const cname = (s) => companyName(s) || 'NO COMPANY';
 const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null; };
 
 /** cycle-time bands (seconds) — colour of a model by its standard cycle */
@@ -30,8 +32,9 @@ export const COMPANY_COLORS = ['#2563EB', '#0EA5A4', '#F59E0B', '#7C3AED', '#E11
  *   masterOf    (m) => master row or null  (utils/targetMethods masterAnyFor)
  *   masterRows  every master row (for "models in the master that did not run")
  *   withMaster  add the master's models that made no pieces in the period (on the chosen lines)
+ *   cycleOf     (line, model, mmId) => its actual cycle in s or null (utils/peCycle); without it the answer's avgCycle
  */
-export function buildUniverse({ lines = [], ids = [], masterOf = () => null, masterRows = [], withMaster = false }) {
+export function buildUniverse({ lines = [], ids = [], masterOf = () => null, masterRows = [], withMaster = false, cycleOf = null }) {
   const want = new Set(ids.map(String));
   const M = new Map();
   const usedMaster = new Set();
@@ -54,7 +57,9 @@ export function buildUniverse({ lines = [], ids = [], masterOf = () => null, mas
       x.qty += qty;
       x.days += Number(m.days) || 0;
       if (!x.lines.includes(line)) x.lines.push(line);
-      const n = Number(m.validCycles) || 0, a = num(m.avgCycle);
+      // 31-12-2026: the actual cycle of Plant Efficiency (cycleOf = utils/peCycle), weighted by the pieces of each line — the mean of the
+      // scan gaps up to 22 s stood here (WTT90UDXGTD 12.0 s beside 17.4 s everywhere else)
+      const n = cycleOf ? qty : Number(m.validCycles) || 0, a = num(cycleOf ? cycleOf(line, m.model, m.mmId) : m.avgCycle);
       if (a != null && n > 0) { x.cyc += a * n; x.cycN += n; }
     }
   }

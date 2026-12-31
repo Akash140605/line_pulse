@@ -69,14 +69,14 @@ describe('KPI helpers', () => {
 describe('KPI values', () => {
   const R = {
     total: { qty: 1000, planQty: 1100, plannedMin: 600, actualMin: 540, lossMin: 60, stdSec: 30000, rejects: 5, rework: 20, ole: 0.8, A: 0.9, P: 0.92, Q: 0.97 },
-    days: [{ date: '2026-12-01', byLine: { 1: { total: { plannedMin: 600, lossMin: 60, qty: 1000 }, rows: [{ hour: 9, qty: 100, planQty: 90, plannedMin: 300 }, { hour: 10, qty: 80, planQty: 90, plannedMin: 300 }, { hour: 8, extra: true, qty: 10, planQty: 10 }] } } }],
+    days: [{ date: '2026-12-01', byLine: { 1: { total: { plannedMin: 600, lossMin: 60, qty: 1000 }, rows: [{ hour: 9, qty: 100, planQty: 90, plannedMin: 300, entry: { losses: [{ reason: 'Breakdown', dept: 'Maint', min: 40 }, { reason: 'Material', min: 20 }], rework: [{ reason: 'Scratch', qty: 15 }], rejects: [{ reason: 'Dent', qty: 5 }] } }, { hour: 10, qty: 80, planQty: 90, plannedMin: 300 }, { hour: 8, extra: true, qty: 10, planQty: 10 }] } } }],
   };
   const lines = [{ line: '1', models: [{ mmId: 11, model: 'WTT80DGRG/GRSSWH5GLDE' }, { mmId: 12, model: 'WTT70DLIM5' }],
     dhm: [['2026-12-01', 9, 11, 600], ['2026-12-01', 17, 12, 400], ['2026-11-30', 9, 11, 50]] }];
   const ent = {
     entries: { '2026-12-01|1|9': { losses: [{ reason: 'Breakdown', dept: 'Maint', min: 40 }, { reason: 'Material', min: 20 }], rework: [{ station: 'FQC', model: 'WTT70DLIM5', reason: 'Scratch', qty: 15 }], rejects: [{ model: 'WTT70DLIM5', reason: 'Dent', qty: 5 }] },
       '2026-12-01|2|9': { losses: [{ reason: 'Other line', min: 99 }] } },
-    rca: { a: { date: '2026-12-01', line: 1, status: 'Closed' }, b: { date: '2026-12-01', line: 1, status: 'Pending' } },
+    rca: { '2026-12-01|1|loss|Breakdown': { status: 'closed' }, '2026-12-01|1|rework|Scratch': { status: 'submitted' }, '2026-11-30|1|loss|Old': { status: 'closed' } },
     setup: { '2026-12-01|1': { mp: 60 } },
     kpi: { '2026-12-01|1': { date: '2026-12-01', line: 1, otPlan: 30, otUnplan: 0 } },
   };
@@ -121,7 +121,7 @@ describe('KPI values', () => {
     expect(K.rejpct.value).toBeCloseTo(0.5);
     expect(K.rwkpct.value).toBeCloseTo(2);
     expect(K.defects.top.map((d) => d.name)).toEqual(['Scratch', 'Dent']);
-    expect(K.rca.value).toBe(50);
+    expect(K.rca.value).toBe(25);                                            // 31-12-2026: closed 1 ÷ needed 4 (Breakdown, Material, Scratch, Dent), as the RCA dashboard
     expect(K.copq.value).toBe(20 * 55);                                      // 15-12-2026: COPQ = rework × ₹ 55 conversion cost only
   });
   it('testing, manpower, maintenance, SAP', () => {

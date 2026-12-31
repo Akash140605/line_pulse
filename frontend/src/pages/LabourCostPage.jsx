@@ -9,7 +9,7 @@ import useKpiSetup, { loadKpiSetup } from '../hooks/useKpiSetup';
 import useUiSettings from '../hooks/useUiSettings';
 import { useAuth } from '../components/AuthGate';
 import { stdMpOf } from '../utils/lossCost';
-import { labourCost } from '../utils/labourCost';
+import { labourCost, otRateOf } from '../utils/labourCost';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 
 /**
@@ -57,7 +57,7 @@ export default function LabourCostPage() {
   const excel = () => {
     const H = (v) => ({ v, s: 'hprHead' }), C = (v) => ({ v: v ?? '', s: 'hprText' });
     downloadXlsx(buildXlsx([{ name: 'Labour cost per unit', freezeRow: 1, cols: [12, 8, 16, 8, 10, 10, 10, 12, 12, 12, 10, 10].map((width) => ({ width })),
-      rows: [['Date', 'Line', 'Man-hours from', 'Manpower', 'Normal man-h', 'OT man-h', 'Qty', 'Wage ₹', 'OT ₹', 'Cost ₹', '₹ / unit', 'Units / man-h'].map(H),
+      rows: [['Date', 'Line', 'Man-hours from', 'Manpower', 'Normal man-h', 'OT man-h', 'Qty', 'Wage ₹', 'OT ₹', 'Cost ₹', '₹ / unit', 'Units / man-h worked'].map(H),
         ...L.rows.map((r) => [dmy(r.date), `Line ${r.line}`, r.src, r.mp ?? '', f1(r.normalMh), f1(r.otMh), r.qty, f1(r.wageCost), f1(r.otCost), r.cost == null ? 'no wage rate' : f1(r.cost), r.perUnit == null ? '' : r.perUnit.toFixed(2), r.upmh == null ? '' : r.upmh.toFixed(2)].map(C)),
         ['Total', '', '', '', f1(L.total.mh - L.total.otMh), f1(L.total.otMh), L.total.qty, '', f1(L.total.otCost), f1(L.total.cost), L.total.perUnit == null ? '' : L.total.perUnit.toFixed(2), L.total.upmh == null ? '' : L.total.upmh.toFixed(2)].map(H)] }]), `Labour cost per unit ${run.from} to ${run.to}.xlsx`);
   };
@@ -69,7 +69,7 @@ export default function LabourCostPage() {
       <div className={`${card} flex flex-wrap items-center gap-2`}>
         <IndianRupee size={20} className="text-[#1F3864]" aria-hidden />
         <div className="min-w-0 flex-1"><b className="block text-fs-17 text-[#1F3864]">Labour cost / unit — KPI 29</b>
-          <span className="text-fs-12 text-slate-500">(wages + OT cost) ÷ pieces made · man-hours: manpower entry, else Morning entry (OT after {ui?.hpr?.otFrom || '18:00'}), else std manpower</span></div>
+          <span className="text-fs-12 text-slate-500">(wages + OT cost) ÷ pieces made · man-hours: manpower entry, else Morning entry, else std manpower · OT after {ui?.hpr?.otFrom || '18:00'} as the shift rules pay it (from 45 min, to the nearest half hour)</span></div>
       </div>
       <div className={`${card} flex flex-wrap items-end gap-2`}>
         <label><span className={lbl}>From</span><DateField value={rng.from} max={rng.to} onChange={(e) => e.target.value && setRng({ ...rng, from: e.target.value })} className={inp} aria-label="From" /></label>
@@ -84,8 +84,8 @@ export default function LabourCostPage() {
 
       {!L ? <div className={card}>Reading the lines…</div> : (<>
         <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }} data-testid="lc-tiles">
-          {[['Labour cost / unit', rs(L.total.perUnit), '#C2410C'], ['Labour cost', rs(L.total.cost, 0), '#1F3864'], ['Qty', nf(L.total.qty), '#1F3864'], ['Man-hours', f1(L.total.mh), '#1F3864'], ['Units / man-hour', L.total.upmh == null ? '—' : L.total.upmh.toFixed(2), '#15803D'], ['OT share', L.total.otShare == null ? '—' : `${(L.total.otShare * 100).toFixed(1)}%`, '#B45309']].map(([k, v, c]) => (
-            <div key={k} className={card}><span className={lbl}>{k}</span><b className="font-mono text-fs-20" style={{ color: c }}>{v}</b></div>))}
+          {[['Labour cost / unit', rs(L.total.perUnit), '#C2410C'], ['Labour cost', rs(L.total.cost, 0), '#1F3864'], ['Qty', nf(L.total.qty), '#1F3864'], ['Man-hours paid', f1(L.total.mh), '#1F3864'], ['Units / man-hour', L.total.upmh == null ? '—' : L.total.upmh.toFixed(2), '#15803D', `on ${f1(L.total.workMh)} man-hours worked`], ['OT %', L.total.otPct == null ? '—' : `${(L.total.otPct * 100).toFixed(1)}%`, '#B45309', 'OT ÷ normal man-hours']].map(([k, v, c, sub]) => (
+            <div key={k} className={card}><span className={lbl}>{k}</span><b className="font-mono text-fs-20" style={{ color: c }}>{v}</b>{sub && <span className="block text-fs-11 text-slate-500">{sub}</span>}</div>))}
         </div>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))' }}>
           <div className={card}>
@@ -122,7 +122,7 @@ export default function LabourCostPage() {
             <td className={td}><input value={w.perHour ?? ''} inputMode="decimal" onChange={(e) => setWEdit(wEdit.map((x, j) => (j === i ? { ...x, perHour: e.target.value } : x)))} className={inp} aria-label="Wage per man-hour" /></td>
             <td className={td}><input value={w.otPerHour ?? ''} inputMode="decimal" onChange={(e) => setWEdit(wEdit.map((x, j) => (j === i ? { ...x, otPerHour: e.target.value } : x)))} className={inp} aria-label="OT per man-hour" /></td>
             <td className={td}><button type="button" onClick={() => setWEdit(wEdit.filter((_, j) => j !== i))} className="text-red-700" aria-label="Remove rate">✕</button></td></>
-            : <><td className={td}>{w.line ? `Line ${w.line}` : 'All lines'}</td><td className={`${td} text-right font-mono`}>{rs(w.perHour)}</td><td className={`${td} text-right font-mono`}>{w.otPerHour ? rs(w.otPerHour) : 'same as normal'}</td><td className={td}></td></>}</tr>)}
+            : <><td className={td}>{w.line ? `Line ${w.line}` : 'All lines'}</td><td className={`${td} text-right font-mono`}>{rs(w.perHour)}</td><td className={`${td} text-right font-mono`}>{w.otPerHour ? rs(w.otPerHour) : `${rs(otRateOf(w))} (double)`}</td><td className={td}></td></>}</tr>)}
             {!(wEdit || wages).length && <tr><td colSpan={4} className={`${td} text-slate-500`}>No wage rate yet.</td></tr>}</tbody></table>
       </div>
     </div>

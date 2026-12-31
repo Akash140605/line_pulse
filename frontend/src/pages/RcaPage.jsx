@@ -11,7 +11,7 @@ import { savedUi } from '../hooks/useUiSettings';
 import { api } from '../api';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, issuesOf, rcaStatus, KIND_TEXT, needsRca, RCA_FROM, normEntry } from '../utils/ole';
+import { oleRange, issuesOf, rcaStatus, kindText, needsRca, RCA_FROM, normEntry } from '../utils/ole';
 import { deptName } from '../utils/lossan';
 import { RCA_CATS, RCA_CAT_HINT, guessRcaCat, guessDept } from '../utils/deptRules';
 import { nf, dmy, p2, inp, card, StatusChip, useOleLines, monthOf, monthRange, useOleData } from '../components/OleParts';
@@ -84,7 +84,7 @@ export default function RcaPage({ isAdmin = false, myDept = '' }) {
                       <tr key={i.key} className="border-b border-slate-100 align-top" aria-label={`RCA ${dmy(i.date)} Line ${i.line} ${i.reason}`}>
                         <td className="px-2 py-2 font-bold whitespace-nowrap">{dmy(i.date)}</td>
                         <td className="px-2 py-2 whitespace-nowrap">Line {i.line}</td>
-                        <td className="px-2 py-2">{KIND_TEXT[i.kind]}</td>
+                        <td className="px-2 py-2">{kindText(i)}</td>
                         <td className="px-2 py-2 font-bold text-slate-900">{i.reason}</td>
                         <td className="px-2 py-2 whitespace-nowrap">{deptName(i.dept)}</td>
                         <td className="px-2 py-2 font-mono font-bold whitespace-nowrap">{nf(i.value)} {i.unit}</td>
@@ -147,7 +147,7 @@ export function problemText(i, F) {
   const st = sortV(F.stages).map(([s]) => s).join(', ');
   const md = sortV(F.models).map(([m, v]) => `${m} ${nf(v)}`).join(', ');
   const hr = [...F.hours.entries()].sort((a, b) => a[0] - b[0]).map(([h, v]) => `${p2(h)}:00–${p2(h + 1)}:00 (${nf(v)})`).join(', ');
-  return `${KIND_TEXT[i.kind] || 'Loss'}: ${i.reason} — ${q}${st ? ` at ${st}` : ''}, Line ${i.line}, ${dmy(i.date)}${hr ? `, hours ${hr}` : ''}${md ? `. Models: ${md}` : ''}.`;
+  return `${kindText(i) || 'Loss'}: ${i.reason} — ${q}${st ? ` at ${st}` : ''}, Line ${i.line}, ${dmy(i.date)}${hr ? `, hours ${hr}` : ''}${md ? `. Models: ${md}` : ''}.`;
 }
 
 // 27-11-2026: why-why — 3 at least, '+ Why' up to 7
@@ -222,7 +222,7 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved, mnt = fal
   const leg = 'px-1 text-fs-13 font-extrabold text-[#1F3864]';
   const hrs = [...(i.hours || [])].sort((a, b) => a - b);
   return (
-    <MesDrawer title={<>{mnt ? 'Breakdown' : KIND_TEXT[i.kind]} · {i.reason}{i.value != null ? <> — {nf(i.value)} {i.unit}</> : null}</>}
+    <MesDrawer title={<>{mnt ? 'Breakdown' : kindText(i)} · {i.reason}{i.value != null ? <> — {nf(i.value)} {i.unit}</> : null}</>}
       sub={<>Line {i.line} · {dmy(i.date)}{hrs.length ? <> · {hrs.length > 1 ? 'Hours' : 'Hour'} {hrs.map((h) => `${p2(h)}–${p2(h + 1)}`).join(', ')}</> : null}{i.models?.length ? ` · ${i.models.join(', ')}` : ''} · <b>{deptName(i.dept || x?.dept) || guessDept(i.kind, i.reason)}</b></>}
       icon={Wrench} onClose={onClose} label="RCA" method="center" width={58} canExpand={false}>
         <div className="p-4 grid gap-3">
@@ -261,7 +261,7 @@ export function RcaDialog({ i, x, canWrite, isAdmin, onClose, onSaved, mnt = fal
             <label className={L}>Hall no.<input disabled={!canWrite} className={inp} value={f.capa.hall} maxLength={40} onChange={(e) => setC('hall', e.target.value)} aria-label="Hall no" /></label>
             <label className={L}>Date<input disabled className={inp} value={dmy(i.date)} aria-label="Date" /></label>
           </div>
-          <label className={L}>Identification of problem <span className="font-normal text-slate-500">(what · how many · where · model · hour)</span><textarea disabled={!canWrite} className={ta} value={f.capa.problem} maxLength={1000} onChange={(e) => setC('problem', e.target.value)} placeholder={`${KIND_TEXT[i.kind]}: ${i.reason} — Line ${i.line}, ${dmy(i.date)} (written like this when left empty)`} aria-label="Identification of problem" /></label>
+          <label className={L}>Identification of problem <span className="font-normal text-slate-500">(what · how many · where · model · hour)</span><textarea disabled={!canWrite} className={ta} value={f.capa.problem} maxLength={1000} onChange={(e) => setC('problem', e.target.value)} placeholder={`${kindText(i)}: ${i.reason} — Line ${i.line}, ${dmy(i.date)} (written like this when left empty)`} aria-label="Identification of problem" /></label>
           <label className={L}>Containment action <span className="font-normal text-slate-500">(done at once on the line)</span><textarea disabled={!canWrite} className={ta} value={f.capa.correction} maxLength={1000} onChange={(e) => setC('correction', e.target.value)} placeholder={isMin(i) ? 'e.g. material arranged, line restarted, operator shifted' : 'e.g. WIP and line stock checked 100%, suspect qty segregated and reworked'} aria-label="Correction" /></label>
           <fieldset className={sec} aria-label="Why-why analysis">
             <legend className={leg}>Why-why analysis <span className="font-normal text-slate-500">({f.whys.filter((w) => w.trim()).length} of {MIN_WHY} needed)</span></legend>

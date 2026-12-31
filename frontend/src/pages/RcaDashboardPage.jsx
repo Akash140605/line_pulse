@@ -5,7 +5,7 @@ import { PageLoader } from '../components/Loader';
 import { PeriodBar } from '../components/PeriodBar';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { serverToday } from '../utils/serverTime';
-import { oleRange, issuesOf, needsRca, KIND_TEXT } from '../utils/ole';
+import { oleRange, issuesOf, needsRca, KIND_TEXT, kindText, isPerfIssue } from '../utils/ole';
 import { deptName } from '../utils/lossan';
 import { nf, dmy, useOleData, useOleLines, groupNameOf, StatusChip } from '../components/OleParts';
 import { exportPanel } from '../utils/domExcel';
@@ -52,7 +52,7 @@ export default function RcaDashboardPage({ onOpen = null, canOpen = [] }) {
   const ageing = rcaAgeing(rows);
   const maxAge = Math.max(1, ...ageing.map((a) => a.n));
   const open = rows.filter((r) => r.st !== 'closed').sort((a, b) => (b.overdue - a.overdue) || (b.age ?? 0) - (a.age ?? 0));
-  const byKind = ['loss', 'reject', 'rework'].map((k) => ({ k, ...rcaTotals(rows.filter((r) => r.kind === k)) })).filter((x) => x.n);
+  const byKind = ['loss', 'perf', 'reject', 'rework'].map((k) => ({ k, ...rcaTotals(rows.filter((r) => (isPerfIssue(r) ? 'perf' : r.kind) === k)) })).filter((x) => x.n);   // 31-12-2026: a model change is a performance loss
   const bodyRef = useRef(null);
   const oneDay = range.start === range.end;
   const periodText = oneDay ? dmy(range.start) : `${dmy(range.start)} – ${dmy(range.end)}`;
@@ -160,7 +160,7 @@ export default function RcaDashboardPage({ onOpen = null, canOpen = [] }) {
                   <tbody>
                     {open.slice(0, 200).map((r) => (
                       <tr key={r.key} className={`text-center ${r.overdue ? 'bg-red-50' : ''}`}>
-                        <td className={`${td} whitespace-nowrap`}>{dmy(r.date)}</td><td className={td}>L{r.line}</td><td className={td}>{KIND_TEXT[r.kind]}</td>
+                        <td className={`${td} whitespace-nowrap`}>{dmy(r.date)}</td><td className={td}>L{r.line}</td><td className={td}>{kindText(r)}</td>
                         <td className={`${td} text-left font-semibold`}>{r.reason}</td><td className={td}>{deptName(r.dept)}</td><td className={`${td} font-mono`}>{nf(r.value)} {r.unit}</td>
                         <td className={td}><StatusChip st={r.st} /></td>
                         <td className={`${td} whitespace-nowrap ${r.overdue ? 'font-bold text-red-700' : ''}`}>{r.rec?.targetDate ? dmy(r.rec.targetDate) : '—'}</td>

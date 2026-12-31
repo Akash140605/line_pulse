@@ -1,3 +1,4 @@
+import { niceTicks } from '../utils/axisTicks';
 import { ddt } from '../utils/fmt';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
@@ -51,10 +52,11 @@ export function DayChart({ daily, height = 300 }) {
   const W = Math.max(bw0, 70 + n * 30), H = height;
   const flat = (W - 86) / n >= 62;   // room for ₹ 3,31,550 across a bar; else the figure stands upright
   const P = { l: 74, r: 12, t: flat ? 34 : 80, b: 40 };
-  const max = Math.max(1, ...daily.map((d) => Math.max(d.rs, d.budget))) * 1.14;
+  const top = Math.max(1, ...daily.map((d) => Math.max(d.rs, d.budget))), nice = niceTicks(top);   // 31-12-2026: round steps on the axis
+  const max = Math.max(nice.top, top * 1.06);
   const step = (W - P.l - P.r) / n, bw = Math.min(38, step * 0.66);
   const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => k * max);
+  const ticks = nice.ticks;
   const fs = step >= 34 ? 12 : step >= 26 ? 11 : 10;
   return (
     <div ref={ref} style={{ width: '100%', overflowX: W > bw0 ? 'auto' : 'hidden' }}>
@@ -68,10 +70,11 @@ export function DayChart({ daily, height = 300 }) {
             <g key={d.date}>
               <title>{`${dmy(d.date)} ${wd(d.date)} · actual ₹ ${i0(d.rs)}${has ? ` · budget ₹ ${i0(d.budget)}${d.work ? '' : ' (the departments that run 7 days)'}` : ' · no budget on this day'} · ${i0(d.p)} present · ${i0(d.ot)} OT h`}</title>
               <rect x={x} y={y(d.rs)} width={bw} height={Math.max(0, H - P.b - y(d.rs))} rx="4" fill={!has ? '#CBD5E1' : over ? RED : GREEN} />
-              {d.rs > 0 && <text transform={flat ? `translate(${x + bw / 2},${y(d.rs) - 6})` : `translate(${x + bw / 2 + 4},${y(d.rs) - 6}) rotate(-90)`} textAnchor={flat ? 'middle' : 'start'} fontSize={fs + 1} fontWeight="800" stroke="#fff" strokeWidth="4" paintOrder="stroke" fill={over ? RED : '#1F2937'}>{i0(d.rs)}</text>}
               <text x={x + bw / 2} y={H - P.b + 16} textAnchor="middle" fontSize={fs + 1} fontWeight="800" fill={has ? '#1F2937' : '#94A3B8'}>{d.date.slice(8, 10)}</text>
               <text x={x + bw / 2} y={H - P.b + 30} textAnchor="middle" fontSize={fs - 1} fill={has ? '#64748B' : '#94A3B8'}>{wd(d.date)}</text>
               {has && <line x1={P.l + i * step + 1} x2={P.l + (i + 1) * step - 1} y1={y(d.budget)} y2={y(d.budget)} stroke={NAVY} strokeWidth="2" strokeDasharray="6 4" opacity="0.85" />}
+              {/* after the budget line, so its dashes never run through the figure */}
+              {d.rs > 0 && <text transform={flat ? `translate(${x + bw / 2},${y(d.rs) - 6})` : `translate(${x + bw / 2 + 4},${y(d.rs) - 6}) rotate(-90)`} textAnchor={flat ? 'middle' : 'start'} fontSize={fs + 1} fontWeight="800" stroke="#fff" strokeWidth="4" paintOrder="stroke" fill={over ? RED : '#1F2937'}>{i0(d.rs)}</text>}
             </g>
           );
         })}
@@ -366,6 +369,7 @@ export default function BudgetAttendance({ month, plan, canUpload: canUpload0 = 
             <div className="mt-1 flex flex-col gap-0.5">
               {mis ? <span>Actual ₹ as HR's MIS: gross ÷ days of the month × days (a half day = a day, an OFF on a week day = a day, a Sunday only when worked) + gross ÷ 30 ÷ 8 × OT hours × 2, with ESIC, EPF and service charges. Every person at their own BASIC. The MIS page shows it person by person.</span> : <span>Actual ₹ = every person's man-days × the HR day wage of their cadre (Shift & wage rules: Unskilled / Semiskilled / Skilled / Highly skilled) + OT hours × the OT hour of that cadre × {rules?.otX || 2}. Team Lease people go by their own cadre too. The budget keeps the budget sheet's own rates.</span>}
               <span>P-P = 1 day, P-A / A-P = half a day, MIS (punch missing, came in) = present, OFF = weekly off. Absent = plan − present of every working day (a department with its plan or more has none). Budget = budget of a working day × {t.workDays} working days (a day with fewer than 30% of the people is not a working day).</span>
+              {t.unplacedN > 0 && <span><b>Not placed yet:</b> {t.unplacedN} {t.unplacedN === 1 ? 'person' : 'people'} of the sheet without a department — ₹ {i0(t.unplacedRs)}, in the actual total. Choose the department in Attendance &amp; People.</span>}
               {t.notIn.length > 0 && <span>Not in the budget: {t.notIn.map((r) => r.name).join(', ')} — ₹ {i0(t.unmappedRs)} shown, not in the totals.</span>}
               {missing.length > 0 && <span>Budget departments with nobody in the sheet: {missing.map((d) => d.name).join(', ')}.</span>}
               {!draft && att?.at && <span>Sheet: {att.file} · uploaded {ddt(att.at.slice(0, 16))} by {att.by}.</span>}

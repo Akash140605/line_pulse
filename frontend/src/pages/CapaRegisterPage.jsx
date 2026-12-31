@@ -5,7 +5,7 @@ import HeaderBar, { segGroup, segBtn, fieldCls } from '../components/HeaderBar';
 import { PageLoader } from '../components/Loader';
 import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
-import { KIND_TEXT, rcaStatus } from '../utils/ole';
+import { kindText, rcaStatus } from '../utils/ole';
 import { deptName } from '../utils/lossan';
 import { nf, dmy, StatusChip, useOleLines, inp } from '../components/OleParts';
 import useUiSettings from '../hooks/useUiSettings';
@@ -78,7 +78,7 @@ export default function CapaRegisterPage() {
   const excel = () => {
     const H = ['Date', 'Line', 'Type', 'Reason', 'Department', 'Stage / fixture', 'Hall', 'Problem', 'Containment action', 'Why 1', 'Why 2', 'Why 3', 'Why 4', 'Why 5', 'Root cause', 'Corrective action', 'CA target', 'CA responsibility',
       'Preventive action', 'PA target', 'PA responsibility', 'Status', 'Overdue', 'Implemented', 'Verified by', 'Verified on', 'Close date', 'Photos / files', 'Last saved'];
-    const body = rows.map((r) => { const c = r.capa || {}; return [dmy(r.date), `Line ${r.line}`, KIND_TEXT[r.kind] || r.kind, r.reason, deptName(r.dept), c.equip || '', c.hall || '', c.problem || '', c.correction || '',
+    const body = rows.map((r) => { const c = r.capa || {}; return [dmy(r.date), `Line ${r.line}`, kindText(r) || r.kind, r.reason, deptName(r.dept), c.equip || '', c.hall || '', c.problem || '', c.correction || '',
       ...[0, 1, 2, 3, 4].map((k) => [c.whyQ?.[k], r.whys?.[k]].filter(Boolean).join(' → ')), r.rootCause || '', r.action || '', dmy(c.caTarget || r.targetDate), c.caResp || r.owner || '',
       r.preventive || '', dmy(c.paTarget), c.paResp || '', r.status === 'closed' ? 'Closed' : 'Open', capaOverdue(r, today) ? 'Yes' : '', IMPL_TEXT[c.implemented || ''] || '', c.verifiedBy || '', dmy(c.verifyDate), dmy(r.closeDate),
       (r.evidence || []).length, `${r.updatedBy || ''} ${r.updatedAt || ''}`.trim()]; });
@@ -148,7 +148,7 @@ export default function CapaRegisterPage() {
                         <tr key={r.key} className="border-t border-slate-100 align-top hover:bg-sky-50">
                           <td className="whitespace-nowrap px-2.5 py-2 font-bold">{dmy(r.date)}</td>
                           <td className="whitespace-nowrap px-2.5 py-2">Line {r.line}</td>
-                          <td className="px-2.5 py-2" style={{ minWidth: 150 }}><div className="font-bold text-slate-900">{r.reason}</div><div className="text-fs-12 text-slate-500">{KIND_TEXT[r.kind]}{c.equip ? ` · ${c.equip}` : ''}</div></td>
+                          <td className="px-2.5 py-2" style={{ minWidth: 150 }}><div className="font-bold text-slate-900">{r.reason}</div><div className="text-fs-12 text-slate-500">{kindText(r)}{c.equip ? ` · ${c.equip}` : ''}</div></td>
                           <td className="whitespace-nowrap px-2.5 py-2">{deptName(r.dept)}</td>
                           <td className="px-2.5 py-2 text-slate-700" style={{ minWidth: 180, maxWidth: 320 }}><span className="lp-clamp2">{r.rootCause || '—'}</span></td>
                           <td className="px-2.5 py-2 text-slate-700" style={{ minWidth: 180, maxWidth: 320 }}><span className="lp-clamp2">{r.action || '—'}</span></td>

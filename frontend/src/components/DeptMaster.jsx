@@ -1,0 +1,33 @@
+import React, { useEffect, useState } from 'react';
+import { Plus, UserPlus, X } from 'lucide-react';
+import { api } from '../api';
+import { Reasons } from './DeptManage';
+import { dFull, setDept } from '../utils/deptDash';
+import { masterRows, postDept } from '../utils/deptMaster';
+/** 31-12-2026: Department Master (admin) — every department with its head, logins, reasons, target and tasks, in one place. */
+const NAVY = '#1F3864', card = 'min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm', td = 'border-b border-slate-100 px-2.5 py-2 text-fs-14 align-top', th = 'whitespace-nowrap px-2.5 py-2 text-fs-12 font-bold', thS = { background: NAVY, color: '#fff' };
+const btn = 'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 text-fs-13 font-bold disabled:opacity-50';
+const users = () => { try { sessionStorage.setItem('ems.setupTab', 'users'); } catch { /* storage blocked */ } window.dispatchEvent(new CustomEvent('ems:open-page', { detail: { page: 'setup' } })); };
+export default function DeptMaster({ names, depts, reasons, today, onReasons, err }) {
+  const [U, setU] = useState([]), [uErr, setUErr] = useState(''), [name, setName] = useState(''), [msg, setMsg] = useState(null), [busy, setBusy] = useState(false);
+  const load = () => api.users().then((j) => { setU(j?.users || []); setUErr(''); }).catch((e) => setUErr(e.message)); useEffect(() => { load(); }, []);
+  const rows = masterRows({ names, depts, reasons, users: U, today }), free = U.filter((u) => u.role === 'management' && !u.dept && u.active !== false);
+  const run = async (fn, ok) => { setBusy(true); setMsg(null); try { await fn(); setMsg([1, ok]); } catch (e) { setMsg([0, `Not saved: ${e.message}`]); } setBusy(false); };
+  const give = (u, dept) => run(async () => { await api.saveUser(u.user, { display: u.display, lines: u.lines, dept }); await load(); }, dept ? `${u.display || u.user} now manages ${dFull(dept)}.` : `${u.display || u.user} has no department now.`);
+  const add = () => run(async () => { await postDept({ action: 'add', dept: name }); setName(''); }, `Department "${name.trim()}" added.`);
+  const miss = rows.filter((r) => !r.hide && !r.logins.length).length;
+  return (<div className="grid gap-3" data-testid="dept-master">
+    <section className={card}><div className="mb-2 flex flex-wrap items-center gap-2"><b className="text-fs-15" style={{ color: NAVY }}>Department Master</b><span className="text-fs-12 text-slate-600">{rows.length} departments · {miss} without a login</span>
+      <span className="ml-auto flex flex-wrap gap-2"><input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="New department" aria-label="New department" className="h-9 rounded-md border border-slate-300 px-2 text-fs-13" style={{ width: 160 }} data-testid="dma-name" /><button type="button" className={btn} disabled={busy || !name.trim()} onClick={add} data-testid="dma-add"><Plus size={15} aria-hidden /> Add</button><button type="button" className={btn} onClick={users}><UserPlus size={15} aria-hidden /> Make a login</button></span></div>
+      {(err || uErr) && <p role="alert" className="mb-2 text-fs-13 font-bold text-red-700">Could not read: {err || uErr}</p>}{msg && <p role="status" className="mb-2 text-fs-13 font-bold" style={{ color: msg[0] ? '#15803D' : '#B91C1C' }} data-testid="dma-msg">{msg[1]}</p>}
+      <div className="overflow-x-auto"><table className="w-full border-collapse" style={{ minWidth: 980 }}><thead><tr>{[['Department'], ['Head'], ['Logins that manage it'], ['Target min / day', 1], ['Reasons', 1], ['Without owner', 1], ['People', 1], ['Tasks due', 1], ['']].map(([h, r], i) => <th key={i} className={`${th} ${r ? 'text-right' : 'text-left'}`} style={thS}>{h}</th>)}</tr></thead><tbody>
+        {rows.map((r) => <tr key={r.dept} data-testid="dma-row" style={r.hide ? { opacity: 0.55 } : undefined}><td className={`${td} font-bold`}><button type="button" className="text-left hover:underline" style={{ color: NAVY }} onClick={() => setDept(r.dept, 'manage')}>{dFull(r.dept)}</button></td><td className={td}>{r.head || <span style={{ color: '#B45309' }}>Not written</span>}{r.phone && <span className="block text-fs-12 text-slate-600">{r.phone}</span>}</td>
+          <td className={td}><span className="flex flex-wrap items-center gap-1.5">{r.logins.map((u) => <span key={u.user} className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-1 text-fs-13 font-bold" style={u.active === false ? { textDecoration: 'line-through' } : undefined}>{u.display || u.user}<button type="button" disabled={busy} aria-label={`Take ${u.user} off ${r.dept}`} title="Take off this department (the login stays)" onClick={() => give(u, '')}><X size={13} /></button></span>)}
+            <select value="" disabled={busy || !free.length} aria-label={`Give a login to ${dFull(r.dept)}`} className="h-8 rounded border border-slate-300 bg-white px-1 text-fs-13" style={{ width: 118 }} onChange={(e) => { const u = free.find((x) => x.user === e.target.value); if (u) give(u, r.dept); }} data-testid={`dma-give-${r.dept}`}><option value="">+ Give login</option>{free.map((u) => <option key={u.user} value={u.user}>{u.display && u.display !== u.user ? `${u.display} (${u.user})` : u.user}</option>)}</select></span></td>
+          <td className={`${td} text-right font-mono`}>{r.target ?? '—'}</td><td className={`${td} text-right font-mono`}>{r.reasons}</td><td className={`${td} text-right font-mono`} style={r.noOwner ? { color: '#B45309', fontWeight: 800 } : undefined}>{r.noOwner}</td><td className={`${td} text-right font-mono`}>{r.team}</td><td className={`${td} text-right font-mono`} style={r.due ? { color: '#B91C1C', fontWeight: 800 } : undefined}>{r.due}</td>
+          <td className={`${td} whitespace-nowrap text-right`}><button type="button" className={btn} onClick={() => setDept(r.dept, 'manage')}>Manage</button> <button type="button" className="ml-1 text-fs-12 font-bold text-slate-600 underline" disabled={busy} onClick={() => run(() => postDept({ action: 'hide', dept: r.dept, on: !r.hide }), r.hide ? `${dFull(r.dept)} is shown again.` : `${dFull(r.dept)} is not in the menu any more; its figures stay.`)}>{r.hide ? 'Show' : 'Hide'}</button></td></tr>)}
+      </tbody></table></div>
+      <p className="mt-2 text-fs-12 text-slate-600">A login with a department opens on that department only: dashboard, CAPA entry, losses, rejection and rework, entries, and Manage (people, target, tasks, owners of its reasons).</p></section>
+    <Reasons reasons={reasons} names={names} can admin onSaved={onReasons} />
+  </div>);
+}

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { deptName } from './lossan';
 import { normEntry, needsRca, issuesOf, isModelChange } from './ole';
-import { deptOfRow } from './deptRules';
+import { deptOfRow, noDept } from './deptRules';
 import { bdDays, bdPareto } from './mnt';
 /**
  * 29-12-2026 (plant: "maintenance ki tarah aur department ka bhi bana do, jo nahi hai unke liye"): the dashboard of any department, from what the
@@ -20,20 +20,22 @@ const at = (d) => { const i = ORDER.indexOf(d); return i < 0 ? 99 : i; };
 export const deptMc = (events) => events.reduce((a, e) => a + (e.kind === 'loss' && isModelChange(e.reason) ? e.v : 0), 0);
 /** what the line wrote beside a reason: note, cause, part, action (the entry as it was saved — normEntry keeps only the figures) */
 const said = (raw, kind, x) => { const l = raw?.[{ loss: 'losses', reject: 'rejects', rework: 'rework' }[kind]]; const o = (Array.isArray(l) ? l : []).find((y) => (y.reason || '') === (x.reason || '') && (y.model || '') === (x.model || '')) || x; return [o.cause, o.note || o.remark, o.opfb && `Operator: ${o.opfb}`, o.part && `Part: ${o.part}`, o.action].map((t) => String(t || '').trim()).filter(Boolean).join(' · '); };
+/** 31-12-2026 (plant: "jo department jisse related hai"): the department a CAPA moved the loss to counts — as Daily CAPA shows it */
+export const capaDept = (rca, date, line, kind, reason) => { const d = (rca?.[`${date}|${line}|${kind}|${reason}`] || (kind === 'loss' ? rca?.[`${date}|${line}|perf|${reason}`] : null))?.dept; return noDept(d) ? '' : dName(d); };
 /** every row the lines wrote: [{ date, line, hour, kind: loss|reject|rework, reason, dept, model, v, note }] (planned stops are no department's loss) */
-export function deptEvents(days, entries = {}) {
+export function deptEvents(days, entries = {}, rca = null) {
   const out = [];
   for (const d of days || []) for (const [line, L] of Object.entries(d.byLine || {})) for (const r of L.rows || []) {
     const e = r.e || normEntry(r.entry);
     for (const [list, k, kind] of [[e.losses, 'min', 'loss'], [e.rejects, 'qty', 'reject'], [e.rework, 'qty', 'rework']]) for (const x of list || []) {
-      const v = Number(x[k]) || 0; if (v > 0) out.push({ date: d.date, line: String(line), hour: r.hour, kind, reason: x.reason || 'Not given', dept: dName(deptOfRow(x, kind)), model: x.model || '', station: x.station || '', v, note: said(entries?.[`${d.date}|${line}|${r.hour}`] || r.entry, kind, x) || e.note || '' });
+      const v = Number(x[k]) || 0; if (v > 0) out.push({ date: d.date, line: String(line), hour: r.hour, kind, reason: x.reason || 'Not given', dept: capaDept(rca, d.date, line, kind, x.reason) || dName(deptOfRow(x, kind)), model: x.model || '', station: x.station || '', v, note: said(entries?.[`${d.date}|${line}|${r.hour}`] || r.entry, kind, x) || e.note || '' });
     }
   }
   return out;
 }
 /** the CAPA of the losses of a department (one a line, day and reason): pending | open | overdue | closed */
 export function deptCapas(days, rca, today, dept = null, facts = () => ({})) {
-  return issuesOf(days).filter((i) => i.kind === 'loss' && i.value > 0 && needsRca(i)).map((i) => ({ ...i, dept: dName(i.dept) })).filter((i) => !dept || i.dept === dept).map((i) => {
+  return issuesOf(days).filter((i) => i.kind === 'loss' && i.value > 0 && needsRca(i)).map((i) => ({ ...i, dept: capaDept(rca, i.date, i.line, 'loss', i.reason) || dName(i.dept) })).filter((i) => !dept || i.dept === dept).map((i) => {
     const F = facts(i) || {}, r = rca?.[i.key] || null, target = r?.capa?.caTarget || r?.targetDate || '';
     return { ...i, hours: [...i.hours].sort((a, b) => a - b), wrote: { cause: F.cause || '', action: F.action || '', owner: F.owner || '' }, rec: r, st: !r ? 'pending' : r.status === 'closed' ? 'closed' : target && target < today ? 'overdue' : 'open' };
   }).sort((a, b) => b.date.localeCompare(a.date) || b.value - a.value);
@@ -68,10 +70,12 @@ export function deptQual(E, dates) {
   return { days: Object.values(by).sort((a, b) => a.date.localeCompare(b.date)), stations: g((e) => e.station || 'No stage written'), models: g((e) => e.model || 'No model written') };
 }
 /** 30-12-2026 (plant: "baki department kahan aa rahe hain"): every department stands in the side menu as Maintenance does — with these pages */
-export const DEPT_SUBS = [['dash', 'Dashboard'], ['capa', 'CAPA Entry'], ['loss', 'Loss % & Reasons'], ['qual', 'Rejection & Rework'], ['rows', 'All Entries']];
+export const DEPT_SUBS = [['dash', 'Dashboard'], ['capa', 'CAPA Entry'], ['loss', 'Loss % & Reasons'], ['qual', 'Rejection & Rework'], ['rows', 'All Entries'], ['manage', 'Manage']];
+/** the page of all departments' masters (admin) — a pick of its own */
+export const MASTER = '*';
 const BASE = ['Prod', 'Moulding', 'Moulding QA', 'Moulding Store', 'Kitting Store', 'Sub Assy', 'Quality', 'IQC', 'Supplier', 'IT', 'PPC', 'Logistics', 'Outsourcing', 'Maint'];
 /** the departments of the menu: the plant's own always, others once the lines wrote something on them */
-export const deptMenu = (tabs) => [...new Set([...BASE, ...(tabs || []).filter(Boolean)])].sort((a, b) => at(a) - at(b) || a.localeCompare(b));
+export const deptMenu = (tabs, depts = {}) => [...new Set([...BASE, ...(tabs || []).filter(Boolean), ...Object.keys(depts)])].filter((d) => !depts[d]?.hide).sort((a, b) => at(a) - at(b) || a.localeCompare(b));
 /** the departments shown as tabs: those with something in the period, in the plant's order */
 export const deptTabs = (table) => table.map((o) => o.dept).sort((a, b) => at(a) - at(b) || a.localeCompare(b));
 

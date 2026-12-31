@@ -399,6 +399,9 @@ export const api = {
   roadmap: () => get('roadmap.php', {}, { noCache: true }),
   // 11-12-2026: the maintenance answer (solved / open) to a stop a line wrote against Maintenance
   mntLine: () => get('mntline.php', {}, { noCache: true }),
+  deptMaster: () => get('dept.php', {}, { noCache: true }),   // 31-12-2026: the Department Master
+  deptPost: (body) => post('dept.php', {}, body),
+  reasonSet: (body) => post('ole.php', {}, { action: 'reasonSet', ...body }),
   mntLinePost: (body) => post('mntline.php', {}, body),
   roadmapPost: (body) => post('roadmap.php', {}, body),
   adminNotes: () => get('adminnotes.php', {}, { noCache: true }),   // 11-12-2026

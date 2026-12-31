@@ -4,13 +4,16 @@ import { useAuth } from '../components/AuthGate';
 import HeaderBar, { segGroup, segBtn } from '../components/HeaderBar';
 import { PeriodBar } from '../components/PeriodBar';
 import { PageLoader } from '../components/Loader';
-import { dmy, groupNameOf } from '../components/OleParts';
+import { dmy, groupNameOf, normReasons } from '../components/OleParts';
 import useMnt from '../components/useMnt';
 import MntCapa, { CapaOpen, wroteOf } from '../components/MntCapa';
 import { Trend, Bars, Health } from '../components/MntDashboard';
+import DeptManage from '../components/DeptManage';
+import DeptMaster from '../components/DeptMaster';
+import { reasonList, taskDue, useDeptMaster } from '../utils/deptMaster';
 import { LINE_COLOR } from '../theme';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
-import { dFull, dName, deptCapas, deptEvents, deptTable, deptTabs, deptView, deptLoss, deptMc, deptQual, deptMenu, DEPT_SUBS, setDept, setDeptTabs, setDeptMine, useDept } from '../utils/deptDash';
+import { dFull, dName, deptCapas, deptEvents, deptTable, deptTabs, deptView, deptLoss, deptMc, deptQual, deptMenu, DEPT_SUBS, MASTER, setDept, setDeptTabs, setDeptMine, useDept } from '../utils/deptDash';
 
 /**
  * Department dashboard (29-12-2026, plant: "maintenance ki tarah aur department ka bhi bana do, jo nahi hai unke liye"): All departments side by
@@ -48,7 +51,8 @@ function QTrend({ days, onDay }) {
       <div className="flex gap-[3px]">{days.map((d) => <span key={d.date} className="min-w-0 flex-1 text-center font-mono text-fs-11 text-slate-600">{d.date.slice(8)}</span>)}</div></div>);
 }
 
-function One({ M, dept, V, capas, reload, sub }) {
+function One({ M, dept, V, capas, reload, sub, m, can, admin, names, onReasons }) {
+  const due = taskDue(m, M.today), prod = V.days.filter((d) => d.avail > 0).length, perDay = prod ? V.min / prod : null, over = m.target != null && perDay != null && perDay > m.target;
   const [cap, setCap] = useState(null); const [day, setDay] = useState(''); const [kind, setKind] = useState(''); const [q, setQ] = useState(''); const X = useMemo(() => ({ ...deptLoss(V.E), q: deptQual(V.E, V.days.map((d) => d.date)) }), [V]); const toRows = (d, k = '') => { setDay(d); setKind(k); setDept(dept, 'rows'); }; const xl = <button type="button" className={btn} style={{ color: '#166534' }} onClick={() => excel()} data-lp-xl="keep" data-testid="dept-xl"><FileSpreadsheet size={15} /> Excel</button>; const need = capas.filter((c) => c.st === 'overdue' || c.st === 'pending').sort((a, b) => (a.st === 'overdue' ? 0 : 1) - (b.st === 'overdue' ? 0 : 1) || b.value - a.value);
   const n = (st) => capas.filter((c) => c.st === st).length; const text = `${dmy(M.range.start)} to ${dmy(M.range.end)} · ${M.sel === 'all' ? groupNameOf(M.ALL) : `Line ${M.sel}`}`;
   const ql = q.trim().toLowerCase(); const rows = V.E.filter((e) => (!day || e.date === day) && (!kind || e.kind === kind) && (!ql || `${e.reason} ${e.model} ${e.note}`.toLowerCase().includes(ql))).sort((a, b) => b.date.localeCompare(a.date) || b.hour - a.hour || a.line.localeCompare(b.line)); const KIND = { loss: 'Loss', reject: 'Rejection', rework: 'Rework' };
@@ -62,7 +66,7 @@ function One({ M, dept, V, capas, reload, sub }) {
   return (<>
     {sub === 'dash' && <>
     <section className="grid overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 175px), 1fr))' }} aria-label={`${dFull(dept)} health`} data-testid="dept-cards">
-      <Health testid="dd-min" icon={Clock3} name="Lines stood" value={nf(V.min)} unit="min" note={`${V.n} time${V.n === 1 ? '' : 's'} because of ${dFull(dept)}`} state={V.min ? 'bad' : 'good'} to={() => setDept(dept, 'loss')} />
+      <Health testid="dd-min" icon={Clock3} name="Lines stood" value={nf(V.min)} unit="min" note={m.target != null && perDay != null ? `${nf(perDay, 1)} min a day · target ${nf(m.target, 1)}` : `${V.n} time${V.n === 1 ? '' : 's'} because of ${dFull(dept)}`} state={m.target != null ? (over ? 'bad' : 'good') : V.min ? 'bad' : 'good'} to={() => setDept(dept, 'loss')} />
       <Health testid="dd-pct" icon={Activity} name="Of the running time" value={pc(V.pct)} note={`of ${nf(V.avail / 60)} available hours`} state="" to={() => setDept(dept, 'loss')} />
       <Health testid="dd-rej" icon={ShieldAlert} name="Rejection" value={nf(V.rej)} unit="pcs" note="written on this department" state={V.rej ? 'warn' : 'good'} to={() => setDept(dept, 'qual')} />
       <Health testid="dd-rw" icon={Repeat} name="Rework" value={nf(V.rw)} unit="pcs" note="written on this department" state={V.rw ? 'warn' : 'good'} to={() => setDept(dept, 'qual')} />
@@ -72,7 +76,8 @@ function One({ M, dept, V, capas, reload, sub }) {
     <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 480px), 1fr))' }}>
       <section className={card}><Head sub={`minutes the lines stood because of ${dFull(dept)}`}>Day by day</Head>{V.days.length ? <Trend days={V.days} ids={M.IDS} none="no loss" onDay={(d) => toRows(d, 'loss')} /> : <p className="py-3 text-fs-13 text-slate-500">No production day in this period.</p>}</section>
       <section className={`${card} flex flex-col`}><Head sub={need.length ? `${need.length} open, the late ones and the biggest first` : ''}>To do now</Head>
-        {!need.length ? <p className="flex items-center gap-2 py-6 text-fs-15 font-bold" style={{ color: GREEN }}><CheckCircle2 size={20} aria-hidden /> Nothing waiting.</p> : <div className="overflow-auto" style={{ maxHeight: 238 }} data-testid="dept-todo">{need.slice(0, 80).map((c) => { const late = c.st === 'overdue', col = late ? RED : AMBER; return (
+        {due.length > 0 && <button type="button" onClick={() => setDept(dept, 'manage')} className="mb-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-fs-14 font-bold" style={{ background: '#FEF2F2', color: RED }} data-testid="dept-taskdue"><ClipboardList size={16} aria-hidden /> {due.length} task{due.length > 1 ? 's' : ''} due: {due.slice(0, 2).map((t) => t.title).join(', ')}{due.length > 2 ? '…' : ''}</button>}
+        {!need.length && !due.length ? <p className="flex items-center gap-2 py-6 text-fs-15 font-bold" style={{ color: GREEN }}><CheckCircle2 size={20} aria-hidden /> Nothing waiting.</p> : <div className="overflow-auto" style={{ maxHeight: 238 }} data-testid="dept-todo">{need.slice(0, 80).map((c) => { const late = c.st === 'overdue', col = late ? RED : AMBER; return (
           <button key={c.key} type="button" onClick={() => setCap(c)} className="flex w-full items-center gap-2.5 border-b border-slate-100 py-1.5 text-left hover:bg-sky-50"><span className="shrink-0 rounded px-1.5 py-0.5 text-center text-fs-12 font-extrabold" style={{ background: `${col}18`, color: col, width: 84 }}>{late ? 'Action late' : 'CAPA'}</span><span className="min-w-0 flex-1"><b className="lp-nopill block truncate text-fs-14 text-slate-800">{c.reason}</b><span className="block text-fs-12 text-slate-500">Line {c.line} · {dm(c.date)}{late && c.rec?.owner ? ` · ${c.rec.owner}` : ''}</span></span><b className="whitespace-nowrap font-mono text-fs-14">{nf(c.value)} min</b></button>); })}</div>}
       </section>
     </div>
@@ -102,6 +107,7 @@ function One({ M, dept, V, capas, reload, sub }) {
         {!V.defects.length && <None n={6}>Nothing written.</None>}</Tbl></section>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))' }}>{[['Found at which stage', X.q.stations, '#0891B2'], ['On which model', X.q.models, '#7C3AED']].map(([t, L, c]) => <section key={t} className={card}><Head sub="pieces">{t}</Head><Bars color={c} empty="Nothing written." rows={L.slice(0, 12).map((r) => ({ name: r.name, v: r.qty, t: `${nf(r.qty)} pcs`, sub: r.rej ? `${nf(r.rej)} rejected` : '' }))} /></section>)}</div>
     </>}
+    {sub === 'manage' && <DeptManage dept={dept} m={m} can={can} admin={admin} names={names} today={M.today} reasons={M.D.ent.reasons} onReasons={onReasons} />}
     {sub === 'capa' && <div data-testid="dept-capa"><MntCapa rows={capas} canFill mnt={false} noun="loss" file={dFull(dept).replace(/\W+/g, '_')} title={`CAPA — ${dFull(dept)}`} reload={reload} /></div>}
     {sub === 'rows' && <section className={card} data-testid="dept-rows"><Head sub={day ? '' : 'as the lines wrote it'} right={<span className="flex flex-wrap items-center gap-2"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find reason, model, note" aria-label="Find" className="h-9 rounded-md border border-slate-300 px-2 text-fs-13" style={{ width: 190 }} /><select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Type" className="h-9 rounded-md border border-slate-300 bg-white px-2 text-fs-13 font-bold"><option value="">All types</option><option value="loss">Loss</option><option value="rework">Rework</option><option value="reject">Rejection</option></select>{day && <button type="button" onClick={() => setDay('')} className="text-fs-13 font-bold underline" style={{ color: NAVY }}>{dmy(day)} only — show all days</button>}<button type="button" className={btn} style={{ color: '#166534' }} onClick={excel} data-lp-xl="keep" data-testid="dept-xl"><FileSpreadsheet size={15} /> Excel</button></span>}>Every entry ({rows.length})</Head>
       <div className="overflow-auto" style={{ maxHeight: 'calc(100vh - 290px)', minHeight: 260 }}><table className="w-full border-collapse" style={{ minWidth: 900 }}><thead><tr>{[['Date'], ['Line'], ['Hour'], ['Type'], ['Reason'], ['Model'], ['Min / qty', 1], ['Written by the line']].map(([h, r]) => <th key={h} className={`${th} ${r ? 'text-right' : 'text-left'}`} style={{ ...thS, position: 'sticky', top: 0 }}>{h}</th>)}</tr></thead><tbody>
@@ -114,12 +120,12 @@ function One({ M, dept, V, capas, reload, sub }) {
 }
 
 export default function DeptPage() {
-  const me = useAuth(); const mine = me?.role !== 'admin' && me?.dept ? dName(me.dept) : ''; const { pick, sub } = useDept(); const M = useMnt();
-  const ent = M.D.ent, days = M.R?.days; const events = useMemo(() => deptEvents(days, ent.entries), [days, ent.entries]);
+  const me = useAuth(); const mine = me?.role !== 'admin' && me?.dept ? dName(me.dept) : ''; const { pick, sub } = useDept(); const M = useMnt(); const admin = me?.role === 'admin', DM = useDeptMaster(), master = admin && pick === MASTER; const onReasons = (r) => M.D.setEnt((e) => ({ ...e, reasons: normReasons(r) }));
+  const ent = M.D.ent, days = M.R?.days; const events = useMemo(() => deptEvents(days, ent.entries, ent.rca), [days, ent.entries, ent.rca]);
   const capas = useMemo(() => (days ? deptCapas(days, ent.rca, M.today, null, (i) => wroteOf(ent.entries, null, i)) : []), [days, ent.rca, ent.entries, M.today]);
   const table = useMemo(() => deptTable(events, capas), [events, capas]); const tabs = useMemo(() => (mine ? [mine] : ['', ...deptTabs(table)]), [mine, table]);
   useEffect(() => { if (M.R) setDeptTabs(tabs); }, [tabs, M.R]);
-  const menu = useMemo(() => deptMenu(tabs), [tabs]); useEffect(() => { setDeptMine(mine); }, [mine]); const cur = mine || (menu.includes(pick) ? pick : ''); const V = useMemo(() => (cur && M.R ? deptView(M.R, events, cur, M.IDS) : null), [cur, M.R, events, M.IDS]); const own = useMemo(() => capas.filter((c) => c.dept === cur), [capas, cur]);
+  const menu = useMemo(() => deptMenu(tabs, DM.depts), [tabs, DM.depts]); useEffect(() => { setDeptMine(mine); }, [mine]); const cur = mine || (menu.includes(pick) ? pick : ''); const V = useMemo(() => (cur && M.R ? deptView(M.R, events, cur, M.IDS) : null), [cur, M.R, events, M.IDS]); const own = useMemo(() => capas.filter((c) => c.dept === cur), [capas, cur]);
   const text = M.range.start === M.range.end ? dmy(M.range.start) : `${dmy(M.range.start)} – ${dmy(M.range.end)}`;
   return (
     <div className="flex flex-col gap-3" role="region" aria-label="Department dashboard" data-testid="dept">
@@ -129,10 +135,10 @@ export default function DeptPage() {
       </HeaderBar>
       {!M.R ? <PageLoader label="Reading the figures of the departments…" /> : <>
         <section className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm"><Building2 size={18} style={{ color: NAVY }} aria-hidden />
-          {mine ? <b className="lp-nopill text-fs-16" style={{ color: NAVY }}>{dFull(mine)}</b> : <select value={cur} onChange={(e) => setDept(e.target.value, cur ? sub : 'dash')} aria-label="Department" data-testid="dept-pick" className="h-9 rounded-md border-2 bg-white px-2 text-fs-14 font-extrabold" style={{ borderColor: NAVY, color: NAVY }}><option value="">All departments</option>{menu.map((d) => <option key={d} value={d}>{dFull(d)}</option>)}</select>}
-          {cur && <span className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={`Pages of ${dFull(cur)}`}>{DEPT_SUBS.map(([k, l]) => { const on = sub === k, n = k === 'capa' ? own.filter((c) => c.st === 'pending' || c.st === 'overdue').length : 0; return <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setDept(cur, k)} data-testid={`dept-s-${k}`} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-fs-13 font-bold" style={on ? { background: NAVY, color: '#fff', borderColor: NAVY } : { background: '#fff', color: '#334155', borderColor: '#CBD5E1' }}>{l}{n ? <span className="rounded px-1 text-fs-12" style={{ background: RED, color: '#fff' }}>{n}</span> : null}</button>; })}</span>}
+          {mine ? <b className="lp-nopill text-fs-16" style={{ color: NAVY }}>{dFull(mine)}</b> : <select value={master ? MASTER : cur} onChange={(e) => setDept(e.target.value, cur ? sub : 'dash')} aria-label="Department" data-testid="dept-pick" className="h-9 rounded-md border-2 bg-white px-2 text-fs-14 font-extrabold" style={{ borderColor: NAVY, color: NAVY }}><option value="">All departments</option>{admin && <option value={MASTER}>Department Master</option>}{menu.map((d) => <option key={d} value={d}>{dFull(d)}</option>)}</select>}
+          {cur && <span className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={`Pages of ${dFull(cur)}`}>{DEPT_SUBS.map(([k, l]) => { const on = sub === k, n = k === 'capa' ? own.filter((c) => c.st === 'pending' || c.st === 'overdue').length : k === 'manage' ? taskDue(DM.depts[cur], M.today).length : 0; return <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setDept(cur, k)} data-testid={`dept-s-${k}`} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-fs-13 font-bold" style={on ? { background: NAVY, color: '#fff', borderColor: NAVY } : { background: '#fff', color: '#334155', borderColor: '#CBD5E1' }}>{l}{n ? <span className="rounded px-1 text-fs-12" style={{ background: RED, color: '#fff' }}>{n}</span> : null}</button>; })}</span>}
           {cur === 'Maint' && !mine && <button type="button" onClick={() => go('maint')} className="ml-auto text-fs-13 font-bold underline" style={{ color: NAVY }}>Open Maintenance (PM, spares, tickets)</button>}</section>
-        {cur ? <One key={cur} sub={sub} M={M} dept={cur} V={V} capas={own} reload={() => M.D.reloadEnt()} /> : table.length ? <All mc={deptMc(events)} table={table} total={table.reduce((a, o) => a + o.min, 0)} /> : <section className={`${card} text-fs-14 text-slate-600`}>The lines wrote no loss, rejection or rework in this period.</section>}
+        {master ? <DeptMaster names={[...new Set([...menu, ...Object.keys(DM.depts), ...reasonList(ent.reasons).map((r) => r.dept).filter(Boolean)])]} depts={DM.depts} err={DM.err} reasons={ent.reasons} today={M.today} onReasons={onReasons} /> : cur ? <One key={cur} m={DM.depts[cur] || {}} can={admin || cur === mine} admin={admin} names={menu} onReasons={onReasons} sub={sub} M={M} dept={cur} V={V} capas={own} reload={() => M.D.reloadEnt()} /> : table.length ? <All mc={deptMc(events)} table={table} total={table.reduce((a, o) => a + o.min, 0)} /> : <section className={`${card} text-fs-14 text-slate-600`}>The lines wrote no loss, rejection or rework in this period.</section>}
       </>}
     </div>);
 }

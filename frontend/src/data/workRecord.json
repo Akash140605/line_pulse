@@ -6094,5 +6094,27 @@
     "t": "Daily production report of a day with no production: the Excel opens and says there is nothing, before it could not be opened"
    }
   ]
+ },
+ {
+  "id": "r712",
+  "at": "2026-12-31 10:30",
+  "rel": "r712",
+  "items": [
+   {
+    "k": "new",
+    "a": "Departments",
+    "t": "Department Master (admin): every department with its head, logins, reasons, target and tasks; a login is given to a department there, a new department is added there"
+   },
+   {
+    "k": "new",
+    "a": "Departments",
+    "t": "A department login opens on its own department and manages it: CAPA, people, target, daily / weekly / monthly tasks, owners of its reasons, new reasons"
+   },
+   {
+    "k": "change",
+    "a": "Departments",
+    "t": "A loss whose department was corrected in the CAPA counts on the corrected department"
+   }
+  ]
  }
 ]

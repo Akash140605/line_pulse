@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { dName, deptEvents, deptCapas, deptTable, deptView, deptTabs, deptLoss, deptQual, deptMenu, deptMc } from '../src/utils/deptDash';
+import { dName, deptEvents, deptCapas, deptTable, deptView, deptTabs, deptLoss, deptQual, deptMenu, deptMc, capaDept } from '../src/utils/deptDash';
+import { masterRows, reasonList, taskDue, taskList } from '../src/utils/deptMaster';
 // 29-12-2026 (plant: "maintenance ki tarah aur department ka bhi bana do")
 const row = (hour, entry) => ({ hour, entry });
 const days = [
@@ -20,4 +21,16 @@ describe('dashboard of every department', () => {
     const M = deptMenu(['', 'Utility', 'IT']); expect(M.slice(0, 2)).toEqual(['Prod', 'Moulding']); expect(M).toContain('Utility'); expect(new Set(M).size).toBe(M.length); expect(dName('Store Moulding')).toBe('Moulding Store');
   });
   it('model change is told apart: OLE counts it in Performance (30-12-2026)', () => { expect(deptMc([{ kind: 'loss', reason: 'Model Change', v: 12 }, { kind: 'loss', reason: 'Tub shortage', v: 5 }, { kind: 'rework', reason: 'Model Change', v: 9 }])).toBe(12); expect(deptMenu([])).toContain('Maint'); });
+});
+describe('Department Master (31-12-2026)', () => {
+  it('a loss the CAPA moved to another department counts there', () => {
+    const rca = { '2026-12-01|1|loss|Tub shortage': { dept: 'Sub Assy' }, '2026-12-01|1|loss|XML': { dept: 'Not set' }, '2026-12-01|1|perf|Slow': { dept: 'Maintenance' } };
+    expect(capaDept(rca, '2026-12-01', '1', 'loss', 'Tub shortage')).toBe('Sub Assy'); expect(capaDept(rca, '2026-12-01', '1', 'loss', 'XML')).toBe(''); expect(capaDept(rca, '2026-12-01', '1', 'loss', 'Slow')).toBe('Maint'); expect(capaDept(null, '2026-12-01', '1', 'loss', 'x')).toBe('');
+  });
+  it('a hidden department leaves the menu, a new one comes in', () => { const m = deptMenu([], { IT: { hide: true }, 'Paint Shop': {} }); expect(m).not.toContain('IT'); expect(m).toContain('Paint Shop'); });
+  it('tasks: late first, done and taken off last', () => { const T = [{ id: 'a', title: 'a', due: '2026-12-31' }, { id: 'b', title: 'b', due: '2026-12-01' }, { id: 'c', title: 'c', due: '2026-12-01', closed: true }, { id: 'd', title: 'd', due: '2026-12-01', off: true }]; expect(taskList({ tasks: T }, '2026-12-31').map((t) => t.st)).toEqual(['late', 'today', 'done', 'off']); expect(taskDue({ tasks: T }, '2026-12-31').length).toBe(2); });
+  it('the master counts reasons, owners and logins', () => {
+    const r = masterRows({ names: ['Prod', 'IT'], depts: { IT: { head: 'H', target: 5 } }, reasons: { loss: [{ reason: 'A', dept: 'Production', owner: 'x' }, { reason: 'B', dept: 'IT' }], rework: [{ reason: 'C', dept: 'Not set' }] }, users: [{ user: 'p', role: 'management', dept: 'Prod' }, { user: 'a', role: 'admin', dept: 'Prod' }], today: '2026-12-31' });
+    expect(r.map((x) => [x.reasons, x.noOwner, x.logins.length, x.target])).toEqual([[1, 0, 1, null], [1, 1, 0, 5]]); expect(reasonList({ rework: [{ reason: 'C', dept: 'Not set' }] })[0].dept).toBe('');
+  });
 });

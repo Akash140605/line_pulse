@@ -568,6 +568,33 @@ try {
         echo json_encode(['ok' => true, 'reasons' => $r], JSON_UNESCAPED_UNICODE);
         exit;
     }
+    if ($action === 'reasonSet') {   // 31-12-2026: one reason of the list — the admin: its department and owner; a department login: the owner of its own reasons, a new reason of its own
+        require_once __DIR__ . '/../lib/dept.php';
+        $kind = (string)($body['kind'] ?? ''); $reason = ole_txt($body['reason'] ?? '', 60);
+        if (!in_array($kind, [...OLE_KINDS, 'perf'], true) || $reason === '') store_fail(400, 'Which reason?');
+        $err = null;
+        store_update('ole_reasons', function (array $d) use ($kind, $reason, $body, $isAdmin, $me, &$err) {
+            $R = ole_reasons(); $hit = null;
+            foreach ($R[$kind] as $i => $r) if (strcasecmp((string)$r['reason'], $reason) === 0) $hit = $i;
+            $dept = ole_txt($body['dept'] ?? '', 40);
+            if ($hit === null) {
+                if (empty($body['add']) || $dept === '') { $err = [400, 'This reason is not in the list.']; return $d; }
+                if (!dp_may($me, $dept)) { $err = [403, 'Only the admin or a login of this department can add its reason.']; return $d; }
+                if (count($R[$kind]) >= 80) { $err = [400, 'The list is full (80 reasons).']; return $d; }
+                $R[$kind][] = ['reason' => $reason, 'dept' => dp_name($dept), 'owner' => ole_txt($body['owner'] ?? '', 60)];
+            } else {
+                if (!empty($body['add'])) { $err = [400, 'This reason is already in the list (' . $R[$kind][$hit]['dept'] . ').']; return $d; }
+                if (!dp_may($me, (string)$R[$kind][$hit]['dept'])) { $err = [403, 'Only the admin or a login of this department can change this reason.']; return $d; }
+                if (array_key_exists('owner', $body)) $R[$kind][$hit]['owner'] = ole_txt($body['owner'], 60);
+                if ($dept !== '') { if (!$isAdmin) { $err = [403, 'Only the admin can give a reason to another department.']; return $d; } $R[$kind][$hit]['dept'] = $dept; }
+            }
+            unset($R["station"], $R["quality"]);   // the stations and the quality targets stay as they are
+            return ole_clean_reasons($R);
+        }, []);
+        if ($err) store_fail($err[0], $err[1]);
+        echo json_encode(['ok' => true, 'reasons' => ole_reasons()], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     if ($action === 'rca') {
         $myDept = strtolower(trim((string)($me['dept'] ?? '')));
         $entries = store_read('ole_hourly', ['entries' => []])['entries'] ?? [];

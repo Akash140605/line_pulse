@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useDept, setDept, dFull, deptMenu, DEPT_SUBS } from '../utils/deptDash';
+import { useAuth } from './AuthGate';
+import { useDeptMaster } from '../utils/deptMaster';
+import { useDept, setDept, dFull, dName, deptMenu, DEPT_SUBS, MASTER } from '../utils/deptDash';
 import { useCcm, setCcmTab, ccmTabs } from '../utils/ccmTabs';
 import { LiveBadge } from './LiveBanner';
 import useMediaQuery from '../hooks/useMediaQuery';
@@ -254,7 +256,8 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
   // (the whole name stays on hover, in search and in Ctrl+K). A name the admin gave is shown as given.
   const inFolder = inFolderName;
   const item = ({ id, label, icon: Icon }, tree = true, folder = false) => {
-    const active = (page === id && !(id === 'dept' && !collapsed && (dep.pick || dep.mine))) || (id === 'kpiall' && kpiTab && KPI_INSIDE.has(page));
+    if (id === 'dept' && !collapsed && ownD) return null;   // a department login has no "All departments"
+    const active = (page === id && !(id === 'dept' && !collapsed && (dep.pick || ownD))) || (id === 'kpiall' && kpiTab && KPI_INSIDE.has(page));
     return (
       <button
         key={id}
@@ -278,7 +281,9 @@ export default function Sidebar({ page, onChange, focusDate, loading, pages: pag
   const dep = useDept();   // 29-12-2026: the departments of the Department dashboard, one click each
   const side = (label, testid, list, cur, set) => <div className="lp-side-subs" role="group" aria-label={label} data-testid={testid}>{list.map(([k, l]) => { const on = cur === k; return <button key={k || 'all'} type="button" className="lp-side-sub" aria-current={on ? 'true' : undefined} onClick={() => set(k)} style={{ minHeight: 28, ...(on ? { background: '#DCE8F7', color: '#0F2554', fontWeight: 800, borderRadius: 8 } : null) }}>{l}</button>; })}</div>;
   // 30-12-2026 (plant: "baki department kahan aa rahe hain"): every department in the menu, always there; the open one shows its pages as Maintenance does
-  const deptItems = (only = null) => <div role="group" aria-label="Departments" data-testid="side-dept">{(dep.mine ? [dep.mine] : deptMenu(dep.tabs).filter((d) => d !== 'Maint' || !pagesIn.some((p) => p.id === 'maint'))).filter((d) => !only || dFull(d).toLowerCase().includes(only)).map((d) => { const on = page === 'dept' && (dep.mine || dep.pick) === d, Ic = DEPT_ICON[d] || Building2; const open = (k) => { setDept(d, k); if (page !== 'dept') onChange('dept'); }; return (
+  const me = useAuth(), ownD = me?.role === 'management' && me?.dept ? dName(me.dept) : '';   // a department login: only its own, from the first screen
+  const DM = useDeptMaster(pagesIn.some((p) => p.id === 'dept'));
+  const deptItems = (only = null) => <div role="group" aria-label="Departments" data-testid="side-dept">{me?.role === 'admin' && !only && <button type="button" onClick={() => { setDept(MASTER); if (page !== 'dept') onChange('dept'); }} aria-current={page === 'dept' && dep.pick === MASTER ? 'page' : undefined} data-testid="side-d-master" className={`lp-side-item lp-side-leaf relative flex w-full items-center gap-2.5 text-left transition-colors ${page === 'dept' && dep.pick === MASTER ? 'is-on' : ''}`}><Settings2 size={15} strokeWidth={2} className="shrink-0" /><span className="min-w-0 break-words leading-tight">Department Master</span></button>}{(ownD ? [ownD] : deptMenu(dep.tabs, DM.depts).filter((d) => d !== 'Maint' || !pagesIn.some((p) => p.id === 'maint'))).filter((d) => !only || dFull(d).toLowerCase().includes(only)).map((d) => { const on = page === 'dept' && (ownD || dep.pick) === d, Ic = DEPT_ICON[d] || Building2; const open = (k) => { setDept(d, k); if (page !== 'dept') onChange('dept'); }; return (
     <React.Fragment key={d}><button type="button" onClick={() => open('dash')} title={dFull(d)} aria-expanded={on} aria-current={on ? 'page' : undefined} data-testid={`side-d-${d}`} className={`lp-side-item lp-side-leaf relative flex w-full items-center gap-2.5 text-left transition-colors ${on ? 'is-on' : ''}`}><Ic size={15} strokeWidth={2} className="shrink-0" /><span className="min-w-0 break-words leading-tight">{dFull(d)}</span></button>
       {on && side(`Pages of ${dFull(d)}`, 'side-dept-subs', DEPT_SUBS, dep.sub, open)}</React.Fragment>); })}</div>;
   const subs = (id) => (id === 'dept' && !collapsed ? deptItems() : id === 'ccm' && !collapsed && page === id ? (

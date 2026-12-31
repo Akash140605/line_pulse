@@ -1088,7 +1088,9 @@ function ManagementView() {
   const [deptN, setDeptN] = useState(0);
   useEffect(() => { let on = true; if (me?.role === 'management') api.budgetMy().then((j) => { if (on) setDeptN(j?.mgr ? 0 : (j?.depts || []).length); }).catch(() => {}); return () => { on = false; }; }, [me?.user]); // eslint-disable-line react-hooks/exhaustive-deps
   const own0 = own00; const msOn = msForLogin(own00, me?.rights);   // 28-12-2026: Man / Station only when given
-  const own1 = own0 && deptN && !own0.includes('bdentry') ? [...own0, 'bdentry'] : own0;
+  // 31-12-2026 (plant): a login with a department always has the page of its department, and opens on it (one that fills the entries of a line keeps its own home)
+  const myDept = !!me?.dept && !(own0 || []).includes(KPI_ONLY_FLAG);
+  const own1 = own0 ? [...new Set([...own0, ...(deptN ? ['bdentry'] : []), ...(myDept ? ['dept'] : [])])] : own0;
   // 19-12-2026: a login with Budget vs actual also gets the budget pages made from it (dashboard, people & punches, revisions)
   const own = withMnt(own1 && own1.includes('bdlive') ? [...new Set(own1.flatMap((id) => (id === 'bdlive' ? ['bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis'] : [id])))] : own1);   // 28-12-2026: “Maintenance” brings its pages
   // 15-12-2026 (plant: "ek login us type ka banao, bas KPI dikhe, sidebar hata kar full screen"): a KPI-only login — no side
@@ -1097,7 +1099,7 @@ function ManagementView() {
   // a KPI-only login always gets the KPI page, the 7 area pages and the pages its KPIs open (whatever its own list holds) —
   // straight from the page catalogue, not the Management view list
   const kpiPages = kpiOnly ? MGMT_CATALOG.filter((c) => !RETIRED_PAGES.has(c.id) && (c.id === 'kpiall' || KPI_AREA_IDS.includes(c.id) || KPI_ONLY_PAGES.includes(c.id))) : null;
-  const base = kpiPages || (own ? mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }) : mgmtPages(withMs(ui, [...(msOn ? ['mpstation'] : []), ...(deptN ? ['bdentry'] : []), ...(withMnt(ui.management.pages.filter((p) => p.on).map((p) => p.id).filter((id) => id === 'maint' || id === 'mntsys')) || []).filter((id) => id !== 'mntsys')])));
+  const base = kpiPages || (own ? mgmtPages({ ...ui, management: { ...ui.management, pages: ui.management.pages.map((p) => ({ ...p, on: own.includes(p.id) })) } }) : mgmtPages(withMs(ui, [...(msOn ? ['mpstation'] : []), ...(deptN ? ['bdentry'] : []), ...(myDept ? ['dept'] : []), ...(withMnt(ui.management.pages.filter((p) => p.on).map((p) => p.id).filter((id) => id === 'maint' || id === 'mntsys')) || []).filter((id) => id !== 'mntsys')])));
   const pages0 = kpiOnly ? base : base.filter((p) => !['ole', 'daily', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'ctmodel', 'capamonth', 'fpaaudit', 'skillmx', 'mpstation', 'mpkpi', 'mphub', 'otpage', 'abspage', 'labourcost', 'kpiall', 'schedadh', 'firsthour', 'rwkdash', 'rcadash', 'kpidash', 'kpientry', 'lqentry', 'oleentry', 'qentry', 'qverify', 'rca', 'capaday', 'idleday', 'perfday', 'capatrack', 'capaverify', 'lossan', 'rejan', 'rwkan', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'quality'].includes(p.id) || OLE_LINES.some((l) => LINE_IDS.includes(l)));
   // Morning entry is the first job of the day: first in the list (and the page a supervisor opens on)
   // 19-12-2026 (plant: "budget only me to sb aana chahiye"): a login with its own page list gets them in its own order and opens on
@@ -1107,7 +1109,7 @@ function ManagementView() {
   // FPY / RTY only for a login that has the Quality page (the admin chooses: Setup → Management view or the login's own pages)
   const seesQuality = pages.some((p) => p.id === 'quality');
   const [pageS, setPageS] = useState(null);                 // null = the home page chosen by the admin
-  const home = kpiOnly && pages.some((p) => p.id === 'kpiall') ? 'kpiall' : own && !own.includes(ui.management.home) ? pages[0]?.id : ui.management.home;
+  const home = kpiOnly && pages.some((p) => p.id === 'kpiall') ? 'kpiall' : myDept && !me?.oleEdit ? 'dept' : own && !own.includes(ui.management.home) ? pages[0]?.id : ui.management.home;
   const page = pages.some((p) => p.id === pageS) ? pageS : pages.some((p) => p.id === home) ? home : pages[0]?.id;   // own list: first of it
   const kpiFrame = useKpiFrame(page);   // 15-12-2026: a KPI opened from the KPI page, its KPIs on the left
   const [mline, setMline] = useState(() => (LINE_IDS.includes(getLine()) ? getLine() : LINE_IDS[0]));

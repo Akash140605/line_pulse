@@ -6,7 +6,7 @@ import { misPersons } from '../utils/mis';
 import { misOf } from './useMis';
 import { planFor } from './useBudgetAtt';
 import { rulesAtt, hrRates, SHIFT_SEED } from '../utils/shiftRules';
-import { i0, f1, dm as dmy, rs0 as rs } from '../utils/fmt';
+import { i0, f1, dm as dmy, dmy as dmyFull, rs0 as rs } from '../utils/fmt';
 
 /**
  * Manpower pages from the attendance sheet (22-12-2026, plant: "manpower wale page bhi sahi kr do"): OT and absenteeism of
@@ -85,7 +85,7 @@ export default function AttSheetMp({ mode = 'ot', from, to, target = null }) {
     </div>
   );
   if (!M) return <section className={card}>{head}<div className="p-2 text-fs-13 text-slate-500">Reading the attendance sheet…</div></section>;
-  if (M.none) return <section className={card}>{head}<div className="p-2 text-fs-13 text-slate-500">No attendance sheet for {from} – {to}. Upload it in Budget › Attendance & people.</div></section>;
+  if (M.none) return <section className={card}>{head}<div className="p-2 text-fs-13 text-slate-500">No attendance sheet for {from === to ? dmyFull(from) : `${dmyFull(from)} – ${dmyFull(to)}`}. Upload it in Budget › Attendance & people.</div></section>;
   const T = M.T; const maxDay = Math.max(target || 0, ...M.days.filter((d) => d.work).map((d) => (isOt ? d.otPct : d.absPct) || 0), 1);   // off days (all hours OT) stay off the scale
 
   const tiles = isOt ? [

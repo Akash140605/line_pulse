@@ -11,7 +11,8 @@ const f1 = (v, d = 2) => (v == null ? '—' : Number(v).toFixed(d));
 // 01-01-2027: the limit of a cycle = the Std CT of the Model master (it was a takt typed in this browser)
 export default function DistributionPage({ a, std, loading, error }) {
   const [sel, setSel] = useState('all');
-  if (!a) return <PageLoading loading={loading} error={error} />;
+  // 01-01-2027: an answer without its lists (a line server that answered empty) is "No data", not a page error
+  if (!a || !Array.isArray(a.models) || !a.overall?.histogram) return <PageLoading loading={loading} error={error} />;
 
   const o = a.overall;
   const models = a.models.filter((m) => m.n > 0);

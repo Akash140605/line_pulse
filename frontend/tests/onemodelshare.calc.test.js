@@ -48,3 +48,23 @@ describe('one share of the hour target: Plant Efficiency = HPR = SAWM KPI = Loss
     h10.models.forEach((m, i) => expect(Math.abs(v[i] - m.target) <= 1).toBe(true));
   });
 });
+
+// 01-01-2027 (check of every calculation): the models add up to the line also when an hour with pieces has no run time
+describe('the model table adds up to the line', () => {
+  const shift = { start: '09:00', end: '21:00', lunchStart: '13:00', lunchEnd: '13:30', breaks: [] };
+  const D = '2026-12-10';
+  const line = { line: '1', ok: true, name: 'Line 1', models: [{ mmId: 11, model: 'A' }, { mmId: 12, model: 'B' }],
+    dhm: [[D, 9, 11, 170, 3400, 170, 32400, 35999], [D, 10, 11, 60, 1200, 60, 36000, 39599], [D, 10, 12, 30, 700, 29, 36100, 39500], [D, 11, 12, 150, 3500, 150, 39600, 43199]] };
+  const targets = { 11: { cycle: 20 }, 12: { cycle: 24 } };
+  it('an hour whose whole time is written as idle: its pieces stay with their models', () => {
+    const R = oleRange({ lines: [line], settings: { 1: { targets, shift } }, entries: { [`${D}|1|10`]: { losses: [{ min: 60, reason: 'Power cut' }] } }, start: D, end: D, today: '2026-12-26', ids: ['1'] });
+    const T = R.days[0].byLine['1'].total, P = modelPerf(R, ['1']);
+    expect(R.days[0].byLine['1'].rows.find((r) => r.hour === 10).actualMin).toBe(0);
+    expect(T.qty).toBe(410);
+    expect(P.reduce((a, m) => a + m.qty, 0)).toBe(T.qty);
+    expect(P.reduce((a, m) => a + (m.target || 0), 0)).toBe(Math.round(T.planQty));
+    const A = P.find((m) => m.model === 'A');
+    expect(A.qty).toBe(230); expect(A.target).toBe(180);                 // its 60 pieces of the idle hour count, that hour gives no target
+    expect(A.act).toBeCloseTo((20 * 180) / 230, 6);                       // Actual CT = Std CT × Target ÷ Actual
+  });
+});

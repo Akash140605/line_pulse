@@ -700,12 +700,12 @@ function FormulaTab({ t, lines, settings, group = '', period = '', rtyTarget = 9
     ...(t.freeQty > 0 ? [['Performance', 'of which 08–09', 'Pieces made before 09:00 — no target of their own; counted in Actual Qty, Short / Excess and Performance', nf(t.freeQty)]] : []),
     ['Performance', 'Short / Excess', 'Actual Qty − Plan Target Qty', plan != null ? `${nf(inQtyOf(t))} − ${nf(plan)} = ${inQtyOf(t) - plan >= 0 ? '+' : ''}${nf(inQtyOf(t) - plan)}` : '—'],
     ['Performance', 'Std CT', 'Σ (Target Qty × Std CT of the Model master) ÷ Σ Target Qty', secText(stdCtOf(t))],
-    ['Performance', 'Actual CT', 'Run time ÷ Actual Qty (an hour with nothing made and no loss written left out)', secText(actCtOf(t))],
+    ['Performance', 'Actual CT', 'Run time of the hours that made qty ÷ Actual Qty (an hour in which nothing was made has no target, so its time is not in it)', secText(actCtOf(t))],
     ['Performance', 'Performance %', `Actual Qty (08–09 too) ÷ Plan Target Qty${C.pCap ? ' (shown at most 100 %)' : ''}`, plan ? `${nf(inQtyOf(t))} ÷ ${nf(plan)} = ${pc(inQtyOf(t) / plan)}${C.pCap && inQtyOf(t) > plan ? ' → 100.0%' : ''}` : '—'],
     ['Performance', 'Speed loss', 'Run time − std time of the qty (qty × Model master cycle)', t.speedMin != null ? hrs(t.speedMin) : '—'],
     ...(t.perfLossMin > 0 ? [['Performance', 'Model change', 'Minutes written as a model change (Loss entry) stay in the Run time — they lower Performance, not Availability', hm2(t.perfLossMin)]] : []),
     ['Quality', 'Rework [Passed + Dism.]', 'Rework written in Quality entry; Passed = Rework − Dismantled', `${nf(t.rework || 0)} [${nf(passed)} + ${nf(t.dismantle || 0)}]`],
-    ['Quality', 'Good Qty', C.qMode === 'rejRework' ? 'Actual Qty − Rework' : 'Actual Qty − Rejected', `${nf(t.qty)} − ${nf(t.qty - good)} = ${nf(good)}`],
+    ['Quality', 'Good Qty', C.qMode === 'rejRework' ? 'Actual Qty − Rework − Rejection (a dismantled piece is in the Rework)' : 'Actual Qty − Rejected', `${nf(t.qty)} − ${nf(t.qty - good)} = ${nf(good)}`],
     ['Quality', 'Quality %', 'Good Qty ÷ Actual Qty', t.qty ? `${nf(good)} ÷ ${nf(t.qty)} = ${pc(t.Q)}` : '—'],
     ['Quality', 'Stage FPY', '1 − defects found at the stage ÷ Actual Qty (HVIR, Leakage, Functional, Front Insp., Pre-Final, Final Insp.)', KPI_STAGES.map((n) => (t.stages || []).find((x) => String(x.name || '').toLowerCase() === n.toLowerCase())).map((x, i) => (x && x.fpy != null ? `${['HVIR', 'Leakage', 'Functional', 'Front Insp.', 'Pre-Final', 'Final Insp.'][i]} ${pc(x.fpy, 2)}` : null)).filter(Boolean)],
     ['Quality', 'RTY %', `Stage FPY × … × Stage FPY (all 6 stages); target ${rtyTarget} %`, pc(t.rty, 2)],
@@ -1084,7 +1084,7 @@ export default function OleOverviewPage({ onOpen = null, canOpen = [], formulasO
           </div>
           <FactorBanner name="Performance" value={T.P} />
           <div className="grid gap-3">
-            {(modelInP || perfRows.length > 0) && <QTable title="Performance Loss Reasons" rows={perfRows} cols={C.down} expand={expandOf('perfLoss')} empty="No performance loss written for this period." onAll={() => setWin({ kind: 'perfLoss' })} onRow={drill('perfLoss')} />}
+            {(modelInP || perfRows.length > 0) && <QTable title="Performance Loss Reasons" rows={perfRows} cols={C.down.map((c) => (c.k === 'value' ? { ...c, label: 'Time Lost' } : c))} expand={expandOf('perfLoss')} empty="No performance loss written for this period." onAll={() => setWin({ kind: 'perfLoss' })} onRow={drill('perfLoss')} />}
             <QTable title="Cycle Time vs Standard" rows={perf} cols={C.perf} empty="No model with a std cycle in this period." onAll={() => setWin({ kind: 'perf' })} onRow={(r) => setWin({ kind: 'model', row: r })} />
           </div>
           <FactorBanner name="Quality" value={T.Q} />

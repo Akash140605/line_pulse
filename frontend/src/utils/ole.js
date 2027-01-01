@@ -890,7 +890,10 @@ export function modelPerf(R, ids) {
     }
   }
   for (const d of R?.days || []) for (const l of ids) for (const r of d.byLine[l]?.rows || []) {
-    if (!(r.qty > 0) || (!(r.actualMin > 0) && !r.extra)) continue;   // 10-12-2026: an hour before 09:00 has no time, its pieces still count
+    // 10-12-2026: an hour before 09:00 has no time, its pieces still count
+    // 01-01-2027: so do the pieces of an hour inside the shift that has no run time (idle written for the whole hour, or today's pieces
+    // scanned while the lunch is still on): they are in the line's Actual Qty, so the models must add up to it
+    if (!(r.qty > 0)) continue;
     // 01-12-2026: the hour's run time shared by the std time of each model's pieces (as the model's hour-by-hour window, 27-11)
     // — by pieces only when a model of the hour has no std cycle; the top row and the hour-by-hour total now agree
     const all = (r.models || []).filter((y) => Number(y.quantity) > 0);

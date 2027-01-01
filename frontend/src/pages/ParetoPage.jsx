@@ -8,8 +8,9 @@ const hrLabel = (h) => `${String(h).padStart(2, '0')}-${String((h + 1) % 24).pad
 // 01-01-2027: time lost = as on Plant Efficiency — (Target − Actual Qty) × Std CT of the Model master (it was the scans' mean against a takt
 // typed in this browser). pe = Plant Efficiency of this line and period (utils/peCycle peView).
 export default function ParetoPage({ a, pe, loading, error, onPickModel }) {
-  if (!a) return <PageLoading loading={loading} error={error} />;
-  const R = a.rejection;
+  // 01-01-2027: an answer without its lists (a line server that answered empty) is "No data", not a page error
+  if (!a || !Array.isArray(a.models) || !a.overall) return <PageLoading loading={loading} error={error} />;
+  const R = { reasons: [], models: [], hourly: [], total: 0, rate: 0, ...(a.rejection || {}) };
   const models = a.models;
 
   const prod = pareto(models.map((m) => ({ id: m.mmId, name: m.model, value: m.qty })));

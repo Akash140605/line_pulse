@@ -28,7 +28,8 @@ export default function BackupBanner({ line }) {
   const [state, setState] = useState(getBackupState);
   useEffect(() => subscribeBackup(setState), []);
   const now = useServerNow(30000);
-  const rows = Object.entries(state).filter(([l]) => LINE_IDS.includes(l) && (line === 'all' || l === String(line)))   // only the lines of this login.sort(([a], [b]) => a.localeCompare(b));
+  const rows = Object.entries(state).filter(([l]) => LINE_IDS.includes(l) && (line === 'all' || l === String(line)))   // only the lines of this login
+    .sort(([a], [b]) => a.localeCompare(b));
   if (!rows.length) return <ClockWarning />;
   return (
     <>

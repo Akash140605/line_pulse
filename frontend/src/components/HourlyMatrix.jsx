@@ -5,6 +5,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { fmtDate, fmtSeconds } from '../api';
 import { mixTarget } from '../utils/targets';
 import { fillNoStd } from '../utils/hpr';
+import { fx } from '../utils/ole';
 import { savedUi } from '../hooks/useUiSettings';
 import { serverToday, serverNow } from '../utils/serverTime';
 import InfoTipBase from './InfoTip.jsx';
@@ -371,54 +372,6 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matrix, days, hours, minQty, disabledRows]);
 
-  // Column summary (bottom): for each date, averaged across whichever
-  // hours actually had output that day and passed the threshold/deselect check.
-  const dateStats = useMemo(() => {
-    const stats = {};
-    for (const date of days || []) {
-      let qtySum = 0;
-      let cycleSum = 0;
-      let cycleHours = 0;
-      for (const h of hours) {
-        const row = matrix[date]?.[h];
-        if (isCountable(row, h)) {
-          qtySum += row.quantity;
-          if (row.avgActualCycleSeconds != null) {
-            cycleSum += row.avgActualCycleSeconds;
-            cycleHours += 1;
-          }
-        }
-      }
-      stats[date] = {
-        totalQty: qtySum,
-        avgCycle: cycleHours ? cycleSum / cycleHours : null,
-      };
-    }
-    return stats;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matrix, days, hours, minQty, disabledRows]);
-
-  // Grand totals for the bottom-right / top-right corner cells.
-  const grandStats = useMemo(() => {
-    let qtySum = 0;
-    let cycleSum = 0;
-    let cycleCount = 0;
-    for (const date of days || []) {
-      for (const h of hours) {
-        const row = matrix[date]?.[h];
-        if (isCountable(row, h)) {
-          qtySum += row.quantity;
-          if (row.avgActualCycleSeconds != null) {
-            cycleSum += row.avgActualCycleSeconds;
-            cycleCount += 1;
-          }
-        }
-      }
-    }
-    return { totalQty: qtySum, avgCycle: cycleCount ? cycleSum / cycleCount : null };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matrix, days, hours, minQty, disabledRows]);
-
   if (!days || days.length === 0) {
     return null;
   }
@@ -466,7 +419,10 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
   const cellPlan = (spec, date) => {
     const r0 = cellPlan0(spec, date);
     const o = oleOf(date, spec.hour);
-    if (!o || !(o.shiftPlan > 0) || !['ok', 'noplan'].includes(r0.state)) return r0;
+    // 01-01-2027: an hour after the Shift close of the Morning entry that Plant Efficiency counts (a finished day closes at the line's
+    // last scan — Line 3 on 28-12 ran to 21:03) has its target here too; it was "outside shift", so the day's Target was 8 short
+    const late = r0.state === 'outside' && date !== today && (spec.from ?? spec.hour * 60) >= (sh.start ?? 0);
+    if (!o || !(o.shiftPlan > 0) || !(['ok', 'noplan'].includes(r0.state) || late)) return r0;
     return { ...r0, plan: Math.max(0, Math.round(o.runPlan)), state: 'ok', full: r0.full ?? r0.plan, runAdj: Math.round(o.runPlan) !== r0.plan };
   };
   const cellPlan0 = (spec, date) => {
@@ -502,13 +458,21 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
     for (const spec of rowSpec) {
       if (spec.kind === 'lunch' || disabledRows.has(spec.hour)) continue;
       const qty = qtyOf(spec, date) ?? 0; const { plan, share } = cellPlan(spec, date);
-      if (!plan || !(qty > 0)) continue;   // 14-12-2026: every hour with pieces counts against the plan, as the HPR (min qty: cycle averages only)
+      // 14-12-2026: every hour with pieces counts against the plan, as the HPR (min qty: cycle averages only)
+      // 01-01-2027: with the hours of Plant Efficiency, the hour counts when it has a piece at all — also one scanned in the lunch
+      const has = ole ? (Number(matrix[date]?.[spec.hour]?.quantity) || 0) > 0 : qty > 0;
+      if (!plan || !has) continue;
       q += tgtQ(qty, share); pl += plan;
     }
     return { q, pl };
   };
   const allPA = (days || []).reduce((acc, d) => { const x = dayPA(d); return { q: acc.q + x.q, pl: acc.pl + x.pl }; }, { q: 0, pl: 0 });
-  const pctTxt = (q, pl) => (pl > 0 ? `${Math.floor((q / pl) * 1000) / 10}%` : '—');
+  // 01-01-2027 (check of every calculation): Total qty = every piece of the hours ticked — also an hour under the min qty and the
+  // pieces before the shift — and Achieved = Total qty ÷ Target, written as the Performance of Plant Efficiency. Before, Total qty
+  // left the hours under 10 pieces out and Achieved the pieces before 09:00: 115.1 % here beside Performance 116.0 % (Line 1, 28-12).
+  const dayQty = (date) => hours.reduce((a, h) => a + (disabledRows.has(h) ? 0 : Number(matrix[date]?.[h]?.quantity) || 0), 0);
+  const allQty = (days || []).reduce((a, d) => a + dayQty(d), 0);
+  const pctTxt = (q, pl) => (pl > 0 ? `${fx(q / pl, 1)}%` : '—');
   const achColor = (q, pl) => (!(pl > 0) ? '#64748B' : q / pl >= 1 ? '#15803D' : '#B91C1C');
   const stacked = fit.row >= 40;   // a tall row: pieces over %, else side by side
   const tight = fit.row < 30;      // 23-11-2026: short rows — one-line hour names, smaller numbers
@@ -674,10 +638,10 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
           </tbody>
           <tfoot>
             {[
-              ['Total qty', 'Qty of the counted hours (hour ticked, not below the min qty)', (d) => nf0(dateStats[d]?.totalQty), nf0(grandStats.totalQty), () => '#0F172A'],
+              ['Total qty', 'Every piece of the hours ticked — the Actual Qty of Plant Efficiency', (d) => nf0(dayQty(d)), nf0(allQty), () => '#0F172A'],
               ...(hasPlan ? [
                 ['Target', 'Plan of the same hours for their run time (idle minutes out, as the Plant Efficiency card): each hour\'s model mix × its target cycle (the running hour: the minutes gone so far)', (d) => nf0(dayPA(d).pl), nf0(allPA.pl), () => '#0F172A'],
-                ['Achieved', 'Total qty ÷ target of the counted hours', (d) => { const x = dayPA(d); return pctTxt(x.q, x.pl); }, pctTxt(allPA.q, allPA.pl), (d) => (d ? achColor(dayPA(d).q, dayPA(d).pl) : achColor(allPA.q, allPA.pl))],
+                ['Achieved', 'Total qty ÷ Target — the Performance of Plant Efficiency (the pieces before 09:00 count too)', (d) => pctTxt(dayQty(d), dayPA(d).pl), pctTxt(allQty, allPA.pl), (d) => (d ? achColor(dayQty(d), dayPA(d).pl) : achColor(allQty, allPA.pl))],
               ] : []),
               // 16-12-2026 (plant: "cycle time hta do dono jgh se"): no Avg cycle row, no cycle under the hour's average
               // 12-12-2026 (plant: "har day ka last scan chahiye"): the time of each day's last scan; the last column: the latest of all
@@ -706,8 +670,8 @@ export default function HourlyMatrix({ days, matrix: matrixProp, loading: loadin
         const rowKV = (k, v, cls = '') => <div className="flex items-baseline justify-between border-b border-slate-100 py-1"><span className="text-fs-13 text-slate-600">{k}</span><span className={`font-mono text-fs-14 font-bold ${cls}`}>{v}</span></div>;
         return (
           <div className="fixed inset-0" style={{ zIndex: 400 }} role="dialog" aria-label="Loss reasons of the hour" data-testid="hm-loss-panel">
-            <button type="button" aria-label="Close" className="absolute inset-0 h-full w-full cursor-default bg-slate-900/20" onClick={() => setLossCell(null)} />
-            <aside className="absolute bottom-0 right-0 top-0 flex w-[380px] max-w-[92vw] flex-col overflow-y-auto bg-white shadow-2xl" style={{ borderLeft: '4px solid #DC2626' }}>
+            <button type="button" aria-label="Close" className="absolute inset-0 h-full w-full cursor-default" style={{ background: 'rgba(15,23,42,.2)' }} onClick={() => setLossCell(null)} />
+            <aside className="absolute bottom-0 right-0 top-0 flex max-w-[92vw] flex-col overflow-y-auto bg-white shadow-2xl" style={{ borderLeft: '4px solid #DC2626', width: 380 }}>
               <div className="flex items-start gap-2 border-b border-slate-200 px-4 py-3" style={{ background: '#1F3864', color: '#fff' }}>
                 <div className="min-w-0 flex-1">
                   <div className="text-fs-16 font-extrabold">Loss · {lossCell.label}</div>

@@ -6425,5 +6425,62 @@
     "t": "The total row, the units of the header and the chosen filter can be read again (they were white on white)"
    }
   ]
+ },
+ {
+  "id": "r725",
+  "at": "2027-01-01 09:45",
+  "rel": "r725",
+  "items": [
+   {
+    "k": "fix",
+    "a": "Actual vs Std CT (hourly)",
+    "t": "Total qty, Target and Achieved at the bottom are the Actual Qty, Target and Performance of Plant Efficiency: every piece counts (also an hour under the min qty and the pieces before 09:00), and an overtime hour after the Shift close has its target"
+   },
+   {
+    "k": "fix",
+    "a": "Reports: OLE — hour by hour",
+    "t": "Models, Qty, Planned stop, Idle time and Run time are filled again (they had come out empty since 08-12-2026)"
+   },
+   {
+    "k": "fix",
+    "a": "Reports: HPR",
+    "t": "Ach UPH is worked out on the exact hours (the cell still shows two decimals), so it is the UPH actual of the SAWM KPI report and the UPH page; the CSV's Gap and % Ach count the pieces before 09:00 as the Excel does"
+   },
+   {
+    "k": "fix",
+    "a": "Performance dashboard (model table)",
+    "t": "The models add up to the line's Actual Qty also when an hour has no run time (idle written for the whole hour, or pieces scanned while the lunch is still on)"
+   },
+   {
+    "k": "fix",
+    "a": "Pareto, Cycle time spread",
+    "t": "The page no longer stops with an error when the server's answer has no lists (a line with no data): it says No data"
+   },
+   {
+    "k": "fix",
+    "a": "Model analysis pages",
+    "t": "Std CT of a model the line's set does not have is taken from the Model master, as Plant Efficiency does"
+   },
+   {
+    "k": "fix",
+    "a": "Absenteeism, OT (attendance sheet)",
+    "t": "The note that no attendance sheet is there shows its dates as DD-MM-YYYY"
+   },
+   {
+    "k": "change",
+    "a": "Formulas",
+    "t": "Actual CT and Good Qty are worded exactly as they are worked out (an hour with nothing made has no target, so its time is not in the Actual CT; a dismantled piece is in the Rework)"
+   },
+   {
+    "k": "fix",
+    "a": "Loss entry (time lost by model)",
+    "t": "A model without a std cycle says “no std” in place of 0 min"
+   },
+   {
+    "k": "change",
+    "a": "Check of every calculation",
+    "t": "Every line-day, hour and model of December worked out a second time from the scans and entries, 17,900 made-up days, every page against the same number, and the HPR, SAWM KPI and OLE reports of a day against Plant Efficiency: all the same. Also checked with the clock in the new year"
+   }
+  ]
  }
 ]

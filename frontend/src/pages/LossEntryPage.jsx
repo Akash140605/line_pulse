@@ -751,7 +751,8 @@ function DayLostByModel({ L, date, nowMin, lastScanHour = null, DS }) {
       const t = modelTimeOfHour({ hour: r.hour, scans: scans[r.hour] || null, models: r.models, stops: r.e.stops, totalMin: r.totalMin, nowMin, shift: L.shift, endAtLastScan: r.hour === lastScanHour });
       for (const x of t.rows) {
         const o = m.get(x.model) || { model: x.model, qty: 0, runMin: 0, stdMin: 0, lostMin: 0, noStd: false, entered: 0 };
-        o.qty += x.qty; o.runMin += x.runMin; o.stdMin += x.stdMin || 0; o.lostMin += x.lostMin == null ? 0 : Math.round(x.lostMin);   // whole minutes per hour, as the form if (x.stdMin == null) o.noStd = true;
+        o.qty += x.qty; o.runMin += x.runMin; o.stdMin += x.stdMin || 0; o.lostMin += x.lostMin == null ? 0 : Math.round(x.lostMin);   // whole minutes per hour, as the form
+        if (x.stdMin == null) o.noStd = true;   // 01-01-2027: this had slipped into the note above, so a model without a std showed "0 min" in place of "no std"
         m.set(x.model, o);
       }
       for (const x of r.e.losses) { const o = m.get(x.model); if (o) o.entered += x.min; }

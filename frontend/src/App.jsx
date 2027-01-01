@@ -568,7 +568,9 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
   // 01-01-2027 (plant: "Model master jo hamne liya tha wahi use ho std cycle me"): ONE standard on every one-line page — the Std CT of the
   // Model master (the targets in force of the line; utils/stdRef). The takt / standard typed in each browser is gone.
   const stdKey = JSON.stringify(Object.entries(ls.targets || {}).map(([k, v]) => [k, v?.cycle || 0]));
-  const stdAll = useMemo(() => stdRef(ls.targets, [...(d.modelData?.models || []), ...(d.modelData?.lowVolumeModels || [])]), [stdKey, d.modelData]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a model the line's set misses (its model list came late) takes the master's cycle straight away, as Plant Efficiency does
+  const stdTg = useMemo(() => withMasterFallback(ls.targets, String(line), d.models || []), [stdKey, line, d.models]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stdAll = useMemo(() => stdRef(stdTg, [...(d.modelData?.models || []), ...(d.modelData?.lowVolumeModels || [])]), [stdTg, d.modelData]);
   const stds = stdAll.models;
   const pick = (id) => d.changeModel(id);
   const doExport = () => exportWorkbook({

@@ -227,7 +227,9 @@ function hprSheet(day, { rate, otX, otFrom, name }) {
     // 10-12-2026 (plant: "UPH bhi actual first scan aur last scan ke base pe ho"): the hours from the first scan to the last
     // scan (the OLE planned window, lunch and tea out) — a line that started at 09:20 is not given 09:00–09:20
     const workedSec = ln.hours.filter((h) => !h.extra).reduce((t, h) => t + (Number(h.spanSec ?? h.workSec) || 0), 0);
-    const hrs = r2(workedSec > 0 ? workedSec / 3600 : workMinOf(ln.shift) / 60);
+    // 01-01-2027 (check of every calculation): the hours are kept exact — the cell still shows two decimals. Rounded to 9.67 h first,
+    // Ach UPH came out 196.6 here beside 196.7 in the SAWM KPI report and on the UPH page (Line 2, 30-12: 1,901 pcs in 580 min)
+    const hrs = workedSec > 0 ? workedSec / 3600 : workMinOf(ln.shift) / 60;
     b.mpv = mp; b.hrs = hrs;
     put(b.m, 1, { v: 'TTL MP', s: 'hprLabel' });
     put(b.m, 2, mp != null ? { v: mp, s: 'hprIntB' } : { v: '', s: 'hprInput' });

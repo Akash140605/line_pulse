@@ -329,7 +329,7 @@ export default function ModelsPage({ a, std, pe, loading, error, onPickModel, me
         <Stat label="Health vs line" value={<span><span className="text-sky-600">{counts.ok}</span> · <span className="text-slate-600">{counts.watch}</span> · <span className="text-red-600">{counts.behind}</span></span>} sub="healthy · watch · attention" bar="bg-sky-500" />
         {totals.kgCoverage >= 95
           ? <Stat label="Weight shipped" value={`${(totals.totalKg / 1000).toFixed(1)} t`} sub={`weight known for ${totals.kgCoverage.toFixed(0)}% of qty`} bar="bg-slate-500" />
-          : <Stat label="Weight shipped" value={totals.totalKg ? `≥ ${(totals.totalKg / 1000).toFixed(1)} t` : '—'} sub={<span className="text-slate-700">only {totals.kgCoverage.toFixed(0)}% of qty have a weight — add the missing ones in Standard cycle time</span>} bar="bg-slate-500" />}
+          : <Stat label="Weight shipped" value={totals.totalKg ? `≥ ${(totals.totalKg / 1000).toFixed(1)} t` : '—'} sub={totals.qty > 0 ? <span className="text-slate-700">only {totals.kgCoverage.toFixed(0)}% of qty have a weight — add the missing ones in Standard cycle time</span> : 'nothing made in this period'} bar="bg-slate-500" />}
       </div>
 
       {/* 15-12-2026 (plant: "table bhi aaye — line, company, model, qty"): every model of the period in one plain table */}

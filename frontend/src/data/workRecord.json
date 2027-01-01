@@ -6482,5 +6482,17 @@
     "t": "Every line-day, hour and model of December worked out a second time from the scans and entries, 17,900 made-up days, every page against the same number, and the HPR, SAWM KPI and OLE reports of a day against Plant Efficiency: all the same. Also checked with the clock in the new year"
    }
   ]
+ },
+ {
+  "id": "r726",
+  "at": "2027-01-01 13:50",
+  "rel": "r726",
+  "items": [
+   {
+    "k": "new",
+    "a": "First hour production",
+    "t": "An hour with a loss written (Loss entry) carries a red corner — on the calendar box and on its target in the table, with the loss minutes beside it. A click opens the reasons with their departments and how the target was worked out: target of the full hour, cut for the idle time, target for the run time, made, short by. A model change is shown as a performance loss (it does not cut the target)"
+   }
+  ]
  }
 ]

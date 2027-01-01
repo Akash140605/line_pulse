@@ -21,10 +21,10 @@ const A = {
   modelDay: { 1: { '2026-10-01': 400, '2026-10-02': 300 }, 2: { '2026-10-01': 150 }, 3: { '2026-10-02': 100 }, 4: { '2026-10-01': 50 } },
   rejection: { models: [{ mmId: 3, qty: 3, rate: 2.91 }] },
 };
-const takt = { taktSec: 32, models: { 3: 36 } };
+const std = { models: { 1: 32, 2: 32, 3: 36 }, line: 32 };   // 01-01-2027: the Std CT of the Model master
 
 describe('buildModelRows — P-Q numbers', () => {
-  const { rows, totals } = buildModelRows(A, takt, [{ mmId: 1, companyTitle: 'SAMSUNG' }]);
+  const { rows, totals } = buildModelRows(A, std, [{ mmId: 1, companyTitle: 'SAMSUNG' }]);
 
   it('sorts by qty, ranks, shares sum to 100 and the last cumulative is 100', () => {
     expect(rows.map((r) => r.model)).toEqual(['A', 'B', 'C', 'D']);
@@ -48,13 +48,21 @@ describe('buildModelRows — P-Q numbers', () => {
     expect(rows[1].company).toBe('');
     expect(rows[1].trend).toEqual([150, 0]);
   });
-  it('takt per model wins over line takt; vs takt in %', () => {
-    expect(rows[0].takt).toBe(32);
-    expect(rows[0].vsTakt).toBeCloseTo((30 / 32 - 1) * 100, 6);
-    expect(rows[2].takt).toBe(36);
-    expect(rows[2].vsTakt).toBeCloseTo((40 / 36 - 1) * 100, 6);
+  it('each model against its own Std CT, in %; none in the master = not compared', () => {
+    expect(rows[0].stdCt).toBe(32);
+    expect(rows[0].vsStd).toBeCloseTo((30 / 32 - 1) * 100, 6);
+    expect(rows[2].stdCt).toBe(36);
+    expect(rows[2].vsStd).toBeCloseTo((40 / 36 - 1) * 100, 6);
+    expect([rows[3].stdCt, rows[3].vsStd]).toEqual([null, null]);
   });
-  it('health: CV > 30 or vs takt > 10 % = attention; no cycles = idle', () => {
+  it('with the Actual CT of Plant Efficiency: it is compared, the scans\' mean stays beside it', () => {
+    const { rows: r } = buildModelRows(A, std, [], {}, (m) => ({ 1: 33.6, 2: null }[m.mmId] ?? null));
+    expect([r[0].act, r[0].mean]).toEqual([33.6, 30]);
+    expect(r[0].vsStd).toBeCloseTo(5, 6);
+    expect(r[0].explain).toContain('5.0% slower than its Std CT 32.00 s');
+    expect([r[1].act, r[1].vsStd]).toEqual([null, null]);   // too few qty / not read: no cycle, never the scans' mean in its place
+  });
+  it('health: CV > 30 or vs Std CT > 10 % = attention; no cycles = idle', () => {
     expect(rows[0].health).toBe('ok');
     expect(rows[1].health).toBe('watch'); // 33 / 32 = +3 %
     expect(rows[2].health).toBe('behind'); // CV 35 %
@@ -70,29 +78,30 @@ describe('buildModelRows — P-Q numbers', () => {
     expect(totals.activeDays).toBe(2);
     expect(totals.perDay).toBeCloseTo(500, 6);
   });
-  it('explanation mentions class, share, days, cycle and takt', () => {
+  it('explanation mentions class, share, days, cycle and Std CT', () => {
     expect(rows[0].explain).toContain('A-class');
     expect(rows[0].explain).toContain('70.0%');
     expect(rows[0].explain).toContain('2 of 2 days');
-    expect(rows[0].explain).toContain('faster than takt');
-    expect(rows[2].explain).toContain('slower than takt');
+    expect(rows[0].explain).toContain('faster than its Std CT 32.00 s');
+    expect(rows[2].explain).toContain('slower than its Std CT 36.00 s');
     expect(rows[2].explain).toContain('rejected');
     expect(rows[3].explain).toContain('No valid cycle');
+    expect(rows[3].explain).toContain('No cycle time in the Model master');
     expect(rows[3].explain).toContain('Low volume');
   });
   it('without overall figures the avg cycle is the n-weighted mean of the models', () => {
-    const { totals: t } = buildModelRows({ ...A, overall: undefined }, takt);
+    const { totals: t } = buildModelRows({ ...A, overall: undefined }, std);
     expect(t.avgCycle).toBeCloseTo((690 * 30 + 148 * 33 + 99 * 40) / (690 + 148 + 99), 6);
   });
   it('empty payload is safe', () => {
-    expect(buildModelRows(null, takt).rows).toEqual([]);
-    const e = buildModelRows({ models: [], daily: [], overall: {} }, takt);
+    expect(buildModelRows(null, std).rows).toEqual([]);
+    const e = buildModelRows({ models: [], daily: [], overall: {} }, std);
     expect(e.totals.qty).toBe(0);
   });
 });
 
 describe('dailyByModel — stacked production', () => {
-  const { rows } = buildModelRows(A, takt);
+  const { rows } = buildModelRows(A, std);
   it('top models + others add up to the day total', () => {
     const d = dailyByModel(A, rows, 2);
     for (const day of d) expect(day.m1 + day.m2 + day.others).toBe(day.total);
@@ -102,16 +111,16 @@ describe('dailyByModel — stacked production', () => {
 });
 
 describe('real fixture', () => {
-  const { rows, totals } = buildModelRows(analytics, { taktSec: 0, models: {} }, modelsMeta);
+  const { rows, totals } = buildModelRows(analytics, { models: {} }, modelsMeta);
   it('qty total equals the sum of the models and every model has an explanation', () => {
     expect(totals.qty).toBe(sum(analytics.models.map((m) => m.qty)));
     expect(rows.every((r) => r.explain.length > 20)).toBe(true);
-    expect(rows.every((r) => r.takt == null && r.vsTakt == null)).toBe(true);
+    expect(rows.every((r) => r.stdCt == null && r.vsStd == null)).toBe(true);
   });
 });
 
 describe('export', () => {
-  const { rows, totals } = buildModelRows(A, takt);
+  const { rows, totals } = buildModelRows(A, std);
   const meta = { lineLabel: 'Line 2', start: A.startDate, end: A.endDate, generatedAt: new Date(2026, 9, 24, 9, 5) };
   it('column getters work for every row', () => {
     for (const r of rows) for (const [, , get] of MODEL_COLUMNS) expect(() => get(r)).not.toThrow();
@@ -156,8 +165,8 @@ describe('health relative to the line (real Line 2 numbers)', () => {
       { mmId: 420, qty: 190, rate: 22.84 }, { mmId: 739, qty: 33, rate: 8.17 }, { mmId: 620, qty: 4, rate: 57.14 },
     ] },
   };
-  const noTakt = { taktSec: 0, models: {} };
-  const { rows, totals } = buildModelRows(real, noTakt);
+  const noStd = { models: {} };
+  const { rows, totals } = buildModelRows(real, noStd);
   const by = Object.fromEntries(rows.map((r) => [r.model, r]));
 
   it('line references come from the period', () => {

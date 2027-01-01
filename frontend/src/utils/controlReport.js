@@ -7,9 +7,6 @@ import { lidType, LID, LID_SOURCE } from './lid';
 import { buildXlsx, downloadXlsx, colName, zebra } from './xlsxWriter';
 import { dmy, dmyTime } from './stdReport';
 import { weightInfo } from '../config/modelWeights';
-/** Target cycle = achieved (Method A) second + this allowance, the same rule as Target methods A/B/C. */
-const TARGET_ADD = 3;
-
 /** Where a weight came from — same words as the Standard cycle time page. */
 export const KG_FROM = { manual: 'manual', name: 'list', user: 'confirmed', code: 'from code', series: 'series' };
 
@@ -20,7 +17,7 @@ const r1 = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Math.round(
 const r2 = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 100) / 100);
 
 /**
- * overview = [{ a, u, cap, removed }] as built by ControlChartsPage; lidMap = { lidKey: type } chosen on the page;
+ * overview = [{ a, u, cap, removed }] as built by ControlChartsPage (u = { v } the Std CT of the Model master, 01-01-2027); lidMap = { lidKey: type } chosen on the page;
  * kgMap = { mmId: kg } entered on the Standard cycle time page (wins over the master list).
  */
 export function summaryRows(overview, lidMap = {}, line = '', kgMap = {}) {
@@ -37,9 +34,9 @@ export function summaryRows(overview, lidMap = {}, line = '', kgMap = {}) {
       scans: a.scans, valid: a.vals.length, aboveMax: a.aboveMax, removed,
       mean: a.mu, median: a.med, sd: a.sd, cv: a.mu && a.sd != null ? (a.sd / a.mu) * 100 : null,
       achieved: ach ? ach.sec : null, achievedCount: ach ? ach.count : null, achievedShare: ach ? ach.share : null,
-      achievedUpTo: ach ? ach.upTo : null, achievedUpToShare: ach ? ach.upToShare : null, achievedTarget: ach && ach.sec > 0 ? ach.sec + TARGET_ADD : null, achievedPph: ach && ach.sec > 0 ? 3600 / (ach.sec + TARGET_ADD) : null,
+      achievedUpTo: ach ? ach.upTo : null, achievedUpToShare: ach ? ach.upToShare : null,
       winLo: a.win?.lo, winHi: a.win?.hi,
-      limit: u ? u.v : null, limitSrc: u ? u.src : null, cpk: cap?.cpk ?? null, within: cap?.within ?? null, signals: a.chart ? a.chart.signals : null,
+      std: u ? u.v : null, stdPph: u && u.v > 0 ? 3600 / u.v : null, cpk: cap?.cpk ?? null, within: cap?.within ?? null, signals: a.chart ? a.chart.signals : null,
     };
   });
 }
@@ -65,24 +62,22 @@ export const SUMMARY_COLUMNS = [
   ['Qty at achieved second', 9, (r) => r.achievedCount, 'int'],
   ['Qty ≤ achieved', 9, (r) => r.achievedUpTo, 'int'],
   ['Share ≤ achieved (%)', 10, (r) => r1(r.achievedUpToShare), 'dec1'],
-  ['Target cycle = achieved + 3 s (s)', 11, (r) => r.achievedTarget, 'intA'],
-  ['Target (qty/hr)', 9, (r) => r1(r.achievedPph), 'dec1'],
+  ['Std CT (s)', 9, (r) => r2(r.std), 'dec2'],
+  ['Std qty/hr', 9, (r) => (r.stdPph != null ? Math.round(r.stdPph) : null), 'int'],
   ['Mean (s)', 8, (r) => r1(r.mean), 'valueA'],
   ['Median (s)', 8, (r) => r1(r.median), 'dec1'],
   ['Std dev (s)', 8, (r) => r1(r.sd), 'dec1'],
   ['CV (%)', 7, (r) => r1(r.cv), 'dec1'],
   ['Valid window (s)', 11, (r) => `${r1(r.winLo) ?? '—'} – ${Number.isFinite(r.winHi) ? r1(r.winHi) : '∞'}`, 'center'],
-  ['Limit (s)', 8, (r) => r1(r.limit), 'dec1'],
-  ['Limit from', 9, (r) => r.limitSrc || '—', 'center'],
-  ['Cpk', 7, (r) => r2(r.cpk), 'dec1'],
-  ['Within limit (%)', 9, (r) => r1(r.within), 'dec1'],
+  ['Cpk', 7, (r) => r2(r.cpk), 'dec2'],
+  ['Within Std CT (%)', 9, (r) => r1(r.within), 'dec1'],
   ['Signals', 7, (r) => r.signals, 'int'],
 ];
 
 const NOTES = [
-  'Achieved cycle = the whole second with the most valid cycles (tallest bar of the model\'s 1-second histogram; second s holds gaps above s−1 up to s). Qty at achieved second = valid cycles in that second. Qty / share ≤ achieved = all valid cycles at the achieved second or faster. Target cycle = achieved + 3 s (same as Method A + 3 s); target qty/hr = 3600 ÷ target cycle.',
+  'Achieved cycle = the whole second with the most valid cycles (tallest bar of the model\'s 1-second histogram; second s holds gaps above s−1 up to s). Qty at achieved second = valid cycles in that second. Qty / share ≤ achieved = all valid cycles at the achieved second or faster.',
   'Lid: from the master-list item name (FULL GLASS, HALF GLASS, FGL, HGL, (GL) …), otherwise from the model name (FG = full, HG = half, GL / TG = glass), or set on the page. "No glass" = the master-list item names no glass.',
-  'Mean / median / std dev / CV use valid cycles only (inside the valid window). Cpk = (limit − mean) ÷ 3σ. Limit = manual standard, otherwise takt.',
+  'Mean / median / std dev / CV use valid cycles only (inside the valid window). Std CT = the cycle time of the Model master; Std qty/hr = 3600 ÷ Std CT. Cpk = (Std CT − mean) ÷ 3σ.',
 ];
 
 export function summaryWorkbook(rows, meta) {

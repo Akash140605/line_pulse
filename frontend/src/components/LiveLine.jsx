@@ -992,7 +992,7 @@ export function HourBars({ hours, nowHour, hourModels, lunch = null, targetPph =
           return createPortal(
             <>
             <div className="fixed inset-0 z-[80]" onClick={() => setSel(null)} aria-hidden data-testid="hour-pop-backdrop" />
-            <div className="fixed z-[81] flex flex-col rounded-xl border border-sky-400/40 bg-blue-950/95 p-2.5 shadow-2xl backdrop-blur" style={{ left, top, width: pw, maxHeight: ph }} data-testid="hour-pop" onKeyDown={(e) => e.key === 'Escape' && setSel(null)}>
+            <div className="fixed flex flex-col rounded-xl border border-sky-400/40 bg-blue-950/95 p-2.5 shadow-2xl backdrop-blur" style={{ left, top, width: pw, maxHeight: ph, zIndex: 81 }} data-testid="hour-pop" onKeyDown={(e) => e.key === 'Escape' && setSel(null)}>
               <div className="mb-1.5 flex shrink-0 items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="text-fs-14 font-extrabold text-white">{lbl}</div>

@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import MesDrawer from './MesDrawer';
 import { X, Search, Target, Clock, Utensils } from 'lucide-react';
 import { cycleOfPph, pphOf, targetOf } from '../utils/targets';
+import { withMasterFallback } from '../utils/targetMethods';
+import { ct1 } from '../utils/ct';
 import { fmtMin, segments, shiftText, toMin } from '../utils/shift';
 
 const inp = 'h-9 w-full rounded-lg border border-slate-400 bg-white px-2 text-fs-16 font-bold font-mono text-slate-950 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200';
@@ -52,6 +54,57 @@ function ShiftForm({ shift, onSave, saving }) {
         <button type="button" onClick={save} disabled={!!problem || saving} className="rounded-lg bg-blue-700 px-4 py-2 text-fs-14 font-extrabold text-white hover:bg-blue-800 disabled:opacity-40">{saving ? 'Saving…' : 'Save shift'}</button>
         <button type="button" onClick={() => setS({ ...s, start: '09:00', end: '21:00', lunchStart: '13:00', lunchEnd: '13:30' })} className="rounded-lg border border-slate-400 px-3 py-2 text-fs-14 font-bold hover:bg-slate-50">09:00–21:00, lunch 13:00–13:30</button>
         {msg && <span role="status" className={msg.startsWith('Not') ? 'text-red-700' : 'text-sky-700'}>{msg}</span>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 01-01-2027 (plant: "Model master jo hamne liya tha wahi use ho std cycle me"): a line on Method D counts with the Model master —
+ * the list shows its Std CT and target, nothing can be typed here (a typed target never counted on such a line).
+ */
+function MasterTargets({ line, models, todayIds, targets, focus }) {
+  const [q, setQ] = useState(focus?.model || '');
+  const [only, setOnly] = useState(focus ? 'all' : (todayIds.size ? 'today' : 'all'));
+  const tg = useMemo(() => withMasterFallback(targets, String(line), models), [targets, line, models]);
+  const no = models.filter((m) => !targetOf(tg, m.mmId));
+  const rows = (only === 'missing' ? no : only === 'today' ? models.filter((m) => todayIds.has(String(m.mmId))) : models)
+    .filter((m) => !q || `${m.model} ${m.modelCode || ''} ${m.companyTitle || ''}`.toLowerCase().includes(q.toLowerCase()))
+    .slice().sort((a, b) => (todayIds.has(String(b.mmId)) - todayIds.has(String(a.mmId))) || String(a.companyTitle || '').localeCompare(String(b.companyTitle || '')) || a.model.localeCompare(b.model));
+  return (
+    <div className="space-y-3" data-testid="master-targets">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5 rounded-lg border border-slate-400 px-2 flex-1 min-w-[12rem]">
+          <Search size={15} className="text-slate-600" aria-hidden />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search model / company" className="w-full py-2 text-fs-14 font-semibold outline-none" aria-label="Search model" />
+        </div>
+        <div className="inline-flex rounded-lg border border-slate-400 overflow-hidden text-fs-13 font-bold" role="group" aria-label="Which models">
+          {[['today', `Run today (${todayIds.size})`], ['missing', `Not in the master (${no.length})`], ['all', `All (${models.length})`]].map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(k)} className={`px-2.5 py-1.5 ${only === k ? 'bg-blue-800 text-white' : 'bg-white text-slate-800 hover:bg-slate-100'}`}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-fs-13 font-semibold text-slate-800">The Std CT comes from the <b>Model master</b>. To change one: Setup → Masters → Model master — every page follows at once.</div>
+      <div className="border border-slate-300 rounded-lg max-h-[46dvh] overflow-auto">
+        <table className="w-full text-fs-13">
+          <thead className="sticky top-0 bg-slate-100 z-10"><tr className="text-left text-slate-800 uppercase tracking-wide border-b-2 border-slate-300">
+            {['Company', 'Model', 'Std CT (Model master)', 'Target qty / hr'].map((h) => <th key={h} className="px-2 py-2 font-extrabold whitespace-nowrap">{h}</th>)}
+          </tr></thead>
+          <tbody>
+            {rows.map((m) => {
+              const id = String(m.mmId), c = targetOf(tg, id);
+              return (
+                <tr key={id} className={`border-b border-slate-200 ${focus && String(focus.mmId) === id ? 'bg-slate-50' : ''}`}>
+                  <td className="px-2 py-1.5 font-bold text-slate-900 whitespace-nowrap">{m.companyTitle || '—'}</td>
+                  <td className="px-2 py-1.5 font-mono font-extrabold text-slate-950 whitespace-nowrap">{m.model}{m.modelCode ? <span className="font-normal text-slate-700"> ({m.modelCode})</span> : null}{todayIds.has(id) && <span className="ml-1 rounded bg-sky-100 px-1 text-fs-11 font-sans font-extrabold text-sky-800">today</span>}</td>
+                  <td className="px-2 py-1.5 font-mono font-extrabold text-slate-950">{c ? `${ct1(c)} s` : <span className="font-sans font-semibold text-red-700">not in the master</span>}</td>
+                  <td className="px-2 py-1.5 font-mono text-slate-900">{c ? Math.round(pphOf(c)) : '—'}</td>
+                </tr>
+              );
+            })}
+            {!rows.length && <tr><td colSpan={4} className="px-3 py-6 text-center text-fs-14 font-semibold text-slate-700">No models match.</td></tr>}
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -153,7 +206,9 @@ export default function TargetsEditor({ line, tab: tab0 = 'targets', models, avg
         </div>
         <div className="p-4">
           {settings.error && <div className="mb-2 rounded-lg border border-slate-400 bg-slate-50 px-3 py-2 text-fs-13 font-bold text-slate-900">The server could not be reached ({settings.error}). Showing the last known values; saving needs the server.</div>}
-          {tab === 'targets'
+          {tab === 'targets' && settings.methodD
+            ? <MasterTargets line={line} models={models} todayIds={todayIds} targets={settings.targets} focus={focus} />
+            : tab === 'targets'
             ? <TargetsForm models={models} avgCycle={avgCycle} todayIds={todayIds} targets={settings.targets} focus={focus} onSave={settings.saveTargets} saving={settings.saving} />
             : <ShiftForm shift={settings.shift} onSave={settings.saveShift} saving={settings.saving} />}
         </div>

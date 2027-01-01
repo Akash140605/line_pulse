@@ -8,7 +8,7 @@ import { perfDash } from '../src/utils/factorDash.js';
 
 /**
  * 26-12-2026 (plant: "cycle time sab jagah same ho — Plant Efficiency wala"): ONE actual cycle time of a model on a line.
- * Master CT vs Actual CT, KPI 8 and Cycle time vs takt show the number of Plant Efficiency (modelPerf), not the mean of
+ * Master CT vs Actual CT, KPI 8 and Actual vs Std CT (hourly) show the number of Plant Efficiency (modelPerf), not the mean of
  * the scan gaps any more.
  */
 const shift = { start: '09:00', end: '11:00', lunchStart: null, lunchEnd: null, breaks: [] };
@@ -49,7 +49,7 @@ describe('the actual cycle of Plant Efficiency, found for a line × model', () =
 
 describe('Master CT vs Actual CT shows the Plant Efficiency cycle', () => {
   const find = peCycles(R, ['1']);
-  const rows = buildCtRows({ lines: [L], plans: {}, availSec: 7200, masterOn, today: '2026-12-26', pe: find });
+  const rows = buildCtRows({ lines: [L], plans: {}, masterOn, today: '2026-12-26', pe: find });
   const a = rows.find((x) => x.model === 'A'), b = rows.find((x) => x.model === 'B');
   it('Actual CT of the row = Plant Efficiency (not the mean of the scan gaps, 20.71 s here)', () => {
     expect(a.actual).toBe(20.57); expect(a.masterUsed).toBe(20);
@@ -62,14 +62,14 @@ describe('Master CT vs Actual CT shows the Plant Efficiency cycle', () => {
   });
   it('the master CT changed in the period: each part has the Plant Efficiency cycle of its own days', () => {
     const rev = (m, d) => (m.model === 'A' ? { cycle: d < '2026-12-24' ? 22 : 20, hist: [{ rev: null, from: '', cycle: 22 }, { rev: 2, from: '2026-12-24', cycle: 20 }] } : null);
-    const r = buildCtRows({ lines: [L], plans: {}, availSec: 7200, masterOn: rev, today: '2026-12-26', pe: find }).find((x) => x.model === 'A');
+    const r = buildCtRows({ lines: [L], plans: {}, masterOn: rev, today: '2026-12-26', pe: find }).find((x) => x.model === 'A');
     expect(r.revChanged).toBe(true);
     expect(r.segments.map((s) => [s.cycle, s.from, s.to, s.qty, s.actual])).toEqual([[22, '2026-12-23', '2026-12-23', 200, 18], [20, '2026-12-24', '2026-12-24', 150, 24]]);
     expect(r.actual).toBe(20.57);
   });
   it('totals follow; without the Plant Efficiency rows the scans\' own mean is worked out as before', () => {
     expect(ctTotals(rows).gap).toBeCloseTo(20.57 / 20 - 1, 6);
-    const old = buildCtRows({ lines: [L], plans: {}, availSec: 7200, masterOn, today: '2026-12-26' }).find((x) => x.model === 'A');
+    const old = buildCtRows({ lines: [L], plans: {}, masterOn, today: '2026-12-26' }).find((x) => x.model === 'A');
     expect(old.actual).toBe(20.7);                                // (3800 + 3450) ÷ 350
   });
 });
@@ -91,9 +91,9 @@ describe('KPI 8 (CT: Master vs Actual) shows the Plant Efficiency cycle', () => 
   });
 });
 
-describe('Cycle time vs takt (one line): the model table shows the Plant Efficiency cycle when the page has read it', () => {
+describe('Actual vs Std CT (one line): the model table shows the Plant Efficiency cycle when the page has read it', () => {
   const summary = { hours: [{ hour: 9, quantity: 150 }] };
-  const base = { summary, rejection: null, settings: { taktSec: 20, startHour: 9, endHour: 11, lunchHour: 13, models: {} }, focusDate: '2026-12-24', now: new Date('2026-12-25T10:00:00') };
+  const base = { summary, rejection: null, settings: { stdSec: 20, startHour: 9, endHour: 11, lunchHour: 13, models: { 1: 20 } }, focusDate: '2026-12-24', now: new Date('2026-12-25T10:00:00') };
   const m = { mmId: 1, model: 'A', modelCode: 'A1', quantity: 350, avgActualCycleSeconds: 16.6, minActualCycleSeconds: 7, maxActualCycleSeconds: 45 };
   it('peCycle given: it is the cycle (ratio and lost time follow); the scans\' mean stays as scanAvg', () => {
     const r = computeAnalysis({ ...base, models: [{ ...m, peCycle: 20.571 }] }).modelRows[0];

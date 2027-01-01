@@ -8,7 +8,7 @@ const mk = (id, model, vals, extra = {}) => ({
     scans: vals.length + 3, vals, aboveMax: 2, below: 1, above: 0, over: 0, allGaps: vals.concat([500, 0.5, 900]),
     mu: vals.reduce((s, v) => s + v, 0) / vals.length, sd: 2.5, med: 15, win: { lo: 1, hi: 60 }, chart: { signals: 1 },
   },
-  u: { v: 16, src: 'Takt' }, cap: { cpk: 0.8, within: 70 }, removed: 4.2, ...extra,
+  u: { v: 16, src: 'Std CT' }, cap: { cpk: 0.8, within: 70 }, removed: 4.2, ...extra,
 });
 const overview = [
   mk(1, 'AKSA-85DRTG', [14.2, 14.9, 15, 15.1, 13]),
@@ -31,7 +31,7 @@ describe('summaryRows', () => {
     expect(rows[2]).toMatchObject({ lid: 'half', lidSource: 'manual' });
   });
   it('carries the numbers shown on screen', () => {
-    expect(rows[0]).toMatchObject({ scans: 8, valid: 5, aboveMax: 2, removed: 4.2, cpk: 0.8, within: 70, signals: 1, limit: 16, limitSrc: 'Takt' });
+    expect(rows[0]).toMatchObject({ scans: 8, valid: 5, aboveMax: 2, removed: 4.2, cpk: 0.8, within: 70, signals: 1, std: 16, stdPph: 225 });
     expect(rows[0].cv).toBeCloseTo((2.5 / rows[0].mean) * 100, 6);
   });
   it('lid key is per line (the same MMId means different models on different lines)', () => {
@@ -55,6 +55,8 @@ describe('Excel workbook', () => {
     expect(text).toContain('● Full glass');
     expect(text).toContain('◐ Half glass');
     expect(text).toContain('Achieved cycle (s)');
+    expect(text).toContain('Std CT (s)');
+    expect(text).not.toMatch(/achieved \+ 3 s|takt/i);   // 01-01-2027: the standard is the Model master's
     const head = flat.findIndex((r) => r[0] === '#');
     expect(head).toBeGreaterThan(0);
     expect(flat[head + 1][1]).toBe('AKSA-85DRTG');

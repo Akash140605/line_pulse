@@ -11,7 +11,8 @@
  *                   model and day (18.5 s against 17.39 s); it is still what is worked out when no pe is given.
  *   master cycle  = the Model master cycle IN FORCE ON EACH DAY (a revision counts from its date — the days before keep the
  *                   old cycle), weighted by the pieces of each day; split into segments, one per master cycle / revision
- *   takt          = available time of the day ÷ the day's planned qty of the line (Assembly plan), weighted by the pieces
+ *   takt          = the master cycle (01-01-2027, plant: "takt bhi master wala hi CT hai"; it was the available time of the
+ *                   day ÷ the day's planned qty of the line)
  * Pure functions (tests/taktcycle.calc.test.js).
  */
 
@@ -26,13 +27,6 @@ export function revOn(row, day) {
   let h = null;
   for (const x of row?.hist || []) if (!x.from || x.from <= day) h = x;
   return h ? { rev: h.rev ?? null, from: h.from || '' } : null;
-}
-
-/** planned qty of a line on a day (Assembly plan rows {line, model, code, plan}) */
-export function linePlan(planRows, line) {
-  let s = 0;
-  for (const r of planRows || []) if (String(r.line) === String(line)) s += Number(r.plan) || 0;
-  return s;
 }
 
 /** planned qty of one model on a line-day (by model code, else by the name) */
@@ -61,13 +55,13 @@ export function ctStatus(actual, master) {
 }
 
 /**
- * lines: all_lines.php rows ({line, ok, dhm, models, mmCo}) · plans: {date: planRows} · availSec: seconds of a working day
+ * lines: all_lines.php rows ({line, ok, dhm, models, mmCo}) · plans: {date: planRows}
  * masterOn(m, day) → the master row as on that day (with cycle, hist) or null · today
  * pe = peCycles(R, ids) (utils/peCycle): the Plant Efficiency rows — the actual cycle comes from them
- * → rows [{key, line, mmId, model, modelCode, company, qty, days, actual, gn, masterNow, masterUsed, noStdQty, takt, plan,
+ * → rows [{key, line, mmId, model, modelCode, company, qty, days, actual, gn, masterNow, masterUsed (= takt), noStdQty, plan,
  *          segments: [{cycle, rev, from, to, days, qty, actual}], revChanged, status, few, peTarget, peStd}]
  */
-export function buildCtRows({ lines, plans = {}, availSec = 0, masterOn = () => null, today = '', pe = null }) {
+export function buildCtRows({ lines, plans = {}, masterOn = () => null, today = '', pe = null }) {
   const out = [];
   for (const L of lines || []) {
     if (!L || !L.ok) continue;
@@ -90,7 +84,7 @@ export function buildCtRows({ lines, plans = {}, availSec = 0, masterOn = () => 
       const m = { model: nm.model, company: nm.company, modelCode: nm.modelCode };
       const days = [...a.days.keys()].sort();
       const segs = [];
-      let stdQ = 0, stdSum = 0, noStd = 0, tQ = 0, tSum = 0, pl = 0;
+      let stdQ = 0, stdSum = 0, noStd = 0, pl = 0;
       for (const d of days) {
         const x = a.days.get(d);
         const row = masterOn(m, d);
@@ -100,8 +94,6 @@ export function buildCtRows({ lines, plans = {}, availSec = 0, masterOn = () => 
         const last = segs[segs.length - 1];
         if (last && last.cycle === cyc && (last.rev ?? null) === (rv?.rev ?? null)) { last.to = d; last.days += 1; last.qty += x.q; last.gs += x.gs; last.gn += x.gn; }
         else segs.push({ cycle: cyc, rev: rv?.rev ?? null, revFrom: rv?.from || '', from: d, to: d, days: 1, qty: x.q, gs: x.gs, gn: x.gn });
-        const lp = linePlan(plans[d], line);
-        if (lp > 0 && availSec > 0) { tQ += x.q; tSum += x.q * (availSec / lp); }
         pl += modelPlan(plans[d], line, m);
       }
       // 26-12-2026: with the Plant Efficiency rows (pe) the actual cycle is theirs — for the whole period and for each
@@ -112,14 +104,14 @@ export function buildCtRows({ lines, plans = {}, availSec = 0, masterOn = () => 
         s.actual = pe ? (segs.length === 1 ? actual : r2(peAct(pe(line, m.model, mm, s.from, s.to)))) : s.gn > 0 ? r1(s.gs / s.gn) : null;
         delete s.gs; delete s.gn;
       }
-      const masterUsed = stdQ > 0 ? r1(stdSum / stdQ) : null;
+      const masterUsed = stdQ > 0 ? r2(stdSum / stdQ) : null;
       const nowRow = masterOn(m, today);
       const cycles = new Set(segs.map((s) => s.cycle));
       const few = !!(pe && X?.few);   // too few pieces for a cycle of its own (not judged, as on Plant Efficiency)
       out.push({
         key: `${line}|${mm}`, line, mmId: mm, model: m.model, modelCode: m.modelCode, company: m.company || '(no company)',
         qty: a.qty, days: days.length, actual, gn: a.gn, masterNow: Number(nowRow?.cycle) > 0 ? Number(nowRow.cycle) : null,
-        masterUsed, noStdQty: noStd, takt: tQ > 0 ? r1(tSum / tQ) : null, plan: pl, segments: segs, revChanged: cycles.size > 1,
+        masterUsed, noStdQty: noStd, plan: pl, segments: segs, revChanged: cycles.size > 1,
         first: days[0] || '', last: days[days.length - 1] || '',
         status: few && masterUsed > 0 ? { key: 'nodata', label: 'Too few qty' } : ctStatus(actual, masterUsed),
         few, peTarget: X?.target ?? null, peStd: X?.std ?? null, peQty: X?.qty ?? null,
@@ -129,12 +121,11 @@ export function buildCtRows({ lines, plans = {}, availSec = 0, masterOn = () => 
   return out.sort((x, y) => Number(x.line) - Number(y.line) || x.company.localeCompare(y.company) || y.qty - x.qty);
 }
 
-/** totals of a list of rows: pieces, models, how many on / off master, above takt */
+/** totals of a list of rows: pieces, models, how many on / off master */
 export function ctTotals(rows) {
-  const t = { models: rows.length, qty: 0, ok: 0, slow: 0, veryslow: 0, fast: 0, nomaster: 0, nodata: 0, aboveTakt: 0, revised: 0, stdQ: 0, stdSum: 0, actQ: 0, actSum: 0 };
+  const t = { models: rows.length, qty: 0, ok: 0, slow: 0, veryslow: 0, fast: 0, nomaster: 0, nodata: 0, revised: 0, stdQ: 0, stdSum: 0, actQ: 0, actSum: 0 };
   for (const r of rows) {
     t.qty += r.qty; t[r.status.key] += 1;
-    if (r.takt && r.actual && r.actual > r.takt) t.aboveTakt += 1;
     if (r.revChanged) t.revised += 1;
     if (r.masterUsed && r.actual) { t.stdQ += r.qty; t.stdSum += r.qty * r.masterUsed; t.actSum += r.qty * r.actual; }
   }

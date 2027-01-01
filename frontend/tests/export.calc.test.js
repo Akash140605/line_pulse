@@ -74,11 +74,15 @@ describe('stdReport', () => {
     expect(dmy('abc')).toBe('abc');
     expect(dmyTime(new Date(2026, 9, 5, 7, 3))).toBe('05-10-2026 07:03');
   });
-  it('report columns: row number, one-decimal values, B vs A', () => {
+  it('report columns: row number, the Std CT of the Model master, one-decimal measured values, B vs A', () => {
     const col = (h) => REPORT_COLUMNS.find((c) => c[0] === h)[2];
     expect(col('#')({}, 4)).toBe(5);
-    expect(col('Standard A (s)')({ aStd: 16.04 })).toBe(16);
-    expect(col('Standard B (s)')({ bStd: 12.36 })).toBe(12.4);
+    expect(col('Std CT (s)')({ std: 20 })).toBe(20);
+    expect(col('Std CT (s)')({})).toBeNull();
+    expect(col('Measured A (s)')({ aStd: 16.04 })).toBe(16);
+    expect(col('A vs Std CT (%)')({ aVsStd: -19.8 })).toBe(-19.8);
+    expect(col('Measured B (s)')({ bStd: 12.36 })).toBe(12.4);
+    expect(REPORT_COLUMNS.some((c) => /Standard [AB]/.test(c[0]))).toBe(false);   // 01-01-2027: what the scans measured is no standard
     expect(col('B vs A (%)')({ diff: -12.345 })).toBe(-12.3);
     expect(col('B vs A (%)')({ diff: null })).toBeNull();
     expect(col('B vs A (%)')({ diff: NaN })).toBeNull();
@@ -169,7 +173,7 @@ describe('xlsxWriter', () => {
 describe('exportExcel.buildSheets (fixtures)', () => {
   const sheets = buildSheets({
     range: { start: '2026-10-01', end: '2026-10-05' }, focusDate: '2026-10-05',
-    filters: { outlierMode: 'fixed', outlierMax: 300, outlierMin: 1 }, settings: { taktSec: 45, startHour: 9, endHour: 21, lunchHour: 13 },
+    filters: { outlierMode: 'fixed', outlierMax: 300, outlierMin: 1 }, settings: { std: { models: { [range.models.models[0].mmId]: 45 }, line: 45.126 }, shift: { start: '09:00', end: '21:00', lunchStart: '13:00', lunchEnd: '13:30' } },
     summary: day.hourly, daily: range.daily, modelData: range.models, analytics,
   });
   const info = Object.fromEntries(sheets.Info.map((r) => [r.Parameter, r.Value]));
@@ -193,7 +197,10 @@ describe('exportExcel.buildSheets (fixtures)', () => {
   });
   it('info sheet describes the filters', () => {
     expect(info['Outlier filter']).toBe('Fixed > 300s');
-    expect(info['Working window']).toBe('9:00-21:00 (lunch 13)');
+    expect(info.Shift).toBe('09:00-21:00 (lunch 13:00-13:30)');
+    expect([info['Std CT'], info['Std CT of the line (s)']]).toEqual(['Model master', 45.13]);
+    expect(info['Takt (s)']).toBe(undefined);
+    expect(sheets.Models.map((r) => r['Std CT (s)']).filter((v) => v !== '')).toEqual([45]);   // its own cycle only, none = empty
     expect(Object.fromEntries(buildSheets({ filters: { outlierMode: 'off' } }).Info.map((r) => [r.Parameter, r.Value]))['Outlier filter']).toBe('Off');
     expect(Object.fromEntries(buildSheets({ filters: { outlierMode: 'auto', outlierMult: 3 } }).Info.map((r) => [r.Parameter, r.Value]))['Outlier filter']).toBe('Auto > 3 x median (max 300s)');
   });

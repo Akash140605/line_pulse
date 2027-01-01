@@ -1,7 +1,6 @@
 import { ddt } from '../utils/fmt';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Card } from '../components/UiKit';
-import { windowHours } from '../utils/analysis';
 import { fmtSeconds, LINE_IDS } from '../api';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import useUiSettings from '../hooks/useUiSettings';
@@ -83,7 +82,7 @@ const SECTIONS = [
     ['OLE', 'A × P × Q', '', ''],
     ['Actual CT of a line, day or period', 'Run time ÷ Actual Qty', 'Every piece made, models with too few pieces too. Run time = idle time out, only the hours that have a plan (an hour with nothing made and no loss written is not a cycle).'],
     ['Std CT of a line, day or period', 'Σ (Target Qty × Std CT of the Model master) ÷ Σ Target Qty', 'The Std CT always comes from the Model master; a line that made several models shows their average by Target Qty. Target Qty = run time ÷ Std CT, so Std CT ÷ Actual CT = Actual Qty ÷ Target Qty = Performance (31-12-2026; whole pieces per hour can move it by 0.1–0.2 %).'],
-    ['Actual cycle time of a model (Actual CT)', 'Std CT × Target Qty ÷ Actual Qty', 'ONE number on every page that names the actual cycle of a model (26-12-2026): Plant Efficiency, Performance dashboard, Monthly OLE, Model cost, Master CT vs Actual CT, KPI 8, Cycle time vs takt and Dixon AI. It is the run time the model\'s target was made from ÷ the qty made, so Actual CT ÷ Std CT = 1 ÷ Achieved. A model with too few qty has no cycle of its own (—).', 'utils/peCycle · utils/ole modelPerf'],
+    ['Actual cycle time of a model (Actual CT)', 'Std CT × Target Qty ÷ Actual Qty', 'ONE number on every page that names the actual cycle of a model (26-12-2026): Plant Efficiency, Performance dashboard, Monthly OLE, Model cost, Master CT vs Actual CT, KPI 8, Actual vs Std CT (hourly), Model analysis and Dixon AI. It is the run time the model\'s target was made from ÷ the qty made, so Actual CT ÷ Std CT = 1 ÷ Achieved. A model with too few qty has no cycle of its own (—).', 'utils/peCycle · utils/ole modelPerf'],
     ['Performance loss', '100 % − Performance', 'Slow cycles and short stops not written on Loss entry. Time the line stood is not here — it is Availability loss. Click Performance for the hour-wise and model-wise loss (Target, Produced, Short, Actual CT vs Std CT).', ''],
     ['Loss written against a model', 'OLE_PLOSS', 'The model ran below its std: stays in the run time, lowers Performance (not Availability).', 'Loss entry · Setup → OLE formulas'],
     ['Slow running', 'OLE_SLOW', 'All the performance loss of the hour, written or not — it lowers Performance.', ''],
@@ -103,7 +102,7 @@ const SECTIONS = [
     ['Final yield', '(input − rejected) ÷ input', '', ''],
     ['Rejection rate', 'false scans ÷ (good + false scans) × 100', 'Rejections page.', ''],
   ], 'Quality'),
-  S('production', 'Analysis pages — production', 'Cycle time vs takt, spread, model analysis, trends.', [
+  S('production', 'Analysis pages — production', 'Actual vs Std CT (hourly), spread, model analysis, trends.', [
     ['Quantity (qty)', 'COUNT of successful scans (Status ≠ FALSE)', 'Each valid scan equals one unit.', ''],
     ['Active hours', 'COUNT of hours that have ≥ 1 scan', 'Zero-production hours are not counted.', ''],
     ['Qty / active hour', 'Quantity ÷ Active hours', 'Productivity rate.', ''],
@@ -119,22 +118,24 @@ const SECTIONS = [
     ['Line idle time', 'gaps between scans of ANY model > outlier cap AND ≥ idle threshold, each counted once, clipped per hour', 'The real line downtime of the analysis pages.', ''],
     ['Low-volume model', 'range qty < min qty', 'Left out of the cycle average, included in quantity.', 'Min qty (line page)'],
   ], 'Cycle statistics'),
-  S('takt', 'Analysis pages — takt & plan', 'The takt of Cycle time vs takt.', [
-    ['Available time', 'working hours of the takt window × 3600', 'From Cycle time vs takt → Set takt.', 'Cycle time vs takt'],
-    ['Takt time', 'available time ÷ demand (target qty)', '', 'Cycle time vs takt'],
-    ['Cycle vs takt', 'avg cycle ÷ takt × 100', '≤ 100 % = faster than takt.', ''],
-    ['Demonstrated takt', 'elapsed window seconds ÷ qty', 'Takt actually achieved.', ''],
+  S('stdct', 'Analysis pages — Std CT & target', 'Actual vs Std CT (hourly), spread, Pareto, trends, Model analysis, Std cycle time, Control charts.', [
+    ['Std CT of a model', 'the cycle time of the Model master', 'The same on every page (01-01-2027). Nothing is typed on a page any more: change it in the Model master and every page follows. A model without a cycle time there has no Std CT (—).', 'Setup → Masters → Model master'],
+    ['Takt', '= Std CT = the cycle time of the Model master', 'One number: takt, Std CT and master CT are the same (01-01-2027). Not available time ÷ plan, and no takt typed by hand.', 'Setup → Masters → Model master'],
+    ['Target of the hour / day', 'run time ÷ Std CT, as on Plant Efficiency', 'The same target as Plant Efficiency, HPR and Hourly Analysis.', ''],
+    ['Actual ÷ Std CT', 'Actual CT ÷ Std CT × 100', '≤ 100 % = faster than the Std CT.', ''],
+    ['Time lost of a model', '(Target Qty − Actual Qty) × Std CT', 'As on Plant Efficiency; a model on or faster than its Std CT loses nothing.', ''],
+    ['Cycle with stops', 'planned time ÷ qty', 'What one piece really took, the idle minutes in it.', ''],
     ['Utilization', 'active seconds ÷ elapsed window seconds', '', ''],
     ['Projected end of day (live)', 'qty + (qty ÷ elapsed hrs) × remaining hrs', 'Today only.', ''],
-  ], 'Takt'),
+  ], 'Std CT & target'),
   S('stats', 'Statistics, SPC & Pareto', 'Spread, control charts, Pareto.', [
     ['Mean / Std dev', 'mean = Σx ÷ n · σ = √(Σ(x − mean)² ÷ (n − 1))', 'Sample std dev.', ''],
     ['CV (variation)', 'σ ÷ mean × 100', '< 15 % stable · 15–30 % watch · > 30 % unstable.', ''],
     ['Percentile P10 … P95', 'sorted value at rank (n − 1) · p, linear interpolation', 'Same as Excel PERCENTILE.INC.', ''],
-    ['Cpk (vs takt)', '(takt − mean) ÷ (3σ)', '≥ 1.33 capable · 1–1.33 marginal · < 1 miss.', ''],
+    ['Cpk (vs Std CT)', '(Std CT − mean) ÷ (3σ)', '≥ 1.33 capable · 1–1.33 marginal · < 1 miss.', ''],
     ['Control limits', 'CL ± 3σ, σ = average |xᵢ − xᵢ₋₁| ÷ 1.128  (LCL ≥ 0)', 'Outside the limits = special cause; 7 points on one side = shift.', ''],
     ['Pareto class A / B / C', 'cumulative share before the item < 80 % / < 95 % / rest', 'A = the vital few.', ''],
-    ['Model health', 'Attention: cycle/takt > 110 % or CV > 30 % or rej > 2 % · Watch: > 100 % / > 15 % / > 1 %', 'Scorecard.', ''],
+    ['Model health', 'Attention: Actual ÷ Std CT > 110 % or CV > 30 % or rej > 2 % · Watch: > 100 % / > 15 % / > 1 %', 'Scorecard.', ''],
   ], 'Statistics & SPC'),
 ];
 
@@ -259,19 +260,18 @@ function InForce({ lines }) {
 }
 
 /** The line's analysis settings (only when opened from a line page). */
-function LineParams({ takt, outlier, minQty }) {
-  const hrs = windowHours(takt);
+function LineParams({ std, shift, outlier, minQty }) {
+  const nStd = Object.keys(std?.models || {}).length;
   const rows = [
     ['Idle threshold', `${outlier.idle ?? 60}s`, 'Line idle = no scan ≥ this long'],
     ['Outlier filter', outlier.mode === 'auto' ? `Auto · ${outlier.mult}× median · max ${outlier.max}s` : outlier.mode === 'fixed' ? `Fixed · ${outlier.max}s` : 'Off', `min gap ${outlier.min}s`],
-    ['Takt window', `${String(takt.startHour).padStart(2, '0')}:00 – ${String(takt.endHour).padStart(2, '0')}:00`, takt.lunchHour != null ? `lunch ${takt.lunchHour}:00 excluded → ${hrs.length} hr` : `${hrs.length} hr`],
-    ['Takt (global)', takt.taktSec > 0 ? fmtSeconds(takt.taktSec) : 'not set', takt.taktSec > 0 ? `target ${Math.round((hrs.length * 3600) / takt.taktSec)} qty/day` : 'Cycle time vs takt → Set takt'],
-    ['Model-wise takt overrides', Object.keys(takt.models || {}).length, ''],
+    ['Shift', shift?.start && shift?.end ? `${shift.start} – ${shift.end}` : '—', shift?.lunchStart ? `lunch ${shift.lunchStart}–${shift.lunchEnd} left out` : ''],
+    ['Std CT', 'Model master', `${nStd} models of this line have a cycle time`],
     ['Low-volume threshold', `${minQty} qty`, 'Range total per model'],
   ];
   return (
-    <Card title="Parameters in force right now" sub="Analysis pages of this line (cycle time vs takt, spread, trends, control charts)">
-      <div className="mt-2 grid gap-2 md:grid-cols-3 xl:grid-cols-6">
+    <Card title="Parameters in force right now" sub="Analysis pages of this line (Actual vs Std CT, spread, trends, control charts)">
+      <div className="mt-2 grid gap-2 md:grid-cols-3 xl:grid-cols-5">
         {rows.map(([k, v, s]) => (
           <div key={k} className={chip}>
             <div className={label}>{k}</div>
@@ -284,7 +284,7 @@ function LineParams({ takt, outlier, minQty }) {
   );
 }
 
-export default function FormulasPage({ takt = null, outlier = null, minQty = null, line = null }) {
+export default function FormulasPage({ std = null, shift = null, outlier = null, minQty = null, line = null }) {
   const [q, setQ] = useState('');
   const [only, setOnly] = useState(null);   // print: null = screen, 'all' = whole page, a section key = that section only
   const query = only ? '' : q.trim().toLowerCase();
@@ -337,7 +337,7 @@ export default function FormulasPage({ takt = null, outlier = null, minQty = nul
         </button>
       </div>
       {whole && <InForce lines={lines} />}
-      {whole && takt && outlier && <LineParams takt={takt} outlier={outlier} minQty={minQty} />}
+      {whole && std && outlier && <LineParams std={std} shift={shift} outlier={outlier} minQty={minQty} />}
       {whole && <Examples />}
       {query && !shown.length && <div className="rounded-xl border border-slate-200 bg-white py-10 text-center text-fs-14 font-semibold text-slate-600">Nothing found for “{q}”.</div>}
       <div className="lp-fx-grid grid gap-3 xl:grid-cols-2">

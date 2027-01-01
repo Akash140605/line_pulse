@@ -237,6 +237,8 @@ function matchFamily(M, m) {
   }
   return null;
 }
+/** Method D: the master's cycle + the line's allowance. 01-01-2027: to 0.01 s (it was 0.1 s: a master cycle of 20.57 s became a target of 20.6 s). */
+export const dSec = (cycle, add = 0) => Math.round((Number(cycle) + (Number(add) || 0)) * 100) / 100;
 /** The master row with a cycle time (Method D target) of a line model, or null. */
 export const masterFor = (m, day = null) => matchIn(day ? indexOn(day) : MASTER, m);
 /**
@@ -251,7 +253,7 @@ export function masterTargetOf(line, m, date = null) {
   let cfg; try { cfg = lineCfg(FB_RULE, line, date); } catch { return null; }
   if (cfg?.method !== 'D') return null;
   const r = masterFor({ model: m.model, company: m.companyTitle || m.company, modelCode: m.modelCode }, date);
-  return r && Number(r.cycle) > 0 ? Math.round((Number(r.cycle) + (Number(cfg.add) || 0)) * 10) / 10 : null;
+  return r && Number(r.cycle) > 0 ? dSec(r.cycle, cfg.add) : null;
 }
 /**
  * 27-11-2026: the live screens — a model running on a Method D line whose target is not in the line's set yet (Line 3 / 4
@@ -316,7 +318,7 @@ export const lineOpts = (rule, cfg) => ({ capA: rule?.cap ?? METHOD_DEFAULTS.cap
 export function cycleBy(r, method, add = 0, day = null) {
   if (method === 'D') {
     const mm = masterFor(r, day);
-    return mm ? Math.round((Number(mm.cycle) + (Number(add) || 0)) * 10) / 10 : null;   // not in the master: no target
+    return mm ? dSec(mm.cycle, add) : null;   // not in the master: no target
   }
   const m = r?.[method];
   if (!(m?.sec > 0)) return null;
@@ -346,7 +348,7 @@ export function lineTargets(models, rule, line, override = null, lineModels = nu
     for (const m of lineModels || []) {
       const id = String(m.mmId); if (t[id]) continue;
       const mm = masterFor({ model: m.model, company: m.companyTitle || m.company, modelCode: m.modelCode }, day);
-      if (mm) t[id] = { cycle: Math.round((Number(mm.cycle) + (Number(cfg.add) || 0)) * 10) / 10, model: m.model, company: m.companyTitle || m.company || '', method: 'D' };
+      if (mm) t[id] = { cycle: dSec(mm.cycle, cfg.add), model: m.model, company: m.companyTitle || m.company || '', method: 'D' };
     }
   }
   return t;

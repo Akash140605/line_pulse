@@ -6333,5 +6333,97 @@
     "t": "Cards and tables laid out for 1366 and 1920 px screens and phones: nothing cut, no empty halves"
    }
   ]
+ },
+ {
+  "id": "r724",
+  "at": "2027-01-01 07:45",
+  "rel": "r724",
+  "items": [
+   {
+    "k": "change",
+    "a": "Std cycle time (every page)",
+    "t": "The Model master is the only standard: a target typed or locked on a line no longer stands over it"
+   },
+   {
+    "k": "change",
+    "a": "Takt",
+    "t": "Takt is the cycle time of the Model master too: not available time ÷ plan, and none typed in a time study (KPI 8, Master CT vs Actual CT, Formulas)"
+   },
+   {
+    "k": "change",
+    "a": "Actual vs Std CT (was Cycle time vs takt)",
+    "t": "Std CT, target, Performance and Actual CT of the day and of every hour as on Plant Efficiency; no takt to type any more"
+   },
+   {
+    "k": "change",
+    "a": "Model analysis, Pareto, Trends, Cycle time spread",
+    "t": "Std CT of the Model master and the Actual CT of Plant Efficiency, in place of a typed takt and the scans' average"
+   },
+   {
+    "k": "change",
+    "a": "Std cycle time page",
+    "t": "The Std CT of the Model master comes first; what the scans say (A and B) is shown beside it as measured cycle"
+   },
+   {
+    "k": "change",
+    "a": "Control charts",
+    "t": "Std CT of the Model master for every model, one line or all lines, also in the Excel; no standard is typed here"
+   },
+   {
+    "k": "change",
+    "a": "Line targets window",
+    "t": "Shows the Std CT of each model and which models are not in the Model master"
+   },
+   {
+    "k": "change",
+    "a": "Model explorer, all-lines Model analysis",
+    "t": "Std CT and Std qty/hr of the Model master in the table and the Excel, in place of a target from the achieved cycle"
+   },
+   {
+    "k": "change",
+    "a": "Target and loss (all lines), Dixon AI",
+    "t": "A model without a cycle time is sent to the Model master; the button \"Set targets from achieved cycle\" is gone for these lines"
+   },
+   {
+    "k": "fix",
+    "a": "Target rule & check",
+    "t": "The page stopped with an error since the lines count with the Model master; it opens again"
+   },
+   {
+    "k": "fix",
+    "a": "Model master",
+    "t": "A cycle time with decimals is used as it is (20.57 s was counted as 20.6 s)"
+   },
+   {
+    "k": "fix",
+    "a": "Pareto, Trends, Control charts",
+    "t": "Long names no longer cut under the bars, dates DD-MM-YYYY, labels not on top of each other"
+   },
+   {
+    "k": "fix",
+    "a": "Model explorer",
+    "t": "The Qty column sorts and its total shows again"
+   },
+   {
+    "k": "change",
+    "a": "Plant overview, all lines",
+    "t": "The target is named full-shift target (stops not taken out); Achievement compares only models with a cycle time; dates DD-MM-YYYY"
+   },
+   {
+    "k": "fix",
+    "a": "Live lines",
+    "t": "The window of an hour (click on a bar) stays open when you click in it"
+   },
+   {
+    "k": "fix",
+    "a": "KPI overview",
+    "t": "Name, value, sign and target no longer run over each other on a 1440–1700 px screen"
+   },
+   {
+    "k": "fix",
+    "a": "Model analysis (all lines), KPI entry, Action items",
+    "t": "The total row, the units of the header and the chosen filter can be read again (they were white on white)"
+   }
+  ]
  }
 ]

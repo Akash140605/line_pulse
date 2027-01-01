@@ -9,7 +9,7 @@ import { Card, Empty } from '../components/UiKit';
 import { api, LINE_IDS } from '../api';
 import { useAllLineSettings, settingsChanged } from '../hooks/useLineSettings';
 import { currentRule, ruleOpts, loadMaster } from '../hooks/useAutoTargets';
-import { METHOD_DEFAULTS, methodRows, lineComparison, targetsOf, masterFor } from '../utils/targetMethods';
+import { METHOD_DEFAULTS, methodRows, lineComparison, targetsOf, masterFor, dSec } from '../utils/targetMethods';
 import { rupees } from '../utils/money';
 import { addDays, coKey } from '../utils/mainFilter';
 import MultiSelect from '../components/MultiSelect';
@@ -97,7 +97,7 @@ export default function TargetMethodsPage({ latestDate, fixedLine = null, canApp
 
   const rowsAll = useMemo(() => methodRows(cd?.models, opts).map((r) => {
     // Method D: the Model master's cycle time + allowance (a model not in the master has none)
-    const mm = masterFor(r); const sec = mm && Number(mm.cycle) > 0 ? Math.round((Number(mm.cycle) + (Number(opts.addD) || 0)) * 10) / 10 : null;
+    const mm = masterFor(r); const sec = mm && Number(mm.cycle) > 0 ? dSec(mm.cycle, opts.addD) : null;
     return { ...r, D: sec ? { sec, master: Number(mm.cycle), pph: 3600 / sec } : null, saved: settings[r.line]?.savedTargets?.[r.mmId]?.cycle ?? null };
   }), [cd, opts, settings, masterAt]);
   const shownLines = lineSel === 'all' ? LINE_IDS : [lineSel];

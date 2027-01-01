@@ -2,7 +2,7 @@ import DateField from '../components/DateField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, AlertTriangle, Clock, Lock, Unlock, RefreshCw, Search, Save, BarChart3 } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
-import { lineRows, lineCfg, cycleBy } from '../utils/targetMethods';
+import { lineRows, lineCfg, cycleBy, masterFor } from '../utils/targetMethods';
 import { coKey } from '../utils/mainFilter';
 import { realCycleSec, normShift } from '../utils/shift';
 import useUiSettings from '../hooks/useUiSettings';
@@ -17,7 +17,8 @@ import { serverNow } from '../utils/serverTime';
  *   2. self-checks: the numbers every screen uses are recomputed here and compared (PASS / CHECK)
  *   3. today's actual cycle of each line, worked out step by step
  *   4. every model: valid gaps, Method A, target, pcs/hr, target in force and where it comes from;
- *      the admin can lock a manual target for a model (it then wins over the automatic one)
+ *      the admin can lock a manual target for a model (it then wins over the automatic one; on a Method D line the Model master
+ *      always counts, 01-01-2027: the lock is only for a model the master has no cycle for)
  *   5. click a model: its 1-second histogram and the calculation written out
  */
 const nf = (v) => (v == null || Number.isNaN(v) ? '—' : Math.round(v).toLocaleString('en-IN'));
@@ -27,11 +28,16 @@ const hhmm = (s) => (s ? String(s).slice(11, 16) : '—');
 const inp = 'h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-fs-14 font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40';
 const SRC = {
   manual: ['Locked', 'bg-blue-100 text-blue-900'],
-  master: ['Master', 'bg-violet-100 text-violet-900'],
+  master: ['Model master', 'bg-violet-100 text-violet-900'],
   auto: ['Auto (line method)', 'bg-sky-100 text-sky-900'],
   saved: ['Saved (few scans)', 'bg-slate-100 text-slate-900'],
   none: ['No target', 'bg-slate-100 text-slate-700'],
 };
+
+// 01-01-2027: the second the line's method gives a model, before the allowance. Method D = the Model master's cycle — it has no
+// scan column of its own (the page stopped with an error as soon as a line was on Method D)
+const methodSec = (r, cfg) => (cfg.method === 'D' ? masterFor(r)?.cycle ?? null : r[cfg.method]?.sec ?? null);
+const mName = (m) => (m === 'D' ? 'D (Model master)' : m);
 
 function Check({ ok, title, children }) {
   const Icon = ok === true ? CheckCircle2 : ok === false ? AlertTriangle : Clock;
@@ -186,7 +192,7 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
   const rows = useMemo(() => LINE_IDS.flatMap((l) => lineRows(data?.models, rule, l)).sort((a, b) => b.qty - a.qty).map((r) => {
     const cfg = lineCfg(rule, r.line);
     const saved = settings[r.line]?.savedTargets || {}, au = auto?.byLine?.[r.line] || {};
-    const src = targetSource(saved, au, String(r.mmId)) || 'none';
+    const src = targetSource(saved, au, String(r.mmId), cfg.method === 'D') || 'none';
     const inForce = settings[r.line]?.targets?.[String(r.mmId)]?.cycle ?? null;
     return { ...r, cfg, expect: cycleBy(r, cfg.method, cfg.add), src, inForce, saved: saved[String(r.mmId)]?.cycle ?? null, autoT: au[String(r.mmId)]?.cycle ?? null };
   }), [data, rule, settings, auto]);
@@ -269,12 +275,15 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden /> Work out again
           </button>
         </div>
+        {LINE_IDS.every((l) => lineCfg(rule, l).method === 'D') && (
+          <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-fs-14 font-semibold text-slate-800">Every line uses <b>Method D</b>: the target cycle (Std CT) is the cycle time of the <b>Model master</b>. The steps below are worked out from the scans only to compare — they do not change a target.</div>
+        )}
         <ol className="mt-3 grid gap-2 md:grid-cols-4 text-fs-14">
           {[
             ['1', 'Data', <>Every scan of the model from <b>{dmy(rule.from)}</b> to <b>{rule.to && rule.to < to ? dmy(rule.to) : 'today'}</b>, all lines{rule.to && rule.to < to ? ' (fixed: later days do not change the targets)' : ''}.</>],
             ['2', 'Clean', <>Gap between two qty of the same model. Only gaps <b>{rule.low}–{rule.cap} s</b> count (shorter = double scan / glitch, longer = stop, changeover, break) — both are eliminated.</>],
             ['3', 'Method A', <>The whole second with the <b>most qty</b> (needs at least {rule.min} valid gaps).</>],
-            ['4', 'Target', <>Target cycle = <b>the line's method + allowance</b> ({LINE_IDS.map((l) => { const c = lineCfg(rule, l); return `L${l} ${c.method}${c.method === 'B' ? ` ${c.pct}%` : ''} + ${c.add} s`; }).join(' · ')}) · target qty/hr = 3600 ÷ target cycle · loss = target − actual. Change it on <b>Line target method</b>.</>],
+            ['4', 'Target', <>Target cycle = <b>the line's method + allowance</b> ({LINE_IDS.map((l) => { const c = lineCfg(rule, l); return `L${l} ${mName(c.method)}${c.method === 'B' ? ` ${c.pct}%` : ''} + ${c.add} s`; }).join(' · ')}) · target qty/hr = 3600 ÷ target cycle · loss = target − actual. Change it on <b>Line target method</b>.</>],
           ].map(([n, t, x]) => (
             <li key={n} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
               <div className="text-fs-13 font-extrabold text-blue-800">{n} · {t}</div>
@@ -316,10 +325,10 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
                 {badAuto.length || missingAuto.length ? <>{badAuto.length + missingAuto.length} model(s) differ: {[...badAuto, ...missingAuto].slice(0, 4).map((r) => `${r.model} (L${r.line})`).join(', ')} — press “Work out again”.</> : <>{withT.length} models checked, all equal.</>}
               </Check>
               <Check ok={badPph.length === 0} title="Target qty/hr = 3600 ÷ target cycle">{badPph.length ? `${badPph.length} model(s) off.` : `${withA.length} models checked.`}</Check>
-              <Check ok={badForce.length === 0} title="Every screen uses the target in force (locked › automatic › saved)">{badForce.length ? `${badForce.length} model(s) differ: ${badForce.slice(0, 4).map((r) => r.model).join(', ')}.` : `${rows.filter((r) => r.inForce != null).length} models with a target, all as expected.`}</Check>
+              <Check ok={badForce.length === 0} title="Every screen uses the target in force (Model master on a Method D line, else locked › automatic › saved)">{badForce.length ? `${badForce.length} model(s) differ: ${badForce.slice(0, 4).map((r) => r.model).join(', ')}.` : `${rows.filter((r) => r.inForce != null).length} models with a target, all as expected.`}</Check>
               {liveChecks.map(({ l, row, t, real }) => (
                 <Check key={l.line} ok={t != null && real != null ? true : null} title={`Line ${l.line} now: ${l.model || '—'}`}>
-                  Target on the live card <b>{t != null ? `${d1(t)} s` : '—'}</b>{row?.expect != null ? <> (Method {row.cfg.method} {d1(row[row.cfg.method].sec)} s + {row.cfg.add} s{row.src === 'manual' ? ', locked' : ''})</> : row ? ' (too few scans: saved target)' : t != null ? ' (no scans since the start date: saved target)' : ''} · actual cycle today <b>{real != null ? `${d1(real)} s` : '—'}</b>
+                  Target on the live card <b>{t != null ? `${d1(t)} s` : '—'}</b>{row?.expect != null ? <> (Method {mName(row.cfg.method)} {d1(methodSec(row, row.cfg))} s + {row.cfg.add} s{row.src === 'manual' ? ', locked' : ''})</> : row ? ' (too few scans: saved target)' : t != null ? ' (no scans since the start date: saved target)' : ''} · actual cycle today <b>{real != null ? `${d1(real)} s` : '—'}</b>
                 </Check>
               ))}
             </ul>
@@ -379,18 +388,18 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
                         <td className="px-2.5 py-1.5"><div className="font-semibold text-slate-900 whitespace-nowrap">{r.model}</div><div className="text-fs-12 text-slate-500">{coKey(r.company)}</div></td>
                         <td className="px-2.5">{r.A ? nf(r.A.kept) : <span className="text-slate-500">&lt; {rule.min}</span>}</td>
                         <td className="px-2.5 whitespace-nowrap">{r.A ? <><b>{d1(r.A.sec)} s</b> <span className="text-fs-12 text-slate-500">{d1(r.A.share)}% ≤ A</span></> : <span className="text-slate-500 italic">too few</span>}</td>
-                        <td className="px-2.5 whitespace-nowrap text-fs-13">{r.expect != null ? <><b>{r.cfg.method}</b> {d1(r[r.cfg.method].sec)} s + {r.cfg.add} s</> : '—'}</td>
+                        <td className="px-2.5 whitespace-nowrap text-fs-13">{r.expect != null ? <><b>{mName(r.cfg.method)}</b> {d1(methodSec(r, r.cfg))} s + {r.cfg.add} s</> : '—'}</td>
                         <td className="px-2.5"><span className="rounded bg-blue-100 px-1.5 py-0.5 font-extrabold text-blue-950">{r.expect != null ? `${d1(r.expect)} s` : '—'}</span></td>
                         <td className="px-2.5">{nf(r.expect ? 3600 / r.expect : null)}</td>
                         <td className="px-2.5 font-bold">{r.inForce != null ? `${d1(r.inForce)} s` : '—'}</td>
                         <td className="px-2.5"><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-fs-12 font-bold ${sc}`}>{sl}</span></td>
-                        {canEdit && (
+                        {canEdit && (r.src === 'master' ? <td className="px-2.5 whitespace-nowrap text-fs-13 text-slate-500">change it in the Model master</td> : (
                           <td className="px-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                             <input type="number" min="1" max="3600" step="0.5" aria-label={`Locked target for ${r.model} line ${r.line}`} placeholder={r.inForce ?? ''} value={edit[k] ?? ''} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} className={`${inp} h-8 w-20`} />
                             <button type="button" onClick={() => lock(r, edit[k] ?? r.inForce)} className="ml-1.5 inline-flex h-8 items-center gap-1 rounded-lg border border-blue-500 bg-white px-2 text-fs-13 font-bold text-blue-800 hover:bg-blue-50"><Lock size={13} aria-hidden /> Lock</button>
                             {r.src === 'manual' && <button type="button" onClick={() => unlock(r)} className="ml-1 inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-fs-13 font-bold text-slate-700 hover:bg-slate-50"><Unlock size={13} aria-hidden /> Auto</button>}
                           </td>
-                        )}
+                        ))}
                       </tr>
                     );
                   })}
@@ -406,7 +415,10 @@ export default function TargetCheckPage({ fixedLine = null, canEdit = false }) {
               <h3 className="text-fs-16 font-bold text-slate-900">{selRow.model} · Line {selRow.line} — calculation</h3>
               <ol className="mt-2 space-y-1 text-fs-14 text-slate-800 list-decimal pl-5">
                 <li>{nf(selRow.qty)} qty since {dmy(rule.from)}; <b>{nf(selGaps.length)}</b> gaps between {rule.low} and {rule.cap} s are kept — eliminated: <b>{nf(selRow.belowLow)}</b> below {rule.low} s, <b>{nf(selRow.aboveCap)}</b> above {rule.cap} s.</li>
-                {selRow.A ? (
+                {selRow.cfg.method === 'D' ? (
+                  selRow.expect != null ? <li>Line {selRow.line} uses <b>Method D</b>: the cycle time of the Model master {d1(methodSec(selRow, selRow.cfg))} s + {selRow.cfg.add} s allowance = <b>{d1(selRow.expect)} s</b> → target = 3600 ÷ {d1(selRow.expect)} = <b>{nf(3600 / selRow.expect)} qty/hr</b>. The scans do not change it{selRow.A ? <> (they say: A {d1(selRow.A.sec)} s · B {d1(selRow.B?.sec)} s · C {d1(selRow.C?.sec)} s)</> : ''}.</li>
+                    : <li>Line {selRow.line} uses <b>Method D</b>, but this model has no cycle time in the Model master — add it there and the target comes by itself{selRow.saved != null && selRow.src === 'manual' ? ` (until then the locked ${d1(selRow.saved)} s)` : ''}.</li>
+                ) : selRow.A ? (
                   <>
                     <li>Most qty were made in the <b>{selRow.A.sec} s</b> bar → Method A = {d1(selRow.A.sec)} s ({d1(selRow.A.share)}% of the kept gaps were {d1(selRow.A.sec)} s or faster).</li>
                     <li>Line {selRow.line} uses <b>Method {selRow.cfg.method}</b>{selRow.cfg.method === 'B' ? ` (${selRow.cfg.pct}% rule)` : ''}: {d1(selRow[selRow.cfg.method]?.sec)} s + {selRow.cfg.add} s allowance = <b>{d1(selRow.expect)} s</b> → target = 3600 ÷ {d1(selRow.expect)} = <b>{nf(selRow.expect ? 3600 / selRow.expect : null)} qty/hr</b>. (A {d1(selRow.A.sec)} s · B {d1(selRow.B?.sec)} s · C {d1(selRow.C?.sec)} s)</li>

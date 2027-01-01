@@ -396,7 +396,7 @@ export function brief(ctx) {
   const dm = Object.values(dayModels).sort((a, b) => b.qty - a.qty);
   if (dm.length) cycPts.push(`Models made: ${dm.slice(0, 4).map((m) => `${m.model} ${fmtN(m.qty)}`).join(', ')}${dm.length > 4 ? ` +${dm.length - 4} more` : ''}.`);
   const noT = dm.filter((m) => !m.target);
-  if (noT.length) cycPts.push(`${noT.length} model${noT.length === 1 ? ' has' : 's have'} no target: ${noT.slice(0, 3).map((m) => m.model).join(', ')} — set targets for a complete target view.`);
+  if (noT.length) cycPts.push(`${noT.length} model${noT.length === 1 ? ' has' : 's have'} no target: ${noT.slice(0, 3).map((m) => m.model).join(', ')} — add the cycle time in the Model master.`);
   const changeHours = ctx.rows.filter((r) => r.distinct >= 3);
   if (changeHours.length) cycPts.push(`${changeHours.length} hour${changeHours.length === 1 ? '' : 's'} with 3+ models (changeover loss): ${changeHours.map((r) => r.label).join(', ')}.`);
   sections.push({ key: 'cycle', title: 'Cycle and models', points: cycPts });
@@ -426,7 +426,7 @@ export function brief(ctx) {
   if (lowGain >= 5) actions.push({ key: 'weak', title: 'Fix the weak hours', gain: lowGain, detail: `${al.filter((a) => a.kind === 'low-hour').map((a) => hl(a.hour)).join(', ')} made about ${fmtN(lowGain)} qty less than a normal hour.` });
   if (changeHours.length && per) actions.push({ key: 'mix', title: 'Group models to cut changeovers', gain: changeHours.length * (600 / per), detail: `Plan similar models together; ${changeHours.length} hour${changeHours.length === 1 ? '' : 's'} ran 3+ models (≈10 min changeover each = about ${fmtN(changeHours.length * (600 / per))} qty).` });
   if (rs && N(rs.totalRejections) >= 5) actions.push({ key: 'quality', title: 'Reduce rejected scans', gain: N(rs.totalRejections), detail: `${rs.totalRejections} rejected scans${ctx.rejection.reasons?.[0] ? ` — mainly ${noDot(ctx.rejection.reasons[0].reason)}` : ''}.` });
-  if (noT.length) actions.push({ key: 'targets', title: 'Set missing model targets', gain: 0, detail: `Use Model analysis → "Use achieved as targets" for ${noT.map((m) => m.model).slice(0, 3).join(', ')}${noT.length > 3 ? '…' : ''}.` });
+  if (noT.length) actions.push({ key: 'targets', title: 'Add missing cycle times', gain: 0, detail: `No cycle time in the Model master (Setup → Masters → Model master): ${noT.map((m) => m.model).slice(0, 3).join(', ')}${noT.length > 3 ? '…' : ''}.` });
   actions.sort((a, b) => b.gain - a.gain);
 
   return { headline, score, grade, scoreParts: parts.map((p) => ({ ...p, pct: Math.round(p.v * 100) })), sections, actions, alerts: al, forecast: fc, best, worst, prevMed };
@@ -563,7 +563,7 @@ export function ask(question, ctx) {
     return res(`${m.model}${m.companyTitle ? ` (${m.companyTitle})` : ''}`, [lineNote,
       `${fmtDay(ctx.focusDate)}: ${fmtN(today)} qty${hrs.length ? ` in ${hrs.join(', ')}` : ''}.`,
       m.quantity != null ? `Selected period: ${fmtN(m.quantity)} qty in ${m.activeHours ?? '—'} production hours; ${m.peCycle !== undefined ? 'actual cycle (as Plant Efficiency)' : 'average cycle'} ${cycText(m)}${N(m.minActualCycleSeconds) != null ? ` (${m.peCycle !== undefined ? 'single scans' : 'range'} ${fmtSec(m.minActualCycleSeconds)}–${fmtSec(m.maxActualCycleSeconds)})` : ''}.` : null,
-      tg ? `Target ${fmtSec(tg)} per unit (${fmtN(pphOf(tg))} qty/hr)${c ? ` → ${c <= tg ? 'running at or faster than target' : `${fmtPct((c / tg - 1) * 100)} slower than target`}` : ''}.` : 'No target set for this model — set one in Model targets or Model analysis.',
+      tg ? `Target ${fmtSec(tg)} per unit (${fmtN(pphOf(tg))} qty/hr)${c ? ` → ${c <= tg ? 'running at or faster than target' : `${fmtPct((c / tg - 1) * 100)} slower than target`}` : ''}.` : 'No target: this model has no cycle time in the Model master (Setup → Masters → Model master).',
       ctx.running && String(ctx.running.mmId) === String(m.mmId) && ctx.running.currentCycle ? `Running now: last 20 qty at ${fmtSec(ctx.running.currentCycle)} each.` : null], { follow: ['Top models', 'Running model ka cycle?'] });
   }
 
@@ -621,7 +621,7 @@ export function ask(question, ctx) {
     const r = ctx.running, tg = targetOf(ctx.targets, r.mmId);
     return res(`Running: ${r.model}`, [lineNote, `${r.company ? `${r.company} · ` : ''}${r.model}${r.qty != null ? ` — ${fmtN(r.qty)} qty today` : ''}.`,
       r.currentCycle ? `Current speed: ${fmtSec(r.currentCycle)} per unit (${fmtN(3600 / r.currentCycle)} qty/hr, last 20 qty).` : null,
-      tg ? `Target ${fmtSec(tg)} (${fmtN(pphOf(tg))} qty/hr)${r.currentCycle ? ` → ${r.currentCycle <= tg ? 'on or above target speed' : `${fmtPct((r.currentCycle / tg - 1) * 100)} slower than target`}` : ''}.` : 'No target set for this model.'], { follow: ['Target poora hoga?'] });
+      tg ? `Target ${fmtSec(tg)} (${fmtN(pphOf(tg))} qty/hr)${r.currentCycle ? ` → ${r.currentCycle <= tg ? 'on or above target speed' : `${fmtPct((r.currentCycle / tg - 1) * 100)} slower than target`}` : ''}.` : 'This model has no cycle time in the Model master, so no target.'], { follow: ['Target poora hoga?'] });
   }
 
   if (has(q, /cycle|speed|takt|rate|pcs\/hr|per hour/)) {
@@ -637,7 +637,7 @@ export function ask(question, ctx) {
 
   if (has(q, /target/)) {
     const t = ctx.td.total;
-    if (!(t.planFull > 0)) return res('Target', [lineNote, 'No model targets are set for the models of this day. Set them in "Model targets" (Overview) or with "Use achieved as targets" in Model analysis.']);
+    if (!(t.planFull > 0)) return res('Target', [lineNote, 'The models of this day have no cycle time in the Model master, so there is no target. Add it in Setup → Masters → Model master.']);
     return res(`Target ${fmtPct(t.pct)}`, [lineNote, `${fmtN(t.qty)} qty vs ${ctx.isToday ? `target up to now ${fmtN(t.plan)} (day target ${fmtN(t.planFull)})` : `day target ${fmtN(t.planFull)}`} → ${t.qty >= t.plan ? '+' : '−'}${fmtN(Math.abs(t.qty - t.plan))} qty.`, ctx.isToday ? fc().text : null], { follow: ['Line peeche kyun hai?'] });
   }
 

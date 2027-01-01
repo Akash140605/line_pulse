@@ -1,14 +1,14 @@
-// Takt analysis and loss calculation with the shared shift + lunch window (settings.shift).
+// Std CT analysis and loss calculation with the shared shift + lunch window (settings.shift).
 import { describe, it, expect } from 'vitest';
 import { computeAnalysis, windowHours, hourShare, DEFAULT_SETTINGS } from '../src/utils/analysis';
 import { buildHourLoss } from '../src/utils/loss';
 
 const SHIFT = { start: '09:00', end: '21:00', lunchStart: '13:00', lunchEnd: '13:30' };
-const S = { ...DEFAULT_SETTINGS, taktSec: 36, shift: SHIFT };   // 100 pcs per working hour
+const S = { ...DEFAULT_SETTINGS, stdSec: 36, shift: SHIFT };   // 100 pcs per working hour
 const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, quantity: h >= 9 && h < 21 ? (h === 13 ? 50 : 100) : 0, avgActualCycleSeconds: h >= 9 && h < 21 ? 36 : null }));
 const summary = { hours, totalQuantity: hours.reduce((a, h) => a + h.quantity, 0) };
 
-describe('takt analysis with the lunch window', () => {
+describe('Std CT analysis with the lunch window', () => {
   it('hour 13 stays in, at half its time', () => {
     expect(windowHours(S)).toEqual([9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
     expect(hourShare(S, 13)).toBe(0.5);

@@ -13,10 +13,10 @@ function head(title, sub, width) {
 
 /** mx = lossMatrix(...); meta = { start, end }. Returns { fileName, sheets }. */
 export function lossMatrixWorkbook(mx, meta) {
-  const sub = `${dmy(meta.start)} to ${dmy(meta.end)} · ₹ = short qty × ₹ per unit + lost time × ₹ per line-hour · days under 5 % of target not counted`;
+  const sub = `${dmy(meta.start)} to ${dmy(meta.end)} · ₹ = short qty × ₹ per unit + lost time × ₹ per line-hour · full-shift target: stops not taken out · days under 5 % of target not counted`;
   // 1) line summary
-  const C1 = [['Line', 12], ['Actual (qty)', 12], ['Target (qty)', 12], ['Achievement (%)', 12], ['Short (qty)', 11], ['Lost time (h)', 11],
-    ['₹ qty', 14], ['₹ line time', 14], ['₹ total', 14], ['Rejected', 10], ['Days counted', 10], ['₹ / qty', 10], ['₹ / line-hour', 12]];
+  const C1 = [['Line', 12], ['Actual (qty)', 12], ['Full-shift target (qty)', 14], ['Achievement (%)', 12], ['Short (qty)', 11], ['Lost time (h)', 11],
+    ['₹ qty', 14], ['₹ line time', 14], ['₹ total', 14], ['Rejected scans', 10], ['Days counted', 10], ['₹ / qty', 10], ['₹ / line-hour', 12]];
   const s1 = head('Target and loss — line summary', sub, C1.length);
   const h1 = s1.rows.length + 1;
   s1.rows.push(C1.map(([h]) => ({ v: h, s: 'head' })));

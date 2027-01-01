@@ -1,4 +1,4 @@
-// Calculation tests for src/utils/analysis.js (cycle vs takt KPIs) and src/utils/loss.js (hour-wise loss),
+// Calculation tests for src/utils/analysis.js (Actual CT vs Std CT KPIs) and src/utils/loss.js (hour-wise loss),
 // cross-checked against the real API fixtures.
 import { describe, it, expect } from 'vitest';
 import { computeAnalysis, windowHours } from '../src/utils/analysis';
@@ -7,7 +7,7 @@ import day from './fixtures/day_overview.json';
 import range from './fixtures/range_overview.json';
 import analytics from './fixtures/analytics.json';
 
-const SETTINGS = { taktSec: 45, startHour: 9, endHour: 21, lunchHour: 13, models: {} };
+const SETTINGS = { stdSec: 45, startHour: 9, endHour: 21, lunchHour: 13, models: { 1: 45 } };   // 01-01-2027: the Std CT of the Model master
 const OTHER_DAY = new Date(2026, 9, 23, 12, 0, 0);   // "now" is not the focus day → whole window counts
 const sum = (a) => a.reduce((s, v) => s + v, 0);
 
@@ -61,14 +61,14 @@ describe('computeAnalysis — finished day (fixture 2026-10-05)', () => {
     expect(k.avgActual).toBeCloseTo(day.hourly.dayAvgActualCycleSeconds, 1);   // server: 48.1
     expect(k.theoretical).toBeCloseTo(39600 / 820, 9);                          // 48.29
     expect(k.theoretical).toBeCloseTo(day.hourly.dayTheoreticalCycleSeconds, 1);
-    expect(k.demonstratedTakt).toBeCloseTo(39600 / 820, 9);
+    expect(k.cycleWithStops).toBeCloseTo(39600 / 820, 9);
     expect(k.activeHours).toBe(11);
     expect(k.utilization).toBe(100);
   });
-  it('takt ratios', () => {
+  it('ratios against the Std CT', () => {
     expect(k.achievement).toBeCloseTo((820 / 880) * 100, 9);
-    expect(k.cycleVsTakt).toBeCloseTo((avg / 45) * 100, 9);
-    expect(k.efficiency).toBeCloseTo((45 / avg) * 100, 9);
+    expect(k.cycleVsStd).toBeCloseTo((avg / 45) * 100, 9);
+    expect(k.fromPe).toBe(false);
   });
   it('idle time inside the window only (lunch hour 13 excluded)', () => {
     expect(k.idleSec).toBe(30 + 360);
@@ -81,27 +81,29 @@ describe('computeAnalysis — finished day (fixture 2026-10-05)', () => {
     // qty 73 76 70 81 78 70 72 77 75 70 78
     expect(h.map((x) => x.status)).toEqual(['watch', 'watch', 'behind', 'ok', 'watch', 'behind', 'watch', 'watch', 'watch', 'behind', 'watch']);
     expect(h[0].qtyPct).toBeCloseTo(91.25, 9);
-    expect(h[0].gapVsTakt).toBeCloseTo(46.9 - 45, 9);
+    expect(h[0].gapVsStd).toBeCloseTo(46.9 - 45, 9);
     expect(h[10].cumActual).toBe(820);
     expect(h[10].cumPlan).toBe(880);
     expect(h[3].cumActual).toBe(73 + 76 + 70 + 81);
   });
-  it('model rows: ratio vs takt and lost seconds', () => {
+  it('model rows: ratio vs its Std CT and lost seconds', () => {
     const m1 = A.modelRows.find((m) => m.mmId === 1);
     expect(m1.ratio).toBeCloseTo(38 / 45, 9);
     expect(m1.status).toBe('ok');
     expect(m1.lostSec).toBe((38 - 45) * 2207);
   });
-  it('per-model takt override', () => {
+  it('each model against its own Std CT; a model without one is not compared (never the line\'s average)', () => {
     const B = computeAnalysis({ summary: day.hourly, models: range.models.models, settings: { ...SETTINGS, models: { 1: 35 } }, focusDate: '2026-10-05', now: OTHER_DAY });
     const m1 = B.modelRows.find((m) => m.mmId === 1);
-    expect([m1.takt, m1.ownTakt, m1.status]).toEqual([35, true, 'watch']);    // 38 / 35 = 1.086 → (1, 1.1] = watch
+    expect([m1.std, m1.status]).toEqual([35, 'watch']);    // 38 / 35 = 1.086 → (1, 1.1] = watch
+    const o = B.modelRows.find((m) => m.mmId !== 1);
+    expect([o.std, o.ratio, o.lostSec]).toEqual([null, null, null]);
   });
 });
 
 describe('computeAnalysis — live day (synthetic, hand-computed)', () => {
   const summary = { totalQuantity: 250, hours: [{ hour: 9, quantity: 100 }, { hour: 10, quantity: 100 }, { hour: 11, quantity: 50 }] };
-  const settings = { taktSec: 36, startHour: 9, endHour: 14, lunchHour: 12, models: {} };   // window 9, 10, 11, 13
+  const settings = { stdSec: 36, startHour: 9, endHour: 14, lunchHour: 12, models: {} };   // window 9, 10, 11, 13
   const now = new Date(2026, 9, 5, 11, 30, 0);
   const A = computeAnalysis({ summary, models: [], settings, focusDate: localDate(now), now });
   const k = A.kpis;
@@ -123,7 +125,7 @@ describe('computeAnalysis — live day (synthetic, hand-computed)', () => {
     expect([h13.future, h13.status, h13.cumActual, h13.cumPlan]).toEqual([true, 'future', null, null]);
   });
   it('projection insight', () => {
-    expect(A.insights.some((i) => i.title === 'Projection: 400 qty — target of 400 will be reached' && i.level === 'good')).toBe(true);
+    expect(A.insights.some((i) => i.title === 'Projection: 400 qty by the shift end — a full shift at the Std CT is 400' && i.level === 'good')).toBe(true);
   });
 });
 
@@ -131,14 +133,14 @@ describe('computeAnalysis — edge cases', () => {
   it('no summary → null', () => {
     expect(computeAnalysis({ summary: null, settings: SETTINGS })).toBeNull();
   });
-  it('no takt → no target / ratios, "Takt time is not set" insight', () => {
-    const A = computeAnalysis({ summary: day.hourly, models: [], settings: { ...SETTINGS, taktSec: null }, focusDate: '2026-10-05', now: OTHER_DAY });
-    expect([A.kpis.target, A.kpis.achievement, A.kpis.cycleVsTakt, A.kpis.planToNow]).toEqual([null, null, null, null]);
-    expect(A.insights.some((i) => i.title === 'Takt time is not set')).toBe(true);
+  it('no Std CT (its models are not in the Model master) → no target / ratios, and the page says so', () => {
+    const A = computeAnalysis({ summary: day.hourly, models: [], settings: { ...SETTINGS, stdSec: null }, focusDate: '2026-10-05', now: OTHER_DAY });
+    expect([A.kpis.target, A.kpis.achievement, A.kpis.cycleVsStd, A.kpis.planToNow]).toEqual([null, null, null, null]);
+    expect(A.insights.some((i) => i.title === 'No Std CT for the models of this day')).toBe(true);
   });
   it('a day without production: zero qty, no division by zero', () => {
     const A = computeAnalysis({ summary: { totalQuantity: 0, hours: [] }, models: [], settings: SETTINGS, focusDate: '2026-10-05', now: OTHER_DAY });
-    expect([A.kpis.qty, A.kpis.theoretical, A.kpis.avgActual, A.kpis.demonstratedTakt, A.kpis.utilization]).toEqual([0, null, null, null, 0]);
+    expect([A.kpis.qty, A.kpis.theoretical, A.kpis.avgActual, A.kpis.cycleWithStops, A.kpis.utilization]).toEqual([0, null, null, null, 0]);
     expect(A.hours.every((h) => h.status === 'idle')).toBe(true);
   });
 });

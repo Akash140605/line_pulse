@@ -263,8 +263,9 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
             <span aria-hidden className="absolute inset-y-0 left-0" style={{ width: 5, background: edge }} />
             {/* 15-12-2026 (plant: "har KPI ka meter lagao"): name and value on the left, a small meter towards the target on the right */}
             {/* 15-12-2026 (plant: "standard karo, clear"): the name on its own full-width line, under it the value and the meter */}
-            <span className="flex items-center gap-1">
-              <span className="min-w-0 flex-1 font-bold leading-tight" style={{ fontSize: k.name.replace(' (Poka-yoke)', '').length > 21 ? 'clamp(10.5px, .72vw, 12px)' : 'clamp(11.5px, .85vw, 13.5px)', color: '#1E293B', textTransform: 'none', letterSpacing: '-0.01em', whiteSpace: 'nowrap', overflow: 'visible' }} title={k.name}>{k.name.replace(' (Poka-yoke)', '')}</span>
+            {/* 01-01-2027: on a narrower screen the name takes a 2nd line (it ran under the sign) and a unit without room is left out (it ran into the target) */}
+            <span className="flex items-start gap-1">
+              <span className="min-w-0 flex-1 font-bold leading-tight" style={{ fontSize: k.name.replace(' (Poka-yoke)', '').length > 21 ? 'clamp(10.5px, .72vw, 12px)' : 'clamp(11.5px, .85vw, 13.5px)', color: '#1E293B', textTransform: 'none', letterSpacing: '-0.01em', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={k.name}>{k.name.replace(' (Poka-yoke)', '')}</span>
               {SI && <SI size={14} className="shrink-0" style={{ color: S.bar }} aria-label={S.label} />}
             </span>
             <span className="flex min-h-0 flex-1 items-end justify-between gap-1">
@@ -275,9 +276,9 @@ function AreaRow({ g, i, kpis, V, setup, cols, onArea, onKpi, canOpen }) {
                     <b className="ml-2 font-mono font-extrabold tabular-nums" style={{ fontSize: 22, color: '#1E3A8A' }}>{v.models}</b><span className="ml-1 text-[11px] font-semibold text-slate-500">models</span>
                   </span>
                 ) : has ? (
-                  <span className="block whitespace-nowrap leading-none"><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 25, letterSpacing: '-0.02em', color: sk === 'none' ? '#1E3A8A' : S.text }}>{fmtKpi(v.value, k.unit)}</b>{uTxt && <span className="ml-0.5 font-semibold text-slate-600" style={{ fontSize: 12 }}>{uTxt}</span>}</span>
+                  <span className="flex flex-wrap items-end overflow-hidden whitespace-nowrap leading-none" style={{ height: 26, rowGap: 8, alignContent: 'flex-start' }}><b className="font-mono font-extrabold tabular-nums" style={{ fontSize: 'clamp(20px, 1.5vw, 25px)', letterSpacing: '-0.02em', color: sk === 'none' ? '#1E3A8A' : S.text }}>{fmtKpi(v.value, k.unit)}</b>{uTxt && <span className="ml-0.5 font-semibold text-slate-600" style={{ fontSize: 12 }}>{uTxt}</span>}</span>
                 ) : U ? (
-                  <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 font-bold" style={{ fontSize: 12, background: U.bg, color: U.fg }}><U.icon size={12} className="shrink-0" aria-hidden />{r.key === 'wait' ? (k.colls?.length ? 'No entry yet' : 'No data yet') : r.key === 'dev' ? 'In development' : r.key === 'hw' ? 'Hardware pending' : U.label}</span>
+                  <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 font-bold" style={{ fontSize: 'clamp(10.5px, .72vw, 12px)', background: U.bg, color: U.fg }}><U.icon size={12} className="shrink-0" aria-hidden />{r.key === 'wait' ? (k.colls?.length ? 'No entry yet' : 'No data yet') : r.key === 'dev' ? 'In development' : r.key === 'hw' ? 'Hardware pending' : U.label}</span>
                 ) : <b className="font-mono text-[20px] font-extrabold leading-none text-slate-300">—</b>}
               </span>
               {f != null && <Meter f={f} tgt={t != null && t !== '' ? fmtKpi(Number(t), k.unit) : ''} label={S.label} />}
@@ -545,7 +546,7 @@ export default function KpiOverviewPage() {
     }),
   });
   const wide = useWide();
-  const seven = useWide(1380);
+  const seven = useWide(1500);   // 01-01-2027: below it seven tiles in a row had no room for the value beside its meter
   // 15-12-2026 (plant: "isko neeche tak manage kar do, badi screen par chalta rahe"): the 7 areas fill the screen down to the bottom bar
   const fillRef = React.useRef(null);
   const [fillH, setFillH] = useState(null);

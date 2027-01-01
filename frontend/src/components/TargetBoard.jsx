@@ -158,7 +158,7 @@ function HourTable({ day, shift, actual = null, cap = 22 }) {
           <div className="text-fs-14 font-extrabold text-slate-900 mb-1">Model-wise — whole day</div>
           <table className="w-full text-fs-13" aria-label="Model-wise day">
             <thead><tr className="text-left text-slate-700 uppercase tracking-wide border-b-2 border-slate-300 bg-slate-50">
-              {[['Model'], ['Hours'], ['Qty'], ['Target'], ['Diff'], ['%'], ['Target cycle', 'Method A + allowance of this model (from its scans since the target start date)'], ['Actual cycle', `This model's own speed today: average gap between two of its qty, gaps 1–${cap} s only (stops and other models in between left out). Models with fewer than 10 qty: shown grey, not reliable.`], ['Time at target', 'Qty × target cycle: the time this model needed at its target speed']].map(([h, t]) => <th key={h} title={t} className={`px-2 py-2 font-extrabold whitespace-nowrap ${t ? 'cursor-help' : ''}`}>{h}{t && <span className="ml-1 normal-case font-normal text-slate-500">ⓘ</span>}</th>)}
+              {[['Model'], ['Hours'], ['Qty'], ['Target'], ['Diff'], ['%'], ['Std CT', 'Cycle time of the Model master (on a line with another target method: the cycle that method gives)'], ['Actual cycle', `This model's own speed today: average gap between two of its qty, gaps 1–${cap} s only (stops and other models in between left out). Models with fewer than 10 qty: shown grey, not reliable.`], ['Time at target', 'Qty × target cycle: the time this model needed at its target speed']].map(([h, t]) => <th key={h} title={t} className={`px-2 py-2 font-extrabold whitespace-nowrap ${t ? 'cursor-help' : ''}`}>{h}{t && <span className="ml-1 normal-case font-normal text-slate-500">ⓘ</span>}</th>)}
             </tr></thead>
             <tbody>
               {md.map((m) => (
@@ -193,7 +193,7 @@ function HourTable({ day, shift, actual = null, cap = 22 }) {
   );
 }
 
-function ModelHistory({ models, targets, running, filters, latestDate, onEditTarget }) {
+function ModelHistory({ models, targets, running, filters, latestDate, onEditTarget, methodD = false }) {
   const [mmId, setMmId] = useState(running?.mmId ?? models?.[0]?.mmId ?? null);
   const [days, setDays] = useState(30);
   const [rows, setRows] = useState(null);
@@ -245,7 +245,7 @@ function ModelHistory({ models, targets, running, filters, latestDate, onEditTar
         </div>
         <div className="text-fs-14 font-bold text-slate-900">
           Target: {tc ? <span className="font-mono">{tc.toFixed(2)} s · {nf(pphOf(tc), 0)} qty/hr</span> : <span className="text-slate-700">not set</span>}
-          {onEditTarget && <button type="button" onClick={() => onEditTarget(model)} className="ml-2 rounded-md border border-blue-600 px-2 py-0.5 text-fs-13 font-extrabold text-blue-700 hover:bg-blue-50">{tc ? 'Change' : 'Set target'}</button>}
+          {onEditTarget && <button type="button" onClick={() => onEditTarget(model)} className="ml-2 rounded-md border border-blue-600 px-2 py-0.5 text-fs-13 font-extrabold text-blue-700 hover:bg-blue-50">{methodD ? 'Model master' : tc ? 'Change' : 'Set target'}</button>}
         </div>
         {loading && <span className="text-fs-13 font-bold text-slate-700">Loading…</span>}
       </div>
@@ -282,7 +282,7 @@ function ModelHistory({ models, targets, running, filters, latestDate, onEditTar
               <tbody>
                 {hist.map((r) => (
                   <tr key={r.date} onClick={() => setPick(r.date === pick ? null : r.date)} className={`border-b border-slate-200 font-mono cursor-pointer text-slate-900 ${r.date === pick ? 'bg-sky-100' : 'hover:bg-slate-50'}`} title="Click for this day by hour">
-                    <td className="px-2 py-1.5 font-bold whitespace-nowrap">{r.date}</td>
+                    <td className="px-2 py-1.5 font-bold whitespace-nowrap">{ddt(r.date)}</td>
                     <td className="px-2 font-extrabold">{nf(r.qty)}</td><td className="px-2">{nf(r.activeHours, 1)}</td>
                     <td className="px-2 font-bold">{nf(r.pph, 1)}</td><td className="px-2">{nf(r.targetPph, 0)}</td>
                     <td className={`px-2 font-bold ${r.pphDiff == null ? '' : r.pphDiff >= 0 ? 'text-sky-700' : 'text-red-700'}`}>{r.pphDiff != null ? signed(r.pphDiff, 1) : ''}</td>
@@ -373,7 +373,7 @@ export default function TargetBoard({ hours, focusDate, latestDate, isToday, run
           </div>
           <div className="mt-1 text-fs-14 font-bold text-slate-800">
             {tc ? <>Target <span className="font-mono">{nf(pphOf(tc), 0)} qty/hr</span> · <span className="font-mono">{tc.toFixed(2)} s</span> per unit</>
-              : running ? <span className="text-slate-800">No target set for this model</span> : null}
+              : running ? <span className="text-slate-800">{settings?.methodD ? 'No cycle time in the Model master for this model' : 'No target set for this model'}</span> : null}
             {running?.currentCycle != null && (
               <span className="ml-2">· Now <span className={`font-mono ${cycTone(tc ? running.currentCycle - tc : null, tc)}`}>{running.currentCycle.toFixed(1)} s</span> per unit
                 {tc ? <span className={cycTone(running.currentCycle - tc, tc)}> ({signed(running.currentCycle - tc, 1)} s vs target)</span> : null}
@@ -384,7 +384,7 @@ export default function TargetBoard({ hours, focusDate, latestDate, isToday, run
         </div>
         {onOpenSettings && <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => onOpenSettings('targets', running)} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-fs-14 font-extrabold text-white hover:bg-blue-800">
-            <Target size={15} aria-hidden /> {tc ? 'Model targets' : 'Set target'}
+            <Target size={15} aria-hidden /> {settings?.methodD ? 'Std CT of the models' : tc ? 'Model targets' : 'Set target'}
           </button>
           <button type="button" onClick={() => onOpenSettings('shift')} className="inline-flex items-center gap-1.5 rounded-lg border-2 border-slate-400 bg-white px-3 py-2 text-fs-14 font-extrabold text-slate-900 hover:bg-slate-50">
             <Settings2 size={15} aria-hidden /> Shift &amp; lunch
@@ -414,7 +414,7 @@ export default function TargetBoard({ hours, focusDate, latestDate, isToday, run
       {noTarget.length > 0 && (
         <div className="mt-2 rounded-lg border border-slate-400 bg-slate-50 px-3 py-2 text-fs-13 font-bold text-slate-900">
           {noTarget.length} model{noTarget.length > 1 ? 's' : ''} without a target today: {noTarget.slice(0, 6).map((m) => m.model).join(', ')}{noTarget.length > 6 ? ' …' : ''}.{' '}
-          {onOpenSettings && <button type="button" onClick={() => onOpenSettings('targets')} className="underline">Set targets</button>}
+          {onOpenSettings && <button type="button" onClick={() => onOpenSettings('targets')} className="underline">{settings?.methodD ? 'Not in the Model master — see the list' : 'Set targets'}</button>}
         </div>
       )}
 
@@ -430,7 +430,7 @@ export default function TargetBoard({ hours, focusDate, latestDate, isToday, run
       <div className="pt-2">
         {tab === 'hours' && <HourTable day={day} shift={shift} actual={actual} cap={cap} />}
         {tab === 'history' && (
-          <ModelHistory models={models} targets={targets} running={running} filters={filters} latestDate={latestDate}
+          <ModelHistory models={models} targets={targets} running={running} filters={filters} latestDate={latestDate} methodD={!!settings?.methodD}
             onEditTarget={onOpenSettings ? (m) => onOpenSettings('targets', m ? { mmId: m.mmId, model: m.model, company: m.companyTitle } : null) : null} />
         )}
       </div>

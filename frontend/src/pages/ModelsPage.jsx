@@ -16,7 +16,9 @@ import { buildModelRows, dailyByModel, exportModelXlsx, exportCycleTableXlsx, pr
 import useControlData from '../hooks/useControlData';
 import { useSharedState } from '../utils/sharedFilter';
 import { dmy } from '../utils/stdReport';
-import { METHOD_DEFAULTS, modelMethods } from '../utils/targetMethods';
+import { METHOD_DEFAULTS, modelMethods, masterTargetOf, masterLoadedAt } from '../utils/targetMethods';
+import { peAct } from '../utils/peCycle';
+import { usePeCycles } from '../hooks/usePeCycles';
 import { currentRule } from '../hooks/useAutoTargets';
 import { fromModelRows } from '../utils/ctSummary';
 import CtSummaryDialog from '../components/CtSummaryDialog';
@@ -28,6 +30,7 @@ const CLS_COLOR = { A: '#1D4ED8', B: '#B45309', C: '#64748B' };   // 26-11-2026:
 const tick = { fontSize: fs(12), fill: '#475569' };
 const s1 = (v) => (v == null ? '—' : `${Number(v).toFixed(2)}s`);
 const n0 = (v) => Number(v || 0).toLocaleString('en-IN');
+const cutName = (v) => (String(v).length > 17 ? `${String(v).slice(0, 16)}…` : v);   // under the bars; the whole name is in the tooltip
 const LS_KG = 'ems.stdcycle.kg';
 const readKg = () => { try { return JSON.parse(localStorage.getItem(LS_KG) || '{}'); } catch { return {}; } };
 
@@ -47,15 +50,15 @@ function Tip({ active, payload, rows }) {
 
 const COLS = [
   ['rank', '#', 'r'], ['model', 'Model', 'l'], ['company', 'Company', 'l'], ['cls', 'P-Q class', 'c'], ['qty', 'Qty', 'r'], ['aValid', (v) => `Qty valid (${v.lowA}–${v.capA} s)`, 'r'], ['share', 'Share %', 'r'],
-  ['cumPct', 'Cumulative %', 'r'], ['days', 'Days made', 'r'], ['perHr', 'Qty/hr', 'r'], ['mean', 'Avg cycle (s)', 'r'], ['median', 'Median cycle (s)', 'r'],
-  ['ach', 'A: most common (s)', 'r'], ['aTarget', 'Target cycle (A+3 s)', 'r'], ['achQty', 'Qty at A or faster', 'r'], ['achShare', '% at A or faster', 'r'], ['achPph', 'Target A (qty/hr)', 'r'],
-  ['bSec', 'B: 70 % rule (s)', 'r'], ['bValid', 'B valid scans', 'r'], ['bQty', 'Qty at B or faster', 'r'], ['bPph', 'Target B (qty/hr)', 'r'],
-  ['cSec', 'C: average (s)', 'r'], ['cValid', 'C valid scans', 'r'], ['cQty', 'Qty at C or faster', 'r'], ['cPph', 'Target C (qty/hr)', 'r'],
-  ['min', 'Fastest – slowest', 'r'], ['takt', 'Takt (s)', 'r'], ['vsTakt', 'vs takt %', 'r'], ['cv', 'Variation (CV)', 'r'], ['rejRate', 'Rejection %', 'r'],
+  ['cumPct', 'Cumulative %', 'r'], ['days', 'Days made', 'r'], ['perHr', 'Qty/hr', 'r'], ['stdCt', 'Std CT (Model master)', 'r'], ['act', 'Actual CT (s)', 'r'], ['vsStd', 'vs Std CT %', 'r'], ['mean', 'Avg scan gap (s)', 'r'], ['median', 'Median gap (s)', 'r'],
+  ['ach', 'A: most common (s)', 'r'], ['aTarget', 'A + 3 s', 'r'], ['achQty', 'Qty at A or faster', 'r'], ['achShare', '% at A or faster', 'r'], ['achPph', 'A + 3 s (qty/hr)', 'r'],
+  ['bSec', 'B: 70 % rule (s)', 'r'], ['bValid', 'B valid scans', 'r'], ['bQty', 'Qty at B or faster', 'r'], ['bPph', 'B (qty/hr)', 'r'],
+  ['cSec', 'C: average (s)', 'r'], ['cValid', 'C valid scans', 'r'], ['cQty', 'Qty at C or faster', 'r'], ['cPph', 'C (qty/hr)', 'r'],
+  ['min', 'Fastest – slowest', 'r'], ['cv', 'Variation (CV)', 'r'], ['rejRate', 'Rejection %', 'r'],
   ['stopMin', 'Stop time (long gaps)', 'r'], ['totalKg', 'Weight', 'r'], ['trend', 'Daily qty', 'l'], ['health', 'Health vs line', 'l'],
 ];
 // table with its own period / line (built from the raw scan gaps only, so no rejections, weight or health)
-const CYCLE_KEYS = ['rank', 'model', 'line', 'company', 'qty', 'aValid', 'share', 'cumPct', 'days', 'mean', 'ach', 'aTarget', 'achQty', 'achShare', 'achPph', 'bSec', 'bValid', 'bQty', 'bPph', 'cSec', 'cValid', 'cQty', 'cPph'];
+const CYCLE_KEYS = ['rank', 'model', 'line', 'company', 'qty', 'aValid', 'share', 'cumPct', 'days', 'stdCt', 'mean', 'ach', 'aTarget', 'achQty', 'achShare', 'achPph', 'bSec', 'bValid', 'bQty', 'bPph', 'cSec', 'cValid', 'cQty', 'cPph'];
 const LINE_COL = ['line', 'Line', 'c'];
 const CYC = { A: 'aTarget', B: 'bSec', C: 'cSec' };   // A target = A second + 3 s allowance
 const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -77,6 +80,9 @@ const methodsByModel = (models, vo = VALID()) => Object.fromEntries((models || [
 /** All lines: every model of every line in one table — line chips with their qty, search, the table */
 function AllLinesModels({ rows, loading, range, q, setQ, children }) {
   const [ln, setLn] = useState('all');
+  // 01-01-2027: Std CT = the Model master's, Actual CT = as on Plant Efficiency (it was the mean of the scan gaps)
+  const PE = usePeCycles({ start: range?.start, end: range?.end, ids: LINE_IDS, paused: !range });
+  const actOf = (r) => (PE.find ? peAct(PE.find(r.line, r.model, String(r.key).split('|')[1].replace(/^L\d+-/, ''))) : null);
   const lines = [...new Set(rows.map((r) => r.line))].sort((a, b) => Number(a) - Number(b));
   const needle = q.trim().toUpperCase();
   const shown = rows.filter((r) => (ln === 'all' || r.line === ln) && (!needle || `${r.model} ${r.modelCode || ''} ${r.company}`.toUpperCase().includes(needle)));
@@ -95,9 +101,9 @@ function AllLinesModels({ rows, loading, range, q, setQ, children }) {
       </div>
       <div className="overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm" style={{ maxHeight: 'calc(100vh - 260px)' }} data-testid="models-all-table">
         <table className="w-full border-collapse text-fs-13">
-          <thead className="sticky top-0 z-10"><tr>{[['#', 'r'], ['Line', 'l'], ['Company', 'l'], ['Model', 'l'], ['Qty', 'r'], ['Contribution', 'r'], ['Avg cycle', 'r']].map(([h, al]) => <th key={h} className={`px-2 py-1.5 text-fs-12 font-bold ${al === 'r' ? 'text-right' : 'text-left'}`} style={{ background: '#1F3864', color: '#fff', textTransform: 'none' }}>{h}</th>)}</tr></thead>
+          <thead className="sticky top-0 z-10"><tr>{[['#', 'r'], ['Line', 'l'], ['Company', 'l'], ['Model', 'l'], ['Qty', 'r'], ['Contribution', 'r'], ['Std CT', 'r'], ['Actual CT', 'r']].map(([h, al]) => <th key={h} title={h === 'Std CT' ? 'Cycle time of the Model master' : h === 'Actual CT' ? 'As on Plant Efficiency' : undefined} className={`px-2 py-1.5 text-fs-12 font-bold ${al === 'r' ? 'text-right' : 'text-left'}`} style={{ background: '#1F3864', color: '#fff', textTransform: 'none' }}>{h}</th>)}</tr></thead>
           <tbody>
-            {loading && !rows.length && <tr><td colSpan={7} className="px-2 py-3 text-slate-500">Reading every line…</td></tr>}
+            {loading && !rows.length && <tr><td colSpan={8} className="px-2 py-3 text-slate-500">Reading every line…</td></tr>}
             {shown.map((r, i) => (
               <tr key={r.key} className={i % 2 ? 'bg-slate-50' : 'bg-white'}>
                 <td className="px-2 py-1 text-right font-mono text-slate-400">{i + 1}</td>
@@ -106,18 +112,20 @@ function AllLinesModels({ rows, loading, range, q, setQ, children }) {
                 <td className="px-2 py-1 font-bold">{r.model}{r.modelCode && <span className="ml-1 text-fs-11 font-normal text-slate-500">{r.modelCode}</span>}</td>
                 <td className="px-2 py-1 text-right font-mono font-extrabold">{n0(r.qty)}</td>
                 <td className="px-2 py-1 text-right font-mono">{tot ? `${((r.qty / tot) * 100).toFixed(1)}%` : '—'}</td>
-                <td className="px-2 py-1 text-right font-mono text-sky-700">{r.mean != null ? s1(r.mean) : '—'}</td>
+                <td className="px-2 py-1 text-right font-mono">{s1(r.stdCt)}</td>
+                <td className="px-2 py-1 text-right font-mono text-sky-700">{!PE.find && !PE.D?.err ? '…' : s1(actOf(r))}</td>
               </tr>))}
-            {!loading && !shown.length && <tr><td colSpan={7} className="px-2 py-3 text-slate-500">No model made in this period.</td></tr>}
+            {!loading && !shown.length && <tr><td colSpan={8} className="px-2 py-3 text-slate-500">No model made in this period.</td></tr>}
           </tbody>
-          {shown.length > 0 && <tfoot><tr className="font-extrabold" style={{ background: '#E8EEF7' }}><td colSpan={4} className="px-2 py-1.5 text-right">Total</td><td className="px-2 py-1.5 text-right font-mono">{n0(tot)}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td /></tr></tfoot>}
+          {shown.length > 0 && <tfoot><tr className="font-extrabold" style={{ background: '#E8EEF7' }}><td colSpan={4} className="px-2 py-1.5 text-right">Total</td><td className="px-2 py-1.5 text-right font-mono">{n0(tot)}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td colSpan={2} /></tr></tfoot>}
         </table>
       </div>
     </div>
   );
 }
 
-export default function ModelsPage({ a, takt, loading, error, onPickModel, meta = [], children, line: lineProp, range = null, companyId = null, targets = null, onSetTargets = null }) {
+// std = the Model master's Std CT of the line (utils/stdRef) · pe = Plant Efficiency of this line and period (utils/peCycle peView): 01-01-2027
+export default function ModelsPage({ a, std, pe, loading, error, onPickModel, meta = [], children, line: lineProp, range = null, companyId = null, targets = null, onSetTargets = null }) {
   // achieved cycle needs the raw gaps per model (same data as Control charts / Model explorer)
   const cd = useControlData({ start: range?.start, end: range?.end, companyId, line: lineProp ?? getLine(), enabled: !!range });
   // valid-scan window of the table: starts as the target rule; changed here only for this page (analysis, not applied)
@@ -142,12 +150,13 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
     const list = ms.map((m) => {
       const r = modelMethods(m, vo);
       const id = String(m.mmId);
-      return { mmId: id, model: m.model, modelCode: m.modelCode, company: m.company, line: m.line || tLine, qty: r.qty, days: r.days, mean: r.avg, ...(mm[id] || {}) };
+      const ln = String(m.line || tLine);
+      return { mmId: id, model: m.model, modelCode: m.modelCode, company: m.company, line: ln, stdCt: masterTargetOf(ln, { model: m.model, company: m.company, modelCode: m.modelCode }), qty: r.qty, days: r.days, mean: r.avg, ...(mm[id] || {}) };
     }).filter((r) => r.qty > 0).sort((x, y) => y.qty - x.qty);
     const tot = list.reduce((x, r) => x + r.qty, 0);
     let cum = 0;
     return list.map((r, i) => { cum += r.qty; return { ...r, rank: i + 1, share: tot ? (r.qty / tot) * 100 : 0, cumPct: tot ? (cum / tot) * 100 : 0 }; });
-  }, [own, cd2.data, tLine, vo]);
+  }, [own, cd2.data, tLine, vo, masterLoadedAt()]); // eslint-disable-line react-hooks/exhaustive-deps
   const [achMsg, setAchMsg] = useState('');
   const [achAsk, setAchAsk] = useState(false);
   const [top, setTop] = useState('20');
@@ -163,12 +172,12 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
   const cdAll = useControlData({ start: range?.start, end: range?.end, companyId: '', line: 'all', enabled: !!modelsAll && !!range });
   const allRows = useMemo(() => {
     if (!modelsAll || !cdAll.data) return [];
-    const list = (cdAll.data.models || []).map((m) => { const r = modelMethods(m, vo); return { key: `${m.line}|${m.mmId}`, line: String(m.line || ''), company: m.company || '', model: m.model, modelCode: m.modelCode, qty: r.qty, mean: r.avg }; })
+    const list = (cdAll.data.models || []).map((m) => { const r = modelMethods(m, vo); return { key: `${m.line}|${m.mmId}`, line: String(m.line || ''), company: m.company || '', model: m.model, modelCode: m.modelCode, stdCt: masterTargetOf(String(m.line || ''), { model: m.model, company: m.company, modelCode: m.modelCode }), qty: r.qty }; })
       .filter((r) => r.qty > 0).sort((x, y) => y.qty - x.qty);
     const tot = list.reduce((x, r) => x + r.qty, 0);
     return list.map((r) => ({ ...r, share: tot ? (r.qty / tot) * 100 : 0 }));
-  }, [modelsAll, cdAll.data, vo]);
-  const base = useMemo(() => buildModelRows(a, takt, meta, readKg()), [a, takt, meta]);
+  }, [modelsAll, cdAll.data, vo, masterLoadedAt()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const base = useMemo(() => buildModelRows(a, std, meta, readKg(), (m) => (pe?.actOf ? pe.actOf(m) : null)), [a, std, meta, pe]);
   const rows = useMemo(() => base.rows.map((r) => ({ ...r, ...(mMap[String(r.mmId)] || {}) })), [base, mMap]);
   const { totals } = base;
   const daily = useMemo(() => (a ? dailyByModel(a, rows, 6) : []), [a, rows]);
@@ -181,10 +190,10 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
   const reportMeta = { lineLabel, start: a.startDate, end: a.endDate, generatedAt: serverNow(), low: vo.lowA, cap: vo.capA };
   const nTop = top === 'all' ? rows.length : Number(top);
   const pq = rows.slice(0, nTop).map((r) => ({ ...r, name: r.model }));
-  const cyc = rows.filter((r) => r.mean != null).slice(0, nTop).map((r) => ({ ...r, name: r.model }));
-  const globalTakt = Number(takt?.taktSec) > 0 ? Number(takt.taktSec) : null;
+  const peWait = pe?.state === 'loading';   // Plant Efficiency is still being read: '…', never another number first
+  const cyc = rows.filter((r) => r.act != null).slice(0, nTop).map((r) => ({ ...r, name: r.model }));
   const heads = rows.slice(0, 6);
-  const dailyData = daily.map((d) => ({ ...d, label: fmtDate(d.date) }));
+  const dailyData = daily.map((d) => ({ ...d, label: fmtDate(d.date), act: pe?.days?.[d.date]?.act ?? null, stdCt: pe?.days?.[d.date]?.std ?? null, target: pe?.days?.[d.date]?.target ?? null }));
   const multiDay = dailyData.length > 1;
 
   const needle = q.trim().toUpperCase();
@@ -201,7 +210,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
     return (typeof A === 'string' ? A.localeCompare(B) : A - B) * dir;
   });
   const counts = { ok: rows.filter((r) => r.health === 'ok').length, watch: rows.filter((r) => r.health === 'watch').length, behind: rows.filter((r) => r.health === 'behind').length };
-  const bubble = rows.filter((r) => r.mean != null);
+  const bubble = rows.filter((r) => r.act != null);
   const hours = [...new Set(Object.values(a.modelHour || {}).flatMap((x) => Object.keys(x).map(Number)))].sort((x, y) => x - y);
   const heatModels = rows.slice(0, 18);
   const heatMax = Math.max(1, ...heatModels.flatMap((m) => hours.map((hr) => a.modelHour?.[m.mmId]?.[hr] ?? 0)));
@@ -216,7 +225,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
       case 'share': return `${r.share.toFixed(1)}%`;
       case 'cumPct': return `${r.cumPct.toFixed(1)}%`;
       case 'perHr': return r.perHr ? r.perHr.toFixed(1) : '—';
-      case 'mean': return <b className="text-sky-700">{s1(r.mean)}</b>;
+      case 'mean': return s1(r.mean);
       case 'median': return s1(r.median);
       case 'ach': return r.ach != null ? <span className="rounded bg-slate-50 px-1.5 py-0.5 font-bold text-slate-900">{ct1(r.ach)} s</span> : (cd.loading ? '…' : '—');
       case 'achQty': case 'aValid': case 'bValid': case 'bQty': case 'cValid': case 'cQty': return r[k] != null ? n0(r[k]) : '—';
@@ -260,8 +269,9 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
       }
       case 'line': return <span className="font-sans font-bold">L{r.line}</span>;
       case 'min': return r.min != null ? `${s1(r.min)} – ${s1(r.max)}` : '—';
-      case 'takt': return s1(r.takt);
-      case 'vsTakt': return r.vsTakt != null ? <span className={r.vsTakt > 10 ? 'text-red-600 font-bold' : r.vsTakt > 0 ? 'text-slate-600 font-bold' : 'text-sky-600 font-bold'}>{r.vsTakt > 0 ? '+' : ''}{r.vsTakt.toFixed(1)}%</span> : '—';
+      case 'stdCt': return r.stdCt ? <b title="Cycle time of the Model master">{s1(r.stdCt)}</b> : <span title="No cycle time in the Model master">—</span>;
+      case 'act': return peWait ? '…' : <b className="text-sky-700" title="As on Plant Efficiency">{s1(r.act)}</b>;
+      case 'vsStd': return peWait ? '…' : r.vsStd != null ? <span className={r.vsStd > 10 ? 'text-red-600 font-bold' : r.vsStd > 0 ? 'text-slate-600 font-bold' : 'text-sky-600 font-bold'}>{r.vsStd > 0 ? '+' : ''}{r.vsStd.toFixed(1)}%</span> : '—';
       case 'cv': return r.cv != null ? <span className={r.cv > 30 ? 'text-red-600' : r.cv > 15 ? 'text-slate-600' : ''}>{r.cv}%</span> : '—';
       case 'rejRate': return <span className={r.rejRate > 2 ? 'text-red-600 font-bold' : ''}>{r.rejRate ? `${r.rejRate}%` : '0'}</span>;
       case 'stopMin': return r.stopMin >= 1 ? `${Math.round(r.stopMin)} min` : '0';
@@ -314,7 +324,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2">
         <Stat label="Total production" value={n0(totals.qty)} sub={`${n0(Math.round(totals.perDay))} qty / working day`} />
         <Stat label="Models made" value={totals.models} sub={`A ${totals.clsCount.A} · B ${totals.clsCount.B} · C ${totals.clsCount.C}`} bar="bg-blue-600" />
-        <Stat label="Avg cycle (period)" value={s1(totals.avgCycle)} sub={`median ${s1(totals.medianCycle)} · P90 ${s1(totals.p90Cycle)}`} tone="text-sky-700" bar="bg-sky-500" />
+        <Stat label="Actual CT (period)" value={peWait ? '…' : s1(pe?.total?.act)} sub={`Std CT ${peWait ? '…' : s1(pe?.total?.std)} (Model master) · avg scan gap ${s1(totals.avgCycle)}`} tone="text-sky-700" bar="bg-sky-500" />
         <Stat label="Top model" value={top3[0] ? `${top3[0].share.toFixed(1)}%` : '—'} sub={top3[0]?.model ?? '—'} bar="bg-blue-500" />
         <Stat label="Health vs line" value={<span><span className="text-sky-600">{counts.ok}</span> · <span className="text-slate-600">{counts.watch}</span> · <span className="text-red-600">{counts.behind}</span></span>} sub="healthy · watch · attention" bar="bg-sky-500" />
         {totals.kgCoverage >= 95
@@ -326,7 +336,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
       <Card title={`Model-wise qty · ${lineLabel}`} sub={`${rows.length} models · ${n0(totals.qty ?? rows.reduce((x, r) => x + (r.qty || 0), 0))} qty · ${dmy(a.startDate)}${a.endDate !== a.startDate ? ` to ${dmy(a.endDate)}` : ''}`}>
         <div className="overflow-auto rounded-lg border border-slate-200" style={{ maxHeight: 320 }} data-testid="models-qty-table">
           <table className="w-full border-collapse text-fs-13">
-            <thead className="sticky top-0 z-10"><tr>{[['#', 'r'], ['Line', 'l'], ['Company', 'l'], ['Model', 'l'], ['Qty', 'r'], ['Contribution', 'r'], ['Avg cycle', 'r']].map(([h, al]) => <th key={h} className={`border-b border-slate-300 px-2 py-1.5 text-fs-12 font-bold ${al === 'r' ? 'text-right' : 'text-left'}`} style={{ background: '#1F3864', color: '#fff', textTransform: 'none' }}>{h}</th>)}</tr></thead>
+            <thead className="sticky top-0 z-10"><tr>{[['#', 'r'], ['Line', 'l'], ['Company', 'l'], ['Model', 'l'], ['Qty', 'r'], ['Contribution', 'r'], ['Std CT', 'r'], ['Actual CT', 'r']].map(([h, al]) => <th key={h} title={h === 'Std CT' ? 'Cycle time of the Model master' : h === 'Actual CT' ? 'As on Plant Efficiency' : undefined} className={`border-b border-slate-300 px-2 py-1.5 text-fs-12 font-bold ${al === 'r' ? 'text-right' : 'text-left'}`} style={{ background: '#1F3864', color: '#fff', textTransform: 'none' }}>{h}</th>)}</tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.mmId} className={i % 2 ? 'bg-slate-50' : 'bg-white'}>
@@ -336,11 +346,12 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
                   <td className="px-2 py-1 font-bold">{r.model}{r.modelCode && <span className="ml-1 text-fs-11 font-normal text-slate-500">{r.modelCode}</span>}</td>
                   <td className="px-2 py-1 text-right font-mono font-extrabold">{n0(r.qty)}</td>
                   <td className="px-2 py-1 text-right font-mono">{r.share != null ? `${r.share.toFixed(1)}%` : '—'}</td>
-                  <td className="px-2 py-1 text-right font-mono text-sky-700">{r.mean != null ? `${s1(r.mean)}` : '—'}</td>
+                  <td className="px-2 py-1 text-right font-mono">{s1(r.stdCt)}</td>
+                  <td className="px-2 py-1 text-right font-mono text-sky-700" data-testid={`mq-act-${r.mmId}`}>{peWait ? '…' : s1(r.act)}</td>
                 </tr>))}
-              {!rows.length && <tr><td colSpan={7} className="px-2 py-2 text-slate-500">No model made in this period.</td></tr>}
+              {!rows.length && <tr><td colSpan={8} className="px-2 py-2 text-slate-500">No model made in this period.</td></tr>}
             </tbody>
-            {rows.length > 0 && <tfoot><tr className="font-extrabold" style={{ background: '#E8EEF7' }}><td colSpan={4} className="px-2 py-1.5 text-right">Total</td><td className="px-2 py-1.5 text-right font-mono">{n0(rows.reduce((x, r) => x + (r.qty || 0), 0))}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td /></tr></tfoot>}
+            {rows.length > 0 && <tfoot><tr className="font-extrabold" style={{ background: '#E8EEF7' }}><td colSpan={4} className="px-2 py-1.5 text-right">Total</td><td className="px-2 py-1.5 text-right font-mono">{n0(rows.reduce((x, r) => x + (r.qty || 0), 0))}</td><td className="px-2 py-1.5 text-right font-mono">100%</td><td className="px-2 py-1.5 text-right font-mono">{peWait ? '…' : s1(pe?.total?.std)}</td><td className="px-2 py-1.5 text-right font-mono" data-testid="mq-act-total">{peWait ? '…' : s1(pe?.total?.act)}</td></tr></tfoot>}
           </table>
         </div>
       </Card>
@@ -355,7 +366,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
               <ResponsiveContainer width="100%" height={340}>
                 <ComposedChart data={pq} margin={{ top: 18, right: 4, left: 0, bottom: 4 }}>
                   <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
-                  <XAxis dataKey="name" tick={{ ...tick, fontSize: fs(11), fontFamily: 'monospace' }} interval={0} angle={-40} textAnchor="end" height={86} tickLine={false} />
+                  <XAxis dataKey="name" tick={{ ...tick, fontSize: fs(11), fontFamily: 'monospace' }} interval={0} angle={-40} textAnchor="end" height={86} tickLine={false} padding={{ left: 28 }} tickFormatter={cutName} />
                   <YAxis yAxisId="v" tick={tick} tickLine={false} axisLine={false} width={50} tickFormatter={(v) => n0(v)} />
                   <YAxis yAxisId="p" orientation="right" domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} tick={tick} tickLine={false} axisLine={false} width={40} tickFormatter={(v) => `${v}%`} />
                   <Tooltip cursor={{ fill: 'rgba(29,78,216,0.06)' }} content={<Tip rows={(p) => [[null, `#${p.rank} ${p.model}`], ['Company', p.company || '—'], ['Qty', n0(p.qty), 'font-bold'], ['Share', `${p.share.toFixed(1)}%`], ['Cumulative', `${p.cumPct.toFixed(1)}%`], ['Class', p.cls, p.cls === 'A' ? 'text-blue-700 font-bold' : p.cls === 'B' ? 'text-slate-600 font-bold' : 'text-slate-600'], ['Avg cycle', s1(p.mean), 'text-sky-700'], ['Days made', `${p.days}`]]} />} />
@@ -395,59 +406,56 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
           ) : <div className="py-10 text-center text-fs-14 text-slate-600 font-semibold">No data</div>}
         </Card>
 
-        <Card title="Avg cycle — day by day" sub={`selected period average ${s1(totals.avgCycle)} (dashed)${globalTakt ? ` · takt ${s1(globalTakt)} (red)` : ''}`} formula="day avg = mean of that day's valid gaps · period avg = mean of all valid gaps in the period (not the mean of day averages)">
-          {dailyData.some((d) => d.mean != null) ? (
+        <Card title="Actual CT vs Std CT — day by day" sub={`period: Actual CT ${peWait ? '…' : s1(pe?.total?.act)} · Std CT ${peWait ? '…' : s1(pe?.total?.std)} (Model master) · dashed red = Std CT`} formula="as on Plant Efficiency: Actual CT = run time ÷ qty · Std CT = the Model master's, weighted by the target of the day's models">
+          {dailyData.some((d) => d.act != null) ? (
             <div className="overflow-x-auto -mx-1 px-1"><div style={{ minWidth: dailyData.length * 44 + 60 }}>
             <ResponsiveContainer width="100%" height={300}>
               <ComposedChart data={dailyData} margin={{ top: 18, right: 10, left: 0, bottom: 4 }}>
                 <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
-                <XAxis dataKey="label" tick={{ ...tick, fontSize: fs(11) }} tickLine={false} interval={0} {...dayAxis(dailyData.map((d) => d.label))} />
-                <YAxis tick={tick} tickLine={false} axisLine={false} width={44} tickFormatter={(v) => `${v}s`} domain={[(min) => Math.max(0, Math.floor(min * 0.85)), (max) => Math.ceil(Math.max(max, globalTakt || 0) * 1.08)]} />
-                <Tooltip content={<Tip rows={(p) => [[null, dmy(p.date)], ['Qty', n0(p.total)], ['Avg cycle', s1(p.mean), 'text-sky-700 font-bold'], ['Median', s1(p.median)], ['P90', s1(p.p90)]]} />} />
+                <XAxis dataKey="label" tick={{ ...tick, fontSize: fs(11) }} tickLine={false} interval={0} {...dayAxis(dailyData.map((d) => d.label))} padding={{ left: 26, right: 26 }} />
+                <YAxis tick={tick} tickLine={false} axisLine={false} width={44} tickFormatter={(v) => `${v}s`} allowDecimals={false} domain={[(min) => Math.max(0, Math.floor(min * 0.85)), (max) => Math.ceil(max * 1.08)]} />
+                <Tooltip content={<Tip rows={(p) => [[null, dmy(p.date)], ['Qty', n0(p.total)], ['Target', p.target != null ? n0(p.target) : '—'], ['Std CT', s1(p.stdCt), 'text-red-600 font-bold'], ['Actual CT', s1(p.act), 'text-sky-700 font-bold'], ['Avg scan gap', s1(p.mean)]]} />} />
                 <Legend wrapperStyle={{ fontSize: fs(11.5) }} iconSize={10} />
-                {totals.avgCycle != null && <ReferenceLine y={totals.avgCycle} stroke="#0F766E" strokeDasharray="6 4" />}
-                {globalTakt && <ReferenceLine y={globalTakt} stroke={PAL.red} strokeWidth={1.5} label={{ value: `takt ${s1(globalTakt)}`, position: 'insideBottomRight', fill: PAL.red, fontSize: fs(11) }} />}
-                <Line type="linear" dataKey="mean" name="Avg cycle" stroke={PAL.teal} strokeWidth={2.5} dot={multiDay ? { r: 3.5, fill: PAL.teal, stroke: '#fff', strokeWidth: 1.5 } : { r: 6, fill: PAL.teal }} connectNulls isAnimationActive={false}>
-                  {dailyData.length <= 31 && <LabelList dataKey="mean" content={thinLabel({ size: fs(11), fmt: (v) => Number(v).toFixed(1), fill: '#0F766E' })} />}
+                <Line type="linear" dataKey="act" name="Actual CT" stroke={PAL.teal} strokeWidth={2.5} dot={multiDay ? { r: 3.5, fill: PAL.teal, stroke: '#fff', strokeWidth: 1.5 } : { r: 6, fill: PAL.teal }} connectNulls isAnimationActive={false}>
+                  {dailyData.length <= 31 && <LabelList dataKey="act" content={thinLabel({ size: fs(11), fmt: (v) => Number(v).toFixed(1), fill: '#0F766E' })} />}
                 </Line>
-                <Line type="linear" dataKey="median" name="Median" stroke={PAL.blue} strokeWidth={1.5} strokeDasharray="4 3" dot={false} connectNulls isAnimationActive={false} />
+                <Line type="linear" dataKey="stdCt" name="Std CT (Model master)" stroke={PAL.red} strokeWidth={2} strokeDasharray="6 3" dot={multiDay ? false : { r: 5, fill: PAL.red }} connectNulls isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
             </div></div>
-          ) : <div className="py-10 text-center text-fs-14 text-slate-600 font-semibold">No valid cycles in this period</div>}
+          ) : <div className="py-10 text-center text-fs-14 text-slate-600 font-semibold">{peWait ? 'Reading…' : 'No Actual CT in this period'}</div>}
         </Card>
       </div>
 
-      {/* avg cycle per model */}
-      <Card title="Avg cycle by model — selected period" sub={`same models as the P-Q chart · bar = avg cycle · colour: green ≤ takt, amber ≤ 110 %, red > 110 % · dashed = period avg ${s1(totals.avgCycle)}`}
-        formula="avg cycle = mean of the model's valid gaps over the whole period · vs takt = (avg ÷ takt − 1) × 100">
+      {/* Actual CT per model against its Std CT (01-01-2027: the Model master's; it was the scans' mean against a typed takt) */}
+      <Card title="Actual CT by model vs its Std CT" sub="same models as the P-Q chart · bar = Actual CT · ◆ = Std CT of the Model master · colour: green ≤ Std CT, amber ≤ 110 %, red > 110 %"
+        formula="Actual CT = Std CT × Target Qty ÷ Actual Qty, as on Plant Efficiency (a model with too few qty is left out) · vs Std CT = (Actual CT ÷ Std CT − 1) × 100">
         {cyc.length ? (
           <div className="overflow-x-auto -mx-1 px-1">
             <div style={{ minWidth: cyc.length * 34 + 70 }}>
               <ResponsiveContainer width="100%" height={300}>
                 <ComposedChart data={cyc} margin={{ top: 18, right: 6, left: 0, bottom: 4 }}>
                   <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
-                  <XAxis dataKey="name" tick={{ ...tick, fontSize: fs(11), fontFamily: 'monospace' }} interval={0} angle={-40} textAnchor="end" height={86} tickLine={false} />
+                  <XAxis dataKey="name" tick={{ ...tick, fontSize: fs(11), fontFamily: 'monospace' }} interval={0} angle={-40} textAnchor="end" height={86} tickLine={false} padding={{ left: 28 }} tickFormatter={cutName} />
                   <YAxis tick={tick} tickLine={false} axisLine={false} width={44} tickFormatter={(v) => `${v}s`} />
-                  <Tooltip cursor={{ fill: 'rgba(1,184,170,0.07)' }} content={<Tip rows={(p) => [[null, p.model], ['Avg cycle', s1(p.mean), 'text-sky-700 font-bold'], ['Median', s1(p.median)], ['Min / Max', `${s1(p.min)} / ${s1(p.max)}`], ['Takt', s1(p.takt)], ['vs Takt', p.vsTakt != null ? `${p.vsTakt > 0 ? '+' : ''}${p.vsTakt.toFixed(1)}%` : '—'], ['CV', p.cv != null ? `${p.cv}%` : '—'], ['Valid cycles', n0(p.n)]]} />} />
-                  {totals.avgCycle != null && <ReferenceLine y={totals.avgCycle} stroke="#0F766E" strokeDasharray="6 4" />}
-                  {globalTakt && <ReferenceLine y={globalTakt} stroke={PAL.red} strokeWidth={1.5} label={{ value: `takt ${s1(globalTakt)}`, position: 'insideTopRight', fill: PAL.red, fontSize: fs(11) }} />}
-                  <Bar dataKey="mean" radius={[4, 4, 0, 0]} maxBarSize={40} cursor="pointer" onClick={(d) => onPickModel(d?.mmId ?? d?.payload?.mmId)} isAnimationActive={false}>
+                  <Tooltip cursor={{ fill: 'rgba(1,184,170,0.07)' }} content={<Tip rows={(p) => [[null, p.model], ['Std CT', s1(p.stdCt), 'text-red-600 font-bold'], ['Actual CT', s1(p.act), 'text-sky-700 font-bold'], ['vs Std CT', p.vsStd != null ? `${p.vsStd > 0 ? '+' : ''}${p.vsStd.toFixed(1)}%` : '—'], ['Avg scan gap', s1(p.mean)], ['Min / Max', `${s1(p.min)} / ${s1(p.max)}`], ['CV', p.cv != null ? `${p.cv}%` : '—'], ['Qty', n0(p.qty)]]} />} />
+                  <Bar dataKey="act" radius={[4, 4, 0, 0]} maxBarSize={40} cursor="pointer" onClick={(d) => onPickModel(d?.mmId ?? d?.payload?.mmId)} isAnimationActive={false}>
                     {cyc.map((d) => <Cell key={d.mmId} fill={d.ratio == null ? PAL.teal : d.ratio <= 1 ? PAL.green : d.ratio <= 1.1 ? PAL.amber : PAL.red} />)}
-                    {cyc.length <= 40 && <LabelList dataKey="mean" content={thinLabel({ size: fs(11), fmt: (v) => Number(v).toFixed(2) })} />}
+                    {cyc.length <= 40 && <LabelList dataKey="act" content={thinLabel({ size: fs(11), fmt: (v) => Number(v).toFixed(2) })} />}
                   </Bar>
-                  <Line dataKey="median" stroke={PAL.blue} strokeWidth={0} dot={{ r: 3.5, fill: '#fff', stroke: PAL.blue, strokeWidth: 2 }} activeDot={false} isAnimationActive={false} legendType="none" />
+                  <Line dataKey="stdCt" stroke="none" strokeWidth={0} activeDot={false} isAnimationActive={false} legendType="none"
+                    dot={({ cx, cy, payload }) => (payload?.stdCt > 0 && cx != null && cy != null ? <path key={`s${payload.mmId}`} d={`M${cx},${cy - 7}L${cx + 7},${cy}L${cx},${cy + 7}L${cx - 7},${cy}Z`} fill={PAL.red} stroke="#fff" strokeWidth={1.5} /> : <g key={`s${payload?.mmId}`} />)} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
           </div>
-        ) : <div className="py-10 text-center text-fs-14 text-slate-600 font-semibold">No valid cycles in this period</div>}
-        <div className="mt-1 text-fs-12 font-semibold text-slate-600">○ = median of the model</div>
+        ) : <div className="py-10 text-center text-fs-14 text-slate-600 font-semibold">{peWait ? 'Reading…' : 'No Actual CT in this period'}</div>}
+        <div className="mt-1 text-fs-12 font-semibold text-slate-600">Bar = Actual CT (green: on or faster than its Std CT · amber: up to 10 % slower · red: more) · <span style={{ color: PAL.red }}>◆</span> = Std CT of the Model master</div>
       </Card>
 
       {/* model table with explanation */}
       <Card title="All models — explained" sub={`${sorted.length} of ${tRows.length} models · ${own ? `${tLine === 'all' ? 'All lines' : `Line ${tLine}`} · ${tRange ? `${dmy(tRange.start)} to ${dmy(tRange.end)}` : 'pick both dates'} (table filter)` : 'dashboard period and line'}`}
-        formula={`Three targets, same maths as Target methods A/B/C. Valid scans = the scans each method keeps after its filter (A, B and C: gaps ${vo.lowA}–${vo.capA} s); ≤ qty = valid scans at the method's cycle or faster. Method A = the whole second with the most cycles (gaps ${vo.lowA}–${vo.capA} s), ≤ A = cycles at that second or faster · Method B = smallest whole second within which 70 % of the qty were made (gaps ${vo.lowA}–${vo.capA} s, same as Control charts) · Method C = control chart centre line = mean of the gaps ${vo.lowA}–${vo.capA} s · Target = 3600 ÷ cycle (qty/hr) · Qty/hr = qty ÷ active hours · vs Takt = (avg ÷ takt − 1) × 100 · Health vs THIS line (CV ${totals.lineCv ?? '—'}%, rej ${totals.rejRate.toFixed(1)}%): Attention if vs Takt > +10 % or CV ≥ 1.5× line or Rej ≥ 1.5× line · Watch if > 0 % or ≥ 1.2× line`}
+        formula={`Std CT = the Model master (the target of every page) · Actual CT as on Plant Efficiency. A, B and C: what the scans say, same maths as Target methods. Valid scans = the scans each method keeps after its filter (A, B and C: gaps ${vo.lowA}–${vo.capA} s); ≤ qty = valid scans at the method's cycle or faster. Method A = the whole second with the most cycles (gaps ${vo.lowA}–${vo.capA} s), ≤ A = cycles at that second or faster · Method B = smallest whole second within which 70 % of the qty were made (gaps ${vo.lowA}–${vo.capA} s, same as Control charts) · Method C = control chart centre line = mean of the gaps ${vo.lowA}–${vo.capA} s · Target = 3600 ÷ cycle (qty/hr) · Qty/hr = qty ÷ active hours · vs Takt = (avg ÷ takt − 1) × 100 · Health vs THIS line (CV ${totals.lineCv ?? '—'}%, rej ${totals.rejRate.toFixed(1)}%): Attention if vs Takt > +10 % or CV ≥ 1.5× line or Rej ≥ 1.5× line · Watch if > 0 % or ≥ 1.2× line`}
         right={(
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative">
@@ -524,7 +532,7 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
               </span>
             );
           })()}
-          {own && <span className="basis-full text-fs-13 font-medium text-slate-700">Table built from the scan gaps of the chosen period and line: qty, cycle and the three targets A, B, C. Rejections, weight and health follow the dashboard filter.</span>}
+          {own && <span className="basis-full text-fs-13 font-medium text-slate-700">Table built from the scan gaps of the chosen period and line: qty, Std CT of the Model master and the cycle by method A, B, C. Rejections, weight and health follow the dashboard filter.</span>}
         </div>
         <div className="overflow-x-auto max-h-[560px] overflow-y-auto border border-slate-200 rounded-lg">
           <table className="w-full text-fs-13 border-collapse">
@@ -579,14 +587,17 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
                 <td />
                 <td className="px-2 py-2 text-right">{totals.activeDays}</td>
                 <td />
-                <td className="px-2 py-2 text-right text-sky-800">{s1(totals.avgCycle)}</td>
+                <td className="px-2 py-2 text-right" title="Std CT of the line, as on Plant Efficiency">{peWait ? '…' : s1(pe?.total?.std)}</td>
+                <td className="px-2 py-2 text-right text-sky-800" title="Actual CT of the line, as on Plant Efficiency">{peWait ? '…' : s1(pe?.total?.act)}</td>
+                <td className="px-2 py-2 text-right">{!peWait && pe?.total?.std && pe?.total?.act ? `${pe.total.act > pe.total.std ? '+' : ''}${((pe.total.act / pe.total.std - 1) * 100).toFixed(1)}%` : ''}</td>
+                <td className="px-2 py-2 text-right">{s1(totals.avgCycle)}</td>
                 <td className="px-2 py-2 text-right">{s1(totals.medianCycle)}</td>
                 {(() => { const sum = (k) => rows.reduce((x, r) => x + (r[k] || 0), 0); const cell = (v) => <td className="px-2 py-2 text-right">{v ? n0(v) : ''}</td>; return (<>
                   <td /><td />{cell(sum('achQty'))}<td className="px-2 py-2 text-right">{sum('aValid') ? `${((sum('achQty') / sum('aValid')) * 100).toFixed(1)}%` : ''}</td><td />
                   <td />{cell(sum('bValid'))}{cell(sum('bQty'))}<td />
                   <td />{cell(sum('cValid'))}{cell(sum('cQty'))}<td />
                 </>); })()}
-                <td colSpan={3} />
+                <td />
                 <td className="px-2 py-2 text-right">{totals.cv != null ? `${totals.cv}%` : '—'}</td>
                 <td className="px-2 py-2 text-right">{totals.rejRate.toFixed(2)}%</td>
                 <td className="px-2 py-2 text-right">{n0(Math.round(totals.stopMin))} min</td>
@@ -600,14 +611,14 @@ export default function ModelsPage({ a, takt, loading, error, onPickModel, meta 
       </Card>
 
       <div className="grid gap-3 xl:grid-cols-2">
-        <Card title="Volume vs cycle vs stoppage" formula="each bubble = one model (valid cycles only); upper-right = high volume + slow cycle">
+        <Card title="Volume vs Actual CT vs stoppage" formula="each bubble = one model · Actual CT as on Plant Efficiency · upper-right = high volume + slow cycle">
           <ResponsiveContainer width="100%" height={300}>
             <ScatterChart margin={{ top: 10, right: 16, left: -4, bottom: 4 }}>
               <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" />
               <XAxis type="number" dataKey="qty" name="Qty" tick={{ fontSize: fs(11), fill: '#64748B' }} tickLine={false} />
-              <YAxis type="number" dataKey="mean" name="Avg cycle" tick={{ fontSize: fs(11), fill: '#64748B' }} tickLine={false} tickFormatter={(v) => `${v}s`} />
+              <YAxis type="number" dataKey="act" name="Actual CT" tick={{ fontSize: fs(11), fill: '#64748B' }} tickLine={false} tickFormatter={(v) => `${v}s`} />
               <ZAxis type="number" dataKey="stopMin" range={[60, 520]} name="Stoppage" />
-              <Tooltip cursor={{ strokeDasharray: '3 3' }} content={<Tip rows={(p) => [[null, p.model], ['Qty', n0(p.qty)], ['Avg cycle', s1(p.mean)], ['Gap time', `${Math.round(p.stopMin)} min`], ['CV', p.cv != null ? `${p.cv}%` : '—']]} />} />
+              <Tooltip cursor={{ strokeDasharray: '3 3' }} content={<Tip rows={(p) => [[null, p.model], ['Qty', n0(p.qty)], ['Actual CT', s1(p.act)], ['Std CT', s1(p.stdCt)], ['Gap time', `${Math.round(p.stopMin)} min`], ['CV', p.cv != null ? `${p.cv}%` : '—']]} />} />
               <Scatter data={bubble} onClick={(d) => onPickModel(d.mmId ?? d.payload?.mmId)} cursor="pointer">
                 {bubble.map((r) => <Cell key={r.mmId} fill={HEALTH_COLOR[r.health]} fillOpacity={0.75} stroke="#fff" />)}
               </Scatter>

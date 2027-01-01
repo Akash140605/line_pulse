@@ -27,7 +27,7 @@ export const PAGES = [
   { id: 'lossrs', label: 'Profit & Loss in ₹', icon: TrendingUp, color: 'text-sky-300' },
   { id: 'mpdiff', label: 'Manpower: actual vs std', icon: Users, color: 'text-sky-300' },   // 09-12-2026
   { id: 'uphcov', label: 'UPH', icon: Gauge, color: 'text-sky-300' },
-  { id: 'ctmodel', label: 'Takt vs Cycle time', icon: Timer, color: 'text-sky-300' },   // 14-12-2026
+  { id: 'ctmodel', label: 'Master CT vs Actual CT', icon: Timer, color: 'text-sky-300' },   // 14-12-2026
   { id: 'schedadh', label: 'Schedule adherence', icon: CalendarCheck, color: 'text-sky-300' },
   { id: 'firsthour', label: 'First hour production', icon: Clock, color: 'text-sky-300' },
   // 05-12-2026: the KPI menu — the 38 KPIs of the plant's list, one page per area (each KPI a part of its page)
@@ -112,7 +112,7 @@ export const PAGES = [
   { id: 'targets', label: 'Target methods', icon: Target, color: 'text-sky-300' },
   { id: 'methodplan', label: 'Method by date', icon: CalendarClock, color: 'text-sky-300' },
   { id: 'ai', label: 'Dixon AI', icon: Sparkles, color: 'text-sky-300' },
-  { id: 'analysis', label: 'Cycle time vs takt', icon: Gauge, color: 'text-sky-300' },
+  { id: 'analysis', label: 'Actual vs Std CT (hourly)', icon: Gauge, color: 'text-sky-300' },
   { id: 'distribution', label: 'Cycle time spread', icon: BarChart3, color: 'text-sky-300' },
   { id: 'pareto', label: 'Pareto', icon: ListOrdered, color: 'text-sky-300' },
   { id: 'models', label: 'Model analysis', icon: Boxes, color: 'text-sky-300' },

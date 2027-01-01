@@ -6,8 +6,7 @@ import { api } from '../api';
 import { serverToday } from '../utils/serverTime';
 import { LINE_COLOR, nf, useOleLines, NoAnswer } from '../components/OleParts';
 import { loadMaster } from '../hooks/useAutoTargets';
-import { masterFor } from '../utils/targetMethods';
-import { oleShift, shiftHours, hourTotalMin } from '../utils/ole';
+import { masterFor, MASTER_BY_DATE } from '../utils/targetMethods';
 import { buildCtRows, ctTotals, masterChangesIn } from '../utils/taktCycle';
 import { usePeCycles } from '../hooks/usePeCycles';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
@@ -15,8 +14,9 @@ import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 /**
  * Model master CT vs Actual CT — model wise (14-12-2026, plant: "saare model line wise, company, model wise cycle time ka proper ho,
  * master se cycle time jo jo change hui uske according"). Every model that ran on every line: the Model master cycle in
- * force on each day (revisions split the period), the actual cycle, the gap, and the takt of the line-day
- * (available time ÷ planned qty of the Assembly plan). utils/taktCycle.js does the counting.
+ * force on each day (revisions split the period), the actual cycle and the gap. utils/taktCycle.js does the counting.
+ * 01-01-2027 (plant: "takt bhi master wala hi CT hai"): the takt IS the master CT (it was available time ÷ planned qty).
+ * 21-12-2026 (plant: "jo naya model master dala, wahi sab jgh use kro"): the master of today counts for every day, past days too.
  * 26-12-2026 (plant: "cycle time sab jagah same ho — Plant Efficiency wala"): the actual cycle is the one Plant Efficiency
  * shows for the line × model (hooks/usePeCycles → utils/peCycle), no longer the mean of the scan gaps.
  */
@@ -57,7 +57,7 @@ function Bullet({ r, max }) {
 }
 
 function exportXlsx(rows, changes, start, end) {
-  const H = ['Line', 'Company', 'Model', 'Model code', 'Days', 'Qty', 'Plan qty', 'Master CT used (s)', 'Master CT now (s)', 'Actual CT (s)', 'Gap (s)', 'Gap %', 'UPH master', 'UPH actual', 'Status', 'Master CT periods'];
+  const H = ['Line', 'Company', 'Model', 'Model code', 'Days', 'Qty', 'Plan qty', 'Master CT = takt (s)', 'Master CT now (s)', 'Actual CT (s)', 'Gap (s)', 'Gap %', 'UPH master', 'UPH actual', 'Status', 'Master CT periods'];
   const body = rows.map((r) => [
     { v: `Line ${r.line}`, s: 'text' }, { v: r.company, s: 'text' }, { v: r.model, s: 'textBold' }, { v: r.modelCode, s: 'text' }, { v: r.days, s: 'int' }, { v: r.qty, s: 'int' },
     { v: r.plan || '', s: 'int' }, { v: r.masterUsed ?? '', s: 'dec2' }, { v: r.masterNow ?? '', s: 'dec2' }, { v: r.actual ?? '', s: 'dec2' },
@@ -66,7 +66,7 @@ function exportXlsx(rows, changes, start, end) {
     { v: r.segments.map((g) => `${g.cycle ? `${g.cycle}s` : 'no CT'}${g.rev ? ` (R${g.rev})` : ''} ${dm(g.from)}–${dm(g.to)}: ${nf(g.qty)} pcs, actual ${s2(g.actual)}s`).join(' | '), s: 'wrap' },
   ]);
   const sheet1 = { name: 'Master CT vs Actual', cols: H.map((h, i) => ({ width: [8, 16, 26, 14, 6, 9, 9, 11, 11, 10, 8, 8, 9, 9, 16, 60][i] })), freezeRow: 4, headerRow: 4, autoFilter: `A4:P${rows.length + 4}`,
-    rows: [[{ v: 'Model master CT vs Actual CT — model wise', s: 'title' }], [{ v: `${dm(start)} to ${dm(end)} · master CT as in force on each day (revisions) · actual CT as Plant Efficiency (Std CT × Target ÷ Actual qty; too few qty: none)`, s: 'subtitle' }], [], H.map((h) => ({ v: h, s: 'head' })), ...body] };
+    rows: [[{ v: 'Model master CT vs Actual CT — model wise', s: 'title' }], [{ v: `${dm(start)} to ${dm(end)} · master CT = the Model master of today for every day · actual CT as Plant Efficiency (Std CT × Target ÷ Actual qty; too few qty: none)`, s: 'subtitle' }], [], H.map((h) => ({ v: h, s: 'head' })), ...body] };
   const C = ['From', 'Revision', 'Company', 'Model', 'Code', 'Old CT (s)', 'New CT (s)', 'Change (s)'];
   const sheet2 = { name: 'Master changes', cols: C.map((_, i) => ({ width: [10, 9, 16, 28, 14, 10, 10, 10][i] })), freezeRow: 3, headerRow: 3,
     rows: [[{ v: 'Model master cycle time changes in the period', s: 'title' }], [], C.map((h) => ({ v: h, s: 'head' })), ...changes.map((c) => [{ v: dm(c.from), s: 'center' }, { v: c.rev ? `R${c.rev}` : '', s: 'center' }, { v: c.company, s: 'text' }, { v: c.model, s: 'text' }, { v: c.code, s: 'text' },
@@ -101,7 +101,7 @@ export default function TaktCyclePage() {
       const [m] = await Promise.all([api.modelMaster(fresh ? { noCache: true } : {}).catch(() => null), loadMaster()]);
       if (m?.rows) setMaster({ rows: m.rows, at: m.updatedAt || Date.now() });
       if (ctl.current !== c) return;
-      // the Assembly plan of every day (takt) — 6 days at a time
+      // the Assembly plan of every day (the planned qty of a model) — 6 days at a time
       const days = []; for (let d = start; d <= end && days.length < 93; d = add(d, 1)) days.push(d);
       const P = {};
       for (let i = 0; i < days.length; i += 6) {
@@ -119,13 +119,12 @@ export default function TaktCyclePage() {
   const busy = loading || PE.D.loading;
   const refresh = () => { PE.D.reload(); load(true); };
 
-  const availSec = useMemo(() => { const s = oleShift(); return shiftHours(s).reduce((a, h) => a + hourTotalMin(h, null, s), 0) * 60; }, []);
-  const all = useMemo(() => (al && PE.find ? buildCtRows({ lines: al.lines, plans, availSec, masterOn: (m, d) => masterFor(m, d), today, pe: PE.find }) : []), [al, PE.find, plans, availSec, today, master.at]);
+  const all = useMemo(() => (al && PE.find ? buildCtRows({ lines: al.lines, plans, masterOn: (m, d) => masterFor(m, d), today, pe: PE.find }) : []), [al, PE.find, plans, today, master.at]);
   const companies = useMemo(() => [...new Set(all.map((r) => r.company))].sort(), [all]);
   const rows = useMemo(() => {
     const t = q.trim().toUpperCase();
     return all.filter((r) => (line === 'all' || r.line === line) && (!company || r.company === company) && (!t || `${r.model} ${r.modelCode}`.toUpperCase().includes(t))
-      && (!only || (only === 'takt' ? r.takt && r.actual && r.actual > r.takt : only === 'rev' ? r.revChanged : r.status.key === only)));
+      && (!only || (only === 'rev' ? r.revChanged : r.status.key === only)));
   }, [all, line, company, q, only]);
   const T = useMemo(() => ctTotals(all.filter((r) => (line === 'all' || r.line === line) && (!company || r.company === company))), [all, line, company]);
   const changes = useMemo(() => masterChangesIn(master.rows, start, end), [master.rows, start, end]);
@@ -142,7 +141,7 @@ export default function TaktCyclePage() {
 
   const chip = (k, label, n, color) => (
     <button key={k || 'all'} type="button" aria-pressed={only === k} onClick={() => setOnly(only === k ? '' : k)} data-testid={`ct-f-${k || 'all'}`}
-      className={`flex min-w-[118px] flex-col items-start rounded-xl border px-3 py-2 text-left ${only === k ? 'border-[#1F3864] ring-2 ring-[#1F3864]/30' : 'border-slate-200'} bg-white hover:bg-slate-50`}>
+      style={{ minWidth: 118 }} className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left ${only === k ? 'border-[#1F3864] ring-2 ring-[#1F3864]/30' : 'border-slate-200'} bg-white hover:bg-slate-50`}>
       <span className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">{label}</span>
       <b className="font-mono text-fs-22" style={{ color }}>{n}</b>
     </button>);
@@ -153,7 +152,7 @@ export default function TaktCyclePage() {
         <Timer size={20} className="text-[#1F3864]" aria-hidden />
         <div className="mr-2">
           <b className="block text-fs-17 text-[#16324F]">Model master CT vs Actual CT — model wise</b>
-          <span className="text-fs-12 text-slate-500">master CT as on each day (revisions) · actual CT as on Plant Efficiency</span>
+          <span className="text-fs-12 text-slate-500">takt = master CT (the Model master of today, for every day) · actual CT as on Plant Efficiency</span>
         </div>
         <div role="group" aria-label="Period" className="flex flex-wrap overflow-hidden rounded-lg border border-slate-300">
           {PERIODS.map(([k, l]) => <button key={k} type="button" aria-pressed={per === k} onClick={() => { setPer(k); setRange(periodOf(k, today)); }}
@@ -203,9 +202,9 @@ export default function TaktCyclePage() {
       </div>
 
       <div className="overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm" style={{ maxHeight: 720 }}>
-        <table className="w-full min-w-[1180px] border-collapse text-fs-12" aria-label="Master CT vs actual CT by model">
+        <table className="w-full border-collapse text-fs-12" style={{ minWidth: 1080 }} aria-label="Master CT vs actual CT by model">
           <thead className="sticky top-0 z-10" style={{ background: '#0F1B2D' }}>
-            <tr>{['', 'Model', 'Code', 'Days', 'Qty', 'Master CT s', 'Actual CT s', 'Gap', 'UPH std / act', 'Actual · master │', 'Status'].map((h, i) => (
+            <tr>{['', 'Model', 'Code', 'Days', 'Qty', 'Master CT (takt) s', 'Actual CT s', 'Gap', 'UPH std / act', 'Actual · master │', 'Status'].map((h, i) => (
               <th key={i} className={`border-b border-slate-600 px-2 py-2 text-fs-11 font-extrabold uppercase tracking-wide ${i >= 3 && i <= 9 ? 'text-right' : 'text-left'}`} style={{ color: '#fff', background: '#0F1B2D' }}>{h}</th>))}</tr>
           </thead>
           <tbody>
@@ -224,7 +223,6 @@ export default function TaktCyclePage() {
                   {list.map((r) => {
                     const [c, bg] = ST[r.status.key] || ['#64748B', '#fff'];
                     const isOpen = !!open[r.key];
-                    const above = r.takt && r.actual && r.actual > r.takt;
                     return (
                       <React.Fragment key={r.key}>
                         <tr className="cursor-pointer border-b border-slate-100 hover:bg-sky-50" onClick={() => setOpen((o) => ({ ...o, [r.key]: !o[r.key] }))} data-testid={`ct-row-${r.key}`}>
@@ -244,7 +242,7 @@ export default function TaktCyclePage() {
                         {isOpen && (
                           <tr className="bg-slate-50"><td />
                             <td colSpan={10} className="px-2 py-2">
-                              <div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">Master CT periods (as the master had it on each day)</div>
+                              <div className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">{MASTER_BY_DATE ? 'Master CT periods (as the master had it on each day)' : 'Master CT of the period (the master of today, for every day)'}</div>
                               <table className="mt-1 text-fs-12"><thead><tr className="text-left text-slate-500">{['Days', 'Master CT', 'Revision', 'Pieces', 'Actual CT', 'Gap'].map((h) => <th key={h} className="px-2 py-0.5">{h}</th>)}</tr></thead>
                                 <tbody>{r.segments.map((g, i) => (
                                   <tr key={i} className="border-t border-slate-200">
@@ -269,7 +267,7 @@ export default function TaktCyclePage() {
 
       <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
         <b className="inline-flex items-center gap-1.5 text-fs-14 text-[#1F3864]"><History size={15} />Model master — cycle time changes in this period</b>
-        <span className="ml-2 text-fs-12 text-slate-500">each change counts from its day on; the days before keep the old CT</span>
+        <span className="ml-2 text-fs-12 text-slate-500">{MASTER_BY_DATE ? 'each change counts from its day on; the days before keep the old CT' : 'for information: the master of today counts for every day, also the days before a change'}</span>
         <div className="mt-2 overflow-auto" style={{ maxHeight: 320 }}>
           <table className="w-full text-fs-12" aria-label="Master cycle time changes">
             <thead><tr className="text-left text-slate-500">{['From', 'Rev', 'Company', 'Model', 'Code', 'Old CT', 'New CT', 'Change'].map((h) => <th key={h} className="border-b border-slate-200 px-2 py-1">{h}</th>)}</tr></thead>

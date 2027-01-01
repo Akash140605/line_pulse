@@ -2,11 +2,12 @@ import React from 'react';
 import { PageLoading, Card, Stat } from '../components/UiKit';
 import { ParetoChart } from '../components/ChartKit';
 import { pareto, PAL } from '../utils/stats';
-import { taktFor } from './DistributionPage';
 
 const hrLabel = (h) => `${String(h).padStart(2, '0')}-${String((h + 1) % 24).padStart(2, '0')}`;
 
-export default function ParetoPage({ a, takt, loading, error, onPickModel }) {
+// 01-01-2027: time lost = as on Plant Efficiency — (Target − Actual Qty) × Std CT of the Model master (it was the scans' mean against a takt
+// typed in this browser). pe = Plant Efficiency of this line and period (utils/peCycle peView).
+export default function ParetoPage({ a, pe, loading, error, onPickModel }) {
   if (!a) return <PageLoading loading={loading} error={error} />;
   const R = a.rejection;
   const models = a.models;
@@ -14,8 +15,8 @@ export default function ParetoPage({ a, takt, loading, error, onPickModel }) {
   const prod = pareto(models.map((m) => ({ id: m.mmId, name: m.model, value: m.qty })));
   const stop = pareto(models.map((m) => ({ id: m.mmId, name: m.model, value: Math.round(m.stoppageSec / 60) })));
   const lost = pareto(models.map((m) => {
-    const t = taktFor(takt, m.mmId);
-    return { id: m.mmId, name: m.model, value: t && m.mean ? Math.max(0, Math.round(((m.mean - t) * m.n) / 60)) : 0 };
+    const x = pe?.rowOf ? pe.rowOf(m) : null;
+    return { id: m.mmId, name: m.model, value: x && !x.few && x.lostMin > 0 ? Math.round(x.lostMin) : 0 };
   }));
   const reasons = pareto(R.reasons.map((r) => ({ id: r.reason, name: r.reason, value: r.qty })));
   const rejModels = pareto(R.models.map((m) => ({ id: m.mmId, name: m.model, value: m.qty })));
@@ -26,8 +27,8 @@ export default function ParetoPage({ a, takt, loading, error, onPickModel }) {
     <div className={`space-y-3 transition-opacity ${loading ? 'opacity-70' : ''}`}>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <Stat label="Models" value={models.length} sub={`${aCount} class-A models = 80% qty`} />
-        <Stat label="Total qty" value={a.overall.scans} bar="bg-slate-500" />
-        <Stat label="Rejections" value={R.total} sub={`${R.rate}% rate`} tone={R.rate > 2 ? 'text-red-600' : ''} bar="bg-red-500" />
+        <Stat label="Total qty" value={Number(a.overall.scans || 0).toLocaleString('en-IN')} bar="bg-slate-500" />
+        <Stat label="Rejections" value={Number(R.total || 0).toLocaleString('en-IN')} sub={`${R.rate}% rate`} tone={R.rate > 2 ? 'text-red-600' : ''} bar="bg-red-500" />
         <Stat label="Line idle" value={`${Math.round((a.overall.idleSeconds || 0) / 60)} min`} sub={`${a.overall.idleGaps || 0} stops`} bar="bg-slate-500" />
       </div>
       <div className="text-fs-12 font-semibold text-slate-600 px-1">Colour: <b className="text-blue-700">A</b> (up to 80%) · <b className="text-slate-600">B</b> (up to 95%) · <b className="text-slate-600">C</b> (tail).</div>
@@ -39,9 +40,11 @@ export default function ParetoPage({ a, takt, loading, error, onPickModel }) {
         <Card title="Gap time by model" formula="gap time = Σ seconds of that model's gaps removed as outliers ÷ 60  (not additive across models)">
           <ParetoChart data={stop} valueName="Minutes" fmt={(v) => `${v}m`} color={PAL.red} onPick={(d) => onPickModel(d.id)} />
         </Card>
-        <Card title="Time lost vs takt by model" sub={takt.taktSec > 0 || Object.keys(takt.models || {}).length ? 'Models slower than takt — which model loses the most time' : 'Set takt (Cycle time vs takt → Set takt)'}
-          formula="lost min = max(0, mean cycle − takt) × valid cycles ÷ 60">
-          <ParetoChart data={lost} valueName="Lost min" fmt={(v) => `${v}m`} color={PAL.violet} onPick={(d) => onPickModel(d.id)} />
+        <Card title="Time lost vs Std CT by model" sub="Models slower than their Std CT (Model master) — which model loses the most time"
+          formula="lost min = (Target Qty − Actual Qty) × Std CT ÷ 60, as on Plant Efficiency · a model on or faster than its Std CT loses nothing">
+          {pe?.state === 'loading' ? <div className="py-10 text-center text-fs-14 text-slate-600 font-semibold">Reading…</div>
+            : !lost.length ? <div className="py-10 text-center text-fs-14 text-slate-600 font-semibold">{pe?.rowOf ? 'No model is slower than its Std CT in this period' : 'The line could not be read'}</div>
+              : <ParetoChart data={lost} valueName="Lost min" fmt={(v) => `${v}m`} color={PAL.violet} onPick={(d) => onPickModel(d.id)} />}
         </Card>
         <Card title="Rejection reasons" sub="Selected range" formula="share = reason count ÷ total rejections · cum % = running sum (sorted high→low)">
           <ParetoChart data={reasons} valueName="Rejections" color={PAL.red} />

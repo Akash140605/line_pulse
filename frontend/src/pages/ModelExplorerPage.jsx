@@ -17,6 +17,9 @@ import {
   activeFilterText, explorerWorkbook, filterCount, EMPTY_FILTERS, GROUPS, EXPLORER_COLUMNS,
 } from '../utils/modelExplorer';
 import { serverNow } from '../utils/serverTime';
+import { masterTargetOf, masterLoadedAt } from '../utils/targetMethods';
+import useAutoTargets from '../hooks/useAutoTargets';
+import { ddt } from '../utils/fmt';
 
 import { ct1 } from '../utils/ct';
 const CLS_COLOR = { A: '#1D4ED8', B: '#B45309', C: '#64748B' };   // 26-11-2026: dark enough for the white letter
@@ -26,7 +29,7 @@ const BAND_COLOR = ['#0EA5E9', '#14B8A6', '#22C55E', '#EAB308', '#F97316', '#CBD
 const n0 = (v) => (v == null ? '—' : Number(v).toLocaleString('en-IN'));
 const f1 = (v) => (v == null || Number.isNaN(Number(v)) ? '—' : Number(v).toFixed(2));
 const tick = { fontSize: fs(11.5), fill: '#475569' };
-const DEC = new Set(['share', 'cumPct', 'mean', 'median', 'cv', 'kg', 'weightT', 'achievedShare', 'achievedPph']);   // shown with one decimal
+const DEC = new Set(['share', 'cumPct', 'mean', 'median', 'cv', 'kg', 'weightT', 'achievedShare', 'stdCt']);   // shown with decimals
 const LS = (line) => `ems.explorer.${line}`;
 const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
@@ -86,7 +89,7 @@ export default function ModelExplorerPage({ line, latestDate, range: rangeProp }
   const range = rangeProp?.start ? rangeProp : own;   // line view: the period of the filter bar above
   const [win, setWin] = useState(saved.win || { min: 1, max: 22 });
   const [f, setF] = useState({ ...EMPTY_FILTERS, ...(saved.f || {}) });
-  const [sorts, setSorts] = useState(saved.sorts || [{ key: 'pcs', dir: 'desc' }]);
+  const [sorts, setSorts] = useState(() => { const s = (saved.sorts || []).filter((x) => x.key === 'pcs' || EXPLORER_COLUMNS.some((c) => c[4] === x.key)); return s.length ? s : [{ key: 'pcs', dir: 'desc' }]; });   // a kept sort of a column that is gone is dropped
   const [groupKey, setGroupKey] = useState(saved.groupKey || 'company');
   const [showAll, setShowAll] = useState(false);
   const [xlErr, setXlErr] = useState('');
@@ -95,7 +98,8 @@ export default function ModelExplorerPage({ line, latestDate, range: rangeProp }
   const span = range.start && range.end ? Math.round((new Date(range.end) - new Date(range.start)) / 86400000) + 1 : 0;
   const { data, loading, error, reload } = useControlData({ start: range.start, end: range.end, companyId: '', line: isAll ? 'all' : String(line), enabled: span > 0 && span <= 400 });
 
-  const all = useMemo(() => assignPqClass(buildExplorerRows(data?.models || [], { win, lidMap: readLid(), kgMap: isAll ? {} : readKg() }).filter((r) => r.pcs > 0)), [data, win, isAll]);
+  useAutoTargets();   // loads the rule and the Model master (also when this page is the first one opened)
+  const all = useMemo(() => assignPqClass(buildExplorerRows(data?.models || [], { win, lidMap: readLid(), kgMap: isAll ? {} : readKg(), stdOf: (m) => masterTargetOf(String(m.line ?? line), { model: m.model, company: m.company, modelCode: m.modelCode }) }).filter((r) => r.pcs > 0)), [data, win, isAll, line, masterLoadedAt()]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(() => sortRows(filterRows(all, f), sorts), [all, f, sorts]);
   const k = useMemo(() => explorerKpis(shown, all), [shown, all]);
   // option lists show the counts of ALL models of the period (like Excel's list), so a value never disappears
@@ -169,7 +173,7 @@ export default function ModelExplorerPage({ line, latestDate, range: rangeProp }
       <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h2 className="mr-auto flex items-center gap-2 text-fs-15 font-extrabold text-slate-800"><Filter size={16} aria-hidden />
-            <span className="font-semibold text-slate-600">{isAll ? 'all lines' : `Line ${line}`} · {range.start || '…'} → {range.end || '…'}</span></h2>
+            <span className="font-semibold text-slate-600">{isAll ? 'all lines' : `Line ${line}`} · {range.start ? ddt(range.start) : '…'} → {range.end ? ddt(range.end) : '…'}</span></h2>
           {!rangeProp && (
             // the period in the top bar, like every page (HeaderBar standard)
             <HeaderBar label="Model explorer filters">

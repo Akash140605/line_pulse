@@ -112,7 +112,11 @@ describe('KPI values', () => {
     expect(K.schedule.value).toBe(90);                                      // min(600, 700) + min(400, 300) = 900 of 1000 (names matched without spaces)
   });
   it('line performance and quality', () => {
-    expect(K.takt.value).toBeCloseTo((36 / 33) * 100);                       // slowest station ST2 36 s vs takt 33 s
+    // 01-01-2027 (plant: "takt bhi master wala hi CT hai"): the takt of 33 s typed in the time study no longer counts
+    expect(K.takt.value).toBe(null);                                         // these models have no cycle time in the Model master
+    const K2 = computeKpis({ ...X, takt: [{ line: '1', model: 'A', qty: 600, act: null, std: 30 }, { line: '1', model: 'B', qty: 400, act: null, std: 25 }] });
+    expect(K2.takt.value).toBeCloseTo((36 / 28) * 100);                      // slowest station ST2 36 s vs the master's 28 s
+    expect(K2.takt.detail).toContain('ST2 36 s vs takt 28.00 s (Model master)');
     expect(K.lossmin.value).toBe(60);
     expect(K.lossmin.top[0].name).toBe('Breakdown');                         // line 2's loss not counted
     expect(K.lossrs.value).toBeCloseTo((60 / 60) * 60 * 65);

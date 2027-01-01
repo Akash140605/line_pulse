@@ -1,7 +1,7 @@
 // Model explorer (src/utils/modelExplorer.js): rows per model, P-Q class, multi-filters, sorting, group summaries, Excel.
 import { describe, it, expect } from 'vitest';
 import {
-  buildExplorerRows, assignPqClass, filterRows, sortRows, groupRows, explorerKpis, optionCounts,
+  buildExplorerRows, EXPLORER_COLUMNS, assignPqClass, filterRows, sortRows, groupRows, explorerKpis, optionCounts,
   weightBand, achievedBand, activeFilterText, explorerWorkbook, EMPTY_FILTERS, toggleSort,
 } from '../src/utils/modelExplorer';
 
@@ -168,5 +168,19 @@ describe('activeFilterText / explorerWorkbook', () => {
   it('single line: no "By line" sheet', () => {
     const wb = explorerWorkbook(all, all, EMPTY_FILTERS, { lineLabel: 'Line 3', start: '2026-10-01', end: '2026-10-02', generatedAt: new Date(), allLines: false });
     expect(wb.sheets.map((s) => s.name)).not.toContain('By line');
+  });
+});
+
+describe('columns of the explorer (01-01-2027)', () => {
+  const rows = buildExplorerRows(MODELS, { win: { min: 1, max: 22 }, stdOf: (m) => (m.mmId === 1 ? 18 : null) });
+  it('every sortable column is a field of the rows, so a click on its header sorts', () => {
+    for (const c of EXPLORER_COLUMNS.filter((x) => x[4])) expect([c[0], c[4] in rows[0]]).toEqual([c[0], true]);
+    const up = sortRows(rows, [{ key: 'pcs', dir: 'asc' }]).map((r) => r.pcs);
+    expect(up).toEqual([...up].sort((a, b) => a - b));
+  });
+  it('Std CT = the Model master\'s, none = empty; no "target from achieved" any more', () => {
+    const a = rows.find((r) => r.mmId === 1), b = rows.find((r) => r.mmId !== 1);
+    expect([a.stdCt, a.stdPph, b.stdCt, b.stdPph]).toEqual([18, 200, null, null]);
+    expect(EXPLORER_COLUMNS.some((c) => /achieved \(qty/.test(c[0]))).toBe(false);
   });
 });

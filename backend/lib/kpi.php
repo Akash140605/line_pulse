@@ -65,7 +65,7 @@ const KPI_COLLECTIONS = [
         ['k' => 'station', 'label' => 'Station', 'type' => 'station', 'req' => true],
         ['k' => 'model', 'label' => 'Model', 'type' => 'model'],
         ['k' => 'cycleSec', 'label' => 'Cycle time (s)', 'type' => 'num', 'max' => 3600, 'req' => true],
-        ['k' => 'taktSec', 'label' => 'Takt time (s)', 'type' => 'num', 'max' => 3600],
+        // 01-01-2027 (plant: "takt bhi master wala hi CT hai"): no takt typed here — takt = the cycle time of the Model master
         ['k' => 'note', 'label' => 'Note', 'type' => 'text'],
     ]],
     'trace' => ['page' => 'kpitest', 'label' => 'Serial traceability (operator and station per serial)', 'fields' => [

@@ -88,7 +88,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     if (!want.has(String(l))) continue;
     for (const r of day.byLine[l]?.rows || []) { const hp = num(r.planQty);   /* 16-12-2026: run-time target */ if (!r.extra && !r.future && !r.closed && !(num(r.freeQty) > 0) && hp > 0) hours.push({ qty: num(r.qty), plan: hp, line: String(l), date: day.date }); }   // 08-12-2026: the hour's shift plan (as the HPR)
   }
-  // 09-12-2026: available minutes, qty and shift plan per line (takt of a line from its station master)
+  // 09-12-2026: available minutes, qty and target per line
   const perLine = {};
   let uphH = 0, uphT = 0, uphQ = 0;   // 26-12-2026: KPI 6 UPH as the UPH page (planned hours, the day's target over them)
   for (const day of R?.days || []) for (const [l, L] of Object.entries(day.byLine || {})) {
@@ -209,7 +209,7 @@ export function buildKpiContext({ R = null, lines = [], ent = {}, ids = [], star
     uphH, uphT, uphQ,
     stdSec: num(T.stdSec), rejects: num(T.rejects), rework: num(T.rework), ole: T.ole ?? null, A: T.A ?? null, P: T.P ?? null, Q: T.Q ?? null,
     hours, byModel, byShift, planSum, planMet, planDays, tvaPlan, tvaNoPlan: [...noPlan].sort(), perLine,
-    // 12-12-2026: takt = the Model master's standard cycle; actual = scan-to-scan cycle, line × model
+    // 12-12-2026: takt = the Model master's standard cycle, line × model
     // 26-12-2026 (plant: "cycle time sab jagah same ho"): the actual cycle of Plant Efficiency (utils/peCycle) when the OLE rows are here
     takt: taktRows({ lines, ids: [...want], start, end, stdOf: (m, d) => { try { return masterFor(m, d)?.cycle ?? null; } catch { return null; } }, pe: R?.days ? peCycles(R, [...want]) : null }),
     scanLines: lines,
@@ -258,25 +258,37 @@ export function firstPass(tests, kinds) {
 const fmtN = (v) => Math.round(v).toLocaleString('en-IN');
 
 /**
+ * 01-01-2027 (plant: "takt bhi master wala hi CT hai"): the takt of a line = the Model master's cycle time of the models it
+ * made, qty-weighted (line null: of all the lines). Not the available time ÷ the plan, and no takt typed by hand.
+ */
+export function taktOfMaster(X, line = null) {
+  let q = 0, s = 0;
+  for (const r of X?.takt || []) {
+    if (!(num(r.std) > 0) || !(num(r.qty) > 0) || (line != null && String(r.line) !== String(line))) continue;
+    q += num(r.qty); s += num(r.qty) * num(r.std);
+  }
+  return q > 0 ? s / q : null;
+}
+
+/**
  * 09-12-2026 (plant: "Line 2 ka station master, MP mapping"): Takt vs cycle from the station master when there is no time
  * study — a station's cycle = its std time ÷ its MPs (two MPs doing the same work halve it); the bottleneck = the slowest
- * station of the line; takt = the line's available time ÷ its shift plan (else the qty made). The worst line is shown.
+ * station of the line; takt = the Model master's cycle time (taktOfMaster). The worst line is shown.
  */
 export function taktFromStations(X) {
   const ms = (X?.masters?.stations || []).filter((s) => num(s.stdSec) > 0);
   if (!ms.length) return null;
   const eff = (s) => num(s.stdSec) / Math.max(1, num(s.stdMan) || 1);
   let best = null;
-  for (const [l, o] of Object.entries(X.perLine || {})) {
+  for (const l of Object.keys(X.perLine || {})) {
     const mine = ms.filter((s) => String(s.line || '') === String(l) || !s.line);
     if (!mine.length) continue;
     const slow = mine.reduce((a, s) => (eff(s) > eff(a) ? s : a), mine[0]);
-    const need = o.plan > 0 ? o.plan : o.qty;
-    const tk = need > 0 ? (o.plannedMin * 60) / need : 0;
+    const tk = taktOfMaster(X, l);
     if (!(tk > 0)) continue;
     const v = pct(eff(slow), tk);
     if (!best || v > best.value) {
-      best = { value: v, detail: `Line ${l}: bottleneck ${slow.code} ${slow.name} ${eff(slow).toFixed(1)} s${num(slow.stdMan) > 1 ? ` (${num(slow.stdSec)} s ÷ ${num(slow.stdMan)} MPs)` : ''} vs takt ${tk.toFixed(1)} s (${fmtN(o.plannedMin)} min ÷ ${fmtN(need)} ${o.plan > 0 ? 'planned' : 'made'}) · station master`,
+      best = { value: v, detail: `Line ${l}: bottleneck ${slow.code} ${slow.name} ${eff(slow).toFixed(1)} s${num(slow.stdMan) > 1 ? ` (${num(slow.stdSec)} s ÷ ${num(slow.stdMan)} MPs)` : ''} vs takt ${tk.toFixed(2)} s (Model master) · station master`,
         top: mine.map((s) => ({ name: `${s.code} ${s.name}`, qty: Math.round(eff(s) * 10) / 10 })).sort((a, b) => b.qty - a.qty).slice(0, 8) };
     }
   }
@@ -313,20 +325,22 @@ export function computeKpis(X) {
   o.schedule = { value: pct(X.planMet, X.planSum), detail: X.planSum > 0 ? `${fmtN(X.planMet)} of ${fmtN(X.planSum)} planned qty made model-wise · ${X.planDays} plan day${X.planDays === 1 ? '' : 's'}` : 'No Assembly Plan for this period' };
   // Line performance
   const st = R.stationct.filter((r) => num(r.cycleSec) > 0);
-  const takt = st.length ? (st.find((r) => num(r.taktSec) > 0)?.taktSec || null) : null;
   const TK = X.takt?.length ? taktTotal(X.takt) : null;
+  const fs = X.takt?.length ? taktFromStations(X) : null;
   if (TK && TK.pct != null) {
     // 12-12-2026 (plant: "takt time hamara standard cycle time hai"): actual cycle vs the Model master's standard, qty-weighted
-    o.takt = { value: TK.pct, detail: `actual ${TK.act.toFixed(1)} s vs standard ${TK.std.toFixed(1)} s (qty-weighted) · ${fmtN(TK.qty)} pcs${TK.noStdQty ? ` · ${fmtN(TK.noStdQty)} pcs of models without a standard cycle not counted` : ''}`, rows: X.takt };
+    o.takt = { value: TK.pct, detail: `actual ${TK.act.toFixed(2)} s vs takt ${TK.std.toFixed(2)} s (Std CT of the Model master, qty-weighted) · ${fmtN(TK.qty)} pcs${TK.noStdQty ? ` · ${fmtN(TK.noStdQty)} pcs of models without a master cycle not counted` : ''}`, rows: X.takt };
   } else if (st.length) {
-    const slow = st.reduce((a, r) => (num(r.cycleSec) > num(a.cycleSec) ? r : a), st[0]);
-    const tk = num(slow.taktSec) || num(takt) || (X.qty > 0 ? (X.plannedMin * 60) / X.qty : 0);
-    o.takt = { value: tk > 0 ? pct(num(slow.cycleSec), tk) : null, detail: `slowest station ${slow.station} ${num(slow.cycleSec)} s vs takt ${tk ? tk.toFixed(1) : '—'} s · ${st.length} time studies`, top: st.slice(0, 8).map((r) => ({ name: r.station, qty: num(r.cycleSec) })) };
-  } else if (taktFromStations(X)) {
-    o.takt = taktFromStations(X);
+    // 01-01-2027 (plant: "takt bhi master wala hi CT hai"): the takt = the Model master's cycle time of what the study's line
+    // made; a takt typed in the time study no longer counts. The worst station (cycle ÷ takt of its line) is shown.
+    const of = (r) => { const tk = taktOfMaster(X, r.line || null); return { r, tk, v: tk > 0 ? pct(num(r.cycleSec), tk) : null }; };
+    const all = st.map(of), slow = all.reduce((a, x) => ((x.v ?? -1) > (a.v ?? -1) || (x.v == null && a.v == null && num(x.r.cycleSec) > num(a.r.cycleSec)) ? x : a), all[0]);
+    o.takt = { value: slow.v, detail: `slowest station ${slow.r.station} ${num(slow.r.cycleSec)} s vs takt ${slow.tk ? `${slow.tk.toFixed(2)} s (Model master)` : '— (no master cycle time)'} · ${st.length} time studies`, top: st.slice(0, 8).map((r) => ({ name: r.station, qty: num(r.cycleSec) })) };
+  } else if (fs) {
+    o.takt = fs;
   } else {
     const cyc = X.qty > 0 ? (X.actualMin * 60) / X.qty : null, std = X.qty > 0 ? X.stdSec / X.qty : null;
-    o.takt = { value: cyc && std ? pct(cyc, std) : null, detail: cyc && std ? `line cycle ${cyc.toFixed(1)} s vs std ${std.toFixed(1)} s (no station time study yet)` : 'No qty' };
+    o.takt = { value: cyc && std ? pct(cyc, std) : null, detail: cyc && std ? `line cycle ${cyc.toFixed(2)} s vs takt ${std.toFixed(2)} s (Std CT of the Model master)` : 'No qty' };
   }
   if (X.takt?.length && !o.takt.rows) o.takt = { ...o.takt, rows: X.takt };   // the board shows the models even when none has a standard cycle yet
   o.lossmin = { value: X.qty || X.plannedMin ? X.lossMin : null, detail: X.lossBy.size ? `top: ${top(X.lossBy, 1)[0].name}` : 'No loss written', top: top(X.lossBy, 8) };

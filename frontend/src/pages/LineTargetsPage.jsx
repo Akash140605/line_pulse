@@ -22,7 +22,7 @@ import { ct1 } from '../utils/ct';
  *   C = the average running cycle (gaps 1..gap limit)        — in between
  * All three from the same valid scans (rule: data from, gap limit, min. gaps — Target rule & check page).
  * The chosen method + allowance of a line is used by every screen of that line: target qty, loss, hour targets, TV.
- * A target locked for a model (Target rule & check page) still wins.
+ * A target locked for a model (Target rule & check page) still wins — except over the Model master on a Method D line (01-01-2027).
  * Before saving, the page shows what each method would have given in a chosen period (target, achievement, loss).
  */
 const METHODS = {
@@ -93,7 +93,7 @@ export default function LineTargetsPage({ canEdit = false }) {
     const cfg = lineCfg(draftRule, l);
     const rows = cd ? lineRows(cd.models, draftRule, l) : [];
     const st = settings[l] || {};
-    const locked = Object.entries(st.savedTargets || {}).filter(([, t]) => t?.manual).length;
+    const locked = Object.values(st.savedTargets || {}).filter((t) => t?.manual && (cfg.method !== 'D' || (t.source !== 'master' && !masterFor({ model: t.model, company: t.company })))).length;
     const line = (al?.lines || []).find((x) => String(x.line) === l);
     const cmp = Object.fromEntries(Object.keys(METHODS).map((m) => {
       const add = m === cfg.method ? cfg.add : DEFAULT_ADD[m];
@@ -243,14 +243,16 @@ export default function LineTargetsPage({ canEdit = false }) {
                       <tbody>
                         {v.rows.map((r) => {
                           const lk = settings[v.line]?.savedTargets?.[String(r.mmId)];
-                          const t = lk?.manual ? lk.cycle : cycleBy(r, v.cfg.method, v.cfg.add);
+                          // 01-01-2027: Method D = the Model master, whatever lock was kept (two models still showed the 20.57 s of the first master here)
+                          const own = cycleBy(r, v.cfg.method, v.cfg.add), isLk = !!lk?.manual && (v.cfg.method !== 'D' || (own == null && lk.source !== 'master'));
+                          const t = isLk ? lk.cycle : own;
                           return (
                             <tr key={r.mmId} className="border-b border-slate-100">
                               <td className="px-2 py-1 font-semibold whitespace-nowrap">{r.model}</td>
                               <td className="px-2">{nf(r.qty)}</td>
                               {['A', 'B', 'C'].map((k) => <td key={k} className={`px-2 ${v.cfg.method === k ? 'font-extrabold text-slate-950' : 'text-slate-500'}`}>{r[k]?.sec != null ? ct1(r[k].sec) : r.tooFew ? 'few' : '—'}</td>)}
                               <td className={`px-2 ${v.cfg.method === 'D' ? 'font-extrabold text-slate-950' : 'text-slate-500'}`} title={masterFor(r) ? 'Cycle time in the Model master' : 'Not in the Model master'}>{masterFor(r) ? ct1(masterFor(r).cycle) : '—'}</td>
-                              <td className="px-2 font-extrabold">{t != null ? `${ct1(t)} s` : '—'}{lk?.manual && <Lock size={11} className="ml-1 inline text-blue-700" aria-label="locked" />}</td>
+                              <td className="px-2 font-extrabold">{t != null ? `${ct1(t)} s` : '—'}{isLk && <Lock size={11} className="ml-1 inline text-blue-700" aria-label="locked" />}</td>
                               <td className="px-2">{t ? nf(3600 / t) : '—'}</td>
                             </tr>
                           );

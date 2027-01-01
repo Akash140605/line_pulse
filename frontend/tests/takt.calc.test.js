@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { taktFromStations } from '../src/utils/kpiCalc';
+import { taktFromStations, taktOfMaster } from '../src/utils/kpiCalc';
 
 // 09-12-2026: Takt vs cycle from the station master (Line 2 layout)
 describe('takt from the station master', () => {
@@ -9,14 +9,25 @@ describe('takt from the station master', () => {
     { line: 2, code: 'CP-MP7', name: 'Fix CP', stdSec: 26, stdMan: 2 },
     { line: 2, code: 'MAIN-AUTO1', name: 'Transfer', stdMan: 0 },
   ] };
-  it('bottleneck = std time ÷ MPs; takt = available time ÷ shift plan', () => {
-    const t = taktFromStations({ masters, perLine: { 2: { plannedMin: 600, qty: 1700, plan: 1800 } } });
-    expect(t.value).toBe(100);   // 20 s vs 36000 s ÷ 1800 = 20 s
+  // 01-01-2027 (plant: "takt bhi master wala hi CT hai"): takt = the Model master's cycle time of the models made
+  const takt = [{ line: '2', model: 'A', qty: 1200, std: 20 }, { line: '2', model: 'B', qty: 400, std: 24 }, { line: '2', model: 'C', qty: 100, std: null }, { line: '1', model: 'A', qty: 1000, std: 25 }];
+  it('the takt of a line = the master cycle of its models, qty-weighted; a model without one does not count', () => {
+    expect(taktOfMaster({ takt }, '2')).toBe(21); expect(taktOfMaster({ takt }, 1)).toBe(25);
+    expect(taktOfMaster({ takt })).toBeCloseTo((1200 * 20 + 400 * 24 + 1000 * 25) / 2600);
+    expect(taktOfMaster({ takt }, '3')).toBe(null); expect(taktOfMaster({})).toBe(null);
+  });
+  it('bottleneck = std time ÷ MPs against the master takt — the plan of the day does not change it', () => {
+    const one = [{ line: '2', model: 'A', qty: 1700, std: 20 }];
+    const t = taktFromStations({ masters, takt: one, perLine: { 2: { plannedMin: 600, qty: 1700, plan: 1800 } } });
+    expect(t.value).toBe(100);   // 20 s vs the master's 20 s
+    expect(taktFromStations({ masters, takt: one, perLine: { 2: { plannedMin: 600, qty: 1700, plan: 900 } } }).value).toBe(100);
+    expect(t.detail).toContain('takt 20.00 s (Model master)');
     expect(t.detail).toContain('MAIN-MP27');
     expect(t.top[0].qty).toBe(20); expect(t.top.find((x) => x.name.startsWith('MAIN-MP19')).qty).toBe(13.3);
   });
   it('a line without stations is left out; nothing → null', () => {
-    expect(taktFromStations({ masters, perLine: { 1: { plannedMin: 600, qty: 1000, plan: 0 } } })).toBe(null);
+    expect(taktFromStations({ masters, takt, perLine: { 1: { plannedMin: 600, qty: 1000, plan: 0 } } })).toBe(null);
+    expect(taktFromStations({ masters, takt: [], perLine: { 2: { plannedMin: 600, qty: 1000, plan: 0 } } })).toBe(null);   // no master cycle: no takt
     expect(taktFromStations({ masters: {}, perLine: {} })).toBe(null);
   });
 });

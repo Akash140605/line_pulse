@@ -248,10 +248,10 @@ export default function MainOverview({ latestDate, simple = false }) {
           )}
 
           <div className="grid grid-cols-2 xl:grid-cols-5 gap-2">
-            <Stat label={moActive ? 'SELECTED MODELS — quantity' : coActive ? 'SELECTED COMPANIES — quantity' : 'ALL LINES — quantity'} value={nf(grand.qty)} sub={`${spanDays === 1 ? range.end : `${spanDays} days`} · ${nf(grand.valid)} valid cycles · mean ${f1(grand.avgCycle)}s`} tone="text-slate-950" bar="bg-slate-800" />
+            <Stat label={moActive ? 'SELECTED MODELS — quantity' : coActive ? 'SELECTED COMPANIES — quantity' : 'ALL LINES — quantity'} value={nf(grand.qty)} sub={`${spanDays === 1 ? ddt(range.end) : `${spanDays} days`} · ${nf(grand.valid)} valid cycles · mean scan gap ${f1(grand.avgCycle)} s`} tone="text-slate-950" bar="bg-slate-800" />
             {totals.map((t) => (
               <Stat key={t.line} label={t.name} value={t.ok ? nf(t.qty) : 'offline'} tone={t.ok ? 'text-slate-900' : 'text-red-600'} barColor={COLORS[t.line]}
-                sub={t.ok ? `${grand.qty ? f1((t.qty / grand.qty) * 100) : '0.0'}% · mean ${f1(t.avgCycle)}s · ${t.models} models` : 'server not reachable'} />
+                sub={t.ok ? `${grand.qty ? f1((t.qty / grand.qty) * 100) : '0.0'}% · mean scan gap ${f1(t.avgCycle)} s · ${t.models} models` : 'server not reachable'} />
             ))}
           </div>
 
@@ -259,11 +259,11 @@ export default function MainOverview({ latestDate, simple = false }) {
 
           {!simple && (
           <Card title="Line-wise summary" sub={`${period} · comparison of the lines; total below.`}
-            formula="share = line qty ÷ total qty · rejection % = rejected ÷ (quantity + rejected) · mean cycle weighted by valid cycles">
+            formula="share = line qty ÷ total qty · rejected scans % = rejected scans ÷ (quantity + rejected scans) · mean scan gap weighted by valid cycles (the stops are not in it; the Actual CT of a line stands on Plant Efficiency)">
             <div className="overflow-auto mt-2">
               <table className="w-full text-fs-13">
                 <thead><tr className="text-left text-slate-600 uppercase tracking-wide border-b border-slate-200">
-                  {['Line', 'Models', 'Quantity', 'Share', 'Active days', 'Avg / day', 'Valid cycles', 'Mean cycle (s)', `Above ${win.max}s`, coActive ? 'Rejected (all co.)' : 'Rejected', 'Rejection %'].map((h) => <th key={h} className="px-2.5 py-2 font-bold whitespace-nowrap">{h}</th>)}
+                  {['Line', 'Models', 'Quantity', 'Share', 'Active days', 'Avg / day', 'Valid cycles', 'Mean scan gap (s)', `Above ${win.max} s`, coActive ? 'Rejected scans (all co.)' : 'Rejected scans', 'Rejected scans %'].map((h) => <th key={h} className="px-2.5 py-2 font-bold whitespace-nowrap">{h}</th>)}
                 </tr></thead>
                 <tbody>
                   {visT.map((t) => (
@@ -346,7 +346,7 @@ export default function MainOverview({ latestDate, simple = false }) {
                   <XAxis dataKey="label" tick={tick} tickLine={false} interval="preserveStartEnd" minTickGap={24} {...dayAxis(dailyRows.map((r) => r.label))} />
                   <YAxis tick={tick} tickLine={false} axisLine={false} width={64} allowDecimals={false} interval={0}
                     ticks={dailyAxis.ticks} domain={dailyAxis.domain} tickFormatter={(v) => v.toLocaleString('en-IN')} />
-                  <Tooltip labelFormatter={(l, p) => p?.[0]?.payload?.d || l} />
+                  <Tooltip labelFormatter={(l, p) => ddt(p?.[0]?.payload?.d || l)} />
                   <Legend wrapperStyle={{ fontSize: fs(13) }} />
                   {hour?.date && dailyRows.some((r) => r.d === hour.date) && <ReferenceArea x1={ddt(hour.date)} x2={ddt(hour.date)} fill="#0F172A" fillOpacity={0.12} />}
                   {series.map((id) => <Bar key={id} dataKey={`L${id}`} name={`Line ${id}`} stackId="a" fill={COLORS[id]} />)}
@@ -355,7 +355,7 @@ export default function MainOverview({ latestDate, simple = false }) {
             ) : <Empty>No scans in this range.</Empty>}
           </Card>
 
-          <Card title={`Hourly production — ${hour?.date || ''}`} sub={hLoading ? 'Loading…' : `Hourly quantity for the day, lines stacked; total on top${moActive ? ' · selected models only' : coActive ? ' · selected companies only' : ''}.`}
+          <Card title={`Hourly production — ${ddt(hour?.date || '')}`} sub={hLoading ? 'Loading…' : `Hourly quantity for the day, lines stacked; total on top${moActive ? ' · selected models only' : coActive ? ' · selected companies only' : ''}.`}
             formula="bar = scans in that clock hour · label on top = total of the selected lines">
             {hourRows.length ? (
               <ResponsiveContainer width="100%" height={300}>
@@ -377,7 +377,7 @@ export default function MainOverview({ latestDate, simple = false }) {
 
 
           {!simple && (
-          <Card title="Top rejection reasons — per line" sub={`${period} · top 5 rejection reasons for each line${coActive ? ' (all companies: rejections have no company)' : ''}.`}
+          <Card title="Rejected scans — top reasons per line" sub={`${period} · top 5 reasons for each line${coActive ? ' (all companies: rejections have no company)' : ''}.`}
             formula="count of false scans grouped by error message">
             {visT.some((t) => t.top.length) ? (
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -388,7 +388,7 @@ export default function MainOverview({ latestDate, simple = false }) {
                   </div>
                 ))}
               </div>
-            ) : <Empty>No rejections in this range.</Empty>}
+            ) : <Empty>No rejected scans in this range.</Empty>}
           </Card>
           )}
         </>

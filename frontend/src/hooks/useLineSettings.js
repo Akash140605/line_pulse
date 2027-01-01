@@ -49,6 +49,7 @@ export default function useLineSettings(line) {
   return {
     shift: data.shift || SHIFT_PLANT, targets: mergeTargets(data.targets, autoOf(auto, String(line)), isLineD(auto, line)), savedTargets: data.targets || {}, shiftIsDefault: !!data.shiftIsDefault, updatedAt: data.updatedAt,
     ...periodsOf(auto, String(line), data.targets),
+    methodD: isLineD(auto, line),   // 01-01-2027: the targets of this line are the Model master's (nothing typed here counts)
     money: data.money || { pcValue: null, hourCost: null, values: {} },
     error, saving, reload: load,
     saveShift: (shift, allLines = false) => save({ action: 'shift', shift, allLines }),
@@ -80,7 +81,7 @@ export function useAllLineSettings(lines) {
     return () => { alive = false; clearInterval(id); window.removeEventListener(SETTINGS_EVENT, load); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   // effective targets = saved ones with Method A + 3 s on top; savedTargets keeps what was saved
-  return useMemo(() => Object.fromEntries(Object.entries(all).map(([l, s]) => [l, { ...s, savedTargets: s?.targets || {}, targets: mergeTargets(s?.targets, autoOf(auto, l), isLineD(auto, l)), ...periodsOf(auto, l, s?.targets) }])), [all, auto]);
+  return useMemo(() => Object.fromEntries(Object.entries(all).map(([l, s]) => [l, { ...s, savedTargets: s?.targets || {}, targets: mergeTargets(s?.targets, autoOf(auto, l), isLineD(auto, l)), methodD: isLineD(auto, l), ...periodsOf(auto, l, s?.targets) }])), [all, auto]);
 }
 
 /**

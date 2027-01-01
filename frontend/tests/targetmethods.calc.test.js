@@ -94,7 +94,7 @@ describe('valid scans: the lowest gap too (double scans / glitches eliminated)',
 });
 
 import { setMasterRows, masterFor, masterAnyFor } from '../src/utils/targetMethods';
-import { mergeTargets } from '../src/hooks/useAutoTargets';
+import { mergeTargets, targetSource } from '../src/hooks/useAutoTargets';
 describe('models without a cycle time in the master (16-11-2026)', () => {
   it('masterFor (target) skips a row without cycle; masterAnyFor (details) still finds it', () => {
     setMasterRows([{ company: 'SAMSUNG', model: 'WT10C4260GG', cycle: null, segment: 'TL' }, { company: 'MIDEA', model: 'MWMSA075GDXKG', cycle: 14 }]);
@@ -110,6 +110,29 @@ describe('models without a cycle time in the master (16-11-2026)', () => {
     expect(Object.keys(mergeTargets(saved, { ...auto, 1: { cycle: 13 } }, true)).sort()).toEqual(['1', '2', '4']);
     // 26-12-2026: a lock taken from the master follows the master of now (not the cycle kept the day it was locked)
     expect(mergeTargets({ 1: { cycle: 20.57, manual: true, source: 'master' } }, { 1: { cycle: 20 } }, true)['1'].cycle).toBe(20);
-    expect(mergeTargets({ 2: { cycle: 15, manual: true } }, { 2: { cycle: 20 } }, true)['2'].cycle).toBe(15);   // the admin's own lock wins
+    // 01-01-2027 (plant: "Model master jo liya tha wahi std cycle me use ho"): the master counts over a typed lock too; the lock only
+    // fills in for a model the master has no cycle for
+    expect(mergeTargets({ 2: { cycle: 15, manual: true } }, { 2: { cycle: 20 } }, true)['2'].cycle).toBe(20);
+    expect(mergeTargets({ 2: { cycle: 15, manual: true } }, { 2: { cycle: null } }, true)['2'].cycle).toBe(15);
+    expect(mergeTargets({ 2: { cycle: 15, manual: true } }, { 2: { cycle: 20 } }, false)['2'].cycle).toBe(15);   // Method A / B / C line: as before
+  });
+  it('where the target comes from: the Model master on a Method D line, whatever was locked', () => {
+    const lock = { 2: { cycle: 15, manual: true } }, kept = { 2: { cycle: 20.57, manual: true, source: 'master' } };
+    expect(targetSource(lock, { 2: { cycle: 20 } }, '2', true)).toBe('master');
+    expect(targetSource(kept, { 2: { cycle: 20 } }, '2', true)).toBe('master');
+    expect(targetSource({}, { 2: { cycle: 20 } }, '2', true)).toBe('master');
+    expect(targetSource(lock, {}, '2', true)).toBe('manual');
+    expect(targetSource(lock, { 2: { cycle: 20 } }, '2', false)).toBe('manual');
+    expect(targetSource({}, { 2: { cycle: 20 } }, '2', false)).toBe('auto');
+  });
+});
+
+import { dSec, cycleBy } from '../src/utils/targetMethods';
+describe('Method D keeps the master\'s own seconds (01-01-2027)', () => {
+  it('20.57 s in the master is a Std CT of 20.57 s, not 20.6 s', () => {
+    setMasterRows([{ company: 'ACME', model: 'ZX-MODEL-77', cycle: 20.57 }]);
+    expect(cycleBy({ model: 'ZX-MODEL-77', company: 'ACME' }, 'D', 0)).toBe(20.57);
+    expect(cycleBy({ model: 'ZX-MODEL-77', company: 'ACME' }, 'D', 1)).toBe(21.57);
+    expect([dSec(20), dSec('18.5', 0), dSec(20, '2')]).toEqual([20, 18.5, 22]);
   });
 });

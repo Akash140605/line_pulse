@@ -43,9 +43,11 @@ const bandLabel = (list, k) => (list.find(([x]) => x === k) || [k, k])[1];
 /* ───────────── rows ───────────── */
 /**
  * win = { min, max } valid cycle window (seconds); lidMap = { 'line:mmId': type } chosen on the Control charts page;
- * kgMap = { mmId: kg } typed on the Standard cycle time page (pass {} for all lines: the same MMId is another model on another line).
+ * kgMap = { mmId: kg } typed on the Std cycle time page (pass {} for all lines: the same MMId is another model on another line);
+ * stdOf(m) = the Std CT of the model (Model master), null when it has none (01-01-2027: it stands in the table in place of the
+ * "target from achieved", which no page counted with).
  */
-export function buildExplorerRows(models, { win = { min: 1, max: 22 }, lidMap = {}, kgMap = {} } = {}) {
+export function buildExplorerRows(models, { win = { min: 1, max: 22 }, lidMap = {}, kgMap = {}, stdOf = null } = {}) {
   const lo = Number(win.min) || 0, hi = Number(win.max) > 0 ? Number(win.max) : Infinity;
   return (models || []).map((m) => {
     let pcs = 0, days = 0;
@@ -61,13 +63,14 @@ export function buildExplorerRows(models, { win = { min: 1, max: 22 }, lidMap = 
     const ach = achievedCycle(vals);
     const mu = mean(vals), sd = stdev(vals);
     const kg = w.kg ?? null;
+    const sc = Number(stdOf?.(m)) > 0 ? Number(stdOf(m)) : null;
     return {
       key: `${line}:${m.mmId}`, mmId: m.mmId, model: m.model || '', code: m.modelCode || '', company: m.company || '—',
       line, lineName: m.lineName || (line ? `Line ${line}` : ''),
       pcs, days, valid: vals.length, mean: mu, median: median(vals), cv: mu && sd != null ? (sd / mu) * 100 : null,
-      // share / pieces covered = valid cycles at the achieved second or faster; target from achieved = 3600 ÷ achieved
+      // share / pieces covered = valid cycles at the achieved second or faster
       achieved: ach ? ach.sec : null, achievedShare: ach ? ach.upToShare : null, achievedQty: ach ? ach.upTo : null,
-      achievedPph: ach?.targetPph ?? null,
+      stdCt: sc, stdPph: sc ? 3600 / sc : null,
       lid: lid.type || 'unknown', lidSource: lid.source || null,
       kg, kgFrom: w.source ? KG_FROM[w.source] : 'not set', weightT: kg != null ? (pcs * kg) / 1000 : null,
       weightBand: weightBand(kg), achBand: achievedBand(ach ? ach.sec : null),
@@ -130,7 +133,7 @@ export function sortRows(rows, sorts = []) {
       if (dir === 'desc') c = -c;
       if (c) return c;
     }
-    return ia - ib;
+    return (a.rank ?? 0) - (b.rank ?? 0) || ia - ib;   // the same value: in the order of the cumulative %
   }).map(([r]) => r);
 }
 
@@ -238,7 +241,7 @@ export const EXPLORER_COLUMNS = [
   ['Model', 24, (r) => r.model, 'textBold', 'model'],
   ['Model code', 12, (r) => r.code, 'center', 'code'],
   ['P-Q class', 7, (r) => r.cls, 'center', 'cls'],
-  ['Qty', 10, (r) => r.pcs, 'int', 'qty'],
+  ['Qty', 10, (r) => r.pcs, 'int', 'pcs'],   // 01-01-2027: a click on Qty sorts (its key was 'qty', a field the rows do not have)
   ['Share (%)', 8, (r) => r1(r.share), 'dec1', 'share'],
   ['Cumulative (%)', 10, (r) => r1(r.cumPct), 'dec1', 'cumPct'],
   ['Days made', 7, (r) => r.days, 'int', 'days'],
@@ -246,11 +249,12 @@ export const EXPLORER_COLUMNS = [
   ['Weight (kg)', 8, (r) => r.kg ?? null, 'dec1', 'kg'],
   ['Weight from', 10, (r) => r.kgFrom, 'center', 'kgFrom'],
   ['Weight shipped (t)', 10, (r) => r2(r.weightT), 'dec1', 'weightT'],
+  ['Std CT (s)', 9, (r) => r2(r.stdCt), 'dec2', 'stdCt'],
+  ['Std qty/hr', 9, (r) => (r.stdPph != null ? Math.round(r.stdPph) : null), 'int', 'stdPph'],
   ['Valid cycles', 9, (r) => r.valid, 'int', 'valid'],
   ['Achieved cycle (s)', 10, (r) => r.achieved, 'intA', 'achieved'],
   ['Qty ≤ achieved', 10, (r) => r.achievedQty, 'int', 'achievedQty'],
   ['Share ≤ achieved (%)', 10, (r) => r1(r.achievedShare), 'dec1', 'achievedShare'],
-  ['Target from achieved (qty/hr)', 12, (r) => r1(r.achievedPph), 'dec1', 'achievedPph'],
   ['Mean cycle (s)', 9, (r) => r1(r.mean), 'valueA', 'mean'],
   ['Median (s)', 8, (r) => r1(r.median), 'dec1', 'median'],
   ['CV (%)', 7, (r) => r1(r.cv), 'dec1', 'cv'],
@@ -310,8 +314,8 @@ function modelsSheet(rows, all, f, meta) {
   out.push([]);
   const notes = [
     'P-Q class: models sorted by qty over ALL models of the period — A = first 80 % of the qty, B = up to 95 %, C = the rest (same rule as Model analysis). Share and cumulative are of all models.',
-    'Achieved cycle = the whole second with the most valid cycles (tallest bar of the model\'s 1-second histogram). Mean / median / CV use valid cycles only.',
-    'Glass: from the master-list item, the model name, or the choice on the Control charts page. Weight: master list or the value typed on the Standard cycle time page. Weight shipped = qty × kg ÷ 1000.',
+    'Std CT = the cycle time of the Model master (empty: the model has none there); Std qty/hr = 3600 ÷ Std CT. Achieved cycle = the whole second with the most valid cycles (tallest bar of the model\'s 1-second histogram). Mean / median / CV use valid cycles only.',
+    'Glass: from the master-list item, the model name, or the choice on the Control charts page. Weight: master list or the value typed on the Std cycle time page. Weight shipped = qty × kg ÷ 1000.',
   ];
   for (const n of notes) { const r = out.length + 1; out.push([{ v: n, s: 'note' }]); merges.push(`A${r}:${last}${r}`); }
   return {

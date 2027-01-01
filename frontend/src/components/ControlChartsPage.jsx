@@ -16,6 +16,9 @@ import { LID, LID_SOURCE } from '../utils/lid';
 import LidIcon from './LidIcon';
 import { serverNow } from '../utils/serverTime';
 import { LINE_IDS } from '../api';
+import { useAllLineSettings } from '../hooks/useLineSettings';
+import { masterTargetOf } from '../utils/targetMethods';
+import { stdOfLines } from '../utils/stdRef';
 
 import { ct1 } from '../utils/ct';
 const LS_LID = 'ems.lid';
@@ -160,7 +163,7 @@ function CtlTip({ active, payload, unit = 's' }) {
   const p = payload[0].payload;
   return (
     <div className="min-w-[210px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-fs-13 shadow-xl">
-      <div className="mb-1 font-bold text-slate-900">{p.label}{p.hr != null ? ` · ${pad(p.hr)}:00` : ''}</div>
+      <div className="mb-1 font-bold text-slate-900">{ddt(p.label)}{p.hr != null ? ` · ${pad(p.hr)}:00` : ''}</div>
       {[['Mean', f1(p.x, 2) + unit], p.n != null && ['Valid cycles', p.n], p.sd != null && ['σ', f1(p.sd, 2) + unit], ['UCL', f1(p.ucl, 2) + unit], ['CL', f1(p.cl, 2) + unit], ['LCL', f1(p.lcl, 2) + unit], ['z-score', f1(p.z, 2)]]
         .filter(Boolean).map(([k, v]) => <div key={k} className="flex justify-between gap-4"><span className="text-slate-600">{k}</span><span className="font-semibold tabular-nums">{v}</span></div>)}
       {p.excluded && <div className="mt-1 text-slate-600">Excluded from limit calculation</div>}
@@ -170,14 +173,19 @@ function CtlTip({ active, payload, unit = 's' }) {
 }
 
 /** Mean-cycle control chart: green zone = normal (±2σ), amber = warning (2–3σ), limits labelled on the right. */
-function MeansChart({ rows, method, std, takt, compact = false, height = 440, xFmt, xTitle, yTitle, per = 20 }) {
+function MeansChart({ rows, method, std, compact = false, height = 440, xFmt, xTitle, yTitle, per = 20 }) {
   const stepType = method === 'sigma' ? 'stepAfter' : 'linear';
   const lim = rows.filter((r) => r.ucl != null);
   const r0 = lim[0] || {};
   const flat = lim.length > 0 && lim.every((r) => Math.abs(r.ucl - r0.ucl) < 1e-9 && Math.abs(r.lcl - r0.lcl) < 1e-9);
-  const vals = rows.flatMap((r) => [r.x, r.ucl, r.lcl]).concat(std > 0 ? [std] : [], takt > 0 ? [takt] : []).filter((v) => Number.isFinite(v));
-  const lo = vals.length ? Math.min(...vals) : 0, hi = vals.length ? Math.max(...vals) : 1;
+  const own = rows.flatMap((r) => [r.x, r.ucl, r.lcl]).filter((v) => Number.isFinite(v));
+  const lo0 = own.length ? Math.min(...own) : 0, hi0 = own.length ? Math.max(...own) : 1;
+  // 01-01-2027: a Std CT far from the days (20 s beside a mean of 16.5 s) squeezed the limits into one line — it is drawn only near them,
+  // else the key under the chart names it
+  const near = std > 0 && std <= hi0 + 0.6 * Math.max(0.5, hi0 - lo0) && std >= lo0 - 0.6 * Math.max(0.5, hi0 - lo0);
+  const lo = near ? Math.min(lo0, std) : lo0, hi = near ? Math.max(hi0, std) : hi0;
   const padY = (hi - lo) * 0.1 || 0.5;
+  const dg = hi - lo < 1.2 ? 2 : 1;   // limits within a second of each other: two digits, else the ticks read 16.5 · 16.5
   const showVals = !compact && rows.length <= 31;
   const band = (key, color, dash, w = 1) => <Line dataKey={key} stroke={color} strokeDasharray={dash} strokeWidth={w} dot={false} activeDot={false} isAnimationActive={false} type={stepType} legendType="none" />;
   const lab = (t, c) => ({ value: t, position: 'right', fill: c, fontSize: fs(12), fontWeight: 700 });
@@ -190,8 +198,8 @@ function MeansChart({ rows, method, std, takt, compact = false, height = 440, xF
             {flat && <ReferenceArea y1={r0.l2} y2={r0.u2} fill="#12866F" fillOpacity={0.07} ifOverflow="extendDomain" />}
             {flat && <ReferenceArea y1={r0.u2} y2={r0.ucl} fill="#C9821A" fillOpacity={0.1} />}
             {flat && <ReferenceArea y1={r0.lcl} y2={r0.l2} fill="#C9821A" fillOpacity={0.1} />}
-            <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval="preserveStartEnd" minTickGap={28} tickFormatter={xFmt} height={50} label={xLab(xTitle)} />
-            <YAxis tick={tick} tickLine={false} axisLine={false} width={70} domain={[Math.max(0, lo - padY), hi + padY]} tickFormatter={(v) => v.toFixed(1)} label={yLab(yTitle)} />
+            <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval="preserveStartEnd" minTickGap={28} tickFormatter={xFmt} height={50} padding={{ right: 30 }} label={xLab(xTitle)} />
+            <YAxis tick={tick} tickLine={false} axisLine={false} width={70} domain={[Math.max(0, lo - padY), hi + padY]} tickFormatter={(v) => v.toFixed(dg)} label={yLab(yTitle)} />
             <Tooltip content={<CtlTip />} />
             {flat ? (
               <>
@@ -206,16 +214,15 @@ function MeansChart({ rows, method, std, takt, compact = false, height = 440, xF
                 <Line dataKey="cl" stroke="#12866F" strokeWidth={2} dot={false} activeDot={false} isAnimationActive={false} type={stepType} legendType="none" />
               </>
             )}
-            {std > 0 && <ReferenceLine y={std} stroke="#7A4FB8" strokeDasharray="7 4" strokeWidth={2} label={lab(`Standard ${f1(std)}s`, '#7A4FB8')} />}
-            {takt > 0 && <ReferenceLine y={takt} stroke="rgb(var(--navy))" strokeDasharray="2 3" strokeWidth={2} label={lab(`Takt ${f1(takt)}s`, 'rgb(var(--navy))')} />}
+            {near && <ReferenceLine y={std} stroke="#7A4FB8" strokeDasharray="7 4" strokeWidth={2} label={lab(`Std CT ${f1(std, 2)}s`, '#7A4FB8')} />}
             <Line dataKey="x" stroke="rgb(var(--navy))" strokeWidth={compact ? 1.2 : 2.2} dot={<SigDot compact={compact} />} activeDot={{ r: 6 }} isAnimationActive={false} connectNulls>
-              {showVals && <LabelList dataKey="x" position="top" offset={9} formatter={(v) => (v == null ? '' : f1(v, 1))} style={{ fontSize: fs(11), fill: '#334155', fontFamily: NUMFONT }} />}
+              {showVals && <LabelList dataKey="x" position="top" offset={9} formatter={(v) => (v == null ? '' : f1(v, dg))} style={{ fontSize: fs(11), fill: '#334155', fontFamily: NUMFONT }} />}
             </Line>
           </ComposedChart>
         </ResponsiveContainer>
       </Wide>
       <ChartKey items={[['rgb(var(--navy))', 'Mean cycle'], ['#12866F', 'Centre line'], ['#B42318', 'Control limits (±3σ)', '6 3'],
-        ...(flat ? [] : [['#C9821A', 'Warning (±2σ)', '3 4']]), ...(std > 0 ? [['#7A4FB8', 'Standard cycle', '7 4']] : []), ...(takt > 0 ? [['rgb(var(--navy))', 'Takt', '2 3']] : [])]} />
+        ...(flat ? [] : [['#C9821A', 'Warning (±2σ)', '3 4']]), ...(std > 0 ? [['#7A4FB8', near ? 'Std CT (Model master)' : `Std CT ${f1(std, 2)} s (Model master) — ${std > hi0 ? 'above' : 'below'} this chart`, '7 4']] : [])]} />
       {flat && <Note><span className="inline-block h-2.5 w-3 rounded-sm bg-[#12866F]/20 align-middle" /> normal zone (±2σ) · <span className="inline-block h-2.5 w-3 rounded-sm bg-[#C9821A]/25 align-middle" /> warning zone (2–3σ) · <span className="font-semibold text-red-700">red dot</span> = outside the limits · amber dot = other rule.</Note>}
     </>
   );
@@ -224,15 +231,16 @@ function MeansChart({ rows, method, std, takt, compact = false, height = 440, xF
 function DispersionChart({ disp, method, xFmt, xTitle }) {
   if (!disp?.length) return <Empty>Not enough subgroups.</Empty>;
   const stepType = method === 'sigma' ? 'stepAfter' : 'linear';
+  const small = Math.max(...disp.map((d) => Math.max(Number(d.v) || 0, Number(d.ucl) || 0))) < 1;   // under 1 s: two digits, else every tick reads 0.0 / 0.1
   return (
     <Wide n={disp.length} per={20}>
       <ResponsiveContainer width="100%" height={320}>
         <LineChart data={disp} margin={{ top: 10, right: 96, left: 4, bottom: 4 }}>
           <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
           <XAxis dataKey="label" tick={tick} tickLine={false} interval="preserveStartEnd" minTickGap={28} tickFormatter={xFmt} height={50} label={xLab(xTitle)} />
-          <YAxis tick={tick} tickLine={false} axisLine={false} width={70} tickFormatter={(v) => v.toFixed(1)}
+          <YAxis tick={tick} tickLine={false} axisLine={false} width={70} tickFormatter={(v) => v.toFixed(small ? 2 : 1)}
             label={yLab(method === 'sigma' ? 'Within-subgroup σ (s)' : 'Change vs previous subgroup (s)')} />
-          <Tooltip formatter={(v) => f1(v, 2)} labelFormatter={(l) => l} />
+          <Tooltip formatter={(v) => f1(v, 2)} labelFormatter={(l) => ddt(l)} />
           <Line dataKey="ucl" name="UCL" stroke="#DC2626" strokeDasharray="6 3" strokeWidth={2} dot={false} isAnimationActive={false} type={stepType} />
           <Line dataKey="cl" name="CL" stroke="#16A34A" strokeWidth={2} dot={false} isAnimationActive={false} type={stepType} />
           <Line dataKey="v" name={method === 'sigma' ? 'Subgroup σ' : 'Moving range'} stroke="#7C3AED" strokeWidth={2}
@@ -251,20 +259,20 @@ function Histo({ h, win, mean: mu, std }) {
     Number.isFinite(win.lo) && win.lo > 0 && { v: win.lo, c: '#DC2626', t: `Min ${f1(win.lo)}s` },
     Number.isFinite(win.hi) && { v: win.hi, c: '#DC2626', t: `Max ${f1(win.hi)}s` },
     mu != null && { v: mu, c: '#16A34A', t: `Mean ${f1(mu)}s` },
-    std > 0 && { v: std, c: '#7C3AED', t: `Std ${f1(std)}s` },
-  ].filter(Boolean);
+    std > 0 && { v: std, c: '#7C3AED', t: `Std CT ${f1(std, 2)}s` },
+  ].filter(Boolean).sort((x, y) => x.v - y.v);
   return (
     <>
       <Wide n={h.bins.length} per={22}>
         <ResponsiveContainer width="100%" height={360}>
-          <ComposedChart data={h.bins} margin={{ top: 26, right: 12, left: 4, bottom: 4 }} barCategoryGap={1}>
+          <ComposedChart data={h.bins} margin={{ top: 16 + 15 * marks.length, right: 24, left: 4, bottom: 4 }} barCategoryGap={1}>
             <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 4" vertical={false} />
             <XAxis dataKey="label" tick={tick} tickLine={false} interval="preserveStartEnd" minTickGap={14} height={50} label={xLab(`Scan gap, start of each ${h.width}s bucket (s)`)} />
             <YAxis tick={tick} tickLine={false} axisLine={false} width={70} allowDecimals={false} tickFormatter={nf} label={yLab('Number of gaps')} />
             <Tooltip formatter={(v, n) => [int(v), n === 'inside' ? 'Valid cycles' : 'Removed (outside Min–Max)']} labelFormatter={(l) => `${l}s – ${Number(l) + h.width}s`} />
             <Bar dataKey="inside" stackId="a" fill="#14B8A6" name="inside" maxBarSize={1000} />
             <Bar dataKey="outside" stackId="a" fill="#CBD5E1" name="outside" maxBarSize={1000} />
-            {marks.map((m) => <ReferenceLine key={m.t} x={h.labelFor(m.v)} stroke={m.c} strokeWidth={2} strokeDasharray="5 3" label={{ value: m.t, position: 'top', fill: m.c, fontSize: fs(13), fontWeight: 700 }} />)}
+            {marks.map((m, i) => <ReferenceLine key={m.t} x={h.labelFor(m.v)} stroke={m.c} strokeWidth={2} strokeDasharray="5 3" label={{ value: m.t, position: 'top', offset: 5 + 15 * i, fill: m.c, fontSize: fs(13), fontWeight: 700 }} />)}
           </ComposedChart>
         </ResponsiveContainer>
       </Wide>
@@ -277,7 +285,7 @@ function Histo({ h, win, mean: mu, std }) {
 const Num = ({ children }) => <b className="tabular-nums text-slate-950">{children}</b>;
 
 /* ───────────── per-second distribution and loss vs target ───────────── */
-function SecondDist({ a, maxSec, defTarget, defSrc, canSet, onSetStd, simple = false }) {
+function SecondDist({ a, maxSec, defTarget, defSrc, simple = false }) {
   const days = a.m.days, win = a.win;
   const [pick, setPick] = useState(null);
   const [tgt, setTgt] = useState(null);
@@ -411,7 +419,7 @@ function SecondDist({ a, maxSec, defTarget, defSrc, canSet, onSetStd, simple = f
               <div className="mt-2 max-h-[160px] overflow-auto">
                 <table className="w-full text-fs-13 tabular-nums">
                   <thead className="sticky top-0 bg-white"><tr className="border-b border-slate-200 text-left"><th className={thCls}>Date</th><th className={thCls}>Cycles</th></tr></thead>
-                  <tbody>{dayRows.map(([d, n]) => <tr key={d} className="border-b border-slate-100"><td className="px-2.5 py-1 font-semibold">{d}</td><td className="px-2.5 py-1">{int(n)}</td></tr>)}</tbody>
+                  <tbody>{dayRows.map(([d, n]) => <tr key={d} className="border-b border-slate-100"><td className="px-2.5 py-1 font-semibold">{ddt(d)}</td><td className="px-2.5 py-1">{int(n)}</td></tr>)}</tbody>
                 </table>
               </div>
             </>
@@ -433,14 +441,13 @@ function SecondDist({ a, maxSec, defTarget, defSrc, canSet, onSetStd, simple = f
         </div>
 
         <div className="mt-3 flex flex-wrap items-end gap-4">
-          <Field label="Target cycle time (s)" hint={tgt == null ? `auto: ${defSrc} ${f1(defTarget)}s` : 'manual value'}>
+          <Field label="Target cycle time (s)" hint={tgt == null ? `${defSrc} ${f1(defTarget, 2)}s` : 'typed here to try another value (not saved)'}>
             <NumInput value={Number(target.toFixed(2))} min={0.1} step={0.5} w="w-28" onCommit={setTgt} />
           </Field>
           <div className="flex flex-wrap gap-1.5 pb-0.5">
-            <button type="button" onClick={() => setTgt(null)} className={btnCls}>{defSrc} {f1(defTarget)}s</button>
+            <button type="button" onClick={() => setTgt(null)} className={btnCls}>{defSrc} {f1(defTarget, 2)}s</button>
             {a.mu != null && <button type="button" onClick={() => setTgt(Number(a.mu.toFixed(1)))} className={btnCls}>Mean {f1(a.mu)}s</button>}
             {a.med != null && defSrc !== 'Median' && <button type="button" onClick={() => setTgt(Number(a.med.toFixed(1)))} className={btnCls}>Median {f1(a.med)}s</button>}
-            {canSet && <button type="button" onClick={() => onSetStd?.(a.m.mmId, target)} className="rounded-md border border-violet-500 bg-violet-600 px-3 py-1.5 text-fs-13 font-semibold text-white hover:bg-violet-700">Save {tg}s as standard</button>}
           </div>
           <Field label="Cycles to compare">
             <Segmented value={basis} onChange={setBasis} options={[['valid', 'Valid only'], ['upto', `All ≤ ${maxSec}s`], ['all', 'Incl. stops']]} />
@@ -477,7 +484,7 @@ function SecondDist({ a, maxSec, defTarget, defSrc, canSet, onSetStd, simple = f
                   <table className="text-fs-13 tabular-nums">
                     <thead><tr className="border-b border-slate-200 text-left text-slate-600"><th className="pr-4">Date</th><th className="pr-4">Hour</th><th className="pr-4">Actual</th><th className="pr-4">Target</th><th>Extra</th></tr></thead>
                     <tbody>{R.samples.map((s, i) => (
-                      <tr key={i} className="border-b border-slate-100"><td className="pr-4 font-semibold">{s.d}</td><td className="pr-4">{pad(s.h)}-{pad(s.h + 1)}</td><td className="pr-4">{f1(s.v, 1)}s</td><td className="pr-4">{tg}s</td><td className="font-bold text-red-600">+{f1(s.extra, 1)}s</td></tr>
+                      <tr key={i} className="border-b border-slate-100"><td className="pr-4 font-semibold">{ddt(s.d)}</td><td className="pr-4">{pad(s.h)}-{pad(s.h + 1)}</td><td className="pr-4">{f1(s.v, 1)}s</td><td className="pr-4">{tg}s</td><td className="font-bold text-red-600">+{f1(s.extra, 1)}s</td></tr>
                     ))}</tbody>
                   </table>
                 </div>
@@ -555,7 +562,7 @@ function SecondDist({ a, maxSec, defTarget, defSrc, canSet, onSetStd, simple = f
                   <tbody>
                     {R.days.map((d) => (
                       <tr key={d.date} className="border-b border-slate-100 tabular-nums">
-                        <td className="px-2.5 py-1.5 font-semibold">{d.date}</td><td className="px-2.5">{int(d.n)}</td><td className="px-2.5">{int(d.slowN)}</td>
+                        <td className="px-2.5 py-1.5 font-semibold">{ddt(d.date)}</td><td className="px-2.5">{int(d.n)}</td><td className="px-2.5">{int(d.slowN)}</td>
                         <td className="px-2.5 font-semibold text-red-600">{dur(d.loss)}</td><td className="px-2.5">{f1(d.loss / target, 1)}</td><td className="px-2.5">{f1(d.time ? (d.loss / d.time) * 100 : 0)}%</td>
                       </tr>
                     ))}
@@ -579,7 +586,7 @@ function SecondDist({ a, maxSec, defTarget, defSrc, canSet, onSetStd, simple = f
 function statusOf(a, c) {
   if (!a.chart) return ['Too little data', 'bg-slate-100 text-slate-600'];
   if (a.chart.signals > 0) return ['Unstable', 'bg-red-100 text-red-800'];
-  if (c?.cpk != null && c.cpk < 1) return ['Slow vs limit', 'bg-amber-100 text-amber-800'];
+  if (c?.cpk != null && c.cpk < 1) return ['Over the Std CT', 'bg-amber-100 text-amber-800'];
   return ['Stable', 'bg-emerald-100 text-emerald-800'];
 }
 function StatusPill({ a, c }) {
@@ -592,12 +599,12 @@ function Verdict({ cur, ch, cap, usl }) {
   const [t, cls] = statusOf(cur, cap);
   const sigs = ch?.rows ? ch.rows.filter((r) => r.rules.length) : [];
   const text = !ch ? 'At least 3 days with valid cycles are needed for a control chart.'
-    : sigs.length ? `${sigs.length} ${sigs.length === 1 ? 'day is' : 'days are'} outside normal variation (${sigs.slice(0, 4).map((r) => r.key).join(', ')}${sigs.length > 4 ? '…' : ''}) — check what changed on ${sigs.length === 1 ? 'that day' : 'those days'}.`
+    : sigs.length ? `${sigs.length} ${sigs.length === 1 ? 'day is' : 'days are'} outside normal variation (${sigs.slice(0, 4).map((r) => ddt(r.key)).join(', ')}${sigs.length > 4 ? '…' : ''}) — check what changed on ${sigs.length === 1 ? 'that day' : 'those days'}.`
       : 'Every day is inside the control limits: the cycle time is steady.';
-  const capText = cap?.cpk == null ? 'Set a standard cycle to see if the process meets it.'
-    : cap.cpk >= 1.33 ? `Cpk ${f1(cap.cpk, 2)}: comfortably within the ${usl.src.toLowerCase()} of ${f1(usl.v)} s.`
-      : cap.cpk >= 1 ? `Cpk ${f1(cap.cpk, 2)}: just within the ${usl.src.toLowerCase()} of ${f1(usl.v)} s.`
-        : `Cpk ${f1(cap.cpk, 2)}: too many cycles are slower than the ${usl.src.toLowerCase()} of ${f1(usl.v)} s.`;
+  const capText = cap?.cpk == null ? 'No cycle time in the Model master, so it cannot be judged against a Std CT.'
+    : cap.cpk >= 1.33 ? `Cpk ${f1(cap.cpk, 2)}: comfortably within the Std CT of ${f1(usl.v, 2)} s (Model master).`
+      : cap.cpk >= 1 ? `Cpk ${f1(cap.cpk, 2)}: just within the Std CT of ${f1(usl.v, 2)} s (Model master).`
+        : `Cpk ${f1(cap.cpk, 2)}: too many cycles are slower than the Std CT of ${f1(usl.v, 2)} s (Model master).`;
   return (
     <div className="col-span-2 md:col-span-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm" role="status" aria-label="Chart verdict">
       <span className={`rounded-full px-2.5 py-1 text-fs-13 font-bold ${cls}`}>{t}</span>
@@ -615,7 +622,7 @@ const FORMULAS = [
   ['Control limits (I-MR)', 'MR̄ = mean |xᵢ − xᵢ₋₁|   ·   σ̂ = MR̄ ÷ 1.128   ·   UCL / LCL = CL ± 3σ̂', 'x is the subgroup (day / week) mean. ±1σ and ±2σ bands are also drawn.'],
   ['Control limits (X̄–S)', 'σ̂ = pooled σ ÷ √n   ·   UCL / LCL = CL ± 3σ̂', 'Limits become very tight for large subgroups.'],
   ['Signals', 'R1: 1 point beyond 3σ · R2: 2 of 3 beyond 2σ · R3: 4 of 5 beyond 1σ · R4: 8 in a row on one side', 'A signal means the process has changed, not just random noise.'],
-  ['Cpk', 'Cpk = (upper limit − mean) ÷ (3σ)', 'Upper limit = manual Standard, otherwise Takt. ≥ 1.33 capable · 1–1.33 marginal · < 1 not capable.'],
+  ['Cpk', 'Cpk = (upper limit − mean) ÷ (3σ)', 'Upper limit = the Std CT of the Model master. ≥ 1.33 capable · 1–1.33 marginal · < 1 not capable.'],
   ['Within limit', 'within = valid cycles ≤ upper limit ÷ N valid × 100', ''],
   ['Loss vs target', 'extra = actual − target (only if actual > target)   ·   Loss = Σ extra', 'Compared cycle by cycle, not by bin average.'],
   ['Lost output', 'lost qty = Loss ÷ target', 'Qty that could have been produced in the lost time.'],
@@ -623,9 +630,10 @@ const FORMULAS = [
 ];
 
 /* ───────────── page ───────────── */
-export default function ControlChartsPage({ line = '1', companies = [], latestDate, takt = {}, stds = {}, onSetStd, initialData = null, range: rangeProp = null, company: companyProp, model: modelProp, onModelChange, targets = null, onSetTargets = null }) {
-  const [achMsg, setAchMsg] = useState('');
-  const [achAsk, setAchAsk] = useState(false);
+const NO_LINES = [];
+// 01-01-2027 (plant: "Model master jo hamne liya tha wahi use ho std cycle me"): the standard of every model is the Std CT of the Model
+// master (stds = { mmId: s } of the line; all lines: read here) — no standard typed on this page, no takt of the browser any more.
+export default function ControlChartsPage({ line = '1', companies = [], latestDate, stds = null, initialData = null, range: rangeProp = null, company: companyProp, model: modelProp, onModelChange }) {
   const [companyS, setCompany] = useState('');
   const company = companyProp !== undefined ? (companyProp ?? '') : companyS;
   const modelControlled = modelProp !== undefined;
@@ -740,12 +748,21 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
   const dayKeys = useMemo(() => (cur ? Object.keys(cur.m.days).filter((d) => cur.m.days[d].g.length > 5).sort() : []), [cur]);
   useEffect(() => { if (dayKeys.length && !dayKeys.includes(indDay)) setIndDay(dayKeys[dayKeys.length - 1]); }, [dayKeys]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const uslOf = (a) => (Number(stds?.[a.m.mmId]) > 0 ? { v: Number(stds[a.m.mmId]), src: 'Standard' } : Number(takt?.models?.[a.m.mmId]) > 0 ? { v: Number(takt.models[a.m.mmId]), src: 'Takt' } : Number(takt?.taktSec) > 0 ? { v: Number(takt.taktSec), src: 'Takt' } : null);
+  const allSets = useAllLineSettings(isAll ? LINE_IDS : NO_LINES);
+  const stdMap = useMemo(() => (isAll ? stdOfLines(allSets) : stds || {}), [isAll, allSets, stds]);
+  const stdOfModel = (m) => (Number(stdMap[m.mmId]) > 0 ? Number(stdMap[m.mmId]) : masterTargetOf(String(m.line ?? line), { model: m.model, company: m.company, modelCode: m.modelCode }));
+  /** the Std CT of a model; of "All models" their Std CT weighted by the scans → { v, src } | null */
+  const uslOf = (a) => {
+    if (a.m.mmId !== 'ALL') { const v = stdOfModel(a.m); return v > 0 ? { v, src: 'Std CT' } : null; }
+    let n = 0, t = 0;
+    for (const x of analyses) { const v = stdOfModel(x.m); if (v > 0) { n += x.scans; t += x.scans * v; } }
+    return n > 0 ? { v: t / n, src: 'Std CT' } : null;
+  };
 
   const overview = useMemo(() => analyses.filter((a) => !q || `${a.m.model} ${a.m.modelCode || ''} ${a.m.company || ''}`.toLowerCase().includes(q.toLowerCase())).map((a) => {
     const u = uslOf(a); const cap = capability(a.vals, u?.v);
     return { a, u, cap, removed: a.allGaps.length ? ((a.below + a.above) / (a.allGaps.length + a.over)) * 100 : 0 };
-  }), [analyses, q, stds, takt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [analyses, q, stdMap]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // table rows with achieved cycle + lid (same order as overview)
   const sumRows = useMemo(() => summaryRows(overview, lidMap, line, isAll ? {} : kgMap), [overview, lidMap, line, kgMap, isAll]);
@@ -806,21 +823,19 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
     const a = document.createElement('a'); a.href = url; a.download = `control_chart_${cur.m.lineName ? cur.m.lineName.replace(' ', '') + '_' : ''}${cur.m.model}_${range.start}_${range.end}.csv`; a.click(); URL.revokeObjectURL(url);
   };
 
+  const allStd = analyses.length ? uslOf({ m: { mmId: 'ALL' } }) : null;
   const usl = cur ? uslOf(cur) : null;
   const cap = cur ? capability(cur.vals, usl?.v) : null;
   const ch = cur?.chart;
-  const manualStd = cur && !isMerged ? Number(stds?.[cur.m.mmId]) || 0 : 0;
   const totalGaps = cur ? cur.allGaps.length + cur.over : 0;
   const removedPct = cur && totalGaps ? ((cur.below + cur.above + cur.over) / totalGaps) * 100 : 0;
   const isAuto = opt.mode !== 'manual';
-  const canSetStd = !isAll && !isMerged && !!onSetStd;   // read-only where nothing can save it (management, all-lines view)
   const perPt = (cur?.sub.length || 0) > 120 ? 14 : 20; // denser data → tighter spacing, still scrollable
 
   // distribution section defaults
   const dUsl = dist ? uslOf(dist) : null;
-  const dDefTarget = dist ? (dUsl?.v ?? (dist.med != null ? Number(dist.med.toFixed(1)) : 10)) : 10;
+  const dDefTarget = dist ? (dUsl ? Number(dUsl.v.toFixed(2)) : (dist.med != null ? Number(dist.med.toFixed(1)) : 10)) : 10;
   const dDefSrc = dUsl ? dUsl.src : 'Median';
-  const dStd = dist && dist.m.mmId !== 'ALL' ? Number(stds?.[dist.m.mmId]) || 0 : 0;
   const curTitle = (a) => (a.m.mmId === 'ALL' ? `All models${a.m.count ? ` (${a.m.count})` : ''}` : a.m.model);
   const hasData = !!cur;
 
@@ -946,26 +961,10 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
               <Stat label="Control signals" value={ovTotals.sig} sub="Across all models" tone={ovTotals.sig ? 'text-red-600' : 'text-emerald-600'} bar="bg-red-500" />
             </div>
             <Card title="Model-wise summary" sub={`${overview.length} of ${analyses.length} models. Select a row to open its control chart.`}
-              formula={fx('Cpk = (upper limit − mean) ÷ (3σ)  ·  upper limit = manual Standard, otherwise Takt  ·  Signals = points breaking the control rules')}
+              formula={fx('Cpk = (upper limit − mean) ÷ (3σ)  ·  upper limit = Std CT of the Model master  ·  Signals = points breaking the control rules')}
               right={(
                 <div className="flex flex-wrap items-center gap-2">
                   <input className={`${selCls} w-52`} placeholder="Search model…" value={q} onChange={(e) => setQ(e.target.value)} />
-                  {!isAll && onSetTargets && (achAsk ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-blue-300 bg-blue-50 px-2 py-1 text-fs-13 font-bold text-blue-950">
-                      Set {sumRows.filter((r) => r.achieved).length} targets from achieved cycle?
-                      <button type="button" className="rounded bg-blue-700 px-2 py-0.5 text-white" onClick={async () => {
-                        setAchAsk(false);
-                        const items = sumRows.filter((r) => r.achieved).map((r) => ({ mmId: Number(r.mmId), cycle: r.achievedTarget ?? r.achieved, model: r.model, company: r.company }));
-                        try { await onSetTargets(items); setAchMsg(`${items.length} targets set: achieved cycle + 3 s.`); } catch (e) { setAchMsg(`Could not save: ${e.message}`); }
-                      }}>Yes, set</button>
-                      <button type="button" className="rounded border border-slate-400 bg-white px-2 py-0.5 text-slate-800" onClick={() => setAchAsk(false)}>Cancel</button>
-                    </span>
-                  ) : (
-                    <button type="button" onClick={() => { setAchMsg(''); setAchAsk(true); }} disabled={!sumRows.some((r) => r.achieved)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-md border border-blue-700 bg-white px-3 text-fs-13 font-bold text-blue-800 hover:bg-blue-50 disabled:opacity-50"
-                      title="Target cycle of every model in this table = its achieved cycle + 3 s (qty/hr = 3600 ÷ target cycle)">Use achieved + 3 s as targets</button>
-                  ))}
-                  {achMsg && <span role="status" className={`text-fs-13 font-bold ${achMsg.startsWith('Not') ? 'text-red-700' : 'text-emerald-700'}`}>{achMsg}</span>}
                   <button type="button" onClick={exportSummary} disabled={!sumRows.length} title="Excel: this table with line, period, date, lid and achieved cycle"
                     className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-600 px-3 text-fs-13 font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
                     <FileSpreadsheet size={15} /> Excel
@@ -978,13 +977,13 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
                 {['full', 'half', 'glass', 'none', 'unknown'].map((k) => (
                   <span key={k} className="inline-flex items-center gap-1"><LidIcon type={k} />{LID[k].xl}</span>
                 ))}
-                <span className="text-slate-600">· Achieved cycle = tallest bar of the model's 1-second histogram (valid cycles) · covered = valid cycles at the achieved second or faster · target cycle = achieved + 3 s · target qty/hr = 3600 ÷ target cycle</span>
+                <span className="text-slate-600">· Achieved cycle = tallest bar of the model's 1-second histogram (valid cycles) · covered = valid cycles at the achieved second or faster · Std CT = the cycle time of the Model master</span>
               </div>}
               <div className="mt-2 max-h-[560px] overflow-auto">
                 <table className="w-full text-fs-13">
                   <thead className="sticky top-0 z-20 bg-white"><tr className="border-b border-slate-200 text-left">
-                    {(D ? ['Model', ...(isAll ? ['Line'] : []), 'Company', 'Lid', 'Weight', 'Scans', 'Valid cycles', `Above ${opt.max}s`, 'Removed', 'Achieved cycle', 'Target (+3 s)', 'Mean', 'σ', 'CV', 'Valid window', 'Limit', 'Cpk', 'Within limit', 'Signals']
-                      : ['Model', ...(isAll ? ['Line'] : []), 'Company', 'Valid cycles', 'Mean', 'Achieved cycle', 'Target (+3 s)', 'Cpk', 'Signals', 'Status']).map((h) => <th key={h} className={`${thCls} !px-2 ${h === 'Achieved cycle' || h === 'Target (+3 s)' ? 'text-teal-700' : ''} ${h === 'Model' ? 'sticky left-0 z-10 bg-white' : ''}`}>{h}</th>)}
+                    {(D ? ['Model', ...(isAll ? ['Line'] : []), 'Company', 'Lid', 'Weight', 'Scans', 'Valid cycles', `Above ${opt.max}s`, 'Removed', 'Std CT', 'Achieved cycle', 'Mean', 'σ', 'CV', 'Valid window', 'Cpk', 'Within Std CT', 'Signals']
+                      : ['Model', ...(isAll ? ['Line'] : []), 'Company', 'Valid cycles', 'Std CT', 'Mean', 'Achieved cycle', 'Cpk', 'Signals', 'Status']).map((h) => <th key={h} title={h === 'Std CT' ? 'Cycle time of the Model master' : undefined} className={`${thCls} !px-2 ${h === 'Achieved cycle' ? 'text-teal-700' : h === 'Std CT' ? 'text-violet-700' : ''} ${h === 'Model' ? 'sticky left-0 z-10 bg-white' : ''}`}>{h}</th>)}
                   </tr></thead>
                   <tbody>
                     {overview.map(({ a, u, cap: c, removed }, i) => {
@@ -1024,30 +1023,14 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
                           <td className="px-2.5 font-semibold text-teal-700">{int(a.vals.length)}</td>
                           {D && <td className={`px-2.5 font-semibold ${a.aboveMax ? 'text-red-600' : ''}`}>{int(a.aboveMax)}</td>}
                           {D && <td className={`px-2.5 ${removed > 15 ? 'font-semibold text-red-600' : ''}`}>{f1(removed)}%</td>}
+                          <td className="whitespace-nowrap px-2.5 font-semibold text-violet-700" title={u ? `Cycle time of the Model master · ${f1(3600 / u.v, 0)} qty/hr` : 'No cycle time in the Model master'}>{u ? `${ct1(u.v)} s` : '—'}</td>
                           {!D && <td className="px-2.5 font-semibold text-teal-700">{sec(a.mu)}</td>}
                           <td className="whitespace-nowrap px-2.5" title={sr.achieved != null ? `${int(sr.achievedCount)} valid cycles were ${sr.achieved - 1}–${sr.achieved} s; ${int(sr.achievedUpTo)} of ${int(a.vals.length)} were ${sr.achieved} s or faster` : ''}>
                             {sr.achieved != null ? (<><span className="rounded bg-teal-50 px-1.5 py-0.5 font-extrabold text-teal-800">{ct1(sr.achieved)} s</span>{D ? <span className="ml-1.5 text-fs-12 text-slate-700">≤ {sr.achieved} s: <b>{int(sr.achievedUpTo)}</b> qty · <b>{f1(sr.achievedUpToShare, 0)}%</b></span> : <span className="ml-1.5 text-fs-12 text-slate-600">{f1(sr.achievedUpToShare, 0)}% at or faster</span>}</>) : '—'}
                           </td>
-                          <td className="whitespace-nowrap px-2.5" onClick={(e) => e.stopPropagation()}>
-                            {sr.achieved != null ? (() => {
-                              const curT = Number(targets?.[String(a.m.mmId)]?.cycle) || null;
-                              const same = curT != null && Math.abs(curT - (sr.achievedTarget ?? sr.achieved)) < 0.01;
-                              return (
-                                <span className="inline-flex items-center gap-1.5">
-                                  <span className="rounded bg-teal-100 px-1.5 py-0.5 font-mono font-extrabold text-teal-950" title={`achieved ${ct1(sr.achieved)} s + 3 s`}>{ct1(sr.achievedTarget)} s</span><span className="font-mono font-bold text-slate-900">{f1(sr.achievedPph, 0)}/hr</span>
-                                  {!isAll && onSetTargets && (same
-                                    ? <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-fs-12 font-bold text-emerald-800">target set</span>
-                                    : <button type="button" onClick={() => onSetTargets([{ mmId: Number(a.m.mmId), cycle: sr.achievedTarget ?? sr.achieved, model: a.m.model, company: a.m.company || '' }]).then(() => setAchMsg(`Target of ${a.m.model} = ${ct1(sr.achievedTarget)} s (achieved ${ct1(sr.achieved)} s + 3 s · ${f1(sr.achievedPph, 0)}/hr).`)).catch((e) => setAchMsg(`Could not save: ${e.message}`))}
-                                        className="rounded border border-blue-600 px-1.5 py-0.5 text-fs-12 font-bold text-blue-800 hover:bg-blue-50"
-                                        title={curT ? `Current target ${ct1(curT)} s — replace with ${ct1(sr.achievedTarget)} s (achieved + 3 s)` : `Target = achieved ${ct1(sr.achieved)} s + 3 s = ${ct1(sr.achievedTarget)} s`}>{curT ? 'Replace target' : 'Set target'}</button>)}
-                                </span>
-                              );
-                            })() : '—'}
-                          </td>
                           {D && <><td className="px-2.5 font-semibold text-teal-700">{sec(a.mu)}</td><td className="px-2.5">{sec(a.sd)}</td>
                           <td className={`px-2.5 ${cv > 30 ? 'text-red-600' : cv > 15 ? 'text-amber-600' : ''}`}>{cv != null ? `${cv.toFixed(0)}%` : '—'}</td>
-                          <td className="whitespace-nowrap px-2.5">{f1(a.win.lo)}–{Number.isFinite(a.win.hi) ? f1(a.win.hi) : '∞'}s</td>
-                          <td className="whitespace-nowrap px-2.5">{u ? `${u.src} ${f1(u.v)}s` : '—'}</td></>}
+                          <td className="whitespace-nowrap px-2.5">{f1(a.win.lo)}–{Number.isFinite(a.win.hi) ? f1(a.win.hi) : '∞'}s</td></>}
                           <td className={`px-2.5 font-semibold ${c.cpk == null ? '' : c.cpk >= 1.33 ? 'text-emerald-600' : c.cpk >= 1 ? 'text-amber-600' : 'text-red-600'}`}>{f1(c.cpk, 2)}</td>
                           {D && <td className="px-2.5">{c.within != null ? `${c.within.toFixed(0)}%` : '—'}</td>}
                           <td className={`px-2.5 font-semibold ${a.chart?.signals ? 'text-red-600' : 'text-emerald-600'}`}>{a.chart ? a.chart.signals : '—'}</td>
@@ -1062,12 +1045,12 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
                       <td className="whitespace-nowrap px-2 text-fs-12 font-semibold text-slate-600">{sumRows.filter((r) => r.kg != null).length}/{sumRows.length} set</td>
                       <td className="px-2.5">{int(ovTotals.scans)}</td><td className="px-2.5 text-teal-700">{int(ovTotals.valid)}</td>
                       <td className={`px-2.5 ${ovTotals.above ? 'text-red-600' : ''}`}>{int(ovTotals.above)}</td>
-                      <td className="px-2.5">{f1(ovTotals.removed)}%</td><td className="px-2.5">—</td><td className="px-2.5">—</td><td className="px-2.5 text-teal-700">{sec(ovTotals.mu)}</td><td className="px-2.5">{sec(ovTotals.sd)}</td>
+                      <td className="px-2.5">{f1(ovTotals.removed)}%</td><td className="px-2.5 text-violet-700" title="Std CT of the models, weighted by their scans">{allStd ? `${ct1(allStd.v)} s` : '—'}</td><td className="px-2.5">—</td><td className="px-2.5 text-teal-700">{sec(ovTotals.mu)}</td><td className="px-2.5">{sec(ovTotals.sd)}</td>
                       <td className="px-2.5">{ovTotals.cv != null ? `${ovTotals.cv.toFixed(0)}%` : '—'}</td>
-                      <td className="px-2.5">—</td><td className="px-2.5">—</td><td className="px-2.5">—</td><td className="px-2.5">—</td>
+                      <td className="px-2.5">—</td><td className="px-2.5">—</td><td className="px-2.5">—</td>
                       <td className="px-2.5">{ovTotals.sig}</td></> : <>
-                      <td className="px-2.5 text-teal-700">{int(ovTotals.valid)}</td><td className="px-2.5 text-teal-700">{sec(ovTotals.mu)}</td>
-                      <td className="px-2.5">—</td><td className="px-2.5">—</td><td className="px-2.5">—</td><td className="px-2.5">{ovTotals.sig}</td><td className="px-2.5">—</td></>}
+                      <td className="px-2.5 text-teal-700">{int(ovTotals.valid)}</td><td className="px-2.5 text-violet-700" title="Std CT of the models, weighted by their scans">{allStd ? `${ct1(allStd.v)} s` : '—'}</td><td className="px-2.5 text-teal-700">{sec(ovTotals.mu)}</td>
+                      <td className="px-2.5">—</td><td className="px-2.5">—</td><td className="px-2.5">{ovTotals.sig}</td><td className="px-2.5">—</td></>}
                     </tr>
                   </tbody>
                 </table>
@@ -1085,21 +1068,16 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
               <Stat label="Cycle time (mean)" value={sec(cur.mu)} sub={`median ${sec(cur.med)} · σ ${sec(cur.sd)} · CV ${cur.mu ? f1((cur.sd / cur.mu) * 100, 0) : '—'}%`} tone="text-teal-700" bar="bg-teal-500" />
               {D && <Stat label={`Above ${opt.max}s`} value={int(cur.aboveMax)} sub={`${f1(totalGaps ? (cur.aboveMax / totalGaps) * 100 : 0)}% of gaps · ${f1(removedPct)}% removed`} tone={cur.aboveMax ? 'text-red-600' : 'text-slate-900'} bar="bg-red-500" />}
               <Stat label="Control limits" value={ch ? `${f1(ch.cl - 3 * ch.sigma)}–${f1(ch.cl + 3 * ch.sigma)}s` : '—'} sub={ch ? `CL ${f1(ch.cl, 2)}s · ${ch.signals} signals` : 'needs ≥ 3 subgroups'} tone={ch?.signals ? 'text-red-600' : 'text-slate-900'} bar="bg-violet-500" />
-              <Stat label="Cpk" value={f1(cap?.cpk, 2)} sub={cap?.cpk == null ? 'set a standard or takt' : `${cap.cpk >= 1.33 ? 'capable' : cap.cpk >= 1 ? 'marginal' : 'not capable'} · ${usl.src} ${sec(usl.v)}`} tone={cap?.cpk == null ? '' : cap.cpk >= 1.33 ? 'text-emerald-600' : cap.cpk >= 1 ? 'text-amber-600' : 'text-red-600'} bar="bg-emerald-500" />
-              {D && <Stat label="Within limit" value={cap?.within != null ? `${cap.within.toFixed(0)}%` : '—'} sub="valid cycles ≤ upper limit" bar="bg-cyan-500" />}
+              <Stat label="Cpk" value={f1(cap?.cpk, 2)} sub={cap?.cpk == null ? 'needs the Std CT' : `${cap.cpk >= 1.33 ? 'capable' : cap.cpk >= 1 ? 'marginal' : 'not capable'} · ${usl.src} ${sec(usl.v)}`} tone={cap?.cpk == null ? '' : cap.cpk >= 1.33 ? 'text-emerald-600' : cap.cpk >= 1 ? 'text-amber-600' : 'text-red-600'} bar="bg-emerald-500" />
+              {D && <Stat label="Within Std CT" value={cap?.within != null ? `${cap.within.toFixed(0)}%` : '—'} sub="valid cycles ≤ Std CT" bar="bg-cyan-500" />}
               <div className={`flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-sm ${D ? 'md:col-span-2' : ''}`}>
-                <div className="text-fs-13 font-semibold text-slate-600">Standard cycle (s)</div>
-                {canSetStd ? (
-                  <div className="mt-1 flex items-center gap-2">
-                    <NumInput value={manualStd || Number((cur.mu || 0).toFixed(1))} min={0} step={0.5} w="w-24" onCommit={(n) => onSetStd?.(cur.m.mmId, n)} />
-                    <span className="text-fs-13 text-slate-600">{manualStd > 0 ? 'manual' : 'auto = mean cycle'}</span>
-                    {manualStd > 0 && <button type="button" className="text-fs-13 font-semibold text-blue-600 hover:underline" onClick={() => onSetStd?.(cur.m.mmId, null)}>Reset</button>}
-                  </div>
-                ) : <div className="mt-1 text-fs-13 text-slate-600">{isMerged ? 'Select a single model to set its standard.' : 'Set on the line page.'}</div>}
+                <div className="text-fs-13 font-semibold text-slate-600">Std CT (Model master)</div>
+                <div className="text-fs-20 font-bold tabular-nums text-violet-700" data-testid="cc-std">{usl ? `${ct1(usl.v)} s` : '—'}</div>
+                <div className="text-fs-13 text-slate-600">{!usl ? 'not in the Model master' : isMerged ? 'its models, weighted by scans' : `${f1(3600 / usl.v, 0)} qty/hr`}</div>
               </div>
             </div>
 
-            <Card title={view === 'means' ? `${by === 'week' ? 'Weekly' : 'Daily'} mean cycle time` : `Individual cycles on ${indDay}`}
+            <Card title={view === 'means' ? `${by === 'week' ? 'Weekly' : 'Daily'} mean cycle time` : `Individual cycles on ${ddt(indDay)}`}
               sub={view === 'means'
                 ? `${method === 'mr' ? 'Limits are based on movement between consecutive subgroup means.' : 'Limits are based on the spread of cycles inside each subgroup.'} Red = beyond 3σ · amber = other rule · grey = excluded from limits.`
                 : 'Consecutive valid cycles of one day, in scan order. Limits from the moving range of individual values.'}
@@ -1111,15 +1089,15 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
               right={(
                 <div className="flex flex-wrap items-center gap-2">
                   <Segmented value={view} onChange={setView} options={[['means', 'Subgroup means'], ['individual', 'Single day']]} />
-                  {view === 'individual' && <select className={selCls} value={indDay} onChange={(e) => setIndDay(e.target.value)}>{dayKeys.map((d) => <option key={d}>{d}</option>)}</select>}
+                  {view === 'individual' && <select className={selCls} value={indDay} onChange={(e) => setIndDay(e.target.value)}>{dayKeys.map((d) => <option key={d} value={d}>{ddt(d)}</option>)}</select>}
                 </div>
               )}>
               {view === 'means'
-                ? (ch ? <MeansChart rows={ch.rows} method={method} std={manualStd || null} takt={usl?.src === 'Takt' ? usl.v : null} xFmt={xFmt} per={perPt}
+                ? (ch ? <MeansChart rows={ch.rows} method={method} std={usl?.v || null} xFmt={xFmt} per={perPt}
                   xTitle={xTitle} yTitle={`Mean cycle time per ${by === 'week' ? 'week' : 'day'} (s)`} /> : <Empty>At least 3 subgroups with valid cycles are required.</Empty>)
                 : (indSeries?.chart ? <>
-                  <MeansChart rows={indSeries.chart.rows} method="mr" std={manualStd || null} takt={null} compact={indSeries.chart.rows.length > 300} height={420} per={indSeries.chart.rows.length > 300 ? 6 : 12}
-                    xTitle={`Valid cycle number on ${indDay} (scan order)`} yTitle="Cycle time per scan (s)" />
+                  <MeansChart rows={indSeries.chart.rows} method="mr" std={usl?.v || null} compact={indSeries.chart.rows.length > 300} height={420} per={indSeries.chart.rows.length > 300 ? 6 : 12}
+                    xTitle={`Valid cycle number on ${ddt(indDay)} (scan order)`} yTitle="Cycle time per scan (s)" />
                   <Note>{int(indSeries.count)} valid cycles · {int(indSeries.removed)} removed · {indSeries.chart.signals} signals</Note>
                 </> : <Empty>This day has too few valid cycles.</Empty>)}
             </Card>
@@ -1152,14 +1130,14 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
 
             <Card title="Cycle time by second: occurrences and loss"
               formula={fx('bin s = (s−1, s] seconds  ·  valid = Min ≤ gap ≤ Max  ·  above = gap > Max  ·  extra = actual − target  ·  Loss = Σ extra  ·  lost qty = Loss ÷ target')}>
-              <SecondDist a={dist} maxSec={opt.max} defTarget={dDefTarget} defSrc={dDefSrc} canSet={!isAll && dist.m.mmId !== 'ALL' && !!onSetStd} onSetStd={onSetStd} simple={!D} />
+              <SecondDist a={dist} maxSec={opt.max} defTarget={dDefTarget} defSrc={dDefSrc} simple={!D} />
             </Card>
 
             {!D && <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-2.5 text-fs-13 text-slate-600">Gap distribution, cycle time by hour and the outlier report are in the <button type="button" className="font-bold text-blue-700 hover:underline" onClick={() => setDetail(true)}>Detailed</button> view.</div>}
             {D && <div className="grid gap-3 xl:grid-cols-2">
               <Card title="Distribution of scan gaps"
                 formula="bucket = floor(gap ÷ width)  ·  width = chart range ÷ 40  ·  teal = valid (inside Min–Max)  ·  grey = outlier">
-                <Histo h={histogram(dist.allGaps, dist.win, data?.cap || 3600)} win={dist.win} mean={dist.mu} std={dStd || null} />
+                <Histo h={histogram(dist.allGaps, dist.win, data?.cap || 3600)} win={dist.win} mean={dist.mu} std={dUsl?.v || null} />
               </Card>
               <Card title="Cycle time by hour of day"
                 formula="bar = Σ valid cycles in the hour ÷ their count  ·  red = more than 10% above model mean  ·  teal = more than 10% below  ·  hours with fewer than 3 cycles are hidden">
@@ -1174,11 +1152,11 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
                           <XAxis dataKey="label" tick={tick} tickLine={false} height={50} label={xLab('Hour of day')} />
                           <YAxis tick={tick} tickLine={false} axisLine={false} width={70} tickFormatter={(v) => v.toFixed(0)} label={yLab('Mean cycle time (s)')} />
                           <Tooltip formatter={(v, n, p) => [`${f1(v, 2)}s (n=${int(p.payload.n)})`, 'Mean cycle']} />
-                          <ReferenceLine y={dist.mu} stroke="#16A34A" strokeDasharray="5 3" label={{ value: `Mean ${f1(dist.mu)}s`, position: 'insideTopRight', fill: '#16A34A', fontSize: fs(13), fontWeight: 700 }} />
+                          <ReferenceLine y={dist.mu} stroke="#16A34A" strokeDasharray="5 3" />
                           <Bar dataKey="mean" radius={[4, 4, 0, 0]}>{hp.map((x) => <Cell key={x.hour} fill={x.mean > dist.mu * 1.1 ? '#DC2626' : x.mean < dist.mu * 0.9 ? '#14B8A6' : '#3B82F6'} />)}</Bar>
                         </BarChart>
                       </ResponsiveContainer>
-                      <ChartKey items={[['#DC2626', '> 10% above mean'], ['#3B82F6', 'Within ±10%'], ['#14B8A6', '> 10% below mean'], ['#16A34A', 'Model mean', '5 3']]} />
+                      <ChartKey items={[['#DC2626', '> 10% above mean'], ['#3B82F6', 'Within ±10%'], ['#14B8A6', '> 10% below mean'], ['#16A34A', `Model mean ${f1(dist.mu, 2)} s`, '5 3']]} />
                     </>
                   );
                 })()}
@@ -1211,7 +1189,7 @@ export default function ControlChartsPage({ line = '1', companies = [], latestDa
                     <tbody>
                       {(() => { const m = new Map((ch?.rows || []).map((r) => [r.key, r])); return cur.sub.map((s) => { const r = m.get(s.key); return (
                         <tr key={s.key} className="border-b border-slate-100 tabular-nums">
-                          <td className="px-2.5 py-1.5 font-semibold">{s.key}</td><td className="px-2.5">{int(s.qty)}</td><td className="px-2.5">{int(s.n)}</td><td className="px-2.5">{int(s.below + s.above + s.over)}</td>
+                          <td className="px-2.5 py-1.5 font-semibold">{ddt(s.key)}</td><td className="px-2.5">{int(s.qty)}</td><td className="px-2.5">{int(s.n)}</td><td className="px-2.5">{int(s.below + s.above + s.over)}</td>
                           <td className="px-2.5 font-semibold text-teal-700">{sec(s.mean, 2)}</td><td className="px-2.5">{sec(s.med, 2)}</td><td className="px-2.5">{sec(s.sd, 2)}</td>
                           <td className="px-2.5">{sec(s.min)}</td><td className="px-2.5">{sec(s.max)}</td>
                           <td className="px-2.5">{r ? sec(r.lcl, 2) : '—'}</td><td className="px-2.5">{r ? sec(r.ucl, 2) : '—'}</td>

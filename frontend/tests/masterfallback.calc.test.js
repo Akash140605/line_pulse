@@ -36,7 +36,7 @@ describe('Live screen: master fallback', () => {
     expect(t3['590'].cycle).toBe(18);
     const t4 = withMasterFallback({ 7: { cycle: 30 } }, '4', [{ mmId: 7, model: 'X' }, { mmId: 8, model: '70DLIM BK4GTD', companyTitle: 'VOLTAS' }]);
     expect(t4['7'].cycle).toBe(30);
-    expect(t4['8'].cycle).toBe(21.1);
+    expect(t4['8'].cycle).toBe(21.05);   // 01-01-2027: the master's own seconds (was rounded to 21.1)
     const same = { 1: { cycle: 20 } };
     expect(withMasterFallback(same, '4', [{ mmId: 1, model: 'A' }])).toBe(same);
     setFallbackRule({ from: '2026-08-01', add: 3, lines: { 3: { method: 'A', add: 3 } } });

@@ -26,7 +26,7 @@ function DateCell({ value, onChange, label, disabled, testid, blue = true }) {
   return (
     <span className="relative block">
       <button type="button" disabled={disabled} onClick={open} aria-label={`${label}: ${value ? dMy(value) : 'not set'} — change`}
-        className={`h-6 w-full rounded px-1 text-center font-mono text-fs-12 hover:bg-sky-100 ${value ? (blue ? 'text-[#1D4ED8]' : 'text-slate-800') : 'text-slate-300'}`}>
+        className={`h-6 w-full rounded px-1 text-center font-mono text-fs-12 hover:bg-sky-100 ${value ? (blue ? 'text-blue-700' : 'text-slate-800') : 'text-slate-300'}`}>
         {value ? dMy(value) : '+'}</button>
       <input ref={ref} type="date" tabIndex={-1} aria-hidden value={value || ''} onChange={(e) => onChange(e.target.value)} data-testid={testid}
         style={{ position: 'absolute', left: 0, bottom: 0, width: '100%', height: 1, opacity: 0, pointerEvents: 'none', border: 0, padding: 0 }} />
@@ -49,13 +49,13 @@ function ActionItems({ actions, onSave, busy, today }) {
   return (
     <div className="mt-4" data-testid="rmt-actions">
       <div className="flex flex-wrap items-center gap-2">
-        <b className="text-fs-14 tracking-wide text-[#0B2A55]">ACTION ITEMS</b>
+        <b className="text-fs-14 tracking-wide text-[#1F3864]">ACTION ITEMS</b>
         <span className="text-fs-11 text-slate-500">what has to be shared / decided, by when</span>
         <button type="button" className="ml-auto inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-fs-12 font-bold text-slate-700"
           onClick={() => setRows([...list, { action: '', target: '', owner: '', done: false, remark: '' }])} data-testid="rmt-act-add"><Plus size={13} /> Add action</button>
         {dirty && <>
           <button type="button" className="h-7 rounded-md border border-slate-300 px-2 text-fs-12 font-bold text-slate-600" onClick={() => setRows(null)}>Cancel</button>
-          <button type="button" disabled={busy} className="h-7 rounded-md bg-[#0B2A55] px-3 text-fs-12 font-bold text-white disabled:opacity-50" onClick={async () => { await onSave(list.filter((r) => r.action.trim())); setRows(null); }} data-testid="rmt-act-save">Save actions</button>
+          <button type="button" disabled={busy} className="h-7 rounded-md bg-[#1F3864] px-3 text-fs-12 font-bold text-white disabled:opacity-50" onClick={async () => { await onSave(list.filter((r) => r.action.trim())); setRows(null); }} data-testid="rmt-act-save">Save actions</button>
         </>}
       </div>
       <div className="overflow-x-auto">
@@ -132,7 +132,7 @@ export default function RoadmapTracker({ items, today, meta, onSave, onActions, 
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {[['', 'All'], ['open', 'Open'], ['late', `Delayed ${H.delayed}`], ['wip', 'In progress'], ['done', 'Completed']].map(([k, l]) => (
             <button key={k || 'all'} type="button" aria-pressed={only === k} onClick={() => setOnly(k)} data-testid={`rmt-f-${k || 'all'}`}
-              className={`h-7 rounded-md border px-2 text-fs-12 font-bold ${only === k ? 'border-[#0B2A55] bg-[#0B2A55] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l}</button>))}
+              className={`h-7 rounded-md border px-2 text-fs-12 font-bold ${only === k ? 'border-[#1F3864] bg-[#1F3864] text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{l}</button>))}
           <button type="button" className="inline-flex h-7 items-center gap-1 rounded-md bg-emerald-700 px-2.5 text-fs-12 font-bold text-white hover:bg-emerald-800"
             onClick={() => exportTracker(items, today, meta)} data-testid="rmt-excel" data-lp-xl="keep" title="Download the plan as an Excel file (same layout)"><FileSpreadsheet size={14} /> Excel</button>
         </div>
@@ -159,7 +159,7 @@ export default function RoadmapTracker({ items, today, meta, onSave, onActions, 
                 <React.Fragment key={p.group}>
                   <tr data-testid={`rmt-phase-${p.no}`}>
                     <td className="text-center font-extrabold" style={{ ...stick('wbs', pbg), border: bd }}>{p.no}</td>
-                    <td className="px-1.5 font-extrabold text-[#0B2A55]" style={{ ...stick('act', pbg), border: bd }}>{p.name}</td>
+                    <td className="px-1.5 font-extrabold text-[#1F3864]" style={{ ...stick('act', pbg), border: bd }}>{p.name}</td>
                     <td className="text-center font-bold" style={{ background: pbg, border: bd }}>Phase</td>
                     <td className="text-center font-mono font-bold" style={{ background: pbg, border: bd }}>{dMy(p.start)}</td>
                     <td className="text-center font-mono font-bold" style={{ background: pbg, border: bd }}>{dMy(p.finish)}</td>
@@ -182,7 +182,7 @@ export default function RoadmapTracker({ items, today, meta, onSave, onActions, 
                           <td className="text-center" style={{ border: bd }}>{durOf(it.pstart, it.target) ?? ''}</td>
                           <td style={{ border: bd }}>
                             <input key={`p${pctOf(it)}`} type="number" min="0" max="100" step="5" defaultValue={pctOf(it)} aria-label={`${it.sub} % complete`} data-testid={`rmt-pct-${it.id}`}
-                              className="h-6 w-full rounded bg-transparent px-1 text-center font-mono text-fs-12 text-[#1D4ED8] hover:bg-sky-100 focus:bg-white focus:outline-none"
+                              className="h-6 w-full rounded bg-transparent px-1 text-center font-mono text-fs-12 text-blue-700 hover:bg-sky-100 focus:bg-white focus:outline-none"
                               onBlur={(e) => { if (+e.target.value !== pctOf(it)) save(it, { pct: e.target.value }); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></td>
                           <td className="px-1" style={{ border: bd }}><Chip s={ps} /></td>
                           <td rowSpan={2} className="p-0.5 align-top" style={{ border: bd }}>

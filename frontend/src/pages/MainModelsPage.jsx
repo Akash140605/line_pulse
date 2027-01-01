@@ -3,7 +3,8 @@ import HeaderBar, { segGroup, segBtn, fieldCls } from '../components/HeaderBar';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Boxes, FileSpreadsheet, RefreshCw, Search, X } from 'lucide-react';
 import { api, LINE_IDS } from '../api';
-import { METHOD_DEFAULTS, methodRows } from '../utils/targetMethods';
+import { METHOD_DEFAULTS, methodRows, masterTargetOf, masterLoadedAt } from '../utils/targetMethods';
+import useAutoTargets from '../hooks/useAutoTargets';
 import { currentRule } from '../hooks/useAutoTargets';
 import { addDays, coKey } from '../utils/mainFilter';
 import MultiSelect from '../components/MultiSelect';
@@ -13,6 +14,7 @@ import CtSummaryDialog from '../components/CtSummaryDialog';
  * Model analysis on the Main (all lines) page: every model of the chosen lines and period with its quantity,
  * quantity after gaps above 22 s are eliminated, Max achieved CT %, Method A / B / C cycle and target —
  * and the CT summary Excel with a choice of customers.
+ * 01-01-2027: the Std CT of the Model master stands first (the target of every page); A / B / C are what the scans say.
  * Wide screens: one table (sticky header and model column, sortable). Phones: one card per model.
  */
 /** The valid-scan window of the target rule (default 1–22 s). */
@@ -25,7 +27,7 @@ const dmy = (s) => { const [y, m, d] = String(s || '').split('-'); return d ? `$
 
 /* one colour per method, used the same way everywhere on the page */
 const M = {
-  A: { name: 'Method A', get hint() { const w = vw(); return `most common cycle (gaps ${w.lo}–${w.cap} s) + ${METHOD_DEFAULTS.addA} s = target`; }, band: 'bg-blue-50 text-blue-900', dot: 'bg-blue-600', text: 'text-blue-800' },
+  A: { name: 'Method A', get hint() { const w = vw(); return `most common cycle (gaps ${w.lo}–${w.cap} s)`; }, band: 'bg-blue-50 text-blue-900', dot: 'bg-blue-600', text: 'text-blue-800' },
   B: { name: 'Method B', get hint() { const w = vw(); return `${METHOD_DEFAULTS.pctB} % of qty within (valid scans, gaps ${w.lo}–${w.cap} s)`; }, band: 'bg-sky-50 text-sky-900', dot: 'bg-sky-600', text: 'text-sky-800' },
   C: { name: 'Method C', get hint() { const w = vw(); return `control chart average (gaps ${w.lo}–${w.cap} s)`; }, band: 'bg-blue-50 text-blue-900', dot: 'bg-blue-600', text: 'text-blue-800' },
 };
@@ -35,7 +37,7 @@ const lbl = 'block text-fs-12 font-semibold uppercase tracking-wide text-slate-5
 
 /* sortable columns: key → value of a row */
 const SORT = {
-  line: (r) => Number(r.line) || 0, model: (r) => r.model || '', qty: (r) => r.qty, kept: (r) => r.A?.kept ?? -1, share: (r) => r.A?.share ?? -1,
+  line: (r) => Number(r.line) || 0, model: (r) => r.model || '', std: (r) => r.std ?? 1e9, qty: (r) => r.qty, kept: (r) => r.A?.kept ?? -1, share: (r) => r.A?.share ?? -1,
   a: (r) => r.A?.sec ?? 1e9, at: (r) => r.A?.target ?? 1e9, b: (r) => r.B?.sec ?? 1e9, c: (r) => r.C?.sec ?? 1e9,
   ba: (r) => (r.A && r.B ? r.B.sec - r.A.sec : -1e9), ca: (r) => (r.A && r.C ? r.C.sec - r.A.sec : -1e9),
 };
@@ -85,7 +87,9 @@ export default function MainModelsPage({ latestDate }) {
   useEffect(() => { load(false); return () => abort.current?.abort(); }, [range.start, range.end, lineSel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { lo: LOW, cap: CAP } = vw();
-  const rowsAll = useMemo(() => methodRows(data?.models, { lowA: LOW, capA: CAP }).filter((r) => r.qty > 0), [data, LOW, CAP]);
+  useAutoTargets();   // loads the rule and the Model master (also when this page is the first one opened)
+  const rowsAll = useMemo(() => methodRows(data?.models, { lowA: LOW, capA: CAP }).filter((r) => r.qty > 0)
+    .map((r) => ({ ...r, std: masterTargetOf(String(r.line), { model: r.model, company: r.company, modelCode: r.modelCode }) })), [data, LOW, CAP, masterLoadedAt()]); // eslint-disable-line react-hooks/exhaustive-deps
   const coOpts = useMemo(() => { const m = new Map(); for (const r of rowsAll) { const k = coKey(r.company); const o = m.get(k) || { value: k, label: k, count: 0, pcs: 0 }; o.count++; o.pcs += r.qty; m.set(k, o); } return [...m.values()].sort((a, b) => b.pcs - a.pcs); }, [rowsAll]);
   const needle = q.trim().toUpperCase();
   const rows = useMemo(() => {
@@ -106,7 +110,7 @@ export default function MainModelsPage({ latestDate }) {
     const on = sort.key === k;
     return (
       <th scope="col" aria-sort={on ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'} className={`px-2.5 py-2 font-semibold whitespace-nowrap ${left ? 'text-left' : 'text-right'} ${className}`}>
-        <button type="button" onClick={() => setSort(on ? { key: k, dir: -sort.dir } : { key: k, dir: k === 'model' || k === 'line' || ['a', 'at', 'b', 'c'].includes(k) ? 1 : -1 })}
+        <button type="button" onClick={() => setSort(on ? { key: k, dir: -sort.dir } : { key: k, dir: k === 'model' || k === 'line' || ['std', 'a', 'at', 'b', 'c'].includes(k) ? 1 : -1 })}
           className={`inline-flex items-center gap-1 hover:text-blue-700 ${on ? 'text-slate-900' : ''}`}>
           {children}{on && (sort.dir > 0 ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />)}
         </button>
@@ -186,6 +190,7 @@ export default function MainModelsPage({ latestDate }) {
                 <thead className="sticky top-0 z-20 text-slate-700">
                   <tr className="text-fs-12 uppercase tracking-wide">
                     <th colSpan={2} className="sticky left-0 z-30 bg-slate-100 px-2.5 py-1.5 text-left font-semibold">Model</th>
+                    <th colSpan={2} className="bg-slate-200 px-2.5 py-1.5 text-center font-bold text-slate-900 border-l border-white">Std CT · Model master</th>
                     <th colSpan={3} className="bg-slate-100 px-2.5 py-1.5 text-center font-semibold border-l border-slate-200">Volume</th>
                     {Object.entries(M).map(([k, m]) => <th key={k} colSpan={k === 'A' ? 3 : 2} className={`${m.band} px-2.5 py-1.5 text-center font-bold border-l border-white`}>{m.name}</th>)}
                     <th colSpan={2} className="bg-slate-100 px-2.5 py-1.5 text-center font-semibold border-l border-slate-200">Difference</th>
@@ -193,10 +198,11 @@ export default function MainModelsPage({ latestDate }) {
                   <tr className="bg-white border-b-2 border-slate-300 text-fs-13 text-slate-600">
                     <Th k="line" left className="sticky left-0 z-30 bg-white w-12">Line</Th>
                     <Th k="model" left className="sticky left-12 z-30 bg-white">Model · customer</Th>
+                    <Th k="std" className="border-l border-slate-200">Std CT s</Th><th scope="col" className="px-2.5 py-2 text-right font-semibold">qty/hr</th>
                     <Th k="qty" className="border-l border-slate-200">Qty</Th>
                     <Th k="kept">Qty valid ({LOW}–{CAP} s)</Th>
                     <Th k="share">Max achieved CT %</Th>
-                    <Th k="a" className="border-l border-slate-200">Cycle s</Th><Th k="at">Target s (+{METHOD_DEFAULTS.addA})</Th><th scope="col" className="px-2.5 py-2 text-right font-semibold">qty/hr</th>
+                    <Th k="a" className="border-l border-slate-200">Cycle s</Th><Th k="at">A + {METHOD_DEFAULTS.addA} s</Th><th scope="col" className="px-2.5 py-2 text-right font-semibold">qty/hr</th>
                     <Th k="b" className="border-l border-slate-200">Cycle s</Th><th scope="col" className="px-2.5 py-2 text-right font-semibold">qty/hr</th>
                     <Th k="c" className="border-l border-slate-200">Cycle s</Th><th scope="col" className="px-2.5 py-2 text-right font-semibold">qty/hr</th>
                     <Th k="ba" className="border-l border-slate-200">B − A</Th>
@@ -211,6 +217,8 @@ export default function MainModelsPage({ latestDate }) {
                         <div className="font-semibold text-slate-900 whitespace-nowrap">{r.model}{r.modelCode ? <span className="ml-1.5 text-fs-12 font-normal text-slate-500">{r.modelCode}</span> : null}</div>
                         <div className="text-fs-12 text-slate-500">{r.company || 'No company'}</div>
                       </td>
+                      <td className="px-2.5 text-right font-extrabold text-slate-950 border-l border-slate-100" title={r.std ? 'Cycle time of the Model master' : 'No cycle time in the Model master'}>{d1(r.std)}</td>
+                      <td className="px-2.5 text-right text-slate-700">{r.std ? nf(3600 / r.std) : '—'}</td>
                       <td className="px-2.5 text-right font-semibold text-slate-900 border-l border-slate-100">{nf(r.qty)}</td>
                       <td className="px-2.5 text-right font-bold text-blue-800" title={`scans after gaps below ${LOW} s and above ${CAP} s are eliminated`}>{nf(r.A?.kept)}</td>
                       {r.tooFew ? <td colSpan={10} className="px-2.5 text-slate-500 italic">too few scans for the methods</td> : (
@@ -225,14 +233,15 @@ export default function MainModelsPage({ latestDate }) {
                       )}
                     </tr>
                   ))}
-                  {!rows.length && <tr><td colSpan={15} className="py-10 text-center text-slate-600">No model in this period{filtered ? ' with this filter' : ''}.</td></tr>}
+                  {!rows.length && <tr><td colSpan={17} className="py-10 text-center text-slate-600">No model in this period{filtered ? ' with this filter' : ''}.</td></tr>}
                 </tbody>
                 {rows.length > 0 && (
                   <tfoot className="sticky bottom-0 z-20">
-                    <tr className="bg-blue-800 text-white font-semibold">
-                      <td colSpan={2} className="sticky left-0 z-30 bg-blue-800 px-2.5 py-2.5">Total · {nf(rows.length)} models</td>
-                      <td className="px-2.5 text-right">{nf(tot)}</td>
-                      <td className="px-2.5 text-right text-blue-200 font-bold">{nf(totKept)}</td>
+                    <tr className="bg-slate-100 font-semibold text-slate-900">
+                      <td colSpan={2} className="sticky left-0 z-30 bg-slate-100 px-2.5 py-2.5 font-bold">Total · {nf(rows.length)} models</td>
+                      <td colSpan={2} />
+                      <td className="px-2.5 text-right font-bold">{nf(tot)}</td>
+                      <td className="px-2.5 text-right font-bold">{nf(totKept)}</td>
                       <td className="px-2.5 text-right">{d1(wShare)}</td>
                       <td colSpan={9} />
                     </tr>
@@ -252,6 +261,7 @@ export default function MainModelsPage({ latestDate }) {
                       <div className="text-fs-13 text-slate-500">{r.company || 'No company'}</div>
                     </div>
                   </div>
+                  <div className="mt-2 flex items-baseline justify-between rounded-lg bg-slate-100 px-3 py-1.5 text-fs-13"><span className="font-semibold text-slate-700">Std CT (Model master)</span><b className="text-fs-16 text-slate-950 tabular-nums">{r.std ? `${d1(r.std)} s · ${nf(3600 / r.std)}/hr` : '—'}</b></div>
                   <dl className="mt-2 grid grid-cols-3 gap-2 text-center tabular-nums">
                     <div className="rounded-lg bg-slate-50 py-1.5"><dt className="text-fs-11 font-semibold uppercase text-slate-500">Qty</dt><dd className="text-fs-16 font-bold text-slate-900">{nf(r.qty)}</dd></div>
                     <div className="rounded-lg bg-blue-50 py-1.5"><dt className="text-fs-11 font-semibold uppercase text-blue-800">valid {LOW}–{CAP} s</dt><dd className="text-fs-16 font-bold text-blue-900">{nf(r.A?.kept)}</dd></div>
@@ -263,7 +273,7 @@ export default function MainModelsPage({ latestDate }) {
                         <div key={k} className={`rounded-lg px-2 py-1.5 ${M[k].band}`}>
                           <div className="text-fs-11 font-bold uppercase">{M[k].name}</div>
                           <div className="leading-tight"><b className="text-fs-16">{s ?? '—'}</b> s</div>
-                          {t != null && <div className="text-fs-12 font-bold">target {d1(t)} s</div>}
+                          {t != null && <div className="text-fs-12 font-bold">+ {METHOD_DEFAULTS.addA} s = {d1(t)} s</div>}
                           <div className="text-fs-12 opacity-80">{nf(p)} qty/hr</div>
                         </div>
                       ))}

@@ -8,24 +8,25 @@ import { achievedCycle } from './spc';
  *   class      = A while the running share BEFORE the model is < 80 %, B while < 95 %, C after that
  *   pcs/hr     = qty ÷ active hours (hours in which the model had at least one scan)
  *   avg cycle  = mean of the valid scan gaps of the model (outlier gaps excluded), whole period
- *   vs takt    = (avg cycle ÷ takt − 1) × 100   (+ = slower than takt)
+ *   Std CT     = the cycle time of the Model master (01-01-2027; it was a takt typed in the browser) · Actual CT = as on Plant Efficiency
+ *   vs Std CT  = (Actual CT ÷ Std CT − 1) × 100   (+ = slower than the Std CT)
  *   health     = judged against THIS line in the same period (scan-gap CV and rejections differ a lot between
  *                lines, so fixed limits would mark every model red):
- *                Attention: vs takt > +10 %, or CV ≥ 1.5 × line CV (min 30 %, ≥ 30 cycles),
+ *                Attention: vs Std CT > +10 %, or CV ≥ 1.5 × line CV (min 30 %, ≥ 30 cycles),
  *                           or rej % ≥ 1.5 × line rej % (min 2 %, ≥ 5 rejected)
- *                Watch:     vs takt > 0 %,  or CV ≥ 1.2 × line CV (min 15 %, ≥ 30 cycles),
+ *                Watch:     vs Std CT > 0 %,  or CV ≥ 1.2 × line CV (min 15 %, ≥ 30 cycles),
  *                           or rej % ≥ 1.2 × line rej % (min 1 %, ≥ 3 rejected)
  */
 import { buildXlsx, downloadXlsx, colName, zebra } from './xlsxWriter';
 import { weightInfo } from '../config/modelWeights';
 import { dmy, dmyTime } from './stdReport';
+import { stdOf } from './stdRef';
 
 const r1 = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 10) / 10);
 const r2 = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 100) / 100);
 const n0 = (v) => Number(v || 0).toLocaleString('en-IN');
 const s1 = (v) => (v == null ? '—' : `${Number(v).toFixed(2)} s`);
 
-const taktOf = (t, id) => (Number(t?.models?.[id]) > 0 ? Number(t.models[id]) : Number(t?.taktSec) > 0 ? Number(t.taktSec) : null);
 
 export const HEALTH_LABEL = { ok: 'Healthy', watch: 'Watch', behind: 'Attention', idle: 'No cycles' };
 /** Spread of the gaps compared with the whole line in the same period. */
@@ -50,8 +51,8 @@ export function healthOf(r, ref = {}) {
   const cvWatch = enoughCycles && r.cv != null && r.cv >= Math.max(15, lineCv * 1.2);
   const rejBad = r.rejQty >= 5 && r.rejRate >= Math.max(2, lineRej * 1.5);
   const rejWatch = r.rejQty >= 3 && r.rejRate >= Math.max(1, lineRej * 1.2);
-  if ((r.vsTakt != null && r.vsTakt > 10) || cvBad || rejBad) return 'behind';
-  if ((r.vsTakt != null && r.vsTakt > 0) || cvWatch || rejWatch) return 'watch';
+  if ((r.vsStd != null && r.vsStd > 10) || cvBad || rejBad) return 'behind';
+  if ((r.vsStd != null && r.vsStd > 0) || cvWatch || rejWatch) return 'watch';
   return 'ok';
 }
 
@@ -61,10 +62,10 @@ export function explainModel(r, totalDays, ref = {}) {
   const cls = r.cls === 'A' ? 'A-class (main runner)' : r.cls === 'B' ? 'B-class (regular)' : 'C-class (small share)';
   parts.push(`${cls}, rank ${r.rank}: ${n0(r.qty)} qty = ${r.share.toFixed(1)}% of the period's output.`);
   parts.push(`Made on ${r.days} of ${totalDays} day${totalDays === 1 ? '' : 's'}${r.activeHours ? ` (${r.activeHours} h, ${r.perHr.toFixed(1)} qty/h)` : ''}${r.peakDate ? `; best day ${dmy(r.peakDate)} with ${n0(r.peakQty)} qty` : ''}.`);
+  if (r.stdCt && r.act != null) parts.push(`Actual CT ${s1(r.act)}, ${r.vsStd > 0.05 ? `${r.vsStd.toFixed(1)}% slower than` : r.vsStd < -0.05 ? `${Math.abs(r.vsStd).toFixed(1)}% faster than` : 'equal to'} its Std CT ${s1(r.stdCt)}.`);
+  else if (r.qty && !r.stdCt) parts.push('No cycle time in the Model master, so there is no Std CT to compare with.');
   if (r.mean != null) {
-    let c = `Avg cycle ${s1(r.mean)} (median ${s1(r.median)}, range ${s1(r.min)} – ${s1(r.max)})`;
-    if (r.takt) c += r.vsTakt > 0.05 ? `, ${r.vsTakt.toFixed(1)}% slower than takt ${s1(r.takt)}` : r.vsTakt < -0.05 ? `, ${Math.abs(r.vsTakt).toFixed(1)}% faster than takt ${s1(r.takt)}` : `, equal to takt ${s1(r.takt)}`;
-    parts.push(`${c}; ${stabilityText(r.cv, ref.lineCv)}.`);
+    parts.push(`Scan gaps: average ${s1(r.mean)} (median ${s1(r.median)}, range ${s1(r.min)} – ${s1(r.max)}); ${stabilityText(r.cv, ref.lineCv)}.`);
   } else {
     parts.push('No valid cycle in the window, so only the quantity is counted.');
   }
@@ -77,8 +78,10 @@ export function explainModel(r, totalDays, ref = {}) {
 /**
  * Rows for every model of the analytics payload, sorted by qty (largest first).
  * meta: list from models.php ({ mmId, companyTitle, ... }); kgOverride: { [mmId]: kg } (optional).
+ * std = utils/stdRef (the Model master); actOf(m) = the Actual CT of the model as on Plant Efficiency (null = not there / too few qty);
+ * without actOf the mean of the scan gaps is compared.
  */
-export function buildModelRows(a, takt, meta = [], kgOverride = {}) {
+export function buildModelRows(a, std, meta = [], kgOverride = {}, actOf = null) {
   if (!a?.models) return { rows: [], totals: null };
   const company = Object.fromEntries((meta || []).map((m) => [m.mmId, m.companyTitle || '']));
   const rej = Object.fromEntries((a.rejection?.models || []).map((m) => [m.mmId, m]));
@@ -94,8 +97,8 @@ export function buildModelRows(a, takt, meta = [], kgOverride = {}) {
     const trend = dates.map((d) => Number(byDay[d] || 0));
     let peakDate = null, peakQty = 0;
     dates.forEach((d, k) => { if (trend[k] > peakQty) { peakQty = trend[k]; peakDate = d; } });
-    const t = taktOf(takt, m.mmId);
-    const ratio = t && m.mean != null ? m.mean / t : null;
+    const t = stdOf(std, m.mmId), act = actOf ? actOf(m) ?? null : m.mean ?? null;
+    const ratio = t && act != null ? act / t : null;
     const rejQty = rej[m.mmId]?.qty ?? 0;
     const rejRate = rej[m.mmId]?.rate ?? 0;
     const w = weightInfo(m, kgOverride?.[m.mmId]);
@@ -109,7 +112,7 @@ export function buildModelRows(a, takt, meta = [], kgOverride = {}) {
       days: trend.filter((v) => v > 0).length,
       trend, peakDate, peakQty,
       perHr: m.activeHours ? m.qty / m.activeHours : 0,
-      takt: t, ratio, vsTakt: ratio != null ? (ratio - 1) * 100 : null,
+      stdCt: t, act, ratio, vsStd: ratio != null ? (ratio - 1) * 100 : null,
       rejQty, rejRate,
       stopMin: (m.stoppageSec || 0) / 60,
       kg: w.kg, totalKg: w.kg != null ? w.kg * m.qty : null,
@@ -195,27 +198,28 @@ export const MODEL_COLUMNS = [
   ['Days made', 7, (r) => r.days, 'int', 'n'],
   ['Active hours', 8, (r) => r.activeHours ?? 0, 'int', 'n'],
   ['Qty / hr', 8, (r) => r1(r.perHr), 'dec1', 'n'],
+  ['Std CT (s)', 8, (r) => r2(r.stdCt), 'dec2', 'n'],
+  ['Actual CT (s)', 8, (r) => r2(r.act), 'dec2', 'n'],
+  ['vs Std CT (%)', 8, (r) => r1(r.vsStd), 'signed1', 'n'],
   ['Avg cycle (s)', 9, (r) => r1(r.mean), 'valueA', 'n a'],
   ['Median (s)', 8, (r) => r1(r.median), 'dec1', 'n'],
   ['Method A cycle (s)', 9, (r) => r.ach ?? null, 'intA', 'n a'],
-  ['Target cycle A+3 (s)', 10, (r) => r.aTarget ?? null, 'intA', 'n a'],
+  ['Method A + 3 s (s)', 10, (r) => r.aTarget ?? null, 'intA', 'n a'],
   ['Qty ≤ A', 9, (r) => r.achQty ?? null, 'int', 'n'],
   ['Share ≤ A (%)', 9, (r) => r1(r.achShare), 'dec1', 'n'],
-  ['Target A+3 s (qty/hr)', 10, (r) => r1(r.achPph), 'dec1', 'n'],
+  ['A + 3 s (qty/hr)', 10, (r) => r1(r.achPph), 'dec1', 'n'],
   ['Method B cycle (s)', 9, (r) => r.bSec ?? null, 'intA', 'n a'],
   ['B valid scans (1–22 s)', 10, (r) => r.bValid ?? null, 'int', 'n'],
   ['Qty ≤ B', 9, (r) => r.bQty ?? null, 'int', 'n'],
-  ['Target B (qty/hr)', 10, (r) => r1(r.bPph), 'dec1', 'n'],
+  ['Method B (qty/hr)', 10, (r) => r1(r.bPph), 'dec1', 'n'],
   ['Method C cycle (s)', 9, (r) => r1(r.cSec), 'dec1', 'n a'],
   ['C valid scans (1–22 s)', 10, (r) => r.cValid ?? null, 'int', 'n'],
   ['Qty ≤ C', 9, (r) => r.cQty ?? null, 'int', 'n'],
-  ['Target C (qty/hr)', 10, (r) => r1(r.cPph), 'dec1', 'n'],
+  ['Method C (qty/hr)', 10, (r) => r1(r.cPph), 'dec1', 'n'],
   ['Min (s)', 7, (r) => r1(r.min), 'dec1', 'n'],
   ['Max (s)', 7, (r) => r1(r.max), 'dec1', 'n'],
   ['P90 (s)', 7, (r) => r1(r.p90), 'dec1', 'n'],
   ['CV (%)', 7, (r) => r1(r.cv), 'dec1', 'n'],
-  ['Takt (s)', 7, (r) => r1(r.takt), 'dec1', 'n'],
-  ['vs Takt (%)', 8, (r) => r1(r.vsTakt), 'signed1', 'n'],
   ['Rejected', 8, (r) => r.rejQty, 'int', 'n'],
   ['Rej (%)', 7, (r) => r2(r.rejRate), 'dec1', 'n'],
   ['Long-gap time (min)', 9, (r) => (r.stopMin != null ? Math.round(r.stopMin) : null), 'int', 'n'],
@@ -245,7 +249,8 @@ export const vsText = (t, meta = {}) => {
 };
 const NOTES = [
   'P-Q analysis: models sorted by quantity. Class A = models that make the first 80 % of output, B = up to 95 %, C = the rest.',
-  'Avg cycle = mean of valid scan-to-scan gaps (outlier gaps removed by the dashboard outlier setting). vs Takt = (avg cycle ÷ takt − 1) × 100, + means slower than takt.',
+  'Std CT = the cycle time of the Model master. Actual CT = as on Plant Efficiency: Std CT × Target Qty ÷ Actual Qty. vs Std CT = (Actual CT ÷ Std CT − 1) × 100, + means slower than the Std CT.',
+  'Avg cycle = mean of valid scan-to-scan gaps (stops and outlier gaps removed by the dashboard outlier setting), so it is shorter than the Actual CT, which has the small stops in it.',
   'Qty/hr = qty ÷ hours in which the model was scanned. Long-gap time = time in gaps marked as stoppage. Weight from the model weight list.',
 ];
 
@@ -336,25 +341,26 @@ export const CYCLE_TABLE_COLUMNS = [
   ['Qty after >22 s eliminated', 12, (r) => r.aValid ?? null, 'int'],
   ['Share (%)', 8, (r) => r1(r.share), 'dec1'],
   ['Days made', 7, (r) => r.days, 'int'],
+  ['Std CT (s)', 8, (r) => r2(r.stdCt), 'dec2'],
   ['Avg cycle (s)', 9, (r) => r1(r.mean), 'valueA'],
   ['Method A cycle (s)', 9, (r) => r.ach ?? null, 'intA'],
-  ['Target cycle A+3 (s)', 10, (r) => r.aTarget ?? null, 'intA'],
+  ['Method A + 3 s (s)', 10, (r) => r.aTarget ?? null, 'intA'],
   ['Qty ≤ A', 9, (r) => r.achQty ?? null, 'int'],
   ['Share ≤ A (%)', 9, (r) => r1(r.achShare), 'dec1'],
-  ['Target A+3 s (qty/hr)', 10, (r) => r1(r.achPph), 'dec1'],
+  ['A + 3 s (qty/hr)', 10, (r) => r1(r.achPph), 'dec1'],
   ['Method B cycle (s)', 9, (r) => r.bSec ?? null, 'intA'],
   ['B valid scans (1–22 s)', 10, (r) => r.bValid ?? null, 'int'],
   ['Qty ≤ B', 9, (r) => r.bQty ?? null, 'int'],
-  ['Target B (qty/hr)', 10, (r) => r1(r.bPph), 'dec1'],
+  ['Method B (qty/hr)', 10, (r) => r1(r.bPph), 'dec1'],
   ['Method C cycle (s)', 9, (r) => r1(r.cSec), 'dec1'],
   ['C valid scans (1–22 s)', 10, (r) => r.cValid ?? null, 'int'],
   ['Qty ≤ C', 9, (r) => r.cQty ?? null, 'int'],
-  ['Target C (qty/hr)', 10, (r) => r1(r.cPph), 'dec1'],
+  ['Method C (qty/hr)', 10, (r) => r1(r.cPph), 'dec1'],
 ];
 export function exportCycleTableXlsx(rows, meta) {
   const C = CYCLE_TABLE_COLUMNS;
   const lastCol = colName(C.length - 1);
-  const sheet = [[{ v: 'Dixon Technologies — Model cycle time and targets', s: 'title' }], [{ v: `${meta.lineLabel} · ${dmy(meta.start)} to ${dmy(meta.end)} · generated ${dmyTime(meta.generatedAt)}`, s: 'subtitle' }], []];
+  const sheet = [[{ v: 'Dixon Technologies — Model cycle time by method', s: 'title' }], [{ v: `${meta.lineLabel} · ${dmy(meta.start)} to ${dmy(meta.end)} · generated ${dmyTime(meta.generatedAt)}`, s: 'subtitle' }], []];
   const headerRow = sheet.length + 1;
   sheet.push(C.map(([h]) => ({ v: vsText(h, meta), s: 'head' })));
   rows.forEach((r, i) => sheet.push(C.map(([, , get, st]) => ({ v: get(r), s: i % 2 ? zebra(st) : st }))));
@@ -378,6 +384,7 @@ const fmtCell = (v, st) => {
   if (typeof v !== 'number') return h(v);
   if (st === 'int' || st === 'center') return v.toLocaleString('en-IN');
   if (st === 'signed1') return `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
+  if (st === 'dec2') return v.toFixed(2);
   return v.toFixed(1);
 };
 

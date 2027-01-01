@@ -166,8 +166,8 @@ export async function loadTargetRows(ids) {
     const merged = mergeTargets(savedT, a, isLineD(auto, l));
     for (const [mm, t] of Object.entries(merged)) {
       if (!(t?.cycle > 0)) continue;
-      const src = targetSource(savedT, a, mm);
-      T.push({ line: l, company: t.company || savedT[mm]?.company || '', model: t.model || savedT[mm]?.model || `#${mm}`, cycle: r1(t.cycle), pph: Math.round(3600 / t.cycle), source: { master: 'Master', manual: 'Locked', auto: 'Auto (line method)', saved: 'Saved' }[src] || src || '' });
+      const src = targetSource(savedT, a, mm, isLineD(auto, l));
+      T.push({ line: l, company: t.company || savedT[mm]?.company || '', model: t.model || savedT[mm]?.model || `#${mm}`, cycle: r1(t.cycle), pph: Math.round(3600 / t.cycle), source: { master: 'Model master', manual: 'Locked', auto: 'Auto (line method)', saved: 'Saved' }[src] || src || '' });
     }
   }
   return T.sort((x, y) => x.line.localeCompare(y.line) || x.model.localeCompare(y.model));

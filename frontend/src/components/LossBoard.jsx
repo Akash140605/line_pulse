@@ -112,8 +112,8 @@ function DeepDive({ mx, line, date, onClose, onNav }) {
   if (!dl) return null;
   const maxShort = Math.max(1, ...hrs.map((h) => h.short || 0));
   return (
-    <Modal wide label="Loss deep dive" title={`Line ${line} · ${date} — loss deep dive`} onClose={onClose}
-      sub={dl.hasPlan ? `Target from the model targets over ${hm(dl.workSec)} working time (lunch excluded)` : 'No model targets for this day'}>
+    <Modal wide label="Loss deep dive" title={`Line ${line} · ${dmy(date)} — loss deep dive`} onClose={onClose}
+      sub={dl.hasPlan ? `Target from the Std CT of the models over ${hm(dl.workSec)} working time (lunch excluded)` : 'No target for this day: its models have no cycle time in the Model master'}>
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <button type="button" disabled={idx >= mx.days.length - 1} onClick={() => onNav(line, mx.days[idx + 1])} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-fs-13 font-bold disabled:opacity-40"><ChevronLeft size={15} /> Earlier day</button>
         <button type="button" disabled={idx <= 0} onClick={() => onNav(line, mx.days[idx - 1])} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-fs-13 font-bold disabled:opacity-40">Later day <ChevronRight size={15} /></button>
@@ -180,7 +180,7 @@ function DeepDive({ mx, line, date, onClose, onNav }) {
             <h4 className="text-fs-14 font-bold text-slate-800 mb-1.5">Which models</h4>
             <div className="overflow-x-auto border border-slate-200 rounded-lg">
               <table className="w-full text-fs-13">
-                <thead className="bg-slate-50"><tr className="text-left text-slate-600">{['Model', 'Qty', 'Target', '₹ per unit'].map((h) => <th key={h} className="px-2 py-1.5 font-semibold">{h}</th>)}</tr></thead>
+                <thead className="bg-slate-50"><tr className="text-left text-slate-600">{['Model', 'Qty', 'Std CT', '₹ per unit'].map((h) => <th key={h} className="px-2 py-1.5 font-semibold">{h}</th>)}</tr></thead>
                 <tbody>{dl.models.map((m) => <tr key={m.mmId} className="border-t border-slate-100"><td className="px-2 py-1 font-semibold">{m.model}</td><td className="px-2 font-mono">{nf(m.qty)}</td><td className="px-2 font-mono whitespace-nowrap">{m.target ? `${ct1(m.target)} s · ${Math.round(3600 / m.target)}/hr` : <span className="text-slate-700 font-sans">no target</span>}</td><td className="px-2 font-mono">{m.value != null ? rupees(m.value) : '—'}</td></tr>)}</tbody>
               </table>
             </div>
@@ -206,7 +206,9 @@ export default function LossBoard({ lines, range, period, latestDate, readOnly =
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const anyRates = IDS.some((l) => hasRates(settings[l]?.money));
-  const missing = useMemo(() => missingTargets(ok, settings), [ok, settings]);
+  const noT = useMemo(() => missingTargets(ok, settings), [ok, settings]);
+  // 01-01-2027: a line on the Model master (Method D) takes its cycle only from there — never from the achieved cycle
+  const noMaster = noT.filter((m) => settings[m.line]?.methodD), missing = noT.filter((m) => !settings[m.line]?.methodD);
   const effMode = mode === 'rs' && !anyRates ? 'pcs' : mode;
 
   const cellVal = (dl) => (!dl ? null : effMode === 'rs' ? dl.rsTotal : effMode === 'pcs' ? dl.short : dl.pct);
@@ -252,8 +254,8 @@ export default function LossBoard({ lines, range, period, latestDate, readOnly =
   const g = mx.grand;
   return (
     <>
-      <Card title="Target and loss — all lines" sub={`${period} · day target from the model targets of each line; loss converted to ₹ with the line's rates.`}
-        formula={`target = working time (lunch excluded) ÷ target cycle of the models made · short = target − actual · ₹ = short × ₹/pc + lost time × ₹/line-hour · days under ${SKIP_PCT}% of target are not counted`}
+      <Card title="Target and loss — all lines" sub={`${period} · day target from the Std CT of the models (Model master); loss converted to ₹ with the line's rates.`}
+        formula={`full-shift target = working time (lunch excluded, stops not taken out) ÷ Std CT of the models made — Plant Efficiency's Target Qty is for the run time only · short = target − actual · ₹ = short × ₹/pc + lost time × ₹/line-hour · days under ${SKIP_PCT}% of target are not counted`}
         right={(
           <div className="flex flex-wrap gap-1.5">
             {!readOnly && <button type="button" onClick={() => setRates(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-fs-13 font-bold hover:bg-slate-50"><IndianRupee size={14} /> Rates</button>}
@@ -264,6 +266,11 @@ export default function LossBoard({ lines, range, period, latestDate, readOnly =
           <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-fs-13 font-semibold text-slate-900">
             <Info size={15} /> ₹ rates are not set yet — the loss is shown in qty and time.
             {!readOnly && <button type="button" onClick={() => setRates(true)} className="rounded-md bg-slate-600 px-2.5 py-1 text-white font-bold">Set ₹ rates</button>}
+          </div>
+        )}
+        {noMaster.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-fs-13 font-semibold text-blue-900" data-testid="loss-nomaster">
+            <Target size={15} /> {noMaster.length} model{noMaster.length === 1 ? ' has' : 's have'} no cycle time in the Model master ({nf(noMaster.reduce((s, m) => s + m.qty, 0))} qty in the period), so no target: {noMaster.slice(0, 4).map((m) => m.model).join(', ')}{noMaster.length > 4 ? ` +${noMaster.length - 4} more` : ''}. Add it in Setup → Masters → Model master.
           </div>
         )}
         {missing.length > 0 && !readOnly && (
@@ -281,8 +288,8 @@ export default function LossBoard({ lines, range, period, latestDate, readOnly =
 
         <div className="mt-3 grid grid-cols-2 lg:grid-cols-5 gap-2">
           {[
-            ['Actual', nf(g.actual), g.actualPlanned != null && g.actualPlanned !== g.actual ? `qty · ${nf(g.actualPlanned)} on line-days with a target` : 'qty, all lines'], ['Target', nf(g.target), `${g.plannedDays} line-days with a target`],
-            ['Achievement', pctT(g.pct), 'Actual ÷ target', pctTone(g.pct)], ['Short', nf(g.short), `qty · ${hm(g.lostSec)} lost`, g.short > 0 ? 'text-red-700' : ''],
+            ['Actual', nf(g.actual), g.actualPlanned != null && g.actualPlanned !== g.actual ? `qty · ${nf(g.actualPlanned)} of models with a target` : 'qty, all lines'], ['Full-shift target', nf(g.target), `${g.plannedDays} line-days · stops not taken out`],
+            ['Achievement', pctT(g.pct), 'Actual ÷ full-shift target', pctTone(g.pct)], ['Short', nf(g.short), `qty · ${hm(g.lostSec)} lost`, g.short > 0 ? 'text-red-700' : ''],
             ['Total loss', rupees(g.rsTotal, { short: true }), g.rsTotal != null ? `${rupees(g.rsPcs, { short: true })} qty + ${rupees(g.rsTime, { short: true })} time` : 'Set ₹ rates', g.rsTotal ? 'text-red-700' : ''],
           ].map(([l, v, s, tone]) => (
             <div key={l} className="rounded-xl border border-slate-200 px-3 py-2">
@@ -296,7 +303,7 @@ export default function LossBoard({ lines, range, period, latestDate, readOnly =
         <div className="overflow-x-auto mt-3">
           <table className="w-full text-fs-13" aria-label="Line-wise target and loss">
             <thead><tr className="text-left text-slate-600 border-b border-slate-200">
-              {['Line', 'Actual', 'Target', 'Achieved', 'Short qty', 'Lost time', '₹ qty', '₹ line time', '₹ total', 'Rejected', 'Rates'].map((h) => <th key={h} className="px-2.5 py-2 font-semibold whitespace-nowrap">{h}</th>)}
+              {['Line', 'Actual', 'Full-shift target', 'Achieved', 'Short qty', 'Lost time', '₹ qty', '₹ line time', '₹ total', 'Rejected', 'Rates'].map((h) => <th key={h} className="px-2.5 py-2 font-semibold whitespace-nowrap">{h}</th>)}
             </tr></thead>
             <tbody>
               {mx.lines.map((l) => (
@@ -340,13 +347,13 @@ export default function LossBoard({ lines, range, period, latestDate, readOnly =
               <tbody>
                 {mx.days.map((d) => (
                   <tr key={d} className="border-b border-slate-100">
-                    <td className="px-2.5 py-1.5 font-mono font-bold whitespace-nowrap sticky left-0 bg-white">{d}{d === mx.today ? <span className="ml-1 font-sans text-fs-11 text-blue-700">today, so far</span> : ''}</td>
+                    <td className="px-2.5 py-1.5 font-mono font-bold whitespace-nowrap sticky left-0 bg-white">{dmy(d)}{d === mx.today ? <span className="ml-1 font-sans text-fs-11 text-blue-700">today, so far</span> : ''}</td>
                     {mx.lines.map((l) => {
                       const x = l.days[d];
                       return (
                         <td key={l.line} className={`px-1 py-1 text-right ${heat(x)}`}>
                           {x ? (
-                            <button type="button" onClick={() => setDive({ line: l.line, date: d })} aria-label={`Deep dive Line ${l.line} ${d}`}
+                            <button type="button" onClick={() => setDive({ line: l.line, date: d })} aria-label={`Deep dive Line ${l.line} ${dmy(d)}`}
                               className={`w-full text-right font-mono px-1.5 py-0.5 rounded hover:ring-2 hover:ring-blue-400 ${x.skipped ? 'text-slate-400 line-through' : 'font-bold text-slate-900'}`}
                               title={x.skipped ? `Not counted: below ${SKIP_PCT}% of target` : `${nf(x.actual)} / ${nf(x.target)} qty · short ${nf(x.short)} · ${rupees(x.rsTotal)}`}>{show(x)}</button>
                           ) : <span className="text-slate-300 px-1.5">—</span>}

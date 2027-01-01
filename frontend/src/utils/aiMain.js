@@ -82,7 +82,7 @@ export function plantAlerts(ctx) {
       add(dl.pct < 75 ? 'bad' : 'warn', 'target', `${p.name} at ${pc(dl.pct)} of target ${ctx.isToday ? 'so far' : `on ${fmtDay(ctx.focus)}`}`,
         `${nf(dl.actual)} of ${nf(dl.target)} qty — short ${nf(dl.short)} qty (${hm(dl.lostSec)})${dl.rsTotal != null ? `, loss ${rupees(dl.rsTotal)}` : ''}.`, { line: p.line });
     }
-    if (dl && !dl.hasPlan) add('info', 'no-target', `${p.name} has no model targets for ${ctx.isToday ? 'today' : fmtDay(ctx.focus)}`, 'Set targets (Main → Target and loss → "Set targets from achieved cycle", or on the line page) to see target and loss.', { line: p.line });
+    if (dl && !dl.hasPlan) add('info', 'no-target', `${p.name} has no target for ${ctx.isToday ? 'today' : fmtDay(ctx.focus)}`, 'Its models have no cycle time in the Model master: add it in Setup → Masters → Model master to see target and loss.', { line: p.line });
     const f = lineForecast(p, ctx);
     if (f?.state === 'live' && f.verdict === 'will-miss') add('warn', 'forecast', `${p.name} will miss today's target`, `Expected ${nf(f.projected)} of ${nf(f.target)} qty at ${fmtMin(p.shift.end)}. Needs ${nf(f.need)} qty/hr from now; making ${nf(f.recent)} qty/hr.`, { line: p.line });
     if (dl && dl.actual > 50 && dl.rej / (dl.actual + dl.rej) > 0.03) add('warn', 'rejection', `${p.name} rejection ${pc((dl.rej / (dl.actual + dl.rej)) * 100)}`, `${nf(dl.rej)} rejected scans vs ${nf(dl.actual)} good qty ${ctx.isToday ? 'today' : `on ${fmtDay(ctx.focus)}`}.`, { line: p.line });
@@ -147,7 +147,7 @@ export function plantBrief(ctx) {
   }
   if (!ctx.anyRates) actions.push({ key: 'rates', title: 'Set ₹ rates', gain: 0, detail: 'Main → Target and loss → Rates: ₹ per unit and ₹ per line-hour for each line.' });
   const noT = rows.filter((r) => r.status === 'no-target');
-  if (noT.length) actions.push({ key: 'targets', title: 'Set model targets', gain: 0, detail: `${noT.map((r) => r.name).join(', ')} — use "Set targets from achieved cycle".` });
+  if (noT.length) actions.push({ key: 'targets', title: 'Add missing cycle times', gain: 0, detail: `${noT.map((r) => r.name).join(', ')} — no cycle time in the Model master (Setup → Masters → Model master).` });
   actions.sort((a, b) => (b.rs ?? b.gain) - (a.rs ?? a.gain));
 
   return { headline, score, grade, scoreParts: parts.map((p) => ({ ...p, pct: Math.round(p.v * 100) })), rows, alerts, actions, day, projected, dayTarget, period: ctx.mx.grand };
@@ -241,7 +241,7 @@ export function plantAsk(question, ctx) {
     const scope = day ? 'day' : 'period';
     const val = (p) => (scope === 'day' ? p.days[d]?.rsTotal ?? p.days[d]?.short : p.total?.rsTotal ?? p.total?.short);
     const list = ctx.per.filter((p) => p.ok && val(p) != null).sort((a, b) => val(b) - val(a));
-    if (!list.length) return res('Biggest loss', ['No line has a target in this period, so no loss can be worked out. Set model targets first.']);
+    if (!list.length) return res('Biggest loss', ['No line has a target in this period, so no loss can be worked out: add the cycle times in the Model master first.']);
     const w = list[0];
     const x = scope === 'day' ? w.days[d] : w.total;
     return res(`Biggest loss: ${w.name}`, [`${scope === 'day' ? fmtDay(d) : 'Loaded period'}: ${w.name} is short ${nf(x.short)} qty (${hm(x.lostSec)})${x.rsTotal != null ? ` = ${rupees(x.rsTotal)}` : ''}, ${pc(x.pct)} of target.`],

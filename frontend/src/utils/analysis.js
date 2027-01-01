@@ -2,7 +2,7 @@ import { fmtSeconds } from '../api';
 import { shiftHours, workSecInHour } from './shift';
 import { serverNow } from './serverTime';
 
-export const DEFAULT_SETTINGS = { taktSec: null, startHour: 9, endHour: 21, lunchHour: 13, models: {} };
+export const DEFAULT_SETTINGS = { stdSec: null, startHour: 9, endHour: 21, lunchHour: 13, models: {} };
 
 const pad = (n) => String(n).padStart(2, '0');
 const hh = (h) => `${pad(h)}-${pad(h + 1)}`;
@@ -25,18 +25,23 @@ export function windowHours(s) {
 export const hourShare = (s, h) => (s?.shift ? workSecInHour(s.shift, h) / 3600 : 1);
 
 /**
- * Cycle-time vs takt analysis for the focus day (+ model view for the selected range).
- * Takt = available time / demand. Demand isn't in the scan data, so takt is user-set (global + per-model override).
+ * Actual CT vs Std CT for the focus day (+ model view for the selected range).
+ * 01-01-2027 (plant: "Model master jo hamne liya tha wahi use ho std cycle me"): the Std CT is the cycle of the Model master — it was a
+ * takt typed by hand in each browser. With `pe` (utils/peCycle peDay: the day as Plant Efficiency counts it) the target of every
+ * hour and of the day, the Std CT and the Actual CT are those of Plant Efficiency, so this page says the same as every other.
+ *   settings = { shift, stdSec: the line's Std CT, models: { mmId: Std CT } }   (utils/stdRef)
+ *   pe       = the Plant Efficiency day, or null (not read): the target is then the working hours ÷ the line's Std CT
  */
-export function computeAnalysis({ summary, models, rejection, settings, focusDate, now = serverNow() }) {
+export function computeAnalysis({ summary, models, rejection, settings, focusDate, pe = null, now = serverNow() }) {
   if (!summary) return null;
   const W = windowHours(settings);
   const share = Object.fromEntries(W.map((h) => [h, hourShare(settings, h)]));
   const winHours = W.reduce((a, h) => a + share[h], 0);   // working hours of the window (lunch excluded)
   const availSec = winHours * 3600;
-  const takt = settings.taktSec > 0 ? Number(settings.taktSec) : null;
-  const planPerHour = takt ? 3600 / takt : null;
-  const target = takt ? Math.round(availSec / takt) : null;
+  const std = pe ? (pe.std > 0 ? pe.std : null) : settings.stdSec > 0 ? Number(settings.stdSec) : null;
+  const planPerHour = !pe && std ? 3600 / std : null;
+  const fullShift = std ? Math.round(availSec / std) : null;   // the whole shift at the Std CT
+  const target = pe ? pe.target : fullShift;
 
   // live position inside the working window (only when the focus day is today)
   const isToday = focusDate === localDate(now);
@@ -73,52 +78,56 @@ export function computeAnalysis({ summary, models, rejection, settings, focusDat
     const frac = extra ? 0 : settings.shift
       ? (partial ? workSecInHour(settings.shift, h, nowH * 60) : workSecInHour(settings.shift, h)) / 3600
       : (partial ? nowH - h : 1);
-    const plan = planPerHour ? planPerHour * (future ? 0 : frac) : null;
+    const P = pe?.hours?.[h] || null;
+    const plan = pe ? P?.target ?? null : planPerHour ? planPerHour * (future ? 0 : frac) : null;
+    const avg = pe ? P?.act ?? null : r.avgActualCycleSeconds ?? null, stdH = pe ? P?.std ?? null : std;   // the hour's own mix of models
     if (!future) { cumA += qty; cumP += plan || 0; }
     if (qty > 0) activeSec += 3600 * frac;
     if (r.avgActualCycleSeconds != null) { const w = r.cycleSamples ?? Math.max(0, qty - (r.excludedQuantity || 0)); wSum += r.avgActualCycleSeconds * w; wCnt += w; }
     excluded += r.excludedQuantity || 0;
     if (!future) { outGaps += r.idleGaps || 0; outSec += r.idleSeconds || 0; }
 
+    const q1 = P ? P.qty : qty;   // the pieces the target was compared with (two reads a few seconds apart differ while the line runs)
     let status;
     if (future) status = 'future';
     else if (qty === 0) status = 'idle';
     else if (extra) status = 'ok';
     else {
-      const p = plan ? qty / plan : refQty ? qty / (refQty * frac) : 1;
+      const p = plan ? q1 / plan : refQty ? qty / (refQty * frac) : 1;
       status = p >= (plan ? 1 : 0.95) ? 'ok' : p >= (plan ? 0.9 : 0.8) ? 'watch' : 'behind';
     }
     return {
-      hour: h, label: hh(h), qty, plan: extra ? null : plan, partial, future, status, extra,
-      qtyPct: plan ? pct(qty, plan) : null,
-      avg: r.avgActualCycleSeconds ?? null, min: r.minActualCycleSeconds ?? null, max: r.maxActualCycleSeconds ?? null,
+      hour: h, label: hh(h), qty, plan: extra && !pe ? null : plan, partial, future, status, extra,
+      qtyPct: plan ? pct(q1, plan) : null,
+      avg, std: stdH, scanAvg: r.avgActualCycleSeconds ?? null, min: r.minActualCycleSeconds ?? null, max: r.maxActualCycleSeconds ?? null,
       theoretical: r.theoreticalCycleSeconds ?? null, models: r.distinctModels || 0, excluded: r.excludedQuantity || 0,
-      gapVsTakt: takt && r.avgActualCycleSeconds != null ? r.avgActualCycleSeconds - takt : null,
-      cumActual: future ? null : cumA, cumPlan: takt && !future ? Math.round(cumP * 10) / 10 : null,
+      gapVsStd: stdH && avg != null ? avg - stdH : null,
+      cumActual: future ? null : cumA, cumPlan: std && !future ? Math.round(cumP * 10) / 10 : null,
     };
   });
 
   const qty = hours.reduce((a, h) => a + h.qty, 0);
   const totalQty = summary.totalQuantity || 0;
-  const avgActual = wCnt ? wSum / wCnt : null;
+  const scanAvg = wCnt ? wSum / wCnt : null;
+  const avgActual = pe ? pe.act : scanAvg;
   const theoretical = qty > 0 && activeSec > 0 ? activeSec / qty : null;
-  const planToNow = planPerHour ? planPerHour * elapsedWin : null;
+  const planToNow = pe ? pe.target : planPerHour ? planPerHour * elapsedWin : null;
   const projected = live && qty > 0 ? Math.round(qty + (qty / elapsedWin) * (winHours - elapsedWin)) : null;
 
   const kpis = {
-    qty, target, takt, availSec, outsideQty: Math.max(0, totalQty - qty), extraQty: hours.reduce((a, h) => a + (h.extra ? h.qty : 0), 0), excludedQty: excluded,
-    achievement: target ? pct(qty, live ? planToNow : target) : null, // vs plan-to-now when live, vs full target otherwise
-    avgActual, theoretical, activeHours: Math.round((activeSec / 3600) * 10) / 10,
+    qty, target, std, fullShift, availSec, fromPe: !!pe, peQty: pe ? pe.qty : null, outsideQty: Math.max(0, totalQty - qty), extraQty: hours.reduce((a, h) => a + (h.extra ? h.qty : 0), 0), excludedQty: excluded,
+    // as Performance on Plant Efficiency: its pieces ÷ its target of the run time so far; without it: the working hours so far
+    achievement: target ? (pe ? pct(pe.qty, target) : pct(qty, live ? planToNow : target)) : null,
+    avgActual, scanAvg, theoretical, activeHours: Math.round((activeSec / 3600) * 10) / 10,
     utilization: elapsedWin > 0 ? pct(activeSec, elapsedWin * 3600) : null,
-    cycleVsTakt: takt && avgActual ? pct(avgActual, takt) : null,
-    efficiency: takt && avgActual ? pct(takt, avgActual) : null,
-    demonstratedTakt: qty > 0 ? (elapsedWin * 3600) / qty : null,
+    cycleVsStd: std && avgActual ? pct(avgActual, std) : null,
+    cycleWithStops: pe ? (pe.plannedMin > 0 && pe.qty > 0 ? (pe.plannedMin * 60) / pe.qty : null) : qty > 0 ? (elapsedWin * 3600) / qty : null,
     planToNow, projected, live, elapsedWin, idleGaps: outGaps, idleSec: outSec,
   };
 
   // ---- model rows (selected range) -----------------------------------
   const modelRows = (models || []).map((m) => {
-    const mt = Number(settings.models?.[m.mmId]) > 0 ? Number(settings.models[m.mmId]) : takt;
+    const mt = Number(settings.models?.[m.mmId]) > 0 ? Number(settings.models[m.mmId]) : null;   // its own cycle of the Model master — none = none
     // 26-12-2026 (plant: "cycle time sab jagah same ho — Plant Efficiency wala"): the model's cycle is the one of Plant
     // Efficiency when the page has read it (m.peCycle: seconds, or null = not there / too few qty → —); the scans' own
     // mean (stops out) stays beside it as scanAvg. Without peCycle (a page that does not read it): the scans' mean as before.
@@ -131,7 +140,7 @@ export function computeAnalysis({ summary, models, rejection, settings, focusDat
     return {
       mmId: m.mmId, model: m.model, code: m.modelCode, qty: m.quantity, activeHours: m.activeHours,
       avg, scanAvg: m.avgActualCycleSeconds ?? null, actSrc: hasPe ? 'pe' : 'scan', min: m.minActualCycleSeconds, max: m.maxActualCycleSeconds, theoretical: m.avgTheoreticalCycleSeconds,
-      takt: mt, ratio, status, ownTakt: Number(settings.models?.[m.mmId]) > 0,
+      std: mt, ratio, status,
       lostSec: mt && avg ? (avg - mt) * m.quantity : null, longGap: (m.maxActualCycleSeconds || 0) > 900,
     };
   });
@@ -142,27 +151,31 @@ export function computeAnalysis({ summary, models, rejection, settings, focusDat
 function buildInsights({ kpis, hours, modelRows, rejection, settings, W }) {
   const out = [];
   const add = (level, title, detail) => out.push({ level, title, detail });
-  const { takt } = kpis;
+  const { std } = kpis;
+  const n0 = (v) => Math.round(v).toLocaleString('en-IN');
   const done = hours.filter((h) => !h.future);
   const active = done.filter((h) => h.qty > 0 && !h.partial);
 
-  if (!takt) add('info', 'Takt time is not set', 'Set the takt (target qty/day or seconds) to enable cycle vs takt, plan vs actual and projection.');
-  else {
+  if (!std) {
+    if (!(kpis.qty > 0)) add('info', 'Nothing made on this day yet', 'The target and the Actual CT come with the first pieces.');
+    else add('info', 'No Std CT for the models of this day', 'They have no cycle time in the Model master (Setup → Masters → Model master) — add it there and the target shows here.');
+  } else {
     if (kpis.live && kpis.projected !== null) {
-      const short = kpis.target - kpis.projected;
-      add(short > 0 ? 'bad' : 'good', short > 0 ? `Projection: ${kpis.projected} qty — ${short} below target` : `Projection: ${kpis.projected} qty — target of ${kpis.target} will be reached`,
-        `So far ${kpis.qty} qty, plan ${Math.round(kpis.planToNow)} qty. Current rate ${(kpis.qty / kpis.elapsedWin).toFixed(1)}/hr vs required ${(3600 / takt).toFixed(1)}/hr.`);
+      const short = kpis.fullShift - kpis.projected;
+      add(short > 0 ? 'bad' : 'good', short > 0 ? `Projection: ${n0(kpis.projected)} qty by the shift end — ${n0(short)} below a full shift at the Std CT (${n0(kpis.fullShift)})` : `Projection: ${n0(kpis.projected)} qty by the shift end — a full shift at the Std CT is ${n0(kpis.fullShift)}`,
+        `So far ${n0(kpis.qty)} qty, target till now ${n0(kpis.planToNow || 0)}. Current rate ${(kpis.qty / kpis.elapsedWin).toFixed(1)}/hr, the Std CT asks for ${(3600 / std).toFixed(1)}/hr.`);
     } else if (!kpis.live && kpis.target) {
       const a = kpis.achievement;
-      add(a >= 100 ? 'good' : a >= 90 ? 'info' : 'bad', `Target achievement ${a?.toFixed(0)}% (${kpis.qty}/${kpis.target})`, `Plan based on takt ${fmtSeconds(takt)} and ${kpis.availSec / 3600} available hours.`);
+      add(a >= 100 ? 'good' : a >= 90 ? 'info' : 'bad', `Performance ${a?.toFixed(2)}% (${n0(kpis.peQty ?? kpis.qty)} made ÷ target ${n0(kpis.target)})`,
+        kpis.fromPe ? `Target = run time ÷ Std CT ${fmtSeconds(std)} of the Model master, as on Plant Efficiency.` : `Target = ${kpis.availSec / 3600} working hours ÷ Std CT ${fmtSeconds(std)} of the Model master.`);
     }
     if (kpis.avgActual) {
-      const r = kpis.cycleVsTakt;
-      add(r <= 100 ? 'good' : r <= 110 ? 'info' : 'bad', `Avg cycle ${fmtSeconds(kpis.avgActual)} vs takt ${fmtSeconds(takt)} (${r.toFixed(0)}%)`,
-        r <= 100 ? 'The line is running faster than takt.' : 'Cycle is above takt — check the bottleneck station, changeover and stoppages.');
+      const r = kpis.cycleVsStd;
+      add(r <= 100 ? 'good' : r <= 110 ? 'info' : 'bad', `Actual CT ${fmtSeconds(kpis.avgActual)} vs Std CT ${fmtSeconds(std)} (${r.toFixed(0)}%)`,
+        r <= 100 ? 'The line runs faster than its Std CT.' : 'Slower than the Std CT — check the bottleneck station, changeover and small stops.');
     }
     const behind = done.filter((h) => h.status === 'behind');
-    if (behind.length) add('warn', `${behind.length} hour(s) behind plan: ${behind.map((h) => h.label).join(', ')}`, 'Quantity in these hours was below 90% of plan.');
+    if (behind.length) add('warn', `${behind.length} hour(s) behind the target: ${behind.map((h) => h.label).join(', ')}`, 'Quantity in these hours was below 90% of the hour\'s target.');
   }
 
   if (active.length) {
@@ -193,7 +206,7 @@ function buildInsights({ kpis, hours, modelRows, rejection, settings, W }) {
   if (kpis.excludedQty > 0) add('info', `${kpis.excludedQty} qty of low-volume models excluded from the cycle average`, 'Quantity is counted; they are only excluded from the cycle average.');
 
   const bad = modelRows.filter((m) => m.status === 'behind').sort((a, b) => (b.lostSec || 0) - (a.lostSec || 0)).slice(0, 3);
-  if (bad.length) add('bad', `Models slower than takt: ${bad.map((m) => `${m.model} (${fmtSeconds(m.avg)} vs ${fmtSeconds(m.takt)})`).join(', ')}`, 'Their cycle is above takt — address these first.');
+  if (bad.length) add('bad', `Models slower than their Std CT: ${bad.map((m) => `${m.model} (${fmtSeconds(m.avg)} vs ${fmtSeconds(m.std)})`).join(', ')}`, 'They lose the most time against the Model master — address these first.');
   const gap = modelRows.filter((m) => m.longGap).slice(0, 3);
   if (gap.length) add('warn', `Long stoppages (15+ min gap): ${gap.map((m) => m.model).join(', ')}`, 'Maximum cycle is very high — the line stopped or the model changed in between.');
 

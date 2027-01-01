@@ -92,6 +92,14 @@ describe('matrix of lines × days', () => {
     expect(Math.round(t.target)).toBe(120);                  // 09:00–11:00 at 60/hr
     expect(t.actual).toBe(0);
   });
+  it('01-01-2027: the total compares only the pieces of models with a target, as the day does', () => {
+    const one = [{ line: '1', name: 'Line 1', ok: true, models: [{ mmId: 1, model: 'A' }, { mmId: 9, model: 'N' }], daily: [], dhm: [['2026-10-20', 9, 1, 60], ['2026-10-20', 10, 9, 500]] }];
+    const sets = { 1: { shift: { start: '09:00', end: '18:00', lunchStart: '13:00', lunchEnd: '14:00' }, targets: { 1: { cycle: 60 } } } };
+    const M = lossMatrix(one, sets, { now: new Date('2026-10-27T12:00:00') }), d = M.lines[0].days['2026-10-20'];
+    expect(d.actual).toBe(560); expect(d.actualT).toBe(60);
+    expect(M.lines[0].total.pct).toBeCloseTo(d.pct, 6); expect(M.grand.pct).toBeCloseTo(d.pct, 6);
+    expect(M.grand.actual).toBe(560); expect(M.grand.actualPlanned).toBe(60);
+  });
   it('sum and missing targets', () => {
     expect(sumLoss([]).rsTotal).toBe(null);
     expect(missingTargets(lines, st)).toEqual([{ line: '2', mmId: 7, model: 'Z', company: 'Y', qty: 600 }]);

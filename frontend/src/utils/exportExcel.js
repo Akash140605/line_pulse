@@ -1,10 +1,12 @@
 import { ddt } from './fmt';
 import { serverNow } from './serverTime';
+import { stdOf } from './stdRef';
 // Builds Excel sheets from the data already on screen (same numbers as the dashboard). xlsx is loaded only on click.
 const r1 = (v, d = 1) => (v === null || v === undefined ? '' : Math.round(v * 10 ** d) / 10 ** d);
 const mins = (s) => (s ? Math.round((s / 60) * 10) / 10 : 0);
 
-/** Pure: returns { sheetName: rows[] } — unit-tested. */
+/** Pure: returns { sheetName: rows[] } — unit-tested.
+ *  settings = { std: the Model master's Std CT (utils/stdRef), shift, pe: Plant Efficiency of the line and period when it was read (peView) } */
 export function buildSheets({ range, focusDate, filters, settings, summary, daily, modelData, analytics, companyName, modelName }) {
   const sheets = {};
   const o = filters || {};
@@ -18,8 +20,10 @@ export function buildSheets({ range, focusDate, filters, settings, summary, dail
     ['Min gap (s)', o.outlierMin ?? ''],
     ['Idle threshold (s)', o.outlierIdle ?? ''],
     ['Low-volume threshold (qty)', o.minQty ?? ''],
-    ['Takt (s)', settings?.taktSec || 'not set'],
-    ['Working window', settings ? `${settings.startHour}:00-${settings.endHour}:00 (lunch ${settings.lunchHour ?? 'none'})` : ''],
+    ['Std CT', 'Model master'],
+    ['Std CT of the line (s)', settings?.pe?.total?.std ? r1(settings.pe.total.std, 2) : settings?.std?.line ? r1(settings.std.line, 2) : ''],
+    ...(settings?.pe?.total?.act ? [['Actual CT of the line (s)', r1(settings.pe.total.act, 2)]] : []),
+    ['Shift', settings?.shift?.start ? `${settings.shift.start}-${settings.shift.end} (lunch ${settings.shift.lunchStart ? `${settings.shift.lunchStart}-${settings.shift.lunchEnd}` : 'none'})` : ''],
     ['Generated', serverNow().toLocaleString()],
   ].map(([Parameter, Value]) => ({ Parameter, Value }));
 
@@ -40,7 +44,8 @@ export function buildSheets({ range, focusDate, filters, settings, summary, dail
   }
   if (modelData) {
     const row = (m, low) => ({
-      Model: m.model, Code: m.modelCode ?? '', Company: m.companyTitle ?? '', Qty: m.quantity, 'Active hours': m.activeHours, 'Avg cycle (s)': r1(m.avgActualCycleSeconds),
+      Model: m.model, Code: m.modelCode ?? '', Company: m.companyTitle ?? '', Qty: m.quantity, 'Active hours': m.activeHours, 'Std CT (s)': stdOf(settings?.std, m.mmId) ?? '',
+      ...(settings?.pe?.actOf ? { 'Actual CT (s)': r1(settings.pe.actOf(m), 2) } : {}), 'Avg cycle (s)': r1(m.avgActualCycleSeconds),
       'Min cycle (s)': m.minActualCycleSeconds ?? '', 'Max cycle (s)': m.maxActualCycleSeconds ?? '', 'Avg theoretical (s)': r1(m.avgTheoreticalCycleSeconds),
       'Outlier gaps': m.outlierGaps ?? 0, 'Gap time (min)': mins(m.stoppageSeconds), 'Low volume': low ? 'yes' : '',
     });
@@ -48,7 +53,7 @@ export function buildSheets({ range, focusDate, filters, settings, summary, dail
   }
   if (analytics) {
     sheets['Cycle stats by model'] = analytics.models.map((m) => ({
-      Model: m.model, Code: m.modelCode ?? '', Qty: m.qty, 'Valid cycles': m.n, 'Mean (s)': m.mean, 'Median (s)': m.median, 'Std dev (s)': m.std, 'CV %': m.cv,
+      Model: m.model, Code: m.modelCode ?? '', Qty: m.qty, 'Std CT (s)': stdOf(settings?.std, m.mmId) ?? '', 'Valid cycles': m.n, 'Mean (s)': m.mean, 'Median (s)': m.median, 'Std dev (s)': m.std, 'CV %': m.cv,
       'P10 (s)': m.p10, 'P90 (s)': m.p90, 'P95 (s)': m.p95, 'Min (s)': m.min, 'Max (s)': m.max, 'Gap time (min)': mins(m.stoppageSec), 'Outlier gaps': m.outlierGaps,
     }));
     const w = analytics.overall.histogram.width;

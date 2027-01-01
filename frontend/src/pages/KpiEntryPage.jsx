@@ -98,8 +98,8 @@ export default function KpiEntryPage() {
               <thead>
                 <tr className="bg-[#1F3864] text-left text-fs-13 text-white">
                   <th className="px-3 py-2 font-bold">Line</th>
-                  {KPI_FIELDS.map((f) => <th key={f.k} className="px-2 py-2 text-right font-bold whitespace-nowrap" title={f.hint || ''}>{f.label}<span className="block text-fs-11 font-semibold text-white/70">{f.unit}</span></th>)}
-                  <th className="px-2 py-2 text-right font-bold whitespace-nowrap">OS&amp;D MTD<span className="block text-fs-11 font-semibold text-white/70">₹ · month to date</span></th>
+                  {KPI_FIELDS.map((f) => <th key={f.k} className="px-2 py-2 text-right font-bold whitespace-nowrap" title={f.hint || ''}>{f.label}<span className="block text-fs-11 font-semibold text-slate-600">{f.unit}</span></th>)}
+                  <th className="px-2 py-2 text-right font-bold whitespace-nowrap">OS&amp;D MTD<span className="block text-fs-11 font-semibold text-slate-600">₹ · month to date</span></th>
                   <th className="px-2 py-2 font-bold">Note</th>
                   {canEdit && <th className="px-2 py-2" />}
                 </tr>

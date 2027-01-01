@@ -7,6 +7,7 @@ import { api } from '../api';
 import { Card, Stat, Segmented, Empty } from './UiKit';
 import { windowStd, continuousRuns, runStd } from '../utils/stdCycle';
 import { weightOf } from '../config/modelWeights';
+import { stdOf } from '../utils/stdRef';
 import { periodStart } from '../utils/period';
 import StdModelList from './StdModelList';
 
@@ -56,7 +57,9 @@ function useCountUp(target, dur = 800) {
   return v;
 }
 
-export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '', companyId: companyProp = null }) {
+// 01-01-2027 (plant: "Model master jo hamne liya tha wahi use ho std cycle me"): the standard is the Std CT of the Model master
+// (std = utils/stdRef of the line); Method A and B are what the scans measured beside it, no standard of their own any more.
+export default function StdCyclePage({ models = [], std = null, latestDate, mmId: mmProp = '', companyId: companyProp = null }) {
   const [months, setMonths] = useState(DEFAULT_PERIOD);
   const [mmId, setMmId] = useState(String(mmProp || ''));
   const [minSec, setMinSec] = useState(1);
@@ -147,7 +150,10 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
   const aMean = useCountUp(A.mean);
   const bClean = useCountUp(S.clean);
   const diffPct = A.mean && S.clean ? ((S.clean - A.mean) / A.mean) * 100 : null;
-  const barMax = Math.max(A.mean || 0, S.clean || 0, 1) * 1.15;
+  const sc = stdOf(std, mmId);   // the Std CT of the Model master
+  const vsStd = (v) => (sc && v ? (v / sc - 1) * 100 : null);
+  const vsText = (v) => { const p = vsStd(v); return p == null ? '—' : Math.abs(p) < 0.05 ? 'equal to the Std CT' : `${Math.abs(p).toFixed(1)}% ${p < 0 ? 'faster' : 'slower'} than the Std CT`; };
+  const barMax = Math.max(sc || 0, A.mean || 0, S.clean || 0, 1) * 1.15;
   const modelLabel = model ? `${model.model}${model.modelCode ? ` (${model.modelCode})` : ''}` : '—';
   const noData = !loading && !error && A.n === 0 && (runsRes?.count ?? 0) === 0;
   // Model with the most gap records in the period (used to suggest a switch when the selected model has no data).
@@ -168,7 +174,7 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
       <style>{CSS}</style>
 
       {/* ── Settings ── */}
-      <Card className="sc-up" title="Standard cycle time"
+      <Card className="sc-up" title="Std cycle time"
         sub={`Period: ${start || '—'} to ${end || '—'} (${periodLabel})`}
         right={
           <div className="flex flex-wrap items-center gap-2">
@@ -238,14 +244,29 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
         </Card>
       )}
 
-      {/* ── Method A and Method B ── */}
+      {/* ── the standard: the Model master ── */}
+      {model && (
+        <Card className="sc-up" title={`Std CT — ${modelLabel}`} sub="The cycle time of the Model master. Every page counts its targets with it; change it in Setup → Masters → Model master.">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="rounded-xl border border-red-200 bg-white px-4 py-3">
+              <div className="text-fs-12 uppercase tracking-wide font-extrabold text-red-700">Std CT (Model master)</div>
+              <div className="font-mono tabular-nums text-fs-40 leading-none font-extrabold text-slate-900 mt-1" data-testid="sc-std">{sc ? sc.toFixed(2) : '—'}{sc && <span className="text-fs-20 font-bold text-slate-600"> s</span>}</div>
+              <div className="text-fs-13 font-semibold text-slate-600 mt-1">{sc ? `${int(3600 / sc)} qty/hr` : 'This model has no cycle time in the Model master'}</div>
+            </div>
+            <Stat label="Measured A" value={loading ? '…' : A.mean ? `${f1(A.mean)} s` : '—'} sub={loading ? 'reading the scans' : vsText(A.mean)} bar="bg-sky-500" />
+            <Stat label="Measured B" value={loading ? '…' : S.clean ? `${f1(S.clean)} s` : '—'} sub={loading ? 'reading the scans' : vsText(S.clean)} bar="bg-blue-500" />
+          </div>
+        </Card>
+      )}
+
+      {/* ── Method A and Method B: what the scans measured ── */}
       {!noData && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="sc-up sc-hover" style={{ animationDelay: '60ms' }}>
             <Card title="Method A — Window average" sub={`All scan gaps between ${minSec} s and ${maxSec} s`}
-              formula={`standard cycle = Σ gaps in [${minSec} s, ${maxSec} s] ÷ count · gaps outside this range are excluded`}>
+              formula={`measured cycle = Σ gaps in [${minSec} s, ${maxSec} s] ÷ count · gaps outside this range are excluded`}>
               <div className="rounded-xl bg-gradient-to-br from-sky-50 to-white border border-sky-200 px-4 py-4">
-                <div className="text-fs-12 uppercase tracking-wide font-extrabold text-sky-700">Standard cycle time</div>
+                <div className="text-fs-12 uppercase tracking-wide font-extrabold text-sky-700">Measured cycle A</div>
                 <div className="font-mono tabular-nums text-fs-40 leading-none font-extrabold text-sky-800 mt-1">
                   {aMean == null ? '—' : aMean.toFixed(2)}<span className="text-fs-20 font-bold text-slate-600"> s</span>
                 </div>
@@ -264,7 +285,7 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
             <Card title="Method B — Continuous run" sub={`Runs of at least ${minPieces} qty; up to ${maxRework} rework qty ignored per run`}
               formula={`cycle = Σ gaps with no rework and within [${minSec} s, ${maxSec} s] ÷ count · a run is valid when qty ≥ ${minPieces} · a run ends at a gap above ${breakSec} s or at more than ${maxRework} rework qty`}>
               <div className="rounded-xl bg-gradient-to-br from-blue-50 to-white border border-blue-200 px-4 py-4">
-                <div className="text-fs-12 uppercase tracking-wide font-extrabold text-blue-700">Standard cycle time · rework excluded</div>
+                <div className="text-fs-12 uppercase tracking-wide font-extrabold text-blue-700">Measured cycle B · rework excluded</div>
                 <div className="font-mono tabular-nums text-fs-40 leading-none font-extrabold text-blue-800 mt-1">
                   {bClean == null ? '—' : bClean.toFixed(2)}<span className="text-fs-20 font-bold text-slate-600"> s</span>
                 </div>
@@ -285,8 +306,9 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
 
       {/* ── Comparison ── */}
       {!noData && (
-        <Card className="sc-up" title="Comparison of Method A and Method B">
+        <Card className="sc-up" title="Std CT and the two measured cycles">
           <div className="flex flex-col gap-2.5">
+            {sc && <Bar2 label="Std CT — Model master" value={sc} max={barMax} color="bg-red-500" />}
             <Bar2 label="Method A — Window average" value={A.mean} max={barMax} color="bg-sky-500" />
             <Bar2 label="Method B — Continuous run (rework excluded)" value={S.clean} max={barMax} color="bg-blue-500" />
           </div>
@@ -301,7 +323,7 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
       {!noData && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
           <div className="xl:col-span-6 sc-up" style={{ animationDelay: '260ms' }}>
-            <Card title="Method A — Daily average" sub="Mean of the valid gaps for each day" formula="daily mean = Σ valid gaps of the day ÷ count · reference line = standard cycle time (Method A)">
+            <Card title="Method A — Daily average" sub="Mean of the valid gaps for each day" formula="daily mean = Σ valid gaps of the day ÷ count · green line = Measured A of the period · red line = Std CT of the Model master">
               {A.daily.length ? (
                 <div className="h-[260px]">
                   <ResponsiveContainer width="100%" height="100%">
@@ -310,9 +332,10 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
                       <XAxis dataKey="d" tick={{ fontSize: fs(11), fill: '#334155', fontWeight: 600 }} interval="preserveStartEnd" {...dayAxis(A.daily.map((r) => shortDate(r.date)))} />
                       <YAxis tick={{ fontSize: fs(11), fill: '#334155' }} unit=" s" width={48} />
                       <Tooltip formatter={(v, n, p) => [`${ct1(v)} s (${p.payload.n} cycles)`, 'Daily mean']} />
-                      {A.mean != null && <ReferenceLine y={A.mean} stroke="#0F766E" strokeDasharray="6 4" strokeWidth={2} label={{ value: `Standard ${A.mean.toFixed(2)} s`, position: 'insideTopRight', fill: '#0F766E', fontSize: fs(12), fontWeight: 700 }} />}
+                      {A.mean != null && <ReferenceLine y={A.mean} stroke="#0F766E" strokeDasharray="6 4" strokeWidth={2} label={{ value: `A ${A.mean.toFixed(2)} s`, position: 'insideBottomRight', fill: '#0F766E', fontSize: fs(12), fontWeight: 700 }} />}
+                      {sc && <ReferenceLine y={sc} ifOverflow="extendDomain" stroke="rgb(var(--red-600))" strokeDasharray="6 3" strokeWidth={2} label={{ value: `Std CT ${sc.toFixed(2)} s`, position: 'insideTopRight', fill: 'rgb(var(--red-600))', fontSize: fs(12), fontWeight: 700 }} />}
                       <Bar dataKey="mean" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={900}>
-                        {A.daily.map((r) => <Cell key={r.date} fill={A.mean && r.mean > A.mean * 1.1 ? '#F59E0B' : '#14B8A6'} />)}
+                        {A.daily.map((r) => <Cell key={r.date} fill={(sc ? r.mean > sc : A.mean && r.mean > A.mean * 1.1) ? '#F59E0B' : '#14B8A6'} />)}
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
@@ -323,7 +346,7 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
 
           <div className="xl:col-span-6 sc-up" style={{ animationDelay: '320ms' }}>
             <Card title="Method B — Runs"
-              sub={`${int(S.totalRuns)} runs found; ${int(shortRuns)} shorter than ${minPieces} qty are excluded from the standard`}
+              sub={`${int(S.totalRuns)} runs found; ${int(shortRuns)} shorter than ${minPieces} qty are left out of the measured cycle`}
               formula="rework = other-model qty between two qty of this model (excluded from the cycle) · clean cycle = gaps without rework ÷ count">
               {runs.length ? (
                 <div className="max-h-[300px] overflow-auto rounded-lg border border-slate-200">
@@ -355,7 +378,7 @@ export default function StdCyclePage({ models = [], latestDate, mmId: mmProp = '
       )}
 
       {/* ── All models: table, chart, Excel and print ── */}
-      <StdModelList models={models} start={start} end={end} kgMap={kgMap} onKgChange={setKgFor}
+      <StdModelList models={models} std={std} start={start} end={end} kgMap={kgMap} onKgChange={setKgFor}
         settings={{ minSec, maxSec, minPieces, maxRework, breakSec }} />
     </div>
   );

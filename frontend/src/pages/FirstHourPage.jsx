@@ -154,7 +154,7 @@ export default function FirstHourPage() {
                       return (
                         <div key={d} data-testid={any ? 'fh-cal-day' : undefined} data-today={isToday ? '1' : undefined} className="relative border-b border-r border-slate-200 px-1.5 pb-1.5 pt-1" style={{ minHeight: 60, background: isToday ? '#FFFBEB' : !inR ? '#F8FAFC' : '#fff', boxShadow: isToday ? 'inset 0 0 0 2px #C9821A' : undefined }}>
                           <div className="flex items-baseline justify-between">
-                            <span className={`text-fs-15 font-extrabold leading-none ${sun ? 'text-red-700' : inR ? 'text-slate-800' : 'text-slate-300'}`}>{Number(d.slice(8))}</span>
+                            <span className={`text-fs-15 font-extrabold leading-none ${sun ? 'text-red-700' : inR ? 'text-slate-800' : 'text-slate-500'}`}>{Number(d.slice(8))}</span>
                             {isToday && <span className="rounded px-1.5 text-fs-11 font-extrabold text-white" style={{ background: "#C9821A" }}>TODAY</span>}
                           </div>
                           {inR && !any && <div className="mt-1.5 text-center text-fs-12 font-bold text-slate-400">{sun ? 'Sunday off' : 'Off'}</div>}

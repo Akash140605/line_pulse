@@ -11,7 +11,8 @@ import { serverToday, syncServerTime, isServerTimeSynced } from '../utils/server
  * (default 1 Aug 2026, gaps 1–22 s, at least 20 of them). Default: Method A + 3 s on every line.
  * The rule is set on the Target rule & check page (ui_settings.json → targetRule) and is the same for every screen.
  * Every screen (Main, All lines, Plant overview, line pages, loss) uses these through useLineSettings / useAllLineSettings.
- * A model with too few scans keeps its saved target; a target the admin locked ("manual") always wins.
+ * A model with too few scans keeps its saved target; a target the admin locked ("manual") wins — except on a Method D line, where
+ * the Model master always counts (01-01-2027) and a typed lock only fills in for a model the master has no cycle for.
  *
  * Worked out once and shared by every view on the page; kept in the browser for 6 h (or until the rule changes).
  * "Today" = DB server ki date (serverToday), browser ka clock nahi.
@@ -228,7 +229,7 @@ export default function useAutoTargets() {
 
 /**
  * Target in force per model: the saved target, replaced by the automatic one (Method A + allowance),
- * except a target the admin locked (manual: true), which always wins.
+ * except a target the admin locked (manual: true), which wins — but never over the Model master on a Method D line.
  */
 export function mergeTargets(saved, auto, onlyAuto = false) {
   // Method D line (onlyAuto): only the master's targets (and targets the admin locked) — a model not in the master has none
@@ -237,9 +238,10 @@ export function mergeTargets(saved, auto, onlyAuto = false) {
     // a target locked from the master counts only while the master still has a cycle for it
     // 26-12-2026 (plant, 21-12: "jo naya model master dala, wahi sab jgh use kro"): … and it is the master's cycle of NOW — the
     // value kept with the lock is the master of the day it was locked (RMSA705NNNHMA on Line 4 stayed on the old 20.57 s
-    // while the master says 20 s, so its target was another one when the line's model list did not come). A lock the admin
-    // typed himself (no source) still wins.
-    for (const [id, t] of Object.entries(saved || {})) if (t?.manual && t.source !== 'master') o[id] = t;
+    // while the master says 20 s, so its target was another one when the line's model list did not come).
+    // 01-01-2027 (plant: "Model master jo liya tha wahi std cycle me use ho"): … and the typed lock too only fills in for a model the
+    // master has no cycle for — the Std CT of a model is the Model master's on every page
+    for (const [id, t] of Object.entries(saved || {})) if (t?.manual && t.source !== 'master' && !(Number(o[id]?.cycle) > 0)) o[id] = t;
     return o;
   }
   const out = { ...(saved || {}), ...(auto || {}) };
@@ -248,9 +250,10 @@ export function mergeTargets(saved, auto, onlyAuto = false) {
   return out;
 }
 
-/** Where the target in force of one model comes from: 'manual' | 'auto' | 'saved' | null. */
-export function targetSource(saved, auto, id) {
+/** Where the target in force of one model comes from: 'master' | 'manual' | 'auto' | 'saved' | null. onlyAuto = the line is on Method D. */
+export function targetSource(saved, auto, id, onlyAuto = false) {
   const s = saved?.[id], a = auto?.[id];
+  if (onlyAuto && Number(a?.cycle) > 0) return 'master';   // 01-01-2027: a lock never stands over the Model master
   if (s?.manual) return s.source === 'master' ? 'master' : 'manual';
   if (a) return 'auto';
   return s ? 'saved' : null;

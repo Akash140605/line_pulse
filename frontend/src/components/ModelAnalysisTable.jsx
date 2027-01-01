@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { fmtSeconds } from '../api';
 
 import { ct1 } from '../utils/ct';
-import { masterAnyFor } from '../utils/targetMethods';
+import { stdOf } from '../utils/stdRef';
 // Same working window as the hourly matrix, so a model's breakdown lines up
 // with how the rest of the app reads "the day".
 // working window and lunch come from the line's shift settings (Shift & lunch) through the `shift` prop
@@ -56,7 +56,7 @@ function HourlyBreakdown({ hourly, shift }) {
               {h.quantity > 0 && (
                 <div className="absolute bottom-full mb-1 hidden group-hover:block bg-white border border-slate-200
                                 rounded px-2 py-1 text-fs-13 font-mono text-slate-900 whitespace-nowrap z-10">
-                  {hourRangeLabel(h.hour)} · {h.quantity} units · theory {fmtSeconds(h.theoreticalCycleSeconds)}
+                  {hourRangeLabel(h.hour)} · {h.quantity} units
                 </div>
               )}
             </div>
@@ -67,7 +67,8 @@ function HourlyBreakdown({ hourly, shift }) {
   );
 }
 
-export default function ModelAnalysisTable({ models, lowVolumeModels, minQty, shift }) {
+// 01-01-2027: std = the Model master's Std CT of the line, pe = Plant Efficiency (utils/peCycle peView): the same Actual CT as the tables above it
+export default function ModelAnalysisTable({ models, lowVolumeModels, minQty, shift, std = null, pe = null }) {
   const [expanded, setExpanded] = useState(null);
 
   if (!models) return null;
@@ -89,8 +90,8 @@ export default function ModelAnalysisTable({ models, lowVolumeModels, minQty, sh
               <th className="text-right font-normal px-2.5 py-2.5">Qty</th>
               <th className="text-right font-normal px-2.5 py-2.5">Active hrs</th>
               {/* 15-12-2026 (plant: "bas avg actual aur std model master wali dikhao"): min / max / theoretical taken off */}
-              <th className="text-right font-normal px-2.5 py-2.5 text-sky-600">Avg actual</th>
-              <th className="text-right font-normal px-5 py-2.5 text-slate-700">Std (Model master)</th>
+              <th className="text-right font-normal px-2.5 py-2.5 text-slate-700">Std CT (Model master)</th>
+              <th className="text-right font-normal px-5 py-2.5 text-sky-600" title="As on Plant Efficiency">Actual CT</th>
             </tr>
           </thead>
           <tbody>
@@ -103,8 +104,8 @@ export default function ModelAnalysisTable({ models, lowVolumeModels, minQty, sh
             )}
             {models.map((m, idx) => {
               const isOpen = expanded === m.mmId;
-              const std = Number(masterAnyFor({ model: m.model, modelCode: m.modelCode, company: m.companyTitle })?.r?.cycle ?? masterAnyFor({ model: m.model, modelCode: m.modelCode, company: m.companyTitle })?.cycle) || null;
-              const bottleneck = m.avgActualCycleSeconds && std && m.avgActualCycleSeconds > std;
+              const sc = stdOf(std, m.mmId), act = pe?.actOf ? pe.actOf(m) : null;
+              const bottleneck = act && sc && act > sc;
               return (
                 <React.Fragment key={m.mmId}>
                   <tr
@@ -128,14 +129,14 @@ export default function ModelAnalysisTable({ models, lowVolumeModels, minQty, sh
                             style={{ width: `${(m.quantity / maxQty) * 100}%` }}
                           />
                         </div>
-                        <span>{m.quantity}</span>
+                        <span>{Number(m.quantity || 0).toLocaleString('en-IN')}</span>
                       </div>
                     </td>
                     <td className="px-2.5 py-2.5 text-right font-mono text-slate-600">{m.activeHours}</td>
-                    <td className={`px-2.5 py-2.5 text-right font-mono ${bottleneck ? 'text-red-600' : 'text-sky-600'}`}>
-                      {fmtSeconds(m.avgActualCycleSeconds)}
+                    <td className="px-2.5 py-2.5 text-right font-mono font-bold text-slate-800">{sc > 0 ? `${ct1(sc)}s` : '—'}</td>
+                    <td className={`px-5 py-2.5 text-right font-mono ${bottleneck ? 'text-red-600' : 'text-sky-600'}`} title={act ? `As on Plant Efficiency · average scan gap (stops left out) ${fmtSeconds(m.avgActualCycleSeconds)}` : undefined}>
+                      {pe?.state === 'loading' ? '…' : fmtSeconds(act)}
                     </td>
-                    <td className="px-5 py-2.5 text-right font-mono font-bold text-slate-800">{std > 0 ? `${ct1(std)}s` : '—'}</td>
                   </tr>
                   {isOpen && (
                     <tr>

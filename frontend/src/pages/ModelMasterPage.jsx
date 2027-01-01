@@ -5,7 +5,7 @@ import { api, LINE_IDS } from '../api';
 import { readSheetFile, parseDelimited } from '../utils/sheetRead';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { PageLoader } from '../components/Loader';
-import { loadAutoTargets } from '../hooks/useAutoTargets';
+import useAutoTargets, { loadAutoTargets, isLineD } from '../hooks/useAutoTargets';
 import { setMasterRows, masterFor, masterAnyFor } from '../utils/targetMethods';
 import MasterRevisions from '../components/MasterRevisions';
 
@@ -90,6 +90,7 @@ export default function ModelMasterPage({ readOnly = false }) {
   const [lineF, setLineF] = useState('all');
   const [preview, setPreview] = useState(null); // { raw, map, hasHead, list, allLines, source }
   const [paste, setPaste] = useState(null);     // text of the paste box (null = closed)
+  const auto = useAutoTargets();
   const [apply, setApply] = useState(null);     // result of "Set targets on lines"
   const fileRef = useRef(null);
   const [revs, setRevs] = useState([]);   // 09-12-2026: the revisions of the master
@@ -325,6 +326,7 @@ export default function ModelMasterPage({ readOnly = false }) {
   };
 
   if (!rows) return <PageLoader label="Reading the model master" steps={['Connecting to the server', 'Reading the master', 'Preparing the screen']} />;
+  const allD = LINE_IDS.every((l) => isLineD(auto, l));
   const counts = LINE_IDS.map((l) => [l, rows.filter((r) => (r.lines || []).includes(Number(l))).length]);
 
   return (
@@ -457,7 +459,8 @@ export default function ModelMasterPage({ readOnly = false }) {
           </select>
           {readOnly && <span className="rounded-md bg-slate-100 px-2.5 py-1 text-fs-12 font-semibold text-slate-600">View only</span>}
           {!readOnly && <button type="button" className={btnW} onClick={add}><Plus size={15} />Add model</button>}
-          {!readOnly && <button type="button" className={btnW} disabled={busy || dirty || !rows.length} onClick={checkTargets} title={dirty ? 'Save the master first' : 'Cycle time of the master → locked target on the mapped lines'}><Target size={15} />Set targets on lines</button>}
+          {/* 01-01-2027: every line on the Model master method takes these cycles by itself — nothing to set on a line */}
+          {!readOnly && !allD && <button type="button" className={btnW} disabled={busy || dirty || !rows.length} onClick={checkTargets} title={dirty ? 'Save the master first' : 'Cycle time of the master → locked target on the mapped lines'}><Target size={15} />Set targets on lines</button>}
         </div>
         {!rows.length ? <p className="mt-6 text-center text-fs-14 text-slate-500">The master is empty — import an Excel file, paste cells or add a model.</p> : (
           <div className="mt-3 max-h-[64vh] overflow-auto rounded-lg border border-slate-200">
@@ -539,7 +542,7 @@ export default function ModelMasterPage({ readOnly = false }) {
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button type="button" className={btnB} disabled={busy || !apply.some((a) => a.items.length)} onClick={doTargets}><Target size={15} />Set {apply.reduce((s, a) => s + a.items.length, 0)} targets</button>
-                <span className="text-fs-12 text-slate-500">The target is locked ("Master"): it is used instead of the automatic Method A target until it is changed in the master or on the line.</span>
+                <span className="text-fs-12 text-slate-500">A line on the Model master method (D) takes these cycles by itself — nothing to set. This is only for a line on Method A, B or C: the target is locked there ("Master") until it is changed in the master or on the line.</span>
               </div>
             </>
           )}

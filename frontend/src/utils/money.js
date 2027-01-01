@@ -96,7 +96,7 @@ export function dayLoss({ date, hours, settings, nowMin = null, fallbackCycle = 
   const rsPcs = value != null ? short * value : null;
   const rsTime = hourCost != null ? (lostSec / 3600) * hourCost : null;
   const rsTotal = rsPcs == null && rsTime == null ? null : (rsPcs || 0) + (rsTime || 0);
-  return { ...base, target, pct: target > 0 ? (tActual / target) * 100 : null, short, extra: Math.max(0, tActual - target), lostSec, avgCycle, value, hourCost, rsPcs, rsTime, rsTotal, workSec };
+  return { ...base, target, actualT: tActual, pct: target > 0 ? (tActual / target) * 100 : null, short, extra: Math.max(0, tActual - target), lostSec, avgCycle, value, hourCost, rsPcs, rsTime, rsTotal, workSec };
 }
 
 /** Hour rows of a day with their own shortfall in pieces and ₹ (for the deep dive). */
@@ -183,7 +183,8 @@ export function sumLoss(all) {
   const add = (k) => { const v = list.map((x) => x?.[k]).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
   const planned = list.filter((x) => x?.hasPlan);
   const target = planned.length ? planned.reduce((s, x) => s + x.target, 0) : null;
-  const actualP = planned.reduce((s, x) => s + x.actual, 0);
+  // 01-01-2027: as on the day itself, pieces of models without a cycle time are not compared with the target
+  const actualP = planned.reduce((s, x) => s + (x.actualT ?? x.actual), 0);
   return {
     actual: list.reduce((s, x) => s + (x?.actual || 0), 0), actualPlanned: actualP, target, pct: target > 0 ? (actualP / target) * 100 : null,
     short: add('short'), lostSec: add('lostSec'), rsPcs: add('rsPcs'), rsTime: add('rsTime'), rsTotal: add('rsTotal'),

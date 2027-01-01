@@ -1,11 +1,13 @@
 import { fs } from '../theme';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell, ReferenceLine } from 'recharts';
+import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from 'recharts';
 import { api, getLine, LINES } from '../api';
 import { exportReportXlsx, printReport } from '../utils/stdReport';
 import { Card, Empty } from './UiKit';
 import { windowStd, continuousRuns, runStd } from '../utils/stdCycle';
 import { weightInfo } from '../config/modelWeights';
+import { stdOf } from '../utils/stdRef';
+import { PAL } from '../utils/stats';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { serverNow } from '../utils/serverTime';
 
@@ -38,11 +40,13 @@ const PRINT_CSS = `
 const COLUMNS = [
   ['model', 'Model', 'text'],
   ['kg', 'Weight (kg)', 'num'],
+  ['std', 'Std CT (s)', 'num'],   // 01-01-2027: the Model master; A and B are what the scans measured
   ['n', 'Valid cycles', 'num'],
-  ['aStd', 'Standard A (s)', 'num'],
+  ['aStd', 'Measured A (s)', 'num'],
+  ['aVsStd', 'A vs Std CT (%)', 'num'],
   ['aMed', 'Median A (s)', 'num'],
   ['aSd', 'Std dev A (s)', 'num'],
-  ['bStd', 'Standard B (s)', 'num'],
+  ['bStd', 'Measured B (s)', 'num'],
   ['bRuns', 'Valid runs B', 'num'],
   ['diff', 'B vs A (%)', 'num'],
 ];
@@ -53,7 +57,7 @@ const COLUMNS = [
  * Method B needs one model_runs request per model, so it is computed on demand with a progress indicator.
  * Changing any threshold recalculates both methods instantly.
  */
-export default function StdModelList({ models, start, end, kgMap, settings, onKgChange }) {
+export default function StdModelList({ models, std = null, start, end, kgMap, settings, onKgChange }) {
   const narrow = useMediaQuery('(max-width: 640px)'); // phones: shorter model names on the chart axis
   const { minSec, maxSec, minPieces, maxRework, breakSec } = settings;
   const [control, setControl] = useState(null);
@@ -113,15 +117,16 @@ export default function StdModelList({ models, start, end, kgMap, settings, onKg
     const rr = runsByModel[m.mmId];
     const B = rr ? runStd(continuousRuns(rr, { minPieces, maxRework, breakSec, minGap: minSec, maxGap: maxSec })) : null;
     const bStd = B ? B.clean : null;
-    const w = weightInfo(m, kgMap?.[id]);
+    const w = weightInfo(m, kgMap?.[id]), sc = stdOf(std, id);
     return {
+      std: sc, aVsStd: sc && A.mean ? (A.mean / sc - 1) * 100 : null,
       mmId: m.mmId, model: m.model, code: m.modelCode || '', company: m.companyTitle || '',
       kg: w.kg, kgSrc: w.source, kgItem: w.item,
       n: A.n, aStd: A.mean, aMed: A.median, aSd: A.sd,
       bStd, bRuns: B ? B.validRuns : null, bTotal: B ? B.totalRuns : null,
       diff: A.mean && bStd ? ((bStd - A.mean) / A.mean) * 100 : null,
     };
-  }), [models, daysById, runsByModel, minSec, maxSec, minPieces, maxRework, breakSec, kgMap]);
+  }), [models, std, daysById, runsByModel, minSec, maxSec, minPieces, maxRework, breakSec, kgMap]);
 
   const view = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -140,7 +145,7 @@ export default function StdModelList({ models, start, end, kgMap, settings, onKg
   const hiddenCount = rows.length - rows.filter((r) => r.n > 0 || r.bStd != null).length;
   const chartData = useMemo(() => [...view].filter((r) => r.aStd != null)
     .sort((a, b) => b.aStd - a.aStd).slice(0, CHART_ROWS)
-    .map((r) => ({ name: r.code ? `${r.model} (${r.code})` : r.model, aStd: r1(r.aStd), bStd: r1(r.bStd) })), [view]);
+    .map((r) => ({ name: r.code ? `${r.model} (${r.code})` : r.model, std: r.std, aStd: r1(r.aStd), bStd: r1(r.bStd) })), [view]);
   const overallA = useMemo(() => {
     const vals = view.map((r) => r.aStd).filter((v) => v != null);
     return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
@@ -177,9 +182,9 @@ export default function StdModelList({ models, start, end, kgMap, settings, onKg
   return (
     <div id="std-model-list" className="sc-up">
       <style>{PRINT_CSS}</style>
-      <Card title="All models — standard cycle time"
+      <Card title="All models — Std CT and measured cycle"
         sub={`${view.length} models shown${hiddenCount > 0 ? ` · ${hiddenCount} without valid cycles hidden` : ''} · period ${start || '—'} to ${end || '—'}`}
-        formula="Method A = mean of valid gaps in [min, max] · Method B = mean of gaps in [min, max] with no rework next to them, over valid runs · difference = (B − A) ÷ A × 100"
+        formula="Std CT = the cycle time of the Model master · Measured A = mean of valid gaps in [min, max] · Measured B = mean of gaps in [min, max] with no rework next to them, over valid runs · difference = (B − A) ÷ A × 100"
         right={
           <div className="no-print flex flex-wrap items-center gap-2">
             <button type="button" onClick={computeMethodB} disabled={!models.length || progress?.running}
@@ -205,7 +210,7 @@ export default function StdModelList({ models, start, end, kgMap, settings, onKg
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search model, code or company"
             aria-label="Search models"
             className="h-9 w-72 max-w-full rounded-lg border border-slate-300 px-3 text-fs-13 font-semibold focus:outline-2 focus:outline-blue-600" />
-          <span className="text-fs-13 font-semibold text-slate-600" title="Simple mean of each model's Method A value. Each model has equal weight, regardless of its qty count.">Mean of model Method A values (unweighted): <span className="font-mono font-extrabold text-slate-900">{f1(overallA)} s</span></span>
+          <span className="text-fs-13 font-semibold text-slate-600" title="Simple mean of each model's Measured A. Each model has equal weight, regardless of its qty count.">Mean of the models' Measured A (unweighted): <span className="font-mono font-extrabold text-slate-900">{f1(overallA)} s</span></span>
         </div>
 
         {loading && <div className="py-10 text-center text-fs-14 font-semibold text-slate-600">Loading all models…</div>}
@@ -244,8 +249,10 @@ export default function StdModelList({ models, start, end, kgMap, settings, onKg
                             className="no-print h-7 w-16 rounded-md border border-slate-300 px-1.5 font-mono text-fs-12 font-semibold focus:outline-2 focus:outline-blue-600" />
                         </div>
                       </td>
+                      <td className="px-2 py-1.5 font-mono font-extrabold text-red-600" title={r.std ? 'Cycle time of the Model master' : 'No cycle time in the Model master'}>{f1(r.std)}</td>
                       <td className="px-2 py-1.5">{int(r.n)}</td>
                       <td className="px-2 py-1.5 font-mono font-extrabold text-sky-700">{f1(r.aStd)}</td>
+                      <td className="px-2 py-1.5 font-mono font-semibold">{r.aVsStd == null ? '—' : `${r.aVsStd > 0 ? '+' : ''}${r.aVsStd.toFixed(1)}`}</td>
                       <td className="px-2 py-1.5 font-mono">{f1(r.aMed)}</td>
                       <td className="px-2 py-1.5 font-mono">{f1(r.aSd)}</td>
                       <td className="px-2 py-1.5 font-mono font-extrabold text-blue-700">{f1(r.bStd)}</td>
@@ -260,21 +267,22 @@ export default function StdModelList({ models, start, end, kgMap, settings, onKg
             </div>
 
             <div className="mt-4">
-              <div className="text-fs-14 font-extrabold text-slate-900">Standard cycle by model (top {Math.min(CHART_ROWS, chartData.length)})</div>
-              <div className="text-fs-12 text-slate-600 font-medium mb-2">Bars show Method A; dashed line = average of the shown models. Method B values are in the table and the Excel export.</div>
+              <div className="text-fs-14 font-extrabold text-slate-900">Std CT and measured cycle by model (top {Math.min(CHART_ROWS, chartData.length)})</div>
+              <div className="text-fs-12 text-slate-600 font-medium mb-2">Bars = Measured A (the scans, stops left out), <span style={{ color: PAL.red }}>◆</span> = Std CT of the Model master. Measured B is in the table and the Excel export.</div>
               <div style={{ height: Math.max(220, chartData.length * 26 + 40) }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} layout="vertical" margin={{ top: 8, right: narrow ? 20 : 56, left: narrow ? 0 : 8, bottom: 8 }}>
+                  <ComposedChart data={chartData} layout="vertical" margin={{ top: 8, right: narrow ? 20 : 56, left: narrow ? 0 : 8, bottom: 8 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
                     <XAxis type="number" unit=" s" tick={{ fontSize: fs(11), fill: '#334155' }} />
                     <YAxis type="category" dataKey="name" width={narrow ? 104 : 230} tick={{ fontSize: narrow ? fs(10.5) : fs(11), fill: '#334155' }}
                       tickFormatter={(v) => (narrow && String(v).length > 15 ? `${String(v).slice(0, 14)}…` : v)} />
-                    <Tooltip formatter={(v, n) => [`${ct1(v)} s`, n === 'aStd' ? 'Method A' : 'Method B']} />
-                    {overallA != null && <ReferenceLine x={overallA} stroke="#0F172A" strokeDasharray="6 4" />}
+                    <Tooltip formatter={(v, n) => [`${ct1(v)} s`, n === 'aStd' ? 'Measured A' : 'Std CT (Model master)']} />
                     <Bar dataKey="aStd" name="aStd" radius={[0, 4, 4, 0]} isAnimationActive animationDuration={800}>
-                      {chartData.map((r) => <Cell key={r.name} fill={overallA && r.aStd > overallA * 1.1 ? '#F59E0B' : '#14B8A6'} />)}
+                      {chartData.map((r) => <Cell key={r.name} fill={r.std && r.aStd > r.std ? '#F59E0B' : '#14B8A6'} />)}
                     </Bar>
-                  </BarChart>
+                    <Line dataKey="std" name="std" stroke="none" strokeWidth={0} activeDot={false} isAnimationActive={false}
+                      dot={({ cx, cy, payload }) => (payload?.std > 0 && cx != null && cy != null ? <path key={`s${payload.name}`} d={`M${cx},${cy - 7}L${cx + 7},${cy}L${cx},${cy + 7}L${cx - 7},${cy}Z`} fill={PAL.red} stroke="#fff" strokeWidth={1.5} /> : <g key={`s${payload?.name}`} />)} />
+                  </ComposedChart>
                 </ResponsiveContainer>
               </div>
             </div>

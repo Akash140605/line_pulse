@@ -47,16 +47,14 @@ import OutlierBar from './components/OutlierBar';
 import ErrorBoundary from './components/ErrorBoundary';
 import ExportBar from './components/ExportBar';
 import { exportWorkbook } from './utils/exportExcel';
-import TaktSettings from './components/TaktSettings';
-import useTakt from './hooks/useTakt';
 import useAnalytics from './hooks/useAnalytics';
 import AuthGate, { UserMenu, useAuth } from './components/AuthGate';
 import { useActivityPage, useActivityLogout } from './utils/activityTrack';
 import { aiContext } from './utils/ai';
-import { peAct } from './utils/peCycle';
-import { computeAnalysis } from './utils/analysis';
+import { peView } from './utils/peCycle';
+import { stdRef } from './utils/stdRef';
+import { computeAnalysis, DEFAULT_SETTINGS } from './utils/analysis';
 import LiveLine from './components/LiveLine';
-import useLossData from './hooks/useLossData';
 import useLineSettings from './hooks/useLineSettings';
 import useLosses from './hooks/useLosses';
 import useRunningModel from './hooks/useRunningModel';
@@ -186,6 +184,8 @@ const FactorDashboardPage = lazy(() => import('./pages/FactorDashboardPage'));  
 const PAGE_FALLBACK = <PageLoader label="Opening the page" />;
 
 const ANALYTICS_PAGES = ['distribution', 'pareto', 'models', 'trends'];
+// one-line pages that show the target, Std CT and Actual CT of Plant Efficiency (read only while one of them is open)
+const PE_PAGES = new Set(['analysis', 'ai', 'distribution', 'pareto', 'models', 'trends']);
 // OLE pages keep their own period (and line tabs), so the scan filters (company, model, outliers) are not shown above them
 /** 25-11-2026: on a phone a filter card folds behind one line (tap to open); on a wider screen it is always open */
 function PhoneFold({ summary, lead = null, children }) {
@@ -217,7 +217,7 @@ const fmtTime = (v) => {
 const todayStr = () => serverToday();   // DB server ka din (is PC ki ghadi galat ho sakti hai)
 
 /* ───────────── Main view: all four lines together ───────────── */
-// pages that work for all lines together; the others (hourly, takt, spread …) need one line, so Main does not list them
+// pages that work for all lines together; the others (hourly, Actual vs Std CT, spread …) need one line, so Main does not list them
 const MAIN_PAGE_IDS = ['dept', 'ccm', 'capadash', 'bddash', 'bdlive', 'bdpeople', 'bdrevs', 'bdmodel', 'bdrules', 'bdmis', 'bdentry', 'budget', 'abspage', 'otpage', 'mphub', 'mpkpi', 'mpstation', 'labourcost', 'skillmx', 'fpaaudit', 'capamonth', 'kpiall', 'ctmodel', 'appleads', 'worklog', 'adminnotes', 'maint', 'mntent', 'mntbd', 'mntrep', 'mntpm', 'mntsp', 'mntms', 'mesroad', 'versions', 'scanst', 'trsup', 'mntsys', 'escdash', 'escsetup', 'mpwsys', 'station', 'trace', 'trlive', 'trsetup', 'live', 'live2', 'firsthour', 'kpiprod', 'kpiline', 'kpiqual', 'kpitest', 'kpiman', 'kpimnt', 'kpisap', 'kpisetup', 'capaday', 'asmplan', 'tunnel', 'ipmap', 'livemaster', 'mntsap', 'hvir', 'idleday', 'perfday', 'capatrack', 'capaverify', 'capa', 'universe', 'qdash', 'adash', 'pdash', 'lossrs', 'mpdiff', 'uphcov', 'schedadh', 'custprod', 'serials', 'repcmp', 'methodplan', 'rwkdash', 'rcadash', 'kpidash', 'lqentry', 'kpientry', 'overview', 'dash', 'oleview', 'oleformula', 'olea', 'olep', 'oleq', 'olecal', 'olemonth', 'entrydash', 'oledrill', 'master', 'reports', 'ole', 'daily', 'oleentry', 'qentry', 'qverify', 'rca', 'lossan', 'rejan', 'rwkan', 'quality', 'linetargets', 'targetcheck', 'ai', 'targets', 'models', 'explorer', 'control', 'hourly', 'formulas', 'setup'];
 // one-line pages the admin also opens from Main: the line's own page with Line 1–4 buttons above it (like management)
 const MAIN_LINE_PAGES = ['hourly'];
@@ -242,7 +242,6 @@ function MainView({ line, onLineChange, ui }) {
   const kpiFrame = useKpiFrame(page);   // 15-12-2026: a KPI opened from the KPI page, its KPIs on the left
   useOpenPageEvent(setPage, apages.map((p) => p.id));
   useActivityPage(page, apages.find((p) => p.id === page)?.label || page, 'all');   // activity log: the page this login opened
-  const [takt] = useTakt();
   const today = useMemo(todayStr, []);
   const [tv, setTv] = useState(tvFromUrl);
   // Hourly analysis from Main: the api layer must know the line before the line page mounts, and 'all' again after it
@@ -276,7 +275,7 @@ function MainView({ line, onLineChange, ui }) {
             <ErrorBoundary key="control">
               <Suspense fallback={<div className="bg-white border border-slate-200 rounded-xl shadow-sm py-16 text-center text-fs-14 font-semibold text-slate-600">Loading page…</div>}>
                 {/* Main has no FilterBar, so the page keeps its own period / line / model controls (no range, company or model props). */}
-                <ControlChartsPage line="all" companies={[]} latestDate={today} takt={takt} stds={{}} />
+                <ControlChartsPage line="all" companies={[]} latestDate={today} />
               </Suspense>
             </ErrorBoundary>
           )}
@@ -508,14 +507,11 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
   const d = useDashboard({ idle });
   const [cycleMode, setCycleMode] = useState('actual');
   const [expanded, setExpanded] = useState(null);
-  const [takt, saveTakt] = useTakt();
-  const [showTakt, setShowTakt] = useState(false);
   const [tv, setTv] = useState(tvFromUrl);
   const openTv = () => { if (!d.live) d.toggleLive(); setTv(true); };
   const an = useAnalytics({
     range: d.range, filters: d.filters, enabled: ANALYTICS_PAGES.includes(page), refreshKey: d.refreshKey, pollMs: d.liveActive ? 60000 : 0,
   });
-  const loss = useLossData();
   // shared on the server for every screen: shift + lunch window, model targets, loss register
   const lsMaster = useLineSettings(String(line));
   // the morning entry of the focus day (supervisor: start, lunch, tea breaks, close) replaces the shift master for that day
@@ -553,7 +549,6 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
     };
   }, [lsMaster, d.models, line]);
   const [editor, setEditor] = useState(null);   // { tab, focus }
-  const taktS = useMemo(() => ({ ...takt, shift: ls.shift }), [takt, ls.shift]);
   // scans inside the lunch window, per day and hour: the hourly matrix shows lunch as its own row
   const [lunchCounts, setLunchCounts] = useState(null);
   const lunchDone = React.useRef('');
@@ -570,41 +565,42 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
       .catch(() => { if (alive) setLunchCounts(null); lunchDone.current = ''; });
     return () => { alive = false; if (!got) lunchDone.current = ''; };
   }, [d.range?.start, d.range?.end, ls.shift?.lunchStart, ls.shift?.lunchEnd, d.filters?.companyId, d.filters?.mmId, d.refreshKey, idle]); // eslint-disable-line react-hooks/exhaustive-deps
-  // target cycle of a model (server) wins over the older per-browser standard cycle
-  const stds = useMemo(() => {
-    const o = { ...loss.stds };
-    for (const [k, v] of Object.entries(ls.targets || {})) if (v?.cycle > 0) o[k] = v.cycle;
-    return o;
-  }, [loss.stds, ls.targets]);
-  const setTargetCycle = (mmId, sec) => {
-    const m = d.models.find((x) => String(x.mmId) === String(mmId));
-    return ls.saveTarget({ mmId: Number(mmId), cycle: Number(sec) > 0 ? Number(sec) : null, model: m?.model || '', company: m?.companyTitle || '' }).catch(() => loss.setStd(mmId, sec));
-  };
+  // 01-01-2027 (plant: "Model master jo hamne liya tha wahi use ho std cycle me"): ONE standard on every one-line page — the Std CT of the
+  // Model master (the targets in force of the line; utils/stdRef). The takt / standard typed in each browser is gone.
+  const stdKey = JSON.stringify(Object.entries(ls.targets || {}).map(([k, v]) => [k, v?.cycle || 0]));
+  const stdAll = useMemo(() => stdRef(ls.targets, [...(d.modelData?.models || []), ...(d.modelData?.lowVolumeModels || [])]), [stdKey, d.modelData]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stds = stdAll.models;
   const pick = (id) => d.changeModel(id);
   const doExport = () => exportWorkbook({
-    range: d.range, focusDate: d.focusDate, filters: d.filters, settings: takt, summary: d.summary, daily: d.daily, modelData: d.modelData, analytics: an.data,
+    range: d.range, focusDate: d.focusDate, filters: d.filters, settings: { std: stdAll, shift: ls.shift, pe: peV }, summary: d.summary, daily: d.daily, modelData: d.modelData, analytics: an.data,
     companyName: d.companies.find((c) => c.CompanyId === d.companyId)?.CompanyTitle, modelName: d.models.find((m) => m.mmId === d.mmId)?.model,
   });
   // 26-12-2026 (plant: "cycle time sab jagah same ho — Plant Efficiency wala"): the one-line pages that name a model's cycle
-  // (Cycle time vs takt, Dixon AI) show the cycle of Plant Efficiency for this line and period — read only on those pages
-  // (PeCycleSource below). Until it has come the cycle is left open (—), never the scans' own mean first and another number after.
-  const peOn = (page === 'analysis' || page === 'ai') && !!d.range?.start && !!d.range?.end;
-  const [peFind, setPeFind] = useState(null);
+  // show the cycle of Plant Efficiency for this line and period — read only on those pages (PeCycleSource below). Until it has
+  // come the cycle is left open ('…'), never the scans' own mean first and another number after.
+  // 01-01-2027: + the target, Std CT and Actual CT of the day and of the period (utils/peCycle peView), of the company / model filtered
+  const peOn = PE_PAGES.has(page) && !!d.range?.start && !!d.range?.end;
+  const [peRead, setPeRead] = useState(null);
+  const peOnly = useMemo(() => (d.companyId || d.mmId ? new Set([...(d.modelData?.models || []), ...(d.modelData?.lowVolumeModels || [])].map((m) => String(m.mmId))) : null), [d.companyId, d.mmId, d.modelData]);
+  const peV = useMemo(() => peView(peOn ? peRead : null, String(line), peOnly), [peOn, peRead, line, peOnly]);
+  // the line's Std CT: as on Plant Efficiency; when the line could not be read, the master's cycles weighted by qty
+  const std = useMemo(() => ({ ...stdAll, line: peV.total ? peV.total.std : peV.state === 'error' ? stdAll.line : null }), [stdAll, peV]);
   const peModels = useMemo(() => {
     const list = d.modelData?.models;
     if (!peOn || !list) return list;
-    return list.map((m) => ({ ...m, peCycle: peFind ? peAct(peFind(String(line), m.model, m.mmId)) : null }));
-  }, [peOn, peFind, d.modelData, line]);
+    return list.map((m) => ({ ...m, peCycle: peV.actOf ? peV.actOf(m) : null }));
+  }, [peOn, peV, d.modelData]);
+  const stdS = useMemo(() => ({ ...DEFAULT_SETTINGS, stdSec: stdAll.line, models: stds, shift: ls.shift }), [stdAll, stds, ls.shift]);
   const analysis = useMemo(
-    () => computeAnalysis({ summary: d.summary, models: peModels, rejection: d.rejection, settings: taktS, focusDate: d.focusDate }),
+    () => computeAnalysis({ summary: d.summary, models: peModels, rejection: d.rejection, settings: stdS, focusDate: d.focusDate, pe: peV.days[d.focusDate] || null }),
     // lastUpdated re-evaluates 'now' (live position) on every refresh
-    [d.summary, peModels, d.rejection, taktS, d.focusDate, d.lastUpdated]
+    [d.summary, peModels, d.rejection, stdS, d.focusDate, d.lastUpdated, peV]
   );
 
   const lossCalc = useMemo(
-    () => buildHourLoss({ summary: d.summary, models: d.modelData?.models, low: d.modelData?.lowVolumeModels, stds, settings: taktS, focusDate: d.focusDate }),
+    () => buildHourLoss({ summary: d.summary, models: d.modelData?.models, low: d.modelData?.lowVolumeModels, stds, settings: stdS, focusDate: d.focusDate }),
     // lastUpdated keeps the running hour's elapsed time fresh in live mode
-    [d.summary, d.modelData, stds, taktS, d.focusDate, d.lastUpdated]
+    [d.summary, d.modelData, stds, stdS, d.focusDate, d.lastUpdated]
   );
   const rangeEntries = reg.entries;
   const dayEntries = useMemo(() => reg.entries.filter((e) => e.date === d.focusDate), [reg.entries, d.focusDate]);
@@ -717,7 +713,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
         targets={ls.targets} models={d.modelData?.models} targetsOn={hourTargetsOn} shiftOn={hourShiftOn} lastScan={liveRun?.lastScan || null} lastScanByDay={d.lastScanByDay} />
     ),
     models: (
-      <ModelAnalysisTable models={d.modelData?.models} lowVolumeModels={d.modelData?.lowVolumeModels} minQty={d.minQty} shift={ls.shift} />
+      <ModelAnalysisTable models={d.modelData?.models} lowVolumeModels={d.modelData?.lowVolumeModels} minQty={d.minQty} shift={ls.shift} std={std} pe={peV} />
     ),
   };
 
@@ -978,10 +974,10 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               )}
 
 
-              {peOn && <Suspense fallback={null}><PeCycleSource key={`${line}|${d.range.start}|${d.range.end}`} start={d.range.start} end={d.range.end} line={String(line)} onFind={(f) => setPeFind(() => f)} /></Suspense>}
+              {peOn && <Suspense fallback={null}><PeCycleSource key={`${line}|${d.range.start}|${d.range.end}`} start={d.range.start} end={d.range.end} line={String(line)} onRead={setPeRead} /></Suspense>}
               {page === 'analysis' && (
                 <div className="col-span-12">
-                  <AnalysisView analysis={analysis} focusDate={d.focusDate} busy={d.dayLoading} onOpenSettings={readOnly ? null : () => setShowTakt(true)} />
+                  <AnalysisView analysis={analysis} focusDate={d.focusDate} busy={d.dayLoading} reading={peV.state === 'loading'} />
                 </div>
               )}
 
@@ -1001,16 +997,14 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {/* Hour-by-hour report: only the hourly matrix, the whole page (no hourly chart, no loss register here) */}
               {page === 'hourly' && shell('matrix', 'col-span-12', { busy: d.rangeLoading })}
               {page === 'rejection' && shell('rejection', 'col-span-12', { scroll: true, busy: d.dayLoading })}
-              {page === 'distribution' && <div className="col-span-12"><DistributionPage a={an.data} takt={takt} loading={an.loading} error={an.error} /></div>}
-              {page === 'pareto' && <div className="col-span-12"><ParetoPage a={an.data} takt={takt} loading={an.loading} error={an.error} onPickModel={pick} /></div>}
-              {page === 'trends' && <div className="col-span-12"><TrendsPage a={an.data} summary={d.summary} takt={takt} focusDate={d.focusDate} loading={an.loading} error={an.error} /></div>}
+              {page === 'distribution' && <div className="col-span-12"><DistributionPage a={an.data} std={std} loading={an.loading} error={an.error} /></div>}
+              {page === 'pareto' && <div className="col-span-12"><ParetoPage a={an.data} pe={peV} loading={an.loading} error={an.error} onPickModel={pick} /></div>}
+              {page === 'trends' && <div className="col-span-12"><TrendsPage a={an.data} summary={d.summary} pe={peV} focusDate={d.focusDate} loading={an.loading} error={an.error} /></div>}
               {page === 'control' && (
                 <div className="col-span-12">
                   {/* Period, company and model come from the FilterBar above, so the page shows no duplicate filters. */}
                   <ControlChartsPage
-                    line={line} companies={d.companies} latestDate={d.latestDate} takt={takt}
-                    stds={stds} onSetStd={readOnly ? null : setTargetCycle}
-                    targets={ls.targets}
+                    line={line} companies={d.companies} latestDate={d.latestDate} stds={stds}
                     range={d.range} company={d.companyId} model={d.mmId} onModelChange={d.changeModel}
                   />
                 </div>
@@ -1018,10 +1012,10 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               {page === 'stdcycle' && (
                 <div className="col-span-12">
                   {/* Own period buttons (2 months default). Model follows the FilterBar model when one is picked. */}
-                  <StdCyclePage latestDate={d.latestDate} models={d.models} mmId={d.mmId} companyId={d.companyId} />
+                  <StdCyclePage latestDate={d.latestDate} models={d.models} std={stdAll} mmId={d.mmId} companyId={d.companyId} />
                 </div>
               )}
-              {page === 'formulas' && <div className="col-span-12"><FormulasPage takt={takt} outlier={d.outlier} minQty={d.minQty} line={String(line)} /></div>}
+              {page === 'formulas' && <div className="col-span-12"><FormulasPage std={stdAll} shift={ls.shift} outlier={d.outlier} minQty={d.minQty} line={String(line)} /></div>}
               {page === 'explorer' && (
                 <div className="col-span-12">
                   {/* period from the filter bar; companies, lines, classes … are chosen on the page (several at once) */}
@@ -1030,7 +1024,7 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
               )}
               {page === 'models' && (
                 <div className="col-span-12">
-                  <ModelsPage a={an.data} takt={takt} loading={an.loading} error={an.error} onPickModel={pick} meta={d.models}
+                  <ModelsPage a={an.data} std={std} pe={peV} loading={an.loading} error={an.error} onPickModel={pick} meta={d.models}
                     line={String(line)} range={d.range} companyId={d.companyId} targets={ls.targets}>
                     {shell('models', '', { busy: d.modelLoading ?? d.rangeLoading })}
                   </ModelsPage>
@@ -1053,8 +1047,6 @@ function Dashboard({ line, onLineChange, embedded = false, pageProp = null, read
           <TargetsEditor line={line} tab={editor.tab} focus={editor.focus} models={d.models} avgCycle={avgCycleById} todayIds={todayIds}
             settings={lsMaster} onClose={() => setEditor(null)} />
         )}
-        {showTakt && <TaktSettings settings={takt} models={d.modelData?.models} onSave={saveTakt} onClose={() => setShowTakt(false)}
-          shift={lsMaster.shift} onOpenShift={() => { setShowTakt(false); setEditor({ tab: 'shift' }); }} onOpenTargets={() => { setShowTakt(false); setEditor({ tab: 'targets' }); }} />}
 
         <HourDrawer detail={d.hourDetail} loading={d.hourLoading} onClose={d.closeDrawer} shift={ls.shift} />
         {!readOnly && !embedded && !tvOnly && <MissingCycleWatch />}
@@ -1121,7 +1113,6 @@ function ManagementView() {
   if (getLine() !== wantLine) setLine(wantLine);
   const setPage = (p) => { setLine(LINE_PAGE_IDS.has(p) ? mline : 'all'); setPageS(p); };
   useOpenPageEvent(setPage, pages.map((p) => p.id));
-  const [takt] = useTakt();
   const changeLine = (l) => { setLine(l); setMline(l); };
   const today = useMemo(todayStr, []);
   // one title per screen, in the header: the page and the lines of this login (the page itself has no second title)
@@ -1155,7 +1146,7 @@ function ManagementView() {
               {page === 'summary' && <MainOverview latestDate={today} simple />}
               {page === 'targets' && <TargetMethodsPage latestDate={today} />}
               {page === 'losses' && <LossRecordPage latestDate={today} />}
-              {page === 'control' && <ControlChartsPage line="all" companies={[]} latestDate={today} takt={takt} stds={{}} />}
+              {page === 'control' && <ControlChartsPage line="all" companies={[]} latestDate={today} />}
               {page === 'ai' && <DixonAiLines />}
               {page === 'explorer' && <ModelExplorerPage line="all" latestDate={today} />}
               {page === 'targetcheck' && <TargetCheckPage />}

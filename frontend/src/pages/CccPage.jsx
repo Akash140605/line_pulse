@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, RefreshCw, Pencil, Check, AlertTriangle, Copy } from 'lucide-react';
 import { api } from '../api';
+import { useAuth } from '../components/AuthGate';
 import { ConfirmPopup } from '../components/Popup';
 import CccSheet, { NAVY, btn } from '../components/ccc/CccSheet';
 import CccOptions from '../components/ccc/CccOptions';
@@ -41,6 +42,7 @@ function Rates({ sheet, live, op, refresh, busy }) {
 }
 
 export default function CccPage() {
+  const me = useAuth() || {}; const canCcm = me.role === 'admin' || (me.pages || []).includes('ccm');   // a login with CCC alone is not offered the parts of CCM
   const [list, setList] = useState(null); const [sheet, setSheet] = useState(null); const [live, setLive] = useState(null); const [models, setModels] = useState([]);
   const [tab, setTab0] = useState('half'); const [sel, setSel] = useState({ o: '', c: '' }); const [hOpt, setHOpt] = useState(''); const [pop, setPop] = useState(''); const [ask, setAsk] = useState(null); const [msg, setMsg] = useState(null); const [st, setSt] = useState({ k: 'ok', at: '' }); const [fxBusy, setFxBusy] = useState(false); const [ren, setRen] = useState(null); const [load, setLoad] = useState(true);
   const q = useRef([]), busy = useRef(false), timer = useRef(null), id = useRef(''), one = useRef(false), alive = useRef(true), flushRef = useRef(null);
@@ -99,8 +101,8 @@ export default function CccPage() {
       {load && !S ? <div className="p-4 text-fs-14 text-slate-600">Reading …</div> : show === 'saved' ? <CccList list={list} live={live} cur={S?.id || ''} onOpen={(x) => open(x, () => setTab0('half'))} onCopy={copy} onDel={del} onNew={() => setPop('new')} />
         : show === 'all' ? <CccOptions sheet={S} open={(o, c) => { choose('o', o); choose('c', c); setTab('half'); }} />
           : show === 'log' ? <CccHistory sheet={S} opt={hOpt} setOpt={setHOpt} today={serverToday()} />
-            : <CccSheet key={S.id} sheet={S} op={op} aId={a.o} bId={b.o} setA={(v) => choose('o', v)} setB={(v) => choose('c', v)} models={models} newId={newId} openCcm={() => setPop('ccm')} flash={flash} goLog={(o) => { setHOpt(o); setTab('log'); }} excel={() => downloadXlsx(buildXlsx(cccBook(S, a, b)), `CCC ${S.name.replace(/[^\w .-]+/g, ' ').replace(/ +/g, ' ').trim()}.xlsx`)} />}
-      {pop === 'new' && <CccNew models={models} newId={newId} onClose={() => setPop('')} onMake={make} />}
-      {pop === 'ccm' && S && <CccFromCcm have={S.items} newId={newId} onClose={() => setPop('')} onTake={(L) => op({ t: 'items', o: a.o, oc: b.o, items: L })} />}
+            : <CccSheet key={S.id} sheet={S} op={op} aId={a.o} bId={b.o} setA={(v) => choose('o', v)} setB={(v) => choose('c', v)} models={models} newId={newId} openCcm={canCcm ? () => setPop('ccm') : null} flash={flash} goLog={(o) => { setHOpt(o); setTab('log'); }} excel={() => downloadXlsx(buildXlsx(cccBook(S, a, b)), `CCC ${S.name.replace(/[^\w .-]+/g, ' ').replace(/ +/g, ' ').trim()}.xlsx`)} />}
+      {pop === 'new' && <CccNew models={models} canCcm={canCcm} newId={newId} onClose={() => setPop('')} onMake={make} />}
+      {pop === 'ccm' && canCcm && S && <CccFromCcm have={S.items} newId={newId} onClose={() => setPop('')} onTake={(L) => op({ t: 'items', o: a.o, oc: b.o, items: L })} />}
     </div>);
 }

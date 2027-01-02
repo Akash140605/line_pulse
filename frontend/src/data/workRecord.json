@@ -6548,5 +6548,22 @@
     "t": "When the server has no internet the live rate is tried again after 5 minutes, so the page no longer waits for it on every opening"
    }
   ]
+ },
+ {
+  "id": "r729",
+  "at": "2027-01-02 10:35",
+  "rel": "r729",
+  "items": [
+   {
+    "k": "new",
+    "a": "User management",
+    "t": "A ready-made login “CCC only (customer cost)”: it opens straight on the customer cost comparison and has nothing else. “CCM only (costing)” is its own login again"
+   },
+   {
+    "k": "change",
+    "a": "CCC · Customer cost",
+    "t": "A login without CCM is not offered the parts of CCM (the button and the third way to begin are hidden)"
+   }
+  ]
  }
 ]

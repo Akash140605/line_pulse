@@ -207,6 +207,10 @@ function ccc_apply(array $s, array $ops, string $who, string $now): array
             if (!$told) ccc_log($s, ['k' => 'item+', 'n' => $text], $who, $now);
         } elseif ($t === 'item') {
             $k = $it((string)($op['i'] ?? '')); if ($k < 0) $bad('This item is not in the comparison any more: open it again');
+            if (array_key_exists('g', $op)) {   // 02-01-2027 (plant: "isme category add kar do"): the category of an item; '' takes it off
+                $g = ccc_t($op['g'], 40); $a = (string)($s['items'][$k]['g'] ?? ''); if ($a !== $g) { if ($g === '') unset($s['items'][$k]['g']); else $s['items'][$k]['g'] = $g; ccc_log($s, ['k' => 'item', 'i' => $s['items'][$k]['i'], 'n' => $s['items'][$k]['n'], 'f' => 'g', 'a' => $a, 'b' => $g], $who, $now); }
+                if (!isset($op['n'])) continue;
+            }
             $n = ccc_t($op['n'] ?? '', 100); if ($n === '') $bad('An item needs a name'); $a = $s['items'][$k]['n']; if ($a === $n) continue;
             $s['items'][$k]['n'] = $n; ccc_log($s, ['k' => 'item', 'i' => $s['items'][$k]['i'], 'n' => $n, 'a' => $a, 'b' => $n], $who, $now);
         } elseif ($t === 'pars') {   // the parameters of an item (name, unit, spec)

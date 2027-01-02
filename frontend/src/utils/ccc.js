@@ -12,6 +12,8 @@ export const SIGN = { INR: '₹', USD: '$', CNY: '¥' };
 export const VAR = { price: 'Price', qty: 'Quantity', duty: 'Duty / freight %', cur: 'Currency of the part', fx: 'Currency rate' };   // what counts as variance
 /** the cost heads a new comparison starts with */
 export const HEADS = [...GROUPS.filter((g) => g !== 'Other'), 'Labour', 'Overhead', 'Freight'];
+/** the categories to choose from: the usual ones, then those this comparison has of its own (02-01-2027, plant: "isme category add kar do") */
+export const catsOf = (sheet) => { const own = [...new Set((sheet?.items || []).map((x) => x.g).filter(Boolean))], L = [...HEADS, 'Other']; return [...L, ...own.filter((x) => !L.includes(x)).sort()]; };
 
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 export const priced = (c) => c?.p != null;
@@ -67,7 +69,7 @@ export function applyOps(sheet, ops) {
       if (Object.keys(c).length) o.cells[op.i] = c; else delete o.cells[op.i];
     } else if (op.t === 'items') {
       for (const r of op.items || []) { if (!r.n || s.items.some((x) => x.i === r.i)) continue; s.items.push({ i: r.i, n: r.n, ...(r.g ? { g: r.g } : {}), ...(r.ps?.length ? { ps: r.ps } : {}) }); for (const [id, f] of [[op.o, 'o'], [op.oc, 'c']]) { const o = opt(id); if (o && r[f] && Object.keys(r[f]).length) o.cells[r.i] = r[f]; } }
-    } else if (op.t === 'item') s.items = s.items.map((x) => (x.i === op.i ? { ...x, n: op.n } : x));
+    } else if (op.t === 'item') s.items = s.items.map((x) => { if (x.i !== op.i) return x; const y = { ...x, ...(op.n ? { n: op.n } : {}) }; if ('g' in op) { const g = txt(op.g).slice(0, 40); if (g) y.g = g; else delete y.g; } return y; });
     else if (op.t === 'pars') s.items = s.items.map((x) => { if (x.i !== op.i) return x; const ps = (x.ps || []).map((p) => ({ ...p })); for (const r of op.set || []) { let p = ps.find((y) => y.k === r.k); if (!p) { if (!txt(r.n)) continue; p = { k: r.k, n: r.n }; ps.push(p); } else if (txt(r.n)) p.n = r.n; for (const f of ['u', 's']) if (f in r) { if (txt(r[f])) p[f] = r[f]; else delete p[f]; } } return ps.length ? { ...x, ps } : x; });
     else if (op.t === 'pardel') { s.items = s.items.map((x) => { if (x.i !== op.i) return x; const { ps, ...y } = x; const L = (ps || []).filter((p) => p.k !== op.k); return L.length ? { ...y, ps: L } : y; }); for (const o of s.opts) { const c = o.cells[op.i]; if (!c?.r || !(op.k in c.r)) continue; const r = { ...c.r }; delete r[op.k]; const z = { ...c, r }; if (!Object.keys(r).length) delete z.r; if (Object.keys(z).length) o.cells[op.i] = z; else delete o.cells[op.i]; } }
     else if (op.t === 'itemdel') { s.items = s.items.filter((x) => x.i !== op.i); for (const o of s.opts) delete o.cells[op.i]; }
@@ -141,6 +143,17 @@ export function opsOf(o, i, f, text) {
   const v = numIn(text); return Number.isNaN(v) ? [] : [{ t: 'cell', o, i, f, v: v ?? '' }];
 }
 
+/**
+ * rows copied in Excel → new items. With a header row the columns are found by their names (Category, Item, Spec, Qty, Price, Currency,
+ * Duty %), in any order; without one they are item, spec, qty, price, currency, duty %. g = the category for the rows that bring none
+ */
+export function itemsIn(G, newId, g = '') {
+  const of = (h) => { const s = txt(h).toLowerCase(); return /^(category|group|commodity|type)\b/.test(s) ? 'g' : /^(item|part|component|description|name|material)\b/.test(s) ? 'n' : /^spec/.test(s) ? 'sp' : /^(qty|quantity|qpa)\b/.test(s) ? 'q' : /^(price|rate|unit price|cost)\b/.test(s) ? 'p' : /^(currency|cur)\b/.test(s) ? 'c' : /^(duty|freight)\b/.test(s) ? 'x' : ''; };
+  const H = (G[0] || []).map(of), head = H.includes('n') && H.filter(Boolean).length > 1; const C = head ? H : ['n', ...COLS];
+  const at = (r, f) => { const k = C.indexOf(f); return k < 0 ? '' : txt(r[k]); };
+  return (head ? G.slice(1) : G).filter((r) => at(r, 'n')).slice(0, 400).map((r) => { const c = {}; for (const f of COLS) if (at(r, f)) for (const z of opsOf('', '', f, at(r, f))) { c[z.f] = z.v; if (z.c) c.c = z.c; } if (c.c === 'INR') delete c.c; if (!c.p && c.p !== 0) delete c.p; const k = (at(r, 'g') || g).slice(0, 40); return { i: newId('i'), n: at(r, 'n').slice(0, 100), ...(k ? { g: k } : {}), o: c }; });
+}
+
 /** the parts of CCM as items: spec, quantity and the cost that is written there (ours), and what is known of the competitor's part */
 export function fromCcm(doc, groups, newId) {
   const R = ratesNow(doc), by = Object.fromEntries((doc.parts || []).map((p) => [p.id, p])), mat = Object.fromEntries((doc.mats || []).map((m) => [m.id, m.name]));
@@ -170,6 +183,7 @@ export function sayOf(e) {
   if (e.k === 'cell' && e.f === 'r') return { what: e.n, f: `Spec · ${e.pn}`, a: [q(e.a), e.a && e.u].filter(Boolean).join(' '), b: [q(e.b), e.b && e.u].filter(Boolean).join(' ') };
   if (e.k === 'cell') return { what: e.n, f: F[e.f] || '', a: e.f === 'p' ? pr(e.a, e.ca) : e.f === 'c' ? SIGN[e.a] || q(e.a) : e.f === 'x' ? `${q(e.a ?? 0)}%` : q(e.a ?? (e.f === 'q' ? 1 : null)), b: e.f === 'p' ? pr(e.b, e.cb) : e.f === 'c' ? SIGN[e.b] || q(e.b) : e.f === 'x' ? `${q(e.b ?? 0)}%` : q(e.b ?? (e.f === 'q' ? 1 : null)) };
   if (e.k === 'fx') { const c = ['USD', 'CNY'].filter((k) => Math.abs(n(e.a?.[k]) - n(e.b?.[k])) >= 0.00005); const t = (r) => c.map((k) => `${SIGN[k]}1 = ₹ ${n(r?.[k]).toFixed(2)}`).join(', '); return { what: 'Whole option', f: 'Currency rate', a: t(e.a), b: t(e.b) }; }
+  if (e.k === 'item' && e.f === 'g') return { what: e.n, f: 'Category', a: q(e.a || null), b: q(e.b || null) };
   if (e.k === 'head') return { what: 'Comparison', f: { new: 'Started', copy: 'Copied from', name: 'Name', fx: 'Rate' }[e.f] || '', a: q(e.a), b: q(e.b) };
   return { what: e.n || (e.k.startsWith('opt') ? 'Option' : ''), f: { 'item+': 'Item added', 'item-': 'Item removed', item: 'Item renamed', 'opt+': 'Option added', 'opt-': 'Option removed', opt: 'Model / name' }[e.k] || e.k, a: q(e.a), b: q(e.b) };
 }
@@ -181,7 +195,7 @@ export function cccBook(sheet, a, b) {
   const side = (c, v, it) => [t(specOf(c, it)), num(priced(c) || c.q != null ? c.q ?? 1 : null), num(c.p ?? null), t(priced(c) ? c.c || 'INR' : ''), num(c.x ?? null), num(v)];
   const pair = { name: 'Comparison', freezeRow: 5, headerRow: 5, cols: [34, 18, 26, 8, 11, 10, 9, 13, 26, 8, 11, 10, 9, 13, 13, 11].map((width) => ({ width })), rows: [
     [{ v: sheet.name, s: 'title' }], [{ v: `${A}  vs  ${B}`, s: 'subtitle' }], [{ v: `$1 = ₹ ${n(fx.USD).toFixed(4)} · ¥1 = ₹ ${n(fx.CNY).toFixed(4)} (${sheet.fxLive ? 'live rate' : 'fixed rate'})`, s: 'note' }], [],
-    H(['Item', 'Group', `${A}: spec`, 'Qty', 'Price', 'Currency', 'Duty %', 'Cost ₹', `${B}: spec`, 'Qty', 'Price', 'Currency', 'Duty %', 'Cost ₹', 'Difference ₹', 'Difference %']),
+    H(['Item', 'Category', `${A}: spec`, 'Qty', 'Price', 'Currency', 'Duty %', 'Cost ₹', `${B}: spec`, 'Qty', 'Price', 'Currency', 'Duty %', 'Cost ₹', 'Difference ₹', 'Difference %']),
     ...P.rows.map((r) => [t(r.n, 'textBold'), t(r.g), ...side(r.x, r.ov, r), ...side(r.y, r.cv, r), num(r.d), r.pct == null ? t('') : { v: Math.round(r.pct * 1000) / 10, s: 'signed1' }]),
     [t('Total', 'totalLabel'), ...Array(6).fill(t('', 'totalLabel')), { v: Math.round(P.T.o * 100) / 100, s: 'totalValue' }, ...Array(5).fill(t('', 'totalLabel')), { v: Math.round(P.T.c * 100) / 100, s: 'totalValue' }, P.T.d == null ? t('', 'totalLabel') : { v: Math.round(P.T.d * 100) / 100, s: 'totalValue' }, P.T.pct == null ? t('', 'totalLabel') : { v: Math.round(P.T.pct * 1000) / 10, s: 'totalValue' }],
     ...(P.T.n < P.T.of ? [[{ v: `The difference is of the ${P.T.n} items priced on both sides.`, s: 'note' }]] : [])] };
@@ -194,7 +208,7 @@ export function cccBook(sheet, a, b) {
   const spec = { name: 'Specs', freezeRow: 1, headerRow: 1, cols: [30, 26, 10, 20, ...sheet.opts.map(() => 24)].map((width) => ({ width })), rows: [H(['Item', 'Parameter', 'Unit', 'Spec', ...sheet.opts.map((o) => optName(o, sheet.opts))]),
     ...sheet.items.flatMap((it) => [...(sheet.opts.some((o) => txt(o.cells[it.i]?.sp)) ? [[t(it.n, 'textBold'), t('Make / grade / remark'), t(''), t(''), ...sheet.opts.map((o) => t(o.cells[it.i]?.sp))]] : []), ...(it.ps || []).filter((p) => txt(p.s) || sheet.opts.some((o) => txt(o.cells[it.i]?.r?.[p.k]))).map((p) => [t(it.n, 'textBold'), t(p.n), t(p.u), t(p.s), ...sheet.opts.map((o) => t(o.cells[it.i]?.r?.[p.k]))])])] };
   const Q = sumOf(sheet, a, b); const sum = { name: 'Summary', freezeRow: 4, headerRow: 4, cols: [34, 16, 16, 16, 13].map((width) => ({ width })), rows: [[{ v: sheet.name, s: 'title' }], [{ v: `${A}  vs  ${B}`, s: 'subtitle' }], [],
-    H(['Group', `${A} ₹`, `${B} ₹`, 'Difference ₹', 'Difference %']), ...Q.groups.map((g) => [t(g.k, 'textBold'), num(g.on ? g.o : null), num(g.cn ? g.c : null), num(g.d), g.pct == null ? t('') : { v: Math.round(g.pct * 1000) / 10, s: 'signed1' }]),
+    H(['Category', `${A} ₹`, `${B} ₹`, 'Difference ₹', 'Difference %']), ...Q.groups.map((g) => [t(g.k, 'textBold'), num(g.on ? g.o : null), num(g.cn ? g.c : null), num(g.d), g.pct == null ? t('') : { v: Math.round(g.pct * 1000) / 10, s: 'signed1' }]),
     [t('Total', 'totalLabel'), { v: Math.round(P.T.o * 100) / 100, s: 'totalValue' }, { v: Math.round(P.T.c * 100) / 100, s: 'totalValue' }, P.T.d == null ? t('', 'totalLabel') : { v: Math.round(P.T.d * 100) / 100, s: 'totalValue' }, P.T.pct == null ? t('', 'totalLabel') : { v: Math.round(P.T.pct * 1000) / 10, s: 'totalValue' }]] };
   return [sum, pair, ...(spec.rows.length > 1 ? [spec] : []), all, log];
 }

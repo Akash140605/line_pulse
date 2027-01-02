@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { native, cost, total, optName, applyOps, pairOf, varOf, cellVar, daysOf, moneyIn, gridIn, opsOf, fromCcm, sayOf, cccBook, sumOf, usualOf, parsOf, parKey, specOf, readOf, headCost, rs, money, signed, HEADS } from '../src/utils/ccc';
+import { native, cost, total, optName, applyOps, pairOf, varOf, cellVar, daysOf, moneyIn, gridIn, opsOf, fromCcm, sayOf, cccBook, sumOf, usualOf, catsOf, itemsIn, parsOf, parKey, specOf, readOf, headCost, rs, money, signed, HEADS } from '../src/utils/ccc';
 import { buildXlsx } from '../src/utils/xlsxWriter';
 
 // 02-01-2027 (plant: "CCM jaisa ek CCC bana do …"): the sums of CCC · customer cost comparison
@@ -71,5 +71,16 @@ describe('CCC', () => {
     const s = S(); const Q = sumOf(s, s.opts[0], s.opts[1]); expect(Q.groups.map((g) => [g.k, g.own, g.o, Math.round(g.c), g.d == null ? null : Math.round(g.d)])).toEqual([['Motor', true, 400, 396, 4], ['Plastic parts', false, 200, 0, null], ['Packing', true, 0, 250, null]]);
     expect(Q.groups.reduce((x, g) => x + g.o, 0)).toBeCloseTo(Q.T.o, 9); expect(Q.groups.reduce((x, g) => x + (g.d || 0), 0)).toBeCloseTo(Q.T.d, 9); expect(Q.more.map((r) => r.n)).toEqual(['Motor']); expect(Q.less).toEqual([]);
     expect(Q.cur.c.nat.USD).toBeCloseTo(4.4, 9); expect(Q.cur.c.nat.CNY).toBe(20); expect(Q.cur.c.sum).toBeCloseTo(Q.T.c, 9); expect(Q.miss).toEqual({ o: ['Packing'], c: ['Plastic'] });
+  });
+
+  // 02-01-2027 (plant: "isme category add kar do")
+  it('the category of an item: put on, changed, taken off; the ones to choose from', () => {
+    let s = applyOps(S(), [{ t: 'item', i: 'm', g: 'Motors' }]); expect(s.items[0].g).toBe('Motors'); expect(s.items[0].n).toBe('Motor'); s = applyOps(s, [{ t: 'item', i: 'm', g: 'My own' }]); expect(catsOf(s).slice(-2)).toEqual(['Other', 'My own']); expect(catsOf(s)[0]).toBe('Plastic parts');
+    s = applyOps(s, [{ t: 'item', i: 'm', g: '', n: 'Drive motor' }]); expect('g' in s.items[0]).toBe(false); expect(s.items[0].n).toBe('Drive motor'); expect(sayOf({ k: 'item', f: 'g', n: 'Motor', b: 'Motors' })).toEqual({ what: 'Motor', f: 'Category', a: '—', b: 'Motors' });
+  });
+  it('rows pasted from Excel: with a header row in any order, and without one', () => {
+    let k = 0; const id = () => `i${k += 1}`; const a = itemsIn([['Category', 'Item', 'Price', 'Qty', 'Spec'], ['Motors', 'Drive motor', '$11.8', '1', 'Copper'], ['', 'Knob', '12', '4', ''], ['x', '', '1', '', '']], id, 'Plastic parts');
+    expect(a).toEqual([{ i: 'i1', n: 'Drive motor', g: 'Motors', o: { sp: 'Copper', q: 1, p: 11.8, c: 'USD' } }, { i: 'i2', n: 'Knob', g: 'Plastic parts', o: { q: 4, p: 12 } }]);
+    expect(itemsIn([['Inlet hose', '1.2 m', '1', '48']], id)).toEqual([{ i: 'i3', n: 'Inlet hose', o: { sp: '1.2 m', q: 1, p: 48 } }]); expect(itemsIn([['HI']], id, 'Glass')).toEqual([{ i: 'i4', n: 'HI', g: 'Glass', o: {} }]);
   });
 });

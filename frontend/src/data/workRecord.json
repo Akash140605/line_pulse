@@ -6626,5 +6626,27 @@
     "t": "The Summary is in two halves: everything of Dixon on the left, everything of the competitor on the right, and the difference in the middle — cost, group by group, where each is costlier, options, currencies and variance"
    }
   ]
+ },
+ {
+  "id": "r733",
+  "at": "2027-01-02 14:40",
+  "rel": "r733",
+  "items": [
+   {
+    "k": "new",
+    "a": "CCC · Customer cost",
+    "t": "Category of an item: chosen in its own column, in the spec popup, or before a new item is added. The usual ones are in the list and a new one can be typed; the items stand under their category with its sum, and the Summary follows it"
+   },
+   {
+    "k": "new",
+    "a": "CCC · Customer cost",
+    "t": "Rows from Excel can bring a header row (Category, Item, Spec, Qty, Price, Currency, Duty %) in any order"
+   },
+   {
+    "k": "fix",
+    "a": "CCC · Customer cost",
+    "t": "Emptying the name of an item removes it (it asks first when it has prices), instead of the message “An item needs a name”"
+   }
+  ]
  }
 ]

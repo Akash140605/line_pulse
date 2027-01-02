@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, X, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import Popup from '../Popup';
-import { SIGN, optName, parsOf, usualOf, parKey, cost, priced, gridIn, rs, signed, pct } from '../../utils/ccc';
+import { SIGN, catsOf, optName, parsOf, usualOf, parKey, cost, priced, gridIn, rs, signed, pct } from '../../utils/ccc';
 import { specRow, specText, inSpec } from '../../utils/ccmSpec';
-import { NAVY, COMP, tone, Box } from './CccSheet';
+import { NAVY, COMP, tone, Box, CatPick } from './CccSheet';
 
 /**
  * CCC → the spec of one item (02-01-2027, plant: "spec jaise CCM me popup padhta hai, usme apne according daal lete hain"): the popup of CCM —
@@ -48,7 +48,7 @@ export default function CccSpec({ sheet, it, a, b, side, op, put, onClose, onPre
       <div ref={box} className="flex flex-col gap-2" data-testid="ccc-spec">
         <datalist id="ccc-units">{UNITS.map((u) => <option key={u} value={u} />)}</datalist>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="mr-auto min-w-0"><b className="lp-nopill block text-fs-16" style={{ color: NAVY }}>{it.n}</b><span className="text-fs-12 text-slate-500">{[it.g, pos && `item ${pos}`].filter(Boolean).join(' · ')}</span></div>
+          <div className="mr-auto min-w-0"><b className="lp-nopill block text-fs-16" style={{ color: NAVY }}>{it.n}</b><span className="flex items-center gap-2 text-fs-12 text-slate-500"><CatPick value={it.g} cats={catsOf(sheet)} onSet={(v) => op({ t: 'item', i: it.i, g: v })} className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-fs-12 font-bold" aria-label={`Category of ${it.n}`} data-testid="ccc-spec-cat" />{pos && <span className="whitespace-nowrap">item {pos}</span>}</span></div>
           {sheet.opts.length > 2 && <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Which options">{[[false, 'These two'], [true, `All ${sheet.opts.length} options`]].map(([k, l]) => <button key={l} type="button" aria-pressed={all === k} onClick={() => setAll(k)} className="h-9 px-3 text-fs-12 font-bold" style={all === k ? { background: NAVY, color: '#fff' } : { background: '#fff', color: '#334155' }} data-testid={`ccc-spec-${k ? 'all' : 'two'}`}>{l}</button>)}</span>}
           <button type="button" onClick={onPrev || undefined} disabled={!onPrev} className={nav} aria-label="Item before" data-testid="ccc-spec-prev"><ChevronLeft size={16} /></button>
           <button type="button" onClick={onNext || undefined} disabled={!onNext} className={nav} aria-label="Next item" data-testid="ccc-spec-next"><ChevronRight size={16} /></button>

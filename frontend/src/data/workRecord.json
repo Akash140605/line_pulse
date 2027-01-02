@@ -6565,5 +6565,42 @@
     "t": "A login without CCM is not offered the parts of CCM (the button and the third way to begin are hidden)"
    }
   ]
+ },
+ {
+  "id": "r730",
+  "at": "2027-01-02 10:50",
+  "rel": "r730",
+  "items": [
+   {
+    "k": "new",
+    "a": "CCC · Customer cost",
+    "t": "Summary is the first tab: cost of both, the difference, the variance, group by group, where Dixon is costlier and cheaper, every option by its cost, and how much is bought in ₹, $ and ¥"
+   },
+   {
+    "k": "new",
+    "a": "CCC · Customer cost",
+    "t": "The spec opens as a popup, as in CCM: parameter, unit, spec, the reading of ours and the competitor's, the difference and OK / Not OK; quantity, price and duty are in the same popup. All options can be seen side by side in it"
+   },
+   {
+    "k": "new",
+    "a": "CCC · Customer cost",
+    "t": "The usual parameters of an item come by its name (motor: power, speed, winding …; PCBA, pump, glass, packing, labour, freight …); any can be renamed, removed or added, and a table can be pasted from Excel"
+   },
+   {
+    "k": "new",
+    "a": "CCC · Customer cost",
+    "t": "Parts taken from CCM bring their readings along. Excel has two new sheets, Summary and Specs. A reading that is changed later is kept in the history"
+   },
+   {
+    "k": "fix",
+    "a": "CCC · Customer cost",
+    "t": "After “Add” the list goes to the new item; the total no longer covers the line for the next one"
+   },
+   {
+    "k": "change",
+    "a": "CCC · Customer cost",
+    "t": "A cleaner page: the boxes of the table show their frame only when the mouse is on the row, every group has one heading with its sum, the difference is one line over the table, and the variance of a cost is a small ▲ / ▼ (its amount on the mouse, all of it in Variance history)"
+   }
+  ]
  }
 ]

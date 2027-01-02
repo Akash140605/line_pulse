@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { native, cost, total, optName, applyOps, pairOf, varOf, cellVar, daysOf, moneyIn, gridIn, opsOf, fromCcm, sayOf, cccBook, headCost, rs, money, signed, HEADS } from '../src/utils/ccc';
+import { native, cost, total, optName, applyOps, pairOf, varOf, cellVar, daysOf, moneyIn, gridIn, opsOf, fromCcm, sayOf, cccBook, sumOf, usualOf, parsOf, parKey, specOf, readOf, headCost, rs, money, signed, HEADS } from '../src/utils/ccc';
 import { buildXlsx } from '../src/utils/xlsxWriter';
 
 // 02-01-2027 (plant: "CCM jaisa ek CCC bana do …"): the sums of CCC · customer cost comparison
@@ -49,5 +49,27 @@ describe('CCC', () => {
     expect(fromCcm(doc, new Set(['Motors']), () => 'a')).toHaveLength(1); expect(HEADS).toContain('Motors');
   });
   it('figures', () => { expect([rs(1234.5), rs(0.35), rs(-12.5), rs(null), money(4.2, 'USD'), signed(27), signed(-27.4), signed(-0.001)]).toEqual(['₹ 1,235', '₹ 0.35', '−₹ 12.50', '—', '$ 4.20', '+₹ 27.00', '−₹ 27.40', '₹ 0.00']); });
-  it('the workbook is made', () => { const s = { ...S(), log: LOG }; const B = cccBook(s, s.opts[0], s.opts[1]); expect(B.map((x) => x.name)).toEqual(['Comparison', 'All options', 'Variance history']); expect(B[0].rows[5][7].v).toBe(400); expect(B[2].rows).toHaveLength(6); expect(buildXlsx(B).length).toBeGreaterThan(3000); });
+  it('the workbook is made', () => { const s = { ...S(), log: LOG }; const B = cccBook(s, s.opts[0], s.opts[1]); expect(B.map((x) => x.name)).toEqual(['Summary', 'Comparison', 'Specs', 'All options', 'Variance history']); expect(B[1].rows[5][7].v).toBe(400); expect(B[4].rows).toHaveLength(6); expect(B[2].rows[1].map((x) => x.v)).toEqual(['Motor', 'Make / grade / remark', '', '', '', 'Al']); expect(B[0].rows[4].slice(0, 4).map((x) => x.v)).toEqual(['Motor', 400, 396, 4]); expect(buildXlsx(B).length).toBeGreaterThan(3000); });
+
+  // 02-01-2027 (plant: "spec jaise CCM me popup padhta hai" and "pehle summary tab aana chahiye tha")
+  it('the parameters of an item and the readings of every option', () => {
+    const it0 = { i: 'm', n: 'Drive motor', g: 'Motors' }; const U = usualOf(it0); expect(U.slice(0, 2).map((x) => `${x.n}|${x.u}`)).toEqual(['Rated power|W', 'Speed|rpm']); expect(parsOf({ ...it0, ps: [{ k: 'a', n: 'X' }] })).toEqual([{ k: 'a', n: 'X' }]);
+    expect(new Set(U.map((x) => x.k)).size).toBe(U.length); expect(U.every((x) => /^[a-z][a-z0-9]{1,15}$/.test(x.k))).toBe(true); expect(parKey(' Rated  POWER ')).toBe(parKey('rated power'));
+    for (const n of [...HEADS, 'Lid glass', 'Inner tub', 'Carton + EPS', 'PCBA main + display', 'Something else']) expect(usualOf({ n }).length).toBeGreaterThan(3);
+    const pw = U[0].k; let s = applyOps(S(), [{ t: 'pars', i: 'm', set: U }, { t: 'pars', i: 'm', set: [{ k: pw, s: '180 ± 5' }] }, { t: 'cell', o: 'o1', i: 'm', f: 'r', k: pw, v: '180' }, { t: 'cell', o: 'c1', i: 'm', f: 'r', k: pw, v: ' 170 ' }, { t: 'cell', o: 'c1', i: 'm', f: 'r', k: 'nokey', v: '1' }]);
+    expect(s.items[0].ps[0]).toEqual({ k: pw, n: 'Rated power', u: 'W', s: '180 ± 5' }); expect(s.opts[1].cells.m).toEqual({ q: 1, p: 4, c: 'USD', x: 10, sp: 'Al', r: { [pw]: '170' } });
+    expect(specOf(s.opts[1].cells.m, s.items[0])).toBe('Al · 170 W'); expect(specOf(s.opts[0].cells.m, s.items[0])).toBe('180 W'); expect(readOf(s.opts[1].cells.m, s.items[0])).toEqual({ n: U.length, r: 1, ng: 1 }); expect(readOf(s.opts[0].cells.m, s.items[0]).ng).toBe(0);
+    expect(total(s.opts[1], FX)).toBeCloseTo(646, 6);
+    s = applyOps(s, [{ t: 'cell', o: 'o1', i: 'm', f: 'r', k: pw, v: '' }]); expect(s.opts[0].cells.m).toEqual({ p: 400 }); s = applyOps(s, [{ t: 'pardel', i: 'm', k: pw }]); expect(s.opts[1].cells.m.r).toBeUndefined(); expect(s.items[0].ps).toHaveLength(U.length - 1); expect(s.opts[1].cells.m.sp).toBe('Al');
+    expect(sayOf({ k: 'cell', f: 'r', n: 'Motor', pn: 'Rated power', u: 'W', a: '170', b: '175' })).toEqual({ what: 'Motor', f: 'Spec · Rated power', a: '170 W', b: '175 W' });
+  });
+  it('the readings of a CCM part come along', () => {
+    const L = fromCcm({ mats: [], fx: {}, parts: [{ id: 'a', name: 'Motor wash', kind: 'bop', specs: [{ n: 'Rated power', u: 'W', s: '120', o: '118', c: '' }, { n: 'Make', o: 'X', c: 'Y' }, { n: ' ' }] }] }, null, () => 'i1'); const [p, m] = L[0].ps;
+    expect([p.n, p.u, p.s, m.n]).toEqual(['Rated power', 'W', '120', 'Make']); expect(L[0].o.r).toEqual({ [p.k]: '118', [m.k]: 'X' }); expect(L[0].c.r).toEqual({ [m.k]: 'Y' });
+  });
+  it('the summary: groups, where ours is costlier or cheaper, currencies, what is not priced', () => {
+    const s = S(); const Q = sumOf(s, s.opts[0], s.opts[1]); expect(Q.groups.map((g) => [g.k, g.own, g.o, Math.round(g.c), g.d == null ? null : Math.round(g.d)])).toEqual([['Motor', true, 400, 396, 4], ['Plastic parts', false, 200, 0, null], ['Packing', true, 0, 250, null]]);
+    expect(Q.groups.reduce((x, g) => x + g.o, 0)).toBeCloseTo(Q.T.o, 9); expect(Q.groups.reduce((x, g) => x + (g.d || 0), 0)).toBeCloseTo(Q.T.d, 9); expect(Q.more.map((r) => r.n)).toEqual(['Motor']); expect(Q.less).toEqual([]);
+    expect(Q.cur.c.nat.USD).toBeCloseTo(4.4, 9); expect(Q.cur.c.nat.CNY).toBe(20); expect(Q.cur.c.sum).toBeCloseTo(Q.T.c, 9); expect(Q.miss).toEqual({ o: ['Packing'], c: ['Plastic'] });
+  });
 });

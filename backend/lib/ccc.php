@@ -7,10 +7,12 @@
  * A comparison (store 'ccc_<id>'):
  *   id, name, rev, at, by, upd, updBy
  *   fx     {USD, CNY}  ₹ for 1 unit as last counted · fxLive: follows the live rate · fxAt: when it was last taken
- *   items  [{i, n name, g group}]                                    one list, the same for both sides
+ *   items  [{i, n name, g group, ps}]                                one list, the same for both sides
+ *          ps [{k, n parameter, u unit, s spec}] — what is compared of the item (02-01-2027, plant: "spec jaise CCM me popup padhta
+ *          hai"); the readings of it are in the cell of every option
  *   opts   [{o, s 'o' ours | 'c' competitor, b brand / customer, m model, mid id in the Model master, n label, cells {i: cell}}]
  *          several of each side: every option is the whole machine with its own spec and prices
- *   cell   {sp spec, q qty (none = 1), p price (none = not filled), c INR|USD|CNY (none = INR), x duty + freight %}
+ *   cell   {sp spec in short, r {k: reading}, q qty (none = 1), p price (none = not filled), c INR|USD|CNY (none = INR), x duty + freight %}
  *          cost ₹ = qty × price × ₹ of the currency × (1 + x %)
  *   log    newest first — every change with what it did to the cost of the option:
  *          {at, by, k cell|fx|item+|item-|item|opt+|opt-|opt|head, v, o, s, on option name, i, n item, f field, a before, b after, ca, cb
@@ -29,6 +31,7 @@ const CCC_CUR = ['INR', 'USD', 'CNY'];
 const CCC_ITEMS = 400;
 const CCC_OPTS = 8;       // options a side
 const CCC_LOG = 1500;
+const CCC_PARS = 40;      // parameters of an item
 const CCC_LIST = 300;
 const CCC_FILL = 600;     // s: the currency, quantity and duty written this soon after the first price of a box belong to the filling
 
@@ -48,7 +51,20 @@ function ccc_cell($c): array
     $sp = ccc_t($c['sp'] ?? '', 200); if ($sp !== '') $o['sp'] = $sp;
     foreach ([['q', 100000], ['p', 100000000], ['x', 1000]] as [$k, $max]) { $n = ccc_num($c[$k] ?? null, $max); if ($n !== null && $n !== false) $o[$k] = $n; }
     if (in_array($c['c'] ?? '', ['USD', 'CNY'], true)) $o['c'] = $c['c'];
+    $r = []; foreach (is_array($c['r'] ?? null) ? $c['r'] : [] as $k => $v) if (($k = ccc_key($k)) !== '' && ($v = ccc_t($v, 60)) !== '' && count($r) < CCC_PARS) $r[$k] = $v;
+    if ($r) $o['r'] = $r;
     return $o;
+}
+/** the parameters of an item: new ones are added at the end, of a known one the fields that are given change */
+function ccc_pars(array $ps, $set): array
+{
+    foreach (array_slice(is_array($set) ? array_values($set) : [], 0, 2 * CCC_PARS) as $r) {
+        if (!is_array($r) || ($k = ccc_key($r['k'] ?? '')) === '') continue;
+        $j = -1; foreach ($ps as $x => $p) if ($p['k'] === $k) $j = $x;
+        $n = ccc_t($r['n'] ?? '', 40); if ($j < 0) { if ($n === '') continue; if (count($ps) >= CCC_PARS) throw new InvalidArgumentException(CCC_PARS . ' parameters at most on one item'); $ps[] = ['k' => $k, 'n' => $n]; $j = count($ps) - 1; } elseif ($n !== '') $ps[$j]['n'] = $n;
+        foreach (['u' => 12, 's' => 40] as $f => $max) if (array_key_exists($f, $r)) { $v = ccc_t($r[$f], $max); if ($v === '') unset($ps[$j][$f]); else $ps[$j][$f] = $v; }
+    }
+    return array_values($ps);
 }
 function ccc_cells_out(array $opts): array { foreach ($opts as &$o) $o['cells'] = (object)($o['cells'] ?? []); return $opts; }
 
@@ -150,6 +166,14 @@ function ccc_apply(array $s, array $ops, string $who, string $now): array
         if ($t === 'cell') {
             $j = $at((string)($op['o'] ?? '')); $k = $it((string)($op['i'] ?? '')); if ($k < 0) $bad('This item is not in the comparison any more: open it again');
             $i = $s['items'][$k]['i']; $f = (string)($op['f'] ?? ''); $old = (array)($s['opts'][$j]['cells'][$i] ?? []); $raw = $op['v'] ?? null; $cell = $old;
+            if ($f === 'r') {   // a reading of a parameter: no cost; a reading that is changed (not the first one) is kept in the log
+                $pk = ccc_key($op['k'] ?? ''); $pr = null; foreach ((array)($s['items'][$k]['ps'] ?? []) as $x) if ($x['k'] === $pk) $pr = $x; if (!$pr) $bad('This parameter is not in the item any more: open it again');
+                $v = ccc_t($raw, 60); $was = (string)($old['r'][$pk] ?? ''); if ($v === $was) continue;
+                if ($v === '') unset($cell['r'][$pk]); else $cell['r'][$pk] = $v; if (empty($cell['r'])) unset($cell['r']);
+                if ($cell) $s['opts'][$j]['cells'][$i] = $cell; else unset($s['opts'][$j]['cells'][$i]);
+                if ($was !== '') ccc_log($s, ['k' => 'cell'] + $nm($j) + ['i' => $i, 'n' => $s['items'][$k]['n'], 'f' => 'r', 'pn' => $pr['n'], 'u' => $pr['u'] ?? '', 'a' => $was, 'b' => $v, 'd' => 0.0, 't' => round(ccc_total($s['opts'][$j], $s['fx']), 4)], $who, $now);
+                continue;
+            }
             if ($f === 'sp') { $v = ccc_t($raw, 200); if ($v === '') unset($cell['sp']); else $cell['sp'] = $v; }
             elseif ($f === 'c') { if (!in_array($raw, CCC_CUR, true)) $bad('Currency: ₹, $ or ¥'); if ($raw === 'INR') unset($cell['c']); else $cell['c'] = $raw; }
             elseif (in_array($f, ['q', 'p', 'x'], true)) {
@@ -174,7 +198,7 @@ function ccc_apply(array $s, array $ops, string $who, string $now): array
                 if (count($s['items']) >= CCC_ITEMS) $bad(CCC_ITEMS . ' items at most in one comparison');
                 $i = ccc_key($r['i'] ?? ''); if ($i !== '' && $it($i) >= 0) continue;   // sent twice (the answer of the first time was lost): it is in already
                 if ($i === '') do { $i = 'i' . bin2hex(random_bytes(3)); } while ($it($i) >= 0);
-                $s['items'][] = ['i' => $i, 'n' => $n] + (($g = ccc_t($r['g'] ?? '', 40)) !== '' ? ['g' => $g] : []); $add[] = $n;
+                $s['items'][] = ['i' => $i, 'n' => $n] + (($g = ccc_t($r['g'] ?? '', 40)) !== '' ? ['g' => $g] : []) + (($ps = ccc_pars([], $r['ps'] ?? null)) ? ['ps' => $ps] : []); $add[] = $n;
                 foreach ([[$jo, 'o'], [$jc, 'c']] as [$j, $f]) if ($j >= 0 && ($c = ccc_cell($r[$f] ?? null))) $s['opts'][$j]['cells'][$i] = $c;
             }
             if (!$add) continue;
@@ -185,6 +209,13 @@ function ccc_apply(array $s, array $ops, string $who, string $now): array
             $k = $it((string)($op['i'] ?? '')); if ($k < 0) $bad('This item is not in the comparison any more: open it again');
             $n = ccc_t($op['n'] ?? '', 100); if ($n === '') $bad('An item needs a name'); $a = $s['items'][$k]['n']; if ($a === $n) continue;
             $s['items'][$k]['n'] = $n; ccc_log($s, ['k' => 'item', 'i' => $s['items'][$k]['i'], 'n' => $n, 'a' => $a, 'b' => $n], $who, $now);
+        } elseif ($t === 'pars') {   // the parameters of an item (name, unit, spec)
+            $k = $it((string)($op['i'] ?? '')); if ($k < 0) $bad('This item is not in the comparison any more: open it again');
+            $ps = ccc_pars((array)($s['items'][$k]['ps'] ?? []), $op['set'] ?? null); if ($ps) $s['items'][$k]['ps'] = $ps;
+        } elseif ($t === 'pardel') {   // a parameter and its readings, out of every option
+            $k = $it((string)($op['i'] ?? '')); $pk = ccc_key($op['k'] ?? ''); if ($k < 0 || $pk === '') continue; $i = $s['items'][$k]['i'];
+            $ps = array_values(array_filter((array)($s['items'][$k]['ps'] ?? []), fn($p) => $p['k'] !== $pk)); if ($ps) $s['items'][$k]['ps'] = $ps; else unset($s['items'][$k]['ps']);
+            foreach ($s['opts'] as $j => $o) if (isset($o['cells'][$i]['r'][$pk])) { unset($s['opts'][$j]['cells'][$i]['r'][$pk]); if (!$s['opts'][$j]['cells'][$i]['r']) unset($s['opts'][$j]['cells'][$i]['r']); if (!$s['opts'][$j]['cells'][$i]) unset($s['opts'][$j]['cells'][$i]); }
         } elseif ($t === 'itemdel') {
             $k = $it((string)($op['i'] ?? '')); if ($k < 0) continue; $x = $s['items'][$k]; array_splice($s['items'], $k, 1); $told = false;
             foreach ($s['opts'] as $j => $o) {

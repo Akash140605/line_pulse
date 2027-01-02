@@ -69,6 +69,9 @@ const LISTS = [
   [/mesh/, R('Length|mm', 'Width|mm', 'Mesh opening|micron')],
 ];
 const PLASTIC = R('Length|mm', 'Width|mm', 'Height|mm', 'Wall thickness|mm', 'Colour / finish'), ANY = R('Length|mm', 'Width|mm', 'Thickness|mm', 'Material');
+/** the usual list of a name, null when none fits (CCC asks for it: it has its own lists for the cost heads) */
+export const usualFor = (name) => LISTS.find(([re]) => re.test(txt(name).toLowerCase()))?.[1] || null;
+export const listOf = (...a) => R(...a);
 /** the parameters to measure on a part (names and units only) */
 export function specList(p) {
   const s = txt(p?.name).toLowerCase(); const L = p?.kind === 'mould' ? PLASTIC : LISTS.find(([re]) => re.test(s))?.[1] || ANY;

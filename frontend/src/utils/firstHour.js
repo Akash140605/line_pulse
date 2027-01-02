@@ -41,6 +41,7 @@ export function firstHoursShown(role, live) {
 /**
  * 26-12-2026 (plant: "HPR ke according, sb jgh same"): the run-time target of an hour from the line-day of oleRange (idle minutes
  * out) — the target of the HPR, SAWM KPI and Plant Efficiency; null = no target
+ * 02-01-2027: the First hour production page shows the target of the full hour with the loss beside it (fullHourTarget below)
  */
 export function runHourTarget(L, hour) {
   const r = L?.ok && !L.closed ? (L.rows || []).find((x) => x.hour === hour) : null;
@@ -48,12 +49,30 @@ export function runHourTarget(L, hour) {
 }
 
 /**
+ * 02-01-2027 (plant, on the First hour production page: "is page pr target pure ghante ka aaye, loss bhi dikhe"): the target of
+ * the WHOLE hour — its working minutes ÷ the Std CT of its models, the idle minutes NOT taken out. The loss written in the hour
+ * is shown beside it (hourLossOf), so a first hour short of its target shows why. The hour running now: its minutes so far.
+ * An hour that made nothing has no plan of its own (no model in it): with idle time written in it, it takes the day's average
+ * Std CT — else a first hour lost whole would show no target at all. (Plant Efficiency, HPR and SAWM KPI keep the run-time
+ * target, runHourTarget above.)
+ */
+export function fullHourTarget(L, hour) {
+  const r = L?.ok && !L.closed ? (L.rows || []).find((x) => x.hour === hour) : null;
+  if (!r || r.future) return null;
+  if (r.shiftPlanQty > 0) return Math.round(r.shiftPlanQty);
+  const idle = Math.max(0, Number(r.lossMin) || 0) + Math.max(0, Number(r.stopMin) || 0);
+  const T = L.total || {}; const n = (Number(T.qty) || 0) - (Number(T.noStdQty) || 0);
+  const cyc = n > 0 && T.stdSec > 0 ? T.stdSec / n : 0;
+  return idle > 0 && r.plannedMin > 0 && !r.extra && cyc > 0 ? Math.round((r.plannedMin * 60) / cyc) || null : null;
+}
+
+/**
  * 01-01-2027 (plant: "kisi hour me loss hai to loss ke saath target qty dikhe, us par flag, click karne par loss reasons — usse pata
  * chal jayega kyun achieve nahi hua"): what the Loss entry holds for one hour of a line-day of oleRange, and how the hour's target
  * was worked out with it — the figures of the loss panel of the Hourly analysis (components/HourlyMatrixOle).
- *   idleMin  = the idle minutes of the hour (they are out of the run time, so the target is cut by them)
- *   perfMin  = the minutes of a performance loss (a model change): the line counts as running, the target is NOT cut
- *   fullPlan = the target of the whole hour · runPlan = the target for the run time (what the page shows)
+ *   idleMin  = the idle minutes of the hour · perfMin = the minutes of a performance loss (a model change)
+ *   fullPlan = the target of the whole hour (02-01-2027: what the page shows) · runPlan = the target for the run time
+ *   idleQty / perfQty = the pieces of the full-hour target those minutes are worth — why the hour is short of it
  * null = nothing written in the hour (no flag).
  */
 export function hourLossOf(L, hour) {
@@ -67,9 +86,15 @@ export function hourLossOf(L, hour) {
   const idleMin = Math.max(0, Number(r.lossMin) || 0) + Math.max(0, Number(r.stopMin) || 0);
   const perfMin = Math.max(0, Number(r.perfLossMin) || 0);
   if (!reasons.length && !(idleMin > 0) && !(perfMin > 0)) return null;
+  const plannedMin = r.plannedMin || 0;
+  const fullPlan = fullHourTarget(L, hour) || 0; const runPlan = Math.round(Number(r.planQty) || 0);
+  const share = (min) => (fullPlan > 0 && plannedMin > 0 ? Math.round((fullPlan * Math.min(min, plannedMin)) / plannedMin) : 0);
   return {
-    plannedMin: r.plannedMin || 0, idleMin, perfMin, runMin: r.actualMin || 0,
-    fullPlan: Math.round(Number(r.shiftPlanQty) || 0), runPlan: Math.round(Number(r.planQty) || 0), qty: r.qty || 0, reasons, note: e.note || '',
+    plannedMin, idleMin, perfMin, runMin: r.actualMin || 0, fullPlan, runPlan, qty: r.qty || 0,
+    // the run-time target is the full hour less the idle share, so the two add up exactly where the hour made pieces
+    idleQty: idleMin > 0 && fullPlan > 0 ? (runPlan > 0 ? Math.max(0, fullPlan - runPlan) : share(idleMin)) : 0,
+    perfQty: perfMin > 0 ? share(perfMin) : 0,
+    reasons, note: e.note || '',
   };
 }
 

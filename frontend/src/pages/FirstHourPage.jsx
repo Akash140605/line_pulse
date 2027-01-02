@@ -10,7 +10,7 @@ import { useAuth } from '../components/AuthGate';
 import { savedUi } from '../hooks/useUiSettings';
 import { LINE_IDS } from '../api';
 import { useSharedState } from '../utils/sharedFilter';
-import { HOURS, firstHours, firstHoursShown, runHourTarget, hourLossOf } from '../utils/firstHour';
+import { HOURS, firstHours, firstHoursShown, fullHourTarget, hourLossOf } from '../utils/firstHour';
 import { useAllLineSettings } from '../hooks/useLineSettings';
 import { oleRange } from '../utils/ole';
 
@@ -20,8 +20,9 @@ import { oleRange } from '../utils/ole';
  * the hours the admin switched on (Setup → Access & entry → First hour page).
  * 01-01-2027 (plant: "kisi hour me loss hai to loss ke saath target qty dikhe, us par flag, click karne par loss reasons — usse pata
  * chal jayega kyun achieve nahi hua"): an hour with a loss written (Loss entry) carries a red corner — on the calendar box and on
- * its target in the table, with the loss minutes beside it; a click opens the reasons and how the target was cut for the idle
- * time, as the loss panel of the Hourly analysis.
+ * its target in the table, with the loss minutes beside it; a click opens the reasons, as the loss panel of the Hourly analysis.
+ * 02-01-2027 (plant: "is page pr target pure ghante ka aaye, loss bhi dikhe"): the 09–10 target here is the target of the full
+ * hour (idle minutes not taken out) — the hour is judged against it, and the panel says how many pieces the loss is worth.
  */
 const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
 const th = 'border-b border-slate-200 bg-slate-50 px-3 py-2 text-fs-13 font-extrabold text-slate-700 whitespace-nowrap';
@@ -60,8 +61,10 @@ export default function FirstHourPage() {
     [D.al, F, settings, today, D.ent, D.endMin, range.start, range.end]); // eslint-disable-line react-hooks/exhaustive-deps
   const TG = useMemo(() => {
     // 26-12-2026: the run-time target (idle minutes out), as the HPR / SAWM KPI / Plant Efficiency
+    // 02-01-2027 (plant: "is page pr target pure ghante ka aaye, loss bhi dikhe"): on this page the target of the FULL hour — the
+    // idle minutes are not taken out; the loss is flagged beside it with its reasons, so a short first hour shows why
     const out = {};
-    for (const d of R?.days || []) for (const l of ALL) { const t = runHourTarget(d.byLine[l], 9); if (t) (out[d.date] = out[d.date] || {})[l] = t; }
+    for (const d of R?.days || []) for (const l of ALL) { const t = fullHourTarget(d.byLine[l], 9); if (t) (out[d.date] = out[d.date] || {})[l] = t; }
     return out;
   }, [R]); // eslint-disable-line react-hooks/exhaustive-deps
   // 01-01-2027: the losses written in the two hours (Loss entry) — date → line → hour → { idleMin, perfMin, fullPlan, runPlan, reasons }
@@ -274,7 +277,7 @@ export default function FirstHourPage() {
         const o = lossOf(lossAt.date, lossAt.line, lossAt.hour);
         if (!o) return null;
         const tot = o.reasons.reduce((a, x) => a + x.min, 0);
-        const gap = o.runPlan > 0 ? o.qty - o.runPlan : null;
+        const gap = o.fullPlan > 0 ? o.qty - o.fullPlan : null;   // 02-01-2027: against the target of the full hour
         const rowKV = (k, v, cls = '') => <div className="flex items-baseline justify-between border-b border-slate-100 py-1"><span className="text-fs-13 text-slate-600">{k}</span><span className={`font-mono text-fs-14 font-bold ${cls}`}>{v}</span></div>;
         return (
           <div className="fixed inset-0" style={{ zIndex: 400 }} role="dialog" aria-label="Loss reasons of the hour" data-testid="fh-loss-panel">
@@ -294,18 +297,18 @@ export default function FirstHourPage() {
                   {o.perfMin > 0 && rowKV('Performance loss (model change)', `${Math.round(o.perfMin)} min`, 'text-amber-700')}
                   {rowKV('Run time', `${Math.round(o.runMin)} min`)}
                 </> : rowKV('Loss written', `${tot} min`, 'text-red-700')}
-                {o.fullPlan > 0 && rowKV('Target of the full hour', nf(o.fullPlan))}
-                {o.fullPlan > 0 && o.fullPlan > o.runPlan && rowKV('Cut for the idle time', `− ${nf(o.fullPlan - o.runPlan)}`, 'text-red-700')}
-                {o.fullPlan > 0 && rowKV('Target (run time)', nf(o.runPlan), 'text-[#1F3864]')}
+                {o.fullPlan > 0 && rowKV('Target of the full hour', nf(o.fullPlan), 'text-[#1F3864]')}
                 {rowKV('Actual qty', nf(o.qty))}
                 {gap != null && rowKV(gap >= 0 ? 'Target reached' : 'Short of the target', gap >= 0 ? (gap > 0 ? `+${nf(gap)}` : '✓') : nf(-gap), gap >= 0 ? 'text-emerald-700' : 'text-red-700')}
+                {o.idleQty > 0 && rowKV(`Qty lost in the idle time (${Math.round(o.idleMin)} min)`, nf(o.idleQty), 'text-red-700')}
+                {o.perfQty > 0 && rowKV(`Qty lost in the model change (${Math.round(o.perfMin)} min)`, nf(o.perfQty), 'text-amber-700')}
                 <div className="mt-3 text-fs-12 font-extrabold text-slate-500">Reasons (Loss entry)</div>
                 {o.reasons.length ? (
                   <table className="mt-1 w-full border-collapse text-fs-13" data-testid="fh-loss-reasons">
                     <thead><tr className="bg-slate-100 text-left"><th className="px-1.5 py-1">Reason</th><th className="px-1.5 py-1">Dept.</th><th className="px-1.5 py-1 text-right">Min</th></tr></thead>
                     <tbody>{o.reasons.map((x, i) => (
                       <tr key={i} className="border-b border-slate-100 align-top">
-                        <td className="px-1.5 py-1"><b>{x.reason || 'Not given'}</b>{x.model && <span className="block text-fs-11 text-slate-500">{x.model}</span>}{x.perf && <span className="block text-fs-11 text-amber-700">Performance loss — not cut from the target</span>}</td>
+                        <td className="px-1.5 py-1"><b>{x.reason || 'Not given'}</b>{x.model && <span className="block text-fs-11 text-slate-500">{x.model}</span>}{x.perf && <span className="block text-fs-11 text-amber-700">Performance loss (the line counts as running)</span>}</td>
                         <td className="px-1.5 py-1">{x.dept || '—'}</td>
                         <td className={`px-1.5 py-1 text-right font-mono font-bold ${x.perf ? 'text-amber-700' : 'text-red-700'}`}>{x.min}</td>
                       </tr>))}

@@ -6494,5 +6494,22 @@
     "t": "An hour with a loss written (Loss entry) carries a red corner — on the calendar box and on its target in the table, with the loss minutes beside it. A click opens the reasons with their departments and how the target was worked out: target of the full hour, cut for the idle time, target for the run time, made, short by. A model change is shown as a performance loss (it does not cut the target)"
    }
   ]
+ },
+ {
+  "id": "r727",
+  "at": "2027-01-02 09:35",
+  "rel": "r727",
+  "items": [
+   {
+    "k": "change",
+    "a": "First hour production",
+    "t": "The 09–10 target on this page is the target of the full hour: the idle minutes are no longer taken out of it. An hour with a loss keeps its red corner and its loss minutes beside the target; the panel shows the target, what was made, how much is short, and how many qty the idle time and a model change are worth. A first hour lost whole (idle written, nothing made) shows the full-hour target at the day's average Std CT. Plant Efficiency, HPR and SAWM KPI keep the run-time target"
+   },
+   {
+    "k": "change",
+    "a": "Formulas",
+    "t": "First hour production target (09–10) has its own line: the target of the full hour"
+   }
+  ]
  }
 ]

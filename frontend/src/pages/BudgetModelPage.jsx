@@ -315,7 +315,7 @@ export default function BudgetModelPage() {
                   <th className={`${th} text-center`} style={{ color: '#fff', background: NAVY }} colSpan={4}>Cost ₹</th>
                 </tr>
                 <tr style={{ background: '#E8EEF7', color: '#1F2937' }}>
-                  {['Std', 'Actual', 'Plan', 'Actual', 'vs plan', 'Std', 'Actual', 'Plan', 'Std of made', 'Actual', 'Over / under'].map((h) => <th key={h} className={`${th} text-right`}>{h}</th>)}
+                  {['Std', 'Actual', 'Plan', 'Actual', 'vs plan', 'Std', 'Actual', 'Plan', 'Std of made', 'Actual', 'Over / under'].map((h, k) => <th key={`${h}${k}`} className={`${th} text-right`}>{h}</th>)}
                 </tr>
               </thead>
               <tbody>

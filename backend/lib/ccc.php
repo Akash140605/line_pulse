@@ -79,12 +79,18 @@ function ccc_cost(?array $c, array $fx): float
 }
 function ccc_native(array $c): float { return isset($c['p']) ? (float)($c['q'] ?? 1) * (float)$c['p'] * (1 + (float)($c['x'] ?? 0) / 100) : 0.0; }
 function ccc_total(array $opt, array $fx): float { $t = 0.0; foreach ((array)($opt['cells'] ?? []) as $c) $t += ccc_cost((array)$c, $fx); return $t; }
+function ccc_own_name(array $o, array $opts): string
+{
+    $n = trim(($o['b'] ?? '') . ' ' . ($o['m'] ?? '')); $l = (string)($o['n'] ?? ''); $s = ($o['s'] ?? '') === 'c' ? 'Competitor' : 'Dixon';
+    if ($n !== '' || $l !== '') return $l !== '' ? ($n !== '' ? $n : $s) . " · $l" : $n;
+    $k = 0; foreach ($opts as $x) { if ($x['s'] === $o['s']) $k++; if ($x['o'] === $o['o']) break; }
+    return "$s $k";
+}
+/** the name of an option: its model (without one "Dixon" / "Competitor") and what is written as different; two alike on a side are numbered */
 function ccc_opt_name(array $o, array $opts): string
 {
-    $n = trim(($o['b'] ?? '') . ' ' . ($o['m'] ?? '')); $l = (string)($o['n'] ?? '');
-    if ($n !== '' || $l !== '') return $n !== '' && $l !== '' ? "$n · $l" : $n . $l;
-    $k = 0; foreach ($opts as $x) { if ($x['s'] === $o['s']) $k++; if ($x['o'] === $o['o']) break; }
-    return (($o['s'] ?? '') === 'o' ? 'Dixon ' : 'Competitor ') . $k;
+    $a = ccc_own_name($o, $opts); $k = 0; $at = 0; foreach ($opts as $x) if ($x['s'] === ($o['s'] ?? '') && ccc_own_name($x, $opts) === $a) { $k++; if ($x['o'] === $o['o']) $at = $k; }
+    return $k > 1 ? "$a ($at)" : $a;
 }
 /** what the list keeps of a comparison */
 function ccc_head(array $s): array

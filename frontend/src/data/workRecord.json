@@ -6665,5 +6665,42 @@
     "t": "Half and half: one line goes down the exact middle of the screen — Dixon with item and category on the left half, the competitor with the difference on the right half"
    }
   ]
+ },
+ {
+  "id": "r735",
+  "at": "2027-01-02 17:10",
+  "rel": "r735",
+  "items": [
+   {
+    "k": "fix",
+    "a": "CCC · Customer cost",
+    "t": "Competitor side: after choosing another option the Brand box came twice — one box each now"
+   },
+   {
+    "k": "fix",
+    "a": "CCC · Customer cost",
+    "t": "A new option gets a number that is free (two were called “Option 3” after removing some); an option without a model says whose it is (“Dixon · Option 3”, “Competitor · Option 2”) in the headings, the history and Excel; two comparisons no longer get the same name"
+   },
+   {
+    "k": "change",
+    "a": "CCC · Customer cost",
+    "t": "The middle line stays straight on small screens and with a scroll bar; on a phone only the chosen side is shown; All options is grouped by category like half and half; a price can be typed as 120/-; messages stand on the screen, also over a popup"
+   },
+   {
+    "k": "change",
+    "a": "Top bar",
+    "t": "On laptops under 1560 px the small buttons (location, details, password, app, log out) are in one menu behind the three dots, as on a phone — the names of the pages are no longer cut for them"
+   },
+   {
+    "k": "change",
+    "a": "My details",
+    "t": "The mobile number is kept in one writing (98765 43210, also when typed with +91 or 0) and a wrong one is refused; the orange dot is on the three dots too"
+   },
+   {
+    "k": "fix",
+    "a": "Budget · Model wise",
+    "t": "Headings of the table that could come twice after a change of filter"
+   }
+  ]
  }
 ]

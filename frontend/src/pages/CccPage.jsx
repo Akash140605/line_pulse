@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, RefreshCw, Pencil, Check, AlertTriangle, Copy } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Plus, RefreshCw, Pencil, Check, AlertTriangle, Copy, X } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../components/AuthGate';
 import { ConfirmPopup } from '../components/Popup';
@@ -9,7 +10,7 @@ import CccSummary from '../components/ccc/CccSummary';
 import CccOptions from '../components/ccc/CccOptions';
 import CccHistory from '../components/ccc/CccHistory';
 import { CccList, CccNew, CccFromCcm } from '../components/ccc/CccSaved';
-import { applyOps, cccBook, moneyIn, opsOf } from '../utils/ccc';
+import { applyOps, cccBook, freeName, moneyIn, opsOf } from '../utils/ccc';
 import { buildXlsx, downloadXlsx } from '../utils/xlsxWriter';
 import { serverToday } from '../utils/serverTime';
 import { ddt } from '../utils/fmt';
@@ -64,7 +65,7 @@ export default function CccPage() {
   };
   flushRef.current = flush;
   const op = useCallback((x) => { const L = Array.isArray(x) ? x : [x]; q.current.push(...L); setSheet((s) => (s ? applyOps(s, L) : s)); setSt({ k: 'busy' }); wait(350); }, []);
-  const put = (o, i, f, text) => { const L = opsOf(o.o, i, f, text); if (!L.length) { flash({ ok: false, text: `"${text}" is not a ${f === 'p' ? 'price' : 'number'} — nothing changed.` }); return; } op(L); };
+  const put = (o, i, f, text) => { const L = opsOf(o.o, i, f, text); if (!L.length) { flash({ ok: false, text: `"${text}" is not a ${f === 'p' ? 'price' : 'number'} — nothing changed.` }); return; } setMsg((m) => (m && !m.ok ? null : m)); op(L); };
   const settle = async () => { for (let k = 0; k < 60 && q.current.length; k += 1) { await flushRef.current(); if (q.current.length) await new Promise((r) => { setTimeout(r, 200); }); } return !q.current.length; };
   const open = async (sid, then) => {
     if (sid !== id.current && !(await settle())) { setMsg({ ok: false, text: 'The last changes are not saved yet (no answer from the server) — this comparison stays open until they are.' }); return; }
@@ -81,7 +82,7 @@ export default function CccPage() {
   const choose = (s, v) => setSel((x) => { const n = { ...x, [s]: v }; keep({ sel: { ...(memo().sel || {}), [id.current]: n } }); return n; });
   const refresh = async () => { setFxBusy(true); try { const j = await api.ccc({ fx: 1, force: 1 }); if (j.live) setLive(j.live); if (!j.live || j.live.stale) setMsg({ ok: false, text: 'The live rate could not be read now (no internet on the server?). The last rate stays.' }); else { setMsg({ ok: true, text: `Live rate read: $1 = ₹ ${j.live.rates.USD.toFixed(2)}, ¥1 = ₹ ${j.live.rates.CNY.toFixed(2)}.` }); if (id.current && (await settle())) await open(id.current); } } catch (e) { setMsg({ ok: false, text: e.message || String(e) }); } setFxBusy(false); };
   const make = async (x, ccm) => { if (!(await settle())) throw new Error('The last changes are not saved yet — try again in a moment.'); const j = await api.cccPost({ action: 'new', sheet: x }); setList((l) => [{ id: j.sheet.id, name: j.sheet.name, opts: [], items: j.sheet.items.length, upd: j.sheet.upd, fx: j.sheet.fx }, ...(l || [])]); await open(j.sheet.id, () => { setTab0('half'); setPop(ccm ? 'ccm' : ''); }); };
-  const copy = async (h) => { try { if (!(await settle())) return; const j = await api.cccPost({ action: 'copy', id: h.id, name: `${h.name} (copy)`.slice(0, 100) }); await open(j.sheet.id, () => { setTab0('half'); setMsg({ ok: true, text: `"${j.sheet.name}" is a copy — change it freely, the first one stays.` }); }); api.ccc({ list: 1 }).then((k) => setList(k.list || [])).catch(() => {}); } catch (e) { setMsg({ ok: false, text: e.message || String(e) }); } };
+  const copy = async (h) => { try { if (!(await settle())) return; const j = await api.cccPost({ action: 'copy', id: h.id, name: freeName(`${h.name.replace(/ \(copy\)( \(\d+\))?$/, '').slice(0, 90)} (copy)`, (list || []).map((x) => x.name)) }); await open(j.sheet.id, () => { setTab0('half'); setMsg({ ok: true, text: `"${j.sheet.name}" is a copy — change it freely, the first one stays.` }); }); api.ccc({ list: 1 }).then((k) => setList(k.list || [])).catch(() => {}); } catch (e) { setMsg({ ok: false, text: e.message || String(e) }); } };
   const del = (h) => setAsk({ title: `Remove "${h.name}"?`, text: 'The comparison and its variance history go out of the list.', ok: 'Yes, remove', tone: 'red', onOk: async () => { try { if (h.id === id.current) { q.current = []; } const j = await api.cccPost({ action: 'del', id: h.id }); setList(j.list || []); if (h.id === id.current) { id.current = ''; setSheet(null); keep({ id: '' }); } } catch (e) { setMsg({ ok: false, text: e.message || String(e) }); } } });
   const S = sheet; const a = S?.opts.find((o) => o.o === sel.o) || S?.opts.find((o) => o.s === 'o'), b = S?.opts.find((o) => o.o === sel.c) || S?.opts.find((o) => o.s === 'c');
   const show = S ? tab : 'saved';
@@ -104,7 +105,7 @@ export default function CccPage() {
           <span className="ml-auto"><Rates key={S?.id || 'x'} sheet={S} live={live} op={op} refresh={refresh} busy={fxBusy} /></span>
         </div>
       </section>
-      {msg && <div className={`rounded-lg border px-3 py-2 text-fs-13 font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-900'}`} role="status" data-testid="ccc-msg">{msg.text}</div>}
+      {msg && createPortal(<div className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-fs-14 font-semibold shadow-2xl ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-900'}`} style={{ position: 'fixed', left: '50%', bottom: 76, transform: 'translateX(-50%)', zIndex: 1100, width: 'max-content', maxWidth: 'min(640px, calc(100vw - 24px))' }} role={msg.ok ? 'status' : 'alert'} data-testid="ccc-msg"><span className="min-w-0 flex-1">{msg.text}</span><button type="button" onClick={() => setMsg(null)} aria-label="Close the message" className="shrink-0"><X size={16} /></button></div>, document.body)}
       {load && !S ? <div className="p-4 text-fs-14 text-slate-600">Reading …</div> : show === 'saved' ? <CccList list={list} live={live} cur={S?.id || ''} onOpen={(x) => open(x, () => setTab0('sum'))} onCopy={copy} onDel={del} onNew={() => setPop('new')} />
         : show === 'sum' ? <CccSummary sheet={S} a={a} b={b} setA={(v) => choose('o', v)} setB={(v) => choose('c', v)} excel={excel} goLog={(o) => { setHOpt(o); setTab('log'); }} goHalf={() => setTab('half')} openItem={(i) => setSpec({ i, s: 'o', ids: null })} />
         : show === 'all' ? <CccOptions sheet={S} open={(o, c) => { choose('o', o); choose('c', c); setTab('half'); }} />
@@ -112,7 +113,7 @@ export default function CccPage() {
             : <CccSheet key={S.id} sheet={S} op={op} aId={a.o} bId={b.o} setA={(v) => choose('o', v)} setB={(v) => choose('c', v)} models={models} newId={newId} openCcm={canCcm ? () => setPop('ccm') : null} flash={flash} goLog={(o) => { setHOpt(o); setTab('log'); }} excel={excel} put={put} openSpec={(i, s, ids) => setSpec({ i, s, ids })} />}
       {specIt && a && b && <CccSpec sheet={S} it={specIt} a={a} b={b} side={spec.s} op={op} put={put} newId={newId} flash={flash} pos={specAt >= 0 ? `${specAt + 1} of ${specIds.length}` : ''} onClose={closeSpec}
         onPrev={specAt > 0 ? () => setSpec((x) => ({ ...x, i: specIds[specAt - 1] })) : null} onNext={specAt >= 0 && specAt < specIds.length - 1 ? () => setSpec((x) => ({ ...x, i: specIds[specAt + 1] })) : null} />}
-      {pop === 'new' && <CccNew models={models} canCcm={canCcm} newId={newId} onClose={() => setPop('')} onMake={make} />}
+      {pop === 'new' && <CccNew models={models} names={(list || []).map((x) => x.name)} canCcm={canCcm} newId={newId} onClose={() => setPop('')} onMake={make} />}
       {pop === 'ccm' && canCcm && S && <CccFromCcm have={S.items} newId={newId} onClose={() => setPop('')} onTake={(L) => op({ t: 'items', o: a.o, oc: b.o, items: L })} />}
     </div>);
 }

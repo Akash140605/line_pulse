@@ -43,6 +43,8 @@ $z = ccc_rates($z, $FX, 'live rate', $at(60));
 ok('no rate at the start (no internet): the first rate is not a variance', $z['log'][0]['v'] === 'fill' && $eq(ccc_total($z['opts'][1], $z['fx']), 450) && $adds($z) && $z['name'] === 'Dixon 1 vs Competitor 1');
 
 $o = ccc_apply($r, [['t' => 'optadd', 's' => 'c', 'o' => 'c2', 'from' => 'c1', 'set' => ['n' => 'China motor']], ['t' => 'cell', 'o' => 'c2', 'i' => $m, 'f' => 'c', 'v' => 'CNY'], ['t' => 'cell', 'o' => 'c2', 'i' => $m, 'f' => 'p', 'v' => 30]], 'raj', $at(5000));
+$NL = [['o' => 'o1', 's' => 'o', 'n' => 'Option 3'], ['o' => 'o2', 's' => 'o', 'n' => 'Option 3'], ['o' => 'o3', 's' => 'o', 'm' => 'G75'], ['o' => 'c1', 's' => 'c'], ['o' => 'c2', 's' => 'c', 'n' => 'Option 2']];
+ok('the name of an option says whose it is, never two alike (as utils/ccc.js)', array_map(fn($o) => ccc_opt_name($o, $NL), $NL) === ['Dixon · Option 3 (1)', 'Dixon · Option 3 (2)', 'G75', 'Competitor 1', 'Competitor · Option 2']);
 ok('an option as a copy, with its own spec and price; the first one stays', count($o['opts']) === 3 && ccc_opt_name($o['opts'][2], $o['opts']) === 'Midea MT80 · China motor' && $eq(ccc_total($o['opts'][2], $o['fx']), 2 * 30 * 12.5 * 1.1) && $eq(ccc_total($o['opts'][1], $o['fx']), 2 * 5 * 91 * 1.1) && $adds($o));
 ok('the same new item / option sent twice is added once', count(ccc_apply($o, [['t' => 'optadd', 's' => 'c', 'o' => 'c2', 'from' => 'c1'], ['t' => 'items', 'items' => [['i' => $pl, 'n' => 'Plastic']]]], 'raj', $at(5001))['log']) === count($o['log']));
 $y = ccc_apply($o, [['t' => 'optadd', 's' => 'c', 'o' => 'c3', 'from' => 'c2', 'set' => ['n' => 'India']], ['t' => 'cell', 'o' => 'c3', 'i' => $m, 'f' => 'p', 'v' => 7.1, 'c' => 'USD']], 'raj', $at(5100));

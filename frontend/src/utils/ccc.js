@@ -21,7 +21,17 @@ export const native = (c) => (priced(c) ? (c.q == null ? 1 : n(c.q)) * n(c.p) * 
 export const rateOf = (cur, fx) => (!cur || cur === 'INR' ? 1 : n(fx?.[cur]));
 export const cost = (c, fx) => native(c) * rateOf(c?.c, fx);
 export const total = (opt, fx) => Object.values(opt?.cells || {}).reduce((a, c) => a + cost(c, fx), 0);
-export const optName = (o, opts) => { const a = [o?.b, o?.m].filter(Boolean).join(' ').trim(), l = o?.n || ''; if (a || l) return a && l ? `${a} · ${l}` : a + l; return `${o?.s === 'c' ? 'Competitor' : 'Dixon'} ${opts.filter((x) => x.s === o?.s).findIndex((x) => x.o === o?.o) + 1}`; };
+const SIDE = { o: 'Dixon', c: 'Competitor' };
+const ownName = (o, opts) => { const a = [o?.b, o?.m].filter(Boolean).join(' ').trim(), l = o?.n || '', s = SIDE[o?.s] || SIDE.o; if (a || l) return l ? `${a || s} · ${l}` : a; return `${s} ${opts.filter((x) => x.s === o?.s).findIndex((x) => x.o === o?.o) + 1}`; };
+/** the name of an option: its model (without one "Dixon" / "Competitor") and what is written as different; two alike on a side are numbered. As ccc_opt_name of the server */
+export const optName = (o, opts) => { const a = ownName(o, opts), L = opts.filter((x) => x.s === o?.s && ownName(x, opts) === a); return L.length > 1 ? `${a} (${L.findIndex((x) => x.o === o.o) + 1})` : a; };
+/** its short name on the button of its own side */
+export const chipName = (o, opts) => (o.n && opts.filter((x) => x.s === o.s && x.n === o.n).length === 1 ? o.n : optName(o, opts));
+/** the name a new option begins with: a number that none of its side has (02-01-2027: after removing options there were two "Option 3") */
+export const nextOption = (list) => `Option ${Math.max(list.length, ...list.map((o) => Number(/^Option (\d+)$/.exec(o.n || '')?.[1] || 0))) + 1}`;
+/** a name that no other comparison has: "Dixon vs Competitor (2)" */
+export const freeName = (name, names) => { const has = new Set(names.map((x) => String(x).trim().toLowerCase())), t = String(name).trim(); if (!has.has(t.toLowerCase())) return t; const base = t.replace(/ \(\d+\)$/, '').slice(0, 94); for (let k = 2; k < 1000; k += 1) if (!has.has(`${base} (${k})`.toLowerCase())) return `${base} (${k})`; return t; };
+export const nItems = (k) => `${k} item${k === 1 ? '' : 's'}`;
 /** the cost of an option of the LIST (kept per currency) at a rate */
 export const headCost = (h, fx) => n(h.INR) + n(h.USD) * n(fx?.USD) + n(h.CNY) * n(fx?.CNY);
 
@@ -126,7 +136,7 @@ export function daysOf(log) {
 
 /** a price as people type it: "4.2", "$4.2", "¥ 30", "30 rmb", "₹1,200" → { v: number | null (empty) | NaN, c: currency written in it } */
 export function moneyIn(t) {
-  const s = String(t ?? '').trim(); if (!s) return { v: null, c: '' };
+  const s = String(t ?? '').trim().replace(/\s*\/\s*-+$/, ''); if (!s) return { v: null, c: '' };   // "120/-"
   const c = /\$|usd|dollar/i.test(s) ? 'USD' : /¥|￥|元|cny|rmb|yuan/i.test(s) ? 'CNY' : /₹|inr|\brs\b|rupee/i.test(s) ? 'INR' : '';
   const x = s.replace(/us\$|[$¥￥元₹,\s]|usd|dollars?|cny|rmb|yuan|inr|rupees?|rs\.?/gi, '');
   return { v: x !== '' && Number.isFinite(Number(x)) && Number(x) >= 0 ? Number(x) : NaN, c };
@@ -175,8 +185,8 @@ const neg = (v, d) => (Number(v.toFixed(d)) < 0 ? '−' : '');
 /** ₹ 1,234 — whole rupees from 1,000 on, paise below (a screw costs ₹ 0.35) */
 export const rs = (v, d = null) => { if (v == null || !Number.isFinite(v)) return '—'; const k = d ?? (Math.abs(v) >= 1000 ? 0 : 2); return `${neg(v, k)}₹ ${loc(v, k)}`; };
 export const money = (v, cur, d = 2) => (v == null || !Number.isFinite(v) ? '—' : `${neg(v, d)}${SIGN[cur]} ${Math.abs(v).toLocaleString(cur === 'INR' ? 'en-IN' : 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d })}`);
-export const signed = (v, d = null) => (v == null ? '—' : `${v > 0 ? '+' : ''}${rs(v, d)}`);
-export const pct = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(1)}%`);
+export const signed = (v, d = null) => (v == null ? '—' : `${v > 0 && Number(v.toFixed(d ?? (Math.abs(v) >= 1000 ? 0 : 2))) > 0 ? '+' : ''}${rs(v, d)}`);   // no sign on what rounds to 0
+export const pct = (v) => { if (v == null) return '—'; const t = Math.abs(v * 100).toFixed(1); return `${Number(t) === 0 ? '' : v > 0 ? '+' : '−'}${t}%`; };
 /** a log line in words: what, before, after */
 export function sayOf(e) {
   const F = { sp: 'Spec', q: 'Quantity', p: 'Price', c: 'Currency', x: 'Duty / freight %' }; const q = (v) => (v == null ? '—' : String(v)); const pr = (v, c) => (v == null ? '—' : `${SIGN[c] || '₹'} ${n(v).toLocaleString('en-IN', { maximumFractionDigits: 4 })}`);
@@ -199,9 +209,9 @@ export function cccBook(sheet, a, b) {
     ...P.rows.map((r) => [t(r.n, 'textBold'), t(r.g), ...side(r.x, r.ov, r), ...side(r.y, r.cv, r), num(r.d), r.pct == null ? t('') : { v: Math.round(r.pct * 1000) / 10, s: 'signed1' }]),
     [t('Total', 'totalLabel'), ...Array(6).fill(t('', 'totalLabel')), { v: Math.round(P.T.o * 100) / 100, s: 'totalValue' }, ...Array(5).fill(t('', 'totalLabel')), { v: Math.round(P.T.c * 100) / 100, s: 'totalValue' }, P.T.d == null ? t('', 'totalLabel') : { v: Math.round(P.T.d * 100) / 100, s: 'totalValue' }, P.T.pct == null ? t('', 'totalLabel') : { v: Math.round(P.T.pct * 1000) / 10, s: 'totalValue' }],
     ...(P.T.n < P.T.of ? [[{ v: `The difference is of the ${P.T.n} items priced on both sides.`, s: 'note' }]] : [])] };
-  const all = { name: 'All options', freezeRow: 1, headerRow: 1, cols: [34, ...sheet.opts.flatMap(() => [26, 13])].map((width) => ({ width })), rows: [H(['Item', ...sheet.opts.flatMap((o) => [`${optName(o, sheet.opts)}: spec`, 'Cost ₹'])]),
-    ...sheet.items.map((it) => [t(it.n, 'textBold'), ...sheet.opts.flatMap((o) => { const c = o.cells[it.i] || {}; return [t(specOf(c, it)), num(priced(c) ? cost(c, fx) : null)]; })]),
-    [t('Total ₹', 'totalLabel'), ...sheet.opts.flatMap((o) => [t('', 'totalLabel'), { v: Math.round(total(o, fx) * 100) / 100, s: 'totalValue' }])]] };
+  const all = { name: 'All options', freezeRow: 1, headerRow: 1, cols: [34, 18, ...sheet.opts.flatMap(() => [26, 13])].map((width) => ({ width })), rows: [H(['Item', 'Category', ...sheet.opts.flatMap((o) => [`${optName(o, sheet.opts)}: spec`, 'Cost ₹'])]),
+    ...sheet.items.map((it) => [t(it.n, 'textBold'), t(it.g), ...sheet.opts.flatMap((o) => { const c = o.cells[it.i] || {}; return [t(specOf(c, it)), num(priced(c) ? cost(c, fx) : null)]; })]),
+    [t('Total ₹', 'totalLabel'), t('', 'totalLabel'), ...sheet.opts.flatMap((o) => [t('', 'totalLabel'), { v: Math.round(total(o, fx) * 100) / 100, s: 'totalValue' }])]] };
   const d2 = (x) => `${x.slice(8, 10)}-${x.slice(5, 7)}-${x.slice(0, 4)}${x.slice(10, 16)}`;
   const log = { name: 'Variance history', freezeRow: 1, headerRow: 1, autoFilter: `A1:J${(sheet.log || []).length + 1}`, cols: [18, 30, 30, 20, 26, 26, 16, 14, 14, 12].map((width) => ({ width })), rows: [H(['Date', 'Option', 'Item', 'Changed', 'Before', 'After', 'Counts as', 'Effect ₹', 'Cost after ₹', 'By']),
     ...(sheet.log || []).map((e) => { const s = sayOf(e); return [t(d2(String(e.at))), t(e.on), t(s.what, 'textBold'), t(s.f), t(s.a), t(s.b), t(VAR[e.v] ? 'Variance' : e.v === 'fill' ? 'Filled / removed' : ''), num(e.d ?? null), num(e.t ?? null), t(e.by)]; })] };

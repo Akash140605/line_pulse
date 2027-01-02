@@ -136,6 +136,14 @@ function auth_user_pos(array $u): array
 }
 function auth_pos_txt($v): string { return mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string)$v))), 0, 40); }
 function auth_phone_txt($v): string { return substr(trim(preg_replace('/[^0-9+ \-]/', '', (string)$v)), 0, 20); }
+/** a mobile number in one writing: "98765 43210" (also from +91 …, 0091 …, 0 …); with another country's code as it was typed; '' = not a mobile number */
+function auth_mobile_txt(string $t): string
+{
+    $t = (string)preg_replace('/^00/', '+', trim($t)); if (!preg_match('/^\+?[0-9][0-9 \-]*$/', $t)) return '';
+    $n = (string)preg_replace('/\D/', '', $t); $own = (strlen($n) === 12 && str_starts_with($n, '91')) || (strlen($n) === 11 && $n[0] === '0'); if ($own) $n = substr($n, -10); $l = strlen($n);
+    if ($l === 10 && ($own || $t[0] !== '+')) return preg_match('/^[6-9]/', $n) ? substr($n, 0, 5) . ' ' . substr($n, 5) : '';
+    return $l >= 10 && $l <= 13 && $t[0] === '+' ? auth_phone_txt($t) : '';
+}
 function auth_email_txt($v): string { $e = trim((string)$v); return filter_var($e, FILTER_VALIDATE_EMAIL) ? substr($e, 0, 80) : ''; }
 
 function auth_punch_txt($v): string { return substr((string)preg_replace('/[^A-Za-z0-9-]/', '', (string)$v), 0, 15); }
@@ -182,11 +190,11 @@ function auth_my_details(array $d, string $user, array $in): array
     $F = ['phone' => 'mobile number', 'email' => 'e-mail', 'punch' => 'punch code'];
     foreach ($F as $k => $name) {
         if (!array_key_exists($k, $in)) continue;
-        $typed = is_scalar($in[$k]) ? trim((string)$in[$k]) : '';
-        if ($k === 'phone') { $v = auth_phone_txt($typed); $n = strlen((string)preg_replace('/\D/', '', $typed)); if ($typed !== '' && ($v !== $typed || $n < 10 || $n > 13)) throw new InvalidArgumentException('Mobile number: 10 digits, e.g. 98765 43210.'); }
+        $typed = is_scalar($in[$k]) ? trim((string)$in[$k]) : ''; $was = (string)auth_user_pos($u)[$k]; if ($typed === $was) continue;
+        if ($k === 'phone') { $v = auth_mobile_txt($typed); if ($typed !== '' && $v === '') throw new InvalidArgumentException('Mobile number: 10 digits beginning with 6, 7, 8 or 9, e.g. 98765 43210.'); }
         elseif ($k === 'email') { $v = auth_email_txt($typed); if ($typed !== '' && $v !== $typed) throw new InvalidArgumentException('The e-mail is not right.'); }
         else { $v = auth_punch_txt($typed); if ($typed !== '' && ($v !== $typed || strlen($v) < 3)) throw new InvalidArgumentException('Punch code: 3 to 15 letters and digits, as on your card.'); }
-        $was = (string)auth_user_pos($u)[$k]; if ($v === $was) continue;
+        if ($v === $was) continue;
         if ($v !== '' && auth_id_taken($v, $user, $d['users']) !== null) throw new InvalidArgumentException("This $name is already on another login. Ask the admin.");
         $d['users'][$user][$k] = $v;
     }

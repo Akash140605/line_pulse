@@ -486,7 +486,10 @@ export function UserMenu({ top = false }) {
   const [inst, setInst] = useState(false);   // 12-12-2026: Install app
   const [more, setMore] = useState(false);   // 12-12-2026: phones — name, location, password and log out in one small menu
   const avatars = useAvatars(!!me && me.role !== 'tv');   // a TV screen does not ask
+  // 02-01-2027: on a laptop (under 1560 px) the small buttons go into the one menu of the phones — the name of the page was cut for them
+  const [lap, setLap] = useState(() => window.matchMedia?.('(max-width: 1559px)').matches || false); useEffect(() => { const m = window.matchMedia?.('(max-width: 1559px)'), f = () => setLap(m.matches); m?.addEventListener?.('change', f); return () => m?.removeEventListener?.('change', f); }, []);
   if (!me) return null;
+  const fold = lap && me.role !== 'tv';
   const roleTag = me.role === 'admin' ? 'Administrator' : me.role === 'tv' ? 'TV screen' : linesText(me.lines);
   const name = me.display || me.user;
   const initials = String(name).trim().split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'U';
@@ -511,16 +514,16 @@ export function UserMenu({ top = false }) {
           <b className="max-w-[4.5rem] truncate text-[12px] font-bold text-white sm:max-w-[11rem] sm:text-[13px]">{name}</b>
           <span className="hidden max-w-[11rem] truncate text-[11px] font-bold lp-caps sm:block tracking-[0.06em] text-[#BDD7EE]">{roleTag}</span>
         </span>
-        <span className="lp-user-tools contents">
+        <span className="lp-user-tools contents" style={fold ? { display: 'none' } : undefined}>{/* hidden, not left out: the location button sends the place of this PC when it comes up */}
           {me.role !== 'tv' && geoPossible() && <GeoButton cls="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white" size={14} />}
           {me.role !== 'tv' && <button type="button" onClick={() => setMine(true)} title={mineLabel} aria-label={mineLabel} className="relative rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white" data-testid="my-open"><IdCard size={15} />{mineDot}</button>}
           <button type="button" onClick={() => setOpen(true)} title={keyLabel} aria-label={keyLabel} className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white"><KeyRound size={14} /></button>
           {!isStandalone() && me.role === 'admin' && <button type="button" onClick={() => setInst(true)} title="Install the app on a phone" aria-label="Install app" className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M12 18h.01" /></svg></button>}
           <button type="button" onClick={clearAuth} title="Log out" aria-label="Log out" className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-red-600 hover:text-white"><LogOut size={14} /></button>
         </span>
-        {/* phones: one button for the rest */}
-        <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} aria-label="My account" title="My account" className="lp-user-more hidden rounded-[3px] px-1 text-white hover:bg-white/15" data-testid="user-more">
-          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="5" r="2" fill="currentColor" /><circle cx="12" cy="12" r="2" fill="currentColor" /><circle cx="12" cy="19" r="2" fill="currentColor" /></svg>
+        {/* phones and laptops: one button for the rest */}
+        <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} aria-label="My account" title={`My account: details, password, log out${me.miss > 0 ? ` — ${me.miss} of your details not added` : ''}`} className="lp-user-more relative hidden rounded-[3px] px-1 text-white hover:bg-white/15" style={fold ? { display: 'inline-grid', placeItems: 'center', minWidth: 30, minHeight: 30 } : undefined} data-testid="user-more">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="5" r="2" fill="currentColor" /><circle cx="12" cy="12" r="2" fill="currentColor" /><circle cx="12" cy="19" r="2" fill="currentColor" /></svg>{mineDot}
         </button>
       </div>
       {more && createPortal(

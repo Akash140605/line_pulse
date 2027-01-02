@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { native, cost, total, optName, applyOps, pairOf, varOf, cellVar, daysOf, moneyIn, gridIn, opsOf, fromCcm, sayOf, cccBook, sumOf, usualOf, catsOf, itemsIn, parsOf, parKey, specOf, readOf, headCost, rs, money, signed, HEADS } from '../src/utils/ccc';
+import { native, cost, total, optName, chipName, nextOption, freeName, nItems, applyOps, pairOf, varOf, cellVar, daysOf, moneyIn, gridIn, opsOf, fromCcm, sayOf, cccBook, sumOf, usualOf, catsOf, itemsIn, parsOf, parKey, specOf, readOf, headCost, rs, money, signed, pct, HEADS } from '../src/utils/ccc';
 import { buildXlsx } from '../src/utils/xlsxWriter';
 
 // 02-01-2027 (plant: "CCM jaisa ek CCC bana do …"): the sums of CCC · customer cost comparison
@@ -82,5 +82,18 @@ describe('CCC', () => {
     let k = 0; const id = () => `i${k += 1}`; const a = itemsIn([['Category', 'Item', 'Price', 'Qty', 'Spec'], ['Motors', 'Drive motor', '$11.8', '1', 'Copper'], ['', 'Knob', '12', '4', ''], ['x', '', '1', '', '']], id, 'Plastic parts');
     expect(a).toEqual([{ i: 'i1', n: 'Drive motor', g: 'Motors', o: { sp: 'Copper', q: 1, p: 11.8, c: 'USD' } }, { i: 'i2', n: 'Knob', g: 'Plastic parts', o: { q: 4, p: 12 } }]);
     expect(itemsIn([['Inlet hose', '1.2 m', '1', '48']], id)).toEqual([{ i: 'i3', n: 'Inlet hose', o: { sp: '1.2 m', q: 1, p: 48 } }]); expect(itemsIn([['HI']], id, 'Glass')).toEqual([{ i: 'i4', n: 'HI', g: 'Glass', o: {} }]);
+  });
+  // 02-01-2027 (fine tuning): two options were called "Option 3" after removing some, and "Option 2" did not say whose it is
+  it('names of options: whose it is, never two alike; a new one gets a free number', () => {
+    const o = (id, side, n = '', m = '') => ({ o: id, s: side, b: '', m, n, cells: {} }); const L = [o('o1', 'o', 'Option 3'), o('o2', 'o', 'Option 4'), o('c1', 'c'), o('c2', 'c', 'Option 2')];
+    expect(L.map((x) => optName(x, L))).toEqual(['Dixon · Option 3', 'Dixon · Option 4', 'Competitor 1', 'Competitor · Option 2']); expect(L.map((x) => chipName(x, L))).toEqual(['Option 3', 'Option 4', 'Competitor 1', 'Option 2']);
+    expect(nextOption(L.slice(0, 2))).toBe('Option 5'); expect(nextOption(L.slice(2))).toBe('Option 3'); expect(nextOption([o('o1', 'o')])).toBe('Option 2'); expect(nextOption([o('o1', 'o', 'Al motor'), o('o2', 'o', 'Cu motor')])).toBe('Option 3');
+    const D = [o('o1', 'o', 'Option 3'), o('o2', 'o', 'Option 3'), o('o3', 'o', '', 'G75'), o('o4', 'o', '', 'G75'), o('o5', 'o', 'Al', 'G75')]; expect(D.map((x) => optName(x, D))).toEqual(['Dixon · Option 3 (1)', 'Dixon · Option 3 (2)', 'G75 (1)', 'G75 (2)', 'G75 · Al']); expect(new Set(D.map((x) => chipName(x, D))).size).toBe(5);
+  });
+  it('names of comparisons: one of each', () => {
+    expect(freeName('A vs B', [])).toBe('A vs B'); expect(freeName(' a vs b ', ['A vs B'])).toBe('a vs b (2)'); expect(freeName('A vs B', ['A vs B', 'A vs B (2)'])).toBe('A vs B (3)'); expect(freeName('A vs B (2)', ['A vs B (2)'])).toBe('A vs B (3)'); expect(freeName('x'.repeat(100), ['x'.repeat(100)]).length).toBeLessThanOrEqual(100);
+  });
+  it('prices as they are written here, and no sign on what is 0', () => {
+    expect(['120/-', 'Rs. 1,20,000 /-', '₹45/-', '/-', '12/5'].map((t) => moneyIn(t).v)).toEqual([120, 120000, 45, null, NaN]); expect([signed(0.001), signed(-0.001), signed(0.01), signed(0.4, 0), signed(-12.5)]).toEqual(['₹ 0.00', '₹ 0.00', '+₹ 0.01', '₹ 0', '−₹ 12.50']); expect([pct(0.0002), pct(-0.0002), pct(0.05), pct(-0.05)]).toEqual(['0.0%', '0.0%', '+5.0%', '−5.0%']); expect([nItems(1), nItems(0), nItems(7)]).toEqual(['1 item', '0 items', '7 items']);
   });
 });

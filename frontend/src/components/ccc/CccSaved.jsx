@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Copy, Trash2, FolderOpen, Plus } from 'lucide-react';
 import Popup from '../Popup';
-import { HEADS, headCost, rs, fromCcm } from '../../utils/ccc';
+import { HEADS, freeName, headCost, rs, fromCcm } from '../../utils/ccc';
 import { api } from '../../api';
 import { GROUPS, grpOf } from '../../utils/ccm';
 import { isAlt } from '../../utils/ccmAlt';
@@ -26,11 +26,11 @@ export function CccList({ list, live, cur, onOpen, onCopy, onDel, onNew }) {
 }
 
 /** our model, the competitor and the items to begin with */
-export function CccNew({ models, newId, onClose, onMake, canCcm = true }) {
+export function CccNew({ models, names = [], newId, onClose, onMake, canCcm = true }) {
   const [b, setB] = useState(''); const [m, setM] = useState(''); const [cb, setCb] = useState(''); const [cm, setCm] = useState(''); const [name, setName] = useState(''); const [start, setStart] = useState('heads'); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const custs = useMemo(() => [...new Set(models.map((x) => x.company).filter(Boolean))].sort(), [models]); const mine = models.filter((x) => !b || x.company === b); const M = mine.find((x) => x.model.toLowerCase() === m.trim().toLowerCase()) || null;
-  const auto = `${[b || M?.company, m.trim()].filter(Boolean).join(' ') || 'Dixon'} vs ${[cb.trim(), cm.trim()].filter(Boolean).join(' ') || 'Competitor'}`;
-  const go = async () => { setBusy(true); setErr(''); try { await onMake({ name: name.trim() || auto, our: { b: b || M?.company || '', m: M?.model || m.trim(), mid: M?.id || '' }, comp: { b: cb.trim(), m: cm.trim() }, items: start === 'heads' ? HEADS.map((n) => ({ i: newId('i'), n })) : [] }, start === 'ccm'); } catch (e) { setErr(e.message || String(e)); setBusy(false); } };
+  const auto = freeName(`${[b || M?.company, m.trim()].filter(Boolean).join(' ') || 'Dixon'} vs ${[cb.trim(), cm.trim()].filter(Boolean).join(' ') || 'Competitor'}`.slice(0, 100), names);
+  const go = async () => { setBusy(true); setErr(''); try { await onMake({ name: name.trim() ? freeName(name, names) : auto, our: { b: b || M?.company || '', m: M?.model || m.trim(), mid: M?.id || '' }, comp: { b: cb.trim(), m: cm.trim() }, items: start === 'heads' ? HEADS.map((n) => ({ i: newId('i'), n })) : [] }, start === 'ccm'); } catch (e) { setErr(e.message || String(e)); setBusy(false); } };
   return (
     <Popup onClose={onClose} label="New comparison" width={620}><form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); go(); }} data-testid="ccc-newform">
       <b className="text-fs-16" style={{ color: NAVY }}>New comparison</b>

@@ -93,8 +93,11 @@ ok('then it logs in with each of them', array_map(fn($t) => auth_find($t, ['raj'
 ok('what is not sent stays, an empty one is taken away', (function () use ($D) { $x = auth_my_details($D, 'asha', ['email' => ''])['users']['asha']; return [$x['phone'], $x['email'], $x['punch']]; })(), ['+91 98765 43210', '', '021456']);
 ok('one of another login is refused, without its name', [$try('raj', ['phone' => '9876543210']), $try('raj', ['email' => 'ASHA@example.com']), $try('raj', ['punch' => '21456']), $try('raj', ['punch' => '777888'])], ['This mobile number is already on another login. Ask the admin.', 'This e-mail is already on another login. Ask the admin.', 'This punch code is already on another login. Ask the admin.', 'This punch code is already on another login. Ask the admin.']);
 ok('a wrong one is refused', array_map('is_string', [$try('raj', ['phone' => '12345']), $try('raj', ['phone' => '98765abcde']), $try('raj', ['email' => 'raj@']), $try('raj', ['punch' => '1']), $try('raj', ['punch' => '12 34']), $try('tv', ['phone' => '9123456780']), $try('nobody', ['phone' => '9123456780'])]), array_fill(0, 7, true));
+ok('a mobile number is kept in one writing', array_map('auth_mobile_txt', ['9876543210', '+91 98765-43210', '098765 43210', '0091 9876543210', ' 98765 43210 ', '+86 138 0013 8000']), [...array_fill(0, 5, '98765 43210'), '+86 138 0013 8000']);
+ok('not a mobile number', array_map('auth_mobile_txt', ['', '12345', '1234567890', '+91 12345 67890', '98765432101', '98765abcde', '9876543210, 9123456780', '+', '--', '91']), array_fill(0, 10, ''));
+ok('saved in that writing, and it logs in however it is typed', (function () use ($D) { $x = auth_my_details($D, 'raj', ['phone' => '+919123456780'])['users']; return [$x['raj']['phone'], auth_find('09123456780', $x), auth_find('91234 56780', $x), auth_find('+91-9123456780', $x)]; })(), ['91234 56780', 'raj', 'raj', 'raj']);
 ok('the same one again is no change', $try('asha', ['phone' => '+91 98765 43210', 'punch' => '021456']), $D['users']['asha']);
-ok('an admin has its own too', $try('admin', ['phone' => '9000000001'])['phone'], '9000000001');
+ok('an admin has its own too', $try('admin', ['phone' => '9000000001'])['phone'], '90000 00001');
 // remove the temporary data folder
 $rm = function (string $d) use (&$rm) { foreach (array_diff(scandir($d) ?: [], ['.', '..']) as $f) { $p = "$d/$f"; is_dir($p) ? $rm($p) : @unlink($p); } @rmdir($d); };
 $rm($GLOBALS['EMS_STORE_DIR']);

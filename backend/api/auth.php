@@ -18,6 +18,7 @@
  * POST {action:'active', user, on}                (admin) switch a management or TV login off / on (off: cannot log in, open logins end)
  * POST {action:'position', user, position, phone, email}  (admin, 09-12-2026) position of an admin or management login in the
  *                                                  plant — the escalation matrix tells the logins of a box's position
+ * POST {action:'mydetails', phone?, email?, punch?} (02-01-2027) every login: its own mobile, e-mail and punch code
  *      'user' also takes pages: [ids] (the pages this login may open, [] = Setup → Management view) and active
  * POSTs come only from the plant network with the X-EMS-Write header (same rule as the other settings).
  * 20-11-2026: logins, failed logins and every change made here are written to the activity log (lib/activity.php,
@@ -216,6 +217,17 @@ try {
         echo json_encode(['ok' => true, 'user' => $user, 'active' => $on]);
         exit;
     }
+    // 02-01-2027: the login's own mobile, e-mail and punch code (lib/auth.php auth_my_details) — every login but a TV, only its own
+    if ($action === 'mydetails') {
+        if ($me['role'] === 'tv') auth_fail(403, 'A TV login has no mobile, e-mail or punch code.');
+        if (!empty($me['master'])) auth_fail(403, 'This login is open with the master password. Change its details in Setup → Users & logins.');
+        $in = array_intersect_key($body, ['phone' => 1, 'email' => 1, 'punch' => 1]); $user = (string)$me['user']; $bad = null;
+        $d = store_update('users', function (array $d) use ($user, $in, &$bad) { try { return auth_my_details($d, $user, $in); } catch (InvalidArgumentException $e) { $bad = $e->getMessage(); return $d; } });
+        if ($bad !== null) store_fail(400, $bad);
+        $p = auth_user_pos((array)$d['users'][$user]); unset($p['position']);
+        echo json_encode(['ok' => true, 'user' => $user] + $p, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     if ($action === 'position') {
         if ($me['role'] !== 'admin') auth_fail(403, 'Only the admin can do this.');
         $user = auth_tv_name((string)($body['user'] ?? ''));
@@ -292,7 +304,7 @@ try {
         echo json_encode(['ok' => true, 'enforce' => $on]);
         exit;
     }
-    store_fail(400, 'action must be login, password, enforce, security, alertsRead, mailSave, mailTest, user, userremove, active, position, master, tvuser, tvremove or tvlink');
+    store_fail(400, 'action must be login, password, enforce, security, alertsRead, mailSave, mailTest, user, userremove, active, position, mydetails, master, tvuser, tvremove or tvlink');
 } catch (InvalidArgumentException $e) {
     store_fail(400, $e->getMessage());
 } catch (Throwable $e) {

@@ -171,6 +171,29 @@ function auth_id_taken(string $typed, string $self, array $users): ?string
 }
 
 /**
+ * 02-01-2027 (plant: "sab apne login se apne aap apni mail, punch code, mobile number add kar payen"): a login writes its own mobile,
+ * e-mail and punch code — what is not sent stays, '' takes it away. One of them = one login (each can be typed to log in), so one
+ * that another login has is refused, without saying whose it is. Not for TV logins. Position, lines and pages stay with the admin.
+ */
+function auth_my_details(array $d, string $user, array $in): array
+{
+    $u = $d['users'][$user] ?? null; if (!$u) throw new InvalidArgumentException('Unknown user');
+    if (($u['role'] ?? '') === 'tv') throw new InvalidArgumentException('A TV login has no mobile, e-mail or punch code.');
+    $F = ['phone' => 'mobile number', 'email' => 'e-mail', 'punch' => 'punch code'];
+    foreach ($F as $k => $name) {
+        if (!array_key_exists($k, $in)) continue;
+        $typed = is_scalar($in[$k]) ? trim((string)$in[$k]) : '';
+        if ($k === 'phone') { $v = auth_phone_txt($typed); $n = strlen((string)preg_replace('/\D/', '', $typed)); if ($typed !== '' && ($v !== $typed || $n < 10 || $n > 13)) throw new InvalidArgumentException('Mobile number: 10 digits, e.g. 98765 43210.'); }
+        elseif ($k === 'email') { $v = auth_email_txt($typed); if ($typed !== '' && $v !== $typed) throw new InvalidArgumentException('The e-mail is not right.'); }
+        else { $v = auth_punch_txt($typed); if ($typed !== '' && ($v !== $typed || strlen($v) < 3)) throw new InvalidArgumentException('Punch code: 3 to 15 letters and digits, as on your card.'); }
+        $was = (string)auth_user_pos($u)[$k]; if ($v === $was) continue;
+        if ($v !== '' && auth_id_taken($v, $user, $d['users']) !== null) throw new InvalidArgumentException("This $name is already on another login. Ask the admin.");
+        $d['users'][$user][$k] = $v;
+    }
+    return $d;
+}
+
+/**
  * The master password (31-12-2026, plant: "admin ko ek password do jisse woh saare login kar le"): set by the admin, kept as a hash
  * only. It opens every view and TV login — never an admin login, never from outside the plant — for 12 hours, and what is done
  * with it is written as "(master)". A new or removed master password ends the logins made with it.

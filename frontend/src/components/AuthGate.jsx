@@ -1,10 +1,12 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import DixonLogo from './DixonLogo';
-import { LogOut, KeyRound, MapPin, ShieldCheck, ShieldAlert, Eye, EyeOff, X, User, Tv, UserPlus, Trash2, Radio, Gauge, ClipboardList, Wrench } from 'lucide-react';
+import { LogOut, KeyRound, IdCard, MapPin, ShieldCheck, ShieldAlert, Eye, EyeOff, X, User, Tv, UserPlus, Trash2, Radio, Gauge, ClipboardList, Wrench } from 'lucide-react';
 import { api, ALL_LINE_IDS } from '../api';
 import { shareGeo, autoGeo, geoPossible } from '../utils/geoShare';
 import { AvatarPic, ProfileDialog, useAvatars } from './Avatar';
+import MyDetails from './MyDetails';
+import { detailsMissing } from '../utils/loginId';
 import { getAuth, setAuth, clearAuth, AUTH_EVENT } from '../auth';
 import InstallAppDialog from './InstallAppDialog';
 import { isStandalone } from '../utils/pwaInstall';
@@ -480,7 +482,7 @@ function GeoButton({ cls, size }) {
 export function UserMenu({ top = false }) {
   const me = useAuth();
   const [open, setOpen] = useState(false);
-  const [pic, setPic] = useState(false);
+  const [pic, setPic] = useState(false); const [mine, setMine] = useState(false);   // 02-01-2027: My details (mobile, e-mail, punch code)
   const [inst, setInst] = useState(false);   // 12-12-2026: Install app
   const [more, setMore] = useState(false);   // 12-12-2026: phones — name, location, password and log out in one small menu
   const avatars = useAvatars(!!me && me.role !== 'tv');   // a TV screen does not ask
@@ -489,6 +491,7 @@ export function UserMenu({ top = false }) {
   const name = me.display || me.user;
   const initials = String(name).trim().split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'U';
   const keyLabel = me.role === 'admin' ? 'Users and passwords' : 'Change my password';
+  const mineLabel = `My details: mobile, e-mail, punch code${me.miss ? ` (${me.miss} not added)` : ''}`; const mineDot = me.miss > 0 && <i aria-hidden className="absolute rounded-full" style={{ width: 7, height: 7, top: 2, right: 2, background: '#F59E0B' }} />;
   // the MES top bar (19-11-2026): avatar with the initials and a green dot, name, role in capitals, then key and log out
   if (top) return (
     <>
@@ -504,12 +507,13 @@ export function UserMenu({ top = false }) {
             <i className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-[#22C55E] ring-2 ring-[#1F3864]" />
           </button>
         )}
-        <span className="lp-user-name flex min-w-0 flex-col leading-tight" title={`Logged in as ${me.user} (${me.role})`}>
+        <span className="lp-user-name flex min-w-0 flex-col leading-tight" title={`Logged in as ${me.user} (${me.role})${me.role === 'tv' ? '' : ' — click for my details'}`} style={me.role === 'tv' ? undefined : { cursor: 'pointer' }} onClick={me.role === 'tv' ? undefined : () => setMine(true)}>
           <b className="max-w-[4.5rem] truncate text-[12px] font-bold text-white sm:max-w-[11rem] sm:text-[13px]">{name}</b>
           <span className="hidden max-w-[11rem] truncate text-[11px] font-bold lp-caps sm:block tracking-[0.06em] text-[#BDD7EE]">{roleTag}</span>
         </span>
         <span className="lp-user-tools contents">
           {me.role !== 'tv' && geoPossible() && <GeoButton cls="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white" size={14} />}
+          {me.role !== 'tv' && <button type="button" onClick={() => setMine(true)} title={mineLabel} aria-label={mineLabel} className="relative rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white" data-testid="my-open"><IdCard size={15} />{mineDot}</button>}
           <button type="button" onClick={() => setOpen(true)} title={keyLabel} aria-label={keyLabel} className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white"><KeyRound size={14} /></button>
           {!isStandalone() && me.role === 'admin' && <button type="button" onClick={() => setInst(true)} title="Install the app on a phone" aria-label="Install app" className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-white/15 hover:text-white"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M12 18h.01" /></svg></button>}
           <button type="button" onClick={clearAuth} title="Log out" aria-label="Log out" className="rounded-[3px] p-1.5 text-[#BDD7EE] hover:bg-red-600 hover:text-white"><LogOut size={14} /></button>
@@ -524,6 +528,7 @@ export function UserMenu({ top = false }) {
           <div className="absolute right-2 top-14 w-64 overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-800 shadow-2xl" onClick={(e) => e.stopPropagation()} role="menu" data-testid="user-more-menu">
             <div className="border-b border-slate-100 bg-[#F3F7FC] px-3 py-2"><b className="block truncate text-fs-14 text-[#1F3864]">{name}</b><span className="text-fs-11 font-bold uppercase tracking-wide text-slate-500">{roleTag}</span></div>
             {me.role !== 'tv' && <button type="button" role="menuitem" className="block w-full px-3 py-2.5 text-left text-fs-13 font-semibold hover:bg-slate-50" onClick={() => { setMore(false); setPic(true); }}>Change my picture</button>}
+            {me.role !== 'tv' && <button type="button" role="menuitem" className="flex w-full items-center justify-between px-3 py-2.5 text-left text-fs-13 font-semibold hover:bg-slate-50" onClick={() => { setMore(false); setMine(true); }} data-testid="menu-mine"><span>My details<span className="block text-fs-11 font-normal text-slate-500">mobile, e-mail, punch code</span></span>{me.miss > 0 && <span className="text-fs-11 font-bold" style={{ color: '#B45309' }}>{me.miss} not added</span>}</button>}
             {me.role !== 'tv' && geoPossible() && <div className="flex items-center gap-2 px-3 py-1.5 text-fs-13 font-semibold"><GeoButton cls="rounded p-1.5 text-[#1F3864] hover:bg-slate-100" size={15} /> My location</div>}
             <button type="button" role="menuitem" className="block w-full px-3 py-2.5 text-left text-fs-13 font-semibold hover:bg-slate-50" onClick={() => { setMore(false); setOpen(true); }}>{keyLabel}</button>
             {!isStandalone() && me.role === 'admin' && <button type="button" role="menuitem" data-testid="menu-install" className="block w-full px-3 py-2.5 text-left text-fs-13 font-bold text-blue-800 hover:bg-blue-50" onClick={() => { setMore(false); setInst(true); }}>📲 Install app</button>}
@@ -532,6 +537,7 @@ export function UserMenu({ top = false }) {
         </div>, document.body)}
       {open && createPortal(<UsersDialog onClose={() => setOpen(false)} />, document.body)}
       {pic && <ProfileDialog me={me} onClose={() => setPic(false)} />}
+      {mine && <MyDetails me={me} onClose={() => setMine(false)} />}
       {inst && <InstallAppDialog onClose={() => setInst(false)} />}
     </>
   );
@@ -543,12 +549,14 @@ export function UserMenu({ top = false }) {
         <span className="font-bold text-slate-800" title={`Logged in as ${me.user} (${me.role})`}>{me.display || me.user}</span>
         {(() => { const tag = me.role === 'admin' ? 'Admin' : me.role === 'tv' ? 'TV' : me.lines?.length ? linesText(me.lines) : 'Management'; return String(me.display || me.user).toLowerCase() !== tag.toLowerCase(); })() && <span className={`rounded px-1.5 py-0.5 text-fs-11 font-bold ${me.role === 'admin' ? 'bg-dixon-navy text-white' : 'bg-blue-100 text-blue-800'}`}>{me.role === 'admin' ? 'Admin' : me.role === 'tv' ? 'TV' : me.lines?.length ? linesText(me.lines) : 'Management'}</span>}
         {me.role !== 'tv' && geoPossible() && <GeoButton cls="p-1.5 rounded-md text-slate-600 hover:bg-slate-100" size={15} />}
+        {me.role !== 'tv' && <button type="button" onClick={() => setMine(true)} title={mineLabel} aria-label={mineLabel} className="relative p-1.5 rounded-md text-slate-600 hover:bg-slate-100"><IdCard size={15} />{mineDot}</button>}
         <button type="button" onClick={() => setOpen(true)} title={me.role === 'admin' ? 'Users and passwords' : 'Change my password'} aria-label={me.role === 'admin' ? 'Users and passwords' : 'Change my password'} className="p-1.5 rounded-md text-slate-600 hover:bg-slate-100"><KeyRound size={15} /></button>
         <button type="button" onClick={clearAuth} title="Log out" aria-label="Log out" className="p-1.5 rounded-md text-slate-600 hover:bg-red-50 hover:text-red-700"><LogOut size={15} /></button>
       </div>
       {/* portal: the header's blur would otherwise trap the fixed dialog inside the header */}
       {open && createPortal(<UsersDialog onClose={() => setOpen(false)} />, document.body)}
       {pic && <ProfileDialog me={me} onClose={() => setPic(false)} />}
+      {mine && <MyDetails me={me} onClose={() => setMine(false)} />}
     </>
   );
 }
@@ -581,8 +589,9 @@ export default function AuthGate({ children }) {
       const lines = Array.isArray(j.lines) ? j.lines.map(String) : [];
       const pages = Array.isArray(j.pages) ? j.pages : [];
       const rights = Array.isArray(j.rights) ? j.rights : [];   // 28-12-2026: Day by day …
-      const changed = rights.join() !== (cur.rights || []).join() || lines.join() !== (cur.lines || []).join() || !!j.oleEdit !== !!cur.oleEdit || (j.dept || '') !== (cur.dept || '') || pages.join() !== (cur.pages || []).join() || (j.display && j.display !== cur.display);
-      if (changed || tok.token) setAuth({ ...cur, ...tok, ...(changed ? { lines, pages, rights, oleEdit: !!j.oleEdit, dept: j.dept || '', display: j.display || cur.display } : {}) });
+      const miss = j.role === 'tv' ? 0 : detailsMissing(j);   // 02-01-2027: mobile, e-mail, punch code not added yet (only how many is kept here)
+      const changed = miss !== (cur.miss || 0) || rights.join() !== (cur.rights || []).join() || lines.join() !== (cur.lines || []).join() || !!j.oleEdit !== !!cur.oleEdit || (j.dept || '') !== (cur.dept || '') || pages.join() !== (cur.pages || []).join() || (j.display && j.display !== cur.display);
+      if (changed || tok.token) setAuth({ ...cur, ...tok, ...(changed ? { miss, lines, pages, rights, oleEdit: !!j.oleEdit, dept: j.dept || '', display: j.display || cur.display } : {}) });
     }).catch(() => { /* a 401 logs out by itself */ });
   }, [auth?.token]);
   if (!auth) return <LoginPage />;   // every screen logs in (no TV without a login, no TV links)

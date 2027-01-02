@@ -6648,5 +6648,22 @@
     "t": "Emptying the name of an item removes it (it asks first when it has prices), instead of the message “An item needs a name”"
    }
   ]
+ },
+ {
+  "id": "r734",
+  "at": "2027-01-02 15:40",
+  "rel": "r734",
+  "items": [
+   {
+    "k": "new",
+    "a": "My details",
+    "t": "Every login adds or changes its own mobile number, e-mail and punch code — the card button beside the name at the top (on a phone: the three dots → My details). A small orange dot shows till all three are there. Each also logs in with the same password; one that another login already has is refused. The admin sees them in Users & logins"
+   },
+   {
+    "k": "change",
+    "a": "CCC · Customer cost",
+    "t": "Half and half: one line goes down the exact middle of the screen — Dixon with item and category on the left half, the competitor with the difference on the right half"
+   }
+  ]
  }
 ]

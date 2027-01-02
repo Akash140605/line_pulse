@@ -14,3 +14,12 @@ export function idClash(users, self, { email = '', phone = '', punch = '' }) {
     const o = (users || []).find((u) => u.user !== self && (u.user === t || sameId(u, t))); if (o) return `This ${name} is already used by ${o.display || o.user} (${o.user}).`; }
   return '';
 }
+/** 02-01-2027: what is wrong with the details a login writes for itself — a sentence, or '' (the server checks the same: auth_my_details) */
+export function detailsProblem({ phone, email, punch }) {
+  if (phone) { const n = phone.replace(/\D/g, '').length; if (!/^[0-9+ -]+$/.test(phone) || n < 10 || n > 13) return 'Mobile number: 10 digits, e.g. 98765 43210.'; }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'The e-mail is not right.';
+  if (punch && !/^[A-Za-z0-9-]{3,15}$/.test(punch)) return 'Punch code: 3 to 15 letters and digits, as on your card.';
+  return '';
+}
+/** how many of mobile, e-mail and punch code a login has not added yet */
+export const detailsMissing = (u) => ['phone', 'email', 'punch'].filter((k) => !String(u?.[k] || '').trim()).length;

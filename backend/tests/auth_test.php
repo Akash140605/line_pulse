@@ -84,6 +84,17 @@ ok('switched off → token refused', auth_token_check($t3['token']), null);
 ok('admin is always active', auth_user_active(['role' => 'admin', 'active' => false]), true);
 store_update('users', function ($d) { $d['users']['m2']['active'] = true; return $d; });
 ok('switched on again → token works', auth_token_check($t3['token'])['user'], 'm2');
+// 02-01-2027: a login writes its own mobile, e-mail and punch code
+$D = ['users' => ['raj' => ['role' => 'management', 'display' => 'Raj', 'position' => 'Engineer', 'lines' => [1]], 'asha' => ['role' => 'management', 'phone' => '+91 98765 43210', 'email' => 'asha@example.com', 'punch' => '021456'], 'admin' => ['role' => 'admin'], 'tv' => ['role' => 'tv'], '777888' => ['role' => 'management']]];
+$try = function (string $u, array $in) use ($D) { try { return auth_my_details($D, $u, $in)['users'][$u]; } catch (InvalidArgumentException $e) { return $e->getMessage(); } };
+$r = $try('raj', ['phone' => '91234 56780', 'email' => 'raj@example.com', 'punch' => 'TMD04281', 'position' => 'Plant Head', 'role' => 'admin', 'lines' => []]);
+ok('own mobile, e-mail and punch code saved, nothing else', [$r['phone'], $r['email'], $r['punch'], $r['position'], $r['role'], $r['lines']], ['91234 56780', 'raj@example.com', 'TMD04281', 'Engineer', 'management', [1]]);
+ok('then it logs in with each of them', array_map(fn($t) => auth_find($t, ['raj' => $r] + $D['users']), ['9123456780', 'RAJ@example.com', 'tmd04281']), ['raj', 'raj', 'raj']);
+ok('what is not sent stays, an empty one is taken away', (function () use ($D) { $x = auth_my_details($D, 'asha', ['email' => ''])['users']['asha']; return [$x['phone'], $x['email'], $x['punch']]; })(), ['+91 98765 43210', '', '021456']);
+ok('one of another login is refused, without its name', [$try('raj', ['phone' => '9876543210']), $try('raj', ['email' => 'ASHA@example.com']), $try('raj', ['punch' => '21456']), $try('raj', ['punch' => '777888'])], ['This mobile number is already on another login. Ask the admin.', 'This e-mail is already on another login. Ask the admin.', 'This punch code is already on another login. Ask the admin.', 'This punch code is already on another login. Ask the admin.']);
+ok('a wrong one is refused', array_map('is_string', [$try('raj', ['phone' => '12345']), $try('raj', ['phone' => '98765abcde']), $try('raj', ['email' => 'raj@']), $try('raj', ['punch' => '1']), $try('raj', ['punch' => '12 34']), $try('tv', ['phone' => '9123456780']), $try('nobody', ['phone' => '9123456780'])]), array_fill(0, 7, true));
+ok('the same one again is no change', $try('asha', ['phone' => '+91 98765 43210', 'punch' => '021456']), $D['users']['asha']);
+ok('an admin has its own too', $try('admin', ['phone' => '9000000001'])['phone'], '9000000001');
 // remove the temporary data folder
 $rm = function (string $d) use (&$rm) { foreach (array_diff(scandir($d) ?: [], ['.', '..']) as $f) { $p = "$d/$f"; is_dir($p) ? $rm($p) : @unlink($p); } @rmdir($d); };
 $rm($GLOBALS['EMS_STORE_DIR']);

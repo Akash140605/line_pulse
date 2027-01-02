@@ -427,6 +427,7 @@ function activity_what(string $script, string $action, array $b, array $before, 
                 elseif ($action === 'userremove' || $action === 'tvremove') $what[] = ($action === 'tvremove' ? 'TV login ' : 'Login ') . $nm($o, $u) . ' removed';
                 elseif ($action === 'active') $what[] = 'Login ' . $nm($o, $u) . (!empty($b['on']) ? ' switched on' : ' switched off');
                 elseif ($action === 'master') $what[] = 'Master password ' . (($b['new'] ?? '') !== '' ? 'set' : 'removed');
+                elseif ($action === 'mydetails') $what[] = 'Own details: ' . (implode(', ', array_values(array_intersect_key(['phone' => 'mobile number', 'email' => 'e-mail', 'punch' => 'punch code'], $b))) ?: 'nothing') . ($ok ? ' saved' : ' not saved');   // 02-01-2027: never the values
                 elseif ($action === 'enforce') $what[] = 'Server protection ' . (!empty($b['on']) ? 'on (every page needs a login)' : 'off');
                 elseif ($action === 'tvuser') $what[] = ($o ? 'TV login ' . $u . ': password changed' : 'New TV login ' . $u);
                 elseif ($action === 'user') {

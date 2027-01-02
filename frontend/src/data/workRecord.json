@@ -6614,5 +6614,17 @@
     "t": "Summary: the Share columns are out of the two tables"
    }
   ]
+ },
+ {
+  "id": "r732",
+  "at": "2027-01-02 12:05",
+  "rel": "r732",
+  "items": [
+   {
+    "k": "change",
+    "a": "CCC · Customer cost",
+    "t": "The Summary is in two halves: everything of Dixon on the left, everything of the competitor on the right, and the difference in the middle — cost, group by group, where each is costlier, options, currencies and variance"
+   }
+  ]
  }
 ]

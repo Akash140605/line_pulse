@@ -37,6 +37,7 @@ if (PHP_SAPI !== 'cli' && ($me['role'] ?? '') !== 'admin' && !(($me['role'] ?? '
 }
 require_once __DIR__ . '/../lib/store.php';
 require_once __DIR__ . '/../lib/clock.php';
+require_once __DIR__ . '/../lib/fxlive.php';   // 02-01-2027: the live currency rates, shared with CCC
 
 $body = store_begin();
 $who = (string)($me['user'] ?? 'admin');
@@ -136,29 +137,6 @@ function ccm_cmps(array $d): array
     usort($l, fn($a, $b) => strcmp((string)($b['upd'] ?? ''), (string)($a['upd'] ?? '')));
     // 29-12-2026: oa / ca = everything filled on a side (g), also of the comparisons kept before
     return array_map(function ($c) { $oa = 0.0; $ca = 0.0; foreach ((array)($c['rows'] ?? []) as $r) { $oa += (float)($r['ow'] ?? 0) * (float)($r['oq'] ?? 0); $ca += (float)($r['cw'] ?? 0) * (float)($r['cq'] ?? 0); } $c['sum'] = (array)($c['sum'] ?? []) + ['parts' => 0, 'n' => 0]; $c['sum']['oa'] = round($oa, 1); $c['sum']['ca'] = round($ca, 1); unset($c['rows']); return $c; }, $l);
-}
-
-/** the live currency rates (₹ for 1 unit), from open.er-api.com, kept an hour in store 'ccm_fx' → array | null */
-function ccm_live_fx(bool $force = false): ?array
-{
-    $c = store_read('ccm_fx', []);
-    if (!$force && !empty($c['rates']) && time() - (int)($c['ts'] ?? 0) < 3600) return $c;
-    $get = function (string $url): ?string {
-        if (!function_exists('curl_init')) { $r = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 8]])); return $r === false ? null : $r; }
-        $h = curl_init($url);
-        curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_FOLLOWLOCATION => true]);
-        $r = curl_exec($h); $ok = $r !== false && curl_getinfo($h, CURLINFO_HTTP_CODE) === 200; curl_close($h);
-        return $ok ? (string)$r : null;
-    };
-    $raw = $get('https://open.er-api.com/v6/latest/USD') ?? $get('http://open.er-api.com/v6/latest/USD');
-    $j = $raw ? json_decode($raw, true) : null;
-    $inr = (float)($j['rates']['INR'] ?? 0);
-    if (!is_array($j) || ($j['result'] ?? '') !== 'success' || $inr <= 0) return !empty($c['rates']) ? $c + ['stale' => true] : null;
-    $rates = [];
-    foreach (['USD', 'EUR', 'CNY', 'JPY', 'GBP', 'KRW', 'THB', 'SGD', 'AED', 'HKD', 'TWD', 'MYR', 'VND'] as $k) { $v = (float)($j['rates'][$k] ?? 0); if ($v > 0) $rates[$k] = round($inr / $v, 4); }
-    $c = ['ts' => time(), 'at' => ems_now(), 'upd' => (string)($j['time_last_update_utc'] ?? ''), 'src' => 'open.er-api.com (ExchangeRate-API)', 'rates' => $rates];
-    store_update('ccm_fx', fn() => $c, []);
-    return $c;
 }
 
 function ccm_doc(array $d): array { $d += CCM_DEF; foreach (['boms', 'fx', 'ohd', 'cmp'] as $k) if (is_array($d[$k]) && !$d[$k]) $d[$k] = (object)[]; return $d; }

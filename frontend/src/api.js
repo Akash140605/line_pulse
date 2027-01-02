@@ -266,7 +266,7 @@ async function post(path, params, body) {
   });
   const j = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== 'auth.php') authLost();
-  if (!res.ok || j.error) throw new Error(j.error || `Saving failed (${res.status})`);
+  if (!res.ok || j.error) throw Object.assign(new Error(j.error || `Saving failed (${res.status})`), { status: res.status });
   // settings changed: drop cached GETs of the same endpoint
   for (const k of [...cache.keys()]) if (k.includes(`/${path}`)) cache.delete(k);
   return j;
@@ -422,6 +422,9 @@ export const api = {
   ccmCmp: (id) => get('ccm.php', { cmp: id }, { noCache: true }),
   ccmCmpSave: (c) => post('ccm.php', {}, { action: 'cmpsave', cmp: c }),
   ccmCmpDel: (id) => post('ccm.php', {}, { action: 'cmpdel', id }),
+  // 02-01-2027: CCC — customer cost comparison (admin, or a login with the page)
+  ccc: (p = {}) => get('ccc.php', p, { noCache: true }),
+  cccPost: (body) => post('ccc.php', {}, body),
   ccmVersion: (name) => post('ccm.php', {}, { action: 'version', name }),
   ccmDelVersion: (id) => post('ccm.php', {}, { action: 'delversion', id }),   // 24-12-2026: the people of every budget department
   budgetEntries: (from, to) => get('budget.php', { entries: 1, from, to }, { noCache: true }),

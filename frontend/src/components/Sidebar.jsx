@@ -134,6 +134,7 @@ export const PAGES = [
   { id: 'mesroad', label: 'MES Roadmap', icon: MapIcon, color: 'text-emerald-300' },
   { id: 'adminnotes', label: 'Admin Notes', icon: NotebookPen, color: 'text-amber-300' },
   { id: 'ccm', label: 'CCM · Cost comparison', icon: BadgeIndianRupee, color: 'text-emerald-300' },
+  { id: 'ccc', label: 'CCC · Customer cost', icon: Scale, color: 'text-emerald-300' },   // 02-01-2027
   { id: 'appleads', label: 'App Downloads', icon: Smartphone, color: 'text-sky-300' },   // 12-12-2026: who installed the phone app
   { id: 'worklog', label: 'Work Record', icon: History, color: 'text-emerald-300' },   // 11-12-2026: every fix / feature / change, day by day   // 11-12-2026: the admin's setup notes   // 11-12-2026: the MES Assembly slide with dates
   { id: 'versions', label: 'Versions', icon: GitCompare, color: 'text-violet-300' },   // 10-12-2026: publish to the host   // 10-12-2026: safety tester's own database

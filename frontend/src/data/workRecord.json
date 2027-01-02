@@ -6511,5 +6511,42 @@
     "t": "First hour production target (09–10) has its own line: the target of the full hour"
    }
   ]
+ },
+ {
+  "id": "r728",
+  "at": "2027-01-02 10:15",
+  "rel": "r728",
+  "items": [
+   {
+    "k": "new",
+    "a": "CCC · Customer cost",
+    "t": "A new page in the CCM folder: customer cost comparison. Dixon on one half of the screen, the competitor on the other, item by item — spec, quantity, price, duty / freight % and the cost in ₹. The customer and the model are chosen on top (Model master), the competitor's brand and model are written"
+   },
+   {
+    "k": "new",
+    "a": "CCC · Customer cost",
+    "t": "Several options on each side: “+ Option” begins as a copy, so only the spec or price that is different is changed. All options shows every one of ours against every competitor, and the cheapest price of each item"
+   },
+   {
+    "k": "new",
+    "a": "CCC · Customer cost",
+    "t": "Prices in ₹, US $ or China ¥ (type $4.2 or ¥30); the live rate is always on the page with its date, or a rate of your own can be fixed. Totals in all three"
+   },
+   {
+    "k": "new",
+    "a": "CCC · Customer cost",
+    "t": "Every change is saved by itself and kept with its effect on the cost: price, quantity, duty, currency of the part, and the live rate moving. Variance history shows it option by option and day by day; Excel has all of it"
+   },
+   {
+    "k": "new",
+    "a": "CCC · Customer cost",
+    "t": "Starts with the cost heads, with the parts of CCM (spec, quantity, cost come along) or empty; rows and columns can be pasted from Excel. Opens for the admin, or a login given this page"
+   },
+   {
+    "k": "change",
+    "a": "CCM rates",
+    "t": "When the server has no internet the live rate is tried again after 5 minutes, so the page no longer waits for it on every opening"
+   }
+  ]
  }
 ]

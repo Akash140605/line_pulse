@@ -267,7 +267,7 @@ export const PRESETS = [
   // 26-12-2026 (plant: "man/station … ID se edit krne ka option do"): the people per station and the stations of its lines
   { label: 'Man / Station entry', user: 'manstation', display: 'Man / Station', lines: [], oleEdit: true, pages: ['mpstation'] },
   // 25-12-2026 (plant: "ccm ki ek id bnao jisme bss ccm related"): only CCM · Cost comparison
-  { label: 'CCM only (costing)', user: 'ccm', display: 'CCM', lines: [], oleEdit: false, pages: ['ccm'] },
+  { label: 'CCM + CCC only (costing)', user: 'ccm', display: 'CCM', lines: [], oleEdit: false, pages: ['ccm', 'ccc'] },
   { label: 'Management (loss analysis)', user: 'management', display: 'Management', lines: [], oleEdit: false, pages: ['lossan', 'rejan', 'rwkan', 'dash', 'oleview', 'olecal', 'losses', 'rca'] },
   { label: 'Line 1 & 2', user: 'line12', display: 'Line 1 & 2', lines: ['1', '2'], oleEdit: true },
   { label: 'Line 3 & 4', user: 'line34', display: 'Line 3 & 4', lines: ['3', '4'], oleEdit: true },

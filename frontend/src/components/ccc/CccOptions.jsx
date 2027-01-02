@@ -1,0 +1,26 @@
+import React, { useMemo } from 'react';
+import { SIGN, optName, pairOf, cost, total, priced, rs, money, signed, pct } from '../../utils/ccc';
+import { NAVY, COMP, GREEN, tone } from './CccSheet';
+
+/** CCC → every option at once (02-01-2027): item × option with the cheapest price of each item marked, and every option of ours against every competitor's */
+const card = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
+export default function CccOptions({ sheet, open }) {
+  const fx = sheet.fx; const O = useMemo(() => [...sheet.opts.filter((o) => o.s === 'o'), ...sheet.opts.filter((o) => o.s === 'c')], [sheet.opts]); const ours = O.filter((o) => o.s === 'o'), comps = O.filter((o) => o.s === 'c');
+  const col = (o) => (o.s === 'o' ? NAVY : COMP), bg = (o) => (o.s === 'o' ? '#F8FAFF' : '#FFF8F3'); const th = 'border px-2 py-2 text-fs-12 font-bold'; const hs = (c) => ({ background: c, color: '#fff', borderColor: 'rgba(255,255,255,.25)' });
+  const full = O.filter((o) => sheet.items.length && sheet.items.every((it) => priced(o.cells[it.i]))); const best = full.length > 1 ? full.reduce((a, o) => (total(o, fx) < total(a, fx) ? o : a)) : null;
+  return (
+    <div className="flex flex-col gap-3" data-testid="ccc-options">
+      <section className={card}>
+        <b className="text-fs-15" style={{ color: NAVY }}>Dixon against every competitor</b><div className="text-fs-12 text-slate-500">Dixon minus competitor, on the items priced on both sides. Click one to open the two half and half.</div>
+        <div className="mt-2 overflow-x-auto"><table className="w-full border-collapse text-fs-13" style={{ minWidth: 260 + comps.length * 190 }}><thead><tr><th className={`${th} text-left`} style={hs('#475569')}>Dixon option</th>{comps.map((c) => <th key={c.o} className={`lp-nopill ${th} text-right`} style={hs(COMP)}>{optName(c, sheet.opts)}<span className="block font-mono font-normal">{rs(total(c, fx), 0)}</span></th>)}</tr></thead>
+          <tbody>{ours.map((a) => <tr key={a.o}><td className="border-b border-slate-100 px-2 py-2"><b className="lp-nopill" style={{ color: NAVY }}>{optName(a, sheet.opts)}</b><span className="block font-mono text-fs-12 text-slate-600">{rs(total(a, fx), 0)}</span></td>{comps.map((c) => { const { T } = pairOf(sheet, a, c); return <td key={c.o} className="border-b border-slate-100 p-1 text-right"><button type="button" onClick={() => open(a.o, c.o)} className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-right font-mono hover:bg-sky-50" data-testid="ccc-pair"><b className="text-fs-15" style={{ color: tone(T.d) }}>{T.d == null ? '—' : signed(T.d, 0)}</b> <b className="text-fs-12" style={{ color: tone(T.d) }}>{T.d == null ? '' : pct(T.pct)}</b><span className="block text-fs-11 text-slate-500">{T.n} of {T.of} items</span></button></td>; })}</tr>)}</tbody></table></div>
+      </section>
+      <section className={card}>
+        <b className="text-fs-15" style={{ color: NAVY }}>Item by item, every option</b><div className="text-fs-12 text-slate-500">The cheapest price of an item is <b style={{ color: GREEN }}>green</b>.</div>
+        <div className="mt-2 overflow-auto" style={{ maxHeight: '64vh' }}><table className="w-full border-collapse text-fs-13" style={{ minWidth: 220 + O.length * 180 }}><thead style={{ position: 'sticky', top: 0, zIndex: 2 }}><tr><th className={`${th} text-left`} style={hs('#475569')}>Item</th>{O.map((o) => <th key={o.o} className={`lp-nopill ${th} text-right`} style={hs(col(o))}>{optName(o, sheet.opts)}</th>)}</tr></thead>
+          <tbody>{sheet.items.map((it) => { const V = O.map((o) => (priced(o.cells[it.i]) ? cost(o.cells[it.i], fx) : null)); const k = V.filter((v) => v != null), lo = k.length > 1 && Math.max(...k) - Math.min(...k) >= 0.005 ? Math.min(...k) : null; return (
+            <tr key={it.i}><td className="border-b border-slate-100 px-2 py-1.5 font-bold">{it.n}</td>{O.map((o, j) => { const c = o.cells[it.i] || {}; const on = lo != null && V[j] === lo; return <td key={o.o} className="border-b border-slate-100 px-2 py-1.5 text-right" style={{ background: on ? '#F0FDF4' : bg(o) }}><b className="font-mono" style={{ color: V[j] == null ? '#CBD5E1' : on ? GREEN : col(o) }}>{V[j] == null ? '—' : rs(V[j])}</b>{(c.sp || c.c) && <span className="block truncate text-fs-11 text-slate-500" title={c.sp} style={{ maxWidth: 260, marginLeft: 'auto' }}>{[c.c && priced(c) ? `${c.q != null && c.q !== 1 ? `${c.q} × ` : ''}${money(c.p, c.c)}` : '', c.sp].filter(Boolean).join(' · ')}</span>}</td>; })}</tr>); })}</tbody>
+          <tfoot style={{ position: 'sticky', bottom: 0, zIndex: 2 }}>{[['Total ₹', (t) => rs(t, 0)], ...['USD', 'CNY'].filter((c) => fx[c] > 0).map((c) => [`Total ${SIGN[c]}`, (t) => money(t / fx[c], c)])].map(([l, f], i) => <tr key={l}><td className="px-2 py-1.5 font-extrabold" style={{ background: '#E8EEF7', color: NAVY }}>{l}</td>{O.map((o) => <td key={o.o} className={`px-2 py-1.5 text-right font-mono ${i ? 'text-fs-12 font-bold' : 'text-fs-14 font-extrabold'}`} style={{ background: o.s === 'o' ? '#E8EEF7' : '#FBEDE4', color: i ? '#475569' : best?.o === o.o ? GREEN : col(o) }}>{Object.values(o.cells).some(priced) ? f(total(o, fx)) : '—'}</td>)}</tr>)}</tfoot></table></div>
+      </section>
+    </div>);
+}

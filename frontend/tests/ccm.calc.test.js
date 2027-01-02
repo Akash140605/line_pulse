@@ -121,6 +121,6 @@ describe('CCM in its own folder', () => {
     const f = normalizeFolders([{ name: 'Overview', ids: ['dash'] }, { name: 'Budget', ids: ['bddash', 'ccm'] }, { name: 'Admin', ids: ['setup'] }], 3);
     expect(f.find((x) => x.name === 'Budget').ids.includes('ccm')).toBe(false);
     const i = f.findIndex((x) => x.name === 'CCM');
-    expect(f[i].ids).toEqual(['ccm']); expect(f[i - 1].name).toBe('Budget');
+    expect(f[i].ids).toEqual(['ccm', 'ccc']); expect(f[i - 1].name).toBe('Budget');
   });
 });

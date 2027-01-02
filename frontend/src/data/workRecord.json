@@ -6602,5 +6602,17 @@
     "t": "A cleaner page: the boxes of the table show their frame only when the mouse is on the row, every group has one heading with its sum, the difference is one line over the table, and the variance of a cost is a small ▲ / ▼ (its amount on the mouse, all of it in Variance history)"
    }
   ]
+ },
+ {
+  "id": "r731",
+  "at": "2027-01-02 11:10",
+  "rel": "r731",
+  "items": [
+   {
+    "k": "change",
+    "a": "CCC · Customer cost",
+    "t": "Summary: the Share columns are out of the two tables"
+   }
+  ]
  }
 ]
